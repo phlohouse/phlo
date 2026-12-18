@@ -1177,12 +1177,17 @@ def test_apply_declined_confirmation_does_not_mutate(monkeypatch):
     monkeypatch.setattr(
         schema_migrate_commands, "_build_migration_plan", lambda **kwargs: (Migrator(), plan)
     )
-    monkeypatch.setattr(schema_migrate_commands, "confirm_action", lambda *args, **kwargs: False)
-    result = CliRunner().invoke(
-        schema_migrate_commands.schema_migrate_group, ["apply", "warehouse.customers"]
-    )
-    assert result.exit_code == 1
-    assert "cancelled" in result.output
+    from phlo.cli import output
+    from phlo.cli.main import cli
+
+    def decline(*args, **kwargs):
+        raise click.Abort()
+
+    monkeypatch.setattr(output, "is_interactive", lambda: True)
+    monkeypatch.setattr(output.click, "confirm", decline)
+    result = CliRunner().invoke(cli, ["schema-migrate", "apply", "warehouse.customers"])
+    assert result.exit_code == 130, result.output
+    assert "Cancelled." in result.stderr
     assert not calls
 
 

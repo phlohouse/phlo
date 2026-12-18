@@ -14,7 +14,12 @@ import click
 import pytest
 from click.testing import CliRunner
 
-from phlo.cli.contract import CANCELLED_EXIT_CODE, PhloCommand, PhloGroup
+from phlo.cli.contract import (
+    CANCELLED_EXIT_CODE,
+    PhloCommand,
+    PhloGroup,
+    passes_options_through,
+)
 from phlo.cli.main import cli
 from phlo.cli.output import confirm_action, is_interactive, prompt_value
 
@@ -42,10 +47,7 @@ IDS = [" ".join(path) or "phlo" for path, _ in COMMANDS]
 
 def _passes_through(command: click.Command) -> bool:
     """Wrapped tools (trino, psql, mc) own their own options."""
-    return command.context_settings.get("ignore_unknown_options", False) or any(
-        isinstance(param, click.Argument) and param.type == click.UNPROCESSED
-        for param in command.params
-    )
+    return passes_options_through(command)
 
 
 def _files_under(root: Path) -> set[str]:
@@ -58,7 +60,8 @@ def test_help_works_with_both_spellings_and_writes_nothing(
 ) -> None:
     monkeypatch.chdir(tmp_path)
     runner = CliRunner()
-    for flag in ("--help", "-h"):
+    flags = ("--help",) if _passes_through(command) else ("--help", "-h")
+    for flag in flags:
         result = runner.invoke(cli, [*path, flag], catch_exceptions=False)
         assert result.exit_code == 0, result.output
         assert result.stdout.startswith("Usage:"), result.output
@@ -100,6 +103,32 @@ def test_unknown_option_is_a_usage_error(
     result = CliRunner().invoke(cli, [*path, "--no-such-option"])
     assert result.exit_code == 2, result.output
     assert "--no-such-option" in result.stderr
+
+
+def test_wrapped_tools_keep_their_own_dash_h() -> None:
+    wrapped = [c for _, c in COMMANDS if not isinstance(c, click.Group) and _passes_through(c)]
+    assert wrapped, "expected pass-through commands such as postgres or trino"
+    for command in wrapped:
+        with click.Context(command, parent=click.Context(cli)) as ctx:
+            assert "-h" not in ctx.help_option_names, command.name
+
+
+def test_wrapped_tool_receives_dash_h() -> None:
+    received: list[tuple[str, ...]] = []
+
+    @click.command(context_settings={"ignore_unknown_options": True})
+    @click.argument("args", nargs=-1, type=click.UNPROCESSED)
+    def tool(args: tuple[str, ...]) -> None:
+        received.append(args)
+
+    @click.group(cls=PhloGroup, context_settings={"help_option_names": ["-h", "--help"]})
+    def root() -> None:
+        pass
+
+    root.add_command(tool)
+    result = CliRunner().invoke(root, ["tool", "-h", "db.internal"])
+    assert result.exit_code == 0, result.output
+    assert received == [("-h", "db.internal")]
 
 
 def test_root_help_groups_commands_and_never_cuts_summaries(tmp_path, monkeypatch) -> None:
@@ -185,6 +214,25 @@ def test_cancelling_exits_130(monkeypatch) -> None:
     assert "Cancelled." in result.stderr
     machine = CliRunner().invoke(root, ["--json", "stop"])
     assert machine.exit_code == CANCELLED_EXIT_CODE
+
+
+def test_secrets_rotate_json_still_needs_yes(tmp_path, monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    from phlo import secret_rotation
+    from phlo.cli.commands import secrets as secrets_cli
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".phlo").mkdir()
+    plan = SimpleNamespace(blockers=[], refused=[], rotating=["POSTGRES_PASSWORD"], as_dict=dict)
+    rotated = []
+    monkeypatch.setattr(secret_rotation, "plan_rotation", lambda root, names: plan)
+    monkeypatch.setattr(secrets_cli, "_block_on_native_services", lambda root, p: p)
+    monkeypatch.setattr(secret_rotation, "rotate", lambda *a, **k: rotated.append(a))
+    result = CliRunner().invoke(cli, ["secrets", "rotate", "--json"])
+    assert result.exit_code == 2, result.output
+    assert '"confirmation_required"' in result.stdout
+    assert rotated == []
 
 
 def test_secrets_set_without_a_value_does_not_prompt(tmp_path, monkeypatch) -> None:

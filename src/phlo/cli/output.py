@@ -126,7 +126,7 @@ def prompt_value(
     """Prompt for a value, or fail naming the option that supplies it.
 
     ``how`` is the non-interactive equivalent, such as ``VALUE or --stdin``;
-    ``action`` completes "Can't <action> without ...".
+    ``action`` names what was being done, as in ``Can't set NAME without ...``.
     """
     if not is_interactive():
         raise user_error(

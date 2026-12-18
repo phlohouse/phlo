@@ -473,8 +473,7 @@ def secrets_rotate(
     if dry_run:
         click.echo("Dry run: nothing changed.")
         return
-    if not output_json:
-        confirm_action("Rotate these credentials now?", yes=yes, abort=True)
+    confirm_action("Rotate these credentials now?", yes=yes, abort=True)
     try:
         result = rotation.rotate(root, plan, after_restart=_post_start_hooks(root), report=report)
     except rotation.RotationError as exc:

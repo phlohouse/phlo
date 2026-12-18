@@ -52,6 +52,21 @@ def _without_markdown_fences(text: str) -> str:
     return "\n".join(lines)
 
 
+def passes_options_through(command: click.Command) -> bool:
+    """Whether a command hands its options to a wrapped tool (psql, mc, trino, exec)."""
+    return bool(command.context_settings.get("ignore_unknown_options")) or any(
+        isinstance(param, click.Argument) and param.type == click.UNPROCESSED
+        for param in command.params
+    )
+
+
+def _set_help_names(command: click.Command) -> None:
+    # Wrapped tools own `-h` (`phlo postgres -h HOST` is psql's host), so they
+    # answer only to --help; every other command also takes -h.
+    names = ["--help"] if passes_options_through(command) else list(HELP_OPTION_NAMES)
+    command.context_settings.setdefault("help_option_names", names)
+
+
 def _keep_indented_blocks(text: str) -> str:
     """Mark indented paragraphs (examples, command listings) so Click keeps their lines.
 
@@ -158,7 +173,9 @@ def _requests_json(command: click.Command, args: Sequence[str]) -> bool:
             return False
         name = token.split("=", 1)[0]
         option = options.get(name)
-        if token in HELP_OPTION_NAMES or (option is not None and option.is_eager):
+        if token in command.context_settings.get("help_option_names", HELP_OPTION_NAMES) or (
+            option is not None and option.is_eager
+        ):
             # Eager exits must not resolve trailing command names or providers.
             remaining = tokens[index:]
             if "--" in remaining:
@@ -227,7 +244,7 @@ def _configure(command: click.Command) -> None:
         return
     original = command.invoke
     target = cast(Any, command)
-    command.context_settings.setdefault("help_option_names", list(HELP_OPTION_NAMES))
+    _set_help_names(command)
     target.format_help_text = _format_help_text(command, command.format_help_text)
     if isinstance(command, click.Group):
         if type(command).format_commands is click.Group.format_commands:
@@ -250,7 +267,7 @@ class _InvocationBoundary(click.Command):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        self.context_settings.setdefault("help_option_names", list(HELP_OPTION_NAMES))
+        _set_help_names(self)
 
     def invoke(self, ctx: click.Context) -> Any:
         try:

@@ -108,7 +108,7 @@ def test_kept_projects_and_extra_certificates(
         directory = project.directory
 
     assert (directory / ".phlo" / "certs" / "proxy.crt").read_text() == "cert"
-    assert ["services", "stop", "--volumes", "--yes"] not in commands.phlo_calls()
+    assert not [call for call in commands.phlo_calls() if call[:2] == ["services", "stop"]]
 
 
 def test_a_failed_start_reports_status_and_troubled_containers(
