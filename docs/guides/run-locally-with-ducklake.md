@@ -108,9 +108,9 @@ Snapshot expiry and file cleanup delete files in the bucket, so the keys need de
 
 ## History and time travel
 
-DuckLake keeps one snapshot history for the whole lake, and dbt commits a snapshot for every statement it runs. After a dbt build succeeds, Phlo expires the snapshots between the lake's state before the build and its state after it that only touched the schemas the build wrote, and deletes the files only those snapshots used. The two states stay readable. Snapshots that another writer (an ingestion run, say) committed during the build are kept. Set `DBT_KEEP_BUILD_SNAPSHOTS=true` to keep every snapshot.
+DuckLake keeps one snapshot history for the whole lake, and dbt commits a snapshot for every statement it runs. After a dbt build succeeds, Phlo expires the snapshots between the lake's state before the build and its state after it that only touched the schemas the build wrote, and deletes the files only those snapshots used. The two states stay readable. Snapshots that another writer (an ingestion run, say) committed during the build are kept. dbt's own commits carry no label, so when two dbt builds run at the same time, or a build fails, nothing is expired: Phlo records each build's start and end in a `phlo_build_runs` table next to DuckLake's tables in the catalogue database to tell. A DuckDB session of your own that writes to the build's schemas while it runs looks like the build, so keep such writes out of a build's window. Set `DBT_KEEP_BUILD_SNAPSHOTS=true` to keep every snapshot.
 
-Each Phlo table write is committed with the asset, partition and run it belongs to. `phlo` is the author, and `lake.snapshots()` shows them in `commit_extra_info`. A backfill commits today, but its partitions are older dates, so the lake's `snapshot_for_date` macro finds the snapshot for a logical date:
+Each Phlo table write (create, append, merge, overwrite, delete, rollback, import and retention delete) is committed with the asset, partition and run it belongs to. `phlo` is the author, and `lake.snapshots()` shows them in `commit_extra_info`. A backfill commits today, but its partitions are older dates, so the lake's `snapshot_for_date` macro finds the snapshot for a logical date:
 
 ```sql
 SET VARIABLE s = lake.main.snapshot_for_date('2026-01-31', 'raw.events');

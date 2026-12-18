@@ -212,18 +212,21 @@ class BuildSnapshotStore(Protocol):
     In a store whose history is catalogue-wide (DuckLake), every statement of a
     transform build commits its own snapshot, so a build of a hundred models
     leaves a hundred half-built states. A transform runner takes a marker
-    before the build and, once the build succeeds, asks the store to drop the
-    snapshots strictly between the marker and the store's latest snapshot that
-    only touched the build's ``schemas``. The state before the build and the
-    state after it stay; another writer's commits in between stay too.
+    before the build and reports every build's end to the store, which drops
+    the build's intermediate snapshots in the build's ``schemas`` when it
+    succeeded. The state before the build and the state it left stay, and so
+    do other writers' commits; a store that cannot tell a build's snapshots
+    from another build's keeps everything.
     """
 
     def build_snapshot_marker(self) -> Any:
-        """Return an opaque marker of the store's history before a build."""
+        """Record that a build starts and return an opaque marker for it."""
         ...
 
-    def squash_build_snapshots(self, marker: Any, *, schemas: Collection[str]) -> dict[str, Any]:
-        """Expire the build's intermediate snapshots and delete files only they held.
+    def squash_build_snapshots(
+        self, marker: Any, *, schemas: Collection[str], succeeded: bool = True
+    ) -> dict[str, Any]:
+        """Record the build's end and, if it succeeded, expire its intermediate snapshots.
 
         Returns at least ``snapshots_expired`` (an int).
         """

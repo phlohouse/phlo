@@ -9,7 +9,10 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Collection, Sequence
+import time
+import uuid
+from collections.abc import Collection, Generator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -170,8 +173,7 @@ class DuckLakeResource:
                     existing, schema, table_name=str(name), schema_policy=schema_policy
                 )
                 return existing
-            conn.execute("BEGIN")
-            try:
+            with _labelled_transaction(conn, self.catalog_name, name, "create"):
                 conn.execute(
                     f"CREATE SCHEMA IF NOT EXISTS "
                     f"{quote_identifier(self.catalog_name)}.{quote_identifier(name.namespace)}"
@@ -182,10 +184,6 @@ class DuckLakeResource:
                         f"ALTER TABLE {name.qualified(self.catalog_name)} "
                         f"SET PARTITIONED BY ({', '.join(partitions)})"
                     )
-                conn.execute("COMMIT")
-            except Exception:
-                conn.execute("ROLLBACK")
-                raise
             logger.info("ducklake_table_created", table_name=str(name))
             return self._table_schema(conn, name) or schema
 
@@ -328,8 +326,12 @@ class DuckLakeResource:
     ) -> dict[str, int]:
         """Delete rows matching a SQL predicate and report how many went."""
         check_ref(override_ref)
-        qualified = self._name(table_name).qualified(self.catalog_name)
-        with self.connect() as conn:
+        name = self._name(table_name)
+        qualified = name.qualified(self.catalog_name)
+        with (
+            self.connect() as conn,
+            _labelled_transaction(conn, self.catalog_name, name, "delete"),
+        ):
             deleted = _first_row(conn.execute(f"DELETE FROM {qualified} WHERE {predicate}"))
         return {"rows_deleted": int(deleted[0]) if deleted else 0}
 
@@ -399,19 +401,16 @@ class DuckLakeResource:
         name = self._name(table_name)
         version = int(snapshot_id)
         qualified = name.qualified(self.catalog_name)
-        with self.connect() as conn:
-            conn.execute("BEGIN")
-            try:
-                conn.execute(
-                    f"CREATE TEMP TABLE phlo_rollback AS SELECT * FROM {qualified} "
-                    f"AT (VERSION => {version})"
-                )
-                conn.execute(f"DELETE FROM {qualified}")
-                conn.execute(f"INSERT INTO {qualified} SELECT * FROM phlo_rollback")
-                conn.execute("COMMIT")
-            except Exception:
-                conn.execute("ROLLBACK")
-                raise
+        with (
+            self.connect() as conn,
+            _labelled_transaction(conn, self.catalog_name, name, "rollback"),
+        ):
+            conn.execute(
+                f"CREATE TEMP TABLE phlo_rollback AS SELECT * FROM {qualified} "
+                f"AT (VERSION => {version})"
+            )
+            conn.execute(f"DELETE FROM {qualified}")
+            conn.execute(f"INSERT INTO {qualified} SELECT * FROM phlo_rollback")
         return {"rolled_back_to": version}
 
     # -- Copying between stores (TableTransferStore) -----------------------
@@ -506,8 +505,7 @@ class DuckLakeResource:
                     suggestions=["Pass --replace to replace them"],
                 )
             columns = ", ".join(quote_identifier(field.name) for field in export.schema)
-            conn.execute("BEGIN")
-            try:
+            with _labelled_transaction(conn, self.catalog_name, name, "import"):
                 deleted = _first_row(conn.execute(f"DELETE FROM {qualified}")) if replace else None
                 inserted = 0
                 for path in export.files:
@@ -518,10 +516,6 @@ class DuckLakeResource:
                         )
                     )
                     inserted += int(result[0]) if result else 0
-                conn.execute("COMMIT")
-            except Exception:
-                conn.execute("ROLLBACK")
-                raise
         return {"rows_inserted": inserted, "rows_deleted": int(deleted[0]) if deleted else 0}
 
     # -- Table revisions (TableRevisionStore) -----------------------------
@@ -611,48 +605,83 @@ class DuckLakeResource:
 
     # -- Build history -----------------------------------------------------
 
-    def build_snapshot_marker(self) -> int:
-        """Return the lake's current snapshot id, taken before a transform build."""
+    def build_snapshot_marker(self) -> dict[str, Any]:
+        """Record a starting build and return its marker: a build id and the current snapshot.
+
+        The build is registered in a ``phlo_build_runs`` table next to
+        DuckLake's own tables in the catalogue database (not a lake table, so
+        no snapshot), which is how a squash sees builds that ran at the same time.
+        """
+        build_id = uuid.uuid4().hex
         # Not read-only: a build may be the first thing to open a new lake.
         with self.connect() as conn:
-            row = _first_row(
-                conn.execute(
-                    f"SELECT id FROM {quote_identifier(self.catalog_name)}.current_snapshot()"
-                )
+            snapshot = self._current_snapshot(conn)
+            runs = self._build_runs(conn)
+            conn.execute(
+                f"INSERT INTO {runs} (build_id, start_snapshot, started_at) VALUES (?, ?, ?)",
+                [build_id, snapshot, time.time()],
             )
-        return int(row[0]) if row else 0
+        return {"build_id": build_id, "snapshot": snapshot}
 
-    def squash_build_snapshots(self, marker: Any, *, schemas: Collection[str]) -> dict[str, Any]:
-        """Expire the snapshots a build left between ``marker`` and the latest snapshot.
+    def squash_build_snapshots(
+        self, marker: Any, *, schemas: Collection[str], succeeded: bool = True
+    ) -> dict[str, Any]:
+        """Expire the snapshots a finished build left between its start and its final state.
 
         DuckLake history is lake-wide and every statement of a build commits,
-        so a build of many models leaves as many half-built states. Only a
-        snapshot whose every change is in one of the build's ``schemas`` and
-        that carries no commit message (Phlo labels its own table writes) is
-        expired: the state before the build, the state after it and anything
-        another writer committed in between stay readable. The files that only
+        so a build of many models leaves as many half-built states. dbt's
+        commits carry no label, so a snapshot counts as the build's when every
+        change in it is in one of the build's ``schemas`` and it carries no
+        commit message (Phlo labels all of its own writes). The build's last
+        such snapshot is its final state and stays, as does the state before
+        it and anything another writer committed. Nothing is expired when the
+        build failed, or when another build ran at any time during this one,
+        since their unlabelled snapshots cannot be told apart. The files only
         expired snapshots referenced are deleted.
         """
+        build_id, start = _build_marker(marker)
         wanted = {schema.lower() for schema in schemas}
         catalog = _literal(self.catalog_name)
         with self.connect() as conn:
+            latest = self._current_snapshot(conn)
+            runs = self._build_runs(conn)
+            now = time.time()
+            conn.execute(
+                f"UPDATE {runs} SET end_snapshot = ?, finished_at = ? WHERE build_id = ?",
+                [latest, now, build_id],
+            )
+            # Finished builds are only needed while a build that overlapped them runs.
+            conn.execute(
+                f"DELETE FROM {runs} WHERE finished_at < ? OR started_at < ?",
+                [now - BUILD_RUN_KEEP_SECONDS, now - BUILD_RUN_KEEP_SECONDS],
+            )
+            if not succeeded:
+                return self._squash_result(0, 0, 0, skipped="build failed")
+            others = _first_row(
+                conn.execute(
+                    f"SELECT count(*) FROM {runs} WHERE build_id <> ? AND start_snapshot < ? "
+                    "AND (end_snapshot IS NULL OR end_snapshot > ?)",
+                    [build_id, latest, start],
+                )
+            )
+            if others and others[0]:
+                return self._squash_result(0, 0, 0, skipped="another build ran at the same time")
             rows = conn.execute(
                 f"SELECT snapshot_id, changes, author, commit_message, commit_extra_info "
                 f"FROM {quote_identifier(self.catalog_name)}.snapshots() "
-                "WHERE snapshot_id > ? ORDER BY snapshot_id",
-                [int(marker)],
+                "WHERE snapshot_id > ? AND snapshot_id <= ? ORDER BY snapshot_id",
+                [start, latest],
             ).fetchall()
-            if len(rows) < 2:
-                return {"snapshots_expired": 0, "snapshots_kept": 0, "files_removed": 0}
             owners = _change_owners(conn, self.settings.metadata_database())
-            expired: list[int] = []
-            kept = 0
-            for snapshot_id, changes, author, message, extra in rows[:-1]:
-                touched = _changed_schemas(changes or {}, owners)
-                if touched is not None and touched <= wanted and not (author or message or extra):
-                    expired.append(int(snapshot_id))
-                else:
-                    kept += 1
+            built = [
+                int(snapshot_id)
+                for snapshot_id, changes, author, message, extra in rows
+                if not (author or message or extra)
+                and (touched := _changed_schemas(changes or {}, owners)) is not None
+                and touched <= wanted
+            ]
+            # The last of the build's snapshots is the state it left: keep it.
+            expired = built[:-1]
             files: list[Any] = []
             if expired:
                 versions = ", ".join(str(version) for version in expired)
@@ -662,13 +691,35 @@ class DuckLakeResource:
                 files = conn.execute(
                     f"CALL ducklake_cleanup_old_files({catalog}, cleanup_all => true)"
                 ).fetchall()
-        result = {
-            "snapshots_expired": len(expired),
+        return self._squash_result(len(expired), len(rows) - len(expired), len(files))
+
+    @staticmethod
+    def _squash_result(expired: int, kept: int, files: int, skipped: str | None = None) -> dict:
+        result: dict[str, Any] = {
+            "snapshots_expired": expired,
             "snapshots_kept": kept,
-            "files_removed": len(files),
+            "files_removed": files,
         }
+        if skipped:
+            result["skipped"] = skipped
         logger.info("ducklake_build_snapshots_squashed", **result)
         return result
+
+    def _current_snapshot(self, conn: Any) -> int:
+        row = _first_row(
+            conn.execute(f"SELECT id FROM {quote_identifier(self.catalog_name)}.current_snapshot()")
+        )
+        return int(row[0]) if row else 0
+
+    def _build_runs(self, conn: Any) -> str:
+        """Return the qualified build registry table, creating it once."""
+        runs = f"{self.settings.metadata_database()}.{BUILD_RUNS_TABLE}"
+        conn.execute(
+            f"CREATE TABLE IF NOT EXISTS {runs} (build_id VARCHAR PRIMARY KEY, "
+            "start_snapshot BIGINT NOT NULL, end_snapshot BIGINT, "
+            "started_at DOUBLE NOT NULL, finished_at DOUBLE)"
+        )
+        return runs
 
     # -- Retention ---------------------------------------------------------
 
@@ -719,9 +770,12 @@ class DuckLakeResource:
         name = self._name(table_name)
         with self.connect() as conn:
             predicate = self._older_than(conn, name, column, cutoff)
-            row = _first_row(
-                conn.execute(f"DELETE FROM {name.qualified(self.catalog_name)} WHERE {predicate}")
-            )
+            with _labelled_transaction(conn, self.catalog_name, name, "retention"):
+                row = _first_row(
+                    conn.execute(
+                        f"DELETE FROM {name.qualified(self.catalog_name)} WHERE {predicate}"
+                    )
+                )
         return {"rows_deleted": int(row[0]) if row else 0}
 
     def expire_history(
@@ -927,6 +981,34 @@ def _label_commit(conn: Any, catalog: str, name: TableName, operation: str) -> N
         f"CALL {quote_identifier(catalog)}.set_commit_message('phlo', ?, extra_info => ?)",
         [message, json.dumps(info, sort_keys=True)],
     )
+
+
+BUILD_RUNS_TABLE = "phlo_build_runs"
+# A build that never finished (its process died) stops blocking squashes after this.
+BUILD_RUN_KEEP_SECONDS = 24 * 3600
+
+
+def _build_marker(marker: Any) -> tuple[str, int]:
+    """Return the build id and start snapshot of a marker from build_snapshot_marker."""
+    if not isinstance(marker, Mapping) or "build_id" not in marker or "snapshot" not in marker:
+        raise PhloConfigError(message=f"Not a DuckLake build marker: {marker!r}")
+    return str(marker["build_id"]), int(marker["snapshot"])
+
+
+@contextmanager
+def _labelled_transaction(
+    conn: Any, catalog: str, name: TableName, operation: str
+) -> Generator[None, None, None]:
+    """Run the block in one transaction committed with Phlo's label, or roll it back."""
+    conn.execute("BEGIN")
+    try:
+        yield
+        _ensure_snapshot_macro(conn, catalog)
+        _label_commit(conn, catalog, name, operation)
+        conn.execute("COMMIT")
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
 
 
 SNAPSHOT_MACRO = "snapshot_for_date"

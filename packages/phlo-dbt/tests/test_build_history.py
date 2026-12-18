@@ -31,18 +31,23 @@ RESULTS = {
 
 
 class FakeStore:
-    def __init__(self, *, fail: bool = False) -> None:
-        self.calls: list[tuple[Any, list[str]]] = []
+    def __init__(self, *, fail: bool = False, marker_fails: bool = False) -> None:
+        self.calls: list[tuple[Any, list[str], bool]] = []
         self.fail = fail
+        self.marker_fails = marker_fails
 
     def build_snapshot_marker(self) -> int:
+        if self.marker_fails:
+            raise RuntimeError("catalogue unreachable")
         return 41
 
-    def squash_build_snapshots(self, marker: Any, *, schemas: Any) -> dict[str, Any]:
+    def squash_build_snapshots(
+        self, marker: Any, *, schemas: Any, succeeded: bool = True
+    ) -> dict[str, Any]:
         if self.fail:
             raise RuntimeError("catalogue went away")
-        self.calls.append((marker, list(schemas)))
-        return {"snapshots_expired": 12, "snapshots_kept": 1, "files_removed": 3}
+        self.calls.append((marker, list(schemas), succeeded))
+        return {"snapshots_expired": 12 if succeeded else 0, "snapshots_kept": 1}
 
 
 def _transformer(tmp_path: Path, returncode: int = 0) -> DbtTransformer:
@@ -74,10 +79,10 @@ def test_a_successful_build_squashes_between_the_marker_and_the_end(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     store = FakeStore()
-    monkeypatch.setattr("phlo_dbt.transformer.build_history_store", lambda runtime: store)
+    monkeypatch.setattr("phlo_dbt.build_history.build_history_store", lambda runtime: store)
     result = _transformer(tmp_path).run_transform(parameters={"generate_docs": False})
     assert result.status == "success"
-    assert store.calls == [(41, ["gold", "silver"])]
+    assert store.calls == [(41, ["gold", "silver"], True)]
     assert result.metadata["build_history"]["snapshots_expired"] == 12
 
 
@@ -85,17 +90,29 @@ def test_a_failed_build_keeps_its_snapshots(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     store = FakeStore()
-    monkeypatch.setattr("phlo_dbt.transformer.build_history_store", lambda runtime: store)
+    monkeypatch.setattr("phlo_dbt.build_history.build_history_store", lambda runtime: store)
     result = _transformer(tmp_path, returncode=1).run_transform(parameters={"generate_docs": False})
     assert result.status == "failure"
+    # The end is still recorded, so a build running alongside keeps these snapshots.
+    assert store.calls == [(41, [], False)]
+
+
+def test_a_build_runs_when_the_marker_cannot_be_taken(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = FakeStore(marker_fails=True)
+    monkeypatch.setattr("phlo_dbt.build_history.build_history_store", lambda runtime: store)
+    result = _transformer(tmp_path).run_transform(parameters={"generate_docs": False})
+    assert result.status == "success"
     assert store.calls == []
+    assert "build_history" not in result.metadata
 
 
 def test_a_squash_failure_is_reported_not_raised(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
-        "phlo_dbt.transformer.build_history_store", lambda runtime: FakeStore(fail=True)
+        "phlo_dbt.build_history.build_history_store", lambda runtime: FakeStore(fail=True)
     )
     result = _transformer(tmp_path).run_transform(parameters={"generate_docs": False})
     assert result.status == "success"

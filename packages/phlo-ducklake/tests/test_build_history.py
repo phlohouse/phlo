@@ -57,8 +57,8 @@ def test_a_build_keeps_only_its_first_and_last_states(
 
     after = _snapshot_ids(store)
     assert result["snapshots_expired"] == 5
-    assert result["snapshots_kept"] == 1
-    assert marker in after and latest in after
+    assert result["snapshots_kept"] == 2
+    assert marker["snapshot"] in after and latest in after
     assert len(after) == len(before) - 5
     with store.connect(read_only=True) as conn:
         assert conn.execute("SELECT count(*) FROM lake.silver.m").fetchall() == [(2,)]
@@ -69,6 +69,93 @@ def test_a_build_keeps_only_its_first_and_last_states(
             "SELECT commit_extra_info FROM lake.snapshots() WHERE author = 'phlo'"
         ).fetchall()
     assert any(json.loads(row[0]).get("run_id") == "r2" for row in labelled)
+
+
+def _build_commits(store: DuckLakeResource, *statements: str) -> None:
+    with store.connect() as conn:
+        for statement in statements:
+            conn.execute(statement)
+
+
+def test_the_builds_final_state_stays_when_a_writer_lands_after_it(
+    store: DuckLakeResource, tmp_path: Path
+) -> None:
+    store.ensure_table(table_name="raw.events", schema=SCHEMA)
+    _load(store, tmp_path, [1, 2], "a")
+    marker = store.build_snapshot_marker()
+    _build_commits(
+        store,
+        "CREATE SCHEMA lake.silver",
+        "CREATE TABLE lake.silver.m AS SELECT * FROM lake.raw.events",
+        "INSERT INTO lake.silver.m VALUES (9, '9')",
+    )
+    final = _snapshot_ids(store)[-1]
+    with table_write_scope(asset_key="dlt_events", partition_key="2026-12-01", run_id="r3"):
+        _load(store, tmp_path, [3], "b")
+
+    result = store.squash_build_snapshots(marker, schemas=["silver"])
+
+    assert result["snapshots_expired"] == 2
+    assert final in _snapshot_ids(store)
+    with store.connect(read_only=True) as conn:
+        assert conn.execute(
+            f"SELECT count(*) FROM lake.silver.m AT (VERSION => {final})"
+        ).fetchall() == [(3,)]
+
+
+def test_overlapping_builds_keep_every_snapshot(store: DuckLakeResource) -> None:
+    first = store.build_snapshot_marker()
+    _build_commits(store, "CREATE SCHEMA lake.silver", "CREATE TABLE lake.silver.a AS SELECT 1 x")
+    second = store.build_snapshot_marker()
+    _build_commits(
+        store, "CREATE TABLE lake.silver.b AS SELECT 1 x", "INSERT INTO lake.silver.b VALUES (2)"
+    )
+    _build_commits(store, "INSERT INTO lake.silver.a VALUES (2)")
+    before = _snapshot_ids(store)
+
+    # The second build failed; the first must not expire its snapshots.
+    assert store.squash_build_snapshots(second, schemas=["silver"], succeeded=False) == {
+        "snapshots_expired": 0,
+        "snapshots_kept": 0,
+        "files_removed": 0,
+        "skipped": "build failed",
+    }
+    result = store.squash_build_snapshots(first, schemas=["silver"])
+
+    assert result["snapshots_expired"] == 0
+    assert result["skipped"] == "another build ran at the same time"
+    assert _snapshot_ids(store) == before
+    # A later build that ran alone squashes again.
+    third = store.build_snapshot_marker()
+    _build_commits(
+        store, "INSERT INTO lake.silver.a VALUES (3)", "INSERT INTO lake.silver.a VALUES (4)"
+    )
+    assert store.squash_build_snapshots(third, schemas=["silver"])["snapshots_expired"] == 1
+
+
+def test_every_phlo_write_is_labelled(store: DuckLakeResource, tmp_path: Path) -> None:
+    store.ensure_table(table_name="raw.events", schema=SCHEMA)
+    _load(store, tmp_path, [1, 2], "a")
+    store.delete_rows(table_name="raw.events", predicate="id = 1")
+    store.rollback_to_snapshot(table_name="raw.events", snapshot_id=_snapshot_ids(store)[-2])
+    exported = store.export_table(table_name="raw.events", directory=tmp_path / "export")
+    store.import_table(export=exported, replace=True)
+    store.delete_rows_older_than(
+        table_name="raw.events", column="name", cutoff=datetime(2000, 1, 1, tzinfo=UTC)
+    )
+    with store.connect(read_only=True) as conn:
+        rows = conn.execute(
+            "SELECT author, commit_extra_info FROM lake.snapshots() WHERE snapshot_id > 0 "
+            "ORDER BY snapshot_id"
+        ).fetchall()
+    assert [(author, json.loads(info)["operation"]) for author, info in rows] == [
+        ("phlo", "create"),
+        ("phlo", "merge"),
+        ("phlo", "delete"),
+        ("phlo", "rollback"),
+        ("phlo", "import"),
+        ("phlo", "retention"),
+    ]
 
 
 def test_nothing_to_squash_when_the_build_committed_once(store: DuckLakeResource) -> None:

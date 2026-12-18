@@ -31,6 +31,7 @@ from phlo.orchestrators.execution import (
     NonRetryableRunError,
     refuse_unapproved_publish,
     run_asset_function,
+    run_group_function,
     verify_isolated_write,
 )
 from phlo.runs.capture import capture_user_output, user_error_location
@@ -376,7 +377,7 @@ def run_group(
     selected = frozenset(spec.key for spec in members)
 
     def execute() -> dict[str, Any]:
-        result = group.fn(runtime, selected)
+        result = run_group_function(group, runtime, selected)
         unexpected = set(result.outcomes) - selected
         if unexpected:
             raise AssetRunFailed(
