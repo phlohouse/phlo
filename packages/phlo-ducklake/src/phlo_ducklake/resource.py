@@ -456,15 +456,22 @@ class DuckLakeResource:
                 deleted = 0
                 # An empty batch is more likely an outage than an emptied source.
                 if policy.soft_delete and len(incoming):
-                    scope = "".join(
-                        f" AND {quote_identifier(c)} IN (SELECT {quote_identifier(c)} "
-                        "FROM phlo_incoming)"
-                        for c in policy.delete_scope
+                    # A row is in scope when its whole scope tuple is in the batch,
+                    # not when each value turns up in some row of it.
+                    scope = (
+                        " AND EXISTS (SELECT 1 FROM phlo_incoming s WHERE "
+                        + " AND ".join(
+                            f"s.{quote_identifier(c)} = t.{quote_identifier(c)}"
+                            for c in policy.delete_scope
+                        )
+                        + ")"
+                        if policy.delete_scope
+                        else ""
                     )
                     row = _first_row(
                         conn.execute(
-                            f"UPDATE {qualified} SET {deleted_at} = ? WHERE {deleted_at} IS NULL "
-                            f"AND {key} NOT IN (SELECT {key} FROM phlo_incoming "
+                            f"UPDATE {qualified} AS t SET {deleted_at} = ? "
+                            f"WHERE t.{deleted_at} IS NULL AND t.{key} NOT IN (SELECT {key} FROM phlo_incoming "
                             f"WHERE {key} IS NOT NULL){scope}",
                             [datetime.now(UTC)],
                         )

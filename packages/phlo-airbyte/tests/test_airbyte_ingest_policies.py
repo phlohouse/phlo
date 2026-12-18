@@ -10,7 +10,10 @@ def test_airbyte_declares_no_policy_application():
     assert AIRBYTE_INGESTION_SUPPORT.policy_application == "none"
 
 
-@pytest.mark.parametrize("policy", [{"on_schema_change": "freeze"}, {"pii": {"email": "hash"}}])
+@pytest.mark.parametrize(
+    "policy",
+    [{"on_schema_change": "freeze"}, {"pii": {"email": "hash"}}, {"change_tracking": True}],
+)
 def test_policy_refusal_is_generated_from_the_declaration(policy):
     name = next(iter(policy))
     with pytest.raises(PhloConfigError) as raised:

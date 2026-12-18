@@ -166,3 +166,52 @@ def test_an_empty_batch_deletes_nothing(store: DuckLakeResource, tmp_path: Path)
     assert merge["rows_deleted"] == 0
     assert _snapshots(store) == before
     assert _rows(store, "SELECT count(*) FROM lake.raw_current.papers")[0][0] == 2
+
+
+SCOPED = pa.schema(
+    [
+        pa.field("id", pa.int64(), nullable=False),
+        pa.field("tenant", pa.string()),
+        pa.field("parent", pa.int64()),
+    ]
+)
+
+
+def _scoped_merge(store: DuckLakeResource, tmp_path: Path, stem: str, rows: list[tuple]) -> dict:
+    path = tmp_path / f"{stem}.parquet"
+    pq.write_table(
+        pa.table(
+            {
+                "id": [r[0] for r in rows],
+                "tenant": [r[1] for r in rows],
+                "parent": [r[2] for r in rows],
+            },
+            schema=SCOPED,
+        ),
+        path,
+    )
+    return store.change_merge_parquet(
+        table_name="raw.items",
+        data_path=path,
+        unique_key="id",
+        policy=ChangeMergePolicy(
+            change_detection=True, soft_delete=True, delete_scope=("tenant", "parent")
+        ),
+    )
+
+
+def test_a_composite_scope_deletes_only_within_the_scopes_in_the_batch(
+    store: DuckLakeResource, tmp_path: Path
+) -> None:
+    store.ensure_table(table_name="raw.items", schema=SCOPED)
+    _scoped_merge(store, tmp_path, "all", [(1, "A", 1), (2, "A", 2), (3, "B", 2), (4, "B", 1)])
+
+    # The batch refetches scopes (A, 1) and (B, 2), each now without a row.
+    merge = _scoped_merge(store, tmp_path, "some", [(5, "A", 1), (6, "B", 2)])
+
+    assert merge["rows_deleted"] == 2
+    deleted = _rows(
+        store, "SELECT id FROM lake.raw.items WHERE _phlo_deleted_at IS NOT NULL ORDER BY id"
+    )
+    # (A, 2) and (B, 1) were not refetched, so ids 2 and 4 stay live.
+    assert deleted == [(1,), (3,)]

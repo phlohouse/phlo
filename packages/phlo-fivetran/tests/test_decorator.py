@@ -55,6 +55,7 @@ def test_redeclaring_replaces_rather_than_duplicates():
         ({"api_key": "plain-text-key"}, "secret reference"),
         ({"pii": {"email": "hash"}}, "pii"),
         ({"on_schema_change": "fail"}, "on_schema_change"),
+        ({"change_tracking": True}, "change_tracking"),
         ({"retention": {"column": "_fivetran_synced", "keep": "30d"}}, "tables="),
         ({"watch_interval_seconds": 5}, "at least 30"),
         ({"max_runtime_seconds": 0}, "positive"),

@@ -264,6 +264,7 @@ def fivetran(
     on_schema_change: str | None = None,
     retention: Mapping[str, Any] | None = None,
     approve: bool = False,
+    change_tracking: bool | Mapping[str, Any] | None = None,
     client_factory: ClientFactory | None = None,
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Declare a Fivetran connection as the asset ``fivetran_<name>``.
@@ -291,9 +292,9 @@ def fivetran(
     default ``${FIVETRAN_API_KEY}`` and ``${FIVETRAN_API_SECRET}``; set them
     with ``phlo secrets set``. Nothing is assumed when they are not set.
 
-    ``pii``, ``on_schema_change`` and ``approve`` are shared ingestion policies
-    that need phlo to see rows before they are written; Fivetran writes them
-    itself, so they are refused. Use Fivetran's own column hashing and
+    ``pii``, ``on_schema_change``, ``approve`` and ``change_tracking`` are shared
+    ingestion policies that need phlo to see rows before they are written;
+    Fivetran writes them itself, so they are refused. Use Fivetran's own column hashing and
     blocking instead. ``retention`` applies to the landed tables and needs
     them in the project's table store.
     """
@@ -303,6 +304,7 @@ def fivetran(
         pii=pii,
         on_schema_change=on_schema_change,
         approve=approve,
+        change_tracking=change_tracking,
     )
     retention_policy = normalize_retention(retention)
     declared = tuple(dict.fromkeys(str(table).strip() for table in tables))
