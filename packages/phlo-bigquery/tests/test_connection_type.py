@@ -34,6 +34,9 @@ def test_plugin_offers_the_type_and_no_resources() -> None:
         ({"application_default": "yes"}, "application_default must be true"),
         ({"key": "not json"}, "key is not a service account key"),
         ({"key": json.dumps({"type": "authorized_user"})}, "key is not a service account key"),
+        ({"key": "[]"}, "key is not a service account key"),
+        ({"key": "null"}, "key is not a service account key"),
+        ({"key": "1"}, "key is not a service account key"),
     ],
 )
 def test_check_refuses_bad_settings(settings: dict[str, Any], message: str) -> None:

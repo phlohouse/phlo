@@ -98,6 +98,10 @@ def _key_info(connection: Connection) -> dict[str, Any]:
         info = json.loads(raw) if isinstance(raw, str) else dict(raw)
     except (TypeError, ValueError) as exc:
         raise ValueError("key is not a service account key (JSON)") from exc
-    if info.get("type") != "service_account" or not info.get("private_key"):
+    if (
+        not isinstance(info, dict)
+        or info.get("type") != "service_account"
+        or not info.get("private_key")
+    ):
         raise ValueError("key is not a service account key (JSON)")
     return info

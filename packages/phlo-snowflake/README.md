@@ -17,7 +17,7 @@ connections:
     user: PHLO
     warehouse: LOAD_WH            # optional
     database: ANALYTICS           # optional
-    schema: RAW                   # optional
+    schema: RAW                   # optional; needs database
     role: LOADER                  # optional
     token: ${SNOWFLAKE_TOKEN}     # or private_key: (PKCS#8 PEM), or password:
 ```

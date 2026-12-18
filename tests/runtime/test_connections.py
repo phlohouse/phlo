@@ -32,13 +32,18 @@ from phlo.connections import (
 class FakeType:
     """A connection type that needs ``host`` and ``token`` and records what it was asked."""
 
-    def __init__(self, *, fail_probe: BaseException | None = None) -> None:
+    def __init__(
+        self, *, fail_probe: BaseException | None = None, fail_sling: BaseException | None = None
+    ) -> None:
         self.fail_probe = fail_probe
+        self.fail_sling = fail_sling
 
     def check(self, connection: Connection) -> None:
         check_settings(connection, required=("host",), one_of=(("token", "password"),))
 
     def sling_connection(self, connection: Connection) -> dict[str, Any]:
+        if self.fail_sling is not None:
+            raise self.fail_sling
         return {"type": "fake", "host": connection.require("host"), "use_bulk": True}
 
     def sqlalchemy_engine(self, connection: Connection) -> Any:
@@ -186,6 +191,19 @@ def test_probe_reports_driver_errors_as_unavailable(project: Path) -> None:
     configure(project, {"warehouse": {"type": "fake", "host": "h", "token": "t"}})
     with pytest.raises(ConnectionUnavailable, match=r"OSError: connection refused$"):
         probe("warehouse")
+
+
+def test_sling_sign_in_failures_are_configuration_errors_with_the_reason(
+    project: Path,
+) -> None:
+    install(FakeType(fail_sling=OSError("token endpoint refused\ndetail")))
+    configure(project, {"warehouse": {"type": "fake", "host": "h", "token": "t"}})
+    with pytest.raises(ConnectionsConfigError) as caught:
+        sling_connection("warehouse")
+    assert str(caught.value) == (
+        "connections.warehouse: cannot prepare the Sling connection: "
+        "OSError: token endpoint refused"
+    )
 
 
 def test_probe_passes_unavailable_through(project: Path) -> None:

@@ -36,13 +36,17 @@ class SnowflakeConnectionType:
     """Turns a ``type: snowflake`` connection into Sling and SQLAlchemy connections."""
 
     def check(self, connection: Connection) -> None:
-        """Refuse unknown settings and anything but exactly one credential."""
+        """Refuse unknown settings, a schema without its database, and anything but one credential."""
         check_settings(
             connection,
             required=("account", "user"),
             optional=("warehouse", "database", "schema", "role", "host"),
             one_of=(CREDENTIALS,),
         )
+        if connection.get("schema") is not None and connection.get("database") is None:
+            # A Snowflake schema lives in a database; without one, readers
+            # would silently fall back to the user's default schema.
+            raise ValueError("schema needs database (the database the schema is in)")
 
     def sling_connection(self, connection: Connection) -> dict[str, Any]:
         """Sling ``snowflake`` properties."""

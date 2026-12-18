@@ -138,10 +138,18 @@ def sling_connection(name: str, project_root: Path | None = None) -> dict[str, A
 
     The type's own properties come first; the entry's ``sling:`` mapping is
     laid over them, so a project can set any Sling property the type does
-    not (``use_bulk: false``, say).
+    not (``use_bulk: false``, say). Raises ConnectionsConfigError, with the
+    reason, when the type cannot prepare them (a service principal that
+    cannot sign in, say).
     """
     resolved = resolve_connection(name, project_root)
-    properties = dict(resolved.connection_type.sling_connection(resolved.connection))
+    try:
+        properties = dict(resolved.connection_type.sling_connection(resolved.connection))
+    except Exception as exc:  # reason: a type may sign in here; report any failure as config
+        raise ConnectionsConfigError(
+            f"connections.{resolved.name}: cannot prepare the Sling connection: "
+            f"{type(exc).__name__}: {_first_line(exc)}"
+        ) from exc
     properties.update(resolved.connection.sling)
     return properties
 

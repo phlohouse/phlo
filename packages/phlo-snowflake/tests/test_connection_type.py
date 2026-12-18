@@ -49,6 +49,16 @@ def test_check_refuses_bad_settings(settings: dict[str, Any], message: str) -> N
     assert str(caught.value).startswith(message)
 
 
+def test_check_refuses_a_schema_without_its_database() -> None:
+    settings = {key: value for key, value in BASE.items() if key != "database"}
+    with pytest.raises(ValueError, match="^schema needs database"):
+        SnowflakeConnectionType().check(
+            Connection(
+                name="w", type="snowflake", settings={**settings, "schema": "RAW", "token": "t"}
+            )
+        )
+
+
 def test_check_needs_account_and_user() -> None:
     with pytest.raises(ValueError, match="missing setting"):
         SnowflakeConnectionType().check(
