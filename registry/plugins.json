@@ -472,10 +472,30 @@
     "snowflake": {
       "type": "resource",
       "package": "phlo-snowflake",
-      "description": "Snowflake as a query engine through the Snowflake SQL API; phlo-transform builds models in it",
+      "description": "Snowflake as a query engine through the Snowflake SQL API (phlo-transform builds models in it) and as a warehouse connection for Sling, dlt and exports",
       "author": "Phlo Team",
       "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-snowflake",
       "tags": ["query-engine", "snowflake", "warehouse"],
+      "verified": true,
+      "core": false
+    },
+    "bigquery": {
+      "type": "resource",
+      "package": "phlo-bigquery",
+      "description": "BigQuery as a warehouse connection: Sling and dlt read from it, exports deliver to it",
+      "author": "Phlo Team",
+      "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-bigquery",
+      "tags": ["bigquery", "connection", "warehouse"],
+      "verified": true,
+      "core": false
+    },
+    "databricks": {
+      "type": "resource",
+      "package": "phlo-databricks",
+      "description": "A Databricks SQL warehouse as a connection: Sling and dlt read from it, exports deliver to it",
+      "author": "Phlo Team",
+      "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-databricks",
+      "tags": ["connection", "databricks", "warehouse"],
       "verified": true,
       "core": false
     },

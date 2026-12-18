@@ -11,8 +11,10 @@ dependencies = [
     "cryptography>=44",
     "pyjwt>=2.10",
     "requests>=2.32.5",
+    "snowflake-sqlalchemy>=2.1",
+    "sqlalchemy>=2.0",
 ]
-description = "Snowflake as a Phlo query engine, through the Snowflake SQL API"
+description = "Snowflake as a Phlo query engine and a warehouse pipelines read from and write to"
 name = "phlo-snowflake"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -34,7 +36,7 @@ dev = [
 
 [project.readme]
 content-type = "text/plain"
-text = "Snowflake as a Phlo query engine, through the Snowflake SQL API."
+text = "Snowflake as a Phlo query engine and a warehouse pipelines read from and write to."
 
 [tool.ruff]
 line-length = 100

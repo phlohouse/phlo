@@ -235,6 +235,7 @@ from phlo.capabilities.specs import (
     CheckSeverity,
     ConnectClientSpec,
     ConnectEndpointSpec,
+    ConnectionTypeSpec,
     CoordinationLockSpec,
     DataMigrationSourceSpec,
     DatasetEvidenceSourceSpec,
@@ -338,6 +339,7 @@ def __getattr__(name: str) -> Any:
 __all__ = [
     "AlertSink",
     "AlertDestinationSpec",
+    "ConnectionTypeSpec",
     "ExportDestinationSpec",
     "AlertSinkSpec",
     "AlertSourceSpec",

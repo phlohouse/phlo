@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import stat
+import warnings
 from pathlib import Path
 
 import pytest
@@ -85,6 +86,32 @@ def test_trust_files_carry_the_ca_and_keep_public_roots(tmp_path) -> None:
     assert bundle.count("BEGIN CERTIFICATE") > 1  # public roots stay reachable
     assert (certs / "truststore.p12").stat().st_size > 0
     assert TRUSTSTORE_PASSWORD  # the public CA truststore password is documented
+
+
+def test_trust_files_carry_extra_cas_dropped_into_certs(tmp_path) -> None:
+    """A corporate proxy's CA in certs/*.crt is trusted by every client, not just Dagster."""
+    from cryptography.hazmat.primitives.serialization import pkcs12
+
+    certs = tmp_path / "certs"
+    ensure_certificates(certs, ["nessie"])
+    other = tmp_path / "other"
+    ensure_certificates(other, [])
+    proxy_pem = (other / "ca.crt").read_text().strip()
+    (certs / "corporate-proxy.crt").write_text(proxy_pem + "\n")
+    (certs / "not-a-cert.crt").write_text("garbage")
+
+    ensure_certificates(certs, ["nessie"])
+
+    bundle = (certs / "ca-bundle.crt").read_text()
+    assert bundle.startswith((certs / "ca.crt").read_text().strip())
+    assert proxy_pem in bundle
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # some public roots carry a negative serial
+        store = pkcs12.load_pkcs12(
+            (certs / "truststore.p12").read_bytes(), TRUSTSTORE_PASSWORD.encode()
+        )
+    subjects = {entry.certificate.subject for entry in store.additional_certs}
+    assert x509.load_pem_x509_certificate(proxy_pem.encode()).subject in subjects
 
 
 def test_rerun_keeps_everything_and_force_reissues_leaves_but_keeps_the_ca(tmp_path) -> None:

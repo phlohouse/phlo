@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+from typing import Any
 
 import click
 
@@ -29,7 +30,7 @@ from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorizati
 from phlo.cli.output import command_failed_error
 from phlo.logging import get_logger
 from phlo_sling.authorization import get_adapter as get_sling_adapter
-from phlo_sling.connections import apply_sling_connection_env
+from phlo_sling.connections import apply_sling_connection_env, target_bulk_options
 from phlo_sling.settings import get_settings
 
 logger = get_logger(__name__)
@@ -75,7 +76,7 @@ def run_command(
     from sling import Replication, Sling
 
     enforce_surface_mutation_authorization("sling.run", get_sling_adapter)
-    apply_sling_connection_env()
+    apply_sling_connection_env(names=[source, target, *_replication_connections(replication)])
     resolved_mode = mode or get_settings().sling_default_mode
 
     if replication:
@@ -87,13 +88,17 @@ def run_command(
             raise click.UsageError("Provide --target for ad-hoc runs.")
         resolved_target_object = _resolve_target_object(stream=stream, target_object=target_object)
         click.echo(f"Replicating {stream} from {source}")
-        config = Sling(
-            src_conn=source,
-            src_stream=stream,
-            tgt_conn=target,
-            tgt_object=resolved_target_object,
-            mode=resolved_mode,
-        )
+        arguments: dict[str, Any] = {
+            "src_conn": source,
+            "src_stream": stream,
+            "tgt_conn": target,
+            "tgt_object": resolved_target_object,
+            "mode": resolved_mode,
+        }
+        bulk = target_bulk_options(target)
+        if bulk:
+            arguments["tgt_options"] = bulk
+        config = Sling(**arguments)
         config.run()
     else:
         raise click.UsageError("Provide --replication YAML or --source/--stream.")
@@ -120,6 +125,14 @@ def conns_command(auto: bool) -> None:
                 click.echo(f"  {name}: {conn_type} ({host})")
         else:
             click.echo("No auto-discovered connections found.")
+
+        from phlo_sling.connections import project_connection_names
+
+        declared = sorted(project_connection_names())
+        if declared:
+            click.echo("\nConnections in phlo.yaml (check them with `phlo connections list`):")
+            for name in declared:
+                click.echo(f"  {name}")
 
     click.echo("\nSling native connections:")
     try:
@@ -150,7 +163,7 @@ def discover_command(connection: str, schema: str | None, output_format: str) ->
 
     Raises: click.ClickException if discovery fails.
     """
-    apply_sling_connection_env()
+    apply_sling_connection_env(names=[connection])
 
     try:
         command = ["conns", "discover", connection]
@@ -178,6 +191,19 @@ def discover_command(connection: str, schema: str | None, output_format: str) ->
             details=[f"Connection: {connection}"],
             run="phlo sling conns",
         ) from exc
+
+
+def _replication_connections(replication: str | None) -> list[str]:
+    """The source and target connection names a replication YAML file names."""
+    if not replication:
+        return []
+    import yaml
+
+    with open(replication, encoding="utf-8") as handle:
+        document = yaml.safe_load(handle) or {}
+    if not isinstance(document, dict):
+        return []
+    return [str(document[key]) for key in ("source", "target") if document.get(key)]
 
 
 def _resolve_target_object(stream: str, target_object: str | None) -> str:

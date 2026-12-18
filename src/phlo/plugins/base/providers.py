@@ -21,6 +21,7 @@ from phlo.capabilities.specs import (
     CatalogSpec,
     ConnectClientSpec,
     ConnectEndpointSpec,
+    ConnectionTypeSpec,
     DataMigrationSourceSpec,
     EventSourceSpec,
     ExportDestinationSpec,
@@ -160,6 +161,10 @@ class ResourceProviderPlugin(Plugin, ABC):
 
     def get_export_destinations(self) -> Iterable[ExportDestinationSpec]:
         """Return export destination capability specs exposed by this plugin."""
+        return []
+
+    def get_connection_types(self) -> Iterable[ConnectionTypeSpec]:
+        """Return connection type capability specs (``phlo.yaml`` ``connections:``) of this plugin."""
         return []
 
     def get_alert_sources(self) -> Iterable[AlertSourceSpec]:

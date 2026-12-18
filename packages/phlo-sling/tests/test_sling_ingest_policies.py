@@ -58,7 +58,7 @@ def fake_sling(monkeypatch):
     import sling
 
     monkeypatch.setattr(sling, "Sling", FakeSling)
-    monkeypatch.setattr("phlo_sling.connections.apply_sling_connection_env", lambda: None)
+    monkeypatch.setattr("phlo_sling.connections.apply_sling_connection_env", lambda **_: None)
 
 
 def _register(**policy):

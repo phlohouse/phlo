@@ -1,5 +1,5 @@
 {
-  "component_count": 123,
+  "component_count": 125,
   "components": [
     {
       "applicable_gates": [
@@ -243,6 +243,15 @@
     {
       "applicable_gates": [],
       "blockers": [],
+      "component": "package:phlo-bigquery",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
       "component": "package:phlo-catalog-plugin",
       "current_maturity": "preview",
       "readiness": "not gated",
@@ -294,6 +303,15 @@
       "readiness": "passed",
       "target_profile": "blessed_core",
       "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-databricks",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
     },
     {
       "applicable_gates": [

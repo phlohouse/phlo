@@ -11,7 +11,7 @@ Phlo `0.20.0` is `alpha` and production readiness is `false`, so a supported pac
 | Status | Packages |
 | --- | --- |
 | [Supported](#supported) | 37 |
-| [Preview](#preview) | 12 |
+| [Preview](#preview) | 14 |
 | [Development only](#development-only) | 3 |
 
 ## Supported
@@ -67,7 +67,9 @@ These work and have tests, but sit outside the v1 guarantee. Their behaviour, se
 | `phlo-airbyte` | Run Airbyte connection syncs (self-managed or Cloud) as Phlo ingestion assets | no | outside v1 | 0.17.0 |
 | `phlo-airflow` | Apache Airflow orchestrator for Phlo: run a project's assets, checks and schedules as Airflow DAGs | no | outside v1 | 0.1.0 |
 | `phlo-alloy` | alloy service plugin for Phlo | no | optional | 0.17.0 |
+| `phlo-bigquery` | BigQuery as a warehouse Phlo pipelines read from and write to | no | outside v1 | 0.1.0 |
 | `phlo-catalog-plugin` | phlo-catalog service wiring, hook consumer, ADR 0072 schema, and CLI for Phlo | no | outside v1 | 0.2.0 |
+| `phlo-databricks` | Databricks SQL warehouses as a warehouse Phlo pipelines read from and write to | no | outside v1 | 0.1.0 |
 | `phlo-fivetran` | Fivetran connections as Phlo ingestion assets: start or record syncs, wait for them, and record the tables they land | no | outside v1 | 0.2.0 |
 | `phlo-grafana` | grafana service plugin for Phlo | no | optional | 0.19.0 |
 | `phlo-kafka` | Kafka ingestion service plugin for Phlo | no | outside v1 | 0.19.0 |
@@ -75,7 +77,7 @@ These work and have tests, but sit outside the v1 guarantee. Their behaviour, se
 | `phlo-openmetadata` | OpenMetadata integration for Phlo | no | outside v1 | 0.17.0 |
 | `phlo-polaris` | Apache Polaris catalog service plugin for Phlo | no | outside v1 | 0.19.0 |
 | `phlo-prometheus` | prometheus service plugin for Phlo | no | optional | 0.17.0 |
-| `phlo-snowflake` | Snowflake as a Phlo query engine, through the Snowflake SQL API | no | outside v1 | 0.1.0 |
+| `phlo-snowflake` | Snowflake as a Phlo query engine and a warehouse pipelines read from and write to | no | outside v1 | 0.1.0 |
 
 ## Development only
 

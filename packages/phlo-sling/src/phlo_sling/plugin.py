@@ -23,12 +23,19 @@ from phlo.capabilities import (
     WorkflowWizardContribution,
     WorkflowWizardField,
 )
-from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, WorkflowAuthoringSpec
+from phlo.capabilities.specs import (
+    AssetCheckSpec,
+    AssetSpec,
+    ExportDestinationSpec,
+    ResourceSpec,
+    WorkflowAuthoringSpec,
+)
 from phlo.plugins.base import (
     AssetProviderPlugin,
     IngestionProviderPlugin,
     IngestionWorkflow,
     PluginMetadata,
+    ResourceProviderPlugin,
     WorkflowFinding,
 )
 
@@ -156,6 +163,32 @@ class SlingAssetProvider(AssetProviderPlugin):
         Typically called during testing or plugin reload scenarios.
         """
         clear_sling_assets()
+
+
+class SlingResourceProvider(ResourceProviderPlugin):
+    """Provides the ``connection://`` export destination, loaded through Sling."""
+
+    @property
+    def metadata(self) -> PluginMetadata:
+        """Return plugin metadata for resource provider registration."""
+        return PluginMetadata(
+            name="sling",
+            version="0.1.0",
+            plugin_api=">=1.0,<2",
+            description="Sling loads of export outputs into phlo.yaml connections",
+        )
+
+    def get_resources(self) -> list[ResourceSpec]:
+        """No resources: the provider only adds an export destination."""
+        return []
+
+    def get_export_destinations(self) -> list[ExportDestinationSpec]:
+        """Load ``@phlo.export`` outputs into a ``connections:`` database's tables."""
+        from phlo_sling.export_destination import ConnectionTableDestination
+
+        return [
+            ExportDestinationSpec(name="connection_table", provider=ConnectionTableDestination())
+        ]
 
 
 class SlingIngestionProvider(IngestionProviderPlugin):

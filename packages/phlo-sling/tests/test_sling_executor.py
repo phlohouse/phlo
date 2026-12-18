@@ -118,7 +118,7 @@ def test_run_ingestion_injects_auto_connections(monkeypatch) -> None:
             calls.append("run")
 
     monkeypatch.setattr(
-        "phlo_sling.connections.apply_sling_connection_env", lambda: calls.append("env")
+        "phlo_sling.connections.apply_sling_connection_env", lambda **_: calls.append("env")
     )
     monkeypatch.setattr("sling.Sling", _FakeSling)
 
@@ -168,7 +168,7 @@ def test_run_without_a_destination_lands_in_the_table_store(
         def run(self) -> None:
             calls.append("direct")
 
-    monkeypatch.setattr("phlo_sling.connections.apply_sling_connection_env", lambda: None)
+    monkeypatch.setattr("phlo_sling.connections.apply_sling_connection_env", lambda **_: None)
     monkeypatch.setattr("sling.Sling", _FakeSling)
     monkeypatch.setattr(
         SlingIngester, "_run_staged", lambda self, *_args: calls.append("staged") or "staged"
