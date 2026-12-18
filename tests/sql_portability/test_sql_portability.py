@@ -128,3 +128,19 @@ def test_date_casts_of_timestamp_text_are_ported_for_trino(read: str) -> None:
 
 def test_date_casts_between_lenient_dialects_are_left_alone() -> None:
     assert check_sql("select cast(a as date) from t", read="snowflake", write="duckdb") == []
+
+
+@pytest.mark.parametrize(
+    "sql",
+    ["select *, count(*) as n from t group by all", "select t.*, count(*) from t group by all"],
+)
+def test_group_by_all_with_a_star_is_left_for_a_hand_rewrite(sql: str) -> None:
+    result = port_sql(sql, read="duckdb", write="trino")
+    assert result.sql is None
+    assert any("GROUP BY ALL" in issue.reason for issue in result.issues)
+
+
+@pytest.mark.parametrize("sql", ["", "  \n\t", "{{ config(materialized='table') }}\n-- only\n"])
+def test_empty_or_config_only_sql_has_no_issues(sql: str) -> None:
+    assert check_sql(sql, read="snowflake", write="trino") == []
+    assert port_sql(sql, read="snowflake", write="trino").issues == []

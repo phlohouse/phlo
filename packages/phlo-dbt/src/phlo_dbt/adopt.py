@@ -21,6 +21,7 @@ target from the engine phlo runs dbt on.
 
 from __future__ import annotations
 
+import ast
 import os
 import re
 import shutil
@@ -55,9 +56,8 @@ _SKIP_DIRS = frozenset(
 )
 _SKIP_FILES = frozenset({"profiles.yml", ".user.yml", ".env"})
 _DATABASE_KEYS = frozenset({"database", "+database", "target_database", "+target_database"})
-_DATABASE_ARG = r"""\b(?:target_)?database\s*=\s*(?:'[^']*'|"[^"]*")"""
-# The argument and the comma before it, or (as the first argument) the comma after it.
-_CONFIG_DATABASE = re.compile(rf"\s*,\s*{_DATABASE_ARG}|(?<=\()\s*{_DATABASE_ARG}\s*,?\s*")
+_DATABASE_ARGS = frozenset({"database", "target_database"})
+_HOOK_ARGS = frozenset({"pre_hook", "post_hook"})
 _CONFIG_CALL = re.compile(r"\{\{\s*config\s*\(.*?\)\s*\}\}", re.DOTALL)
 # Model configs only one warehouse's dbt adapter reads; other adapters ignore them.
 _WAREHOUSE_CONFIGS = {
@@ -82,7 +82,12 @@ _WAREHOUSE_CONFIGS = {
     "zorder": "Databricks",
 }
 _HOOK_KEYS = frozenset(
-    {"on-run-start", "on-run-end", "+pre-hook", "+post-hook", "pre-hook", "post-hook"}
+    {
+        "on-run-start",
+        "on-run-end",
+        *(f"{plus}{name}" for plus in ("", "+") for name in ("pre-hook", "post-hook")),
+        *(f"{plus}{name}" for plus in ("", "+") for name in ("pre_hook", "post_hook")),
+    }
 )
 
 
@@ -499,6 +504,97 @@ def _hook_statements(value: Any) -> list[str]:
     return []
 
 
+def _config_arguments(call: str) -> tuple[int, list[tuple[int, int, str, str]]]:
+    """Keyword arguments of a ``config(...)`` call as (start, end, key, value) spans.
+
+    Spans index into ``call``; commas inside quotes, brackets or nested calls
+    (``env_var('X')``) do not split an argument. Returns the index just past
+    the opening parenthesis too, or -1 when the call has none.
+    """
+    opening = call.find("(")
+    if opening < 0:
+        return -1, []
+    spans: list[tuple[int, int]] = []
+    depth, quote, start = 0, "", opening + 1
+    for index in range(opening + 1, len(call)):
+        char = call[index]
+        if quote:
+            quote = "" if char == quote and call[index - 1] != "\\" else quote
+        elif char in "'\"":
+            quote = char
+        elif char in "([{":
+            depth += 1
+        elif char in ")]}" and depth:
+            depth -= 1
+        elif char == ")" or (char == "," and not depth):
+            spans.append((start, index))
+            start = index + 1
+            if char == ")":
+                break
+    arguments = []
+    for first, last in spans:
+        text = call[first:last]
+        key, equals, value = text.partition("=")
+        if not equals or not key.strip().isidentifier():
+            continue
+        lead = len(text) - len(text.lstrip())
+        trail = len(text.rstrip())
+        arguments.append((first + lead, first + trail, key.strip(), value.strip()))
+    return opening + 1, arguments
+
+
+def _drop_database_arguments(call: str) -> str:
+    """Remove ``database=`` and ``target_database=`` (any value) from a ``config()`` call."""
+    while True:
+        opening, arguments = _config_arguments(call)
+        index = next(
+            (i for i, argument in enumerate(arguments) if argument[2] in _DATABASE_ARGS), None
+        )
+        if index is None:
+            return call
+        start, end = arguments[index][0], arguments[index][1]
+        if index > 0:
+            start = arguments[index - 1][1]  # take the comma before it
+        elif index + 1 < len(arguments):
+            end = arguments[index + 1][0]  # first argument: take the comma after it
+        else:
+            start = opening
+            end = call.index(")", end)
+        call = call[:start] + call[end:]
+
+
+def _hook_values(value: str) -> list[str]:
+    """SQL strings written as a literal hook value; Jinja expressions are left out."""
+    try:
+        parsed = ast.literal_eval(value)
+    except (ValueError, SyntaxError):
+        return []
+    return _hook_statements(parsed)
+
+
+def _hook_issues(document: Any, *, read: str, write: str, source: str) -> list[PortabilityIssue]:
+    issues: list[PortabilityIssue] = []
+    for _, key, value in _walk(document):
+        if key in _HOOK_KEYS:
+            for statement in _hook_statements(value):
+                issues.extend(
+                    check_sql(statement, read=read, write=write, source=f"{source} ({key})")
+                )
+    return issues
+
+
+def _sql_hook_issues(sql: str, *, read: str, write: str, source: str) -> list[PortabilityIssue]:
+    issues: list[PortabilityIssue] = []
+    for call in _CONFIG_CALL.findall(sql):
+        for _, _, key, value in _config_arguments(call)[1]:
+            if key in _HOOK_ARGS:
+                for statement in _hook_values(value):
+                    issues.extend(
+                        check_sql(statement, read=read, write=write, source=f"{source} ({key})")
+                    )
+    return issues
+
+
 def _project_notes(
     config: Mapping[str, Any], *, read: str, write: str, source: str
 ) -> tuple[list[str], list[PortabilityIssue]]:
@@ -513,11 +609,7 @@ def _project_notes(
                 f"{source}: `{bare}` is a {_WAREHOUSE_CONFIGS[bare]} setting that "
                 f"{display_name(write)} ignores"
             )
-        if key in _HOOK_KEYS:
-            for statement in _hook_statements(value):
-                issues.extend(
-                    check_sql(statement, read=read, write=write, source=f"{source} ({key})")
-                )
+    issues.extend(_hook_issues(dict(config), read=read, write=write, source=source))
     return notes, issues
 
 
@@ -862,6 +954,9 @@ def _adapt(
         except (OSError, yaml.YAMLError):
             document = None
         report.notes.extend(_yaml_config_notes(document, _relative(path, project), write))
+        report.hand_port.extend(
+            _hook_issues(document, read=read, write=write, source=_relative(path, project))
+        )
         changed, kept = _edit_yaml_file(path, project_file=False, source_schema=source_schema)
         if changed:
             report.edits.append(
@@ -881,10 +976,11 @@ def _adapt(
     for file in sql_files(sql_paths(project, config)):
         relative = _relative(file, project)
         text = file.read_text(encoding="utf-8")
-        cleaned = _CONFIG_CALL.sub(lambda match: _CONFIG_DATABASE.sub("", match.group(0)), text)
+        cleaned = _CONFIG_CALL.sub(lambda match: _drop_database_arguments(match.group(0)), text)
         if cleaned != text:
             report.edits.append(f"{relative}: removed the warehouse database from config()")
         report.notes.extend(_sql_config_notes(cleaned, relative, write))
+        report.hand_port.extend(_sql_hook_issues(cleaned, read=read, write=write, source=relative))
         if port:
             result = port_sql(cleaned, read=read, write=write, source=relative, known=known)
             final = result.sql if result.sql is not None else cleaned

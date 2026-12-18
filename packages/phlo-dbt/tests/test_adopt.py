@@ -317,9 +317,18 @@ def test_seeds_named_like_source_tables_get_a_properties_file(tmp_path: Path) ->
         ),
         (
             "{{ config(\n    target_database='ANALYTICS',\n    materialized='table'\n) }}",
-            "{{ config(materialized='table'\n) }}",
+            "{{ config(\n    materialized='table'\n) }}",
         ),
         ("{{ config(a='1', database='X', b='2') }}", "{{ config(a='1', b='2') }}"),
+        (
+            "{{ config(database=env_var('DBT_DATABASE', 'A,B'), materialized='table') }}",
+            "{{ config(materialized='table') }}",
+        ),
+        (
+            "{{ config(materialized='table', target_database=var('warehouse_db')) }}",
+            "{{ config(materialized='table') }}",
+        ),
+        ("{{ config(database=target.database) }}", "{{ config() }}"),
     ],
 )
 def test_database_is_removed_from_config_in_any_position(
@@ -378,3 +387,23 @@ def test_a_model_that_would_replace_its_source_table_is_refused() -> None:
         refuse_models_over_sources(manifest, Path("p"))
     manifest["nodes"]["model.p.customers"]["schema"] = "raw_marts"
     refuse_models_over_sources(manifest, Path("p"))
+
+
+def test_hooks_in_properties_and_model_config_are_checked(tmp_path: Path) -> None:
+    source = _shop_copy(tmp_path)
+    model = source / "models" / "marts" / "order_statuses.sql"
+    model.write_text(
+        "{{ config(post_hook=\"alter session set query_tag = 'x'\", materialized='table') }}\n"
+        "select 1 as id\n",
+        encoding="utf-8",
+    )
+    properties = source / "models" / "marts" / "schema.yml"
+    document = yaml.safe_load(properties.read_text(encoding="utf-8"))
+    document["models"][0].setdefault("config", {})["pre-hook"] = [
+        "alter session set timezone = 'UTC'"
+    ]
+    properties.write_text(yaml.safe_dump(document), encoding="utf-8")
+    _, report = _adopt_copy(source, tmp_path)
+    sources = [issue.source for issue in report.hand_port]
+    assert "models/marts/order_statuses.sql (post_hook)" in sources
+    assert "models/marts/schema.yml (pre-hook)" in sources

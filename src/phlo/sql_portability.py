@@ -221,6 +221,8 @@ def _called_names(sql: str, read: str) -> dict[int, set[str]]:
     found: dict[int, set[str]] = {}
     statement = 1
     tokens = sqlglot.tokenize(sql, read=read)
+    if not tokens:
+        return found
     previous: list[Any] = [None, *tokens[:-1]]
     for token, following, before in zip(tokens, [*tokens[1:], None], previous, strict=True):
         if before is not None and before.token_type == TokenType.STAR:
@@ -446,12 +448,28 @@ def check_sql(
     return issues
 
 
-def _expand_group_by_all(tree: exp.Expr) -> None:
-    """Replace ``GROUP BY ALL`` with the ordinals of the select list's plain columns."""
-    for select in tree.find_all(exp.Select):
-        group = select.args.get("group")
-        if group is None or not group.args.get("all") or group.expressions:
-            continue
+def _expand_group_by_all(tree: exp.Expr) -> bool:
+    """Replace ``GROUP BY ALL`` with the ordinals of the select list's plain columns.
+
+    Returns False, leaving the tree as it was, when a select list holds a
+    ``*``: it stands for several columns, so no ordinal can name them.
+    """
+    selects = [
+        select
+        for select in tree.find_all(exp.Select)
+        if (group := select.args.get("group")) is not None
+        and group.args.get("all")
+        and not group.expressions
+    ]
+    if any(
+        isinstance(projection, exp.Star)
+        or isinstance(projection.unalias(), exp.Star)
+        or (isinstance(projection, exp.Column) and isinstance(projection.this, exp.Star))
+        for select in selects
+        for projection in select.expressions
+    ):
+        return False
+    for select in selects:
         ordinals = [
             exp.Literal.number(position)
             for position, projection in enumerate(select.expressions, start=1)
@@ -461,6 +479,7 @@ def _expand_group_by_all(tree: exp.Expr) -> None:
             select.set("group", exp.Group(expressions=ordinals))
         else:
             select.set("group", None)
+    return True
 
 
 def _protect_jinja(sql: str) -> tuple[str, list[str], list[str]]:
@@ -553,8 +572,8 @@ def port_sql(
     try:
         trees = [_read_semantics(tree, read) for tree in _parse(protected, read)]
         for tree in trees:
-            if write not in _GROUP_BY_ALL:
-                _expand_group_by_all(tree)
+            if write not in _GROUP_BY_ALL and not _expand_group_by_all(tree):
+                return PortResult(None, issues)
         body = ";\n\n".join(_render(tree, write, pretty=True) for tree in trees)
     except SqlglotError:
         return PortResult(None, issues)

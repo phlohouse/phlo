@@ -354,8 +354,34 @@ class DuckLakeResource:
         whether a row changed. With ``policy.soft_delete`` the batch is the
         full set of live rows (per ``delete_scope`` values when set): other
         live keys get ``_phlo_deleted_at``, and a key that returns is live
-        again. Nothing is committed when no row changed.
+        again. Nothing is committed when no row changed. Retried when a
+        concurrent writer held the catalogue.
         """
+        return retry_transient(
+            lambda: self._change_merge_once(
+                table_name=table_name,
+                data_path=data_path,
+                unique_key=unique_key,
+                policy=policy,
+                override_ref=override_ref,
+                deduplication_method=deduplication_method,
+                deduplication_order_by=deduplication_order_by,
+                schema_policy=schema_policy,
+            )
+        )
+
+    def _change_merge_once(
+        self,
+        *,
+        table_name: str,
+        data_path: str | Path,
+        unique_key: str,
+        policy: ChangeMergePolicy,
+        override_ref: str | None = None,
+        deduplication_method: str | None = None,
+        deduplication_order_by: str | None = None,
+        schema_policy: SchemaPolicy = "strict",
+    ) -> dict[str, int]:
         check_ref(override_ref)
         name = self._name(table_name)
         incoming = _deduplicate(

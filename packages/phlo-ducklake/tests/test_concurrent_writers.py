@@ -52,3 +52,23 @@ def test_other_failures_and_exhausted_retries_are_raised() -> None:
 
     with pytest.raises(duckdb.IOException):
         retry_transient(locked, attempts=2)
+
+
+def test_change_merge_writes_are_retried(monkeypatch: pytest.MonkeyPatch) -> None:
+    from phlo_ducklake.resource import DuckLakeResource
+
+    calls: list[dict[str, object]] = []
+
+    def once(self: DuckLakeResource, **kwargs: object) -> dict[str, int]:
+        calls.append(kwargs)
+        if len(calls) == 1:
+            raise duckdb.TransactionException("Failed to commit DuckLake transaction.")
+        return {"rows_inserted": 1}
+
+    monkeypatch.setattr(DuckLakeResource, "_change_merge_once", once)
+    store = object.__new__(DuckLakeResource)
+    result = store.change_merge_parquet(
+        table_name="raw.orders", data_path="x.parquet", unique_key="id", policy=object()
+    )
+    assert result == {"rows_inserted": 1}
+    assert len(calls) == 2 and calls[1]["unique_key"] == "id"

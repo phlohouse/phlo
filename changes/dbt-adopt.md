@@ -7,4 +7,4 @@
 - phlo-dbt: a dbt project whose model would write over a table one of its sources reads is refused at load instead of replacing the ingested rows
 - phlo-duckdb: `phlo duckdb portability` now reports DuckDB date casts of timestamp text, which Trino rejects at run time
 - phlo-dlt: an ingestion asset that returns a plain list of rows, a DataFrame or an Arrow table without a pyarrow table schema no longer fails with "Resource name is missing"
-- phlo-ducklake: ingestion runs that start together on a new lake no longer fail with "database is locked" or a DuckLake commit conflict, and a failed commit reports its own error instead of "cannot rollback - no transaction is active"
+- phlo-ducklake: ingestion runs (plain and change-tracking merges) that start together on a new lake no longer fail with "database is locked" or a DuckLake commit conflict, and a failed commit reports its own error instead of "cannot rollback - no transaction is active"
