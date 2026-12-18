@@ -2527,6 +2527,17 @@ async def _start_queued(model: Any, queue: Any, logical_run_id: str) -> None:
         raise
 
 
+async def _start_wap_launches(
+    model: Any, wap: bool, dry_run: bool, results: list[dict[str, Any]]
+) -> None:
+    """Start the WAP launches a plan queued, a few at a time (see ``_start_queued_all``)."""
+    if not wap or dry_run or model is None or FEATURE_WAP_QUEUE not in model.features:
+        return
+    queued = [str(item["logical_run_id"]) for item in results if item.get("logical_run_id")]
+    if queued:
+        await _start_queued_all(model, queued)
+
+
 _START_CONCURRENCY = 16
 
 
@@ -2994,7 +3005,10 @@ async def v1_asset_materialize(
 
     async def launch(request: dict[str, Any]) -> dict[str, Any]:
         if wap and not request.get("dry_run"):
-            return await _queue_wap_launch(model, asset_id, {**request, "environment": env})
+            # Queued now, started together once every run is in line (below).
+            return await _queue_wap_launch(
+                model, asset_id, {**request, "environment": env}, start=False
+            )
         if model is not None:
             return await _read_model_launch(model, asset_id, request)
         if provider is None:
@@ -3061,6 +3075,7 @@ async def v1_asset_materialize(
                 results.append(result)
                 if result.get("accepted") is not True:
                     break
+            await _start_wap_launches(model, wap, payload.dry_run, results)
             return {
                 "accepted": len(results) == len(plan["runs"])
                 and all(item.get("accepted") is True for item in results),
@@ -3070,7 +3085,7 @@ async def v1_asset_materialize(
                 "plan_hash": payload.plan_hash,
                 "dry_run": payload.dry_run,
             }
-        return await launch(
+        result = await launch(
             {
                 **payload.model_dump(),
                 "repository_location_name": target.dagster_location,
@@ -3078,6 +3093,8 @@ async def v1_asset_materialize(
                 "tags": tags,
             },
         )
+        await _start_wap_launches(model, wap, payload.dry_run, [result])
+        return result
 
     intent = payload.model_dump(exclude={"idempotency_key"})
     intent_digest = hashlib.sha256(

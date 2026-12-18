@@ -922,3 +922,26 @@ def test_a_wap_backfill_queues_in_order_then_starts_every_partition(monkeypatch,
     queued = WapLaunchQueue(tmp_path).queued()
     # Their place in line follows the partitions, whatever order they started in.
     assert [launch.launch["partition_key"] for launch in queued] == partitions
+
+
+def test_a_plan_s_queued_wap_launches_are_started_once_all_are_in_line(monkeypatch, tmp_path):
+    import asyncio
+
+    from phlo.capabilities.orchestrator_reads import FEATURE_WAP_QUEUE
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    started: list[str] = []
+
+    class Model:
+        features = frozenset({FEATURE_WAP_QUEUE})
+
+        async def start_queued_launch(self, logical_run_id):
+            started.append(logical_run_id)
+
+    results = [{"logical_run_id": "request-a"}, {"logical_run_id": "request-b"}]
+    asyncio.run(v1_assets._start_wap_launches(Model(), True, False, results))
+    assert sorted(started) == ["request-a", "request-b"]
+    # A dry run, or WAP off, starts nothing.
+    asyncio.run(v1_assets._start_wap_launches(Model(), True, True, results))
+    asyncio.run(v1_assets._start_wap_launches(Model(), False, False, results))
+    assert len(started) == 2
