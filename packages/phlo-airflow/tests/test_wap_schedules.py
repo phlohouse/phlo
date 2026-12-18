@@ -111,7 +111,11 @@ def test_finish_records_only_the_runs_that_started(monkeypatch):
     monkeypatch.setattr(
         wap.TaskSdkApi, "dag_run_state", lambda self, dag, run: states.get((dag, run))
     )
-    monkeypatch.setattr(wap, "record_batch_runs", lambda lid, runs: recorded.append((lid, runs)))
+    monkeypatch.setattr(
+        wap,
+        "record_batch_runs",
+        lambda lid, runs, complete: recorded.append((lid, runs, complete)),
+    )
     started = {
         "logical_run_id": "airflow-1",
         "run_ids": {"0": "b__0", "1": "b__1"},
@@ -130,7 +134,8 @@ def test_finish_records_only_the_runs_that_started(monkeypatch):
             dag_run=SimpleNamespace(dag_id="phlo_wap_cron_x"),
             run_id="scheduled__1",
         )
-    assert recorded == [("airflow-1", [("phlo_orders", "b__0")])]
+    # phlo_events never started, so the batch is incomplete and never publishes.
+    assert recorded == [("airflow-1", [("phlo_orders", "b__0")], False)]
 
 
 def test_finish_after_a_skipped_start_records_nothing(monkeypatch):
@@ -234,3 +239,364 @@ def test_a_tick_while_a_batch_waits_joins_it(launches, tmp_path):
     with pytest.raises(AirflowSkipException, match="airflow-waiting"):
         wap_schedules.start_batch("cron", "phlo_wap_cron_x", RUNS, PARTITIONS, **_context())
     assert launches == []
+
+
+def _orders_spec():
+    from phlo.capabilities.specs import AssetSpec, RunSpec
+
+    return AssetSpec(
+        key="orders",
+        group="sales",
+        description=None,
+        partitions=PartitionSpec(kind="daily"),
+        run=RunSpec(fn=lambda *_a, **_k: None),
+    )
+
+
+def _request_context(logical):
+    return {"dag_run": SimpleNamespace(run_after=TICK, conf={"logical_run_id": logical})}
+
+
+def test_a_requested_launch_is_prepared_and_handed_its_dag_run(launches, tmp_path):
+    """The Observatory queued it; the requests DAG prepares it like phlo materialize."""
+    from phlo.orchestrators.wap.serial import WapLaunchQueue, request_launch
+
+    queue = WapLaunchQueue(tmp_path)
+    queued = request_launch(
+        queue,
+        assets=["orders"],
+        requested_by="alice",
+        request_id="k-1",
+        partition_key="2026-12-16",
+        partitioned_keys=["orders"],
+        tags={"phlo/actor": "alice"},
+        environment="dev",
+    )
+
+    result = wap_schedules.start_request(
+        [_orders_spec()], {"orders": "phlo_orders"}, **_request_context(queued.logical_run_id)
+    )
+
+    (started,) = launches
+    assert started["assets"] == ["orders"]
+    assert started["logical_run_id"] == queued.logical_run_id
+    assert started["environment"] == "dev"
+    assert started["tags"] == {"phlo/actor": "alice", "phlo/trigger": "request"}
+    assert result["dag_ids"] == {"0": "phlo_orders"}
+    assert result["confs"]["0"]["partition"] == "2026-12-16"
+    assert result["confs"]["0"]["assets"] == ["orders"]
+    assert result["run_ids"] == {"0": "airflow-batch-1__0_phlo_orders"}
+    assert queue.get(queued.logical_run_id) is None
+
+
+def test_a_request_started_twice_launches_once(launches, monkeypatch, tmp_path):
+    from airflow.sdk.exceptions import AirflowFailException, AirflowSkipException
+    from phlo.orchestrators.wap.serial import WapLaunchQueue, request_launch
+
+    queued = request_launch(
+        WapLaunchQueue(tmp_path), assets=["orders"], requested_by="a", request_id="k"
+    )
+    specs, dag_ids = [_orders_spec()], {"orders": "phlo_orders"}
+    wap_schedules.start_request(specs, dag_ids, **_request_context(queued.logical_run_id))
+    with pytest.raises(AirflowSkipException, match="already launched"):
+        wap_schedules.start_request(specs, dag_ids, **_request_context(queued.logical_run_id))
+    written: dict = {}
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.launch.write_wap_report",
+        lambda logical, **fields: written.setdefault(logical, fields),
+    )
+    with pytest.raises(AirflowFailException, match="No Write-Audit-Publish request is queued"):
+        wap_schedules.start_request(specs, dag_ids, **_request_context("request-unknown"))
+    assert len(launches) == 1
+    # Nothing else would give the vanished request an outcome.
+    assert written["request-unknown"]["status"] == "launch_rejected"
+
+
+def test_a_request_run_that_loses_the_claim_leaves_the_record_to_its_owner(launches, tmp_path):
+    from airflow.sdk.exceptions import AirflowSkipException
+    from phlo.orchestrators.wap.serial import WapLaunchQueue, request_launch
+
+    queue = WapLaunchQueue(tmp_path)
+    queued = request_launch(queue, assets=["orders"], requested_by="a", request_id="k")
+    specs, dag_ids = [_orders_spec()], {"orders": "phlo_orders"}
+    with queue.claim(queued.logical_run_id) as owner:
+        assert owner
+        with pytest.raises(AirflowSkipException, match="another run"):
+            wap_schedules.start_request(specs, dag_ids, **_request_context(queued.logical_run_id))
+        assert queue.get(queued.logical_run_id) is not None
+    assert launches == []
+
+
+def test_a_request_that_fails_to_prepare_ends_rejected(launches, monkeypatch, tmp_path):
+    """Nothing asks again for an Observatory request, so a failure must be visible."""
+    from phlo.orchestrators.wap.serial import WapLaunchQueue, request_launch
+
+    written: dict = {}
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.launch.write_wap_report",
+        lambda logical, **fields: written.setdefault(logical, fields),
+    )
+
+    def start_batch(assets, **kwargs):
+        raise RuntimeError("catalog unavailable")
+
+    monkeypatch.setattr(wap, "start_batch", start_batch)
+    queue = WapLaunchQueue(tmp_path)
+    queued = request_launch(queue, assets=["orders"], requested_by="a", request_id="k")
+    with pytest.raises(RuntimeError, match="catalog unavailable"):
+        wap_schedules.start_request(
+            [_orders_spec()], {"orders": "phlo_orders"}, **_request_context(queued.logical_run_id)
+        )
+    fields = written[queued.logical_run_id]
+    assert (fields["status"], fields["failure_reason"]) == ("launch_rejected", "launch_failed")
+    assert "catalog unavailable" in fields["launch_error"]
+    assert queue.get(queued.logical_run_id) is None
+
+
+def test_the_requests_dag_starts_one_launch_and_records_its_run():
+    from airflow.sdk import DAG
+
+    dag = wap_schedules.requests_dag(
+        DAG(wap_schedules.REQUESTS_DAG_ID, schedule=None, auto_register=False),
+        assets=[_orders_spec()],
+        dag_ids={"orders": "phlo_orders"},
+    )
+    assert [task.task_id for task in dag.topological_sort()] == [
+        wap_schedules.START_TASK,
+        "run",
+        wap_schedules.FINISH_TASK,
+    ]
+    assert dag.get_task(wap_schedules.FINISH_TASK).trigger_rule == "all_done"
+
+
+def test_the_sweep_starts_only_requests_whose_start_was_lost(monkeypatch, tmp_path):
+    """The API queued them, but only some got a phlo_wap_requests run."""
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    from phlo.orchestrators.wap.serial import WapLaunchQueue, request_launch
+
+    queue = WapLaunchQueue(tmp_path)
+    lost, started, launched, waiting = (
+        request_launch(queue, assets=[name], requested_by="a", request_id=name).logical_run_id
+        for name in ("lost", "started", "launched", "waiting")
+    )
+    queue.hold(waiting)  # Its run is waiting in line right now.
+    # Prepared already (its record not yet removed): it has a report.
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.launch._evidence",
+        lambda: SimpleNamespace(read_report={launched: {"status": "launched"}}.get),
+    )
+    runs = {(wap_schedules.REQUESTS_DAG_ID, wap_schedules.request_dag_run_id(started)): "queued"}
+    monkeypatch.setattr(
+        wap.TaskSdkApi, "dag_run_state", lambda self, dag, run: runs.get((dag, run))
+    )
+
+    # Just queued: the API is most likely still starting them.
+    assert wap_schedules.unstarted_requests() == []
+    monkeypatch.setattr(wap_schedules, "SWEEP_GRACE_SECONDS", 0.0)
+    assert wap_schedules.unstarted_requests() == [
+        {
+            "trigger_run_id": wap_schedules.request_dag_run_id(lost),
+            "conf": {"logical_run_id": lost},
+        }
+    ]
+
+
+def test_the_sweep_dag_starts_each_lost_request_once():
+    from airflow.sdk import DAG
+
+    dag = wap_schedules.sweep_dag(
+        DAG(wap_schedules.SWEEP_DAG_ID, schedule=None, auto_register=False)
+    )
+    start = dag.get_task("start")
+    assert start.partial_kwargs["trigger_dag_id"] == wap_schedules.REQUESTS_DAG_ID
+    assert start.partial_kwargs["skip_when_already_exists"] is True
+    assert dag.get_task("find").python_callable is wap_schedules.unstarted_requests
+
+
+def test_finish_counts_a_run_whose_trigger_succeeded_even_if_its_state_is_unknown(monkeypatch):
+    """Airflow could not say the run's state just now; its trigger task proves it started."""
+    recorded: list = []
+    monkeypatch.setattr(wap.TaskSdkApi, "dag_run_state", lambda self, dag, run: None)
+    monkeypatch.setattr(
+        wap.TaskSdkApi,
+        "task_states",
+        lambda self, dag, run: {"start_batch": "success", "run": "success"},
+    )
+    monkeypatch.setattr(
+        wap,
+        "record_batch_runs",
+        lambda lid, runs, complete: recorded.append((lid, runs, complete)),
+    )
+    started = {
+        "logical_run_id": "request-1",
+        "run_ids": {"0": "b__0"},
+        "dag_ids": {"0": "phlo_orders"},
+    }
+    wap_schedules.finish_batch(
+        ti=Ti({wap_schedules.START_TASK: started}),
+        dag_run=SimpleNamespace(dag_id=wap_schedules.REQUESTS_DAG_ID),
+        run_id="request__request-1",
+    )
+    assert recorded == [("request-1", [("phlo_orders", "b__0")], True)]
+
+
+def test_the_sweep_gives_a_request_whose_run_died_early_an_outcome(monkeypatch, tmp_path):
+    """Its run failed before taking the launch over: nothing else would free its assets."""
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    from phlo.orchestrators.wap import serial
+    from phlo.orchestrators.wap.serial import WapLaunchQueue, request_launch
+
+    queue = WapLaunchQueue(tmp_path)
+    died = request_launch(queue, assets=["orders"], requested_by="a", request_id="d")
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.launch._evidence",
+        lambda: SimpleNamespace(read_report=lambda _logical: None),
+    )
+    monkeypatch.setattr(wap.TaskSdkApi, "dag_run_state", lambda self, dag, run: "failed")
+    failed: list = []
+    monkeypatch.setattr(
+        serial, "record_failed_request", lambda logical, error: failed.append((logical, str(error)))
+    )
+    monkeypatch.setattr(wap_schedules, "SWEEP_GRACE_SECONDS", 0.0)
+
+    assert wap_schedules.unstarted_requests() == []
+    assert failed == [
+        (
+            died.logical_run_id,
+            f"its {wap_schedules.REQUESTS_DAG_ID} run "
+            f"{wap_schedules.request_dag_run_id(died.logical_run_id)} failed before preparing it",
+        )
+    ]
+    assert queue.get(died.logical_run_id) is None
+
+
+def test_a_far_back_waiter_polls_less_often(monkeypatch, tmp_path):
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+
+    queue = WapLaunchQueue(tmp_path)
+    waits: list = []
+    answers = iter([[f"r{n}" for n in range(40)], []])
+    monkeypatch.setattr(wap_schedules, "_blockers_now", lambda q, logical: next(answers))
+    wap_schedules._wait_for_earlier_runs(
+        queue, "late", 10.0, per_blocker=True, sleep=waits.append, clock=lambda: 0.0
+    )
+    assert waits == [wap_schedules.QUEUE_POLL_SECONDS * 5]
+
+
+def test_a_request_run_naming_another_kind_of_launch_leaves_it_alone(tmp_path, monkeypatch):
+    """Someone triggered phlo_wap_requests by hand with a cron launch's ID."""
+    from airflow.sdk.exceptions import AirflowFailException
+    from phlo.orchestrators.wap import serial
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.launch._evidence",
+        lambda: SimpleNamespace(read_report=lambda _logical: None),
+    )
+    monkeypatch.setattr(
+        serial, "record_failed_request", lambda *a: pytest.fail("recorded a failure")
+    )
+    queue = WapLaunchQueue(tmp_path)
+    queue.enqueue("cron-abc", ["orders"], {"kind": "cron"})
+    with pytest.raises(AirflowFailException, match="No Write-Audit-Publish request"):
+        wap_schedules.start_request(
+            [_orders_spec()], {"orders": "phlo_orders"}, **_request_context("cron-abc")
+        )
+    assert queue.get("cron-abc").held is False
+
+
+@pytest.mark.parametrize(("start_state", "recorded"), [("failed", True), ("skipped", False)])
+def test_finish_gives_a_request_whose_start_died_an_outcome(monkeypatch, start_state, recorded):
+    from phlo.orchestrators.wap import serial
+
+    failures: list = []
+    monkeypatch.setattr(
+        serial, "record_failed_request", lambda logical, error: failures.append(logical)
+    )
+    monkeypatch.setattr(
+        wap.TaskSdkApi,
+        "task_states",
+        lambda self, dag, run: {wap_schedules.START_TASK: start_state},
+    )
+    from airflow.sdk.exceptions import AirflowFailException
+
+    dag_run = SimpleNamespace(
+        dag_id=wap_schedules.REQUESTS_DAG_ID, conf={"logical_run_id": "request-9"}
+    )
+    try:
+        wap_schedules.finish_batch(ti=Ti(), dag_run=dag_run, run_id="request__request-9")
+    except AirflowFailException:
+        assert start_state == "failed"
+    assert failures == (["request-9"] if recorded else [])
+
+
+def test_the_sweep_keeps_requests_waiting_for_their_run_and_clears_leftovers(monkeypatch, tmp_path):
+    """A long backfill's later requests wait for the DAG's active-run limit."""
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    from phlo.orchestrators.wap import serial
+    from phlo.orchestrators.wap.serial import WapLaunchQueue, request_launch
+
+    queue = WapLaunchQueue(tmp_path)
+    waiting, done = (
+        request_launch(queue, assets=["orders"], requested_by="a", request_id=name).logical_run_id
+        for name in ("waiting", "done")
+    )
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.launch._evidence",
+        lambda: SimpleNamespace(read_report={done: {"status": "launch_rejected"}}.get),
+    )
+    states = {wap_schedules.request_dag_run_id(waiting): "queued"}
+    monkeypatch.setattr(wap.TaskSdkApi, "dag_run_state", lambda self, dag, run: states.get(run))
+    kept: list = []
+    monkeypatch.setattr(WapLaunchQueue, "keep_waiting", lambda self, logical: kept.append(logical))
+    monkeypatch.setattr(serial, "record_failed_request", lambda *a: pytest.fail("failed"))
+    monkeypatch.setattr(wap_schedules, "SWEEP_GRACE_SECONDS", 0.0)
+
+    assert wap_schedules.unstarted_requests() == []
+    assert kept == [waiting]
+    assert queue.get(done) is None  # given an outcome already: it waits for nothing
+
+
+def test_the_sweep_gives_an_expired_request_an_outcome(monkeypatch, tmp_path):
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    from phlo.orchestrators.wap import serial
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+
+    monkeypatch.setattr(WapLaunchQueue, "drop_stale", lambda self: ["request-old", "cron-old"])
+    failed: list = []
+    monkeypatch.setattr(
+        serial, "record_failed_request", lambda logical, error: failed.append(logical)
+    )
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.launch._evidence",
+        lambda: SimpleNamespace(read_report=lambda _logical: None),
+    )
+    assert wap_schedules.unstarted_requests() == []
+    assert failed == ["request-old"]
+
+
+def test_finish_settles_a_prepared_request_whose_start_died_before_its_run(monkeypatch):
+    """Prepared (report launched), then the start task died: no run ever started."""
+    from phlo.orchestrators.wap import serial
+
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.launch._evidence",
+        lambda: SimpleNamespace(read_report=lambda _l: {"status": "launched"}),
+    )
+    monkeypatch.setattr(serial, "record_failed_request", lambda *a: pytest.fail("rewrote"))
+    recorded: list = []
+    monkeypatch.setattr(
+        wap, "record_batch_runs", lambda lid, runs, complete: recorded.append((lid, runs, complete))
+    )
+    monkeypatch.setattr(
+        wap.TaskSdkApi, "task_states", lambda self, dag, run: {wap_schedules.START_TASK: "failed"}
+    )
+    from airflow.sdk.exceptions import AirflowFailException
+
+    dag_run = SimpleNamespace(
+        dag_id=wap_schedules.REQUESTS_DAG_ID, conf={"logical_run_id": "request-7"}
+    )
+    with pytest.raises(AirflowFailException):
+        wap_schedules.finish_batch(ti=Ti(), dag_run=dag_run, run_id="request__request-7")
+    assert recorded == [("request-7", [], False)]

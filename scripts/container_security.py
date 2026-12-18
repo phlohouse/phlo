@@ -820,6 +820,15 @@ def _waived(
     # repository@tag form with the digest stripped, or a tagged variant of it.
     # Only a waiver inside its approval window counts.
     image_name = image.split("@", 1)[0]
+    # Pre-publication builds are scanned as "<published>-development:<sha>"
+    # (build-core-services.yml), so a waiver on the published repository also
+    # covers that candidate build.
+    repository = image_name
+    if ":" in image_name.rsplit("/", 1)[-1]:
+        repository = image_name.rpartition(":")[0]
+    development_name = None
+    if repository.endswith("-development"):
+        development_name = repository.removesuffix("-development")
     for waiver in waivers:
         try:
             approved = _date(waiver.get("approval_date"), "approval_date")
@@ -832,6 +841,8 @@ def _waived(
             continue
         candidate = str(waiver.get("image"))
         if candidate in (image, image_name) or image_name.startswith(candidate + ":"):
+            return True
+        if development_name in (candidate, candidate.split(":", 1)[0]):
             return True
     return False
 

@@ -62,6 +62,7 @@ from phlo.cli.infrastructure.container_backend import (
     ContainerBackend,
     select_project_container_backend,
 )
+from phlo.cli.launcher_link import LAUNCHER_LINK_ENV, run_linked
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.partitions import parse_partitions
 from phlo.cli.output import command_failed_error, json_envelope, service_unavailable_error
@@ -944,7 +945,12 @@ def in_stack_phlo_command(
 
     from phlo_dagster.materialization_command import launched_by
 
-    env = {"PHLO_PROJECT_PATH": "/app", "PHLO_OPERATIONS_JOURNAL_DIR": _IN_STACK_JOURNAL_DIR}
+    env = {
+        "PHLO_PROJECT_PATH": "/app",
+        "PHLO_OPERATIONS_JOURNAL_DIR": _IN_STACK_JOURNAL_DIR,
+        # Ctrl-C here must stop the launcher in the container too.
+        LAUNCHER_LINK_ENV: "1",
+    }
     if user := launched_by():
         env["PHLO_LAUNCHED_BY"] = user
     return backend.container_exec_cmd(
@@ -955,6 +961,7 @@ def in_stack_phlo_command(
         env=env,
         workdir="/app",
         command=with_secret_env(command),
+        interactive=True,
     )
 
 
@@ -979,11 +986,11 @@ def run_in_stack(command: list[str], *, dry_run: bool = False) -> None:
 def _run_forwarded(cmd: list[str], command: list[str]) -> None:
     """Run a forwarded command; its ``--json`` result becomes this command's result."""
     if "--json" not in command:
-        returncode = subprocess.run(cmd, check=False).returncode
+        returncode = run_linked(cmd).returncode
     else:
         # The JSON contract reads this command's output, not the child's
         # file descriptor, so the child's result is echoed through it.
-        result = subprocess.run(cmd, check=False, stdout=subprocess.PIPE, text=True)
+        result = run_linked(cmd, stdout=subprocess.PIPE, text=True)
         returncode = result.returncode
         if result.stdout:
             click.echo(result.stdout.rstrip("\n"))

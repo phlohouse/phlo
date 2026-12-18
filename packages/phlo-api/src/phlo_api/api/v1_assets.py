@@ -9,6 +9,7 @@ import json
 import math
 import re
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 import httpx
@@ -38,6 +39,7 @@ from phlo.capabilities.orchestrator_reads import (
     FEATURE_CHECK_HISTORY,
     FEATURE_LAUNCH,
     FEATURE_PARTITIONS,
+    FEATURE_WAP_QUEUE,
 )
 from phlo_api.observatory_api.dagster import graphql_request, resolve_dagster_url
 from phlo_api.observatory_api.v1_preview import (
@@ -2498,6 +2500,152 @@ async def _read_model_operation_node(
     return node
 
 
+def _wap_launches_queued() -> bool:
+    """Whether materializations are Write-Audit-Publish launches (``wap.enabled``)."""
+    from phlo.infrastructure import load_wap_config
+
+    return load_wap_config().enabled
+
+
+# Run tags that say who asked and what for; routing tags come from the launch.
+_WAP_REQUEST_TAGS = ("phlo/actor", "phlo/materialize_mode", "phlo/full_refresh_asset", "phlo/plan")
+
+
+async def _start_queued(model: Any, queue: Any, logical_run_id: str) -> None:
+    """Ask the orchestrator to start a queued launch.
+
+    Only a refusal proves nothing will start it, so only then does it leave
+    the line. On any other failure (a lost response, a timeout) the
+    orchestrator may have started it, and the run it started needs the record.
+    """
+    from phlo.capabilities.orchestrator_reads import OrchestratorActionRefused
+
+    try:
+        await model.start_queued_launch(logical_run_id)
+    except OrchestratorActionRefused:
+        queue.dequeue(logical_run_id)
+        raise
+
+
+async def _start_wap_launches(
+    model: Any, wap: bool, dry_run: bool, results: list[dict[str, Any]]
+) -> None:
+    """Start the WAP launches a plan queued, a few at a time (see ``_start_queued_all``)."""
+    if not wap or dry_run or model is None or FEATURE_WAP_QUEUE not in model.features:
+        return
+    queued = [str(item["logical_run_id"]) for item in results if item.get("logical_run_id")]
+    if queued:
+        await _start_queued_all(model, queued)
+
+
+def _withdraw_queued(logical_run_ids: list[str]) -> None:
+    """Take back launches queued for a request that then failed part way.
+
+    The caller is told nothing was launched, so none of its queued launches may
+    start later and publish part of what it asked for. One the orchestrator
+    already took over keeps going: its record is held or already gone.
+    """
+    from phlo.config.process import get_process_settings
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+
+    queue = WapLaunchQueue(Path(get_process_settings().get("PHLO_PROJECT_PATH", ".")))
+    for logical_run_id in logical_run_ids:
+        queued = queue.get(logical_run_id)
+        if queued is not None and not queued.held:
+            queue.dequeue(logical_run_id)
+
+
+_START_CONCURRENCY = 16
+
+
+async def _start_queued_all(model: Any, logical_run_ids: list[str]) -> None:
+    """Start many queued launches, at most ``_START_CONCURRENCY`` at once."""
+    import asyncio
+
+    from phlo.config.process import get_process_settings
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+
+    queue = WapLaunchQueue(Path(get_process_settings().get("PHLO_PROJECT_PATH", ".")))
+    gate = asyncio.Semaphore(_START_CONCURRENCY)
+
+    async def start(logical_run_id: str) -> None:
+        async with gate:
+            await _start_queued(model, queue, logical_run_id)
+
+    try:
+        await orchestrator_call(_gather(start(logical) for logical in logical_run_ids))
+    except BaseException:
+        # Told it failed, so none of them may start later from the queue. A
+        # run already taking one over holds its record and keeps it; one
+        # started but still waiting gives its request a failed outcome.
+        _withdraw_queued(logical_run_ids)
+        raise
+
+
+async def _gather(awaitables: Any) -> None:
+    import asyncio
+
+    results = await asyncio.gather(*awaitables, return_exceptions=True)
+    for result in results:
+        if isinstance(result, BaseException):
+            raise result
+
+
+async def _queue_wap_launch(
+    model: Any, asset_id: str, request: dict[str, Any], *, start: bool = True
+) -> dict[str, Any]:
+    """Ask the orchestrator for a Write-Audit-Publish launch of one planned run.
+
+    The API cannot prepare a WAP launch itself: it neither writes WAP reports
+    nor sees the catalog routes the run will. A run it started directly would
+    have no staging branch and be refused, so it queues the launch, and the
+    orchestrator prepares and starts it (``phlo.orchestrators.wap.serial``),
+    after any earlier run of the same assets has settled. An orchestrator
+    whose read model has the ``wap_queue`` feature is told to start it now;
+    others pick queued launches up on their own (Dagster's queued-launch
+    sensor).
+    """
+    from phlo.config.process import get_process_settings
+    from phlo.orchestrators.wap.serial import WapLaunchQueue, request_launch
+
+    tags = {str(k): str(v) for k, v in (request.get("tags") or {}).items() if v}
+    actor = tags.get("phlo/actor") or "observatory"
+    assets = [str(key) for key in request.get("asset_selection") or [asset_id]]
+    partition = request.get("partition_key")
+    queue = WapLaunchQueue(Path(get_process_settings().get("PHLO_PROJECT_PATH", ".")))
+    try:
+        queued = request_launch(
+            queue,
+            assets=assets,
+            requested_by=actor,
+            request_id=str(request["idempotency_key"]),
+            partition_key=partition,
+            # Selected assets share one partition definition (checked by the plan).
+            partitioned_keys=assets if partition else (),
+            tags={key: tags[key] for key in _WAP_REQUEST_TAGS if key in tags},
+            environment=request.get("environment"),
+        )
+    except OSError as exc:
+        raise BackendUnavailableError(
+            "The Write-Audit-Publish launch queue is not writable; nothing was launched."
+        ) from exc
+    if start and model is not None and FEATURE_WAP_QUEUE in model.features:
+        await orchestrator_call(_start_queued(model, queue, queued.logical_run_id))
+    return {
+        "operation": "materialize_asset",
+        "asset_key_path": asset_id,
+        "partition_key": partition,
+        "dry_run": False,
+        "accepted": True,
+        "run_id": None,
+        "status": "QUEUED",
+        "logical_run_id": queued.logical_run_id,
+        "message": f"Queued as Write-Audit-Publish run {queued.logical_run_id}. The "
+        "orchestrator starts it once no earlier run of these assets is still going, and "
+        "phlo publishes it after its checks pass.",
+    }
+
+
 async def _read_model_launch(model: Any, asset_id: str, request: dict[str, Any]) -> dict[str, Any]:
     """Start (or validate) one materialization run through the orchestrator's read model."""
     from phlo_api.api.operation_controls import MutationDeferred
@@ -2839,6 +2987,52 @@ def _require_full_refresh_mfa(request: Request) -> None:
         )
 
 
+async def _launch_plan_runs(
+    launch: Any,
+    plan: dict[str, Any],
+    payload: Any,
+    *,
+    subject: str,
+    asset_id: str,
+    tags: dict[str, str],
+) -> list[dict[str, Any]]:
+    """Launch (or, under WAP, queue) each run of a materialization plan in order."""
+    results = []
+    try:
+        for index, run in enumerate(plan["runs"]):
+            child_key = hashlib.sha256(
+                f"{subject}:{payload.idempotency_key}:{index}".encode()
+            ).hexdigest()
+            result = await launch(
+                {
+                    "job_name": plan["job_name"],
+                    "dry_run": payload.dry_run,
+                    "partition_key": run["partition_key"],
+                    "run_config": run["run_config"],
+                    "asset_selection": plan["selected_assets"],
+                    "repository_location_name": plan["location"],
+                    "repository_name": plan["repository"],
+                    "idempotency_key": child_key,
+                    "tags": {
+                        **tags,
+                        "phlo/materialize_mode": payload.mode,
+                        "phlo/full_refresh_asset": asset_id if payload.mode == "full" else "",
+                        "phlo/plan": payload.plan_hash,
+                        "phlo/ref_hash": plan["ref_hash"],
+                        "phlo/job_snapshot_id": plan["job_snapshot_id"],
+                    },
+                },
+            )
+            results.append(result)
+            if result.get("accepted") is not True:
+                break
+    except BaseException:
+        # Told nothing ran: none of the plan's queued runs may start later.
+        _withdraw_queued([str(i["logical_run_id"]) for i in results if i.get("logical_run_id")])
+        raise
+    return results
+
+
 @router.post("/assets/{asset_id:path}/materialize", response_model=MaterializationResponse)
 async def v1_asset_materialize(
     request: Request,
@@ -2866,7 +3060,25 @@ async def v1_asset_materialize(
     model = active_read_model()
     provider = resolve_orchestrator_operations() if model is None else None
 
+    wap = _wap_launches_queued()
+    if wap and (
+        payload.write_ref not in {None, target.nessie_ref} or payload.run_config is not None
+    ):
+        # A WAP run stages on a branch of its own and publishes to the
+        # environment's ref; it takes no other ref and no caller run config.
+        raise HTTPException(
+            status_code=422,
+            detail="Write-Audit-Publish is on: runs stage on their own branch and publish "
+            f"to {target.nessie_ref} after their checks pass, so choose {target.nessie_ref} "
+            "as the write ref and no run config.",
+        )
+
     async def launch(request: dict[str, Any]) -> dict[str, Any]:
+        if wap and not request.get("dry_run"):
+            # Queued now, started together once every run is in line (below).
+            return await _queue_wap_launch(
+                model, asset_id, {**request, "environment": env}, start=False
+            )
         if model is not None:
             return await _read_model_launch(model, asset_id, request)
         if provider is None:
@@ -2905,34 +3117,10 @@ async def v1_asset_materialize(
                     status_code=409,
                     detail="The ref, job revision, selection or partition config changed. Refresh the estimate.",
                 )
-            results = []
-            for index, run in enumerate(plan["runs"]):
-                child_key = hashlib.sha256(
-                    f"{auth['subject']}:{payload.idempotency_key}:{index}".encode()
-                ).hexdigest()
-                result = await launch(
-                    {
-                        "job_name": plan["job_name"],
-                        "dry_run": payload.dry_run,
-                        "partition_key": run["partition_key"],
-                        "run_config": run["run_config"],
-                        "asset_selection": plan["selected_assets"],
-                        "repository_location_name": plan["location"],
-                        "repository_name": plan["repository"],
-                        "idempotency_key": child_key,
-                        "tags": {
-                            **tags,
-                            "phlo/materialize_mode": payload.mode,
-                            "phlo/full_refresh_asset": asset_id if payload.mode == "full" else "",
-                            "phlo/plan": payload.plan_hash,
-                            "phlo/ref_hash": plan["ref_hash"],
-                            "phlo/job_snapshot_id": plan["job_snapshot_id"],
-                        },
-                    },
-                )
-                results.append(result)
-                if result.get("accepted") is not True:
-                    break
+            results = await _launch_plan_runs(
+                launch, plan, payload, subject=auth["subject"], asset_id=asset_id, tags=tags
+            )
+            await _start_wap_launches(model, wap, payload.dry_run, results)
             return {
                 "accepted": len(results) == len(plan["runs"])
                 and all(item.get("accepted") is True for item in results),
@@ -2942,7 +3130,7 @@ async def v1_asset_materialize(
                 "plan_hash": payload.plan_hash,
                 "dry_run": payload.dry_run,
             }
-        return await launch(
+        result = await launch(
             {
                 **payload.model_dump(),
                 "repository_location_name": target.dagster_location,
@@ -2950,6 +3138,8 @@ async def v1_asset_materialize(
                 "tags": tags,
             },
         )
+        await _start_wap_launches(model, wap, payload.dry_run, [result])
+        return result
 
     intent = payload.model_dump(exclude={"idempotency_key"})
     intent_digest = hashlib.sha256(
@@ -3036,7 +3226,22 @@ async def v1_asset_backfill(
         "phlo/selection": payload.selection,
     }
 
+    wap = _wap_launches_queued()
+
     async def execute() -> dict[str, Any]:
+        if wap and not payload.dry_run:
+            if payload.selection == "all":
+                keys = await _all_partition_keys(model, provider, asset_id)
+            else:
+                keys = partition_keys
+            return await _queue_wap_backfill(
+                model,
+                asset_id,
+                keys,
+                actor=auth["subject"],
+                idempotency_key=payload.idempotency_key,
+                environment=env,
+            )
         if model is not None:
             return await _read_model_backfill(
                 model,
@@ -3099,6 +3304,76 @@ async def v1_asset_backfill(
     return AssetActionResponse(
         env=env, asset_id=asset_id, nessie_ref=target.nessie_ref, result=result
     )
+
+
+async def _all_partition_keys(model: Any, provider: Any, asset_id: str) -> list[str]:
+    """Every partition key of an asset, from the orchestrator that runs it."""
+    if model is not None:
+        return list(await orchestrator_call(model.list_partitions(tuple(asset_id.split("/")))))
+    if provider is None:
+        raise BackendUnavailableError("The orchestrator is unavailable.")
+    listed = await provider.list_partitions(asset_id)
+    if isinstance(listed, dict):
+        raise BackendUnavailableError("The orchestrator did not list this asset's partitions.")
+    return [
+        str(item["partition_key"] if isinstance(item, dict) else item.partition_key)
+        for item in listed
+    ]
+
+
+async def _queue_wap_backfill(
+    model: Any,
+    asset_id: str,
+    partitions: list[str],
+    *,
+    actor: str,
+    idempotency_key: str,
+    environment: str,
+) -> dict[str, Any]:
+    """A Write-Audit-Publish backfill: one queued launch per partition, oldest first."""
+    keys = sorted(dict.fromkeys(partitions))
+    if not keys:
+        raise HTTPException(status_code=422, detail="No partitions were selected.")
+    if len(keys) > 500:
+        raise HTTPException(status_code=422, detail="Backfill exceeds the 500-partition limit.")
+    queued: list[str] = []
+    # Queue every partition first, in order (their place in line), then ask
+    # the orchestrator to start them a few at a time, so a large backfill
+    # answers in seconds rather than one round trip after another.
+    try:
+        for key in keys:
+            result = await _queue_wap_launch(
+                model,
+                asset_id,
+                {
+                    "asset_selection": [asset_id],
+                    "partition_key": key,
+                    "idempotency_key": hashlib.sha256(
+                        f"{actor}:{idempotency_key}:{key}".encode()
+                    ).hexdigest(),
+                    "tags": {"phlo/actor": actor},
+                    "environment": environment,
+                },
+                start=False,
+            )
+            queued.append(result["logical_run_id"])
+    except BaseException:
+        _withdraw_queued(queued)
+        raise
+    if model is not None and FEATURE_WAP_QUEUE in model.features:
+        await _start_queued_all(model, queued)
+    return {
+        "operation": "backfill_asset",
+        "asset_key_path": asset_id,
+        "dry_run": False,
+        "accepted": True,
+        "run_id": None,
+        "status": "QUEUED",
+        "message": f"Queued {len(queued)} Write-Audit-Publish runs, one per partition. The "
+        "orchestrator starts each once the run before it has settled; phlo publishes each "
+        "after its checks pass.",
+        "details": {"partitions": keys, "partition_count": len(keys), "logical_run_ids": queued},
+    }
 
 
 async def _read_model_backfill(

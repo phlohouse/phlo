@@ -475,7 +475,9 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
             for spec in unattended
             if spec.run and spec.run.watch
         )
-        if wap_enabled and (schedules or sensors):
+        # Under WAP the sensor also starts launches the API queued (Observatory
+        # Materialize and Backfill), so it runs even without cron or watch.
+        if wap_enabled:
             from phlo_dagster.wap_schedules import build_wap_queued_launch_sensor
 
             sensors.append(build_wap_queued_launch_sensor())
@@ -912,9 +914,10 @@ def _asset_runtime(context: dg.AssetExecutionContext, spec: AssetSpec) -> Dagste
             validate_asset_partition(
                 binding, _asset_key_from_string(spec.key).to_user_string(), runtime.partition_key
             )
-        except ValueError as refused:
+        except (ValueError, PhloConfigError) as refused:
             # A run that is not what its launch sealed (selection, partition,
-            # location, configuration) stays refused however often it retries.
+            # location, configuration), or that no launch prepared, stays
+            # refused however often it retries.
             raise dg.Failure(
                 description=str(refused),
                 metadata={"error_type": type(refused).__name__, "retryable": False},

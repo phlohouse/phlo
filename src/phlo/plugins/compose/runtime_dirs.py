@@ -79,6 +79,9 @@ def prepare_runtime_directories(phlo_dir: Path, service_names: Iterable[str]) ->
         (".phlo/logs", 0o700),
         (".phlo/audit", 0o700),
         (".phlo/state", 0o700),
+        # Write-Audit-Publish launches asked for from the Observatory wait here
+        # until the orchestrator starts them.
+        (".phlo/wap-queue", 0o700),
         (".phlo/observatory", 0o700),
         (".phlo/uploads", 0o700),
         # Editors that packages add to Observatory keep their drafts here.

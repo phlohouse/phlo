@@ -17,7 +17,11 @@ Then it runs one scenario at a time:
 - an asset held for approval, then approved;
 - two overlapping runs of the same table and partition;
 - a cron schedule and a watched folder, which launch WAP runs themselves;
-- a backfill over several partitions.
+- a backfill over several partitions;
+- recovery: Ctrl-C on a launch waiting in line, a launcher that died in
+  line, a launch prepared but never submitted, a run started in the
+  orchestrator's own UI, the Observatory's Materialize button, discarding a
+  run held because its table moved on, and rejecting then discarding a run.
 
 Each scenario checks the WAP report (published or, where it must not be,
 not published), the published data and that run evidence is complete. At
@@ -32,6 +36,7 @@ import argparse
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -42,10 +47,24 @@ from pathlib import Path
 from typing import Any
 
 REPO = Path(__file__).resolve().parents[2]
-SETTLED = {"promoted", "failed", "promotion_blocked", "rejected", "discarded"}
+# A run that ends for good, as the launch queue counts it (a launch that never
+# started, such as an abandoned or refused one, ends as launch_rejected).
+SETTLED = {"promoted", "failed", "promotion_blocked", "rejected", "discarded", "launch_rejected"}
 WAP_TIMEOUT = 900
 # Promotion reconciles run evidence after publishing, retrying a few times.
 EVIDENCE_TIMEOUT = 180
+
+
+def _scheduled(logical: str, report: dict[str, Any]) -> bool:
+    """Whether a run was launched by a cron schedule or watched folder.
+
+    Dagster names those runs ``cron-``/``watch-``; Airflow batches are
+    ``airflow-...`` and carry the trigger in their batch tags.
+    """
+    if logical.startswith(("cron-", "watch-")):
+        return True
+    tags = report.get("airflow_batch_tags") or report.get("launch_tags") or {}
+    return isinstance(tags, dict) and tags.get("phlo/trigger") in {"cron", "watch"}
 
 
 class MatrixError(RuntimeError):
@@ -218,6 +237,32 @@ def flaky_rows(partition_date: str) -> object:
         raise ConnectionError("source timed out (first attempt fails on purpose)")
     rows = [{"row_id": f"{partition_date}-1", "attempt": attempts + 1}]
     return dlt.resource(rows, name="flaky_rows")
+''',
+    "workflows/ingestion/csv/slow.py": '''"""A source slow enough that a second launch of it waits in line."""
+
+from __future__ import annotations
+
+import time
+
+import dlt
+import pandera.pandas as pa
+import phlo
+
+
+class SlowSchema(pa.DataFrameModel):
+    row_id: str
+    value: int
+
+
+@phlo.ingest.dlt(
+    table_name="slow_rows",
+    unique_key="row_id",
+    validation_schema=SlowSchema,
+    group="slow",
+)
+def slow_rows(partition_date: str) -> object:
+    time.sleep(60)
+    return dlt.resource([{"row_id": f"{partition_date}-1", "value": 1}], name="slow_rows")
 ''',
     "workflows/ingestion/csv/ticks.py": '''"""A partitioned table refreshed by cron every two minutes."""
 
@@ -418,6 +463,98 @@ class Lakehouse:
             f"where table_schema = '{schema}' and table_name = '{table}'"
         )
         return bool(rows) and rows[-1][0] == "1"
+
+    def port(self, service: str, container_port: int) -> int:
+        """The host port a stack service publishes ``container_port`` on."""
+        container = subprocess.run(
+            [
+                "docker",
+                "ps",
+                "-q",
+                "--filter",
+                f"label=com.docker.compose.project={self.project_dir.name}",
+                "--filter",
+                f"label=com.docker.compose.service={service}",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.split()
+        if not container:
+            raise MatrixError(f"the stack has no running {service} service")
+        mapped = subprocess.run(
+            ["docker", "port", container[0], str(container_port)],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.split()
+        return int(mapped[0].rsplit(":", 1)[1])
+
+    def http(
+        self, method: str, url: str, body: Any = None, *, headers: dict[str, str] | None = None
+    ) -> Any:
+        """Call a stack service's HTTP API from the host; JSON in and out."""
+        import urllib.error
+        import urllib.request
+
+        data = json.dumps(body).encode() if body is not None else None
+        request = urllib.request.Request(
+            url,
+            data=data,
+            method=method,
+            headers={"Content-Type": "application/json", **(headers or {})},
+        )
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        try:
+            with opener.open(request, timeout=120) as response:
+                text = response.read().decode()
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode()[:1500]
+            raise MatrixError(f"{method} {url} -> {exc.code}: {detail}") from exc
+        return json.loads(text) if text else None
+
+    def api(self, method: str, path: str, body: Any = None) -> Any:
+        """Call phlo-api (unauthenticated in a dev stack)."""
+        return self.http(method, f"http://127.0.0.1:{self.port('phlo-api', 4000)}{path}", body)
+
+    def queue_files(self) -> list[Path]:
+        queue = self.project_dir / ".phlo" / "wap-queue"
+        return sorted(queue.glob("*.json")) if queue.is_dir() else []
+
+    @property
+    def launcher_service(self) -> str:
+        """The stack service ``phlo materialize`` launches WAP runs from."""
+        return "airflow-scheduler" if self.orchestrator == "airflow" else "dagster"
+
+    def stack_python(self, code: str, *, timeout: int = 300) -> str:
+        """Run Python where WAP launches are prepared: in the orchestrator's container."""
+        result = self.phlo(
+            ["services", "exec", self.launcher_service, "python", "-c", code], timeout=timeout
+        )
+        return result.stdout
+
+    @property
+    def environment(self) -> str:
+        """The project's default environment (``phlo init`` names it)."""
+        for line in (self.project_dir / "phlo.yaml").read_text(encoding="utf-8").splitlines():
+            if line.startswith("default_environment:"):
+                return line.split(":", 1)[1].strip().strip("'\"")
+        return "dev"
+
+    def wait_for_status(
+        self, logical: str, done: Callable[[dict[str, Any]], bool], *, timeout: float, what: str
+    ) -> dict[str, Any]:
+        """Poll one report until ``done`` holds; return it."""
+        found = self.wait_for(
+            lambda reports: (
+                [(logical, reports[logical])]
+                if logical in reports and done(reports[logical])
+                else []
+            ),
+            timeout=timeout,
+            what=what,
+        )
+        return found[0][1]
 
     # Reports ----------------------------------------------------------------
 
@@ -761,6 +898,364 @@ class Scenarios:
         if not {start, end} <= published:
             raise MatrixError(f"backfilled partitions missing on main: {sorted(published)}")
 
+    def _start(self, args: Sequence[str]) -> subprocess.Popen[str]:
+        return subprocess.Popen(
+            [self.lake.phlo_bin, *args],
+            cwd=self.lake.project_dir,
+            env={**os.environ, "PHLO_PROJECT_PATH": str(self.lake.project_dir)},
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+
+    def ctrl_c_in_line(self, outcome: Outcome) -> None:
+        """Ctrl-C on a launch waiting in line stops it in the stack too: it never runs."""
+        before = set(self.lake.reports())
+        first = self._start(
+            ["materialize", "dlt_slow_rows", "--partition", self.partition(20), "--wait"]
+        )
+        [(running, _)] = self.lake.wait_for(
+            lambda reports: [
+                (logical, report)
+                for logical, report in reports.items()
+                if logical not in before and "dlt_slow_rows" in _selection(report)
+            ],
+            timeout=300,
+            what="the first dlt_slow_rows run to launch",
+        )
+        outcome.reports.append(running)
+        second = self._start(["materialize", "dlt_slow_rows", "--partition", self.partition(21)])
+        deadline = time.monotonic() + 120
+        while not self.lake.queue_files():
+            if time.monotonic() > deadline or second.poll() is not None:
+                raise MatrixError("the second launch never waited in line")
+            time.sleep(1)
+        time.sleep(3)
+        second.send_signal(signal.SIGINT)
+        second.communicate(timeout=60)
+        first_output = first.communicate(timeout=WAP_TIMEOUT)[0]
+        if first.returncode != 0:
+            raise MatrixError(f"the run ahead in line failed:\n{first_output[-1500:]}")
+        # The interrupted launch would start once the run ahead settled: give it time to.
+        time.sleep(60)
+        launched = [
+            logical
+            for logical, report in self.lake.reports().items()
+            if logical not in before
+            and "dlt_slow_rows" in _selection(report)
+            and logical != running
+        ]
+        if launched:
+            raise MatrixError(f"the interrupted launch ran anyway: {launched}")
+        if self.lake.queue_files():
+            raise MatrixError(f"the interrupted launch stayed in line: {self.lake.queue_files()}")
+
+    def dead_launcher_in_line(self, outcome: Outcome) -> None:
+        """A launcher that died while waiting in line does not hold its assets up."""
+        queue = self.lake.project_dir / ".phlo" / "wap-queue"
+        queue.mkdir(parents=True, exist_ok=True)
+        dead = queue / "dead-launcher.json"
+        dead.write_text(
+            json.dumps(
+                {
+                    "logical_run_id": "dead-launcher",
+                    "assets": ["dlt_events"],
+                    "build": None,
+                    "joinable": False,
+                    "held": True,
+                    "queued_at": datetime.now(UTC).isoformat(),
+                    "launch": {},
+                }
+            ),
+            encoding="utf-8",
+        )
+        # As a killed launcher leaves it: no longer refreshed.
+        stale = time.time() - 120
+        os.utime(dead, (stale, stale))
+        started = time.monotonic()
+        self._materialize(
+            ["dlt_events", "--partition", self.partition(22), "--timeout", "600"],
+            selecting="dlt_events",
+            outcome=outcome,
+        )
+        if dead.exists():
+            raise MatrixError("the dead launcher's place in line was kept")
+        if time.monotonic() - started > 600:
+            raise MatrixError("the launch waited for the dead launcher")
+
+    def unsubmitted_launch(self, outcome: Outcome) -> None:
+        """A launch prepared but never submitted settles, and its branch goes."""
+        logical = f"orphan-{int(time.time())}"
+        # A launcher prepares the launch, then dies before submitting it.
+        self.lake.stack_python(
+            "from phlo.application.discovery import discover_capabilities\n"
+            "from phlo.orchestrators.wap.launch import prepare_wap_launch\n"
+            "discover_capabilities()\n"
+            f"prepare_wap_launch(logical_run_id={logical!r}, asset_selection=['dlt_regions'])\n"
+        )
+        outcome.reports.append(logical)
+        path = self.lake.reports_dir / f"{logical}.json"
+        report = json.loads(path.read_text(encoding="utf-8"))
+        if report.get("status") != "branch_created":
+            raise MatrixError(f"{logical} was not prepared: {report.get('status')}")
+        # Its launcher died long enough ago that it will never submit it.
+        report["created_at"] = (datetime.now(UTC) - timedelta(minutes=11)).isoformat()
+        path.write_text(json.dumps(report), encoding="utf-8")
+        settled = self.lake.wait_for_status(
+            logical,
+            # Settling and deleting its branch are two report writes.
+            lambda report: (
+                report.get("status") == "launch_rejected"
+                and report.get("cleanup_state") == "cleanup_complete"
+            ),
+            timeout=300,
+            what=f"{logical} to settle as abandoned and lose its branch",
+        )
+        if settled.get("failure_reason") != "launch_abandoned":
+            raise MatrixError(f"{logical} settled as {settled.get('failure_reason')}")
+        if settled.get("cleanup_state") != "cleanup_complete":
+            raise MatrixError(f"{logical}'s empty branch was kept: {settled.get('cleanup_state')}")
+        self._materialize(
+            ["dlt_regions", "--timeout", "600"], selecting="dlt_regions", outcome=outcome
+        )
+
+    def unprepared_run(self, outcome: Outcome) -> None:
+        """A run started in the orchestrator's own UI fails once, plainly, and writes nothing."""
+        before = set(self.lake.reports())
+        if self.lake.orchestrator == "airflow":
+            failure = self._airflow_unprepared_run()
+        else:
+            failure = self._dagster_unprepared_run()
+        if "not started by phlo" not in failure:
+            raise MatrixError(f"the refusal does not say why: {failure[:800]}")
+        # The cron schedule and watched folder keep launching their own runs.
+        created = [
+            logical
+            for logical, report in self.lake.reports().items()
+            if logical not in before and not _scheduled(logical, report)
+        ]
+        if created:
+            raise MatrixError(f"a run nobody prepared created a WAP report: {created}")
+
+    def _dagster_unprepared_run(self) -> str:
+        url = f"http://127.0.0.1:{self.lake.port('dagster', 3000)}/graphql"
+
+        def graphql(query: str, variables: dict[str, Any]) -> dict[str, Any]:
+            result = self.lake.http("POST", url, {"query": query, "variables": variables})
+            if result.get("errors"):
+                raise MatrixError(f"Dagster GraphQL failed: {result['errors']}")
+            return result["data"]
+
+        repositories = graphql(
+            "query { repositoriesOrError { ... on RepositoryConnection { nodes { name "
+            "location { name } } } } }",
+            {},
+        )["repositoriesOrError"]["nodes"]
+        repository = repositories[0]
+        launched = graphql(
+            "mutation($p: ExecutionParams!) { launchRun(executionParams: $p) { __typename "
+            "... on LaunchRunSuccess { run { runId } } ... on PythonError { message } } }",
+            {
+                "p": {
+                    "selector": {
+                        "repositoryName": repository["name"],
+                        "repositoryLocationName": repository["location"]["name"],
+                        "pipelineName": "__ASSET_JOB",
+                        "assetSelection": [{"path": ["dlt_regions"]}],
+                    },
+                    "mode": "default",
+                }
+            },
+        )["launchRun"]
+        if launched["__typename"] != "LaunchRunSuccess":
+            raise MatrixError(f"Dagster did not launch the run: {launched}")
+        run_id = launched["run"]["runId"]
+        deadline = time.monotonic() + 600
+        while True:
+            run = graphql(
+                "query($id: ID!) { runOrError(runId: $id) { ... on Run { status "
+                "eventConnection(afterCursor: null) { events { __typename "
+                "... on MessageEvent { message } "
+                "... on ExecutionStepFailureEvent { error { message } "
+                "failureMetadata { description } } } } } } }",
+                {"id": run_id},
+            )["runOrError"]
+            if run["status"] in {"FAILURE", "SUCCESS", "CANCELED"}:
+                break
+            if time.monotonic() > deadline:
+                raise MatrixError(f"the unprepared run {run_id} never ended: {run['status']}")
+            time.sleep(5)
+        if run["status"] != "FAILURE":
+            raise MatrixError(f"the unprepared run {run_id} was not refused: {run['status']}")
+        events = run["eventConnection"]["events"]
+        retries = [
+            event for event in events if event["__typename"] == "ExecutionStepUpForRetryEvent"
+        ]
+        if retries:
+            raise MatrixError(f"the unprepared run {run_id} was retried {len(retries)} times")
+        return "\n".join(
+            " ".join(
+                str(part or "")
+                for part in (
+                    event.get("message"),
+                    (event.get("error") or {}).get("message"),
+                    (event.get("failureMetadata") or {}).get("description"),
+                )
+            )
+            for event in events
+        )
+
+    def _airflow_unprepared_run(self) -> str:
+        base = f"http://127.0.0.1:{self.lake.port('airflow', 8080)}"
+        token = self.lake.http("GET", f"{base}/auth/token")["access_token"]
+        headers = {"Authorization": f"Bearer {token}"}
+        dag_id = "phlo_dlt_regions"
+        run = self.lake.http(
+            "POST",
+            f"{base}/api/v2/dags/{dag_id}/dagRuns",
+            {"logical_date": None, "conf": {}},
+            headers=headers,
+        )
+        run_id = run["dag_run_id"]
+        deadline = time.monotonic() + 600
+        while run["state"] not in {"success", "failed"}:
+            if time.monotonic() > deadline:
+                raise MatrixError(f"the unprepared run {run_id} never ended")
+            time.sleep(5)
+            run = self.lake.http(
+                "GET", f"{base}/api/v2/dags/{dag_id}/dagRuns/{run_id}", headers=headers
+            )
+        if run["state"] != "failed":
+            raise MatrixError(f"the unprepared run {run_id} was not refused")
+        tasks = self.lake.http(
+            "GET", f"{base}/api/v2/dags/{dag_id}/dagRuns/{run_id}/taskInstances", headers=headers
+        )["task_instances"]
+        messages = []
+        for task in tasks:
+            if task.get("try_number", 1) > 1:
+                raise MatrixError(f"the unprepared run's {task['task_id']} was retried")
+            if task.get("state") == "failed":
+                log = self.lake.http(
+                    "GET",
+                    f"{base}/api/v2/dags/{dag_id}/dagRuns/{run_id}/taskInstances/"
+                    f"{task['task_id']}/logs/{task.get('try_number', 1)}",
+                    headers=headers,
+                )
+                messages.append(json.dumps(log))
+        return "\n".join(messages)
+
+    def observatory_materialize(self, outcome: Outcome) -> None:
+        """The Observatory's Materialize button queues a WAP launch that publishes."""
+        import uuid
+
+        env = self.lake.environment
+        query = f"env={env}&mode=latest&write_ref=main"
+        plan = self.lake.api("GET", f"/api/v1/assets/dlt_regions/materialization-estimate?{query}")
+        result = self.lake.api(
+            "POST",
+            f"/api/v1/assets/dlt_regions/materialize?env={env}",
+            {
+                "mode": "latest",
+                "write_ref": "main",
+                "plan_hash": plan["plan_hash"],
+                "confirmed": True,
+                "dry_run": False,
+                "idempotency_key": str(uuid.uuid4()),
+            },
+        )["result"]
+        queued = [run.get("logical_run_id") for run in result["runs"]]
+        if not result["accepted"] or not queued or not all(queued):
+            raise MatrixError(f"the Observatory launch was not queued as WAP: {result}")
+        for logical in queued:
+            outcome.reports.append(logical)
+            report = self.lake.wait_for_status(
+                logical,
+                lambda report: report.get("status") in SETTLED,
+                timeout=WAP_TIMEOUT,
+                what=f"the Observatory's run {logical} to settle",
+            )
+            require_published(self.lake, logical, report)
+
+    def _held(self, partition: str, outcome: Outcome) -> str:
+        before = set(self.lake.reports())
+        self.lake.phlo(
+            ["materialize", "dlt_gated_orders", "--partition", partition],
+            timeout=WAP_TIMEOUT,
+        )
+        [(logical, _)] = self.lake.wait_for(
+            lambda reports: [
+                (logical, report)
+                for logical, report in reports.items()
+                if logical not in before
+                and "dlt_gated_orders" in _selection(report)
+                and report.get("status") == "promotion_blocked"
+            ],
+            timeout=WAP_TIMEOUT,
+            what="a dlt_gated_orders run to be held for approval",
+        )
+        outcome.reports.append(logical)
+        return logical
+
+    def discard_drift(self, outcome: Outcome) -> None:
+        """A run held because the same table moved on can be discarded."""
+        partition = self.partition(25)
+        older = self._held(partition, outcome)
+        newer = self._held(partition, outcome)
+        self.lake.phlo(["wap", "approve", newer, "--reason", "matrix"], timeout=120)
+        self.lake.wait_for_status(
+            newer,
+            lambda report: report.get("status") == "promoted",
+            timeout=300,
+            what=f"{newer} to publish",
+        )
+        self.lake.phlo(["wap", "approve", older, "--reason", "matrix"], timeout=120)
+        held = self.lake.wait_for_status(
+            older,
+            lambda report: report.get("failure_reason") == "target_hash_drift",
+            timeout=300,
+            what=f"{older} to be held as target_hash_drift",
+        )
+        if held.get("status") == "promoted":
+            raise MatrixError(f"{older} published over a newer run of the same table")
+        self.lake.phlo(["wap", "discard", older, "--reason", "matrix"], timeout=120)
+        discarded = self.lake.wait_for_status(
+            older,
+            lambda report: report.get("cleanup_state") == "cleanup_complete",
+            timeout=300,
+            what=f"{older} to be discarded",
+        )
+        if discarded.get("status") == "promoted":
+            raise MatrixError(f"{older} was published by its discard")
+
+    def reject_then_discard(self, outcome: Outcome) -> None:
+        """A rejected run stays rejected once discarded and holds nothing up."""
+        logical = self._held(self.partition(26), outcome)
+        self.lake.phlo(["wap", "reject", logical, "--reason", "matrix"], timeout=120)
+        self.lake.wait_for_status(
+            logical,
+            lambda report: report.get("failure_reason") == "approval_rejected",
+            timeout=300,
+            what=f"{logical} to be rejected",
+        )
+        self.lake.phlo(["wap", "discard", logical, "--reason", "matrix"], timeout=120)
+        self.lake.wait_for_status(
+            logical,
+            lambda report: report.get("cleanup_state") == "cleanup_complete",
+            timeout=300,
+            what=f"{logical} to be discarded",
+        )
+        # Several promotion ticks: none may re-judge the discarded run.
+        time.sleep(75)
+        report = self.lake.reports()[logical]
+        if (report.get("status"), report.get("failure_reason")) != (
+            "promotion_blocked",
+            "approval_rejected",
+        ):
+            raise MatrixError(
+                f"{logical} changed after its discard: {report.get('status')} "
+                f"({report.get('failure_reason')})"
+            )
+
     def nothing_left_unsettled(self, outcome: Outcome) -> None:
         """Every run settles; none waits for ever.
 
@@ -806,6 +1301,13 @@ SCENARIOS: list[tuple[str, str]] = [
     ("cron schedule", "cron"),
     ("watched folder", "watch"),
     ("backfill", "backfill"),
+    ("Ctrl-C while waiting in line", "ctrl_c_in_line"),
+    ("launcher that died waiting in line", "dead_launcher_in_line"),
+    ("launch prepared but never submitted", "unsubmitted_launch"),
+    ("run started outside phlo is refused once", "unprepared_run"),
+    ("Observatory materialize", "observatory_materialize"),
+    ("discard a run held because its table moved on", "discard_drift"),
+    ("reject then discard", "reject_then_discard"),
     ("nothing left unsettled", "nothing_left_unsettled"),
 ]
 

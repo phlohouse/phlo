@@ -219,7 +219,10 @@ def test_start_batch_registers_the_batch_before_anything_runs(monkeypatch):
     assert "airflow_batch_deadline" in first
 
     wap.finish_batch(batch, [("phlo_orders", "r1"), ("phlo_never", None)])
-    assert reports[-1] == {"airflow_batch_runs": [["phlo_orders", "r1"]]}
+    assert reports[-1] == {
+        "airflow_batch_runs": [["phlo_orders", "r1"]],
+        "airflow_batch_incomplete": False,
+    }
 
 
 def test_unrecorded_launch_runs_nothing(monkeypatch):
@@ -242,7 +245,7 @@ def test_materialize_stages_every_run_on_one_batch(monkeypatch, tmp_path):
     finished: list = []
     monkeypatch.setattr(wap, "wap_enabled", lambda: True)
     monkeypatch.setattr(wap, "start_batch", lambda keys, **kwargs: batch)
-    monkeypatch.setattr(wap, "finish_batch", lambda b, ran: finished.append(list(ran)))
+    monkeypatch.setattr(wap, "finish_batch", lambda b, ran, **_: finished.append(list(ran)))
     monkeypatch.setattr(wap, "extend_deadline", lambda b, timeout: None)
     triggered: list = []
 
@@ -306,7 +309,7 @@ def test_materialize_wait_follows_the_batch_until_it_settles(
     )
     monkeypatch.setattr(wap, "wap_enabled", lambda: True)
     monkeypatch.setattr(wap, "start_batch", lambda keys, **kwargs: batch)
-    monkeypatch.setattr(wap, "finish_batch", lambda b, ran: None)
+    monkeypatch.setattr(wap, "finish_batch", lambda b, ran, **_: None)
     monkeypatch.setattr(wap, "extend_deadline", lambda b, timeout: None)
     monkeypatch.setattr(runs, "_trigger", lambda run, tags: setattr(run, "run_id", "r1"))
     monkeypatch.setattr(runs, "_wait", lambda run, timeout, emit: setattr(run, "state", state))
@@ -440,3 +443,111 @@ def test_a_manual_batch_waits_in_line_behind_an_open_run_of_its_assets(monkeypat
     assert events[0]["waiting_for"] == ["airflow-scheduled"]
     assert started == [batch.launch.logical_run_id]
     assert serial.WapLaunchQueue(tmp_path).queued() == []
+
+
+def test_a_batch_its_launcher_left_incomplete_never_publishes(store):
+    """Ctrl-C before every planned run started: the runs that did start do not publish."""
+    store.reports.append(_report(airflow_batch_runs=RUNS[:1], airflow_batch_incomplete=True))
+    store.airflow.states = {("phlo_a", "r1"): "running"}
+    assert list(store.store.terminal_runs(updated_after=NOW - timedelta(days=1))) == []
+    store.airflow.states = {("phlo_a", "r1"): "success"}
+    [run] = store.store.terminal_runs(updated_after=NOW - timedelta(days=1))
+    assert run.status == "failure"
+
+
+def test_an_interrupted_materialize_records_its_batch_as_incomplete(monkeypatch, tmp_path):
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    assets = [
+        AssetSpec(key="orders", group=None, description=None, run=RunSpec(fn=lambda c: [])),
+        AssetSpec(
+            key="summary",
+            group=None,
+            description=None,
+            deps={"orders"},
+            run=RunSpec(fn=lambda c: []),
+        ),
+    ]
+    monkeypatch.setattr(
+        runs, "_load", lambda: (assets, {"orders": "phlo_orders", "summary": "phlo_summary"})
+    )
+    batch = SimpleNamespace(
+        batch_id="airflow-batch-1",
+        tags={"phlo/run_id": "airflow-1", wap.BATCH_TAG: "airflow-batch-1"},
+        launch=SimpleNamespace(logical_run_id="airflow-1", branch="b", strategy="branch"),
+    )
+    finished: list = []
+    monkeypatch.setattr(wap, "wap_enabled", lambda: True)
+    monkeypatch.setattr(wap, "start_batch", lambda keys, **kwargs: batch)
+    monkeypatch.setattr(
+        wap, "finish_batch", lambda b, ran, **kw: finished.append((list(ran), kw["complete"]))
+    )
+    monkeypatch.setattr(wap, "extend_deadline", lambda b, timeout: None)
+
+    def trigger(run, tags):
+        run.run_id = f"r-{run.dag_id}"
+
+    def wait(run, timeout, emit):
+        raise KeyboardInterrupt  # Ctrl-C while the first run is going
+
+    monkeypatch.setattr(runs, "_trigger", trigger)
+    monkeypatch.setattr(runs, "_wait", wait)
+    with pytest.raises(KeyboardInterrupt):
+        runs.materialize(
+            "orders+",
+            [None],
+            tags={},
+            keep_going=False,
+            timeout=1,
+            emit=lambda _e: None,
+            refresh_contracts=False,
+        )
+    assert finished == [([("phlo_orders", "r-phlo_orders"), ("phlo_summary", None)], False)]
+
+
+def test_a_timed_out_run_without_keep_going_records_its_batch_as_incomplete(monkeypatch, tmp_path):
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    assets = [
+        AssetSpec(key="orders", group=None, description=None, run=RunSpec(fn=lambda c: [])),
+        AssetSpec(
+            key="summary",
+            group=None,
+            description=None,
+            deps={"orders"},
+            run=RunSpec(fn=lambda c: []),
+        ),
+    ]
+    monkeypatch.setattr(
+        runs, "_load", lambda: (assets, {"orders": "phlo_orders", "summary": "phlo_summary"})
+    )
+    batch = SimpleNamespace(
+        batch_id="airflow-batch-1",
+        tags={"phlo/run_id": "airflow-1", wap.BATCH_TAG: "airflow-batch-1"},
+        launch=SimpleNamespace(logical_run_id="airflow-1", branch="b", strategy="branch"),
+    )
+    finished: list = []
+    monkeypatch.setattr(wap, "wap_enabled", lambda: True)
+    monkeypatch.setattr(wap, "start_batch", lambda keys, **kwargs: batch)
+    monkeypatch.setattr(
+        wap, "finish_batch", lambda b, ran, **kw: finished.append((list(ran), kw["complete"]))
+    )
+    monkeypatch.setattr(wap, "extend_deadline", lambda b, timeout: None)
+
+    def trigger(run, tags):
+        run.run_id = f"r-{run.dag_id}"
+
+    def wait(run, timeout, emit):
+        run.state = "timeout"  # still running in Airflow, so it may yet succeed
+
+    monkeypatch.setattr(runs, "_trigger", trigger)
+    monkeypatch.setattr(runs, "_wait", wait)
+    code = runs.materialize(
+        "orders+",
+        [None],
+        tags={},
+        keep_going=False,
+        timeout=1,
+        emit=lambda _e: None,
+        refresh_contracts=False,
+    )
+    assert code == 1
+    assert finished == [([("phlo_orders", "r-phlo_orders"), ("phlo_summary", None)], False)]

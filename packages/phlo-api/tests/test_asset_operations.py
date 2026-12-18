@@ -1,6 +1,9 @@
 """Asset operation plans, revision guards and owning-service payloads."""
 
+import asyncio
 import copy
+import os
+from pathlib import Path
 
 import pytest
 from fastapi import HTTPException
@@ -761,3 +764,246 @@ defs = dg.Definitions(assets=[orders, summary])
                     instance.get_run_by_id(run_id).tags["dagster/partition"] for run_id in run_ids
                 } == {"2026-09-25", "2026-09-26"}
             assert (tmp_path / "executed.txt").read_text(encoding="utf-8") == "prod-work"
+
+
+def test_under_wap_materialize_queues_a_wap_launch_per_planned_run(operations, monkeypatch):
+    """The Materialize button never starts a run WAP refuses: it queues WAP launches."""
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+
+    http, calls, *_ = operations
+    monkeypatch.setattr(v1_assets, "_wap_launches_queued", lambda: True)
+    plan = estimate(http, write_ref=None).json()
+    endpoint = "/api/v1/assets/warehouse/orders/materialize?env=prod"
+
+    other_ref = http.post(endpoint, json=action(plan["plan_hash"]))
+    assert other_ref.status_code == 422
+    assert "publish to main" in other_ref.text
+
+    result = http.post(endpoint, json=action(plan["plan_hash"], write_ref=None))
+
+    assert result.status_code == 200, result.text
+    body = result.json()["result"]
+    assert body["accepted"] is True
+    assert body["run_ids"] == []
+    assert [run["status"] for run in body["runs"]] == ["QUEUED", "QUEUED"]
+    assert calls == []
+    queue = WapLaunchQueue(Path(os.environ["PHLO_PROJECT_PATH"]))
+    queued = queue.queued()
+    assert {launch.logical_run_id for launch in queued} == {
+        run["logical_run_id"] for run in body["runs"]
+    }
+    for launch in queued:
+        assert launch.assets == ("warehouse/orders", "warehouse/summary")
+        assert launch.launch["kind"] == "request"
+        assert launch.launch["environment"] == "prod"
+        assert launch.launch["tags"]["phlo/actor"] == "alice"
+        assert launch.launch["partition_key"] in {"2026-09-25", "2026-09-26"}
+        assert launch.launch["partitioned_keys"] == ["warehouse/orders", "warehouse/summary"]
+    # A replay returns the same queued launches and queues nothing more.
+    again = http.post(endpoint, json=action(plan["plan_hash"], write_ref=None))
+    assert again.json() == result.json()
+    assert len(queue.queued()) == 2
+
+
+def test_under_wap_backfill_queues_one_wap_launch_per_partition(operations, monkeypatch):
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+
+    http, calls, *_ = operations
+    monkeypatch.setattr(v1_assets, "_wap_launches_queued", lambda: True)
+    response = http.post(
+        "/api/v1/assets/warehouse/orders/backfill?env=prod",
+        json={
+            "job_name": "warehouse_job",
+            "partition_set_name": "warehouse_job_partition_set",
+            "selection": "explicit",
+            "partitions": ["2026-09-26", "2026-09-25"],
+            "dry_run": False,
+            "confirmed": True,
+            "idempotency_key": "backfill-1",
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    result = response.json()["result"]
+    assert result["status"] == "QUEUED"
+    assert result["details"]["partitions"] == ["2026-09-25", "2026-09-26"]
+    assert calls == []
+    queued = WapLaunchQueue(Path(os.environ["PHLO_PROJECT_PATH"])).queued()
+    assert sorted(launch.launch["partition_key"] for launch in queued) == [
+        "2026-09-25",
+        "2026-09-26",
+    ]
+    assert {launch.assets for launch in queued} == {("warehouse/orders",)}
+
+
+def test_under_wap_an_orchestrator_that_starts_queued_launches_is_told_to(monkeypatch, tmp_path):
+    from phlo.capabilities.orchestrator_reads import FEATURE_WAP_QUEUE
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    started = []
+
+    class Model:
+        features = frozenset({FEATURE_WAP_QUEUE})
+
+        async def start_queued_launch(self, logical_run_id):
+            started.append(logical_run_id)
+
+    class Refusing(Model):
+        async def start_queued_launch(self, logical_run_id):
+            from phlo.capabilities.orchestrator_reads import OrchestratorActionRefused
+
+            raise OrchestratorActionRefused("paused")
+
+    request = {
+        "asset_selection": ["orders"],
+        "partition_key": None,
+        "idempotency_key": "k-1",
+        "tags": {"phlo/actor": "alice", "phlo/ref": "main"},
+        "environment": "dev",
+    }
+    result = asyncio.run(v1_assets._queue_wap_launch(Model(), "orders", request))
+    assert started == [result["logical_run_id"]]
+    queue = WapLaunchQueue(tmp_path)
+    # Routing tags come from the launch, never from the caller.
+    assert queue.get(result["logical_run_id"]).launch["tags"] == {"phlo/actor": "alice"}
+
+    with pytest.raises(Exception, match="paused"):
+        asyncio.run(
+            v1_assets._queue_wap_launch(Refusing(), "orders", {**request, "idempotency_key": "k-2"})
+        )
+    # Nothing will start it, so it does not hold later runs of the asset up.
+    assert [launch.logical_run_id for launch in queue.queued()] == [result["logical_run_id"]]
+
+    class Lost(Model):
+        async def start_queued_launch(self, logical_run_id):
+            from phlo.capabilities.orchestrator_reads import OrchestratorUnavailable
+
+            raise OrchestratorUnavailable("response lost")
+
+    with pytest.raises(Exception, match="response lost"):
+        asyncio.run(
+            v1_assets._queue_wap_launch(Lost(), "orders", {**request, "idempotency_key": "k-3"})
+        )
+    # The orchestrator may have started it: the run it started needs the record.
+    assert len(queue.queued()) == 2
+
+
+def test_a_wap_backfill_queues_in_order_then_starts_every_partition(monkeypatch, tmp_path):
+    import asyncio
+
+    from phlo.capabilities.orchestrator_reads import FEATURE_WAP_QUEUE
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+    from phlo_api.api import v1_assets
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    started: list[str] = []
+    in_flight = {"now": 0, "most": 0}
+
+    class Model:
+        features = frozenset({FEATURE_WAP_QUEUE})
+
+        async def start_queued_launch(self, logical_run_id):
+            in_flight["now"] += 1
+            in_flight["most"] = max(in_flight["most"], in_flight["now"])
+            await asyncio.sleep(0)
+            in_flight["now"] -= 1
+            started.append(logical_run_id)
+
+    partitions = [f"2026-11-{day:02d}" for day in range(1, 31)]
+    result = asyncio.run(
+        v1_assets._queue_wap_backfill(
+            Model(), "orders", partitions, actor="alice", idempotency_key="k", environment="dev"
+        )
+    )
+    ids = result["details"]["logical_run_ids"]
+    assert sorted(started) == sorted(ids)
+    assert 1 < in_flight["most"] <= v1_assets._START_CONCURRENCY
+    queued = WapLaunchQueue(tmp_path).queued()
+    # Their place in line follows the partitions, whatever order they started in.
+    assert [launch.launch["partition_key"] for launch in queued] == partitions
+
+
+def test_a_plan_s_queued_wap_launches_are_started_once_all_are_in_line(monkeypatch, tmp_path):
+    import asyncio
+
+    from phlo.capabilities.orchestrator_reads import FEATURE_WAP_QUEUE
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    started: list[str] = []
+
+    class Model:
+        features = frozenset({FEATURE_WAP_QUEUE})
+
+        async def start_queued_launch(self, logical_run_id):
+            started.append(logical_run_id)
+
+    results = [{"logical_run_id": "request-a"}, {"logical_run_id": "request-b"}]
+    asyncio.run(v1_assets._start_wap_launches(Model(), True, False, results))
+    assert sorted(started) == ["request-a", "request-b"]
+    # A dry run, or WAP off, starts nothing.
+    asyncio.run(v1_assets._start_wap_launches(Model(), True, True, results))
+    asyncio.run(v1_assets._start_wap_launches(Model(), False, False, results))
+    assert len(started) == 2
+
+
+def test_a_wap_backfill_that_fails_part_way_withdraws_what_it_queued(monkeypatch, tmp_path):
+    """The caller is told nothing ran, so no queued partition may start later."""
+    import asyncio
+
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+    from phlo_api.api import v1_assets
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    queue_launch = v1_assets._queue_wap_launch
+    calls = {"n": 0}
+
+    async def flaky(model, asset_id, request, *, start=True):
+        calls["n"] += 1
+        if calls["n"] == 3:
+            raise OSError("volume full")
+        return await queue_launch(model, asset_id, request, start=start)
+
+    monkeypatch.setattr(v1_assets, "_queue_wap_launch", flaky)
+    with pytest.raises(OSError, match="volume full"):
+        asyncio.run(
+            v1_assets._queue_wap_backfill(
+                None,
+                "orders",
+                ["2026-11-01", "2026-11-02", "2026-11-03"],
+                actor="alice",
+                idempotency_key="k",
+                environment="dev",
+            )
+        )
+    assert WapLaunchQueue(tmp_path).queued() == []
+
+
+def test_a_wap_backfill_whose_start_fails_withdraws_its_queued_launches(monkeypatch, tmp_path):
+    """Airflow went away part way: the caller is told it failed, so none start later."""
+    import asyncio
+
+    from phlo.capabilities.orchestrator_reads import FEATURE_WAP_QUEUE, OrchestratorUnavailable
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+    from phlo_api.api import v1_assets
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+
+    class Model:
+        features = frozenset({FEATURE_WAP_QUEUE})
+
+        async def start_queued_launch(self, logical_run_id):
+            raise OrchestratorUnavailable("Airflow is unavailable.")
+
+    with pytest.raises(Exception, match="unavailable"):
+        asyncio.run(
+            v1_assets._queue_wap_backfill(
+                Model(),
+                "orders",
+                ["2026-11-01", "2026-11-02"],
+                actor="alice",
+                idempotency_key="k",
+                environment="dev",
+            )
+        )
+    assert WapLaunchQueue(tmp_path).queued() == []

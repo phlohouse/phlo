@@ -130,8 +130,9 @@ def reject_cmd(run_id: str, candidate: str | None, reason: str, output_json: boo
 def discard_cmd(run_id: str, reason: str | None, output_json: bool = False) -> None:
     """Delete an ended, unpublished run's staging branch now, not at retention.
 
-    For runs that failed, were cancelled, failed their checks or were
-    rejected. The next promotion check (Dagster's sensor or Airflow's DAG)
+    For runs that failed, were cancelled, never started, failed their checks,
+    were rejected or were held because the same table moved on. The next
+    promotion check (Dagster's sensor or Airflow's DAG)
     deletes the branch and its query catalog, after checking again that
     nothing was published.
     """

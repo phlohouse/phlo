@@ -716,6 +716,48 @@ class AirflowReadModel:
             raise OrchestratorInvalid("Airflow returned an invalid run.")
         return _run(row, _default_ref())
 
+    async def start_queued_launch(self, logical_run_id: str) -> None:
+        from phlo_airflow import wap_schedules
+
+        dag_id = wap_schedules.REQUESTS_DAG_ID
+        run_id = wap_schedules.request_dag_run_id(logical_run_id)
+        path = f"/dags/{quote(dag_id, safe='')}/dagRuns"
+        existing = await self._get(f"{path}/{quote(run_id, safe='')}")
+        if existing is not None:
+            if str(existing.get("state") or "").lower() == "failed":
+                raise OrchestratorActionRefused(
+                    f"This request already ran in Airflow ({dag_id} run {run_id}) and failed, "
+                    "so nothing will launch it again. Ask again as a new request."
+                )
+            return  # Started already: a retried request starts it once.
+        dag = await self._get(f"/dags/{quote(dag_id, safe='')}")
+        if dag is None:
+            raise OrchestratorActionRefused(
+                f"Airflow has no {dag_id} DAG yet; it appears once wap.enabled is set and "
+                "the DAG files are parsed again."
+            )
+        if dag.get("is_paused"):
+            raise OrchestratorActionRefused(
+                f"{dag_id} is paused in Airflow, so queued Write-Audit-Publish runs would not "
+                "start. Resume it first."
+            )
+        try:
+            await self._client.request(
+                "POST",
+                path,
+                json={
+                    "dag_run_id": run_id,
+                    "logical_date": None,
+                    "conf": {"logical_run_id": logical_run_id},
+                    "note": "Started from the Observatory",
+                },
+            )
+        except OrchestratorActionRefused:
+            # Started meanwhile (the sweep, a retried request): one run per
+            # request, and it needs the queue record, so this is no refusal.
+            if await self._get(f"{path}/{quote(run_id, safe='')}") is None:
+                raise
+
     async def retry(self, run_id: str, *, tags: Mapping[str, str] | None = None) -> OrchestratorRun:
         run = await self.get_run(run_id)
         if run is None:

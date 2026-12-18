@@ -467,7 +467,9 @@ def test_in_stack_wap_command_forwards_wait_and_timeout() -> None:
     class Backend:
         name = "docker"
 
-        def container_exec_cmd(self, *, container_name, user, env, workdir, command):
+        def container_exec_cmd(
+            self, *, container_name, user, env, workdir, command, interactive=False
+        ):
             return command
 
     command = wap_in_stack_command(
@@ -487,7 +489,9 @@ def test_in_stack_wap_command_forwards_the_selection_and_explicit_partition_only
     class Backend:
         name = "docker"
 
-        def container_exec_cmd(self, *, container_name, user, env, workdir, command):
+        def container_exec_cmd(
+            self, *, container_name, user, env, workdir, command, interactive=False
+        ):
             return command
 
     def command(target):
@@ -1010,7 +1014,9 @@ def test_host_wap_materialize_launches_from_inside_the_stack(monkeypatch) -> Non
     class Backend:
         name = "docker"
 
-        def container_exec_cmd(self, *, container_name, user, env, workdir, command):
+        def container_exec_cmd(self, *, container_name, user, env, workdir, command, interactive):
+            # Standard input stays attached: it links Ctrl-C here to the launcher there.
+            assert interactive is True
             return ["exec", container_name, json.dumps(env, sort_keys=True), *command]
 
     monkeypatch.setattr(cli_materialize, "select_project_container_backend", Backend)
@@ -1020,7 +1026,7 @@ def test_host_wap_materialize_launches_from_inside_the_stack(monkeypatch) -> Non
             commands.append(cmd)
         return SimpleNamespace(returncode=0, stdout="", stderr="")
 
-    monkeypatch.setattr(cli_materialize.subprocess, "run", run)
+    monkeypatch.setattr(cli_materialize, "run_linked", run)
 
     result = CliRunner().invoke(materialize, ["dlt_orders", "--partition", "2026-12-15"])
 
@@ -1028,6 +1034,7 @@ def test_host_wap_materialize_launches_from_inside_the_stack(monkeypatch) -> Non
     [cmd] = commands
     assert cmd[1] == "shop-dagster-1"
     assert json.loads(cmd[2])["PHLO_LAUNCHED_BY"] == "local:ana"
+    assert json.loads(cmd[2])["PHLO_STOP_WITH_LAUNCHER"] == "1"
     assert cmd[-5:] == ["phlo", "materialize", "dlt_orders", "--partition", "2026-12-15"]
 
 

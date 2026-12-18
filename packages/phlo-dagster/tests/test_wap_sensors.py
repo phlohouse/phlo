@@ -2174,6 +2174,23 @@ def test_discard_request_deletes_a_failed_runs_branch_on_the_next_tick(monkeypat
         request_discard(tmp_path, logical_run_id, actor="local:me")
 
 
+def test_a_launch_that_never_staged_anything_cannot_be_discarded(monkeypatch, tmp_path):
+    from phlo.wap_discard import DiscardError, WapDiscards, request_discard
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    write_wap_report("request-failed", status="launch_rejected", failure_reason="launch_failed")
+    with pytest.raises(DiscardError, match="never staged"):
+        request_discard(tmp_path, "request-failed", actor="local:me")
+    # A request recorded before this refusal existed must not stop the tick.
+    discards = WapDiscards(tmp_path)
+    discards.record("request-failed", actor="local:me", reason=None)
+    assert discards.requested() == ["request-failed"]
+    instance = MagicMock()
+    instance.get_runs.return_value = []
+    _promotion_tick(monkeypatch, instance, MagicMock())
+    assert discards.requested() == []
+
+
 def test_discard_waits_for_a_run_still_going_and_refuses_published_runs(monkeypatch, tmp_path):
     """A re-execution still running keeps the branch; a published run is never discarded."""
     from phlo.wap_discard import DiscardError, WapDiscards, discard_refusal, request_discard
@@ -2203,9 +2220,21 @@ def test_discard_waits_for_a_run_still_going_and_refuses_published_runs(monkeypa
     assert WapDiscards(tmp_path).requested() == [logical_run_id]
     assert discard_refusal({"status": "promoted", "merge_state": "merged"}) is not None
     assert discard_refusal({"status": "failed", "merge_state": "merge_started"}) is not None
-    assert discard_refusal({"status": "promotion_blocked", "failure_reason": "target_hash_drift"})
+    assert discard_refusal(
+        {"status": "promotion_blocked", "failure_reason": "catalog_hash_unavailable"}
+    )
+    # Held for good: the target moved on in the same tables, so it can never publish.
     assert (
-        discard_refusal({"status": "promotion_blocked", "failure_reason": "asset_checks_failed"})
+        discard_refusal(
+            {"status": "promotion_blocked", "failure_reason": "target_hash_drift", "branch": "b"}
+        )
+        is None
+    )
+    assert discard_refusal({"status": "launch_rejected", "branch": "b"}) is None
+    assert (
+        discard_refusal(
+            {"status": "promotion_blocked", "failure_reason": "asset_checks_failed", "branch": "b"}
+        )
         is None
     )
     with pytest.raises(DiscardError, match="has not ended unpublished"):
@@ -2308,3 +2337,242 @@ def test_a_published_run_whose_evidence_never_reconciles_still_settles(monkeypat
     assert report["status"] == "promoted"
     assert report["reconciliation_failures"] == RECONCILIATION_ATTEMPTS
     catalog.merge_branch.assert_called_once()
+
+
+def _age_report(tmp_path, logical_run_id: str, minutes: float) -> None:
+    path = tmp_path / ".phlo" / "wap-reports" / f"{logical_run_id}.json"
+    report = json.loads(path.read_text())
+    report["created_at"] = (datetime.now(timezone.utc) - timedelta(minutes=minutes)).isoformat()
+    path.write_text(json.dumps(report))
+
+
+def _promotion_tick(monkeypatch, instance, catalog, manager=None):
+    monkeypatch.setattr("phlo.orchestrators.wap.promotion._load_versioned_catalog", lambda: catalog)
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.promotion._load_ref_query_catalog_manager",
+        lambda: manager or MagicMock(),
+    )
+    wap_auto_promotion_sensor._raw_fn(MagicMock(instance=instance, cursor=None))
+
+
+def test_a_launch_never_submitted_settles_and_its_empty_branch_is_deleted(monkeypatch, tmp_path):
+    """A launcher killed between preparing and submitting must not block its assets."""
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+    from phlo.wap_discard import discard_refusal
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    branch = _wap_branch_name("logical-orphan")
+    write_wap_report(
+        "logical-orphan",
+        status="branch_created",
+        branch=branch,
+        asset_selection=["orders"],
+        launch_source_hash="hash-at-launch",
+    )
+    instance = MagicMock()
+    instance.get_runs.return_value = []
+    catalog = MagicMock()
+    catalog.get_branch_hash.return_value = "hash-at-launch"
+    catalog.delete_branch.return_value = True
+    queue = WapLaunchQueue(tmp_path)
+    queue.enqueue("cron-next", ["orders"])
+
+    # Fresh: its launcher may still be submitting it.
+    _age_report(tmp_path, "logical-orphan", 2)
+    _promotion_tick(monkeypatch, instance, catalog)
+    catalog.delete_branch.assert_not_called()
+    assert queue.blockers("cron-next") == ["logical-orphan"]
+
+    _age_report(tmp_path, "logical-orphan", 11)
+    _promotion_tick(monkeypatch, instance, catalog)
+
+    catalog.delete_branch.assert_called_once_with(branch, expected_hash="hash-at-launch")
+    report = WapEvidence(tmp_path).read_report("logical-orphan")
+    assert report["status"] == "launch_rejected"
+    assert report["failure_reason"] == "launch_abandoned"
+    assert report["cleanup_state"] == "cleanup_complete"
+    assert queue.blockers("cron-next") == []
+    assert discard_refusal(report) == "This run's staging data is already gone."
+
+
+def test_an_abandoned_launch_cleanup_is_retried_after_a_failure(monkeypatch, tmp_path):
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    branch = _wap_branch_name("logical-retry")
+    write_wap_report(
+        "logical-retry",
+        status="branch_created",
+        branch=branch,
+        asset_selection=["orders"],
+        launch_source_hash="hash-at-launch",
+    )
+    _age_report(tmp_path, "logical-retry", 11)
+    instance = MagicMock()
+    instance.get_runs.return_value = []
+    catalog = MagicMock()
+    catalog.get_branch_hash.return_value = "hash-at-launch"
+    catalog.delete_branch.side_effect = [RuntimeError("nessie restarting"), True]
+
+    _promotion_tick(monkeypatch, instance, catalog)
+    report = WapEvidence(tmp_path).read_report("logical-retry")
+    assert report["status"] == "launch_rejected"
+    assert report.get("cleanup_state") != "cleanup_complete"
+
+    _promotion_tick(monkeypatch, instance, catalog)
+    assert catalog.delete_branch.call_count == 2
+    report = WapEvidence(tmp_path).read_report("logical-retry")
+    assert report["cleanup_state"] == "cleanup_complete"
+    _promotion_tick(monkeypatch, instance, catalog)
+    assert catalog.delete_branch.call_count == 2
+
+
+def test_an_abandoned_launch_whose_branch_is_already_gone_completes_cleanup(monkeypatch, tmp_path):
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    write_wap_report(
+        "logical-gone",
+        status="branch_created",
+        branch=_wap_branch_name("logical-gone"),
+        asset_selection=["orders"],
+        launch_source_hash="hash-at-launch",
+    )
+    _age_report(tmp_path, "logical-gone", 11)
+    instance = MagicMock()
+    instance.get_runs.return_value = []
+    catalog = MagicMock()
+    catalog.get_branch_hash.return_value = None
+
+    _promotion_tick(monkeypatch, instance, catalog)
+
+    catalog.delete_branch.assert_not_called()
+    report = WapEvidence(tmp_path).read_report("logical-gone")
+    assert report["cleanup_state"] == "cleanup_complete"
+
+
+def test_a_request_that_failed_after_creating_its_branch_has_the_branch_removed(
+    monkeypatch, tmp_path
+):
+    from phlo.orchestrators.wap.serial import record_failed_request
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    branch = _wap_branch_name("request-half")
+    created = RuntimeError("report write failed")
+    created.wap_created_branch = (branch, "hash-at-launch")
+    record_failed_request("request-half", created)
+    record_failed_request("request-refused", RuntimeError("branch already exists"))
+    refused = WapEvidence(tmp_path).read_report("request-refused")
+    assert "branch" not in refused and "strategy" not in refused
+    instance = MagicMock()
+    instance.get_runs.return_value = []
+    catalog = MagicMock()
+    catalog.get_branch_hash.return_value = "hash-at-launch"
+    catalog.delete_branch.return_value = True
+
+    _promotion_tick(monkeypatch, instance, catalog)
+
+    # Only the branch this attempt created, and only at the commit it made.
+    catalog.delete_branch.assert_called_once_with(branch, expected_hash="hash-at-launch")
+    report = WapEvidence(tmp_path).read_report("request-half")
+    assert (report["status"], report["cleanup_state"]) == ("launch_rejected", "cleanup_complete")
+    # Nothing was staged for the refused one, so no later tick tries to clean it.
+    _promotion_tick(monkeypatch, instance, catalog)
+    assert catalog.delete_branch.call_count == 1
+    from phlo.wap_discard import discard_refusal
+
+    assert "never staged" in discard_refusal(refused)
+
+
+def test_an_abandoned_snapshot_launch_aborts_its_candidates(monkeypatch, tmp_path):
+    from phlo.orchestrators.wap.promotion import _settle_abandoned_launches
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    namespace = _wap_branch_name("logical-snap")
+    write_wap_report(
+        "logical-snap",
+        status="branch_created",
+        branch=namespace,
+        strategy="snapshot",
+        asset_selection=["orders"],
+    )
+    _age_report(tmp_path, "logical-snap", 11)
+    instance = MagicMock()
+    instance.get_runs.return_value = []
+    catalog = MagicMock()
+    catalog.abort_candidates.return_value = True
+
+    _settle_abandoned_launches(instance, "snapshot", catalog, None, datetime.now(timezone.utc))
+
+    catalog.abort_candidates.assert_called_once_with(namespace=namespace)
+    report = WapEvidence(tmp_path).read_report("logical-snap")
+    assert report["failure_reason"] == "launch_abandoned"
+    assert report["cleanup_state"] == "cleanup_complete"
+
+
+def test_an_unsubmitted_launch_the_orchestrator_did_take_is_left_alone(monkeypatch, tmp_path):
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    branch = _wap_branch_name("logical-taken")
+    write_wap_report(
+        "logical-taken", status="launch_submitting", branch=branch, launch_source_hash="h"
+    )
+    _age_report(tmp_path, "logical-taken", 30)
+    taken = SimpleNamespace(
+        run_id="run-taken",
+        status=dg.DagsterRunStatus.STARTED,
+        tags={"phlo/run_id": "logical-taken", "phlo/wap_branch": branch},
+    )
+    instance = MagicMock()
+    instance.get_runs.return_value = [taken]
+    catalog = MagicMock()
+    instance.get_runs.side_effect = lambda filters=None, **_: (
+        [taken] if filters is not None and getattr(filters, "tags", None) else []
+    )
+    _promotion_tick(monkeypatch, instance, catalog)
+    catalog.delete_branch.assert_not_called()
+    report = WapEvidence(tmp_path).read_report("logical-taken")
+    assert report["status"] == "launch_submitting"
+    assert "failure_reason" not in report
+
+
+def test_a_rejected_then_discarded_run_stays_ended(monkeypatch, tmp_path):
+    """Promotion must not re-judge a run whose staging data was discarded."""
+    from phlo.orchestrators.wap.promotion import _promote_terminal_run
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    logical_run_id = "logical-rejected"
+    branch = _wap_branch_name(logical_run_id)
+    _write_launch_manifest(logical_run_id, "run-rejected", branch)
+    write_wap_report(
+        logical_run_id,
+        status="promotion_blocked",
+        failure_reason="approval_rejected",
+    )
+    write_wap_report(logical_run_id, status="cleanup_complete", cleanup_complete=True)
+    run = SimpleNamespace(
+        run_id="run-rejected",
+        status=dg.DagsterRunStatus.SUCCESS,
+        tags={
+            "phlo/run_id": logical_run_id,
+            "phlo/wap_branch": branch,
+            "phlo/ref": branch,
+            "phlo/project_id": "project",
+            "phlo/attempt": "1",
+        },
+    )
+    catalog = MagicMock()
+    catalog.get_branch_hash.return_value = None
+
+    assert _promote_terminal_run(run, MagicMock(), "branch", catalog, None) == (0, 0)
+
+    report = WapEvidence(tmp_path).read_report(logical_run_id)
+    assert report["status"] == "promotion_blocked"
+    assert report["failure_reason"] == "approval_rejected"
+    catalog.merge_branch.assert_not_called()
+
+
+def test_a_run_no_phlo_launch_prepared_is_refused_plainly(monkeypatch, tmp_path):
+    """Started from the Dagster UI under WAP: refused once, with a message saying why."""
+    from phlo.exceptions import PhloConfigError
+    from phlo.orchestrators.wap.launch import verify_wap_execution
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    run = SimpleNamespace(run_id="ui-run", tags={})
+    with pytest.raises(PhloConfigError, match="was not started by phlo"):
+        verify_wap_execution(run)

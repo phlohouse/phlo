@@ -123,6 +123,9 @@ compose:
         # itself stays immutable inside a release container.
         - ../.phlo/observatory:/app/.phlo/observatory
         - ../.phlo/state:/app/.phlo/state
+        # Write-Audit-Publish launches the Observatory asks for; the
+        # orchestrator prepares and starts them from this queue.
+        - ../.phlo/wap-queue:/app/.phlo/wap-queue
         - ../.phlo/audit:/app/.phlo/audit
         # Credentials for the generated preview Trino, private to the API user.
         # The read-only preview Trino's certificate and passwords (see

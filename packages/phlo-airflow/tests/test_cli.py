@@ -19,8 +19,13 @@ class _FakeProcess:
             )
         )
         self._returncode = returncode
+        # The runner's standard input is the link that stops it on Ctrl-C.
+        self.stdin = io.StringIO()
+        self.stderr = None
+        self.returncode = None
 
-    def wait(self):
+    def wait(self, timeout=None):
+        self.returncode = self._returncode
         return self._returncode
 
 
@@ -210,3 +215,24 @@ def test_the_runner_is_told_who_launched(scheduler, monkeypatch):
     CliRunner().invoke(cli.materialize, ["orders", "--no-default-partition"])
     command = calls["command"]
     assert command[command.index("--launched-by") + 1] == "gareth"
+
+
+def test_the_runner_in_the_scheduler_is_linked_to_this_command(monkeypatch, tmp_path):
+    """exec forwards no signal: Ctrl-C here closes the runner's input, which stops it."""
+    monkeypatch.setattr(
+        "phlo.cli.commands.services.utils.ensure_phlo_dir", lambda: tmp_path / ".phlo"
+    )
+    monkeypatch.setattr(
+        "phlo.cli.infrastructure.compose.compose_base_cmd",
+        lambda **_kwargs: ["docker", "compose"],
+    )
+    monkeypatch.setattr(
+        "phlo.cli.infrastructure.compose.host_identity_exec_args", lambda service: []
+    )
+    monkeypatch.setattr("phlo.cli.infrastructure.utils.get_project_name", lambda: "shop")
+    monkeypatch.setattr("phlo.plugins.compose.secret_env.with_secret_env", lambda child: child)
+
+    command = cli._exec_command(["python", "-m", "phlo_airflow.runs", "status"])
+
+    assert command[:6] == ["docker", "compose", "exec", "-T", "-e", "PHLO_STOP_WITH_LAUNCHER=1"]
+    assert "-i=false" not in command and "--interactive=false" not in command

@@ -198,3 +198,183 @@ def test_a_claim_file_is_not_read_as_a_queued_launch(queue):
     queue.enqueue("cron-1", ["events"], now=NOW)
     with queue.claim("cron-1", now=NOW):
         assert [launch.logical_run_id for launch in queue.queued()] == ["cron-1"]
+
+
+def _age(queue, logical, seconds):
+    import os
+
+    path = queue.directory / f"{logical}.json"
+    moment = path.stat().st_mtime - seconds
+    os.utime(path, (moment, moment))
+
+
+def test_a_held_launch_whose_process_died_leaves_the_line(queue):
+    """A launcher killed while waiting in line must not hold its assets for hours."""
+    queue.enqueue("manual-1", ["events"], joinable=False, held=True)
+    queue.enqueue("cron-2", ["events"])
+    assert queue.blockers("cron-2") == ["manual-1"]
+    _age(queue, "manual-1", 120)
+    assert queue.blockers("cron-2") == []
+    assert queue.get("manual-1") is None
+
+
+def test_a_held_request_whose_process_died_is_released_not_dropped(queue):
+    """Nobody asks again for an API request: its consumer must still see it."""
+    from phlo.orchestrators.wap.serial import REQUESTED_LAUNCH_KIND
+
+    queue.enqueue("request-1", ["events"], {"kind": REQUESTED_LAUNCH_KIND}, held=True)
+    _age(queue, "request-1", 120)
+    released = queue.get("request-1")
+    assert released is not None and released.held is False
+    assert queue.get("request-1").held is False
+
+
+def test_a_held_launch_kept_fresh_keeps_its_place(queue):
+    from phlo.orchestrators.wap import serial
+
+    queue.enqueue("manual-1", ["events"], joinable=False, held=True)
+    _age(queue, "manual-1", 120)
+    queue.heartbeat("manual-1")
+    assert queue.get("manual-1") is not None
+    # Only held launches go stale this way; a queued trigger waits for its sensor.
+    queue.enqueue("cron-2", ["orders"])
+    _age(queue, "cron-2", 3600)
+    assert queue.get("cron-2") is not None
+    assert serial.WAITER_STALE_AFTER.total_seconds() > serial.WAITER_HEARTBEAT_SECONDS * 4
+
+
+def test_a_held_launch_outlives_the_queue_cap_while_its_holder_lives(queue):
+    """A waiter with a long --timeout keeps its place past ``STALE_AFTER``."""
+    queue.enqueue("manual-1", ["events"], joinable=False, held=True, now=NOW - STALE_AFTER * 2)
+    queue.enqueue("cron-2", ["events"], now=NOW)
+    assert queue.drop_stale(now=NOW) == []
+    assert queue.blockers("cron-2", now=NOW) == ["manual-1"]
+
+
+def test_a_live_held_launch_is_still_joined_past_the_queue_cap(queue):
+    first = queue.enqueue("cron-1", ["events"], held=True, now=NOW - STALE_AFTER * 2)
+    assert queue.enqueue("cron-2", ["events"], now=NOW) == first
+
+
+def test_a_retried_request_that_already_launched_is_not_queued_again(queue):
+    from phlo.orchestrators.wap.serial import request_launch
+
+    first = request_launch(queue, assets=["events"], requested_by="a", request_id="k")
+    _report(queue, first.logical_run_id, "promoted", asset_selection=["events"])
+    queue.dequeue(first.logical_run_id)
+    again = request_launch(queue, assets=["events"], requested_by="a", request_id="k")
+    assert again.logical_run_id == first.logical_run_id
+    assert queue.get(first.logical_run_id) is None
+    queue.enqueue("cron-2", ["events"])
+    assert queue.blockers("cron-2") == []
+
+
+def test_a_queued_launch_that_started_blocks_through_its_report(queue):
+    queue.enqueue("cron-1", ["events"], now=NOW)
+    _report(queue, "cron-1", "promoted", asset_selection=["events"])
+    queue.enqueue("cron-2", ["events"], joinable=False, now=NOW)
+    assert queue.blockers("cron-2", now=NOW) == []
+
+
+def test_a_launch_still_waiting_its_turn_is_kept_past_the_queue_cap(queue):
+    """A long backfill's last partitions wait hours behind live runs of the earlier ones."""
+    queue.enqueue("request-1", ["events"], joinable=False, now=NOW - STALE_AFTER * 2)
+    queue.keep_waiting("request-1", now=NOW - timedelta(minutes=1))
+    # Refreshed recently: a later pass does not rewrite it.
+    before = (queue.directory / "request-1.json").read_text()
+    queue.keep_waiting("request-1", now=NOW)
+    assert (queue.directory / "request-1.json").read_text() == before
+    assert queue.drop_stale(now=NOW) == []
+    queue.enqueue("cron-2", ["events"], now=NOW)
+    assert queue.blockers("cron-2", now=NOW) == ["request-1"]
+    assert [launch.logical_run_id for launch in queue.queued()] == ["request-1", "cron-2"]
+    assert queue.drop_stale(now=NOW + STALE_AFTER) == ["request-1", "cron-2"]
+
+
+def test_waiting_in_line_holds_its_place_while_it_waits(queue, monkeypatch):
+    from phlo.orchestrators.wap import serial
+
+    monkeypatch.setattr(serial, "WAITER_HEARTBEAT_SECONDS", 0.01)
+    beats = []
+    real = queue.heartbeat
+    monkeypatch.setattr(queue, "heartbeat", lambda logical: beats.append(logical) or real(logical))
+    with serial.waiting_in_line("manual-1", ["events"], timeout_seconds=5, queue=queue):
+        assert queue.get("manual-1").held is True
+        import time
+
+        deadline = time.monotonic() + 2
+        while not beats and time.monotonic() < deadline:
+            time.sleep(0.01)
+    assert beats and beats[0] == "manual-1"
+    assert queue.get("manual-1") is None
+
+
+def test_a_requested_launch_is_queued_once_per_request(queue):
+    from phlo.orchestrators.wap.serial import queued_launch_id, request_launch
+
+    first = request_launch(
+        queue,
+        assets=["orders", "events"],
+        requested_by="user:ana",
+        request_id="key-1",
+        partition_key="2026-12-15",
+        partitioned_keys=["orders", "events"],
+        tags={"phlo/actor": "user:ana"},
+    )
+    again = request_launch(
+        queue, assets=["orders", "events"], requested_by="user:ana", request_id="key-1"
+    )
+    assert again.logical_run_id == first.logical_run_id
+    assert first.logical_run_id == queued_launch_id("request", "user:ana", "key-1")
+    assert first.logical_run_id.startswith("request-")
+    assert first.assets == ("events", "orders")
+    assert first.joinable is False and first.held is False
+    assert first.launch == {
+        "kind": "request",
+        "name": "user:ana",
+        "occurrence": "key-1",
+        "partition_key": "2026-12-15",
+        "partitioned_keys": ["events", "orders"],
+        "tags": {"phlo/actor": "user:ana"},
+        "environment": None,
+    }
+    # No trigger joins a person's request.
+    assert queue.enqueue("cron-9", ["events", "orders"]).logical_run_id == "cron-9"
+
+
+def test_the_process_that_starts_a_request_takes_it_over(queue):
+    from phlo.orchestrators.wap.serial import request_launch
+
+    queued = request_launch(queue, assets=["events"], requested_by="a", request_id="k")
+    held = queue.hold(queued.logical_run_id)
+    assert held is not None and held.held is True and held.launch == queued.launch
+    assert queue.hold("missing") is None
+
+
+def test_a_discarded_run_holds_nothing_even_if_its_report_says_pending(queue):
+    _report(
+        queue,
+        "run-1",
+        "promotion_pending",
+        asset_selection=["events"],
+        cleanup_state="cleanup_complete",
+    )
+    queue.enqueue("cron-2", ["events"], now=NOW)
+    assert queue.blockers("cron-2", now=NOW) == []
+
+
+def test_dropping_an_expired_request_gives_it_an_outcome(queue, monkeypatch):
+    """Nothing asks again for an API request; a cron tick fires again."""
+    from datetime import UTC, datetime
+
+    from phlo.orchestrators.wap import serial
+
+    long_ago = datetime.now(UTC) - STALE_AFTER * 2
+    queue.enqueue("request-1", ["events"], {"kind": serial.REQUESTED_LAUNCH_KIND}, now=long_ago)
+    queue.enqueue("cron-1", ["orders"], {"kind": "cron"}, now=long_ago)
+    failed: list = []
+    monkeypatch.setattr(
+        serial, "record_failed_request", lambda logical, error: failed.append(logical)
+    )
+    assert sorted(serial.drop_stale_launches(queue)) == ["cron-1", "request-1"]
+    assert failed == ["request-1"]

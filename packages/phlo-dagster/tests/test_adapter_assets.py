@@ -443,6 +443,24 @@ def test_wap_projects_run_cron_assets_through_wap_schedules(
     assert partition is None
 
 
+def test_a_manual_only_wap_project_still_starts_requested_launches(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Observatory Materialize queues launches; the sensor must exist to start them."""
+    import phlo.infrastructure
+
+    from phlo_dagster import wap_schedules
+
+    monkeypatch.setattr(
+        phlo.infrastructure, "load_wap_config", lambda: SimpleNamespace(enabled=True)
+    )
+    monkeypatch.setattr(wap_schedules, "_wap_enabled", lambda: True)
+    definitions = adapter.DagsterOrchestratorAdapter().build_definitions(
+        assets=[_cron_spec("raw.manual", None)], checks=[], resources=[]
+    )
+    assert [sensor.name for sensor in definitions.sensors] == [wap_schedules.QUEUED_LAUNCH_SENSOR]
+
+
 @pytest.mark.parametrize(
     ("project_target", "expected_cron_keys"),
     [

@@ -287,7 +287,12 @@ def materialize(
         )
     finally:
         if batch is not None:
-            _finish_wap_batch(batch, runs, emit)
+            # Stopped (Ctrl-C, a lost link, a failure or timeout without
+            # --keep-going) before every planned run started: the batch is
+            # incomplete and never publishes part of the selection. Runs it
+            # did start carry on and are judged as usual.
+            complete = all(run.run_id for run in runs)
+            _finish_wap_batch(batch, runs, emit, complete=complete)
     if batch is not None and wait:
         return _wait_for_publication(batch, failed=bool(failed), timeout=timeout, emit=emit)
     return 1 if failed else 0
@@ -369,10 +374,12 @@ def _extend_wap_deadline(batch: Any, timeout: float) -> None:
     wap.extend_deadline(batch, timeout)
 
 
-def _finish_wap_batch(batch: Any, runs: Sequence[PlannedRun], emit: Any) -> None:
+def _finish_wap_batch(
+    batch: Any, runs: Sequence[PlannedRun], emit: Any, *, complete: bool = True
+) -> None:
     from phlo_airflow import wap
 
-    wap.finish_batch(batch, [(run.dag_id, run.run_id) for run in runs])
+    wap.finish_batch(batch, [(run.dag_id, run.run_id) for run in runs], complete=complete)
     emit(
         {
             "event": "wap_batch_finished",
@@ -463,6 +470,10 @@ def _emit(record: dict[str, Any]) -> None:
 
 
 def main(argv: Iterable[str] | None = None) -> int:
+    from phlo.cli.launcher_link import stop_with_launcher
+
+    # Started by ``phlo materialize`` on the host: stop when it does.
+    stop_with_launcher()
     parser = argparse.ArgumentParser(prog="python -m phlo_airflow.runs")
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("materialize")

@@ -138,8 +138,12 @@ class ContainerBackend(Protocol):
         env: dict[str, str] | None = None,
         workdir: str | None = None,
         user: str | None = None,
+        interactive: bool = False,
     ) -> list[str]:
-        """Return command tokens for executing a process inside a running container."""
+        """Return command tokens for executing a process inside a running container.
+
+        ``interactive`` keeps the caller's standard input attached to the process.
+        """
 
     def compose_logging(self, max_size: str, max_files: int) -> dict[str, object]:
         """Return the Compose ``logging:`` block that rotates a service's logs."""
@@ -568,9 +572,12 @@ class DockerBackend:
         env: dict[str, str] | None = None,
         workdir: str | None = None,
         user: str | None = None,
+        interactive: bool = False,
     ) -> list[str]:
         """Build docker exec argv, optionally setting user, environment, and workdir."""
         cmd = ["docker", "exec"]
+        if interactive:
+            cmd.append("-i")
         if user:
             cmd.extend(["--user", user])
         for key, value in (env or {}).items():
@@ -797,9 +804,12 @@ class PodmanBackend:
         env: dict[str, str] | None = None,
         workdir: str | None = None,
         user: str | None = None,
+        interactive: bool = False,
     ) -> list[str]:
         """Build podman exec argv, optionally setting user, environment, and workdir."""
         cmd = ["podman", "exec"]
+        if interactive:
+            cmd.append("-i")
         if user:
             cmd.extend(["--user", user])
         for key, value in (env or {}).items():

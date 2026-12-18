@@ -176,6 +176,63 @@ async def find_materialization_run(
     return runs[0] if runs else None
 
 
+PARTITION_RUN_CONFIG_QUERY = """query PartitionRunConfig($selector: PipelineSelector!, $partition: String!, $assets: [AssetKeyInput!]) {
+  pipelineOrError(params: $selector) {
+    __typename
+    ... on Pipeline {
+      partition(partitionName: $partition, selectedAssetKeys: $assets) {
+        runConfigOrError { __typename ... on PartitionRunConfig { yaml } }
+      }
+    }
+  }
+}"""
+
+
+async def partition_run_config(
+    *,
+    dagster_url: str,
+    job_name: str,
+    partition_key: str,
+    asset_selection: list[str],
+    repository_location_name: str | None = None,
+    repository_name: str | None = None,
+    access_token: str | None = None,
+) -> dict[str, Any]:
+    """The run configuration Dagster derives for one partition of a job.
+
+    A run launched over GraphQL gets only the configuration it is sent, so a
+    partitioned launch must send what the job's partitioned config yields for
+    its partition, as Dagster's own UI and backfills do.
+    """
+    import yaml
+
+    selector: dict[str, Any] = {"pipelineName": job_name}
+    if repository_location_name:
+        selector["repositoryLocationName"] = repository_location_name
+    if repository_name:
+        selector["repositoryName"] = repository_name
+    response = await _graphql(
+        dagster_url,
+        PARTITION_RUN_CONFIG_QUERY,
+        {
+            "selector": selector,
+            "partition": partition_key,
+            "assets": [{"path": key.split("/")} for key in asset_selection],
+        },
+        access_token=access_token,
+    )
+    pipeline = (response.get("data") or {}).get("pipelineOrError") or {}
+    value = (pipeline.get("partition") or {}).get("runConfigOrError") or {}
+    if value.get("__typename") != "PartitionRunConfig" or not isinstance(value.get("yaml"), str):
+        raise RuntimeError(
+            f"Dagster has no run configuration for partition {partition_key!r} of {job_name}."
+        )
+    config = yaml.safe_load(value["yaml"]) or {}
+    if not isinstance(config, dict):
+        raise RuntimeError(f"Dagster returned invalid run configuration for {partition_key!r}.")
+    return config
+
+
 async def launch_materialize(
     *,
     dagster_url: str,

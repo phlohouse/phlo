@@ -44,6 +44,7 @@ TRIGGER_TAG = "phlo/trigger"
 RUN_TIMEOUT_SECONDS = 6 * 3600.0
 # How often a batch waiting behind an earlier run of its assets looks again.
 QUEUE_POLL_SECONDS = 15.0
+QUEUE_POLL_MAX_SECONDS = 120.0
 _KIND_TAG = {"cron": SCHEDULE_NAME_TAG, "watch": SENSOR_NAME_TAG}
 
 
@@ -87,7 +88,7 @@ def start_batch(
     """
     from airflow.sdk.exceptions import AirflowSkipException
     from phlo.orchestrators.wap.launch import _evidence
-    from phlo.orchestrators.wap.serial import project_launch_queue
+    from phlo.orchestrators.wap.serial import holding_place, project_launch_queue
 
     from phlo_airflow import wap
     from phlo_airflow.runtime import scheduled_partition_key
@@ -117,6 +118,8 @@ def start_batch(
         logical,
         assets,
         build=json.dumps(partition_keys, sort_keys=True) if partition_keys else None,
+        # This task launches it: if the task dies, the launch leaves the line.
+        held=True,
     )
     if queued.logical_run_id != logical:
         _remember(watched_asset, occurrence)
@@ -125,13 +128,14 @@ def start_batch(
             "this trigger joins it."
         )
     try:
-        _wait_for_earlier_runs(queue, logical, RUN_TIMEOUT_SECONDS * len(runs))
-        batch = wap.start_batch(
-            assets,
-            logical_run_id=logical,
-            tags=tags,
-            run_timeout=RUN_TIMEOUT_SECONDS * len(runs),
-        )
+        with holding_place(queue, logical):
+            _wait_for_earlier_runs(queue, logical, RUN_TIMEOUT_SECONDS * len(runs))
+            batch = wap.start_batch(
+                assets,
+                logical_run_id=logical,
+                tags=tags,
+                run_timeout=RUN_TIMEOUT_SECONDS * len(runs),
+            )
     finally:
         queue.dequeue(logical)
     _remember(watched_asset, occurrence)
@@ -162,8 +166,243 @@ def start_batch(
     }
 
 
+REQUESTS_DAG_ID = "phlo_wap_requests"
+REQUEST_TRIGGER = "request"
+
+
+def request_dag_run_id(logical_run_id: str) -> str:
+    """The ``phlo_wap_requests`` run that starts one requested launch."""
+    return f"{REQUEST_TRIGGER}__{logical_run_id}"
+
+
+def start_request(
+    assets: Sequence[AssetSpec], dag_ids: Mapping[str, str], **context: Any
+) -> dict[str, Any]:
+    """Prepare a WAP launch asked for through the API, as ``phlo materialize`` would.
+
+    The API queued it (``phlo.orchestrators.wap.serial.request_launch``) and
+    started this run with its logical run ID. The run takes the launch over,
+    waits until no earlier run of its assets is unsettled, prepares it and
+    hands its one asset DAG run the launch's conf and run ID.
+    """
+    from airflow.sdk.exceptions import AirflowFailException, AirflowSkipException
+    from phlo.orchestrators.wap.launch import _evidence
+    from phlo.orchestrators.wap.serial import (
+        REQUESTED_LAUNCH_KIND,
+        holding_place,
+        project_launch_queue,
+        record_failed_request,
+    )
+
+    from phlo_airflow import wap
+    from phlo_airflow.runs import plan_runs
+
+    conf = getattr(context.get("dag_run"), "conf", None) or {}
+    logical = str(conf.get("logical_run_id") or "")
+    queue = project_launch_queue()
+    # Check the record is a request before taking it over: a cron, watch or
+    # manual launch named here belongs to its own launcher and is left alone.
+    found = queue.get(logical) if logical else None
+    is_request = found is not None and found.launch.get("kind") == REQUESTED_LAUNCH_KIND
+    queued = queue.hold(logical) if is_request else None
+    if queued is None:
+        existing = _evidence().read_report(logical) if logical else None
+        if existing:
+            raise AirflowSkipException(
+                f"{logical} was already launched ({existing.get('status') or 'unknown'})."
+            )
+        if found is None and logical.startswith(f"{REQUESTED_LAUNCH_KIND}-"):
+            # Nothing else will give this request an outcome.
+            record_failed_request(
+                logical, RuntimeError("its queue record was gone when the request ran")
+            )
+        raise AirflowFailException(
+            f"No Write-Audit-Publish request is queued as {logical!r}; nothing was launched."
+        )
+    launch = queued.launch
+    partition = launch.get("partition_key")
+    # Only the run that wins the claim owns the record and removes it. Any
+    # other run leaves it alone: once its holder stops, it leaves the line
+    # within ``WAITER_STALE_AFTER``.
+    owned = False
+    try:
+        runs = plan_runs(list(queued.assets), assets, dict(dag_ids), [partition])
+        if len(runs) != 1:
+            # The API asks for one DAG's assets at a time; never publish part of a request.
+            raise AirflowFailException(
+                f"{logical} needs {len(runs)} DAG runs; requested launches run one DAG. "
+                "Nothing was launched."
+            )
+        [run] = runs
+        tags = {str(k): str(v) for k, v in (launch.get("tags") or {}).items()}
+        with holding_place(queue, logical):
+            # A backfill queues every partition at once: allow a run's time
+            # for each launch ahead in line, not one in all.
+            _wait_for_earlier_runs(queue, logical, RUN_TIMEOUT_SECONDS, per_blocker=True)
+            with queue.claim(logical) as claimed:
+                if not claimed or _evidence().read_report(logical):
+                    raise AirflowSkipException(f"{logical} is being launched by another run.")
+                owned = True
+                batch = wap.start_batch(
+                    list(queued.assets),
+                    environment=launch.get("environment"),
+                    logical_run_id=logical,
+                    tags={**tags, TRIGGER_TAG: REQUEST_TRIGGER},
+                    run_timeout=RUN_TIMEOUT_SECONDS,
+                )
+    except AirflowSkipException:
+        raise
+    except BaseException as exc:
+        # Nothing asks again for an API request: give it a visible outcome.
+        record_failed_request(logical, exc)
+        raise
+    finally:
+        if owned:
+            queue.dequeue(logical)
+    run_conf: dict[str, Any] = {"tags": batch.tags, "assets": list(run.assets)}
+    if run.partition:
+        run_conf["partition"] = run.partition
+    logger.info(
+        "airflow_wap_request_started",
+        logical_run_id=logical,
+        branch=batch.launch.branch,
+        dag_id=run.dag_id,
+    )
+    return {
+        "batch_id": batch.batch_id,
+        "logical_run_id": logical,
+        "branch": batch.launch.branch,
+        "confs": {"0": run_conf},
+        "run_ids": {"0": f"{batch.batch_id}__0_{run.dag_id}"},
+        "dag_ids": {"0": run.dag_id},
+    }
+
+
+def requests_dag(dag: Any, *, assets: Sequence[AssetSpec], dag_ids: Mapping[str, str]) -> Any:
+    """Add the tasks that start one requested WAP launch: start, its DAG run, finish."""
+    from airflow.providers.standard.operators.python import PythonOperator
+    from airflow.providers.standard.operators.trigger_dagrun import TriggerDagRunOperator
+
+    start = PythonOperator(
+        task_id=START_TASK,
+        python_callable=functools.partial(start_request, list(assets), dict(dag_ids)),
+        retries=0,
+        dag=dag,
+    )
+    pull = f"ti.xcom_pull(task_ids='{START_TASK}')"
+    trigger = TriggerDagRunOperator(
+        task_id="run",
+        trigger_dag_id=f"{{{{ {pull}['dag_ids']['0'] }}}}",
+        trigger_run_id=f"{{{{ {pull}['run_ids']['0'] }}}}",
+        conf=cast("dict[str, Any]", f"{{{{ {pull}['confs']['0'] | tojson }}}}"),
+        # The asset DAG run is the batch; promotion follows it once recorded.
+        wait_for_completion=False,
+        dag=dag,
+    )
+    finish = PythonOperator(
+        task_id=FINISH_TASK,
+        python_callable=finish_batch,
+        trigger_rule="all_done",
+        retries=2,
+        dag=dag,
+    )
+    start >> trigger >> finish
+    return dag
+
+
+SWEEP_DAG_ID = "phlo_wap_request_sweep"
+# A request the API queued but could not start (Airflow restarting, the
+# request cut off part way through a large backfill) is started by the sweep
+# once it has waited this long with no run of its own.
+SWEEP_GRACE_SECONDS = 300.0
+
+
+def unstarted_requests(**_context: Any) -> list[dict[str, Any]]:
+    """Requested launches still queued with no ``phlo_wap_requests`` run.
+
+    Returns one trigger per launch for the sweep's mapped start task. Dagster's
+    queued-launch sensor does the same; without it, a request whose start was
+    lost would hold its assets until the queue's stale bound.
+    """
+    from phlo.orchestrators.wap.launch import _evidence
+    from phlo.orchestrators.wap.serial import (
+        REQUESTED_LAUNCH_KIND,
+        drop_stale_launches,
+        project_launch_queue,
+        record_failed_request,
+    )
+
+    from phlo_airflow import wap
+
+    api = wap.TaskSdkApi()
+    evidence = _evidence()
+    queue = project_launch_queue()
+    # Past the queue's stale bound a request is no longer started late: it
+    # leaves the line, as the Dagster sensor drops it.
+    drop_stale_launches(queue)
+    now = datetime.now(UTC)
+    triggers: list[dict[str, Any]] = []
+    for queued in queue.queued():
+        if queued.launch.get("kind") != REQUESTED_LAUNCH_KIND or queued.held:
+            continue  # Not a request, or its run is waiting in line right now.
+        if (now - queued.queued_at).total_seconds() < SWEEP_GRACE_SECONDS:
+            continue  # The API is most likely still starting it.
+        if evidence.read_report(queued.logical_run_id) is not None:
+            # Prepared or given an outcome, but its run died before removing
+            # the record: it no longer waits for anything.
+            queue.dequeue(queued.logical_run_id)
+            continue
+        run_id = request_dag_run_id(queued.logical_run_id)
+        state = api.dag_run_state(REQUESTS_DAG_ID, run_id)
+        if state in {"queued", "running"}:
+            # Waiting for the DAG's active-run limit (a long backfill): still
+            # wanted, so it must not lapse before its run starts.
+            queue.keep_waiting(queued.logical_run_id)
+            continue
+        if state == "failed":
+            # Its run died before taking the launch over (killed, say): give
+            # the request a visible outcome and free its assets.
+            record_failed_request(
+                queued.logical_run_id,
+                RuntimeError(f"its {REQUESTS_DAG_ID} run {run_id} failed before preparing it"),
+            )
+            queue.dequeue(queued.logical_run_id)
+            continue
+        if state is not None:
+            continue  # Succeeded: its finish task records the outcome.
+        triggers.append(
+            {"trigger_run_id": run_id, "conf": {"logical_run_id": queued.logical_run_id}}
+        )
+    if triggers:
+        logger.info("airflow_wap_requests_swept", count=len(triggers))
+    return triggers
+
+
+def sweep_dag(dag: Any) -> Any:
+    """Add the tasks that start requested launches whose start was lost."""
+    from airflow.providers.standard.operators.python import PythonOperator
+    from airflow.providers.standard.operators.trigger_dagrun import TriggerDagRunOperator
+
+    find = PythonOperator(task_id="find", python_callable=unstarted_requests, dag=dag)
+    TriggerDagRunOperator.partial(
+        task_id="start",
+        trigger_dag_id=REQUESTS_DAG_ID,
+        wait_for_completion=False,
+        # Started meanwhile by the API: one run per request, never two.
+        skip_when_already_exists=True,
+        dag=dag,
+    ).expand_kwargs(find.output)
+    return dag
+
+
 def _sleep(seconds: float) -> None:
     time.sleep(seconds)
+
+
+def _blockers_now(queue: Any, logical: str) -> list[str]:
+    """One snapshot of the line (one read of the queue and reports) per poll."""
+    own = queue.get(logical)
+    return [] if own is None else queue.line().blockers(own)
 
 
 def _wait_for_earlier_runs(
@@ -171,17 +410,27 @@ def _wait_for_earlier_runs(
     logical: str,
     timeout_seconds: float,
     *,
+    per_blocker: bool = False,
     sleep: Callable[[float], None] | None = None,
     clock: Callable[[], float] | None = None,
 ) -> None:
-    """Hold the batch until no earlier run of its assets is unsettled."""
+    """Hold the batch until no earlier run of its assets is unsettled.
+
+    ``per_blocker`` allows ``timeout_seconds`` for each launch ahead in line
+    when it starts waiting. Each poll reads the queue once; a launch far back
+    in a long line polls less often, so many waiters do not rescan the queue
+    every few seconds.
+    """
     from airflow.sdk.exceptions import AirflowFailException
 
     sleep = sleep or _sleep
     clock = clock or time.monotonic
-    deadline = clock() + timeout_seconds
+    started = clock()
+    deadline: float | None = None
     logged: list[str] = []
-    while blockers := queue.blockers(logical):
+    while blockers := _blockers_now(queue, logical):
+        if deadline is None:
+            deadline = started + timeout_seconds * (max(1, len(blockers)) if per_blocker else 1)
         if blockers != logged:
             logger.info("airflow_wap_batch_waiting", logical_run_id=logical, waiting_for=blockers)
             logged = blockers
@@ -189,7 +438,7 @@ def _wait_for_earlier_runs(
             raise AirflowFailException(
                 f"{logical} waited too long for earlier runs of its assets: {', '.join(blockers)}."
             )
-        sleep(QUEUE_POLL_SECONDS)
+        sleep(min(QUEUE_POLL_MAX_SECONDS, QUEUE_POLL_SECONDS * max(1, len(blockers) // 8)))
 
 
 def _remember(watched_asset: str | None, change: str) -> None:
@@ -211,22 +460,34 @@ def finish_batch(**context: Any) -> None:
     from phlo_airflow import wap
 
     api = wap.TaskSdkApi()
+    dag_run = context.get("dag_run")
+    states = api.task_states(str(getattr(dag_run, "dag_id", "")), str(context.get("run_id")))
     started = context["ti"].xcom_pull(task_ids=START_TASK)
     if isinstance(started, dict):
         runs = []
         for index, run_id in sorted(started["run_ids"].items(), key=lambda item: int(item[0])):
             dag_id = started["dag_ids"][index]
-            # A run whose trigger never fired does not exist; only started runs count.
-            if api.dag_run_state(dag_id, run_id) is not None:
+            # A run whose trigger never fired does not exist; only started runs
+            # count. Its trigger task succeeding proves it started even when
+            # Airflow cannot say its state right now.
+            triggered = any(states.get(task) == "success" for task in ("run", f"run__{dag_id}"))
+            if triggered or api.dag_run_state(dag_id, run_id) is not None:
                 runs.append((dag_id, run_id))
-        wap.record_batch_runs(started["logical_run_id"], runs)
+        # A planned run that never started means the selection did not all
+        # run: the batch must not publish the part that did.
+        wap.record_batch_runs(
+            started["logical_run_id"], runs, complete=len(runs) == len(started["run_ids"])
+        )
         logger.info(
             "airflow_wap_scheduled_batch_finished",
             logical_run_id=started["logical_run_id"],
             runs=len(runs),
         )
-    dag_run = context.get("dag_run")
-    states = api.task_states(str(getattr(dag_run, "dag_id", "")), str(context.get("run_id")))
+    elif (
+        getattr(dag_run, "dag_id", None) == REQUESTS_DAG_ID and states.get(START_TASK) != "skipped"
+    ):
+        # Skipped: launched, or being launched, by another run of the request.
+        _record_request_that_never_started(getattr(dag_run, "conf", None) or {})
     failed = sorted(
         task for task, state in states.items() if state in {"failed", "upstream_failed"}
     )
@@ -234,6 +495,30 @@ def finish_batch(**context: Any) -> None:
         raise AirflowFailException(
             f"The WAP batch did not run cleanly: {', '.join(failed)} failed."
         )
+
+
+def _record_request_that_never_started(conf: Mapping[str, Any]) -> None:
+    """Give a request whose start task died (killed, timed out) an outcome.
+
+    Its start task left no result, and may have died holding the queue record,
+    which then lapses: without this, the request would end with no report.
+    """
+    from phlo.orchestrators.wap.serial import REQUESTED_LAUNCH_KIND, record_failed_request
+
+    from phlo.orchestrators.wap.launch import _evidence
+
+    from phlo_airflow import wap
+
+    logical = str(conf.get("logical_run_id") or "")
+    if not logical.startswith(f"{REQUESTED_LAUNCH_KIND}-"):
+        return
+    report = _evidence().read_report(logical)
+    if report is None:
+        record_failed_request(logical, RuntimeError("its start task ended without preparing it"))
+    elif "airflow_batch_runs" not in report and report.get("status") == "launched":
+        # Prepared, then died before handing over its run: no run started, so
+        # it settles as failed now rather than at the batch's deadline.
+        wap.record_batch_runs(logical, [], complete=False)
 
 
 def batch_dag(

@@ -23,8 +23,22 @@ _SCHEMA = "phlo.wap_discard.v1"
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 _LIMIT = 16 * 1024
 _REASON_LIMIT = 2000
-_ENDED = frozenset({"failed", "cancelled"})
-_NOT_PUBLISHED = frozenset({"asset_checks_failed", "approval_rejected"})
+# A launch rejected before any run started (refused, or its launcher died
+# between preparing and submitting) wrote nothing to its staging branch.
+_ENDED = frozenset({"failed", "cancelled", "launch_rejected"})
+# Reasons a held run can never be published: its checks failed, a person
+# rejected it, the target it was audited against has moved on in the same
+# tables, or its launch no longer verifies.
+_NOT_PUBLISHED = frozenset(
+    {
+        "asset_checks_failed",
+        "approval_rejected",
+        "target_hash_drift",
+        "launch_manifest_or_immutable_tags_invalid",
+        "wap_launch_context_invalid",
+        "wap_strategy_mismatch",
+    }
+)
 
 
 class DiscardError(ValueError):
@@ -35,8 +49,9 @@ def discard_refusal(report: Mapping[str, Any] | None) -> str | None:
     """Why a run's staging data cannot be discarded, or None when it can.
 
     Only runs that ended without publishing anything qualify: failed or
-    cancelled runs, and runs blocked by failed checks or a rejection. A run
-    whose merge started may hold the only copy of published data, so it never
+    cancelled runs, and runs held for good: by failed checks, a rejection, a
+    target that moved on in the same tables, or a launch that no longer
+    verifies. A run whose merge started may hold the only copy of published data, so it never
     does.
     """
     if report is None:
@@ -53,13 +68,17 @@ def discard_refusal(report: Mapping[str, Any] | None) -> str | None:
     ):
         return "This run's staging data is already gone."
     status = report.get("status")
-    if status in _ENDED:
-        return None
-    if status == "promotion_blocked" and report.get("failure_reason") in _NOT_PUBLISHED:
+    ended = status in _ENDED or (
+        status == "promotion_blocked" and report.get("failure_reason") in _NOT_PUBLISHED
+    )
+    if ended and not report.get("branch"):
+        return "This run never staged anything, so there is nothing to discard."
+    if ended:
         return None
     return (
         f"This run has not ended unpublished (status: {status}). Only failed, cancelled, "
-        "check-failed or rejected runs can be discarded."
+        "never-started, check-failed or rejected runs, and runs held because their target moved on, "
+        "can be discarded."
     )
 
 

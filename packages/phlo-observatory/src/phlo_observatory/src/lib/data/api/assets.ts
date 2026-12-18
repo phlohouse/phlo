@@ -800,6 +800,8 @@ export const backfillAsset = createServerFn({ method: 'POST' })
           idempotency_key: data.idempotency_key,
           confirmed: data.confirmed,
         },
+        // Up to 500 partitions are queued and started in one request.
+        timeoutMs: 120_000,
       },
     ),
   )
