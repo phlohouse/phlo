@@ -153,6 +153,15 @@ def _print_report(report: AdoptReport, root: Path) -> None:
     )
 
 
+def _shown_path(path: Path, root: Path) -> str:
+    """Show a path relative to the lakehouse root when it is inside it, else absolute."""
+    resolved = path.resolve()
+    try:
+        return resolved.relative_to(root.resolve()).as_posix()
+    except ValueError:
+        return resolved.as_posix()
+
+
 @click.command("adopt")
 @click.argument("source", type=click.Path(exists=True, file_okay=False, path_type=Path))
 @click.option(
@@ -229,9 +238,7 @@ def adopt_cmd(
     except AdoptError as exc:
         raise click.ClickException(str(exc)) from exc
     if others:
-        listed = ",".join(
-            path.resolve().relative_to(root).as_posix() for path in [*others, destination.resolve()]
-        )
+        listed = ",".join(_shown_path(path, root) for path in [*others, destination])
         report.notes.append(
             "This lakehouse has another dbt project; phlo runs only the first it finds "
             f"unless DBT_PROJECT_DIRS={listed} is set."

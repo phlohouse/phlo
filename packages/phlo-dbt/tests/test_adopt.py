@@ -222,18 +222,130 @@ def test_models_named_like_source_tables_get_their_own_schema(tmp_path: Path) ->
     destination, report = _adopt(
         tmp_path, source_schema="raw", model_schema="raw", profile_schema="marts"
     )
+    customers = (destination / "models" / "marts" / "customers.sql").read_text(encoding="utf-8")
+    assert customers.startswith("{{ config(schema='marts') }}\n")
+    # Only the clashing model moves; the project block and other models are untouched.
     project = (destination / "dbt_project.yml").read_text(encoding="utf-8")
-    config = yaml.safe_load(project)
-    assert config["models"]["snowflake_shop"]["+schema"] == "marts"
+    assert "+schema" not in yaml.safe_load(project)["models"]["snowflake_shop"]
+    staging = (destination / "models" / "staging" / "stg_orders.sql").read_text(encoding="utf-8")
+    assert "schema=" not in staging
     assert "# the Snowflake database" not in project  # its line went with +database
     assert project.startswith("# A small dbt project written for Snowflake")
-    assert any("customers would otherwise write over" in edit for edit in report.edits)
+    assert any("customers.sql: builds in schema marts" in edit for edit in report.edits)
 
 
 def test_models_in_another_schema_than_the_sources_are_left_alone(tmp_path: Path) -> None:
-    destination, report = _adopt(tmp_path, model_schema="raw", profile_schema="marts")
-    config = yaml.safe_load((destination / "dbt_project.yml").read_text(encoding="utf-8"))
-    assert "+schema" not in config["models"]["snowflake_shop"]
+    destination, _ = _adopt(tmp_path, model_schema="raw", profile_schema="marts")
+    customers = (destination / "models" / "marts" / "customers.sql").read_text(encoding="utf-8")
+    assert "schema=" not in customers
+
+
+def _shop_copy(tmp_path: Path) -> Path:
+    source = tmp_path / "shop"
+    shutil.copytree(FIXTURE, source)
+    return source
+
+
+def _adopt_copy(source: Path, tmp_path: Path) -> tuple[Path, object]:
+    destination = tmp_path / "adopted"
+    report = adopt_project(
+        source,
+        destination,
+        read="snowflake",
+        write="trino",
+        source_schema="raw",
+        model_schema="raw",
+        profile_schema="marts",
+    )
+    return destination, report
+
+
+def test_a_folder_schema_already_keeps_a_model_apart(tmp_path: Path) -> None:
+    source = _shop_copy(tmp_path)
+    project = source / "dbt_project.yml"
+    project.write_text(
+        project.read_text(encoding="utf-8").replace(
+            "      +transient: false\n", "      +transient: false\n      +schema: mart\n"
+        ),
+        encoding="utf-8",
+    )
+    destination, report = _adopt_copy(source, tmp_path)
+    customers = (destination / "models" / "marts" / "customers.sql").read_text(encoding="utf-8")
+    assert "config(schema=" not in customers
+    assert not any("builds in schema" in edit for edit in report.edits)
+
+
+def test_a_model_config_or_properties_schema_keeps_a_model_apart(tmp_path: Path) -> None:
+    source = _shop_copy(tmp_path)
+    model = source / "models" / "marts" / "customers.sql"
+    model.write_text("{{ config(schema='mart') }}\n" + model.read_text(encoding="utf-8"))
+    _, report = _adopt_copy(source, tmp_path)
+    assert not any("builds in schema" in edit for edit in report.edits)
+
+    source = _shop_copy(tmp_path / "again")
+    properties = source / "models" / "marts" / "schema.yml"
+    document = yaml.safe_load(properties.read_text(encoding="utf-8"))
+    for entry in document["models"]:
+        if entry["name"] == "customers":
+            entry.setdefault("config", {})["schema"] = "mart"
+    properties.write_text(yaml.safe_dump(document), encoding="utf-8")
+    _, report = _adopt_copy(source, tmp_path / "again")
+    assert not any("builds in schema" in edit for edit in report.edits)
+
+
+def test_seeds_named_like_source_tables_get_a_properties_file(tmp_path: Path) -> None:
+    source = _shop_copy(tmp_path)
+    (source / "seeds" / "regions.csv").rename(source / "seeds" / "orders.csv")
+    destination, report = _adopt_copy(source, tmp_path)
+    written = yaml.safe_load(
+        (destination / "seeds" / "_phlo_adopt_seeds.yml").read_text(encoding="utf-8")
+    )
+    assert written["seeds"] == [{"name": "orders", "config": {"schema": "marts"}}]
+    assert any("seeds orders build in schema marts" in edit for edit in report.edits)
+
+
+@pytest.mark.parametrize(
+    ("call", "expected"),
+    [
+        (
+            "{{ config(database='ANALYTICS', materialized='table') }}",
+            "{{ config(materialized='table') }}",
+        ),
+        (
+            "{{ config(materialized='table', database=\"ANALYTICS\") }}",
+            "{{ config(materialized='table') }}",
+        ),
+        (
+            "{{ config(\n    target_database='ANALYTICS',\n    materialized='table'\n) }}",
+            "{{ config(materialized='table'\n) }}",
+        ),
+        ("{{ config(a='1', database='X', b='2') }}", "{{ config(a='1', b='2') }}"),
+    ],
+)
+def test_database_is_removed_from_config_in_any_position(
+    tmp_path: Path, call: str, expected: str
+) -> None:
+    source = _shop_copy(tmp_path)
+    model = source / "models" / "marts" / "order_statuses.sql"
+    model.write_text(call + "\nselect 1 as id\n", encoding="utf-8")
+    destination, report = _adopt_copy(source, tmp_path)
+    adopted = (destination / "models" / "marts" / "order_statuses.sql").read_text(encoding="utf-8")
+    assert adopted.startswith(expected)
+    assert any("removed the warehouse database from config()" in edit for edit in report.edits)
+
+
+def test_cli_note_names_a_destination_outside_the_lakehouse(
+    lakehouse: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    existing = lakehouse / "workflows" / "transforms" / "dbt"
+    shutil.copytree(FIXTURE, existing)
+    outside = tmp_path / "elsewhere"
+    result = CliRunner().invoke(
+        cli_adopt.adopt_cmd, [str(FIXTURE), "--into", str(outside), "--json"]
+    )
+    assert result.exit_code == 0, result.output
+    notes = json.loads(result.output)["data"]["notes"]
+    assert any(f"DBT_PROJECT_DIRS=workflows/transforms/dbt,{outside.resolve()}" in n for n in notes)
 
 
 def test_a_model_that_would_replace_its_source_table_is_refused() -> None:

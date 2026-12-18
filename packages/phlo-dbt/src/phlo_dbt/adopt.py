@@ -55,7 +55,9 @@ _SKIP_DIRS = frozenset(
 )
 _SKIP_FILES = frozenset({"profiles.yml", ".user.yml", ".env"})
 _DATABASE_KEYS = frozenset({"database", "+database", "target_database", "+target_database"})
-_CONFIG_DATABASE = re.compile(r",?\s*\b(?:target_)?database\s*=\s*(['\"])[^'\"]*\1")
+_DATABASE_ARG = r"""\b(?:target_)?database\s*=\s*(?:'[^']*'|"[^"]*")"""
+# The argument and the comma before it, or (as the first argument) the comma after it.
+_CONFIG_DATABASE = re.compile(rf"\s*,\s*{_DATABASE_ARG}|(?<=\()\s*{_DATABASE_ARG}\s*,?\s*")
 _CONFIG_CALL = re.compile(r"\{\{\s*config\s*\(.*?\)\s*\}\}", re.DOTALL)
 # Model configs only one warehouse's dbt adapter reads; other adapters ignore them.
 _WAREHOUSE_CONFIGS = {
@@ -589,68 +591,91 @@ def _check_dbt_version(config: Mapping[str, Any]) -> str | None:
 # --- keeping models apart from the tables they read --------------------------------
 
 _ALIAS = re.compile(r"\balias\s*=\s*(['\"])([^'\"]+)\1")
+_SCHEMA_ARG = re.compile(r"\bschema\s*=\s*(['\"])([^'\"]+)\1")
+_SEED_PROPERTIES = "_phlo_adopt_seeds.yml"
 
 
-def _relation_names(project: Path, config: Mapping[str, Any]) -> dict[str, set[str]]:
-    """Relation names the project's models and seeds create, by resource kind."""
-    names: dict[str, set[str]] = {"models": set(), "seeds": set()}
-    for root in (project / item for item in _config_paths(config, "model-paths", "models")):
-        for file in sql_files([root]) if root.is_dir() else []:
-            text = file.read_text(encoding="utf-8")
-            alias = next(
-                (
-                    match.group(2)
-                    for call in _CONFIG_CALL.findall(text)
-                    for match in [_ALIAS.search(call)]
-                    if match
-                ),
-                None,
-            )
-            names["models"].add((alias or file.stem).lower())
-    for root in (project / item for item in _config_paths(config, "seed-paths", "seeds")):
-        if root.is_dir():
-            names["seeds"].update(file.stem.lower() for file in root.rglob("*.csv"))
-    return names
+@dataclass(frozen=True)
+class _Resource:
+    """A model or seed file, with the relation name it builds and any schema it sets."""
+
+    kind: str
+    name: str
+    relation: str
+    path: Path
+    parts: tuple[str, ...]
+    schema: str | None
 
 
-def _custom_schema(config: Mapping[str, Any], kind: str, project_name: str) -> bool:
+def _config_value(config: Mapping[str, Any], key: str) -> Any:
+    return config.get(f"+{key}", config.get(key))
+
+
+def _folder_schema(config: Mapping[str, Any], kind: str, project_name: str, parts: Iterable[str]):
+    """The schema dbt_project.yml gives a resource, from the deepest folder that sets one."""
     block = config.get(kind)
-    block = block.get(project_name) if isinstance(block, dict) else None
-    return isinstance(block, dict) and ("+schema" in block or "schema" in block)
+    node = block.get(project_name) if isinstance(block, dict) else None
+    schema = None
+    for part in ["", *parts]:
+        if part:
+            node = node.get(part) if isinstance(node, dict) else None
+        if not isinstance(node, dict):
+            break
+        value = _config_value(node, "schema")
+        if isinstance(value, str) and value:
+            schema = value
+    return schema
 
 
-def _insert_schema(text: str, kind: str, project_name: str, schema: str) -> str:
-    """Add ``+schema`` to ``kind: project_name:`` in dbt_project.yml, keeping comments."""
-    root = yaml.compose(text)
-    block = _get(root, kind)
-    project_block = _get(block[1], project_name) if block else None
-    if project_block is None:
-        if block is not None:
-            raise ValueError(f"{kind} has no {project_name} block")
-        return text.rstrip("\n") + f"\n\n{kind}:\n  {project_name}:\n    +schema: {schema}\n"
-    key, value = project_block
-    children = _mapping_items(value)
-    column = children[0][0].start_mark.column if children else key.start_mark.column + 2
-    lines = text.splitlines(keepends=True)
-    lines.insert(key.start_mark.line + 1, " " * column + f"+schema: {schema}\n")
-    return "".join(lines)
+def _property_schemas(project: Path, config: Mapping[str, Any]) -> dict[str, dict[str, str | None]]:
+    """Resources named in properties files, by kind, with the schema their ``config`` sets."""
+    found: dict[str, dict[str, str | None]] = {"models": {}, "seeds": {}}
+    for path in _yaml_paths(project, config):
+        try:
+            document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError):
+            continue
+        for kind in found:
+            entries = document.get(kind) if isinstance(document, dict) else None
+            for entry in entries if isinstance(entries, list) else []:
+                if not isinstance(entry, dict) or not entry.get("name"):
+                    continue
+                settings = entry.get("config")
+                value = _config_value(settings, "schema") if isinstance(settings, dict) else None
+                found[kind][str(entry["name"])] = value if isinstance(value, str) else None
+    return found
 
 
-def _separate_models(
-    project: Path,
-    config: Mapping[str, Any],
-    report: AdoptReport,
-    *,
-    model_schema: str,
-    preferred: str | None,
-) -> None:
-    """Give models and seeds their own schema when one would replace a source table.
-
-    In the warehouse, sources and models often lived in different databases;
-    in the lakehouse they share one catalogue, so a model named like the raw
-    table it reads would write over it.
-    """
+def _resources(project: Path, config: Mapping[str, Any]) -> list[_Resource]:
+    """Every model and seed, with the schema the project already gives it (if any)."""
     project_name = str(config.get("name") or project.name)
+    properties = _property_schemas(project, config)
+    resources: list[_Resource] = []
+    for kind, key, default, suffix in (
+        ("models", "model-paths", "models", ".sql"),
+        ("seeds", "seed-paths", "seeds", ".csv"),
+    ):
+        for root in (project / item for item in _config_paths(config, key, default)):
+            if not root.is_dir():
+                continue
+            for file in sorted(root.rglob(f"*{suffix}")):
+                parts = file.relative_to(root).with_suffix("").parts
+                relation, schema = file.stem, None
+                if kind == "models":
+                    for call in _CONFIG_CALL.findall(file.read_text(encoding="utf-8")):
+                        alias, named = _ALIAS.search(call), _SCHEMA_ARG.search(call)
+                        relation = alias.group(2) if alias else relation
+                        schema = named.group(2) if named else schema
+                schema = (
+                    schema
+                    or properties[kind].get(file.stem)
+                    or _folder_schema(config, kind, project_name, parts)
+                )
+                resources.append(_Resource(kind, file.stem, relation.lower(), file, parts, schema))
+    return resources
+
+
+def _source_tables_by_schema(project: Path, config: Mapping[str, Any]) -> dict[str, set[str]]:
     sources: dict[str, set[str]] = {}
     for path in _yaml_paths(project, config):
         try:
@@ -667,33 +692,82 @@ def _separate_models(
                     sources.setdefault(schema, set()).add(
                         str(table.get("identifier") or table["name"]).lower()
                     )
+    return sources
+
+
+def _give_model_schema(path: Path, schema: str) -> None:
+    """Add a ``config(schema=...)`` call to the model; dbt merges it with any other config."""
+    text = path.read_text(encoding="utf-8")
+    path.write_text("{{ config(schema='" + schema + "') }}\n" + text, encoding="utf-8")
+
+
+def _give_seed_schemas(project: Path, seeds: list[_Resource], schema: str) -> Path:
+    """Write a properties file that gives each seed ``schema``."""
+    path = seeds[0].path.parents[len(seeds[0].parts) - 1] / _SEED_PROPERTIES
+    document = {
+        "version": 2,
+        "seeds": [{"name": seed.name, "config": {"schema": schema}} for seed in seeds],
+    }
+    path.write_text(
+        "# Written by phlo dbt adopt: these seeds share a name with a source table.\n"
+        + yaml.safe_dump(document, sort_keys=False),
+        encoding="utf-8",
+    )
+    return path
+
+
+def _separate_models(
+    project: Path,
+    config: Mapping[str, Any],
+    report: AdoptReport,
+    *,
+    model_schema: str,
+    preferred: str | None,
+) -> None:
+    """Give a model or seed its own schema when it would replace a source table.
+
+    In the warehouse, sources and models often lived in different databases;
+    in the lakehouse they share one catalogue, so a model named like the raw
+    table it reads would write over it. Only the clashing resources that do
+    not already set a schema (in dbt_project.yml folders, their properties or
+    their own ``config()``) are changed, so no other model moves.
+    """
+    sources = _source_tables_by_schema(project, config)
     shared = sources.get(model_schema.lower(), set())
     if not shared:
         return
-    names = _relation_names(project, config)
     taken = set(sources)
     choice = (
         preferred if preferred and preferred not in taken | {model_schema.lower()} else "analytics"
     )
-    project_file = project / "dbt_project.yml"
-    for kind in ("models", "seeds"):
-        clashes = sorted(names[kind] & shared)
-        if not clashes or _custom_schema(config, kind, project_name):
-            continue
-        text = project_file.read_text(encoding="utf-8")
-        try:
-            updated = _insert_schema(text, kind, project_name, choice)
-            yaml.safe_load(updated)
-        except (ValueError, yaml.YAMLError):
-            report.notes.append(
-                f"{kind} {', '.join(clashes)} would write over the source tables of the same "
-                f"name in {model_schema}; give them +schema in dbt_project.yml"
+    clashes = [
+        resource
+        for resource in _resources(project, config)
+        if resource.relation in shared and resource.schema is None
+    ]
+    properties = _property_schemas(project, config)
+    seeds: list[_Resource] = []
+    for resource in clashes:
+        relative = resource.path.relative_to(project).as_posix()
+        if resource.kind == "models":
+            _give_model_schema(resource.path, choice)
+            report.edits.append(
+                f"{relative}: builds in schema {choice}, because it would otherwise write over "
+                f"the source table {resource.relation} in {model_schema}"
             )
-            continue
-        project_file.write_text(updated, encoding="utf-8")
+        elif resource.name in properties["seeds"]:
+            report.notes.append(
+                f"{relative} would write over the source table {resource.relation} in "
+                f"{model_schema}; give it config: schema in its properties file"
+            )
+        else:
+            seeds.append(resource)
+    if seeds:
+        path = _give_seed_schemas(project, seeds, choice)
         report.edits.append(
-            f"dbt_project.yml: {kind} get +schema: {choice}, because "
-            f"{', '.join(clashes)} would otherwise write over the source tables in {model_schema}"
+            f"{path.relative_to(project).as_posix()}: seeds "
+            f"{', '.join(seed.name for seed in seeds)} build in schema {choice}, because they "
+            f"would otherwise write over the source tables in {model_schema}"
         )
 
 
