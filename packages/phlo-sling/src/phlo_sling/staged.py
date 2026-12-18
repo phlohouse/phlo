@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from phlo.capabilities import list_capabilities, resolve_capability
+from phlo.capabilities.change_merge import require_change_merge_support
 from phlo.capabilities.interfaces import (
     ArrowSchemaTableStore,
     ColumnBoundTableStore,
@@ -41,6 +42,29 @@ def private_staging_dir() -> Generator[Path, None, None]:
         yield path
     finally:
         shutil.rmtree(path, ignore_errors=True)
+
+
+def refuse_narrowed_soft_delete(config: ReplicationConfig, where: str | None) -> None:
+    """Refuse an unscoped soft delete over a batch a ``where`` clause narrows.
+
+    soft_delete treats the batch as every live row, so rows the filter leaves
+    out would be marked deleted. A ``scope`` names the columns the filter
+    narrows by, so only rows of the scopes in the batch are considered.
+    """
+    policy = config.change_tracking
+    if policy is None or not policy.soft_delete or policy.delete_scope or not where:
+        return
+    raise PhloConfigError(
+        message=(
+            f"change_tracking soft_delete on {config.full_table_name} would mark every row "
+            f"outside where={where!r} deleted"
+        ),
+        suggestions=[
+            "Give soft_delete a scope naming the columns the where clause narrows by, "
+            "for example soft_delete={'scope': ['region']}",
+            "Or drop the where clause, or soft_delete",
+        ],
+    )
 
 
 def staging_overrides(staging: Path) -> dict[str, Any]:
@@ -143,6 +167,10 @@ def commit_staged(
     import pyarrow.parquet as pq
 
     table_name = config.full_table_name
+    tracking = policies.change_tracking
+    if tracking is not None:
+        # One shared check, before anything is read or written.
+        require_change_merge_support(table_store, tracking)
     needs_observer = policies.on_schema_change not in (None, "evolve")
     if needs_observer and not isinstance(table_store, TableSchemaObserver):
         raise PhloConfigError(
@@ -179,7 +207,11 @@ def commit_staged(
     kwargs = schema_policy_kwargs(
         table_store,
         policies.schema_policy,
-        methods=("ensure_table", "append_parquet", "merge_parquet", "overwrite_parquet"),
+        methods=(
+            ("ensure_table", "change_merge_parquet")
+            if tracking is not None
+            else ("ensure_table", "append_parquet", "merge_parquet", "overwrite_parquet")
+        ),
     )
     table_store.ensure_table(
         table_name=table_name,
@@ -187,6 +219,18 @@ def commit_staged(
         override_ref=branch,
         **kwargs,
     )
+    if tracking is not None:
+        # The decorator already required exactly one primary_key column.
+        log("sling_staged_change_merge", table_name=table_name, **tracking.as_metadata())
+        metrics = table_store.change_merge_parquet(
+            table_name=table_name,
+            data_path=str(processed),
+            unique_key=config.primary_key[0],
+            policy=tracking,
+            override_ref=branch,
+            **kwargs,
+        )
+        return {name: int(value) for name, value in metrics.items()}
     if config.mode == "full-refresh":
         log("sling_staged_overwrite", table_name=table_name)
         metrics = table_store.overwrite_parquet(

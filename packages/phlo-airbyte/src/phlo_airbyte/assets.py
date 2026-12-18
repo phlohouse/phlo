@@ -135,10 +135,12 @@ def phlo_airbyte_connection(
     pii: Mapping[str, str] | None = None,
     retention: Mapping[str, Any] | None = None,
     approve: bool = False,
+    change_tracking: bool | Mapping[str, Any] | None = None,
 ) -> AssetSpec:
     """Register an Airbyte connection asset and return its specification.
 
-    ``pii``, ``on_schema_change`` and ``approve`` are shared ingestion policies.
+    ``pii``, ``on_schema_change``, ``approve`` and ``change_tracking`` are shared
+    ingestion policies.
     Airbyte declares that Phlo never sees its rows (see
     ``AIRBYTE_INGESTION_SUPPORT``), so the shared resolver refuses them from that
     declaration. Raises: PhloConfigError when set.
@@ -165,6 +167,7 @@ def phlo_airbyte_connection(
         pii=pii,
         on_schema_change=on_schema_change,
         approve=approve,
+        change_tracking=change_tracking,
     )
     _validate_connection_config(connection_id, tables)
     for label, reference in (("client_id", client_id), ("client_secret", client_secret)):

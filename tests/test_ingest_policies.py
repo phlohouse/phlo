@@ -92,3 +92,29 @@ def test_pii_runs_before_the_schema_comparison():
             table_name="t",
             key=None,
         )
+
+
+@pytest.mark.parametrize("change_tracking", [True, {}])
+def test_change_tracking_is_refused_like_any_policy(change_tracking):
+    # An empty mapping still turns change detection on, so it is refused too.
+    with pytest.raises(PhloConfigError, match="change_tracking cannot be applied"):
+        resolve_ingest_policies(
+            provider="someengine",
+            support=IngestionSupport("none"),
+            unique_key="id",
+            change_tracking=change_tracking,
+        )
+
+
+def test_change_tracking_off_is_no_policy():
+    result = resolve_ingest_policies(
+        provider="someengine", support=IngestionSupport("none"), change_tracking=False
+    )
+    assert result.change_tracking is None
+
+
+def test_change_tracking_alone_is_an_active_policy():
+    result = resolve_ingest_policies(
+        provider="x", support=IngestionSupport("staged"), unique_key="id", change_tracking=True
+    )
+    assert result.active

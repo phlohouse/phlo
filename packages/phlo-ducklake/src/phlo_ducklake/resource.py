@@ -28,6 +28,13 @@ from phlo.capabilities.interfaces import (
     TableStateObservation,
     TableStoreSupport,
 )
+from phlo.capabilities.change_merge import (
+    CURRENT_VIEW_SUFFIX,
+    DELETED_AT_COLUMN,
+    ROW_HASH_COLUMN,
+    STORE_COLUMNS,
+    ChangeMergePolicy,
+)
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo_ducklake.connection import lake_attachment, lake_connection, quote_identifier
@@ -56,6 +63,7 @@ DUCKLAKE_TABLE_STORE_SUPPORT = TableStoreSupport(
     supports_compaction=True,
     supports_vacuum=True,
     schema_policies=SCHEMA_POLICIES,
+    merge_policies=frozenset({"change_detection", "soft_delete", "current_view"}),
 )
 
 
@@ -303,6 +311,231 @@ class DuckLakeResource:
             deduplication_method=deduplication_method,
             deduplication_order_by=deduplication_order_by,
         )
+
+    def change_merge_parquet(
+        self,
+        *,
+        table_name: str,
+        data_path: str | Path,
+        unique_key: str,
+        policy: ChangeMergePolicy,
+        override_ref: str | None = None,
+        deduplication_method: str | None = None,
+        deduplication_order_by: str | None = None,
+        schema_policy: SchemaPolicy = "strict",
+    ) -> dict[str, int]:
+        """Upsert only new and changed rows and soft-delete missing keys, in one snapshot.
+
+        With ``policy.change_detection`` a content hash (``_phlo_row_hash``) of
+        every source column except load metadata and ``hash_exclude`` decides
+        whether a row changed. With ``policy.soft_delete`` the batch is the
+        full set of live rows (per ``delete_scope`` values when set): other
+        live keys get ``_phlo_deleted_at``, and a key that returns is live
+        again. Nothing is committed when no row changed.
+        """
+        check_ref(override_ref)
+        name = self._name(table_name)
+        incoming = _deduplicate(
+            pq.read_table(str(data_path)), unique_key, deduplication_method, deduplication_order_by
+        )
+        incoming = incoming.drop_columns(
+            [column for column in incoming.column_names if column in STORE_COLUMNS]
+        )
+        policy.check_columns(incoming.column_names, table_name=str(name))
+        with self.connect() as conn:
+            target = self._table_schema(conn, name)
+            if target is None:
+                raise PhloConfigError(
+                    message=f"Table {name} does not exist; ensure_table creates it first"
+                )
+            additions = plan_write(
+                incoming.schema, target, table_name=str(name), schema_policy=schema_policy
+            )
+            store_fields = [
+                field
+                for field, wanted in (
+                    (pa.field(ROW_HASH_COLUMN, pa.string()), policy.change_detection),
+                    (pa.field(DELETED_AT_COLUMN, pa.timestamp("us", tz="UTC")), policy.soft_delete),
+                )
+                if wanted and field.name not in target.names
+            ]
+            target = pa.schema([*target, *additions, *store_fields])
+            if schema_policy == "drop_extra":
+                incoming = incoming.select([c for c in incoming.column_names if c in target.names])
+            # After drop_extra, so the hash and scope only name columns that are written.
+            dropped_scope = [c for c in policy.delete_scope if c not in incoming.column_names]
+            if dropped_scope:
+                raise PhloConfigError(
+                    message=f"soft_delete scope columns {dropped_scope} are not columns of {name}",
+                    suggestions=["Add them to the table, or use a scope the table keeps"],
+                )
+            hashed = policy.hashed_columns(incoming.column_names, unique_key)
+            if policy.change_detection and not hashed:
+                raise PhloConfigError(
+                    message=f"change_detection has no columns to hash in {name}",
+                    suggestions=["Remove columns from hash_exclude"],
+                )
+            staged = align(incoming, target, table_name=str(name))  # noqa: F841  # reason: scanned by DuckDB
+            qualified = name.qualified(self.catalog_name)
+            key = quote_identifier(_require_key(unique_key, target))
+            columns = ", ".join(quote_identifier(field.name) for field in target)
+            has_hash = ROW_HASH_COLUMN in target.names
+            has_deleted = DELETED_AT_COLUMN in target.names
+            row_hash = quote_identifier(ROW_HASH_COLUMN)
+            deleted_at = quote_identifier(DELETED_AT_COLUMN)
+            if policy.change_detection:
+                fields = ", ".join(
+                    f"{quote_identifier(c)} := {quote_identifier(c)}" for c in hashed
+                )
+                select = (
+                    f"SELECT * REPLACE (md5(CAST(to_json(struct_pack({fields})) AS VARCHAR)) "
+                    f"AS {row_hash}) FROM staged"
+                )
+            else:
+                select = "SELECT * FROM staged"
+            conn.execute(f"CREATE TEMP TABLE phlo_incoming AS {select}")
+            changed = [
+                "t.phlo_key IS NULL",
+                *(
+                    [f"t.{row_hash} IS DISTINCT FROM i.{row_hash}"]
+                    if policy.change_detection
+                    else []
+                ),
+                *([f"t.{deleted_at} IS NOT NULL"] if has_deleted else []),
+            ]
+            if not policy.change_detection:
+                changed = ["TRUE"]
+            live = ", ".join(
+                [
+                    f"{key} AS phlo_key",
+                    *([row_hash] if has_hash else []),
+                    *([deleted_at] if has_deleted else []),
+                ]
+            )
+            # DuckDB writes one database per transaction, so the plan is a
+            # query re-read inside it rather than a temporary table.
+            changed_sql = (
+                "SELECT i.*, t.phlo_key IS NULL AS phlo_new FROM phlo_incoming i "
+                f"LEFT JOIN (SELECT {live} FROM {qualified}) t ON t.phlo_key = i.{key} "
+                f"WHERE {' OR '.join(changed)}"
+            )
+            conn.execute("BEGIN")
+            try:
+                for field in [*additions, *store_fields]:
+                    conn.execute(
+                        f"ALTER TABLE {qualified} ADD COLUMN {quote_identifier(field.name)} "
+                        f"{_sql_type(conn, field)}"
+                    )
+                counts = _first_row(
+                    conn.execute(
+                        "SELECT count(*) FILTER (WHERE phlo_new), "
+                        f"count(*) FILTER (WHERE NOT phlo_new) FROM ({changed_sql})"
+                    )
+                ) or (0, 0)
+                inserted, updated = int(counts[0]), int(counts[1])
+                if inserted or updated:
+                    # Collected first: once written, the rows no longer look changed.
+                    rows = arrow_table(conn, f"SELECT * FROM ({changed_sql})")
+                    conn.register("phlo_changed", rows)
+                if updated:
+                    # An UPDATE, so DuckLake's change feed shows updates, not delete + insert.
+                    assignments = ", ".join(
+                        f"{quote_identifier(field.name)} = c.{quote_identifier(field.name)}"
+                        for field in target
+                        if field.name != unique_key
+                    )
+                    conn.execute(
+                        f"UPDATE {qualified} AS t SET {assignments} FROM phlo_changed c "
+                        f"WHERE NOT c.phlo_new AND t.{key} = c.{key}"
+                    )
+                if inserted:
+                    conn.execute(
+                        f"INSERT INTO {qualified} ({columns}) "
+                        f"SELECT {columns} FROM phlo_changed WHERE phlo_new"
+                    )
+                deleted = 0
+                # An empty batch is more likely an outage than an emptied source.
+                if policy.soft_delete and len(incoming):
+                    # A row is in scope when its whole scope tuple is in the batch,
+                    # not when each value turns up in some row of it.
+                    scope = (
+                        " AND EXISTS (SELECT 1 FROM phlo_incoming s WHERE "
+                        + " AND ".join(
+                            f"s.{quote_identifier(c)} IS NOT DISTINCT FROM t.{quote_identifier(c)}"
+                            for c in policy.delete_scope
+                        )
+                        + ")"
+                        if policy.delete_scope
+                        else ""
+                    )
+                    row = _first_row(
+                        conn.execute(
+                            f"UPDATE {qualified} AS t SET {deleted_at} = ? "
+                            f"WHERE t.{deleted_at} IS NULL AND t.{key} NOT IN (SELECT {key} FROM phlo_incoming "
+                            f"WHERE {key} IS NOT NULL){scope}",
+                            [datetime.now(UTC)],
+                        )
+                    )
+                    deleted = int(row[0]) if row else 0
+                view_changed = (
+                    self._ensure_current_view(
+                        conn, name, target, replace=bool(inserted or updated or deleted)
+                    )
+                    if policy.current_view
+                    else False
+                )
+                # A column the additive policy brings in is kept even when no row
+                # changed (it may be hash-excluded); store-only columns are not.
+                if inserted or updated or deleted or view_changed or additions:
+                    _ensure_snapshot_macro(conn, self.catalog_name)
+                    _label_commit(conn, self.catalog_name, name, "merge")
+                    conn.execute("COMMIT")
+                else:
+                    # Nothing changed: no snapshot, and no store columns added for nothing.
+                    conn.execute("ROLLBACK")
+            except Exception:
+                conn.execute("ROLLBACK")
+                raise
+        result = {
+            "rows_inserted": inserted,
+            "rows_updated": updated,
+            "rows_unchanged": len(incoming) - inserted - updated,
+            "rows_deleted": deleted,
+        }
+        logger.info("ducklake_change_merge_completed", table_name=str(name), **result)
+        return result
+
+    def _ensure_current_view(
+        self, conn: Any, name: TableName, target: pa.Schema, *, replace: bool
+    ) -> bool:
+        """Create (or, when the table changed, refresh) ``<namespace>_current.<table>``.
+
+        Returns whether the view was written.
+        """
+        view = TableName(f"{name.namespace}{CURRENT_VIEW_SUFFIX}", name.table)
+        lake = quote_identifier(self.catalog_name)
+        exists = _first_row(
+            conn.execute(
+                "SELECT count(*) FROM duckdb_views() WHERE database_name = ? "
+                "AND schema_name = ? AND view_name = ?",
+                [self.catalog_name, view.namespace, view.table],
+            )
+        )
+        if exists and exists[0] and not replace:
+            return False
+        store = [c for c in target.names if c in STORE_COLUMNS]
+        exclude = f" EXCLUDE ({', '.join(quote_identifier(c) for c in store)})" if store else ""
+        where = (
+            f" WHERE {quote_identifier(DELETED_AT_COLUMN)} IS NULL"
+            if DELETED_AT_COLUMN in target.names
+            else ""
+        )
+        conn.execute(f"CREATE SCHEMA IF NOT EXISTS {lake}.{quote_identifier(view.namespace)}")
+        conn.execute(
+            f"CREATE OR REPLACE VIEW {view.qualified(self.catalog_name)} AS "
+            f"SELECT *{exclude} FROM {name.qualified(self.catalog_name)}{where}"
+        )
+        return True
 
     def overwrite_parquet(
         self,

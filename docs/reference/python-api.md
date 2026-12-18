@@ -70,6 +70,7 @@ The guarantee covers complete-set visibility on a local filesystem with atomic s
 | `schema_policy` | `Literal["strict", "additive", "drop_extra"]` | `"strict"` | Schema handling for opted-in table stores. See [Iceberg write schema policies](#iceberg-write-schema-policies). |
 | `on_schema_change` | `Literal["evolve", "freeze", "discard_columns", "discard_rows"] \| None` | `None` | What happens when the source schema drifts from the table. Enforced with DLT schema contracts and sets `schema_policy`. See [Source schema-change policy](#source-schema-change-policy). |
 | `pii` | `Mapping[str, Literal["hash", "drop", "redact"]] \| None` | `None` | Pseudonymise columns before staging. `hash` is a keyed HMAC-SHA256 hex digest using the project secret `PHLO_PII_HASH_KEY`. See [PII pseudonymisation](#pii-pseudonymisation). |
+| `change_tracking` | `bool \| Mapping[str, Any] \| None` | `None` | Write only new or changed rows, optionally soft-delete missing keys and keep a current-rows view. See [Change tracking](#change-tracking). |
 | `retention` | `Mapping[str, Any] \| None` | `None` | Opt-in [data retention](#data-retention-policy): delete rows older than a window. |
 | `add_metadata_columns` | `bool` | `True` | Add Phlo metadata columns. |
 | `owner` | `str \| None` | `None` | Owning team. |
@@ -176,6 +177,21 @@ Kafka consumer assets already expose `schema_policy`, defaulting to `additive`. 
 
 This replaces Iceberg's previous implicit extra-column dropping and warning-only cast failures. The documented migration path is [`schema_policy="drop_extra"`](../guides/ingest-data.md#choose-a-schema-policy) for intentional projection, plus corrected input types and explicit schema migrations where necessary. `drop_extra` does not permit lossy casts or missing required fields.
 
+### Change tracking
+
+`change_tracking` on `phlo.ingest.dlt` and `phlo.ingest.sling` is a shared ingestion policy (`phlo.capabilities.change_merge.ChangeMergePolicy`). It makes a merge compare rows instead of replacing them:
+
+| Option | Meaning |
+| --- | --- |
+| `True` | Hash every source column except the key, load metadata (`_dlt_*`, `_phlo_*`) and `hash_exclude` into `_phlo_row_hash`. Only rows whose hash differs from the live row, or that are new, are written. A run where nothing changed commits nothing, so the table's history gains no snapshot. |
+| `hash_exclude` | Columns left out of the hash, such as a fetch timestamp that changes on every call. They are still stored when a row changes. |
+| `soft_delete` | `True`, or `{"scope": ["parent_id"]}`. Each batch is the full set of live rows: a live key missing from it gets `_phlo_deleted_at`, and a key that comes back is live again. With `scope`, only keys whose whole scope tuple appears in the batch are considered (a null scope value is a scope like any other), so a child table cut from a parent record soft-deletes per parent. A Sling `where` clause (in the decorator or returned per run) narrows the batch, so it needs a `scope` naming the columns it filters on. |
+| `current_view` | Keep a `<namespace>_current.<table>` view of the rows where `_phlo_deleted_at` is null, without the store's columns. |
+
+It needs `merge_strategy="merge"` (dlt) and exactly one key column (`unique_key`, or one Sling `primary_key`); anything else raises `PhloConfigError` when the decorator runs. Sling accepts `soft_delete` only with `mode="full-refresh"`, since an incremental batch is not the full set of rows; its run is staged and commits with the change-tracking merge instead of overwriting. A dlt asset with `soft_delete` must return the full set of live rows on every run (the partition key does not narrow it); a load dlt stages as several files is combined into one batch first, so the soft delete sees every key. A run that returns no rows at all deletes nothing: an empty refetch is far more often a source outage than a source that emptied, so it is treated as no data rather than as "every record is gone".
+
+The table store does the work: it declares which parts it can do in `TableStoreSupport.merge_policies` and implements `phlo.capabilities.ChangeMergeTableStore.change_merge_parquet`, which returns `rows_inserted`, `rows_updated`, `rows_unchanged` and `rows_deleted` (rows soft-deleted). Those counts are the run's materialisation metadata. `require_change_merge_support` refuses, before the source is read or anything is written, a store that lacks a part the policy asks for. DuckLake declares all three. The asset records the policy in `change_tracking` metadata. Decision record: [ADR 0132](../architecture/decisions/0132-change-tracking-merge-policy.md).
+
 ### Data retention policy
 
 `retention` is an argument of the ingestion decorators (`phlo.ingest.dlt`, `phlo.ingest.sling` and the Airbyte connection decorator), not a decorator of its own. It is a mapping with these keys:
@@ -218,6 +234,7 @@ Enforcement uses the table store, found by capability: a `table_store` provider 
 | `consumers` | `list[Consumer \| str] \| None` | `None` | Downstream consumers. |
 | `sla` | `SLA \| None` | `None` | Service-level expectations. |
 | `retention` | `Mapping[str, Any] \| None` | `None` | Opt-in [data retention](#data-retention-policy) for the landed table. |
+| `change_tracking` | `bool \| Mapping[str, Any] \| None` | `None` | Staged change-tracking merge on one `primary_key`. See [Change tracking](#change-tracking). |
 
 ```python
 import phlo
