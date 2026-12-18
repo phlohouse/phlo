@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Collection, Generator, Iterable, Sequence
+from collections.abc import Callable, Collection, Generator, Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -134,13 +134,15 @@ _INCREMENTAL_STRATEGIES = {
 
 _JINJA_COMMENT = re.compile(r"\{#.*?#\}", re.DOTALL)
 _JINJA_TAG = re.compile(r"\{%.*?%\}", re.DOTALL)
-_JINJA_CONFIG = re.compile(r"\{\{\s*config\s*\(.*?\)\s*\}\}", re.DOTALL)
+_JINJA_CONFIG_START = re.compile(r"\{\{\s*config\s*\(")
+_JINJA_CONFIG_END = re.compile(r"\s*\}\}")
 _JINJA_RELATION = re.compile(r"\{\{\s*(?:(?:ref|source)\s*\(.*?\)|this)\s*\}\}", re.DOTALL)
 _JINJA_EXPRESSION = re.compile(r"\{\{.*?\}\}", re.DOTALL)
 _PLACEHOLDER = "phlo_jinja_{}_"
 _PLACEHOLDER_RE = re.compile(r"\bphlo_jinja_(\d+)_\b")
-_STRATEGY = re.compile(r"incremental_strategy\s*=")
-_INCREMENTAL = re.compile(r"materialized\s*=\s*['\"]incremental['\"]")
+_STRATEGY = re.compile(r"\bincremental_strategy\s*=\s*(?:'([^']*)'|\"([^\"]*)\"|\S)")
+_MATERIALIZED = re.compile(r"\bmaterialized\s*=\s*['\"]([^'\"]+)['\"]")
+_UNIQUE_KEY = re.compile(r"\bunique_key\s*=")
 
 
 _DISPLAY = {
@@ -178,6 +180,74 @@ def validate_dialect(name: str) -> str:
     return dialect
 
 
+def config_call_spans(sql: str) -> list[tuple[int, int]]:
+    """Where each dbt ``{{ config(...) }}`` call starts and ends in ``sql``.
+
+    Parentheses and quotes are balanced, so a value that holds Jinja of its
+    own (``post_hook="delete from {{ ref('log') }}"``) stays inside its call.
+    """
+    spans: list[tuple[int, int]] = []
+    position = 0
+    while match := _JINJA_CONFIG_START.search(sql, position):
+        depth, quote, index = 1, "", match.end()
+        while index < len(sql) and depth:
+            char = sql[index]
+            if quote:
+                if char == "\\":
+                    index += 1
+                elif char == quote:
+                    quote = ""
+            elif char in "'\"":
+                quote = char
+            elif char in "([{":
+                depth += 1
+            elif char in ")]}":
+                depth -= 1
+            index += 1
+        end = _JINJA_CONFIG_END.match(sql, index) if not depth else None
+        if end is None:
+            position = match.end()
+            continue
+        spans.append((match.start(), end.end()))
+        position = end.end()
+    return spans
+
+
+def config_calls(sql: str) -> list[str]:
+    """Text of each dbt ``{{ config(...) }}`` call in ``sql``."""
+    return [sql[start:end] for start, end in config_call_spans(sql)]
+
+
+def replace_config_calls(sql: str, replace: Callable[[str], str]) -> str:
+    """Return ``sql`` with each ``{{ config(...) }}`` call swapped for ``replace(call)``."""
+    for start, end in reversed(config_call_spans(sql)):
+        sql = sql[:start] + replace(sql[start:end]) + sql[end:]
+    return sql
+
+
+def incremental_settings(configs: Iterable[str]) -> dict[str, Any]:
+    """The materialization, unique key and strategy that ``config()`` calls set, in order."""
+    found: dict[str, Any] = {}
+    for config in configs:
+        if materialized := _MATERIALIZED.search(config):
+            found["materialized"] = materialized.group(1)
+        if _UNIQUE_KEY.search(config):
+            found["unique_key"] = True
+        if strategy := _STRATEGY.search(config):
+            found["incremental_strategy"] = strategy.group(1) or strategy.group(2) or "<expr>"
+    return found
+
+
+def _needs_strategy(settings: Mapping[str, Any], read: str, write: str) -> str | None:
+    """The source adapter's strategy when the target would merge differently, else None."""
+    before, after = _DEFAULT_INCREMENTAL.get(read), _DEFAULT_INCREMENTAL.get(write)
+    if before is None or after is None or before == after:
+        return None
+    if settings.get("materialized") != "incremental" or not settings.get("unique_key"):
+        return None
+    return None if settings.get("incremental_strategy") else before
+
+
 def strip_jinja(sql: str) -> str:
     """Replace dbt Jinja with plain SQL placeholders, keeping line numbers."""
 
@@ -186,7 +256,7 @@ def strip_jinja(sql: str) -> str:
 
     sql = _JINJA_COMMENT.sub(blank, sql)
     sql = _JINJA_TAG.sub(blank, sql)
-    sql = _JINJA_CONFIG.sub(blank, sql)
+    sql = replace_config_calls(sql, lambda call: "\n" * call.count("\n"))
     sql = _JINJA_RELATION.sub("phlo_relation", sql)
     return _JINJA_EXPRESSION.sub("NULL", sql)
 
@@ -276,25 +346,27 @@ def _syntax_issues(tree: exp.Expr, write: str) -> list[str]:
     return reasons
 
 
-def _config_issues(sql: str, source: str, read: str, write: str) -> list[PortabilityIssue]:
-    """Flag dbt configs whose behaviour differs between the two adapters."""
-    issues: list[PortabilityIssue] = []
-    before, after = _DEFAULT_INCREMENTAL.get(read), _DEFAULT_INCREMENTAL.get(write)
-    if before is None or after is None or before == after:
-        return issues
-    for match in _JINJA_CONFIG.finditer(sql):
-        config = match.group(0)
-        if _INCREMENTAL.search(config) and "unique_key" in config and not _STRATEGY.search(config):
-            issues.append(
-                PortabilityIssue(
-                    source,
-                    1,
-                    f"incremental model with unique_key and no incremental_strategy: "
-                    f"{display_name(read)} uses {before} but {display_name(write)} uses {after}; "
-                    f"set incremental_strategy='{before}'",
-                )
-            )
-    return issues
+def _config_issues(
+    sql: str, source: str, read: str, write: str, inherited: Mapping[str, Any]
+) -> list[PortabilityIssue]:
+    """Flag dbt configs whose behaviour differs between the two adapters.
+
+    ``inherited`` holds settings from outside the file (dbt_project.yml and
+    properties files); the file's own ``config()`` calls win over them.
+    """
+    settings = {**inherited, **incremental_settings(config_calls(sql))}
+    before = _needs_strategy(settings, read, write)
+    if before is None:
+        return []
+    return [
+        PortabilityIssue(
+            source,
+            1,
+            f"incremental model with unique_key and no incremental_strategy: "
+            f"{display_name(read)} uses {before} but {display_name(write)} uses "
+            f"{_DEFAULT_INCREMENTAL[write]}; set incremental_strategy='{before}'",
+        )
+    ]
 
 
 def _statement_issues(
@@ -412,10 +484,15 @@ def check_sql(
     write: str,
     source: str = "<sql>",
     known: Collection[str] = (),
+    inherited: Mapping[str, Any] | None = None,
 ) -> list[PortabilityIssue]:
     """Return the statements in ``sql`` (written for ``read``) that would not run
-    the same way on ``write``."""
-    issues = _config_issues(sql, source, read, write)
+    the same way on ``write``.
+
+    ``inherited`` is the model's dbt config from outside the file (see
+    ``incremental_settings``), so a strategy set in properties is seen.
+    """
+    issues = _config_issues(sql, source, read, write, inherited or {})
     if _has_jinja(sql):
         sql = strip_jinja(sql)
     try:
@@ -484,8 +561,8 @@ def _expand_group_by_all(tree: exp.Expr) -> bool:
 
 def _protect_jinja(sql: str) -> tuple[str, list[str], list[str]]:
     """Swap ``{{ }}`` expressions for placeholders and lift out ``config()`` calls."""
-    configs = [match.group(0) for match in _JINJA_CONFIG.finditer(sql)]
-    sql = _JINJA_CONFIG.sub("", sql)
+    configs = config_calls(sql)
+    sql = replace_config_calls(sql, lambda _call: "")
     sql = _JINJA_COMMENT.sub(lambda match: "/*" + match.group(0)[2:-2] + "*/", sql)
     expressions: list[str] = []
 
@@ -504,34 +581,23 @@ def _restore_jinja(sql: str, expressions: Sequence[str]) -> str | None:
     return _PLACEHOLDER_RE.sub(lambda match: expressions[int(match.group(1))], sql)
 
 
-def _ported_configs(configs: list[str], read: str, write: str) -> tuple[list[str], list[str]]:
-    """Give incremental configs the source adapter's strategy when the target differs."""
-    before, after = _DEFAULT_INCREMENTAL.get(read), _DEFAULT_INCREMENTAL.get(write)
-    ported: list[str] = []
-    unported: list[str] = []
-    for config in configs:
-        needs = (
-            before is not None
-            and after is not None
-            and before != after
-            and _INCREMENTAL.search(config)
-            and "unique_key" in config
-            and not _STRATEGY.search(config)
-        )
-        if not needs:
-            ported.append(config)
-        elif before in _INCREMENTAL_STRATEGIES.get(write, set()):
-            ported.append(
-                re.sub(
-                    r"\)\s*\}\}$",
-                    f", incremental_strategy='{before}') }}}}",
-                    config,
-                )
-            )
-        else:
-            ported.append(config)
-            unported.append(config)
-    return ported, unported
+def _ported_configs(
+    configs: list[str], read: str, write: str, inherited: Mapping[str, Any]
+) -> list[str] | None:
+    """Give an incremental model the source adapter's strategy when the target differs.
+
+    Returns the configs to write (a new ``config()`` call is added when the
+    model sets none), or None when the target cannot use that strategy.
+    """
+    before = _needs_strategy({**inherited, **incremental_settings(configs)}, read, write)
+    if before is None:
+        return list(configs)
+    if before not in _INCREMENTAL_STRATEGIES.get(write, set()):
+        return None
+    if not configs:
+        return [f"{{{{ config(incremental_strategy='{before}') }}}}"]
+    first = re.sub(r"\)\s*\}\}$", f", incremental_strategy='{before}') }}}}", configs[0])
+    return [first, *configs[1:]]
 
 
 def port_sql(
@@ -541,19 +607,22 @@ def port_sql(
     write: str,
     source: str = "<sql>",
     known: Collection[str] = (),
+    inherited: Mapping[str, Any] | None = None,
 ) -> PortResult:
     """Rewrite ``sql`` from ``read`` to ``write`` when that can be done safely."""
-    issues = check_sql(sql, read=read, write=write, source=source, known=known)
+    inherited = inherited or {}
+    issues = check_sql(sql, read=read, write=write, source=source, known=known, inherited=inherited)
     if not issues:
         return PortResult(None, [])
     protected, expressions, configs = _protect_jinja(sql)
-    ported, unported = _ported_configs(configs, read, write)
-    if unported:
+    ported = _ported_configs(configs, read, write, inherited)
+    if ported is None:
         return PortResult(None, issues)
-    if not check_sql(
-        _JINJA_CONFIG.sub("", sql), read=read, write=write, source=source, known=known
-    ):
+    body_only = replace_config_calls(sql, lambda _call: "")
+    if not check_sql(body_only, read=read, write=write, source=source, known=known):
         # Only a config differs: change it in place and keep the SQL as written.
+        if not configs:
+            return PortResult(ported[0] + "\n" + sql, [])
         text = sql
         for before, after in zip(configs, ported, strict=True):
             text = text.replace(before, after, 1)
@@ -581,7 +650,7 @@ def port_sql(
     if restored is None:
         return PortResult(None, issues)
     text = "\n".join([*configs, ""] if configs else []) + restored + "\n"
-    remaining = check_sql(text, read=write, write=write, source=source)
+    remaining = check_sql(text, read=write, write=write, source=source, inherited=inherited)
     if remaining:
         return PortResult(None, issues)
     return PortResult(text, [])
@@ -596,9 +665,17 @@ def sql_files(paths: Iterable[Path]) -> list[Path]:
 
 
 def check_paths(
-    paths: Iterable[Path], *, read: str, write: str, known: Collection[str] = ()
+    paths: Iterable[Path],
+    *,
+    read: str,
+    write: str,
+    known: Collection[str] = (),
+    inherited: Mapping[Path, Mapping[str, Any]] | None = None,
 ) -> tuple[int, list[PortabilityIssue]]:
-    """Check every ``.sql`` file under ``paths``; return (files checked, issues)."""
+    """Check every ``.sql`` file under ``paths``; return (files checked, issues).
+
+    ``inherited`` maps a model file to its dbt config from outside the file.
+    """
     files = sql_files(paths)
     issues: list[PortabilityIssue] = []
     for file in files:
@@ -609,6 +686,7 @@ def check_paths(
                 write=write,
                 source=str(file),
                 known=known,
+                inherited=(inherited or {}).get(file),
             )
         )
     return len(files), issues

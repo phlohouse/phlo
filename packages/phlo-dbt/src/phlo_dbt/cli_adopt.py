@@ -25,7 +25,7 @@ from phlo.sql_portability import (
     validate_dialect,
 )
 from phlo_dbt.adopt import AdoptError, AdoptReport, adopt_project, detect_source_dialect
-from phlo_dbt.adopt import read_project_config, sql_paths
+from phlo_dbt.adopt import model_settings, read_project_config, sql_paths
 from phlo_dbt.authorization import get_dbt_adapter
 from phlo_dbt.discovery import DEFAULT_DBT_PROJECT_DIR, find_dbt_projects
 
@@ -290,6 +290,7 @@ def portability_cmd(
     read_dialect = _dialect_option(read) or default()
     writes = [_dialect_option(target) or "" for target in targets] or [default()]
     selected = list(paths)
+    inherited: dict[Path, dict[str, Any]] = {}
     if not selected:
         project = get_settings().dbt_project_path
         if compiled:
@@ -300,15 +301,21 @@ def portability_cmd(
                 )
         else:
             try:
-                selected = sql_paths(project, read_project_config(project))
+                project_config = read_project_config(project)
             except AdoptError as exc:
                 raise click.ClickException(str(exc)) from exc
+            selected = sql_paths(project, project_config)
+            inherited = model_settings(project, project_config)
     results: dict[str, Any] = {}
     failed = 0
     checked = 0
     for write in writes:
         checked, issues = check_paths(
-            selected, read=read_dialect, write=write, known=known_functions(write)
+            selected,
+            read=read_dialect,
+            write=write,
+            known=known_functions(write),
+            inherited=inherited,
         )
         failed += len(issues)
         results[write] = issues

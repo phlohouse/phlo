@@ -35,8 +35,10 @@ import yaml
 from phlo.sql_portability import (
     PortabilityIssue,
     check_sql,
+    config_calls,
     display_name,
     port_sql,
+    replace_config_calls,
     sql_files,
     validate_dialect,
 )
@@ -58,7 +60,6 @@ _SKIP_FILES = frozenset({"profiles.yml", ".user.yml", ".env"})
 _DATABASE_KEYS = frozenset({"database", "+database", "target_database", "+target_database"})
 _DATABASE_ARGS = frozenset({"database", "target_database"})
 _HOOK_ARGS = frozenset({"pre_hook", "post_hook"})
-_CONFIG_CALL = re.compile(r"\{\{\s*config\s*\(.*?\)\s*\}\}", re.DOTALL)
 # Model configs only one warehouse's dbt adapter reads; other adapters ignore them.
 _WAREHOUSE_CONFIGS = {
     "automatic_clustering": "Snowflake",
@@ -355,9 +356,12 @@ def _apply_edits(text: str, edits: list[_YamlEdit], inserts: list[tuple[yaml.Nod
         ) -> None:
             line = lines[start]
             if edit.replacement is not None:
+                # Keep whatever follows the old value (a trailing comment, the newline).
                 prefix = line[: edit.value.start_mark.column]
-                newline = "\n" if line.endswith("\n") else ""
-                lines[start] = prefix + yaml.safe_dump(edit.replacement).splitlines()[0] + newline
+                last = edit.value.end_mark.line
+                rest = lines[last][edit.value.end_mark.column :] if last < len(lines) else "\n"
+                lines[start] = prefix + yaml.safe_dump(edit.replacement).splitlines()[0] + rest
+                del lines[start + 1 : last + 1]
                 return
             dash = line[:column].rstrip().endswith("-")
             del lines[start : end + 1]
@@ -585,7 +589,7 @@ def _hook_issues(document: Any, *, read: str, write: str, source: str) -> list[P
 
 def _sql_hook_issues(sql: str, *, read: str, write: str, source: str) -> list[PortabilityIssue]:
     issues: list[PortabilityIssue] = []
-    for call in _CONFIG_CALL.findall(sql):
+    for call in config_calls(sql):
         for _, _, key, value in _config_arguments(call)[1]:
             if key in _HOOK_ARGS:
                 for statement in _hook_values(value):
@@ -615,7 +619,7 @@ def _project_notes(
 
 def _sql_config_notes(sql: str, source: str, write: str) -> list[str]:
     notes = []
-    for call in _CONFIG_CALL.findall(sql):
+    for call in config_calls(sql):
         for name, where in _WAREHOUSE_CONFIGS.items():
             if re.search(rf"\b{name}\s*=", call):
                 notes.append(
@@ -697,31 +701,48 @@ class _Resource:
     path: Path
     parts: tuple[str, ...]
     schema: str | None
+    inherited: dict[str, Any] = field(default_factory=dict)
 
 
 def _config_value(config: Mapping[str, Any], key: str) -> Any:
     return config.get(f"+{key}", config.get(key))
 
 
-def _folder_schema(config: Mapping[str, Any], kind: str, project_name: str, parts: Iterable[str]):
-    """The schema dbt_project.yml gives a resource, from the deepest folder that sets one."""
+_SETTING_KEYS = ("schema", "materialized", "unique_key", "incremental_strategy")
+
+
+def _settings(block: Mapping[str, Any]) -> dict[str, Any]:
+    """The settings phlo reads from one config block, as ``incremental_settings`` names them."""
+    found: dict[str, Any] = {}
+    for key in _SETTING_KEYS:
+        value = _config_value(block, key)
+        if value is None or value == "":
+            continue
+        found[key] = True if key == "unique_key" else str(value)
+    return found
+
+
+def _folder_settings(
+    config: Mapping[str, Any], kind: str, project_name: str, parts: Iterable[str]
+) -> dict[str, Any]:
+    """Settings dbt_project.yml gives a resource; a deeper folder wins over a shallower one."""
     block = config.get(kind)
     node = block.get(project_name) if isinstance(block, dict) else None
-    schema = None
+    found: dict[str, Any] = {}
     for part in ["", *parts]:
         if part:
             node = node.get(part) if isinstance(node, dict) else None
         if not isinstance(node, dict):
             break
-        value = _config_value(node, "schema")
-        if isinstance(value, str) and value:
-            schema = value
-    return schema
+        found.update(_settings(node))
+    return found
 
 
-def _property_schemas(project: Path, config: Mapping[str, Any]) -> dict[str, dict[str, str | None]]:
-    """Resources named in properties files, by kind, with the schema their ``config`` sets."""
-    found: dict[str, dict[str, str | None]] = {"models": {}, "seeds": {}}
+def _property_settings(
+    project: Path, config: Mapping[str, Any]
+) -> dict[str, dict[str, dict[str, Any]]]:
+    """Resources named in properties files, by kind, with the settings their ``config`` has."""
+    found: dict[str, dict[str, dict[str, Any]]] = {"models": {}, "seeds": {}}
     for path in _yaml_paths(project, config):
         try:
             document = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -732,16 +753,17 @@ def _property_schemas(project: Path, config: Mapping[str, Any]) -> dict[str, dic
             for entry in entries if isinstance(entries, list) else []:
                 if not isinstance(entry, dict) or not entry.get("name"):
                     continue
-                settings = entry.get("config")
-                value = _config_value(settings, "schema") if isinstance(settings, dict) else None
-                found[kind][str(entry["name"])] = value if isinstance(value, str) else None
+                block = entry.get("config")
+                found[kind][str(entry["name"])] = (
+                    _settings(block) if isinstance(block, dict) else {}
+                )
     return found
 
 
 def _resources(project: Path, config: Mapping[str, Any]) -> list[_Resource]:
-    """Every model and seed, with the schema the project already gives it (if any)."""
+    """Every model and seed, with the schema and settings the project already gives it."""
     project_name = str(config.get("name") or project.name)
-    properties = _property_schemas(project, config)
+    properties = _property_settings(project, config)
     resources: list[_Resource] = []
     for kind, key, default, suffix in (
         ("models", "model-paths", "models", ".sql"),
@@ -752,19 +774,29 @@ def _resources(project: Path, config: Mapping[str, Any]) -> list[_Resource]:
                 continue
             for file in sorted(root.rglob(f"*{suffix}")):
                 parts = file.relative_to(root).with_suffix("").parts
-                relation, schema = file.stem, None
+                inherited = {
+                    **_folder_settings(config, kind, project_name, parts),
+                    **properties[kind].get(file.stem, {}),
+                }
+                relation, schema = file.stem, inherited.get("schema")
                 if kind == "models":
-                    for call in _CONFIG_CALL.findall(file.read_text(encoding="utf-8")):
+                    for call in config_calls(file.read_text(encoding="utf-8")):
                         alias, named = _ALIAS.search(call), _SCHEMA_ARG.search(call)
                         relation = alias.group(2) if alias else relation
                         schema = named.group(2) if named else schema
-                schema = (
-                    schema
-                    or properties[kind].get(file.stem)
-                    or _folder_schema(config, kind, project_name, parts)
+                resources.append(
+                    _Resource(kind, file.stem, relation.lower(), file, parts, schema, inherited)
                 )
-                resources.append(_Resource(kind, file.stem, relation.lower(), file, parts, schema))
     return resources
+
+
+def model_settings(project: Path, config: Mapping[str, Any]) -> dict[Path, dict[str, Any]]:
+    """Each model file's dbt settings from outside the file (dbt_project.yml, properties)."""
+    return {
+        resource.path: resource.inherited
+        for resource in _resources(project, config)
+        if resource.kind == "models"
+    }
 
 
 def _source_tables_by_schema(project: Path, config: Mapping[str, Any]) -> dict[str, set[str]]:
@@ -808,6 +840,56 @@ def _give_seed_schemas(project: Path, seeds: list[_Resource], schema: str) -> Pa
     return path
 
 
+def _give_listed_seed_schema(
+    project: Path, config: Mapping[str, Any], name: str, schema: str
+) -> Path | None:
+    """Add ``config: schema`` to the seed's existing properties entry, keeping comments.
+
+    Returns the file changed, or None when the entry's layout could not be
+    edited safely (the caller then stops rather than leave the clash).
+    """
+    for path in _yaml_paths(project, config):
+        text = path.read_text(encoding="utf-8")
+        try:
+            root = yaml.compose(text)
+            expected = yaml.safe_load(text)
+        except yaml.YAMLError:
+            continue
+        seeds = _get(root, "seeds")
+        for entry in _sequence_items(seeds[1] if seeds else None):
+            name_item = _get(entry, "name")
+            if not name_item or name_item[1].value != name:
+                continue
+            if getattr(entry, "flow_style", False):
+                return None
+            lines = text.splitlines(keepends=True)
+            settings = _get(entry, "config")
+            if settings is None:
+                column = name_item[0].start_mark.column
+                at = name_item[1].end_mark.line + 1
+                added = [" " * column + "config:\n", " " * (column + 2) + f"schema: {schema}\n"]
+            else:
+                children = _mapping_items(settings[1])
+                if not children or getattr(settings[1], "flow_style", False):
+                    return None
+                at = settings[0].start_mark.line + 1
+                added = [" " * children[0][0].start_mark.column + f"schema: {schema}\n"]
+            if at > len(lines) or (lines and not lines[-1].endswith("\n")):
+                return None
+            updated = "".join([*lines[:at], *added, *lines[at:]])
+            for item in expected["seeds"]:
+                if isinstance(item, dict) and item.get("name") == name:
+                    item["config"] = {**(item.get("config") or {}), "schema": schema}
+            try:
+                if yaml.safe_load(updated) != expected:
+                    return None
+            except yaml.YAMLError:
+                return None
+            path.write_text(updated, encoding="utf-8")
+            return path
+    return None
+
+
 def _separate_models(
     project: Path,
     config: Mapping[str, Any],
@@ -837,7 +919,7 @@ def _separate_models(
         for resource in _resources(project, config)
         if resource.relation in shared and resource.schema is None
     ]
-    properties = _property_schemas(project, config)
+    properties = _property_settings(project, config)
     seeds: list[_Resource] = []
     for resource in clashes:
         relative = resource.path.relative_to(project).as_posix()
@@ -848,9 +930,17 @@ def _separate_models(
                 f"the source table {resource.relation} in {model_schema}"
             )
         elif resource.name in properties["seeds"]:
-            report.notes.append(
-                f"{relative} would write over the source table {resource.relation} in "
-                f"{model_schema}; give it config: schema in its properties file"
+            path = _give_listed_seed_schema(project, config, resource.name, choice)
+            if path is None:
+                raise AdoptError(
+                    f"{relative} would write over the source table {resource.relation} in "
+                    f"{model_schema}, and its properties entry could not be given a schema; "
+                    "add `config: {schema: ...}` to it and adopt again"
+                )
+            report.edits.append(
+                f"{path.relative_to(project).as_posix()}: seed {resource.name} builds in schema "
+                f"{choice}, because it would otherwise write over the source table "
+                f"{resource.relation} in {model_schema}"
             )
         else:
             seeds.append(resource)
@@ -973,16 +1063,20 @@ def _adapt(
     version_note = _check_dbt_version(config)
     if version_note:
         report.notes.append(version_note)
+    settings = model_settings(project, config)
     for file in sql_files(sql_paths(project, config)):
         relative = _relative(file, project)
+        inherited = settings.get(file)
         text = file.read_text(encoding="utf-8")
-        cleaned = _CONFIG_CALL.sub(lambda match: _drop_database_arguments(match.group(0)), text)
+        cleaned = replace_config_calls(text, _drop_database_arguments)
         if cleaned != text:
             report.edits.append(f"{relative}: removed the warehouse database from config()")
         report.notes.extend(_sql_config_notes(cleaned, relative, write))
         report.hand_port.extend(_sql_hook_issues(cleaned, read=read, write=write, source=relative))
         if port:
-            result = port_sql(cleaned, read=read, write=write, source=relative, known=known)
+            result = port_sql(
+                cleaned, read=read, write=write, source=relative, known=known, inherited=inherited
+            )
             final = result.sql if result.sql is not None else cleaned
             if result.changed:
                 report.ported.append(relative)
@@ -991,7 +1085,9 @@ def _adapt(
             report.hand_port.extend(result.issues)
         else:
             final = cleaned
-            issues = check_sql(cleaned, read=read, write=write, source=relative, known=known)
+            issues = check_sql(
+                cleaned, read=read, write=write, source=relative, known=known, inherited=inherited
+            )
             report.hand_port.extend(issues)
             if not issues:
                 report.portable += 1

@@ -144,3 +144,29 @@ def test_group_by_all_with_a_star_is_left_for_a_hand_rewrite(sql: str) -> None:
 def test_empty_or_config_only_sql_has_no_issues(sql: str) -> None:
     assert check_sql(sql, read="snowflake", write="trino") == []
     assert port_sql(sql, read="snowflake", write="trino").issues == []
+
+
+def test_config_calls_keep_nested_jinja_inside_the_call() -> None:
+    from phlo.sql_portability import config_calls
+
+    sql = (
+        "{{ config(post_hook=\"delete from {{ ref('log') }}\", materialized='table') }}\n"
+        "select 1 from {{ ref('x') }}"
+    )
+    assert config_calls(sql) == [
+        "{{ config(post_hook=\"delete from {{ ref('log') }}\", materialized='table') }}"
+    ]
+    assert check_sql(sql, read="snowflake", write="trino") == []
+
+
+def test_inherited_incremental_settings_are_checked_and_ported() -> None:
+    inherited = {"materialized": "incremental", "unique_key": True}
+    sql = "select id from {{ ref('x') }}"
+    issues = check_sql(sql, read="snowflake", write="trino", inherited=inherited)
+    assert [issue.reason.split(":")[0] for issue in issues] == [
+        "incremental model with unique_key and no incremental_strategy"
+    ]
+    result = port_sql(sql, read="snowflake", write="trino", inherited=inherited)
+    assert result.sql == "{{ config(incremental_strategy='merge') }}\n" + sql
+    settled = {**inherited, "incremental_strategy": "append"}
+    assert check_sql(sql, read="snowflake", write="trino", inherited=settled) == []

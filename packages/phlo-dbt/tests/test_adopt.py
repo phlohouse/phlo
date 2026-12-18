@@ -407,3 +407,92 @@ def test_hooks_in_properties_and_model_config_are_checked(tmp_path: Path) -> Non
     sources = [issue.source for issue in report.hand_port]
     assert "models/marts/order_statuses.sql (post_hook)" in sources
     assert "models/marts/schema.yml (pre-hook)" in sources
+
+
+def _write_properties(path: Path, models: list[dict[str, object]]) -> None:
+    path.write_text(yaml.safe_dump({"version": 2, "models": models}), encoding="utf-8")
+
+
+def test_incremental_config_in_properties_keeps_the_old_strategy(tmp_path: Path) -> None:
+    source = _shop_copy(tmp_path)
+    model = source / "models" / "marts" / "orders_incremental.sql"
+    model.write_text("select order_id, status from {{ ref('stg_orders') }}\n", encoding="utf-8")
+    _write_properties(
+        source / "models" / "marts" / "incremental.yml",
+        [
+            {
+                "name": "orders_incremental",
+                "config": {"materialized": "incremental", "unique_key": "order_id"},
+            }
+        ],
+    )
+    destination, report = _adopt_copy(source, tmp_path)
+    adopted = (destination / "models" / "marts" / "orders_incremental.sql").read_text(
+        encoding="utf-8"
+    )
+    assert adopted.startswith("{{ config(incremental_strategy='merge') }}\n")
+    assert "models/marts/orders_incremental.sql" in report.ported
+
+
+def test_a_strategy_in_properties_is_not_overridden(tmp_path: Path) -> None:
+    source = _shop_copy(tmp_path)
+    _write_properties(
+        source / "models" / "marts" / "incremental.yml",
+        [{"name": "orders_incremental", "config": {"incremental_strategy": "delete+insert"}}],
+    )
+    destination, report = _adopt_copy(source, tmp_path)
+    adopted = (destination / "models" / "marts" / "orders_incremental.sql").read_text(
+        encoding="utf-8"
+    )
+    assert "incremental_strategy" not in adopted
+    assert not any("incremental_strategy" in issue.reason for issue in report.hand_port)
+
+
+def test_nested_jinja_inside_config_stays_in_the_call(tmp_path: Path) -> None:
+    source = _shop_copy(tmp_path)
+    model = source / "models" / "marts" / "order_statuses.sql"
+    model.write_text(
+        "{{ config(post_hook=\"delete from {{ ref('stg_orders') }} where 1 = 0\", "
+        "database='ANALYTICS', materialized='table') }}\n"
+        "select 1 as id\n",
+        encoding="utf-8",
+    )
+    destination, report = _adopt_copy(source, tmp_path)
+    adopted = (destination / "models" / "marts" / "order_statuses.sql").read_text(encoding="utf-8")
+    assert adopted.startswith(
+        "{{ config(post_hook=\"delete from {{ ref('stg_orders') }} where 1 = 0\", "
+        "materialized='table') }}\n"
+    )
+    assert not [issue for issue in report.hand_port if "order_statuses" in issue.source]
+
+
+def test_a_replaced_source_schema_keeps_its_comment(tmp_path: Path) -> None:
+    source = _shop_copy(tmp_path)
+    sources = source / "models" / "staging" / "_sources.yml"
+    sources.write_text(
+        sources.read_text(encoding="utf-8").replace(
+            "schema: SHOP", "schema: SHOP  # warehouse schema"
+        ),
+        encoding="utf-8",
+    )
+    destination, report = _adopt_copy(source, tmp_path)
+    text = (destination / "models" / "staging" / "_sources.yml").read_text(encoding="utf-8")
+    assert "schema: raw  # warehouse schema" in text
+    assert not any("without its comments" in note for note in report.notes)
+
+
+def test_a_seed_with_properties_gets_its_schema_there(tmp_path: Path) -> None:
+    source = _shop_copy(tmp_path)
+    (source / "seeds" / "regions.csv").rename(source / "seeds" / "orders.csv")
+    (source / "seeds" / "properties.yml").write_text(
+        "version: 2\n\nseeds:\n  - name: orders # documented seed\n    columns:\n"
+        "      - name: id\n",
+        encoding="utf-8",
+    )
+    destination, report = _adopt_copy(source, tmp_path)
+    text = (destination / "seeds" / "properties.yml").read_text(encoding="utf-8")
+    assert "# documented seed" in text
+    seed = yaml.safe_load(text)["seeds"][0]
+    assert seed["config"] == {"schema": "marts"} and seed["columns"] == [{"name": "id"}]
+    assert not (destination / "seeds" / "_phlo_adopt_seeds.yml").exists()
+    assert any("seed orders builds in schema marts" in edit for edit in report.edits)
