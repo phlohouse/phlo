@@ -74,3 +74,21 @@ def test_a_lake_in_a_bucket_names_its_keys_but_never_prints_them(
     assert "ENDPOINT 'abc.r2.cloudflarestorage.com'" in snippet
     assert "SCOPE 's3://my-bucket/lake/'" in snippet
     assert snippet.index("CREATE SECRET") < snippet.index("ATTACH")
+
+
+def test_a_metadata_schema_reaches_the_duckdb_recipe(tmp_path: Path) -> None:
+    from phlo.connect.clients import _duckdb
+
+    context = ConnectContext(
+        project_root=tmp_path,
+        config=DUCKLAKE,
+        env={
+            "DUCKLAKE_CATALOG": "postgres:host=db dbname=lake",
+            "DUCKLAKE_METADATA_SCHEMA": "ducklake",
+        },
+    )
+    endpoint = DuckLakeConnectEndpoint().describe(context)
+    assert endpoint is not None
+    assert endpoint.properties["metadata_schema"] == "ducklake"
+    snippet = _duckdb(endpoint, {}).snippet
+    assert "METADATA_SCHEMA 'ducklake', READ_ONLY" in snippet

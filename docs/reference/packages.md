@@ -230,7 +230,7 @@ Provides DuckDB as the `query_engine` and `read_only_query` capabilities and the
 
 Provides DuckLake as the `table_store`, `catalog` and `catalog_scanner` capabilities. Install with `uv add phlo-ducklake`. Support tier: supported. Settings class: `DuckLakeSettings`.
 
-**Enable:** `phlo init --stack ducklake`, or set `table_store: ducklake` and `catalog: ducklake`. **Settings:** `DUCKLAKE_CATALOG`, `DUCKLAKE_DATA_PATH`, `DUCKLAKE_CATALOG_NAME`, `DUCKLAKE_DEFAULT_NAMESPACE`. **Runs through Dagster as:** ingestion writes on local Parquet; no service.
+**Enable:** `phlo init --stack ducklake`, or set `table_store: ducklake` and `catalog: ducklake`. **Settings:** `DUCKLAKE_CATALOG`, `DUCKLAKE_METADATA_SCHEMA`, `DUCKLAKE_DATA_PATH`, `DUCKLAKE_CATALOG_NAME`, `DUCKLAKE_DEFAULT_NAMESPACE`. **Runs through Dagster as:** ingestion writes on local Parquet; no service.
 
 ## phlo-grafana
 

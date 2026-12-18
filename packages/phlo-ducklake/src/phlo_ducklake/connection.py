@@ -115,6 +115,8 @@ def lake_attachment(
     # Paths are stored relative to the data directory; the directory this
     # process sees (host or container) wins over the one recorded at creation.
     options: dict[str, Any] = {"data_path": settings.data_path(), "override_data_path": True}
+    if metadata_schema := settings.metadata_schema():
+        options["metadata_schema"] = metadata_schema
     if read_only:
         options["read_only"] = True
     secret = settings.object_store_secret()
@@ -126,6 +128,7 @@ def lake_attachment(
         secrets=(secret,) if secret else (),
         # A read-only engine locked away from other URLs still reads the lake's files.
         locations=(settings.data_path(),) if secret else (),
+        path_is_secret=settings.catalog_has_password(),
     )
 
 

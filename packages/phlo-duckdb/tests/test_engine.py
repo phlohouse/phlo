@@ -298,3 +298,22 @@ def test_dbt_profile_keeps_credentials_out_of_the_file(monkeypatch) -> None:
     assert os.environ["PHLO_DUCKDB_SECRET_0_SECRET"] == "do-not-write"
     monkeypatch.delenv("PHLO_DUCKDB_SECRET_0_SECRET")
     monkeypatch.delenv("PHLO_DUCKDB_SECRET_0_KEY_ID")
+
+
+def test_dbt_profile_keeps_a_catalogue_password_out_of_the_file(monkeypatch) -> None:
+    """A Postgres catalogue's connection string goes to dbt through the environment."""
+    from phlo_duckdb.engine import dbt_attach_path
+
+    plain = EngineAttachment(alias="lake", path="ducklake:sqlite:/lake/catalog.sqlite")
+    assert dbt_attach_path(plain) == "ducklake:sqlite:/lake/catalog.sqlite"
+    secret = EngineAttachment(
+        alias="lake",
+        path="ducklake:postgres:host=db dbname=lake password=hunter2",
+        path_is_secret=True,
+    )
+    monkeypatch.delenv("PHLO_DUCKDB_ATTACH_LAKE_PATH", raising=False)
+    assert dbt_attach_path(secret) == "{{ env_var('PHLO_DUCKDB_ATTACH_LAKE_PATH') }}"
+    import os
+
+    assert os.environ["PHLO_DUCKDB_ATTACH_LAKE_PATH"] == secret.path
+    monkeypatch.delenv("PHLO_DUCKDB_ATTACH_LAKE_PATH")

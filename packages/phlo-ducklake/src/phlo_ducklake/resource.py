@@ -343,7 +343,7 @@ class DuckLakeResource:
             schema = self._table_schema(conn, name)
             if schema is None:
                 return TableStateObservation(state="absent")
-            snapshot = _latest_table_snapshot(conn, self.catalog_name, name)
+            snapshot = _latest_table_snapshot(conn, self.settings, name)
         schema_hash = hashlib.sha256(
             json.dumps(
                 [[f.name, str(f.type), f.nullable] for f in schema], separators=(",", ":")
@@ -385,7 +385,7 @@ class DuckLakeResource:
         """Return the lake snapshots that changed this table, newest first."""
         name = self._name(table_name)
         with self.connect(read_only=True) as conn:
-            rows = _table_snapshots(conn, self.catalog_name, name)
+            rows = _table_snapshots(conn, self.settings, name)
         return rows[:limit]
 
     def rollback_to_snapshot(self, *, table_name: str, snapshot_id: int | str) -> dict[str, Any]:
@@ -446,7 +446,7 @@ class DuckLakeResource:
             schema = self._table_schema(conn, name)
             if schema is None:
                 raise PhloConfigError(message=f"Table {name} does not exist in the lake")
-            partition_spec = _table_partition_spec(conn, self.catalog_name, name)
+            partition_spec = _table_partition_spec(conn, self.settings, name)
             # One snapshot for the count and every file, so they agree.
             conn.execute("BEGIN")
             row = _first_row(
@@ -782,8 +782,10 @@ def _batches(reader: Any) -> Any:
             return
 
 
-def _table_partition_spec(conn: Any, catalog: str, name: TableName) -> list[tuple[str, str]]:
-    metadata = quote_identifier(f"__ducklake_metadata_{catalog}")
+def _table_partition_spec(
+    conn: Any, settings: DuckLakeSettings, name: TableName
+) -> list[tuple[str, str]]:
+    metadata = settings.metadata_database()
     return [
         (str(column), str(transform))
         for column, transform in conn.execute(
@@ -800,8 +802,11 @@ def _table_partition_spec(conn: Any, catalog: str, name: TableName) -> list[tupl
     ]
 
 
-def _table_snapshots(conn: Any, catalog: str, name: TableName) -> list[dict[str, Any]]:
-    metadata = quote_identifier(f"__ducklake_metadata_{catalog}")
+def _table_snapshots(
+    conn: Any, settings: DuckLakeSettings, name: TableName
+) -> list[dict[str, Any]]:
+    catalog = settings.ducklake_catalog_name
+    metadata = settings.metadata_database()
     table_id = _first_row(
         conn.execute(
             f"SELECT t.table_id FROM {metadata}.ducklake_table t "
@@ -832,6 +837,6 @@ def _table_snapshots(conn: Any, catalog: str, name: TableName) -> list[dict[str,
     return snapshots
 
 
-def _latest_table_snapshot(conn: Any, catalog: str, name: TableName) -> int | None:
-    snapshots = _table_snapshots(conn, catalog, name)
+def _latest_table_snapshot(conn: Any, settings: DuckLakeSettings, name: TableName) -> int | None:
+    snapshots = _table_snapshots(conn, settings, name)
     return snapshots[0]["snapshot_id"] if snapshots else None

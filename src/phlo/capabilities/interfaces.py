@@ -175,7 +175,9 @@ class EngineAttachment:
     the engine reads while querying (the catalog's endpoint, the table files),
     so a connection locked away from every other file or URL can still reach them.
     ``filesystems`` are the fsspec filesystems the engine registers to read the
-    table files when no secret of its own reaches them.
+    table files when no secret of its own reaches them. ``path_is_secret`` says
+    the path itself carries a credential (a database password in a connection
+    string), so an engine never writes it to a file in the project.
     """
 
     alias: str
@@ -186,6 +188,7 @@ class EngineAttachment:
     schema: str | None = None
     locations: tuple[str, ...] = ()
     filesystems: tuple[EngineFilesystem, ...] = ()
+    path_is_secret: bool = False
 
 
 @runtime_checkable
