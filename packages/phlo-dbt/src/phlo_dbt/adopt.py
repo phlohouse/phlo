@@ -567,11 +567,14 @@ def _check_dbt_version(config: Mapping[str, Any]) -> str | None:
     required = config.get("require-dbt-version")
     if not required:
         return None
+    from importlib.metadata import PackageNotFoundError, version
+
+    from packaging.specifiers import SpecifierSet
+    from packaging.version import Version
+
     try:
-        from dbt.version import __version__ as installed  # type: ignore[import-untyped]
-        from packaging.specifiers import SpecifierSet
-        from packaging.version import Version
-    except ImportError:
+        installed = version("dbt-core")
+    except PackageNotFoundError:
         return None
     specs = required if isinstance(required, list) else [required]
     try:
