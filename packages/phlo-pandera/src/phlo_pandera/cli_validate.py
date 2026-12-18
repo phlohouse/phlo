@@ -65,7 +65,7 @@ def validate_schema(
     schema_module = _load_module_from_file(schema_path)
     if schema_module is None:
         console.print("[red]✗ Failed to load schema file[/red]")
-        raise click.Abort()
+        sys.exit(1)
 
     # Find Pandera DataFrameModel classes
     schema_classes = _find_pandera_schemas(schema_module)
