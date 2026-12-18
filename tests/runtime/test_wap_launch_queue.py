@@ -361,3 +361,20 @@ def test_a_discarded_run_holds_nothing_even_if_its_report_says_pending(queue):
     )
     queue.enqueue("cron-2", ["events"], now=NOW)
     assert queue.blockers("cron-2", now=NOW) == []
+
+
+def test_dropping_an_expired_request_gives_it_an_outcome(queue, monkeypatch):
+    """Nothing asks again for an API request; a cron tick fires again."""
+    from datetime import UTC, datetime
+
+    from phlo.orchestrators.wap import serial
+
+    long_ago = datetime.now(UTC) - STALE_AFTER * 2
+    queue.enqueue("request-1", ["events"], {"kind": serial.REQUESTED_LAUNCH_KIND}, now=long_ago)
+    queue.enqueue("cron-1", ["orders"], {"kind": "cron"}, now=long_ago)
+    failed: list = []
+    monkeypatch.setattr(
+        serial, "record_failed_request", lambda logical, error: failed.append(logical)
+    )
+    assert sorted(serial.drop_stale_launches(queue)) == ["cron-1", "request-1"]
+    assert failed == ["request-1"]

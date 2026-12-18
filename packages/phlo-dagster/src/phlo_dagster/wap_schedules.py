@@ -316,12 +316,12 @@ QUEUED_LAUNCH_SENSOR = "phlo_wap_queued_launches"
 
 
 def _start_queued_launches(context: dg.SensorEvaluationContext) -> Any:
-    from phlo.orchestrators.wap.serial import WapLaunchQueue
+    from phlo.orchestrators.wap.serial import WapLaunchQueue, drop_stale_launches
 
     if not _wap_enabled():
         return dg.SkipReason("WAP is disabled.")
     queue = WapLaunchQueue(_project_root())
-    queue.drop_stale()
+    drop_stale_launches(queue)
     messages = []
     line = queue.line()
     for queued in line.queued:

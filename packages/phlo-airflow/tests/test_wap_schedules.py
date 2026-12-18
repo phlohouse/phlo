@@ -574,3 +574,29 @@ def test_the_sweep_gives_an_expired_request_an_outcome(monkeypatch, tmp_path):
     )
     assert wap_schedules.unstarted_requests() == []
     assert failed == ["request-old"]
+
+
+def test_finish_settles_a_prepared_request_whose_start_died_before_its_run(monkeypatch):
+    """Prepared (report launched), then the start task died: no run ever started."""
+    from phlo.orchestrators.wap import serial
+
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.launch._evidence",
+        lambda: SimpleNamespace(read_report=lambda _l: {"status": "launched"}),
+    )
+    monkeypatch.setattr(serial, "record_failed_request", lambda *a: pytest.fail("rewrote"))
+    recorded: list = []
+    monkeypatch.setattr(
+        wap, "record_batch_runs", lambda lid, runs, complete: recorded.append((lid, runs, complete))
+    )
+    monkeypatch.setattr(
+        wap.TaskSdkApi, "task_states", lambda self, dag, run: {wap_schedules.START_TASK: "failed"}
+    )
+    from airflow.sdk.exceptions import AirflowFailException
+
+    dag_run = SimpleNamespace(
+        dag_id=wap_schedules.REQUESTS_DAG_ID, conf={"logical_run_id": "request-7"}
+    )
+    with pytest.raises(AirflowFailException):
+        wap_schedules.finish_batch(ti=Ti(), dag_run=dag_run, run_id="request__request-7")
+    assert recorded == [("request-7", [], False)]

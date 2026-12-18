@@ -517,6 +517,22 @@ def record_failed_request(logical_run_id: str, error: BaseException) -> None:
         )
 
 
+def drop_stale_launches(queue: WapLaunchQueue) -> list[str]:
+    """Drop launches past ``STALE_AFTER``; give dropped requests an outcome.
+
+    A cron tick or watched change fires again, but nothing asks again for a
+    request made through the API: without a report its logical run ID would
+    never say what became of it. Called by each orchestrator's consumer.
+    """
+    dropped = queue.drop_stale()
+    for logical_run_id in dropped:
+        if logical_run_id.startswith(f"{REQUESTED_LAUNCH_KIND}-"):
+            record_failed_request(
+                logical_run_id, RuntimeError("it waited in line past the queue's limit")
+            )
+    return dropped
+
+
 def project_launch_queue() -> WapLaunchQueue:
     """The launch queue of the project this process runs (``PHLO_PROJECT_PATH``)."""
     from phlo.config.process import get_process_settings

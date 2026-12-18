@@ -327,6 +327,7 @@ def unstarted_requests(**_context: Any) -> list[dict[str, Any]]:
     from phlo.orchestrators.wap.launch import _evidence
     from phlo.orchestrators.wap.serial import (
         REQUESTED_LAUNCH_KIND,
+        drop_stale_launches,
         project_launch_queue,
         record_failed_request,
     )
@@ -338,10 +339,7 @@ def unstarted_requests(**_context: Any) -> list[dict[str, Any]]:
     queue = project_launch_queue()
     # Past the queue's stale bound a request is no longer started late: it
     # leaves the line, as the Dagster sensor drops it.
-    for dropped in queue.drop_stale():
-        logger.warning("airflow_wap_request_expired", logical_run_id=dropped)
-        if dropped.startswith(f"{REQUESTED_LAUNCH_KIND}-"):
-            record_failed_request(dropped, RuntimeError("it waited in line past the queue's limit"))
+    drop_stale_launches(queue)
     now = datetime.now(UTC)
     triggers: list[dict[str, Any]] = []
     for queued in queue.queued():
@@ -507,11 +505,20 @@ def _record_request_that_never_started(conf: Mapping[str, Any]) -> None:
     """
     from phlo.orchestrators.wap.serial import REQUESTED_LAUNCH_KIND, record_failed_request
 
+    from phlo.orchestrators.wap.launch import _evidence
+
+    from phlo_airflow import wap
+
     logical = str(conf.get("logical_run_id") or "")
     if not logical.startswith(f"{REQUESTED_LAUNCH_KIND}-"):
         return
-    # A report already written (prepared, or refused with a reason) is kept.
-    record_failed_request(logical, RuntimeError("its start task ended without preparing it"))
+    report = _evidence().read_report(logical)
+    if report is None:
+        record_failed_request(logical, RuntimeError("its start task ended without preparing it"))
+    elif "airflow_batch_runs" not in report and report.get("status") == "launched":
+        # Prepared, then died before handing over its run: no run started, so
+        # it settles as failed now rather than at the batch's deadline.
+        wap.record_batch_runs(logical, [], complete=False)
 
 
 def batch_dag(

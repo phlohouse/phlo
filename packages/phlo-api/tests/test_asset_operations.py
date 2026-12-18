@@ -977,3 +977,33 @@ def test_a_wap_backfill_that_fails_part_way_withdraws_what_it_queued(monkeypatch
             )
         )
     assert WapLaunchQueue(tmp_path).queued() == []
+
+
+def test_a_wap_backfill_whose_start_fails_withdraws_its_queued_launches(monkeypatch, tmp_path):
+    """Airflow went away part way: the caller is told it failed, so none start later."""
+    import asyncio
+
+    from phlo.capabilities.orchestrator_reads import FEATURE_WAP_QUEUE, OrchestratorUnavailable
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+    from phlo_api.api import v1_assets
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+
+    class Model:
+        features = frozenset({FEATURE_WAP_QUEUE})
+
+        async def start_queued_launch(self, logical_run_id):
+            raise OrchestratorUnavailable("Airflow is unavailable.")
+
+    with pytest.raises(Exception, match="unavailable"):
+        asyncio.run(
+            v1_assets._queue_wap_backfill(
+                Model(),
+                "orders",
+                ["2026-11-01", "2026-11-02"],
+                actor="alice",
+                idempotency_key="k",
+                environment="dev",
+            )
+        )
+    assert WapLaunchQueue(tmp_path).queued() == []

@@ -2572,7 +2572,14 @@ async def _start_queued_all(model: Any, logical_run_ids: list[str]) -> None:
         async with gate:
             await _start_queued(model, queue, logical_run_id)
 
-    await orchestrator_call(_gather(start(logical) for logical in logical_run_ids))
+    try:
+        await orchestrator_call(_gather(start(logical) for logical in logical_run_ids))
+    except BaseException:
+        # Told it failed, so none of them may start later from the queue. A
+        # run already taking one over holds its record and keeps it; one
+        # started but still waiting gives its request a failed outcome.
+        _withdraw_queued(logical_run_ids)
+        raise
 
 
 async def _gather(awaitables: Any) -> None:
