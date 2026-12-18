@@ -47,7 +47,9 @@ from pathlib import Path
 from typing import Any
 
 REPO = Path(__file__).resolve().parents[2]
-SETTLED = {"promoted", "failed", "promotion_blocked", "rejected", "discarded"}
+# A run that ends for good, as the launch queue counts it (a launch that never
+# started, such as an abandoned or refused one, ends as launch_rejected).
+SETTLED = {"promoted", "failed", "promotion_blocked", "rejected", "discarded", "launch_rejected"}
 WAP_TIMEOUT = 900
 # Promotion reconciles run evidence after publishing, retrying a few times.
 EVIDENCE_TIMEOUT = 180
