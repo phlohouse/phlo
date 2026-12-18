@@ -121,7 +121,9 @@ def _rows(source: Path, run_key: str, mode: str) -> Any:
 
 def _load(*, name: str, rows: Any, target: str, mode: str, options: dict[str, Any]) -> None:
     """Stream the rows to Sling as Arrow (types kept, no file reader needed) into the table."""
-    from sling import Sling
+    from phlo_sling.runtime import sling_module
+
+    Sling = sling_module().Sling
 
     arguments: dict[str, Any] = {
         "input": rows,

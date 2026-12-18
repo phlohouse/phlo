@@ -117,8 +117,10 @@ class SlingIngester(BaseIngester):
         emitter.emit_start()
 
         try:
-            from sling import Sling
             from phlo_sling.connections import apply_sling_connection_env
+            from phlo_sling.runtime import sling_module
+
+            Sling = sling_module().Sling
 
             # Connections must be in the environment before Sling resolves
             # src_conn/tgt_conn names; auto-discovered values never overwrite
@@ -215,8 +217,6 @@ class SlingIngester(BaseIngester):
         self, partition_key: str | None, emitter: Any, start_time: float
     ) -> IngestionResult:
         """Stage Sling's output privately, apply the shared policies, then commit."""
-        from sling import Sling
-
         from phlo.capabilities.change_merge import require_change_merge_support
         from phlo.ingest_policies import IngestPolicies
 
@@ -228,6 +228,9 @@ class SlingIngester(BaseIngester):
             resolve_key_if_needed,
             resolve_table_store,
         )
+        from phlo_sling.runtime import sling_module
+
+        Sling = sling_module().Sling
 
         config = self.replication_config
         policies = IngestPolicies(

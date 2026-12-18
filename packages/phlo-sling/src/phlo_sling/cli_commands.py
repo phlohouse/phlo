@@ -73,7 +73,10 @@ def run_command(
 
     Raises: click.UsageError if neither replication file nor source/stream parameters are provided.
     """
-    from sling import Replication, Sling
+    from phlo_sling.runtime import sling_module
+
+    sling = sling_module()
+    Replication, Sling = sling.Replication, sling.Sling
 
     enforce_surface_mutation_authorization("sling.run", get_sling_adapter)
     apply_sling_connection_env(names=[source, target, *_replication_connections(replication)])
@@ -233,9 +236,9 @@ def _get_sling_binary() -> str:
     if settings.sling_binary_path:
         return settings.sling_binary_path
 
-    from sling.bin import SLING_BIN
+    from phlo_sling.runtime import sling_binary
 
-    return SLING_BIN
+    return sling_binary()
 
 
 def _run_sling_cli_command(args: list[str]) -> subprocess.CompletedProcess[str]:

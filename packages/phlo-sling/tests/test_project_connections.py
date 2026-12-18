@@ -363,3 +363,25 @@ def test_cli_run_carries_the_targets_bulk_setting(monkeypatch: pytest.MonkeyPatc
     )
     assert result.exit_code == 0, result.output
     assert captured["tgt_options"] == {"use_bulk": False}
+
+
+def test_sling_download_messages_go_to_stderr(monkeypatch: pytest.MonkeyPatch, capsys) -> None:
+    """The sling package prints its first-use binary download; --json output must stay clean."""
+    import importlib
+    import types
+
+    from phlo_sling import runtime
+
+    noisy = types.ModuleType("sling")
+    noisy_bin = types.SimpleNamespace(SLING_BIN="/opt/sling")
+
+    def fake_import(name: str) -> object:
+        print("Downloading sling binary (1.0) for linux/amd64...")
+        return noisy if name == "sling" else noisy_bin
+
+    monkeypatch.setattr(importlib, "import_module", fake_import)
+    assert runtime.sling_module() is noisy
+    assert runtime.sling_binary() == "/opt/sling"
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err.count("Downloading sling binary") == 2
