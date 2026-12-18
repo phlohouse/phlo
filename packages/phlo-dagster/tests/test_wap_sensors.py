@@ -2447,6 +2447,29 @@ def test_an_abandoned_launch_whose_branch_is_already_gone_completes_cleanup(monk
     assert report["cleanup_state"] == "cleanup_complete"
 
 
+def test_a_request_that_failed_after_creating_its_branch_has_the_branch_removed(
+    monkeypatch, tmp_path
+):
+    from phlo.orchestrators.wap.serial import record_failed_request
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    record_failed_request("request-half", RuntimeError("report write failed"))
+    report = WapEvidence(tmp_path).read_report("request-half")
+    branch = _wap_branch_name("request-half")
+    assert report["branch"] == branch
+    instance = MagicMock()
+    instance.get_runs.return_value = []
+    catalog = MagicMock()
+    catalog.get_branch_hash.return_value = "left-behind"
+    catalog.delete_branch.return_value = True
+
+    _promotion_tick(monkeypatch, instance, catalog)
+
+    catalog.delete_branch.assert_called_once_with(branch)
+    report = WapEvidence(tmp_path).read_report("request-half")
+    assert (report["status"], report["cleanup_state"]) == ("launch_rejected", "cleanup_complete")
+
+
 def test_an_abandoned_snapshot_launch_aborts_its_candidates(monkeypatch, tmp_path):
     from phlo.orchestrators.wap.promotion import _settle_abandoned_launches
 
