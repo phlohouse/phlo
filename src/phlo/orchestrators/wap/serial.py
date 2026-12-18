@@ -69,6 +69,8 @@ CLAIM_STALE_AFTER = timedelta(minutes=10)
 # so it no longer holds its place and nothing waits behind it.
 WAITER_HEARTBEAT_SECONDS = 5.0
 WAITER_STALE_AFTER = timedelta(seconds=60)
+# How often a launch still waiting its turn is marked so (``keep_waiting``).
+KEEP_WAITING_EVERY = timedelta(minutes=30)
 _QUEUE_DIRECTORY = Path(".phlo") / "wap-queue"
 
 
@@ -97,6 +99,41 @@ def _expired(launch: QueuedLaunch, now: datetime) -> bool:
         return False
     alive_since = max(launch.queued_at, launch.refreshed_at or launch.queued_at)
     return alive_since + STALE_AFTER <= now
+
+
+@dataclass(frozen=True)
+class QueueLine:
+    """One read of the queue and the reports it waits on.
+
+    A consumer deciding about every queued launch (a backfill queues hundreds)
+    reads the files once per pass instead of once per launch.
+    """
+
+    queued: list[QueuedLaunch]
+    started: frozenset[str]
+    unsettled: list[tuple[str, frozenset[str] | None]]
+    now: datetime
+
+    def blockers(self, own: QueuedLaunch) -> list[str]:
+        """Runs and earlier queued launches ``own`` must wait for (see ``blockers``)."""
+        assets = set(own.assets)
+        mine = (own.queued_at, own.logical_run_id)
+        waiting_for = {
+            other.logical_run_id
+            for other in self.queued
+            if other.logical_run_id != own.logical_run_id
+            and (other.queued_at, other.logical_run_id) < mine
+            and not _expired(other, self.now)
+            and assets & set(other.assets)
+            # Started: its report stands for it below.
+            and other.logical_run_id not in self.started
+        }
+        waiting_for.update(
+            run
+            for run, run_assets in self.unsettled
+            if run != own.logical_run_id and (run_assets is None or assets & run_assets)
+        )
+        return sorted(waiting_for)
 
 
 def _parse_time(value: Any) -> datetime | None:
@@ -257,7 +294,11 @@ class WapLaunchQueue:
             record = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return
-        record["refreshed_at"] = (now or datetime.now(UTC)).isoformat()
+        moment = now or datetime.now(UTC)
+        refreshed = _parse_time(record.get("refreshed_at"))
+        if refreshed is not None and refreshed + KEEP_WAITING_EVERY > moment:
+            return  # Refreshed recently: spare the volume a rewrite per tick.
+        record["refreshed_at"] = moment.isoformat()
         self._write(path, record)
 
     def heartbeat(self, logical_run_id: str) -> None:
@@ -289,22 +330,20 @@ class WapLaunchQueue:
         own = self.get(logical_run_id)
         if own is None:
             return []
+        return self.line(now=now).blockers(own)
+
+    def line(self, *, now: datetime | None = None) -> QueueLine:
+        """The queue and the runs it waits for, read once (see ``QueueLine``)."""
         moment = now or datetime.now(UTC)
-        assets = set(own.assets)
-        waiting_for = [
-            other.logical_run_id
-            for other in self.queued()
-            if other.logical_run_id != logical_run_id
-            and (other.queued_at, other.logical_run_id) < (own.queued_at, own.logical_run_id)
-            and not _expired(other, moment)
-            and assets & set(other.assets)
-            # Started: its report stands for it below.
-            and not self._started(other.logical_run_id)
-        ]
-        waiting_for.extend(
-            run for run in self._unsettled_runs(assets, moment) if run != logical_run_id
+        queued = self.queued()
+        return QueueLine(
+            queued=queued,
+            started=frozenset(
+                launch.logical_run_id for launch in queued if self._started(launch.logical_run_id)
+            ),
+            unsettled=list(self._unsettled_reports(moment)),
+            now=moment,
         )
-        return sorted(set(waiting_for))
 
     def drop_stale(self, *, now: datetime | None = None) -> list[str]:
         """Remove queued launches that waited past ``STALE_AFTER``; return their IDs.
@@ -322,7 +361,8 @@ class WapLaunchQueue:
     def _started(self, logical_run_id: str) -> bool:
         return self.evidence.read_report(logical_run_id) is not None
 
-    def _unsettled_runs(self, assets: set[str], now: datetime) -> Iterable[str]:
+    def _unsettled_reports(self, now: datetime) -> Iterable[tuple[str, frozenset[str] | None]]:
+        """Each unsettled run with the assets it writes (None: every asset)."""
         if not self.evidence.directory.is_dir():
             return
         for path in self.evidence.directory.glob("*.json"):
@@ -342,8 +382,7 @@ class WapLaunchQueue:
                 continue
             run_assets = report.get("asset_selection") or report.get("airflow_batch_assets")
             # A run without a recorded selection ran every asset.
-            if not run_assets or assets & {str(key) for key in run_assets}:
-                yield path.stem
+            yield path.stem, frozenset(str(key) for key in run_assets) if run_assets else None
 
     def _read(self, path: Path) -> QueuedLaunch | None:
         try:
@@ -451,15 +490,24 @@ def record_failed_request(logical_run_id: str, error: BaseException) -> None:
     # created it at); promotion's cleanup deletes it only while still there.
     created = getattr(error, "wap_created_branch", None)
     branch, created_at = created if isinstance(created, tuple) else (None, None)
-    write_wap_report(
-        logical_run_id,
-        status="launch_rejected",
-        failure_reason="launch_failed",
-        launch_error=f"The requested launch could not be prepared, so nothing ran: {error}",
-        branch=branch,
-        strategy=WAP_STRATEGY_BRANCH if branch else None,
-        launch_source_hash=created_at,
-    )
+    message = f"The requested launch could not be prepared, so nothing ran: {error}"
+    if branch:
+        write_wap_report(
+            logical_run_id,
+            status="launch_rejected",
+            failure_reason="launch_failed",
+            launch_error=message,
+            branch=branch,
+            strategy=WAP_STRATEGY_BRANCH,
+            launch_source_hash=created_at,
+        )
+    else:
+        write_wap_report(
+            logical_run_id,
+            status="launch_rejected",
+            failure_reason="launch_failed",
+            launch_error=message,
+        )
 
 
 def project_launch_queue() -> WapLaunchQueue:

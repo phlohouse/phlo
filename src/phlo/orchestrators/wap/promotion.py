@@ -1580,6 +1580,8 @@ def _abandoned_awaiting_cleanup(report: dict[str, Any]) -> bool:
     return (
         report.get("status") == "launch_rejected"
         and report.get("failure_reason") in {"launch_abandoned", "launch_failed"}
+        # Nothing was staged without a branch: nothing to clean up.
+        and bool(report.get("branch"))
         and not report.get("cleanup_complete")
         and report.get("cleanup_state") != "cleanup_complete"
     )

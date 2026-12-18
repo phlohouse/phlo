@@ -269,6 +269,10 @@ def test_a_launch_still_waiting_its_turn_is_kept_past_the_queue_cap(queue):
     """A long backfill's last partitions wait hours behind live runs of the earlier ones."""
     queue.enqueue("request-1", ["events"], joinable=False, now=NOW - STALE_AFTER * 2)
     queue.keep_waiting("request-1", now=NOW - timedelta(minutes=1))
+    # Refreshed recently: a later pass does not rewrite it.
+    before = (queue.directory / "request-1.json").read_text()
+    queue.keep_waiting("request-1", now=NOW)
+    assert (queue.directory / "request-1.json").read_text() == before
     assert queue.drop_stale(now=NOW) == []
     queue.enqueue("cron-2", ["events"], now=NOW)
     assert queue.blockers("cron-2", now=NOW) == ["request-1"]

@@ -323,13 +323,14 @@ def _start_queued_launches(context: dg.SensorEvaluationContext) -> Any:
     queue = WapLaunchQueue(_project_root())
     queue.drop_stale()
     messages = []
-    for queued in queue.queued():
+    line = queue.line()
+    for queued in line.queued:
         launch = queued.launch
         if "kind" not in launch:
             # A launch a person is waiting on (phlo materialize, a backfill
             # partition): their command launches it, not this sensor.
             continue
-        if queue.blockers(queued.logical_run_id):
+        if line.blockers(queued):
             # Waiting behind live runs is not abandonment (a long backfill).
             queue.keep_waiting(queued.logical_run_id)
             continue

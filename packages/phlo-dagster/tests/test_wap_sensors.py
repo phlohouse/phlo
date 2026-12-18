@@ -2458,7 +2458,8 @@ def test_a_request_that_failed_after_creating_its_branch_has_the_branch_removed(
     created.wap_created_branch = (branch, "hash-at-launch")
     record_failed_request("request-half", created)
     record_failed_request("request-refused", RuntimeError("branch already exists"))
-    assert WapEvidence(tmp_path).read_report("request-refused").get("branch") is None
+    refused = WapEvidence(tmp_path).read_report("request-refused")
+    assert "branch" not in refused and "strategy" not in refused
     instance = MagicMock()
     instance.get_runs.return_value = []
     catalog = MagicMock()
@@ -2471,6 +2472,12 @@ def test_a_request_that_failed_after_creating_its_branch_has_the_branch_removed(
     catalog.delete_branch.assert_called_once_with(branch, expected_hash="hash-at-launch")
     report = WapEvidence(tmp_path).read_report("request-half")
     assert (report["status"], report["cleanup_state"]) == ("launch_rejected", "cleanup_complete")
+    # Nothing was staged for the refused one, so no later tick tries to clean it.
+    _promotion_tick(monkeypatch, instance, catalog)
+    assert catalog.delete_branch.call_count == 1
+    from phlo.wap_discard import discard_refusal
+
+    assert "never staged" in discard_refusal(refused)
 
 
 def test_an_abandoned_snapshot_launch_aborts_its_candidates(monkeypatch, tmp_path):
