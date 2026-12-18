@@ -48,6 +48,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from phlo.capabilities.change_merge import ChangeMergePolicy
 from phlo.capabilities.support import IngestionSupport
 
 from phlo_dlt.settings import get_settings
@@ -98,6 +99,7 @@ class TableConfig:
     namespace: str | None = None
     asset_key: str | None = None
     interval_column: str | None = None
+    change_tracking: ChangeMergePolicy | None = None
 
     @property
     def ingestion_asset_key(self) -> str:

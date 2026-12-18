@@ -209,6 +209,7 @@ class SlingIngester(BaseIngester):
         """Stage Sling's output privately, apply the shared policies, then commit."""
         from sling import Sling
 
+        from phlo.capabilities.change_merge import require_change_merge_support
         from phlo.ingest_policies import IngestPolicies
 
         from phlo_sling.staged import (
@@ -224,9 +225,13 @@ class SlingIngester(BaseIngester):
             pii=config.pii,
             on_schema_change=config.on_schema_change,
             schema_policy=config.schema_policy,
+            change_tracking=config.change_tracking,
         )
         key = resolve_key_if_needed(policies)  # fail closed before the source is read
         table_store = resolve_table_store(self.context)
+        if config.change_tracking is not None:
+            # Refuse a store that cannot track changes before Sling reads the source.
+            require_change_merge_support(table_store, config.change_tracking)
         branch = (getattr(self.context, "tags", None) or {}).get("phlo/ref", "main")
 
         with private_staging_dir() as staging:
@@ -272,6 +277,11 @@ class SlingIngester(BaseIngester):
                 "stream_name": config.stream_name,
                 "mode": config.mode,
                 "staged": True,
+                **{
+                    name: metrics[name]
+                    for name in ("rows_updated", "rows_unchanged")
+                    if name in metrics
+                },
             },
         )
 

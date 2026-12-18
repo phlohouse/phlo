@@ -52,8 +52,9 @@ from dlt.common.pipeline import LoadInfo
 from dlt.common.schema.typing import TTableSchemaColumns
 import phlo.telemetry as phlo_observe
 from phlo.capabilities import CapabilitySupport, resolve_runtime_ref
+from phlo.capabilities.change_merge import ChangeMergePolicy, require_change_merge_support
 from phlo.capabilities.history import HistoryPolicy
-from phlo.capabilities.interfaces import HistoryTableStore, TableStore
+from phlo.capabilities.interfaces import ChangeMergeTableStore, HistoryTableStore, TableStore
 from phlo.capabilities.runtime import DataInterval
 from phlo.capabilities.table_store import schema_policy_kwargs
 from phlo.exceptions import PhloConfigError
@@ -644,18 +645,10 @@ def stage_to_parquet(
                     )
                     raise DltStagingError("DLT pipeline reported failed loader jobs", load_info)
 
-            parquet_paths: list[Path] = []
-            completed_job_count = 0
-            for load_package in load_info.load_packages:
-                completed_jobs = load_package.jobs["completed_jobs"]
-                completed_job_count += len(completed_jobs)
-                for job in completed_jobs:
-                    if not job.file_path.endswith(".parquet"):
-                        continue
-                    parquet_path = Path(job.file_path)
-                    if not parquet_path.is_absolute():
-                        parquet_path = (local_staging_root / parquet_path).resolve()
-                    parquet_paths.append(parquet_path)
+            parquet_paths, completed_job_count, staged_tables = _completed_parquet(
+                load_info, local_staging_root
+            )
+            _refuse_child_tables(staged_tables, load_info)
             if not parquet_paths and not allow_empty:
                 logger.error(
                     "dlt_stage_to_parquet_missing_parquet_output",
@@ -678,6 +671,53 @@ def stage_to_parquet(
     )
 
     return DltStagingResult(parquet_paths, elapsed, load_info)
+
+
+def _completed_parquet(load_info: Any, root: Path) -> tuple[list[Path], int, set[str]]:
+    """Return the completed parquet files, the completed job count and their tables."""
+    parquet_paths: list[Path] = []
+    completed_job_count = 0
+    staged_tables: set[str] = set()
+    for load_package in load_info.load_packages:
+        completed_jobs = load_package.jobs["completed_jobs"]
+        completed_job_count += len(completed_jobs)
+        for job in completed_jobs:
+            if not job.file_path.endswith(".parquet"):
+                continue
+            table = getattr(getattr(job, "job_file_info", None), "table_name", None)
+            if isinstance(table, str):
+                staged_tables.add(table)
+            parquet_path = Path(job.file_path)
+            if not parquet_path.is_absolute():
+                parquet_path = (root / parquet_path).resolve()
+            parquet_paths.append(parquet_path)
+    return parquet_paths, completed_job_count, staged_tables
+
+
+def _refuse_child_tables(tables: set[str], load_info: Any) -> None:
+    """Fail when dlt split nested lists into child tables (``<table>__<field>``).
+
+    phlo writes one table per ingestion asset, so a child table's rows would
+    be mixed into the parent's load or lost, out of reach of its merge key,
+    change detection and soft deletes.
+    """
+    children = sorted(
+        table
+        for table in tables
+        if "__" in table and any(table.startswith(f"{parent}__") for parent in tables - {table})
+    )
+    if not children:
+        return
+    fields = sorted({child.split("__", 1)[1] for child in children})
+    logger.error("dlt_stage_to_parquet_child_tables", child_tables=children)
+    raise DltStagingError(
+        f"dlt split nested data into child table(s) {', '.join(children)}, which phlo "
+        "does not load. Keep the nested field(s) "
+        f"{', '.join(fields)} in one column: declare them as json "
+        f"(dlt.resource(..., columns={{{fields[0]!r}: {{'data_type': 'json'}}}})) or set "
+        "max_table_nesting=0 on the resource, or load the child rows as their own asset.",
+        load_info,
+    )
 
 
 def _dlt_data_type(arrow_type: Any) -> str | None:
@@ -941,6 +981,68 @@ def _combine_staged_parquet(parquet_paths: list[Path]) -> list[Path]:
     return [combined]
 
 
+def _change_policy(
+    table_store: Any, table_config: TableConfig, merge_strategy: str
+) -> ChangeMergePolicy | None:
+    """Return the asset's change-tracking policy once the store is known to carry it out."""
+    policy = table_config.change_tracking
+    if policy is None:
+        return None
+    if merge_strategy != "merge":
+        raise PhloConfigError(message="change_tracking needs merge_strategy='merge'")
+    # One shared check, before anything is written.
+    require_change_merge_support(table_store, policy)
+    return policy
+
+
+def _write_method(merge_strategy: str, *, history: bool, tracked: bool) -> str:
+    """Name the table-store method a load is written with."""
+    if history:
+        return "history_parquet"
+    if merge_strategy == "append":
+        return "append_parquet"
+    return "change_merge_parquet" if tracked else "merge_parquet"
+
+
+def _table_schema_for_write(table_store: Any, table_config: TableConfig) -> Any:
+    """Return the declared table schema, or derive it from the validation schema."""
+    if table_config.table_schema is not None:
+        return table_config.table_schema
+    validation_schema = table_config.validation_schema
+    if validation_schema is None:
+        raise PhloConfigError(
+            message="No schema available for table-store write",
+            suggestions=[
+                "Set table_schema explicitly in @phlo_ingestion",
+                "Or provide validation_schema with a compatible table_store converter",
+            ],
+        )
+    schema_builder = getattr(table_store, "schema_from_validation_schema", None)
+    if not callable(schema_builder):
+        raise PhloConfigError(
+            message="Active table_store cannot derive schema from validation_schema",
+            suggestions=[
+                "Set table_schema explicitly in @phlo_ingestion",
+                "Or implement schema_from_validation_schema on the table_store provider",
+            ],
+        )
+    try:
+        return schema_builder(validation_schema=validation_schema)
+    except TypeError:
+        return schema_builder(validation_schema)
+
+
+def _dedup_kwargs(merge_config: Mapping[str, Any]) -> dict[str, str]:
+    """Return the deduplication options a merge passes to the table store."""
+    if not bool(merge_config.get("deduplication", False)):
+        return {}
+    options = {
+        "deduplication_method": merge_config.get("deduplication_method"),
+        "deduplication_order_by": merge_config.get("deduplication_order_by"),
+    }
+    return {name: str(value) for name, value in options.items() if value is not None}
+
+
 def merge_to_table_store(
     log: Any,
     table_store: TableStore,
@@ -986,17 +1088,18 @@ def merge_to_table_store(
             getattr(table_store, "support", None), "supports_history", False
         ) or not isinstance(table_store, HistoryTableStore):
             raise PhloConfigError(message="Active table store does not support atomic history mode")
+    change_policy = _change_policy(table_store, table_config, merge_strategy)
     policies = getattr(getattr(table_store, "support", None), "schema_policies", frozenset())
     policy_kwargs = schema_policy_kwargs(
         table_store,
         table_config.schema_policy,
         methods=(
             "ensure_table",
-            "history_parquet"
-            if history_policy is not None
-            else "append_parquet"
-            if merge_strategy == "append"
-            else "merge_parquet",
+            _write_method(
+                merge_strategy,
+                history=history_policy is not None,
+                tracked=change_policy is not None,
+            ),
         ),
     )
     logger.info(
@@ -1009,31 +1112,7 @@ def merge_to_table_store(
     )
 
     log.info(f"Ensuring destination table {table_name} exists on branch {branch_name}...")
-    table_schema = table_config.table_schema
-    if table_schema is None:
-        validation_schema = table_config.validation_schema
-        if validation_schema is None:
-            raise PhloConfigError(
-                message="No schema available for table-store write",
-                suggestions=[
-                    "Set table_schema explicitly in @phlo_ingestion",
-                    "Or provide validation_schema with a compatible table_store converter",
-                ],
-            )
-        schema_builder = getattr(table_store, "schema_from_validation_schema", None)
-        if not callable(schema_builder):
-            raise PhloConfigError(
-                message="Active table_store cannot derive schema from validation_schema",
-                suggestions=[
-                    "Set table_schema explicitly in @phlo_ingestion",
-                    "Or implement schema_from_validation_schema on the table_store provider",
-                ],
-            )
-        try:
-            table_schema = schema_builder(validation_schema=validation_schema)
-        except TypeError:
-            table_schema = schema_builder(validation_schema)
-
+    table_schema = _table_schema_for_write(table_store, table_config)
     table_store.ensure_table(
         table_name=table_name,
         schema=table_schema,
@@ -1064,6 +1143,12 @@ def merge_to_table_store(
     # One write per staged file would commit each file separately, so a crash
     # between commits publishes part of the load. Write the load as one batch.
     coerced_parquet_paths = _combine_staged_parquet(coerced_parquet_paths)
+    if change_policy is not None and change_policy.soft_delete and len(coerced_parquet_paths) > 1:
+        # Each write would soft-delete the keys of the others.
+        raise PhloConfigError(
+            message=f"soft_delete needs the whole load as one batch; {table_name} staged "
+            f"{len(coerced_parquet_paths)} files that could not be combined"
+        )
     merge_metrics = {"rows_inserted": 0, "rows_deleted": 0}
 
     if merge_strategy == "append":
@@ -1082,25 +1167,27 @@ def merge_to_table_store(
         log.info(
             f"Merging data to destination table on branch {branch_name} (idempotent upsert)..."
         )
-        dedup_kwargs: dict[str, Any] = {}
-        if bool(merge_config.get("deduplication", False)):
-            method = merge_config.get("deduplication_method")
-            order_by = merge_config.get("deduplication_order_by")
-            if method is not None:
-                dedup_kwargs["deduplication_method"] = str(method)
-            if order_by is not None:
-                dedup_kwargs["deduplication_order_by"] = str(order_by)
+        write_kwargs: dict[str, Any] = {
+            "table_name": table_name,
+            "unique_key": table_config.unique_key,
+            "override_ref": branch_name,
+            **policy_kwargs,
+            **_dedup_kwargs(merge_config),
+        }
+        if change_policy is not None:
+            merge_metrics.update(rows_updated=0, rows_unchanged=0)
         for parquet_path in coerced_parquet_paths:
-            file_metrics = table_store.merge_parquet(
-                table_name=table_name,
-                data_path=str(parquet_path),
-                unique_key=table_config.unique_key,
-                override_ref=branch_name,
-                **policy_kwargs,
-                **dedup_kwargs,
-            )
-            merge_metrics["rows_inserted"] += file_metrics.get("rows_inserted", 0)
-            merge_metrics["rows_deleted"] += file_metrics.get("rows_deleted", 0)
+            if change_policy is not None:
+                assert isinstance(table_store, ChangeMergeTableStore)
+                file_metrics = table_store.change_merge_parquet(
+                    data_path=str(parquet_path), policy=change_policy, **write_kwargs
+                )
+            else:
+                file_metrics = table_store.merge_parquet(
+                    data_path=str(parquet_path), **write_kwargs
+                )
+            for metric in merge_metrics:
+                merge_metrics[metric] += file_metrics.get(metric, 0)
         log.info(
             f"Merged {merge_metrics['rows_inserted']} rows to {table_name} "
             + f"(deleted {merge_metrics['rows_deleted']} existing duplicates)"

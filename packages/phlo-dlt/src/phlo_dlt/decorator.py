@@ -335,6 +335,7 @@ def phlo_ingestion(
     on_schema_change: OnSchemaChange | None = None,
     retention: Mapping[str, Any] | None = None,
     pii: Mapping[str, Literal["hash", "drop", "redact"]] | None = None,
+    change_tracking: bool | Mapping[str, Any] | None = None,
     approve: bool = False,
     validation_mode: ValidationMode = "materialized",
     validation_batch_size: int = 65_536,
@@ -414,6 +415,16 @@ def phlo_ingestion(
           Omitted, nothing changes. It needs the project's ``PHLO_PII_HASH_KEY``
           secret and fails the run before reading the source when it is missing.
           Top-level columns only; the asset metadata lists the policy.
+        - `change_tracking` makes a merge write only new or changed rows: a row's
+          content hash (every source column except load metadata and the
+          ``hash_exclude`` list) is compared with the live row, and a run where
+          nothing changed commits nothing. ``True`` turns on the hash; a mapping
+          also takes ``hash_exclude``, ``soft_delete`` (``True``, or
+          ``{"scope": ["parent_id"]}``: keys missing from a full refetch get
+          ``_phlo_deleted_at``, only within the scope values seen in the batch)
+          and ``current_view`` (a ``<namespace>_current.<table>`` view of live
+          rows). It needs ``merge_strategy="merge"``, one ``unique_key`` column
+          and a table store that declares these merge policies (DuckLake does).
         - `approve` holds publication until a person approves the run's audited
           WAP candidate (``phlo wap approve`` or Observatory). It needs WAP;
           a non-WAP run of the asset is refused before anything is written.
@@ -555,7 +566,13 @@ def phlo_ingestion(
         schemas=(validation_schema, table_schema),
         unique_key=unique_key,
         approve=approve,
+        change_tracking=change_tracking,
     )
+    if policies.change_tracking is not None and merge_strategy != "merge":
+        raise PhloConfigError(
+            message=f"change_tracking needs merge_strategy='merge', not {merge_strategy!r}",
+            suggestions=["Set merge_strategy='merge' or remove change_tracking"],
+        )
     schema_policy = policies.schema_policy
     pii_policy = policies.pii
     retention_policy = normalize_retention(retention)
@@ -587,6 +604,7 @@ def phlo_ingestion(
         schema_policy=schema_policy,
         on_schema_change=on_schema_change,
         pii=pii_policy,
+        change_tracking=policies.change_tracking,
         namespace=namespace,
         asset_key=asset_key,
         interval_column=interval_column,
@@ -772,7 +790,12 @@ def phlo_ingestion(
                         "rows_deleted": result.rows_deleted,
                         **{
                             key: result.metadata[key]
-                            for key in ("rows_skipped", "rows_conflicting")
+                            for key in (
+                                "rows_skipped",
+                                "rows_conflicting",
+                                "rows_updated",
+                                "rows_unchanged",
+                            )
                             if key in result.metadata
                         },
                         "unique_key": table_config.unique_key,
@@ -826,6 +849,11 @@ def phlo_ingestion(
                 "unique_key": table_config.unique_key,
                 "on_schema_change": on_schema_change,
                 **({"pii": dict(pii_policy)} if pii_policy else {}),
+                **(
+                    {"change_tracking": table_config.change_tracking.as_metadata()}
+                    if table_config.change_tracking is not None
+                    else {}
+                ),
                 "group": table_config.group_name,
                 "owner": owner,
                 "consumers": serialize_consumers(normalized_consumers),

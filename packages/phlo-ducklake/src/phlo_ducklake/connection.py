@@ -144,6 +144,12 @@ def lake_connection(
 ) -> Generator[duckdb.DuckDBPyConnection, None, None]:
     """Yield a connection with the lake attached; close it afterwards."""
     settings = settings or get_settings()
+    if read_only and settings.local_catalog_missing():
+        # A read-only ATTACH cannot open a catalogue file that does not exist,
+        # so the first read of a fresh project (a schema probe before the first
+        # write) creates the empty lake, as the first write would.
+        with lake_connection(settings):
+            pass
     if not read_only:
         settings.prepare_local_paths()
     conn = new_connection(settings.extension_directory())

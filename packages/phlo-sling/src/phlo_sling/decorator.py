@@ -110,14 +110,16 @@ def _build_replication_config(
     target_options: dict[str, Any] | None,
     pii: Mapping[str, str] | None = None,
     on_schema_change: str | None = None,
+    change_tracking: bool | Mapping[str, Any] | None = None,
 ) -> ReplicationConfig:
     """Build a validated ReplicationConfig from decorator-style inputs.
 
     Falls back to settings for an unset mode, normalizes the primary key, and
     substitutes empty collections for None options.
 
-    Raises: PhloConfigError when validation fails, such as an invalid mode or
-        a missing update_key for incremental replication.
+    Raises: PhloConfigError when validation fails, such as an invalid mode,
+        a missing update_key for incremental replication, or ``change_tracking``
+        without one primary_key column (or soft deletes outside ``full-refresh``).
     """
     resolved_mode = mode or get_settings().sling_default_mode
     _validate_replication_mode(resolved_mode)
@@ -130,7 +132,16 @@ def _build_replication_config(
         pii=pii,
         on_schema_change=on_schema_change,
         unique_key=primary_keys or None,
+        change_tracking=change_tracking,
     )
+    tracking = policies.change_tracking
+    if tracking is not None and tracking.soft_delete and resolved_mode != "full-refresh":
+        # Only a full refetch says which keys are gone; an incremental batch
+        # would soft-delete every row it did not happen to carry.
+        raise PhloConfigError(
+            message=f"change_tracking soft_delete needs mode='full-refresh', not {resolved_mode!r}",
+            suggestions=["Use mode='full-refresh', or drop soft_delete from change_tracking"],
+        )
     return ReplicationConfig(
         stream_name=stream_name,
         table_name=table_name,
@@ -148,6 +159,7 @@ def _build_replication_config(
         pii=policies.pii,
         on_schema_change=policies.on_schema_change,
         schema_policy=policies.schema_policy,
+        change_tracking=tracking,
     )
 
 
@@ -210,6 +222,11 @@ def _build_asset_run(
                 "partition_date": partition_date,
                 "rows_inserted": result.rows_inserted,
                 "rows_deleted": result.rows_deleted,
+                **{
+                    name: result.metadata[name]
+                    for name in ("rows_updated", "rows_unchanged")
+                    if name in result.metadata
+                },
                 "table_name": repl_config.full_table_name,
                 "stream_name": repl_config.stream_name,
                 "mode": repl_config.mode,
@@ -278,6 +295,11 @@ def _register_sling_asset(
             "update_key": repl_config.update_key,
             "on_schema_change": repl_config.on_schema_change,
             **({"pii": dict(repl_config.pii)} if repl_config.pii else {}),
+            **(
+                {"change_tracking": repl_config.change_tracking.as_metadata()}
+                if repl_config.change_tracking is not None
+                else {}
+            ),
             "group": repl_config.group_name,
             "owner": owner,
             "consumers": serialize_consumers(normalized_consumers),
@@ -326,6 +348,7 @@ def phlo_sling_replication(
     on_schema_change: str | None = None,
     retention: Mapping[str, Any] | None = None,
     pii: Mapping[str, str] | None = None,
+    change_tracking: bool | Mapping[str, Any] | None = None,
     approve: bool = False,
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Register a function as a Sling-backed replication asset.
@@ -341,6 +364,14 @@ def phlo_sling_replication(
     ``tgt_conn``/``tgt_object`` override) is staged the same way and lands in the
     project's table store, so it works on any table store without a Sling
     connection for it.
+
+    ``change_tracking`` is the shared change-tracking policy (see
+    :mod:`phlo.capabilities.change_merge`): the staged commit writes only new or
+    changed rows by content hash, commits nothing when nothing changed, and with
+    ``soft_delete`` (``mode="full-refresh"`` only) marks keys the refetch no
+    longer has with ``_phlo_deleted_at`` instead of replacing the table. It needs
+    one ``primary_key`` column and a table store that declares these merge
+    policies.
 
     ``retention`` is the opt-in data retention policy, for example
     ``{"column": "event_ts", "keep": "400d", "snapshots": "30d"}``. Rows older than
@@ -389,6 +420,7 @@ def phlo_sling_replication(
         target_options=target_options,
         pii=pii,
         on_schema_change=on_schema_change,
+        change_tracking=change_tracking,
     )
 
     def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
@@ -485,6 +517,7 @@ def phlo_sling_assets(
                 target_options=replication.target_options,
                 pii=replication.pii,
                 on_schema_change=replication.on_schema_change,
+                change_tracking=replication.change_tracking,
             )
 
             _register_sling_asset(

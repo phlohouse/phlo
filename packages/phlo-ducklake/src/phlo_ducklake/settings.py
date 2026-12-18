@@ -348,6 +348,11 @@ class DuckLakeSettings(BaseConfig):
         names = ("ducklake", extra) if extra else ("ducklake",)
         return (*names, "httpfs") if self.remote_data() else names
 
+    def local_catalog_missing(self) -> bool:
+        """Whether the catalogue is a local file that nothing has created yet."""
+        backend, location = self.catalog()
+        return backend in {"sqlite", "duckdb"} and not Path(location).exists()
+
     def prepare_local_paths(self) -> None:
         """Create the local catalogue and data directories when they live on disk."""
         backend, location = self.catalog()

@@ -119,6 +119,8 @@ SELECT * FROM lake.raw.events AT (VERSION => getvariable('s'));
 
 It returns the newest snapshot that a Phlo write made for a partition on or before the date (for one table when you name it), which is the table as of that date when partitions were loaded in date order.
 
+DuckLake supports the `change_tracking` ingestion argument: unchanged rows are not rewritten, a run with no changes adds no snapshot, keys a full refetch no longer has get `_phlo_deleted_at`, and `<namespace>_current.<table>` views hold the live rows. Changed rows are updated in place, so `lake.table_changes(...)` reports them as updates. See [Write only what changed](ingest-data.md#write-only-what-changed).
+
 ## Limits
 
 - No branches: writes go to `main` and Write-Audit-Publish is off.

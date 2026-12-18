@@ -1,4 +1,4 @@
-"""Engine-agnostic ingestion policies (``pii``, ``on_schema_change``, ``approve``).
+"""Engine-agnostic ingestion policies (``pii``, ``on_schema_change``, ``approve``, ``change_tracking``).
 
 Policies are arguments on an ingestion decorator and are implemented here, once.
 Each ingestion engine declares an :class:`~phlo.capabilities.IngestionSupport`; its
@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from phlo.capabilities.change_merge import ChangeMergePolicy
 from phlo.capabilities.support import IngestionSupport
 from phlo.exceptions import PhloConfigError
 from phlo.ingest_policies.pii import (
@@ -56,6 +57,7 @@ class IngestPolicies:
     pii: dict[str, str] | None
     on_schema_change: str | None
     schema_policy: StorePolicy
+    change_tracking: ChangeMergePolicy | None = None
 
     @property
     def active(self) -> bool:
@@ -95,6 +97,7 @@ def resolve_ingest_policies(
     schemas: tuple[Any, ...] = (),
     unique_key: str | list[str] | tuple[str, ...] | None = None,
     approve: bool = False,
+    change_tracking: bool | Mapping[str, Any] | None = None,
 ) -> IngestPolicies:
     """Validate the requested policies against the engine's declared support.
 
@@ -110,6 +113,7 @@ def resolve_ingest_policies(
             ("pii", pii),
             ("on_schema_change", on_schema_change),
             ("approve", approve or None),
+            ("change_tracking", change_tracking or None),
         )
         if value is not None
     ]
@@ -134,7 +138,23 @@ def resolve_ingest_policies(
         pii=normalize_pii_policy(pii, schemas=schemas, unique_key=unique_key),
         on_schema_change=on_schema_change,
         schema_policy=resolve_store_schema_policy(on_schema_change, schema_policy),
+        change_tracking=_change_tracking(change_tracking, unique_key),
     )
+
+
+def _change_tracking(
+    value: bool | Mapping[str, Any] | None, unique_key: str | list[str] | tuple[str, ...] | None
+) -> ChangeMergePolicy | None:
+    policy = ChangeMergePolicy.from_argument(value)
+    if policy is None:
+        return None
+    keys = [unique_key] if isinstance(unique_key, str) else list(unique_key or ())
+    if len(keys) != 1:
+        raise PhloConfigError(
+            message="change_tracking compares rows by one key column",
+            suggestions=["Give the asset a single-column unique key"],
+        )
+    return policy
 
 
 def apply_arrow_policies(

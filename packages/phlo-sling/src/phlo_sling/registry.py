@@ -16,6 +16,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from phlo.capabilities.change_merge import ChangeMergePolicy
 from phlo.capabilities.support import IngestionSupport
 
 from phlo_sling.settings import get_settings
@@ -61,11 +62,16 @@ class ReplicationConfig:
     pii: dict[str, str] | None = None
     on_schema_change: str | None = None
     schema_policy: Literal["strict", "additive", "drop_extra"] = "strict"
+    change_tracking: ChangeMergePolicy | None = None
 
     @property
     def staged(self) -> bool:
-        """Whether row policies make Phlo stage the rows before the table commit."""
-        return self.pii is not None or self.on_schema_change is not None
+        """Whether policies make Phlo stage the rows before the table commit."""
+        return (
+            self.pii is not None
+            or self.on_schema_change is not None
+            or self.change_tracking is not None
+        )
 
     @property
     def full_table_name(self) -> str:
@@ -128,6 +134,7 @@ class SlingReplication:
     target_options: dict[str, Any] = field(default_factory=dict)
     pii: dict[str, str] | None = None
     on_schema_change: str | None = None
+    change_tracking: bool | Mapping[str, Any] | None = None
     description: str | None = None
     owner: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)

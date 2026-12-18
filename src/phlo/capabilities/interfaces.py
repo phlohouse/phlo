@@ -37,6 +37,8 @@ class TableStoreSupport:
     supports_vacuum: bool = False
     schema_policies: frozenset[str] = frozenset()
     supports_history: bool = False
+    # Change-merge features (change_detection, soft_delete, current_view).
+    merge_policies: frozenset[str] = frozenset()
 
     def supports_partition_transform(self, transform: str) -> bool:
         return transform in self.partition_transforms
@@ -320,6 +322,35 @@ class HistoryTableStore(Protocol):
         schema_policy: Literal["strict", "additive", "drop_extra"] = "strict",
     ) -> dict[str, int]:
         """Insert unseen versions and report incoming inserted/skipped/conflicting rows."""
+        ...
+
+
+@runtime_checkable
+class ChangeMergeTableStore(Protocol):
+    """Optional capability: a merge that writes only changed rows and soft-deletes missing keys.
+
+    The store declares the features it implements in
+    ``TableStoreSupport.merge_policies``; see :mod:`phlo.capabilities.change_merge`.
+    Nothing is committed when no row is inserted, changed or deleted.
+    """
+
+    def change_merge_parquet(
+        self,
+        *,
+        table_name: str,
+        data_path: str | Path,
+        unique_key: str,
+        policy: Any,
+        override_ref: str | None = None,
+        deduplication_method: str | None = None,
+        deduplication_order_by: str | None = None,
+        schema_policy: Literal["strict", "additive", "drop_extra"] = "strict",
+    ) -> dict[str, int]:
+        """Merge by ``unique_key`` under ``policy`` (a ``ChangeMergePolicy``).
+
+        Returns ``rows_inserted`` (new keys), ``rows_updated`` (changed or
+        returning keys), ``rows_unchanged`` and ``rows_deleted`` (soft-deleted).
+        """
         ...
 
 

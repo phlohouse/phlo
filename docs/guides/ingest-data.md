@@ -208,6 +208,28 @@ Nulls stay null. Only top-level columns are covered. `pii` and `on_schema_change
 
 The key is `PHLO_PII_HASH_KEY` in the project's secrets. `phlo services init` generates it, and `phlo services start` generates it for a project created before this existed. If it is missing or shorter than 32 characters the run fails before reading the source and tells you how to create it; there is no unkeyed fallback. Keep it: a new key gives new digests, so earlier rows no longer join to new ones. Rotating means re-ingesting the table. See [manage secrets](manage-secrets.md) for reading and changing project secrets.
 
+### Write only what changed
+
+A source that hands back every record on every call (a full refetch) makes a plain merge rewrite the whole table each run. Set `change_tracking` to write only new or changed rows, and to mark records the source no longer returns as deleted:
+
+```python
+@phlo.ingest.dlt(
+    table_name="papers",
+    unique_key="paper_id",
+    group="raw",
+    change_tracking={
+        "hash_exclude": ["fetched_at"],  # changes every call, so not a real change
+        "soft_delete": True,  # keys missing from the batch get _phlo_deleted_at
+        "current_view": True,  # raw_current.papers: live rows only
+    },
+)
+def papers(partition_date: str): ...
+```
+
+`change_tracking=True` turns on the comparison alone. The run reports `rows_inserted`, `rows_updated`, `rows_unchanged` and `rows_deleted`, and a run where nothing changed commits nothing. With `soft_delete` every run must return all live records; for a child table built from parent records, `{"soft_delete": {"scope": ["paper_id"]}}` only deletes within the parents the batch carries. `@phlo.ingest.sling` takes the same argument (soft deletes need `mode="full-refresh"`). The table store must support it: DuckLake does, and a store that cannot is refused before the source is read. See the [reference](../reference/python-api.md#change-tracking).
+
+A dlt source whose records hold lists of objects is split by dlt into child tables (`papers__authors`). Phlo refuses such a run and names the field, because those rows would otherwise be mixed into the parent table. Store the field as JSON (`columns={"authors": {"data_type": "json"}}` on the resource) or set `max_table_nesting=0` on the source.
+
 ### Choose a schema policy
 
 Iceberg writes now default to `schema_policy="strict"`. Extra source columns fail the batch instead of disappearing with a warning. This is an intentional compatibility change.
