@@ -113,7 +113,8 @@ def resolve_ingest_policies(
             ("pii", pii),
             ("on_schema_change", on_schema_change),
             ("approve", approve or None),
-            ("change_tracking", change_tracking or None),
+            # An empty mapping still asks for change detection; only False is "off".
+            ("change_tracking", None if change_tracking is False else change_tracking),
         )
         if value is not None
     ]

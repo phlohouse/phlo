@@ -1143,12 +1143,6 @@ def merge_to_table_store(
     # One write per staged file would commit each file separately, so a crash
     # between commits publishes part of the load. Write the load as one batch.
     coerced_parquet_paths = _combine_staged_parquet(coerced_parquet_paths)
-    if change_policy is not None and change_policy.soft_delete and len(coerced_parquet_paths) > 1:
-        # Each write would soft-delete the keys of the others.
-        raise PhloConfigError(
-            message=f"soft_delete needs the whole load as one batch; {table_name} staged "
-            f"{len(coerced_parquet_paths)} files that could not be combined"
-        )
     merge_metrics = {"rows_inserted": 0, "rows_deleted": 0}
 
     if merge_strategy == "append":

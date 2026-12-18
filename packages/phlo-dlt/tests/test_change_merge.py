@@ -187,3 +187,19 @@ def test_a_store_without_the_capability_is_refused_before_the_source_is_read() -
 
     with pytest.raises(PhloConfigError, match="change_detection"):
         ingester.run_ingestion(partition_key="2026-03-05")
+
+
+def test_a_load_staged_as_several_files_soft_deletes_as_one_batch(tmp_path: Path) -> None:
+    store = ChangeStore()
+    first, second = tmp_path / "a", tmp_path / "b"
+    first.mkdir()
+    second.mkdir()
+    merge_to_table_store(
+        get_logger("test"),
+        store,  # type: ignore[arg-type]  # reason: duck-typed fake store
+        _config(),
+        [_parquet(first), _parquet(second)],
+        "main",
+    )
+    # One store call sees every key, so no file soft-deletes another's rows.
+    assert store.policies == [POLICY]
