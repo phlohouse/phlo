@@ -228,3 +228,53 @@ def test_a_long_build_that_finished_recently_still_counts(store: DuckLakeResourc
     _build_commits(store, "INSERT INTO lake.silver.a VALUES (3)")
     result = store.squash_build_snapshots(second, schemas=["silver"])
     assert result.get("skipped") == "another build ran at the same time"
+
+
+def test_a_build_running_over_a_day_still_sees_a_build_that_overlapped_it(
+    store: DuckLakeResource,
+) -> None:
+    import time
+
+    runs = f"{store.settings.metadata_database()}.phlo_build_runs"
+    long = store.build_snapshot_marker()
+    _build_commits(store, "CREATE SCHEMA lake.silver", "CREATE TABLE lake.silver.a AS SELECT 1 x")
+    short = store.build_snapshot_marker()
+    _build_commits(store, "INSERT INTO lake.silver.a VALUES (2)")
+    store.squash_build_snapshots(short, schemas=["silver"])
+    with store.connect() as conn:
+        # The long build started 40 hours ago; the short one finished 30 hours ago.
+        conn.execute(
+            f"UPDATE {runs} SET started_at = ? WHERE build_id = ?",
+            [time.time() - 40 * 3600, long["build_id"]],
+        )
+        conn.execute(
+            f"UPDATE {runs} SET started_at = ?, finished_at = ? WHERE build_id = ?",
+            [time.time() - 31 * 3600, time.time() - 30 * 3600, short["build_id"]],
+        )
+    _build_commits(store, "INSERT INTO lake.silver.a VALUES (3)")
+
+    result = store.squash_build_snapshots(long, schemas=["silver"])
+
+    assert result.get("skipped") == "another build ran at the same time"
+    assert result["snapshots_expired"] == 0
+
+
+def test_an_old_build_nothing_overlapped_is_pruned(store: DuckLakeResource) -> None:
+    import time
+
+    runs = f"{store.settings.metadata_database()}.phlo_build_runs"
+    old = store.build_snapshot_marker()
+    _build_commits(store, "CREATE SCHEMA lake.silver", "CREATE TABLE lake.silver.a AS SELECT 1 x")
+    store.squash_build_snapshots(old, schemas=["silver"])
+    with store.connect() as conn:
+        conn.execute(
+            f"UPDATE {runs} SET started_at = ?, finished_at = ? WHERE build_id = ?",
+            [time.time() - 50 * 3600, time.time() - 49 * 3600, old["build_id"]],
+        )
+    new = store.build_snapshot_marker()
+    _build_commits(store, "INSERT INTO lake.silver.a VALUES (2)")
+    store.squash_build_snapshots(new, schemas=["silver"])
+
+    with store.connect(read_only=True) as conn:
+        ids = {row[0] for row in conn.execute(f"SELECT build_id FROM {runs}").fetchall()}
+    assert old["build_id"] not in ids

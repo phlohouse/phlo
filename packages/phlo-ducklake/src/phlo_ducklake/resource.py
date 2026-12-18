@@ -874,11 +874,19 @@ class DuckLakeResource:
                 f"UPDATE {runs} SET end_snapshot = ?, finished_at = ? WHERE build_id = ?",
                 [latest, now, build_id],
             )
-            # Finished builds are only needed while a build that overlapped them runs.
+            # A finished build is only needed while a build that overlapped it
+            # is running or finished recently; one that never reported its end
+            # stops counting after a day.
+            cutoff = now - BUILD_RUN_KEEP_SECONDS
             conn.execute(
-                f"DELETE FROM {runs} WHERE finished_at < ? "
-                "OR (finished_at IS NULL AND started_at < ?)",
-                [now - BUILD_RUN_KEEP_SECONDS, now - BUILD_RUN_KEEP_SECONDS],
+                f"DELETE FROM {runs} WHERE build_id IN (SELECT r.build_id FROM {runs} r "
+                "WHERE (r.finished_at IS NULL AND r.started_at < ?) "
+                "OR (r.finished_at < ? AND NOT EXISTS (SELECT 1 FROM "
+                f"{runs} o WHERE o.build_id <> r.build_id "
+                "AND (o.finished_at IS NULL OR o.finished_at >= ?) "
+                "AND o.start_snapshot < r.end_snapshot "
+                "AND (o.end_snapshot IS NULL OR o.end_snapshot > r.start_snapshot))))",
+                [cutoff, cutoff, cutoff],
             )
             if not succeeded:
                 return self._squash_result(0, 0, 0, skipped="build failed")
