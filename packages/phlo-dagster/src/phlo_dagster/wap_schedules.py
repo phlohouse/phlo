@@ -148,8 +148,33 @@ def launch_unattended_wap(
                 extra_tags,
                 environment,
             )
+        except Exception as exc:
+            from phlo.orchestrators.wap.serial import REQUESTED_LAUNCH_KIND
+
+            if trigger.kind == REQUESTED_LAUNCH_KIND:
+                _record_failed_request(logical_run_id, exc)
+            raise
         finally:
             queue.dequeue(logical_run_id)
+
+
+def _record_failed_request(logical_run_id: str, error: Exception) -> None:
+    """Give a requested launch that failed before its report existed an outcome.
+
+    A cron tick or watched change fires again; nothing re-asks for a request
+    made from the Observatory, so without a report it would look queued forever.
+    """
+    from phlo.orchestrators.wap.launch import write_wap_report
+    from phlo.wap_evidence import WapEvidence
+
+    if WapEvidence(_project_root()).read_report(logical_run_id) is not None:
+        return  # Preparation got far enough to record its own outcome.
+    write_wap_report(
+        logical_run_id,
+        status="launch_rejected",
+        failure_reason="launch_failed",
+        launch_error=f"The requested launch could not be prepared, so nothing ran: {error}",
+    )
 
 
 def _submit_unattended_wap(

@@ -298,3 +298,27 @@ def test_a_requested_launch_waits_behind_an_unsettled_run_of_its_assets(launcher
 
     assert launcher.calls == {}
     assert queue.get(queued.logical_run_id) is not None
+
+
+def test_a_requested_launch_that_fails_to_prepare_ends_rejected(launcher, monkeypatch):
+    """Nothing asks again for an Observatory request, so a failure must be visible."""
+    from phlo.orchestrators.wap.serial import WapLaunchQueue, request_launch
+    from phlo.wap_evidence import WapEvidence
+
+    def prepare(**_):
+        raise RuntimeError("catalog unavailable")
+
+    monkeypatch.setattr("phlo.orchestrators.wap.launch.prepare_wap_launch", prepare)
+    queue = WapLaunchQueue(launcher.root)
+    queued = request_launch(queue, assets=["orders"], requested_by="a", request_id="k")
+
+    wap_schedules._start_queued_launches(dg.build_sensor_context())
+
+    report = WapEvidence(launcher.root).read_report(queued.logical_run_id)
+    assert report["status"] == "launch_rejected"
+    assert report["failure_reason"] == "launch_failed"
+    assert "catalog unavailable" in report["launch_error"]
+    assert queue.get(queued.logical_run_id) is None
+    # A retried request finds the outcome instead of queueing again.
+    request_launch(queue, assets=["orders"], requested_by="a", request_id="k")
+    assert queue.get(queued.logical_run_id) is None
