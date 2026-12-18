@@ -1,15 +1,18 @@
-"""Snowflake resource provider: registers the account as a phlo query engine.
+"""Snowflake resource provider: the account as a query engine and a connection type.
 
-Loaded through the ``phlo.plugins.resources`` entry point. Select it with
-``capabilities.defaults.query_engine: snowflake`` in ``phlo.yaml``.
+Loaded through the ``phlo.plugins.resources`` entry point. Select the query
+engine with ``capabilities.defaults.query_engine: snowflake`` in ``phlo.yaml``;
+name a warehouse to read from or write to under ``connections:`` with
+``type: snowflake``.
 """
 
 from __future__ import annotations
 
 from phlo.capabilities import CapabilitySupport, ResourceSpec
-from phlo.capabilities.specs import QueryEngineSpec
+from phlo.capabilities.specs import ConnectionTypeSpec, QueryEngineSpec
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin
 
+from phlo_snowflake.connection import SnowflakeConnectionType
 from phlo_snowflake.engine import SNOWFLAKE_QUERY_ENGINE_SUPPORT, SnowflakeQueryEngine
 from phlo_snowflake.settings import get_settings
 
@@ -31,6 +34,10 @@ class SnowflakeResourceProvider(ResourceProviderPlugin):
     def get_resources(self) -> list[ResourceSpec]:
         """Return the Snowflake resource."""
         return [ResourceSpec(name="snowflake", resource=SnowflakeQueryEngine())]
+
+    def get_connection_types(self) -> list[ConnectionTypeSpec]:
+        """Return the ``snowflake`` connection type for ``connections:`` in phlo.yaml."""
+        return [ConnectionTypeSpec(name="snowflake", provider=SnowflakeConnectionType())]
 
     def get_query_engines(self) -> list[QueryEngineSpec]:
         """Return the Snowflake query engine with its connection metadata."""

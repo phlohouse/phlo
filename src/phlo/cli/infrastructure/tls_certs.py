@@ -218,14 +218,29 @@ def _public_roots() -> list[tuple[str, x509.Certificate]]:
     return roots
 
 
+def _extra_roots(certs_dir: Path) -> list[tuple[str, x509.Certificate]]:
+    """CA certificates the user placed in ``certs/`` as ``*.crt``, besides the phlo CA."""
+    roots: list[tuple[str, x509.Certificate]] = []
+    for path in sorted(certs_dir.glob("*.crt")):
+        if path.name in ("ca.crt", CA_BUNDLE_FILE):
+            continue
+        cert = _load_cert(path)
+        if cert is not None:
+            roots.append((_cert_pem(cert), cert))
+    return roots
+
+
 def _write_trust_files(certs_dir: Path, ca_cert: x509.Certificate) -> None:
     """Write the trust material clients mount.
 
     ``ca-bundle.crt`` (PEM) and ``truststore.p12`` (Java) hold the phlo CA plus the
     public roots: a client that trusts only the phlo CA could no longer reach anything
     outside the stack. ``ca.crt`` stays the phlo CA alone, for the host and libpq.
+    Extra CA certificates a user drops into ``certs/`` as ``*.crt`` (a corporate
+    TLS-inspecting proxy, say) join the bundle too, so every client trusts them,
+    as the Dagster containers already do.
     """
-    roots = _public_roots()
+    roots = [*_extra_roots(certs_dir), *_public_roots()]
     bundle = _cert_pem(ca_cert) + "".join(pem for pem, _ in roots)
     _write_public(certs_dir / CA_BUNDLE_FILE, bundle)
     entries = [pkcs12.PKCS12Certificate(ca_cert, b"phlo-ca")]

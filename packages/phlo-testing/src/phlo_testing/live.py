@@ -322,10 +322,11 @@ def live_project(
         services_init.append("--no-dev")
     keep = LiveSettings().keep
     try:
-        project.phlo(*services_init)
+        # Extra CAs go in before services init, so the TLS trust bundle carries them.
         certs = LiveSettings().ca_certs
         if certs:
             shutil.copytree(certs, project.phlo_dir / "certs", dirs_exist_ok=True)
+        project.phlo(*services_init)
         yield project
     except BaseException:
         if project._started:

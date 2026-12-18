@@ -10,6 +10,7 @@ from subprocess import PIPE, STDOUT
 from unittest.mock import patch
 from types import SimpleNamespace
 
+import click
 import httpx
 import pytest
 from click.testing import CliRunner
@@ -1098,3 +1099,34 @@ def test_a_manual_wap_run_waits_for_an_open_run_of_the_same_asset(monkeypatch) -
     assert result.exit_code == 0, result.output
     assert "Waiting for earlier WAP runs of dlt_orders to settle: cron-open" in result.output
     assert captured["sealed"] == ("dlt_orders",)
+
+
+def test_a_cancelled_run_says_it_was_cancelled_not_failed() -> None:
+    from phlo_dagster.cli_materialize import _materialization_failure
+    from phlo_dagster.tagged_materialize import CANCELLED_EXIT_CODE
+
+    error = _materialization_failure(
+        [], ["phlo: the run did not stop"], "dlt_orders", CANCELLED_EXIT_CODE, False
+    )
+
+    assert "cancelled" in error.format_message()
+    assert "failed" not in error.format_message()
+    assert getattr(error, "reason_code", None) == "cancelled"
+
+
+def test_a_cancelled_several_partition_run_reports_cancelled_json(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from phlo_dagster.cli_materialize import _report_partitions
+    from phlo_dagster.tagged_materialize import CANCELLED_EXIT_CODE
+
+    outcomes = [
+        {"partition": "2026-12-17", "status": "success", "run_id": "a"},
+        {"partition": "2026-12-18", "status": "cancelled", "run_id": "b"},
+    ]
+    with pytest.raises(click.exceptions.Exit):
+        _report_partitions(outcomes, [], [], "dlt_orders", CANCELLED_EXIT_CODE, True)
+
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["status"] == "cancelled"
+    assert payload["reason_code"] == "cancelled"

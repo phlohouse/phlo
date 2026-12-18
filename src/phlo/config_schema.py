@@ -837,6 +837,35 @@ class ExportsConfig(BaseModel):
     ] = Field(default_factory=dict, description="Destination name -> where and how to deliver.")
 
 
+_CONNECTION_NAME = r"^[a-z][a-z0-9_]{0,62}$"
+
+
+class ConnectionEntryConfig(BaseModel):
+    """One database outside the stack that pipelines read from or write to.
+
+    ``type`` names an installed connection type (``snowflake``, ``bigquery``,
+    ``databricks``, ...); every other key is that type's own setting, which
+    the type documents and checks. Values may hold ``${NAME}`` references to
+    project secrets, which is where credentials go. ``sling`` holds extra
+    Sling connection properties, passed through as written.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    type: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, pattern=r"^[a-z0-9][a-z0-9_-]*$"),
+    ] = Field(description="Installed connection type, such as `snowflake`.")
+    sling: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Extra Sling connection properties, such as `use_bulk: false`.",
+    )
+
+    def settings(self) -> dict[str, Any]:
+        """The type's own keys: everything except ``type`` and ``sling``."""
+        return dict(self.model_extra or {})
+
+
 class SecretsConfig(BaseModel):
     """Opt-in external secret manager for the project's generated credentials.
 
@@ -1061,6 +1090,11 @@ class ProjectConfig(BaseModel):
     object_store: ObjectStoreConfig | None = None
     # Opt-in export delivery destinations; absent means exports stay local.
     exports: ExportsConfig | None = None
+    # Databases outside the stack (warehouses) that pipelines read or write,
+    # by name; absent means none.
+    connections: dict[
+        Annotated[str, StringConstraints(pattern=_CONNECTION_NAME)], ConnectionEntryConfig
+    ] = Field(default_factory=dict)
     tls: TlsConfig = Field(default_factory=TlsConfig)
     query_auth: QueryAuthConfig = Field(default_factory=QueryAuthConfig)
     connect: ConnectConfig = Field(default_factory=ConnectConfig)
@@ -1107,6 +1141,20 @@ class ProjectConfig(BaseModel):
             if source == target or not {source, target} <= self.environments.keys():
                 raise ValueError("promotion requires two distinct configured environments")
         return self
+
+    @field_validator("connections")
+    @classmethod
+    def connection_names_leave_phlo_alone(
+        cls, value: dict[str, ConnectionEntryConfig]
+    ) -> dict[str, ConnectionEntryConfig]:
+        """Keep ``phlo_*`` for the stack's own connections (``PHLO_POSTGRES``, ...)."""
+        taken = sorted(name for name in value if name.startswith("phlo_"))
+        if taken:
+            raise ValueError(
+                f"connection name(s) {', '.join(taken)} start with phlo_, which names the "
+                "stack's own connections; choose another name"
+            )
+        return value
 
     @field_validator("wap", mode="before")
     @classmethod

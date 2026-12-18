@@ -76,6 +76,10 @@ _BUILTIN_COMMANDS = {
         "phlo.cli.commands.connect:connect_cmd",
         "Connect BI tools, SQL clients and engines to this lakehouse.",
     ),
+    "connections": (
+        "phlo.cli.commands.connections:connections_group",
+        "Warehouses and other databases outside the stack that pipelines read and write.",
+    ),
     "dataset": ("phlo.cli.commands.dataset:dataset_group", "Dataset workflow commands."),
     "exports": (
         "phlo.cli.commands.exports:exports_group",

@@ -1999,6 +1999,7 @@ requires-dist = [
     { name = "phlo-api", marker = "extra == 'ducklake-core'", editable = "../../../packages/phlo-api" },
     { name = "phlo-api", marker = "extra == 'lakehouse-core'", editable = "../../../packages/phlo-api" },
     { name = "phlo-azure", marker = "extra == 'azure'", editable = "../../../packages/phlo-azure" },
+    { name = "phlo-bigquery", marker = "extra == 'bigquery'", editable = "../../../packages/phlo-bigquery" },
     { name = "phlo-core-plugins", marker = "extra == 'defaults'", editable = "../../../packages/phlo-core-plugins" },
     { name = "phlo-core-plugins", marker = "extra == 'ducklake'", editable = "../../../packages/phlo-core-plugins" },
     { name = "phlo-core-plugins", marker = "extra == 'ducklake-core'", editable = "../../../packages/phlo-core-plugins" },
@@ -2006,6 +2007,7 @@ requires-dist = [
     { name = "phlo-dagster", marker = "extra == 'core-services'", editable = "../../../packages/phlo-dagster" },
     { name = "phlo-dagster", marker = "extra == 'defaults'", editable = "../../../packages/phlo-dagster" },
     { name = "phlo-dagster", marker = "extra == 'ducklake'", editable = "../../../packages/phlo-dagster" },
+    { name = "phlo-databricks", marker = "extra == 'databricks'", editable = "../../../packages/phlo-databricks" },
     { name = "phlo-dbt", marker = "extra == 'defaults'", editable = "../../../packages/phlo-dbt" },
     { name = "phlo-dbt", marker = "extra == 'ducklake'", editable = "../../../packages/phlo-dbt" },
     { name = "phlo-dbt", marker = "extra == 'ducklake-core'", editable = "../../../packages/phlo-dbt" },
@@ -2076,7 +2078,7 @@ requires-dist = [
     { name = "sqlglot", specifier = ">=30.2.1,<31" },
     { name = "structlog", specifier = ">=25.5.0" },
 ]
-provides-extras = ["codemods", "core-services", "defaults", "ducklake", "airflow", "lakehouse-core", "ducklake-core", "files", "fivetran", "observe", "openbao", "openmetadata", "s3", "snowflake", "gcs", "azure", "runtime", "transform"]
+provides-extras = ["codemods", "core-services", "defaults", "ducklake", "airflow", "lakehouse-core", "ducklake-core", "files", "fivetran", "observe", "openbao", "openmetadata", "s3", "snowflake", "bigquery", "databricks", "gcs", "azure", "runtime", "transform"]
 
 [package.metadata.requires-dev]
 coverage-report = [{ name = "coverage", specifier = "==7.18.0" }]
@@ -2099,11 +2101,13 @@ dev = [
     { name = "phlo-alloy", editable = "../../../packages/phlo-alloy" },
     { name = "phlo-api", extras = ["notebook-host", "notebooks"], editable = "../../../packages/phlo-api" },
     { name = "phlo-azure", editable = "../../../packages/phlo-azure" },
+    { name = "phlo-bigquery", editable = "../../../packages/phlo-bigquery" },
     { name = "phlo-catalog-plugin", editable = "../../../packages/phlo-catalog-plugin" },
     { name = "phlo-clickhouse", editable = "../../../packages/phlo-clickhouse" },
     { name = "phlo-clickstack", editable = "../../../packages/phlo-clickstack" },
     { name = "phlo-core-plugins", editable = "../../../packages/phlo-core-plugins" },
     { name = "phlo-dagster", editable = "../../../packages/phlo-dagster" },
+    { name = "phlo-databricks", editable = "../../../packages/phlo-databricks" },
     { name = "phlo-dbt", editable = "../../../packages/phlo-dbt" },
     { name = "phlo-delta", editable = "../../../packages/phlo-delta" },
     { name = "phlo-dlt", editable = "../../../packages/phlo-dlt" },

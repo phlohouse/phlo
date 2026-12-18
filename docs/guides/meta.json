@@ -6,6 +6,7 @@
     "load-files",
     "sync-fivetran-connections",
     "sync-airbyte-connections",
+    "connect-warehouses",
     "data-intervals",
     "add-quality-checks",
     "transform-with-dbt",

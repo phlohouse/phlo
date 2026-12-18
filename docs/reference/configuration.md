@@ -34,6 +34,7 @@ Phlo reads project configuration from `phlo.yaml` and settings from environment 
 | `query_auth` | `QueryAuthConfig` | `QueryAuthConfig()` | Opt-in sign-in for the stack's query engines. |
 | `alerts` | `AlertsConfig \| None` | `None` | Opt-in alerting. Absent means phlo sends no alerts. See [Send alerts](../guides/send-alerts.md). |
 | `exports` | `ExportsConfig \| None` | `None` | Opt-in delivery destinations for `@phlo.export(deliver_to=...)`. Absent means exports stay in their local folder. See [Deliver exports](../guides/deliver-exports.md). |
+| `connections` | `dict[str, ConnectionEntryConfig]` | `{}` | Named outside databases (warehouses) for Sling, dlt and export delivery, keyed by name. Absent means none. See [Connect warehouses](../guides/connect-warehouses.md). |
 
 ### NotebooksConfig
 

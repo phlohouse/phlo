@@ -1,17 +1,24 @@
-"""Auto-generate Sling connections from Phlo capability metadata.
+"""Sling connections from Phlo capability metadata and ``connections:`` in phlo.yaml.
 
 Discovers and configures Sling connections based on installed Phlo package
 capabilities, resolving Postgres, Iceberg, and S3-compatible object-store
 connections by inspecting the configuration of related Phlo packages.
+
+Warehouses and other outside databases named under ``connections:`` in
+``phlo.yaml`` become Sling connections of the same name (Sling matches names
+without regard to case), so ``source_conn="warehouse"`` reads from the
+``warehouse`` entry. They are resolved only when a replication names them, so
+one connection's missing secret never fails another's run.
 """
 
 from __future__ import annotations
 
 import os
-from collections.abc import MutableMapping
+from collections.abc import Iterable, MutableMapping
 from typing import Any
 
 from phlo.capabilities import list_capabilities, resolve_capability
+from phlo.exceptions import PhloConfigError
 from phlo.infrastructure.config import load_project_config
 from phlo.logging import get_logger
 
@@ -188,12 +195,80 @@ def export_sling_env(connections: dict[str, dict[str, Any]]) -> dict[str, str]:
     return env_vars
 
 
-def apply_sling_connection_env(environ: MutableMapping[str, str] | None = None) -> dict[str, str]:
+def project_connection_names() -> set[str]:
+    """Names of the ``connections:`` entries in phlo.yaml (lower case); empty without one."""
+    from phlo.connections import configured_connections
+
+    try:
+        return set(configured_connections())
+    except (OSError, ValueError) as exc:
+        logger.debug("project_connections_unreadable", error=str(exc))
+        return set()
+
+
+def resolve_project_connections(names: Iterable[str | None]) -> dict[str, dict[str, Any]]:
+    """Sling properties for each named ``connections:`` entry, keyed by upper-case name.
+
+    Names that are not ``connections:`` entries (Sling's own connections, the
+    stack's ``PHLO_*`` ones) are left out. A named entry that cannot be used
+    (unknown type, missing secret, bad setting) raises PhloConfigError, so a
+    replication fails before Sling starts rather than with Sling's own
+    "connection not found".
+    """
+    from phlo.connections import ConnectionsConfigError, sling_connection
+
+    configured = project_connection_names()
+    wanted = {name.lower() for name in names if name and name.lower() in configured}
+    resolved: dict[str, dict[str, Any]] = {}
+    for name in sorted(wanted):
+        try:
+            resolved[name.upper()] = sling_connection(name)
+        except ConnectionsConfigError as exc:
+            raise PhloConfigError(
+                message=str(exc),
+                suggestions=["Run `phlo connections list` to check every configured connection."],
+            ) from exc
+    return resolved
+
+
+def target_bulk_options(
+    name: str | None, environ: MutableMapping[str, str] | None = None
+) -> dict[str, Any]:
+    """Target options that carry a connection's ``use_bulk: false`` into a write.
+
+    Sling reads ``use_bulk`` for a target from the replication's target
+    options, which default to bulk loading, so a connection that turns bulk
+    loading off (a warehouse without stage or volume rights, say) would
+    otherwise be ignored on writes. Empty when the connection says nothing.
+    """
+    import json
+
+    source = os.environ if environ is None else environ
+    raw = source.get(str(name).upper()) if name else None
+    if not raw:
+        return {}
+    try:
+        properties = json.loads(raw)
+    except ValueError:
+        return {}
+    if not isinstance(properties, dict):
+        return {}
+    if str(properties.get("use_bulk", "")).lower() == "false":
+        return {"use_bulk": False}
+    return {}
+
+
+def apply_sling_connection_env(
+    environ: MutableMapping[str, str] | None = None,
+    names: Iterable[str | None] = (),
+) -> dict[str, str]:
     """Inject resolved Sling connections into an environment mapping.
 
     Applies auto-discovered Sling connections to ``environ`` (default
-    ``os.environ``), preserving existing variables rather than overwriting them;
-    returns the injected environment variables.
+    ``os.environ``), preserving existing variables rather than overwriting them,
+    then the ``connections:`` entries ``names`` mentions, which replace any
+    variable of the same name (phlo.yaml is the declaration); returns the
+    injected environment variables.
 
     Example:
         Apply connections before running Sling::
@@ -206,4 +281,18 @@ def apply_sling_connection_env(environ: MutableMapping[str, str] | None = None) 
     env_vars = export_sling_env(resolve_phlo_connections())
     for name, value in env_vars.items():
         target_env.setdefault(name, value)
-    return env_vars
+    declared = apply_project_connection_env(names, target_env)
+    return {**env_vars, **declared}
+
+
+def apply_project_connection_env(
+    names: Iterable[str | None], environ: MutableMapping[str, str] | None = None
+) -> dict[str, str]:
+    """Put the ``connections:`` entries ``names`` mentions into the environment for Sling.
+
+    They replace any variable of the same name: phlo.yaml is the declaration.
+    """
+    target_env = os.environ if environ is None else environ
+    declared = export_sling_env(resolve_project_connections(names))
+    target_env.update(declared)
+    return declared

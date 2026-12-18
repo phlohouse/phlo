@@ -1,116 +1,57 @@
 package main
 
-// The drawing follows rex-stack's agent monitor (internal/monitor/view.go,
-// https://github.com/tornikegomareli/rex-stack, MIT licence, Copyright (c)
-// 2026 Tornike Gomareli): the title with the most urgent state as a pill,
-// the totals with dotted lines, stacked bars with a hatched high zone, a
-// ranked list with thin bars and trends, the selected row with its chart, the
-// events, and the keys. See NOTICE-rex-stack.txt.
+// The drawing keeps a few things from rex-stack's agent monitor
+// (https://github.com/tornikegomareli/rex-stack, MIT licence, Copyright (c)
+// 2026 Tornike Gomareli): the cell canvas, the palette drawn from the
+// terminal's own colors, and thin one-row bars. See NOTICE-rex-stack.txt.
 
 import (
 	"fmt"
-	"math"
 	"strings"
 	"time"
 
 	"github.com/mattn/go-runewidth"
 )
 
-var (
-	bars    = []rune(" ▁▂▃▄▅▆▇█") // eighths of a cell, from the bottom
-	eighths = []rune(" ▏▎▍▌▋▊▉█") // eighths of a cell, from the left
-	dotBits = [2][4]int{{0x01, 0x02, 0x04, 0x40}, {0x08, 0x10, 0x20, 0x80}}
-)
+var bars = []rune(" ▁▂▃▄▅▆▇█") // eighths of a cell, from the bottom
 
 // rect is a part of the screen.
 type rect struct{ x, y, w, h int }
 
-func (r rect) inset() rect { return rect{r.x + 1, r.y + 1, r.w - 2, r.h - 2} }
-
 // layout is where each part goes. A part with no height is not shown.
 type layout struct {
-	header, kpi, top, bottom, list, detail, events rect
-	bar                                            int  // the height of the two bars
-	wide                                           bool // the list and the selected row side by side
+	header, tabs, body, panel rect
+	footer                    int
+	side                      bool // the panel is beside the list, not under it
 }
 
-// plan lays the parts out from the top: the title, the totals, two bars, the
-// list, the selected row, the events and the keys. A short screen drops the
-// parts that matter least, and the list takes the rest. A wide one puts the
-// selected row beside the list.
-func plan(w, h int) layout {
-	l := layout{bar: 1, wide: w >= 150}
-	left := h - 2 - 1 - 1 - 7 // the title and its rule, the keys, a blank line, a list of five rows
-	take := func(n int) int {
-		if left >= n {
-			left -= n
-			return n
-		}
-		return 0
+// plan lays the screen out: the title, the tabs, the body, the selected
+// item's panel (on list tabs) and the key line.
+func plan(w, h int, t tab) layout {
+	l := layout{header: rect{0, 0, w, 1}, tabs: rect{0, 1, w, 1}, footer: h - 1}
+	top := 3
+	bodyH := h - top - 1
+	l.body = rect{0, top, w, bodyH}
+	if t == overviewTab {
+		return l
 	}
-	kpi := take(4)
-	detail := 0
-	if !l.wide {
-		detail = take(12)
-	}
-	top := take(3 + l.bar)
-	bottom := 0
-	if top > 0 {
-		bottom = take(3 + l.bar)
-	}
-	events := take(7)
-
-	l.header = rect{0, 0, w, 2}
-	y := 2
-	if kpi > 0 {
-		l.kpi = rect{0, y + 1, w, 3}
-		y += kpi
-	}
-	if top > 0 {
-		l.top = rect{0, y + 1, w, 2 + l.bar}
-		y += top
-	}
-	if bottom > 0 {
-		l.bottom = rect{0, y + 1, w, 2 + l.bar}
-		y += bottom
-	}
-	body := h - 1 - detail - events - y - 1
-	if l.wide {
+	switch {
+	case w >= 150 && bodyH >= 8:
 		lw := w * 11 / 20
-		l.list = rect{0, y + 1, lw, body}
-		l.detail = rect{lw, y + 1, w - lw, body}
-		y += 1 + body
-	} else {
-		l.list = rect{0, y + 1, w, body}
-		y += 1 + body
-		if detail > 0 {
-			l.detail = rect{0, y, w, detail}
-			y += detail
-		}
-	}
-	if events > 0 {
-		l.events = rect{0, y, w, events}
+		l.side = true
+		l.body = rect{0, top, lw, bodyH}
+		l.panel = rect{lw + 1, top, w - lw - 1, bodyH}
+	case bodyH >= 22:
+		ph := min(14, bodyH*2/5)
+		l.body = rect{0, top, w, bodyH - ph}
+		l.panel = rect{0, top + bodyH - ph, w, ph}
 	}
 	return l
 }
 
-func (m *model) listTop() int    { return m.lay.list.y + 1 }
-func (m *model) listHeight() int { return max(1, m.lay.list.h-2) }
-
-// pulse runs from 0 to 1 and back, once a period.
-func (m *model) pulse(period time.Duration) float64 {
-	t := float64(time.Since(m.started)%period) / float64(period)
-	return 0.5 + 0.5*math.Sin(2*math.Pi*t)
-}
-
-// appear says how far a part has faded in on launch. Parts come in one after
-// another, from the top.
-func (m *model) appear(delay time.Duration) float64 {
-	if m.introAt.IsZero() {
-		return 1
-	}
-	t := max(0, min(1, float64(time.Since(m.introAt)-delay)/float64(350*time.Millisecond)))
-	return 1 - (1-t)*(1-t)
+func (m *model) spin() string {
+	frames := []rune("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏")
+	return string(frames[int(time.Since(m.started)/(100*time.Millisecond))%len(frames)])
 }
 
 func (m *model) draw() *canvas {
@@ -119,975 +60,1048 @@ func (m *model) draw() *canvas {
 	}
 	c := m.cv
 	c.clear()
-	if m.w < 40 || m.h < 16 {
-		c.text(1, 0, "phlo monitor needs a larger window", fg(m.p.dim))
+	if m.w < 60 || m.h < 12 {
+		c.text(1, 0, "phlo monitor needs a window of at least 60×12", fg(m.p.dim))
 		return c
 	}
+	m.drawHeader(c)
+	m.drawTabs(c)
 	if !m.ready() {
-		c.text(2, 1, "reading the lakehouse…", fg(m.p.dim))
+		c.text(2, 4, m.spin()+" reading the lakehouse…", fg(m.p.dim))
+		m.drawFooter(c)
 		return c
 	}
-	l := m.lay
-	parts := []struct {
-		r     rect
-		delay time.Duration
-		draw  func(*canvas, rect)
-	}{
-		{l.header, 0, m.drawHeader},
-		{l.kpi, 80, m.drawKPI},
-		{l.top, 160, func(c *canvas, r rect) { m.drawHero(c, r, 0) }},
-		{l.bottom, 220, func(c *canvas, r rect) { m.drawHero(c, r, 1) }},
-		{l.list, 280, m.drawList},
-		{l.detail, 360, m.drawDetail},
-		{l.events, 440, m.drawEvents},
-		{rect{0, m.h - 1, m.w, 1}, 500, m.drawKeys},
-	}
-	for _, p := range parts {
-		if p.r.h > 0 {
-			p.draw(c, p.r)
-			c.fadeRect(p.r, 1-m.appear(p.delay*time.Millisecond))
-		}
-	}
-	m.drawToasts(c)
-	switch {
-	case m.ask != nil:
-		m.drawConfirm(c)
-	case m.page != nil:
+	if m.page != nil {
 		m.drawPage(c)
-	case m.help:
+		m.drawFooter(c)
+		return c
+	}
+	m.drawBody(c)
+	if m.lay.panel.h > 0 {
+		m.drawPanel(c, m.lay.panel)
+	}
+	m.drawFooter(c)
+	if m.ask != nil {
+		m.drawConfirm(c)
+	}
+	if m.help {
 		m.drawHelp(c)
 	}
 	return c
 }
 
-// recentFailures are the runs that failed in the last hour.
-func (m *model) recentFailures() int {
-	if m.rn == nil {
-		return 0
-	}
-	n := 0
-	for _, r := range m.rn.Runs {
-		if t, ok := when(r.StartedAt); ok && r.Status == "failed" && time.Since(t) < time.Hour {
-			n++
-		}
-	}
-	return n
-}
-
-func (m *model) working() int {
-	if m.rn == nil {
-		return 0
-	}
-	n := 0
-	for _, r := range m.rn.Runs {
-		if r.Status == "running" {
-			n++
-		}
-	}
-	return n
-}
-
-func (m *model) stale() int {
-	if m.lake == nil {
-		return 0
-	}
-	n := 0
-	for _, a := range m.lake.Assets {
-		if a.Fresh == "stale" {
-			n++
-		}
-	}
-	return n
-}
-
-// status is the state the title shows at the right, most urgent first.
-func (m *model) status() (mark, text string, col rgb, pulse bool) {
+// status is the whole lakehouse in a few words, for the title line.
+func (m *model) status() []piece {
 	p := m.p
+	var out []piece
+	add := func(text string, col rgb) {
+		if len(out) > 0 {
+			out = append(out, piece{"   ", fg(p.faint)})
+		}
+		out = append(out, piece{text, fg(col).strong()})
+	}
 	if m.ended != "" {
-		return "▲", "FEED STOPPED", p.red, false
+		add("✗ feed stopped", p.red)
 	}
-	if m.svc != nil && !m.svc.Available && m.svc.Note != "" {
-		return "▲", "RUNTIME NOT ANSWERING", p.red, true
-	}
-	down := 0
+	down, unhealthy := 0, 0
 	if m.svc != nil {
-		for _, s := range m.svc.Rows {
-			if s.trouble() {
+		for i := range m.svc.Rows {
+			switch m.svc.Rows[i].Status {
+			case "down":
 				down++
+			case "unhealthy":
+				unhealthy++
 			}
 		}
 	}
-	switch failed, stale, working := m.recentFailures(), m.stale(), m.working(); {
-	case down > 0:
-		return "▲", fmt.Sprintf("%d %s DOWN", down, plural(down, "SERVICE", "SERVICES")), p.red, true
-	case failed > 0:
-		return "▲", fmt.Sprintf("%d %s FAILED IN 1H", failed, plural(failed, "RUN", "RUNS")), p.red, false
-	case stale > 0:
-		return "▲", fmt.Sprintf("%d STALE", stale), p.yellow, false
-	case working > 0:
-		return "●", fmt.Sprintf("%d WORKING", working), p.green, true
+	failing, stale := 0, 0
+	for _, t := range m.troubles() {
+		switch {
+		case t.it.run != nil:
+			failing++
+		case t.it.ast != nil:
+			stale++
+		}
 	}
-	return "●", "ALL GOOD", p.dim, false
+	if down > 0 {
+		add(fmt.Sprintf("✗ %d %s down", down, plural(down, "service", "services")), p.red)
+	}
+	if unhealthy > 0 {
+		add(fmt.Sprintf("▲ %d unhealthy", unhealthy), p.yellow)
+	}
+	if failing > 0 {
+		add(fmt.Sprintf("✗ %d failing", failing), p.red)
+	}
+	if stale > 0 {
+		add(fmt.Sprintf("▲ %d stale", stale), p.yellow)
+	}
+	if n := len(m.running()); n > 0 {
+		add(fmt.Sprintf("%s %d running", m.spin(), n), p.accent)
+	}
+	for _, u := range m.unread() {
+		add("▲ "+u.what+" not readable", p.yellow)
+	}
+	if len(out) == 0 && m.ready() {
+		add("✓ all good", p.green)
+	}
+	return out
 }
 
-// counts are what each view lists, for the title.
-func (m *model) counts() [nViews]string {
-	var out [nViews]string
-	for i := range out {
-		out[i] = "·"
+func (m *model) drawHeader(c *canvas) {
+	p := m.p
+	x := 1
+	x += c.text(x, 0, "phlo", fg(p.accent).strong())
+	x += c.text(x, 0, " monitor", fg(p.dim))
+	if m.hello.Project != "" {
+		x += c.text(x, 0, "  "+m.hello.Project, fg(p.fg).strong())
+		if m.hello.Env != "" {
+			x += c.text(x, 0, " · "+m.hello.Env, fg(p.dim))
+		}
 	}
-	if m.svc != nil && m.svc.Available {
-		out[servicesView] = fmt.Sprint(len(m.svc.Rows))
+	clock := time.Now().Format("15:04:05")
+	end := m.w - 1 - runewidth.StringWidth(clock)
+	c.text(end, 0, clock, fg(p.faint))
+	st := m.status()
+	w := 0
+	for _, s := range st {
+		w += runewidth.StringWidth(s.text)
+	}
+	sx := max(x+2, end-3-w)
+	for _, s := range st {
+		sx += c.text(sx, 0, s.text, s.st, max(0, end-2-sx))
+	}
+}
+
+// counts are what each tab's name shows after it.
+func (m *model) counts() [nTabs]string {
+	var n [nTabs]string
+	if m.rn != nil && m.rn.Available {
+		n[runsTab] = fmt.Sprint(len(m.rn.Runs))
 	}
 	if m.lake != nil && m.lake.Error == "" {
-		out[assetsView] = fmt.Sprint(len(m.lake.Assets))
-		out[pipelinesView] = fmt.Sprint(len(m.lake.Pipelines))
+		n[assetsTab] = fmt.Sprint(len(m.lake.Assets))
+		n[pipelinesTab] = fmt.Sprint(len(m.lake.Pipelines))
 	}
-	if m.rn != nil && m.rn.Available {
-		out[runsView] = fmt.Sprint(len(m.rn.Runs))
+	if m.svc != nil && m.svc.Available {
+		n[servicesTab] = fmt.Sprint(len(m.svc.Rows))
 	}
-	return out
+	return n
 }
 
-func (m *model) drawHeader(c *canvas, r rect) {
+func (m *model) drawTabs(c *canvas) {
 	p := m.p
-	mark, text, col, pulse := m.status()
-	pill := runewidth.StringWidth(text) + 5
-	px := r.w - 1 - pill
-	x := 1 + c.text(1, r.y, strings.ToUpper(viewNames[m.view]), fg(p.fg).strong())
-	x += c.text(x, r.y, " / ", fg(p.faint))
-	sub := m.hello.Project
-	if m.hello.Env != "" {
-		sub += " · " + m.hello.Env
-	}
-	x += c.text(x, r.y, sub, fg(p.blue.mix(p.bg, 0.25)), px-x-1)
-
-	// The views, by name and count; the open one lit. A click switches.
-	counts := m.counts()
-	tabs := 0
-	for i, name := range viewNames {
-		tabs += runewidth.StringWidth(fmt.Sprintf("%d %s %s", i+1, name, counts[i])) + 3
-	}
-	tx := px - 2 - tabs
-	if tx > x+2 {
-		for i, name := range viewNames {
-			start := tx
-			open := view(i) == m.view
-			tx += c.text(tx, r.y, fmt.Sprintf("%d ", i+1), fg(p.faint))
-			nameSt := fg(p.dim)
-			if open {
-				nameSt = fg(p.accent).strong()
-			}
-			tx += c.text(tx, r.y, name, nameSt)
-			tx += c.text(tx, r.y, " "+counts[i], fg(p.faint)) + 3
-			m.tabX[i] = [2]int{start, tx - 3}
-		}
-	} else {
-		m.tabX = [nViews][2]int{}
-	}
-
-	bg := p.bg.mix(col, 0.14)
-	dot := col
-	if pulse {
-		dot = bg.mix(col, 0.35+0.65*m.pulse(1600*time.Millisecond))
-	}
-	c.fill(px, r.y, pill, 1, bg)
-	c.text(px+1, r.y, mark, style{fg: dot, bg: bg, hasBg: true})
-	c.text(px+3, r.y, text, style{fg: col, bg: bg, hasBg: true, bold: true})
-	for x := 0; x < r.w; x++ {
-		c.set(x, r.y+1, '─', fg(p.line))
-	}
-}
-
-var kpiNames = [nTiles]string{"CPU", "MEMORY", "NETWORK", "DISK", "RUNS · 24H"}
-
-// drawKPI writes the services' totals in columns, a name, the number and a
-// dotted line of the last minutes, then the runs of the last day. The column
-// the services sort by is lit.
-func (m *model) drawKPI(c *canvas, r rect) {
-	p := m.p
-	t := m.totals()
-	hist := m.hist["t"]
-	for i := 0; i < nTiles; i++ {
-		x0, x1 := r.x+i*r.w/nTiles, r.x+(i+1)*r.w/nTiles
-		if i > 0 {
-			for y := r.y; y < r.y+r.h; y++ {
-				c.set(x0, y, '│', fg(p.line))
-			}
-		}
-		label := fg(p.metric[i].mix(p.bg, 0.45))
-		if m.view == servicesView && i == m.sortBy[servicesView] {
-			label = fg(p.metric[i]).strong()
-		}
-		c.text(x0+2, r.y, kpiNames[i], label)
-		if i == runsTile {
-			m.drawRunsTile(c, x0+2, r.y+1, x1-x0-4)
-			continue
-		}
-		if m.svc == nil || !m.svc.Available {
-			c.text(x0+2, r.y+1, "·", fg(p.faint))
-			continue
-		}
-		num, unit := figure(i, t[i])
-		if i == mCPU && m.svc.CPUs > 0 {
-			unit = fmt.Sprintf("%% of %d cores", m.svc.CPUs)
-			num = fmt.Sprintf("%.0f", t[i]/float64(m.svc.CPUs))
-		}
-		x := x0 + 2 + c.text(x0+2, r.y+1, num, fg(p.fg).strong())
-		c.text(x+1, r.y+1, strings.TrimSpace(unit), fg(p.metric[i].mix(p.bg, 0.35)), x1-x-2)
-		if hist != nil {
-			m.trend(c, x0+2, r.y+2, x1-x0-4, hist[i], i, p.metric[i].mix(p.bg, 0.2))
-		}
-	}
-}
-
-// drawRunsTile writes how many runs work now and failed today, and a strip
-// of the latest runs, oldest at the left.
-func (m *model) drawRunsTile(c *canvas, x, y, w int) {
-	p := m.p
-	if m.rn == nil || !m.rn.Available {
-		c.text(x, y, "·", fg(p.faint))
-		return
-	}
-	failed := 0
-	for _, r := range m.rn.Runs {
-		if r.Status == "failed" {
-			failed++
-		}
-	}
-	nx := x + c.text(x, y, fmt.Sprint(m.working()), fg(p.fg).strong())
-	nx += c.text(nx+1, y, "working", fg(p.dim)) + 1
-	if failed > 0 {
-		nx += c.text(nx+2, y, fmt.Sprint(failed), fg(p.red).strong()) + 2
-		c.text(nx+1, y, "failed", fg(p.dim), x+w-nx-1)
-	}
-	n := min(len(m.rn.Runs), w)
-	for i := 0; i < n; i++ {
-		r := m.rn.Runs[n-1-i]
-		ch, col := '▪', p.green
-		switch r.Status {
-		case "failed":
-			ch, col = '✕', p.red
-		case "running":
-			col = p.bg.mix(p.blue, 0.45+0.55*m.pulse(1600*time.Millisecond))
-		}
-		c.set(x+i, y+1, ch, fg(col))
-	}
-}
-
-// part is one piece of a stacked bar.
-type part struct {
-	v    float64
-	col  rgb
-	name string
-}
-
-// hero is one of the two bars under the totals.
-type hero struct {
-	title, value, unit string
-	parts              []part // shares of the whole, from 0 to 1, in order
-	legend             []part // what the legend names, with its own numbers
-	high               float64
-	used               float64
-	empty              string // said instead of a bar when there is nothing to show
-}
-
-// colorOf is a service's color: the ramp in the list's order, so the busiest
-// services stand out. The rest share a gray.
-func (m *model) colorOf(name string) rgb {
-	if i, ok := m.rank[name]; ok && i < legendParts {
-		return m.p.ramp[i]
-	}
-	return m.p.fg.mix(m.p.bg, 0.55)
-}
-
-func (m *model) drawHero(c *canvas, r rect, which int) {
-	h := m.heroes()[which]
-	p := m.p
-	c.text(1, r.y, h.title, fg(p.faint))
-	ux := r.w - 1 - runewidth.StringWidth(h.unit)
-	c.text(ux, r.y, h.unit, fg(p.dim))
-	c.right(ux, r.y, h.value, fg(p.fg).strong())
-	if h.empty != "" {
-		c.text(1, r.y+1, h.empty, fg(p.faint), r.w-2)
-		return
-	}
-	m.stack(c, 1, r.y+1, r.w-2, r.h-2, h.parts, h.high)
-	y := r.y + r.h - 1
+	y := m.lay.tabs.y
 	x := 1
-	for _, l := range h.legend {
-		need := runewidth.StringWidth(l.name) + 4
-		if x+need > r.w-16 {
+	counts := m.counts()
+	for i := tab(0); i < nTabs; i++ {
+		label := fmt.Sprintf(" %d %s ", i+1, tabNames[i])
+		if counts[i] != "" {
+			label = fmt.Sprintf(" %d %s %s ", i+1, tabNames[i], counts[i])
+		}
+		start := x
+		if i == m.tab {
+			st := style{fg: p.bg, bg: p.accent, hasBg: true, bold: true}
+			x += c.text(x, y, label, st)
+		} else {
+			x += c.text(x, y, fmt.Sprintf(" %d ", i+1), fg(p.faint))
+			x += c.text(x, y, tabNames[i], fg(p.fg))
+			if counts[i] != "" {
+				x += c.text(x, y, " "+counts[i], fg(p.dim))
+			}
+			x += c.text(x, y, " ", fg(p.dim))
+		}
+		m.tabX[i] = [2]int{start, x}
+		x++
+	}
+	for i := 0; i < m.w; i++ {
+		c.set(i, y+1, '─', fg(p.line))
+	}
+}
+
+func (m *model) drawBody(c *canvas) {
+	p := m.p
+	b := m.lay.body
+	if len(m.lines) == 0 {
+		title, hint := m.empty()
+		c.text(b.x+2, b.y+1, title, fg(p.fg))
+		c.text(b.x+2, b.y+2, hint, fg(p.dim), b.w-4)
+		return
+	}
+	for i := 0; i < b.h && m.top+i < len(m.lines); i++ {
+		l := m.lines[m.top+i]
+		sel := m.top+i == m.cursor && l.it != nil
+		y := b.y + i
+		if sel {
+			c.tint(b.x, y, b.w, p.sel)
+			c.set(b.x, y, '▌', fg(p.accent).on(p.sel))
+		}
+		if l.draw != nil {
+			l.draw(c, b.x+2, y, b.w-3, sel)
+		}
+	}
+	// A list longer than the screen says where it is.
+	if len(m.lines) > b.h {
+		note := fmt.Sprintf(" %d–%d of %d ", m.top+1, min(len(m.lines), m.top+b.h), len(m.lines))
+		c.right(b.x+b.w-1, b.y+b.h-1, note, fg(p.faint))
+	}
+}
+
+// empty says why a tab has nothing in it, and what to do.
+func (m *model) empty() (string, string) {
+	if m.filter != "" {
+		return "Nothing matches “" + m.filter + "”.", "esc clears the filter."
+	}
+	switch m.tab {
+	case runsTab:
+		if m.rn != nil && !m.rn.Available {
+			return "Runs cannot be read.", m.rn.Note
+		}
+		return "No runs in the last day.", "Start one with r on an asset or a pipeline, or `phlo materialize`."
+	case assetsTab, pipelinesTab:
+		if m.lake == nil {
+			if m.hello.APINote != "" {
+				return "phlo-api is not reachable.", m.hello.APINote
+			}
+			return m.spin() + " reading phlo-api…", ""
+		}
+		if m.lake.Error != "" {
+			return "phlo-api did not answer.", m.lake.Error
+		}
+		if m.tab == assetsTab {
+			return "No assets yet.", "Add one with `phlo workflow create`."
+		}
+		return "No pipelines yet.", "Pipelines are the orchestrator's jobs; define one in your workflows."
+	case servicesTab:
+		if m.svc != nil && !m.svc.Available {
+			return "Services cannot be read.", m.svc.Note
+		}
+		if m.hello.ServicesNote != "" {
+			return "Services cannot be read.", m.hello.ServicesNote
+		}
+		return "No services are running.", "Start them with `phlo services start`."
+	}
+	return "", ""
+}
+
+// ── the overview ────────────────────────────────────────────────────────────
+
+func (m *model) heading(title, note string, col rgb) line {
+	p := m.p
+	return line{draw: func(c *canvas, x, y, w int, _ bool) {
+		n := c.text(x, y, title, fg(col).strong())
+		if note != "" {
+			c.text(x+n+2, y, note, fg(p.dim), w-n-2)
+		}
+	}}
+}
+
+func (m *model) note(text string, col rgb) line {
+	return line{draw: func(c *canvas, x, y, w int, _ bool) { c.text(x+2, y, text, fg(col), w-2) }}
+}
+
+var blank = line{}
+
+func (m *model) overviewLines() []line {
+	p := m.p
+	now := time.Now()
+	var out []line
+
+	// The machine at a glance, when there is room for it.
+	if m.lay.body.h >= 26 && m.lay.body.w >= 90 {
+		out = append(out, m.tileLines()...)
+		out = append(out, blank)
+	}
+
+	// Running now.
+	running := m.running()
+	out = append(out, m.heading("RUNNING NOW", "", p.fg))
+	if len(running) == 0 {
+		out = append(out, m.note("Nothing is running.", p.dim))
+	}
+	for _, r := range running {
+		it := &item{key: "r" + r.RunID, run: r}
+		out = append(out, line{it: it, draw: func(c *canvas, x, y, w int, sel bool) { m.drawRunning(c, x, y, w, it.run, now) }})
+	}
+	out = append(out, blank)
+
+	// Needs attention.
+	tr := m.troubles()
+	unread := m.unread()
+	switch {
+	case len(tr) == 0 && len(unread) == 0:
+		out = append(out, m.heading("NEEDS ATTENTION", "", p.fg), m.note("✓ Nothing needs attention.", p.green))
+	case len(tr) == 0:
+		out = append(out, m.heading("NEEDS ATTENTION", "", p.fg))
+	default:
+		out = append(out, m.heading("NEEDS ATTENTION", fmt.Sprint(len(tr)), p.fg))
+	}
+	nameW := 10
+	for _, t := range tr {
+		nameW = max(nameW, min(32, runewidth.StringWidth(t.name)))
+	}
+	for _, t := range tr {
+		t := t
+		out = append(out, line{it: t.it, draw: func(c *canvas, x, y, w int, sel bool) {
+			c.text(x, y, t.mark, fg(t.col).strong())
+			c.text(x+2, y, t.name, fg(p.fg).strong(), nameW)
+			sx := x + 4 + nameW
+			c.text(sx, y, t.state, fg(t.col), 16)
+			c.text(sx+18, y, t.why, fg(p.dim), max(0, w-(sx-x)-18))
+		}})
+	}
+	// A source that cannot be read is said so here, so nothing reads as fine
+	// only because it was not seen.
+	for _, u := range unread {
+		out = append(out, m.note("▲ "+u.what+" cannot be read: "+u.why, p.yellow))
+	}
+	out = append(out, blank)
+
+	// Services, all on a line or two.
+	out = append(out, m.servicesSummary()...)
+	out = append(out, blank)
+
+	// Recent runs.
+	recent := []*run{}
+	if m.rn != nil {
+		for i := range m.rn.Runs {
+			if r := &m.rn.Runs[i]; r.Status != "running" {
+				recent = append(recent, r)
+			}
+		}
+	}
+	out = append(out, m.heading("RECENT RUNS", "last 24 hours", p.fg))
+	switch {
+	case m.rn != nil && !m.rn.Available:
+		out = append(out, m.note("Runs cannot be read.", p.yellow))
+	case len(recent) == 0:
+		out = append(out, m.note("No finished runs in the last day.", p.dim))
+	}
+	limit := max(3, m.lay.body.h-len(out)-8)
+	for i, r := range recent {
+		if i >= limit {
+			out = append(out, m.note(fmt.Sprintf("… %d more on the Runs tab (2)", len(recent)-i), p.faint))
 			break
 		}
-		x += c.text(x, y, "■ ", fg(l.col))
-		x += c.text(x, y, l.name, fg(p.faint)) + 2
+		it := &item{key: "r" + r.RunID, run: r}
+		out = append(out, line{it: it, draw: func(c *canvas, x, y, w int, sel bool) { m.drawRunRow(c, x, y, w, it, sel) }})
 	}
-	if h.high <= 0 {
-		return
+
+	// What happened, newest first, in the room that is left.
+	room := m.lay.body.h - len(out) - 2
+	if room >= 2 && len(m.events) > 0 {
+		out = append(out, blank, m.heading("ACTIVITY", "", p.fg))
+		for i := len(m.events) - 1; i >= 0 && room > 0; i, room = i-1, room-1 {
+			e := m.events[i]
+			out = append(out, line{draw: func(c *canvas, x, y, w int, _ bool) {
+				c.text(x, y, e.at.Format("15:04:05"), fg(p.faint))
+				c.text(x+10, y, e.mark, fg(e.col).strong())
+				n := 12
+				if e.who != "" {
+					n += c.text(x+n, y, e.who+"  ", fg(p.dim))
+				}
+				c.text(x+n, y, e.text, fg(p.fg), w-n)
+			}})
+		}
 	}
-	mark := fg(p.faint)
-	if h.used >= h.high {
-		mark = fg(p.yellow)
-	}
-	hx := 1 + int(math.Round(h.high*float64(r.w-2)))
-	if label := fmt.Sprintf("high %.0f%% ", h.high*100); hx-runewidth.StringWidth(label) > x {
-		c.right(hx, y, label, mark)
-	}
-	c.set(hx, y, '▲', mark)
+	return out
 }
 
-// heroes are the two bars of the open view.
-func (m *model) heroes() [2]hero {
-	// The machine's CPU and memory stay in view whatever the list shows, so a
-	// run's load or a service gone heavy is seen from every view.
-	return [2]hero{m.cpuHero(), m.memoryHero()}
-}
-
-// servicesInOrder are the running services in the list's order, so the bars
-// and the list agree.
-func (m *model) servicesInOrder() []string {
+// servicesSummary is every service as a coloured dot and its name, with the
+// totals: enough to see at a glance that the stack is up.
+func (m *model) servicesSummary() []line {
+	p := m.p
 	if m.svc == nil {
-		return nil
+		if m.hello.ServicesNote != "" {
+			return []line{m.heading("SERVICES", "", p.fg), m.note(m.hello.ServicesNote, p.yellow)}
+		}
+		return []line{m.heading("SERVICES", m.spin(), p.fg)}
 	}
-	names := make([]string, 0, len(m.rank))
-	for name := range m.rank {
-		names = append(names, name)
+	if !m.svc.Available {
+		return []line{m.heading("SERVICES", "", p.fg), m.note(m.svc.Note, p.yellow)}
 	}
-	sortBy(names, func(a, b string) bool { return m.rank[a] < m.rank[b] })
-	return names
-}
-
-// topFour keeps the list's top four services, the only ones with a color,
-// and folds the rest into one gray "other", so the bar, its legend and the
-// list agree on every color.
-func (m *model) topFour(parts []part) []part {
-	var out []part
-	rest := 0.0
-	for i, pt := range parts {
-		if i < legendParts {
-			out = append(out, pt)
-		} else {
-			rest += pt.v
+	up, done := 0, 0
+	var cpu, mem float64
+	for i := range m.svc.Rows {
+		s := &m.svc.Rows[i]
+		switch s.Status {
+		case "up":
+			up++
+		case "done":
+			done++
+		}
+		cpu += s.CPU
+		mem += s.Memory
+	}
+	note := fmt.Sprintf("%d of %d up", up, len(m.svc.Rows)-done)
+	if done > 0 {
+		note += fmt.Sprintf(", %d setup %s finished", done, plural(done, "job", "jobs"))
+	}
+	out := []line{m.heading("SERVICES", note, p.fg)}
+	if m.lay.body.w >= 90 {
+		// What each service takes, as two thin bars.
+		out = append(out, m.shareLines()...)
+	} else {
+		if m.svc.CPUs > 0 {
+			// cpu adds up shares of one core; the machine has CPUs of them.
+			share := cpu / float64(m.svc.CPUs)
+			out[0] = m.heading("SERVICES", note+fmt.Sprintf(" · CPU %s of %d cores", strings.TrimSpace(percentOr0(share)), m.svc.CPUs), p.fg)
 		}
 	}
-	if rest > 0 {
-		out = append(out, part{rest, m.p.other, "other"})
+	// Chips, wrapped to the width.
+	items := m.serviceItems()
+	w := m.lay.body.w - 6
+	var rows [][]*item
+	var cur []*item
+	used := 0
+	for _, it := range items {
+		cw := runewidth.StringWidth(it.svc.Service) + 4
+		if used+cw > w && len(cur) > 0 {
+			rows = append(rows, cur)
+			cur, used = nil, 0
+		}
+		cur = append(cur, it)
+		used += cw
+	}
+	if len(cur) > 0 {
+		rows = append(rows, cur)
+	}
+	for _, r := range rows {
+		r := r
+		out = append(out, line{draw: func(c *canvas, x, y, w int, _ bool) {
+			cx := x
+			for _, it := range r {
+				c.text(cx, y, "●", fg(m.statusColor(it.svc)))
+				cx += 2
+				col := p.dim
+				if it.svc.trouble() {
+					col = m.statusColor(it.svc)
+				}
+				cx += c.text(cx, y, it.svc.Service, fg(col)) + 2
+			}
+		}})
 	}
 	return out
 }
 
-const legendParts = 4
-
-func (m *model) legendOf(parts []part, show func(float64) string) []part {
-	out := make([]part, len(parts))
-	for i, pt := range parts {
-		out[i] = part{pt.v, pt.col, pt.name + " " + show(pt.v)}
+func percentOr0(v float64) string {
+	if v < 0.05 {
+		return "0%"
 	}
-	return out
+	return percent(v)
 }
 
-func (m *model) cpuHero() hero {
-	h := hero{title: "CPU · BY SERVICE", high: 0.85}
-	if m.svc == nil || !m.svc.Available {
-		h.empty = "The container runtime is not answering."
-		if m.svc != nil && m.svc.Note != "" {
-			h.empty = m.svc.Note
-		} else if m.hello.ServicesNote != "" {
-			h.empty = m.hello.ServicesNote
-		}
-		return h
+// drawRunning is a running run: what it builds, what it is doing, how long
+// it has run and how long it usually takes.
+func (m *model) drawRunning(c *canvas, x, y, w int, r *run, now time.Time) {
+	p := m.p
+	col := p.accent
+	if r.Slow {
+		col = p.yellow
 	}
-	if m.svc.CPUs == 0 {
-		h.empty = "The container runtime does not say how many cores it has."
-		return h
+	c.text(x, y, m.spin(), fg(col).strong())
+	what := strings.Join(r.Assets, ", ")
+	if what == "" {
+		what = "run " + short(r.RunID)
 	}
-	whole := 100 * float64(m.svc.CPUs)
-	var shares []part
-	for _, name := range m.servicesInOrder() {
-		if v := m.svcV[name]; v != nil {
-			shares = append(shares, part{v[mCPU] / whole, m.colorOf(name), name})
-		}
+	n := c.text(x+2, y, what, fg(p.fg).strong(), min(40, w/3))
+	if r.Partition != "" {
+		n += c.text(x+2+n, y, " · "+r.Partition, fg(p.dim))
 	}
-	used := m.cpuV / whole
-	shares = m.topFour(shares)
-	h.parts, h.used = shares, used
-	h.value, h.unit = fmt.Sprintf("%.0f%%", used*100), fmt.Sprintf(" of %d cores", m.svc.CPUs)
-	h.legend = m.legendOf(shares, func(v float64) string { return fmt.Sprintf("%.0f%%", v*100) })
-	return h
-}
-
-func (m *model) memoryHero() hero {
-	h := hero{title: "MEMORY · BY SERVICE", high: 0.9}
-	if m.svc == nil || !m.svc.Available || m.svc.Memory <= 0 {
-		h.empty = "The container runtime does not say how much memory it has."
-		if m.svc == nil || !m.svc.Available {
-			h.empty = "The container runtime is not answering."
-		}
-		return h
+	took := ""
+	if t, ok := r.took(now); ok {
+		took = span(t)
 	}
-	var shares []part
-	used := 0.0
-	for _, name := range m.servicesInOrder() {
-		if v := m.svcV[name]; v != nil {
-			shares = append(shares, part{v[mMem] / m.svc.Memory, m.colorOf(name), name})
-			used += v[mMem]
-		}
+	right := took
+	if r.Usual != "" {
+		right += "  " + r.Usual
 	}
-	shares = m.topFour(shares)
-	h.parts, h.used = shares, used/m.svc.Memory
-	h.value, h.unit = size(used), " of "+size(m.svc.Memory)
-	h.legend = m.legendOf(shares, func(v float64) string { return size(v * m.svc.Memory) })
-	return h
-}
-
-func (m *model) lakeEmpty() string {
-	if m.lake == nil {
-		if m.hello.APINote != "" {
-			return m.hello.APINote
-		}
-		return "reading phlo-api…"
+	rw := runewidth.StringWidth(right)
+	c.text(x+w-rw, y, took, fg(col).strong())
+	if r.Usual != "" {
+		c.text(x+w-rw+runewidth.StringWidth(took), y, "  "+r.Usual, fg(p.dim))
 	}
-	return m.lake.Error
+	doing := r.Doing
+	if doing == "" {
+		doing = "starting"
+	}
+	dx := x + 4 + n
+	c.text(dx, y, doing, fg(p.dim), max(0, w-(dx-x)-rw-2))
 }
 
 func (r *run) took(now time.Time) (time.Duration, bool) {
+	if r.ElapsedMs != nil && r.Status == "running" {
+		return time.Duration(*r.ElapsedMs) * time.Millisecond, true
+	}
 	start, ok := when(r.StartedAt)
 	if !ok {
 		return 0, false
 	}
-	end, ok := when(r.EndedAt)
-	if !ok || r.Status == "running" {
-		end = now
+	end := now
+	if e, ok := when(r.EndedAt); ok {
+		end = e
 	}
 	return end.Sub(start), true
 }
 
-// stack draws parts of a whole as one bar, with edges to an eighth of a cell,
-// so the bar grows smoothly. The empty rest is a dotted track, hatched where
-// use is high.
-func (m *model) stack(c *canvas, x, y, w, h int, parts []part, high float64) {
+// ── the list tabs ───────────────────────────────────────────────────────────
+
+// columns writes a row of cells at fixed widths; the last one takes the rest.
+type column struct {
+	text  string
+	st    style
+	width int
+	right bool
+}
+
+func (m *model) columns(c *canvas, x, y, w int, cols []column) {
+	cx := x
+	for i, col := range cols {
+		cw := col.width
+		if i == len(cols)-1 || cx+cw > x+w {
+			cw = x + w - cx
+		}
+		if cw <= 0 || (i == len(cols)-1 && col.width == 0 && cw < 8) {
+			// A last column with only a few cells left would show a stray
+			// character or two; it is left out.
+			return
+		}
+		if col.right {
+			tw := min(runewidth.StringWidth(col.text), cw-1)
+			c.text(cx+cw-1-tw, y, col.text, col.st, cw-1)
+		} else {
+			c.text(cx, y, col.text, col.st, cw-1)
+		}
+		cx += cw
+	}
+}
+
+func headerStyle(m *model) style { return fg(m.p.faint).strong() }
+
+func runHeader(m *model, c *canvas, x, y, w int) {
+	h := headerStyle(m)
+	m.columns(c, x, y, w, []column{{"", h, 2, false}, {"RUN", h, 10, false}, {"ASSETS", h, runWhatWidth(w), false},
+		{"STARTED", h, 10, false}, {"TOOK", h, 9, true}, {"", h, 2, false}, {"", h, 0, false}})
+}
+
+func runWhatWidth(w int) int { return max(14, min(36, w/3)) }
+
+func (m *model) runMark(r *run) (string, rgb) {
 	p := m.p
-	ends := make([]int, len(parts))
-	sum := 0.0
-	for i, pt := range parts {
-		sum += max(0, pt.v)
-		ends[i] = int(math.Round(min(1, sum) * float64(w*8)))
+	switch r.Status {
+	case "ok":
+		return "✓", p.green
+	case "failed":
+		return "✗", p.red
+	case "cancelled":
+		return "⊘", p.yellow
+	case "running":
+		return m.spin(), p.accent
 	}
-	at := func(e int) int {
-		for i, end := range ends {
-			if e < end {
-				return i
-			}
-		}
-		return -1
-	}
-	hi := w
-	if high > 0 {
-		hi = int(math.Round(high * float64(w)))
-	}
-	for i := 0; i < w; i++ {
-		e := i * 8
-		ch, st := '·', fg(p.track)
-		if i >= hi {
-			ch, st = '╱', fg(p.red.mix(p.bg, 0.6))
-		}
-		if a := at(e); a >= 0 {
-			k := min(8, ends[a]-e)
-			ch, st = eighths[k], fg(parts[a].col)
-			if k == 8 {
-				// A whole cell is painted as background, so neighbouring
-				// cells join up without the seams some fonts leave between
-				// full blocks.
-				ch, st = ' ', st.on(parts[a].col)
-			} else if b := at(e + k); b >= 0 {
-				st = st.on(parts[b].col)
-			}
-		}
-		for j := 0; j < h; j++ {
-			c.set(x+i, y+j, ch, st)
-		}
-	}
+	return "·", p.dim
 }
 
-// cols are the services list's columns from the right: the change over half
-// a minute, a dotted line of the last minutes, the number, and a bar of the
-// row's share.
-type cols struct{ delta, trend, bar bool }
-
-const (
-	deltaW = 7
-	trendW = 12
-	valueW = 7
-	barW   = 12
-)
-
-func listCols(w int) cols { return cols{delta: w >= 60, trend: w >= 70, bar: w >= 48} }
-
-func (c cols) width() int {
-	w := valueW + 1
-	if c.delta {
-		w += deltaW + 1
-	}
-	if c.trend {
-		w += trendW + 1
-	}
-	if c.bar {
-		w += barW + 1
-	}
-	return w
-}
-
-func (m *model) listTitle() string {
-	by := sortNames[m.view][m.sortBy[m.view]]
-	switch m.view {
-	case servicesView:
-		return "SERVICES BY " + strings.ToUpper(by)
-	case runsView:
-		return "RUNS · NEWEST FIRST"
-	}
-	return strings.ToUpper(viewNames[m.view]) + " BY " + strings.ToUpper(by)
-}
-
-// emptyList says why the open view has no rows, and what to do.
-func (m *model) emptyList() (string, string) {
-	if m.filter != "" {
-		return "Nothing matches “" + m.filter + "”.", "Esc clears the filter."
-	}
-	switch m.view {
-	case servicesView:
-		if m.svc == nil {
-			if m.hello.ServicesNote != "" {
-				return m.hello.ServicesNote, ""
-			}
-			return "Reading the container runtime…", ""
-		}
-		if !m.svc.Available {
-			return m.svc.Note, ""
-		}
-		return "No services run for this project.", "Start them with `phlo services start`."
-	case assetsView, pipelinesView:
-		if e := m.lakeEmpty(); e != "" {
-			return e, ""
-		}
-		if m.view == assetsView {
-			return "No assets yet.", "Add one with `phlo workflow create`."
-		}
-		return "No pipelines.", ""
-	}
-	if m.rn == nil {
-		return "Reading the run journal…", ""
-	}
-	if !m.rn.Available {
-		return m.rn.Note, ""
-	}
-	return "No runs in the last day.", "Runs show here as soon as something is materialized."
-}
-
-func (m *model) drawList(c *canvas, r rect) {
+func (m *model) drawRunRow(c *canvas, x, y, w int, it *item, sel bool) {
 	p := m.p
-	note := fmt.Sprintf("%d", len(m.rows))
-	if m.filter != "" {
-		note = "“" + m.filter + "” · " + note
-	}
-	titleCol := p.metric[runsTile]
-	if m.view == servicesView && m.sortBy[servicesView] < nMetrics {
-		titleCol = p.metric[m.sortBy[servicesView]]
-	}
-	c.box(r.x, r.y, r.w, r.h, fg(p.line), m.listTitle(), fg(titleCol), note, fg(p.faint))
-	in := r.inset()
-	if len(m.rows) == 0 {
-		msg, sub := m.emptyList()
-		c.text(in.x+2, in.y+1, msg, fg(p.dim), in.w-3)
-		c.text(in.x+2, in.y+2, sub, fg(p.faint), in.w-3)
-		return
-	}
-	// The cursor's highlight glides to its row.
-	if sy := int(math.Round(m.selY - m.topY)); sy >= 0 && sy < in.h {
-		c.fill(in.x, in.y+sy, in.w, 1, p.sel)
-		c.set(in.x, in.y+sy, '▌', fg(p.accent))
-	}
-	total := 0.0
-	if m.view == servicesView && m.sortBy[servicesView] < nMetrics {
-		total = m.totals()[m.sortBy[servicesView]]
-	}
+	r := it.run
 	now := time.Now()
-	for i, row := range m.rows {
-		ly, ok := m.line(row)
-		if !ok || ly < 0 || ly >= in.h {
-			continue
-		}
-		lr := rect{in.x, in.y + ly, in.w, 1}
-		switch m.view {
-		case servicesView:
-			m.drawService(c, lr, row, i == m.cursor, total)
-		case assetsView:
-			m.drawAsset(c, lr, row.ast, i == m.cursor, now)
-		case pipelinesView:
-			m.drawPipeline(c, lr, row.pipe, i == m.cursor, now)
-		case runsView:
-			m.drawRun(c, lr, row.run, i == m.cursor, now)
-		}
-		if s := m.shown[m.rowKey(row)]; s != nil {
-			if alpha := float64(time.Since(s.born)) / float64(300*time.Millisecond); alpha < 1 {
-				c.fadeRect(lr, 1-max(0, alpha))
-			}
-		}
+	mark, col := m.runMark(r)
+	what := strings.Join(r.Assets, ", ")
+	if r.Partition != "" {
+		what += " · " + r.Partition
 	}
+	took := ""
+	if t, ok := r.took(now); ok {
+		took = span(t)
+	}
+	detail, dcol := "", p.dim
+	switch r.Status {
+	case "failed":
+		detail, dcol = r.Reason, p.red.mix(p.fg, 0.35)
+	case "running":
+		detail = r.Doing
+		if r.Usual != "" {
+			detail += " · " + r.Usual
+		}
+	case "cancelled":
+		detail = "cancelled"
+	}
+	m.columns(c, x, y, w, []column{
+		{mark, fg(col).strong(), 2, false},
+		{short(r.RunID), fg(p.dim), 10, false},
+		{what, fg(p.fg), runWhatWidth(w), false},
+		{ago(r.StartedAt, now), fg(p.dim), 10, false},
+		{took, fg(p.fg), 9, true},
+		{"", style{}, 2, false},
+		{detail, fg(dcol), 0, false},
+	})
 }
 
-// statusColor is how a service's state reads.
-func (m *model) statusColor(s *service) rgb {
-	switch s.Status {
-	case "down":
-		return m.p.red
-	case "unhealthy", "starting":
-		return m.p.yellow
-	case "done":
-		return m.p.faint
-	}
-	return m.p.dim
+func assetHeader(m *model, c *canvas, x, y, w int) {
+	h := headerStyle(m)
+	m.columns(c, x, y, w, []column{{"", h, 2, false}, {"ASSET", h, assetNameWidth(w), false}, {"GROUP", h, 14, false},
+		{"WRITTEN", h, 12, false}, {"ROWS", h, 10, true}, {"", h, 2, false}, {"BY", h, 0, false}})
 }
 
-// drawService draws one service. total is what all services use of the
-// metric the list sorts by; the bar is the row's share of it.
-func (m *model) drawService(c *canvas, r rect, row row, selected bool, total float64) {
+func assetNameWidth(w int) int { return max(16, min(40, w/3)) }
+
+func (m *model) drawAssetRow(c *canvas, x, y, w int, it *item, sel bool) {
 	p := m.p
-	s := row.svc
-	k := m.sortBy[servicesView]
-	byName := k >= nMetrics
-	if byName {
-		k = mCPU
-	}
-	v := s.metrics()
-	if sh := m.shown[m.rowKey(row)]; sh != nil {
-		v = sh.v
-	}
-	cl := listCols(r.w)
-	room := r.x + r.w - cl.width() - 1
-	col := m.colorOf(s.Service)
-	if selected {
-		col = col.mix(p.fg, 0.3)
-	}
-	y := r.y
-	sq := col
-	name := fg(p.fg).strong()
-	switch s.Status {
-	case "starting", "unhealthy":
-		sq = p.bg.mix(p.yellow, 0.4+0.6*m.pulse(700*time.Millisecond))
-	case "down":
-		sq = p.red
-	case "done":
-		sq, name = p.line, fg(p.faint)
-	}
-	c.set(r.x+2, y, '■', fg(sq))
-	x := r.x + 4 + c.text(r.x+4, y, s.Service, name, room-r.x-4)
-	if s.Status != "up" {
-		x += 1 + c.text(x+1, y, s.Status, fg(m.statusColor(s)), room-x-1)
-	}
-	if len(s.Ports) > 0 && x < room-3 {
-		c.text(x+2, y, strings.Join(s.Ports, " "), fg(p.cyan.mix(p.bg, 0.3)), room-x-2)
-	}
-	if s.State != "running" {
-		return
-	}
-
-	// The columns, from the right.
-	x = r.x + r.w - 1
-	series := m.hist["s"+s.Service]
-	if cl.delta {
-		if d, ok := m.delta(series, k); ok {
-			mark, dc := "▲ +", p.yellow
-			if d < 0 {
-				mark, dc = "▼ −", p.green
-			}
-			c.right(x+1, y, mark+change(k, math.Abs(d)), fg(dc.mix(p.bg, 0.15)))
-		}
-		x -= deltaW + 1
-	}
-	if cl.trend {
-		if series != nil {
-			m.trend(c, x-trendW+1, y, trendW, series[k], k, col.mix(p.bg, 0.25))
-		}
-		x -= trendW + 1
-	}
-	text, tc := amount(k, v[k]), m.hot(k, v[k])
-	if text == "·" {
-		tc = p.line
-	}
-	c.right(x+1, y, text, fg(tc))
-	x -= valueW + 1
-	if cl.bar && !byName {
-		share := 0.0
-		if total > 0 {
-			share = min(1, v[k]/total)
-		}
-		m.thin(c, x-barW+1, y, barW, share, col)
-	}
-}
-
-var freshColor = func(p palette, f string) rgb {
-	switch f {
+	a := it.ast
+	mark, col := "·", p.dim
+	switch a.Fresh {
 	case "fresh":
-		return p.green
+		mark, col = "✓", p.green
 	case "stale":
-		return p.yellow
+		mark, col = "▲", p.yellow
 	}
-	return p.other
-}
-
-func (m *model) drawAsset(c *canvas, r rect, a *asset, selected bool, now time.Time) {
-	p := m.p
-	y := r.y
-	col := freshColor(p, a.Fresh)
-	if a.Fresh == "stale" {
-		col = p.bg.mix(p.yellow, 0.55+0.45*m.pulse(1600*time.Millisecond))
-	}
-	right := 34
-	room := r.x + r.w - right - 2
-	c.set(r.x+2, y, '■', fg(col))
-	x := r.x + 4 + c.text(r.x+4, y, a.ID, fg(p.fg).strong(), room-r.x-4)
-	meta := strings.Trim(strings.Join([]string{a.Group, a.Layer, a.Kind}, " · "), " ·")
-	meta = strings.ReplaceAll(meta, " ·  · ", " · ")
-	if x < room-3 && meta != "" {
-		c.text(x+2, y, meta, fg(p.faint), room-x-2)
-	}
-	x = r.x + r.w - 2
-	word := a.Fresh
-	if word == "" {
-		word = "unknown"
-	}
-	x -= c.right(x, y, word, fg(freshColor(p, a.Fresh))) + 2
-	x -= c.right(x, y, ago(a.WrittenAt, now), fg(p.dim)) + 2
-	rows := "·"
+	rows := ""
 	if a.Rows != nil {
 		rows = count(*a.Rows)
 	}
-	c.right(x, y, rows, fg(p.fg))
+	by := a.WrittenBy
+	if a.Fresh == "stale" && a.Reason != "" {
+		by = a.Reason
+	}
+	m.columns(c, x, y, w, []column{
+		{mark, fg(col).strong(), 2, false},
+		{a.ID, fg(p.fg), assetNameWidth(w), false},
+		{a.Group, fg(p.dim), 14, false},
+		{ago(a.WrittenAt, time.Now()), fg(p.dim), 12, false},
+		{rows, fg(p.fg), 10, true},
+		{"", style{}, 2, false},
+		{by, fg(p.dim), 0, false},
+	})
 }
 
-// runColor is how an orchestrator's run status reads.
-func (m *model) runColor(status string) rgb {
+func pipelineHeader(m *model, c *canvas, x, y, w int) {
+	h := headerStyle(m)
+	m.columns(c, x, y, w, []column{{"", h, 2, false}, {"PIPELINE", h, pipeNameWidth(w), false}, {"SCHEDULE", h, 11, false},
+		{"LAST RUN", h, 20, false}, {"RECENT", h, 0, false}})
+}
+
+func pipeNameWidth(w int) int { return max(16, min(40, w/3)) }
+
+func (m *model) drawPipelineRow(c *canvas, x, y, w int, it *item, sel bool) {
+	p := m.p
+	pl := it.pipe
+	mark, col := "·", p.dim
+	last := "never run"
+	if len(pl.Runs) > 0 {
+		r := pl.Runs[0]
+		mark, col = m.orchestratorMark(r.Status)
+		last = statusWord(r.Status) + " " + ago(r.Created, time.Now())
+	}
+	sched, scol := "—", p.faint
+	if len(pl.Schedules) > 0 {
+		sched, scol = scheduleWord(pl.Schedules[0].Status), p.green
+		if pl.Schedules[0].Status != "RUNNING" {
+			scol = p.yellow
+		}
+	}
+	m.columns(c, x, y, w, []column{
+		{mark, fg(col).strong(), 2, false},
+		{pl.Name, fg(p.fg), pipeNameWidth(w), false},
+		{sched, fg(scol), 11, false},
+		{last, fg(p.dim), 20, false},
+	})
+	// The last runs, oldest on the left, one mark each.
+	rx := x + 2 + pipeNameWidth(w) + 11 + 20
+	for i := min(len(pl.Runs), max(0, (x+w-rx)/2)) - 1; i >= 0; i-- {
+		mk, mc := m.orchestratorMark(pl.Runs[i].Status)
+		c.text(rx, y, mk, fg(mc))
+		rx += 2
+	}
+}
+
+func (m *model) orchestratorMark(status string) (string, rgb) {
+	p := m.p
 	switch status {
-	case "SUCCESS", "ok":
-		return m.p.green
-	case "FAILURE", "failed":
-		return m.p.red
-	case "STARTED", "STARTING", "running":
-		return m.p.blue
-	case "QUEUED", "CANCELING", "CANCELED", "cancelled":
-		return m.p.yellow
+	case "SUCCESS":
+		return "✓", p.green
+	case "FAILURE":
+		return "✗", p.red
+	case "CANCELED", "CANCELING":
+		return "⊘", p.yellow
+	case "STARTED", "STARTING", "QUEUED", "NOT_STARTED":
+		return m.spin(), p.accent
 	}
-	return m.p.faint
+	return "·", p.dim
 }
 
-func (m *model) drawPipeline(c *canvas, r rect, pl *pipeline, selected bool, now time.Time) {
+func serviceHeader(m *model, c *canvas, x, y, w int) {
+	h := headerStyle(m)
+	m.columns(c, x, y, w, []column{{"", h, 2, false}, {"SERVICE", h, svcNameWidth(w), false}, {"STATUS", h, 11, false},
+		{"CPU", h, 8, true}, {"", h, 12, false}, {"MEMORY", h, 16, true}, {"", h, 2, false}, {"UP", h, 9, false}, {"PORTS", h, 0, false}})
+}
+
+func svcNameWidth(w int) int { return max(14, min(24, w/5)) }
+
+func (m *model) statusColor(s *service) rgb {
 	p := m.p
-	y := r.y
-	strip := 14
-	right := strip + 26
-	room := r.x + r.w - right - 2
-	col := p.line
-	if len(pl.Runs) > 0 {
-		col = m.runColor(pl.Runs[0].Status)
+	switch s.Status {
+	case "up":
+		return p.green
+	case "starting":
+		return p.yellow
+	case "done":
+		return p.dim
 	}
-	c.set(r.x+2, y, '■', fg(col))
-	x := r.x + 4 + c.text(r.x+4, y, pl.Name, fg(p.fg).strong(), room-r.x-4)
-	sched := ""
-	for _, s := range pl.Schedules {
-		if s.Status == "RUNNING" {
-			sched = "scheduled"
-		} else if sched == "" {
-			sched = "paused"
+	return p.red
+}
+
+func (m *model) drawServiceRow(c *canvas, x, y, w int, it *item, sel bool) {
+	p := m.p
+	s := it.svc
+	col := m.statusColor(s)
+	status := s.Status
+	if s.Restarts > 0 {
+		status += fmt.Sprintf(" ↻%d", s.Restarts)
+	}
+	cpu, mem, up := "", "", ""
+	if s.HasUsage {
+		cpu = percentOr0(s.CPU)
+		mem = size(s.Memory)
+		if s.MemoryLimit > 0 {
+			mem += " / " + size(s.MemoryLimit)
 		}
 	}
-	if sched != "" && x < room-3 {
-		sc := p.green.mix(p.bg, 0.2)
-		if sched == "paused" {
-			sc = p.yellow.mix(p.bg, 0.2)
+	if s.Uptime != nil && s.State == "running" {
+		up = span(seconds(*s.Uptime))
+	}
+	m.columns(c, x, y, w, []column{
+		{"●", fg(col), 2, false},
+		{s.Service, fg(p.fg), svcNameWidth(w), false},
+		{status, fg(col), 11, false},
+		{cpu, fg(p.fg), 8, true},
+		{"", style{}, 12, false},
+		{mem, fg(p.fg), 16, true},
+		{"", style{}, 2, false},
+		{up, fg(p.dim), 9, false},
+		{strings.Join(s.Ports, " "), fg(p.dim), 0, false},
+	})
+	// A short line of the last minutes of CPU, between the number and memory.
+	if h := m.hist[s.Service]; h != nil {
+		m.spark(c, x+2+svcNameWidth(w)+11+8+1, y, 10, h[mCPU], p.accent)
+	}
+}
+
+// spark draws the last readings as one row of bars, scaled to their highest.
+func (m *model) spark(c *canvas, x, y, w int, vals []float64, col rgb) {
+	if len(vals) > w {
+		vals = vals[len(vals)-w:]
+	}
+	// Idle noise stays flat: the scale starts at a tenth of a core.
+	top := 10.0
+	for _, v := range vals {
+		top = max(top, v)
+	}
+	x += w - len(vals)
+	for i, v := range vals {
+		n := int(v / top * 8)
+		if v > 0 && n == 0 {
+			n = 1
 		}
-		x += 2 + c.text(x+2, y, sched, fg(sc), room-x-2)
+		c.set(x+i, y, bars[n], fg(col.mix(m.p.bg, 0.25)))
 	}
-	if x < room-3 {
-		c.text(x+2, y, fmt.Sprintf("%d %s", len(pl.Assets), plural(len(pl.Assets), "asset", "assets")), fg(p.faint), room-x-2)
-	}
-	// The latest runs, oldest at the left, then the last one.
-	x = r.x + r.w - 2
-	n := min(len(pl.Runs), strip)
-	for i := 0; i < n; i++ {
-		run := pl.Runs[n-1-i]
-		ch := '▪'
-		if run.Status == "FAILURE" {
-			ch = '✕'
+}
+
+// ── the panel of the selected item ─────────────────────────────────────────
+
+func (m *model) drawPanel(c *canvas, r rect) {
+	p := m.p
+	if m.lay.side {
+		for y := r.y; y < r.y+r.h; y++ {
+			c.set(r.x-1, y, '│', fg(p.line))
 		}
-		c.set(x-strip+1+i, y, ch, fg(m.runColor(run.Status)))
-	}
-	x -= strip + 2
-	if len(pl.Runs) > 0 {
-		last := pl.Runs[0]
-		x -= c.right(x, y, ago(last.Created, now), fg(p.dim)) + 1
-		c.right(x, y, statusWord(last.Status), fg(m.runColor(last.Status)))
 	} else {
-		c.right(x, y, "never ran", fg(p.faint))
-	}
-}
-
-func (m *model) drawRun(c *canvas, r rect, rn *run, selected bool, now time.Time) {
-	p := m.p
-	y := r.y
-	col := m.runColor(rn.Status)
-	if rn.Status == "running" {
-		col = p.bg.mix(p.blue, 0.45+0.55*m.pulse(1600*time.Millisecond))
-	}
-	right := 44
-	room := r.x + r.w - right - 2
-	c.set(r.x+2, y, '■', fg(col))
-	x := r.x + 4 + c.text(r.x+4, y, short(rn.RunID), fg(p.faint))
-	what := strings.Join(rn.Assets, ", ")
-	if what == "" {
-		what = "·"
-	}
-	x += 2 + c.text(x+2, y, what, fg(p.fg).strong(), room-x-2)
-	if rn.Partition != "" && x < room-3 {
-		c.text(x+2, y, rn.Partition, fg(p.faint), room-x-2)
-	}
-	x = r.x + r.w - 2
-	if t, ok := when(rn.StartedAt); ok {
-		x -= c.right(x, y, t.Local().Format("15:04:05"), fg(p.faint)) + 2
-	}
-	if d, ok := rn.took(now); ok {
-		x -= c.right(x, y, span(d), fg(p.dim)) + 2
-	}
-	switch rn.Status {
-	case "running":
-		doing := "working"
-		if rn.Doing != "" {
-			doing = rn.Doing
+		for x := r.x; x < r.x+r.w; x++ {
+			c.set(x, r.y, '─', fg(p.line))
 		}
-		if rn.Usual != "" {
-			doing += " · " + rn.Usual
-		}
-		dc := p.blue
-		if rn.Slow || rn.Doing == "cancelling" {
-			dc = p.yellow
-		}
-		c.right(x, y, doing, fg(dc))
-	case "failed":
-		c.right(x, y, "failed", fg(p.red).strong())
-	case "cancelled":
-		c.right(x, y, "cancelled", fg(p.yellow))
-	default:
-		c.right(x, y, "ok", fg(p.green))
+		r = rect{r.x, r.y + 1, r.w, r.h - 1}
 	}
-}
-
-// thin draws a thin bar on a track, to half a cell.
-func (m *model) thin(c *canvas, x, y, w int, share float64, col rgb) {
-	n := int(math.Round(share * float64(w*2)))
-	for i := 0; i < w; i++ {
-		switch {
-		case n >= (i+1)*2:
-			c.set(x+i, y, '━', fg(col))
-		case n == i*2+1:
-			c.set(x+i, y, '╸', fg(col))
-		default:
-			c.set(x+i, y, '─', fg(m.p.track))
-		}
-	}
-}
-
-// trend draws the newest readings as a dotted line in braille, two readings
-// a cell. Memory moves little, so its line spans its own range; other lines
-// start at zero.
-func (m *model) trend(c *canvas, x, y, w int, vals []float64, k int, col rgb) {
-	var pts []float64 // newest first
-	for j := 0; j < w*2 && j < len(vals); j++ {
-		pts = append(pts, vals[len(vals)-1-j])
-	}
-	if len(pts) == 0 {
+	in := rect{r.x + 2, r.y, r.w - 4, r.h}
+	it := m.current()
+	if it == nil {
 		return
 	}
-	lo, hi := pts[0], pts[0]
-	for _, v := range pts {
-		lo, hi = min(lo, v), max(hi, v)
+	var facts []fact
+	var title string
+	var body []string
+	skip := 0 // rows a graph takes above the body
+	switch {
+	case it.run != nil:
+		// The run's steps say what it is in their first line.
+		y := in.y
+		for _, l := range m.panelLines("tree " + it.run.RunID) {
+			if y >= in.y+in.h {
+				break
+			}
+			c.pieces(in.x, y, p.pieces(l), in.w)
+			y++
+		}
+		return
+	case it.svc != nil:
+		s := it.svc
+		title = s.Service
+		facts = append(facts, fact{"status", s.Status})
+		if s.Health != "" {
+			facts = append(facts, fact{"health", s.Health})
+		}
+		if s.HasUsage {
+			facts = append(facts, fact{"net", rate(s.NetIn+s.NetOut) + "/s"}, fact{"disk", rate(s.DiskRead+s.DiskWrite) + "/s"})
+		}
+		body = m.panelLines("output " + s.Container)
+		// CPU and memory over the last minutes, side by side, above the
+		// output, when the panel has the room.
+		if h := m.hist[s.Service]; h != nil && in.h >= 14 {
+			ch := min(8, in.h/2)
+			gw := (in.w - 2) / 2
+			m.chart(c, rect{in.x, in.y + 2, gw, ch}, h[mCPU], mCPU, "CPU", p.metric[mCPU])
+			m.chart(c, rect{in.x + gw + 2, in.y + 2, gw, ch}, h[mMem], mMem, "MEMORY", p.metric[mMem])
+			skip = ch + 1
+		}
+		// Output reads best from its newest end.
+		if n := in.h - 3 - skip; len(body) > n && n > 0 {
+			body = body[len(body)-n:]
+		}
+	case it.ast != nil:
+		title = it.ast.ID
+		body = m.assetPage(it.ast)
+	case it.pipe != nil:
+		title = it.pipe.Name
+		body = m.pipelinePage(it.pipe)
 	}
-	base, span := 0.0, max(hi, floors[k])
-	if k == mMem {
-		span = max(hi-lo, hi/20, 1)
-		base = hi - span
+	y := in.y
+	n := c.text(in.x, y, title, fg(p.fg).strong(), in.w)
+	fx := in.x + n + 3
+	for _, f := range facts {
+		if fx >= in.x+in.w {
+			break
+		}
+		fx += c.text(fx, y, f.Label+" ", fg(p.faint))
+		fx += c.text(fx, y, f.Value, fg(p.fg), max(0, in.x+in.w-fx)) + 2
 	}
-	cells := make([]int, w)
-	for j, v := range pts {
-		dot := w*2 - 1 - j
-		level := int(math.Round(max(0, min(1, (v-base)/span)) * 3))
-		cells[dot/2] |= dotBits[dot%2][3-level]
+	y += 2 + skip
+	for _, l := range body {
+		if y >= in.y+in.h {
+			break
+		}
+		c.pieces(in.x, y, p.pieces(l), in.w)
+		y++
 	}
-	for i, b := range cells {
-		if b != 0 {
-			c.set(x+i, y, rune(0x2800+b), fg(col))
+}
+
+func (m *model) panelLines(k string) []string {
+	pn := m.panels[k]
+	if pn == nil || pn.lines == nil {
+		return []string{"\x1b[2m" + "reading…" + "\x1b[0m"}
+	}
+	if len(pn.lines) == 0 {
+		return []string{"\x1b[2mNothing yet.\x1b[0m"}
+	}
+	return pn.lines
+}
+
+// ansi helpers for lines the screen writes itself.
+func dimText(s string) string  { return "\x1b[2m" + s + "\x1b[0m" }
+func boldText(s string) string { return "\x1b[1m" + s + "\x1b[0m" }
+
+func (m *model) assetPage(a *asset) []string {
+	var out []string
+	if a.Description != "" {
+		out = append(out, a.Description, "")
+	}
+	put := func(label, value string) {
+		if value != "" {
+			out = append(out, dimText(fmt.Sprintf("%-16s", label))+value)
 		}
 	}
+	fresh := a.Fresh
+	if a.Reason != "" {
+		fresh += " · " + a.Reason
+	}
+	put("freshness", fresh)
+	if a.WrittenAt != "" {
+		put("last written", ago(a.WrittenAt, time.Now())+"  "+dimText(a.WrittenBy))
+	}
+	if a.Rows != nil {
+		put("rows", count(*a.Rows))
+	}
+	if a.Size != nil {
+		put("size", size(*a.Size))
+	}
+	put("group", a.Group)
+	put("layer", a.Layer)
+	put("kind", a.Kind)
+	for _, f := range a.Facts {
+		put(f.Label, f.Value)
+	}
+	return out
 }
 
-func mean(v []float64) float64 {
-	s := 0.0
-	for _, x := range v {
-		s += x
+func (m *model) pipelinePage(pl *pipeline) []string {
+	var out []string
+	if pl.Description != "" {
+		out = append(out, pl.Description, "")
 	}
-	return s / float64(max(1, len(v)))
-}
-
-// floors are the smallest tops of a scale, so that noise stays small.
-var floors = [nMetrics]float64{10, 64 << 20, 32 << 10, 32 << 10}
-
-// deltaMin is the smallest change worth showing.
-var deltaMin = [nMetrics]float64{3, 16 << 20, 8 << 10, 8 << 10}
-
-// delta is how much a metric changed over the last half minute, comparing
-// the mean of the newest readings with those then.
-func (m *model) delta(h *history, k int) (float64, bool) {
-	per := max(1, int(math.Round(float64(30*time.Second)/float64(m.interval()))))
-	if h == nil || len(h[k]) < per+2 {
-		return 0, false
-	}
-	v := h[k]
-	d := mean(v[len(v)-2:]) - mean(v[len(v)-per-2:len(v)-per])
-	return d, math.Abs(d) >= deltaMin[k]
-}
-
-// change writes a change short enough for its column.
-func change(k int, d float64) string {
-	if k == mCPU && d >= 10 {
-		return fmt.Sprintf("%.0f%%", d)
-	}
-	return amount(k, d)
-}
-
-// nice rounds a scale's top up to 1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6 or 8 times
-// a power of ten, so the labels read well.
-func nice(v float64) float64 {
-	if v <= 0 {
-		return 1
-	}
-	e := math.Pow(10, math.Floor(math.Log10(v)))
-	for _, f := range []float64{1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10} {
-		if f*e >= v {
-			return f * e
+	put := func(label, value string) {
+		if value != "" {
+			out = append(out, dimText(fmt.Sprintf("%-16s", label))+value)
 		}
 	}
-	return 10 * e
+	for _, s := range pl.Schedules {
+		put("schedule", s.ID+"  "+dimText(scheduleWord(s.Status)))
+	}
+	if len(pl.Owners) > 0 {
+		put("owners", strings.Join(pl.Owners, ", "))
+	}
+	put("assets", strings.Join(pl.Assets, ", "))
+	if len(pl.Runs) > 0 {
+		out = append(out, "", boldText("Recent runs"))
+		for _, r := range pl.Runs {
+			took := ""
+			if r.Seconds != nil {
+				took = span(seconds(*r.Seconds))
+			}
+			out = append(out, fmt.Sprintf("%s  %-12s %-10s %s", short(r.RunID), statusWord(r.Status), took, dimText(ago(r.Created, time.Now()))))
+		}
+	}
+	return out
 }
 
-// hotAt are the levels where a number turns amber, then red: CPU in shares
-// of one core, memory in bytes.
-var hotAt = [nMetrics][2]float64{{100, 300}, {2 << 30, 8 << 30}}
+// ── the key line, pages and dialogs ────────────────────────────────────────
 
-func (m *model) hot(k int, v float64) rgb {
-	switch t := hotAt[k]; {
-	case t[1] > 0 && v >= t[1]:
-		return m.p.red
-	case t[0] > 0 && v >= t[0]:
-		return m.p.yellow
+func (m *model) footerKeys() [][2]string {
+	if m.ask != nil {
+		return [][2]string{{"y", m.ask.c.Yes}, {"esc", "keep as is"}}
 	}
-	return m.p.fg
+	if m.help {
+		return [][2]string{{"any key", "close"}}
+	}
+	if m.page != nil {
+		return [][2]string{{"↑↓", "scroll"}, {"esc", "back"}}
+	}
+	if m.filtering {
+		return [][2]string{{"enter", "keep filter"}, {"esc", "clear"}}
+	}
+	var keys [][2]string
+	for _, a := range m.actions(m.current()) {
+		keys = append(keys, [2]string{a.key, a.label})
+	}
+	keys = append(keys, [2]string{"↑↓", "move"}, [2]string{"1-5", "tabs"})
+	if m.tab != overviewTab {
+		keys = append(keys, [2]string{"/", "filter"})
+	}
+	return append(keys, [2]string{"?", "help"}, [2]string{"q", "quit"})
+}
+
+func (m *model) drawFooter(c *canvas) {
+	p := m.p
+	y := m.lay.footer
+	x := 1
+	if m.filtering || m.filter != "" {
+		x += c.text(x, y, "/", fg(p.accent).strong())
+		x += c.text(x, y, m.filter, fg(p.fg))
+		if m.filtering {
+			c.set(x, y, '▏', fg(p.accent))
+		}
+		x += 3
+	}
+	limit := m.w - 2
+	if t := m.toast; t != nil {
+		text := t.icon + " " + t.text
+		tw := min(runewidth.StringWidth(text), m.w/2)
+		c.text(m.w-1-tw, y, text, fg(t.color).strong(), tw)
+		limit = m.w - 3 - tw
+	}
+	for _, k := range m.footerKeys() {
+		if x+runewidth.StringWidth(k[0]+" "+k[1]) > limit {
+			break
+		}
+		x += c.text(x, y, k[0], fg(p.accent).strong())
+		x += c.text(x, y, " "+k[1]+"   ", fg(p.dim))
+	}
+}
+
+func (m *model) drawPage(c *canvas) {
+	p := m.p
+	pg := m.page
+	y0 := 3
+	h := m.pageHeight()
+	c.text(1, y0-1, " "+pg.title+" ", fg(p.fg).strong().on(p.sel))
+	lines := pg.all()
+	pg.top = max(0, min(pg.top, len(lines)-h))
+	for i := 0; i < h && pg.top+i < len(lines); i++ {
+		c.pieces(2, y0+i, p.pieces(lines[pg.top+i]), m.w-4)
+	}
+	switch {
+	case lines == nil && pg.asking:
+		c.text(2, y0, m.spin()+" reading…", fg(p.dim))
+	case len(lines) == 0:
+		c.text(2, y0, "Nothing to show.", fg(p.dim))
+	}
+	note := ""
+	if len(lines) > h {
+		note = fmt.Sprintf("%d–%d of %d", pg.top+1, min(len(lines), pg.top+h), len(lines))
+	}
+	if pg.follow {
+		note += "  live"
+	}
+	c.right(m.w-2, y0-1, note, fg(p.faint))
+}
+
+// dialog dims the screen and draws a centered panel over it.
+func (m *model) dialog(c *canvas, w, h int, border rgb, title string) (x, y, width int) {
+	c.fade(0.6)
+	w = min(w, m.w-2)
+	h = min(h, m.h-2)
+	x, y = (m.w-w)/2, max(1, (m.h-h)/2)
+	panel := m.p.bg.mix(m.p.fg, 0.06)
+	c.fill(x, y, w, h, panel)
+	edge := style{fg: border, bg: panel, hasBg: true}
+	c.box(x, y, w, h, edge, title, edge.strong(), "", style{})
+	return x, y, w
+}
+
+func (m *model) drawConfirm(c *canvas) {
+	p, a := m.p, m.ask
+	border := p.accent
+	if a.c.Danger {
+		border = p.orange
+	}
+	w := 60
+	for _, l := range a.c.Lines {
+		w = max(w, min(m.w-4, runewidth.StringWidth(plain(l))+8))
+	}
+	x, y, w := m.dialog(c, w, len(a.c.Lines)+6, border, a.c.Title)
+	for i, l := range a.c.Lines {
+		c.pieces(x+3, y+2+i, p.pieces(l), w-6)
+	}
+	yes := style{fg: p.bg, bg: border, hasBg: true, bold: true}
+	no := style{fg: p.fg, bg: p.bg.mix(p.fg, 0.16), hasBg: true}
+	bx, by := x+3, y+len(a.c.Lines)+3
+	bx += c.text(bx, by, " y  "+a.c.Yes+" ", yes) + 2
+	c.text(bx, by, " esc  keep as is ", no)
+}
+
+func (m *model) drawHelp(c *canvas) {
+	p := m.p
+	keys := [][2]string{
+		{"↑ ↓  j k", "move"},
+		{"1 – 5", "overview, runs, assets, pipelines, services"},
+		{"← →  tab", "previous, next tab"},
+		{"pgup pgdn", "half a screen   home end  first, last"},
+		{"enter", "open: a run's steps, a service's output, details"},
+		{"r", "run again: materialize, launch, retry, restart"},
+		{"c", "cancel a running run"},
+		{"p", "pause or resume a pipeline's schedule"},
+		{"/", "filter the list   esc clears"},
+		{"q", "quit"},
+	}
+	x, y, w := m.dialog(c, 66, len(keys)+6, p.accent, "keys")
+	for i, k := range keys {
+		c.text(x+3, y+2+i, k[0], fg(p.accent).strong())
+		c.text(x+15, y+2+i, k[1], fg(p.fg), w-18)
+	}
+	c.text(x+3, y+3+len(keys), "Every action shows what it will do and waits for y.", fg(p.dim), w-6)
 }

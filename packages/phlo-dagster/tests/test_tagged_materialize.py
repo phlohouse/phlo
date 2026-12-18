@@ -377,3 +377,74 @@ def test_a_chosen_executor_is_kept(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.parametrize(("code", "expected"), [(None, 0), (0, 0), (3, 3), ("boom", 1)])
 def test_exit_codes_survive_the_fast_exit(code: object, expected: int) -> None:
     assert tagged_materialize._exit_code(code) == expected
+
+
+def test_a_cancelled_run_is_interrupted_then_ended_if_it_does_not_stop() -> None:
+    """Verify the watcher interrupts once a run is cancelling, and gives up after the grace."""
+    import threading
+
+    looks: list[int] = []
+    interrupted = threading.Event()
+    ended: list[list[str]] = []
+    stop = threading.Event()
+
+    def cancelling() -> list[str]:
+        looks.append(1)
+        return ["run-1"] if len(looks) >= 2 else []
+
+    watcher = tagged_materialize.watch_for_cancel(
+        cancelling,
+        interrupted.set,
+        lambda ids: ended.append(list(ids)),
+        stop=stop,
+        every=0.01,
+        grace=0.05,
+    )
+    watcher.join(timeout=5)
+
+    assert interrupted.is_set()
+    assert watcher.cancelled == ["run-1"]
+    assert ended == [["run-1"]]
+
+
+def test_a_run_that_stops_within_the_grace_is_not_ended() -> None:
+    """Verify a run that ends after the interrupt is left to record its own end."""
+    import threading
+
+    stop = threading.Event()
+    ended: list[list[str]] = []
+    watcher = tagged_materialize.watch_for_cancel(
+        lambda: ["run-1"],
+        stop.set,  # the interrupt ends the run at once
+        lambda ids: ended.append(list(ids)),
+        stop=stop,
+        every=0.01,
+        grace=5,
+    )
+    watcher.join(timeout=5)
+
+    assert ended == [] and watcher.cancelled == ["run-1"]
+
+
+def test_this_process_s_cancelling_runs_are_found_and_recorded_cancelled() -> None:
+    """Verify only this worker's cancelling runs are found, and are recorded cancelled."""
+    import dagster as dg
+    from dagster import DagsterRunStatus
+
+    @dg.asset
+    def orders() -> None:
+        return None
+
+    job_def = dg.Definitions(assets=[orders]).resolve_implicit_global_asset_job_def()
+    with dg.DagsterInstance.ephemeral() as instance:
+        mine = instance.create_run_for_job(job_def, tags={"phlo/run_worker": "cli:me"})
+        other = instance.create_run_for_job(job_def, tags={"phlo/run_worker": "cli:other"})
+        for run in (mine, other):
+            instance.report_run_canceling(run)
+
+        found = tagged_materialize._cancelling(instance, "cli:me")()
+        tagged_materialize._finish_cancelled(instance, found)
+
+        assert list(found) == [mine.run_id]
+        assert instance.get_run_by_id(mine.run_id).status == DagsterRunStatus.CANCELED
+        assert instance.get_run_by_id(other.run_id).status == DagsterRunStatus.CANCELING
