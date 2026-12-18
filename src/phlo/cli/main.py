@@ -724,10 +724,12 @@ def _create_project_structure(
 
 def _is_settings_store_unavailable(exc: BaseException) -> bool:
     # Matched by name: importing the settings module costs every command ~0.4 s.
-    return any(
+    # Only the exact class: a subclass such as StorageCorruptionError (malformed
+    # stored settings) is not fixed by starting the stack.
+    cls = type(exc)
+    return (
         cls.__name__ == "StorageUnavailableError"
         and cls.__module__ == "phlo.plugins.observatory_settings"
-        for cls in type(exc).__mro__
     )
 
 

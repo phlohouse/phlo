@@ -54,10 +54,9 @@ def _without_markdown_fences(text: str) -> str:
 
 def passes_options_through(command: click.Command) -> bool:
     """Whether a command hands its options to a wrapped tool (psql, mc, trino, exec)."""
-    return bool(command.context_settings.get("ignore_unknown_options")) or any(
-        isinstance(param, click.Argument) and param.type == click.UNPROCESSED
-        for param in command.params
-    )
+    # Commands that only take UNPROCESSED subcommand arguments (kafka, airbyte,
+    # polaris) still reject unknown options and treat -h as their own help.
+    return bool(command.context_settings.get("ignore_unknown_options"))
 
 
 def _set_help_names(command: click.Command) -> None:

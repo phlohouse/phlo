@@ -266,3 +266,14 @@ def test_running_outside_a_project_writes_no_log_files(tmp_path, monkeypatch) ->
     get_logger("phlo.tests.guidelines").warning("outside_project")
     assert not (tmp_path / ".phlo").exists()
     assert list(tmp_path.iterdir()) == []
+
+
+def test_only_an_unavailable_settings_store_says_start_the_stack() -> None:
+    from phlo.cli.main import _is_settings_store_unavailable
+    from phlo.plugins.observatory_settings import (
+        StorageCorruptionError,
+        StorageUnavailableError,
+    )
+
+    assert _is_settings_store_unavailable(StorageUnavailableError("down"))
+    assert not _is_settings_store_unavailable(StorageCorruptionError("bad value"))
