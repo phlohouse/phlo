@@ -142,3 +142,28 @@ def test_keep_setting_and_stores_without_the_capability_skip_it(
         lambda kind, runtime=None: SimpleNamespace(name="iceberg", provider=object()),
     )
     assert build_history.build_history_store(None) is None
+
+
+def test_a_malformed_manifest_never_fails_a_successful_build(tmp_path: Path) -> None:
+    (tmp_path / "manifest.json").write_text("[]")
+    assert build_history.built_schemas(RESULTS, tmp_path / "manifest.json") == set()
+    store = FakeStore()
+    result = build_history.squash_build_history(
+        store, 41, run_results={"results": "nope"}, manifest_path=tmp_path / "manifest.json"
+    )
+    assert result["snapshots_expired"] == 12
+    assert store.calls == [(41, [], True)]
+
+
+def test_the_end_is_reported_before_anything_else_can_fail(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = FakeStore()
+    monkeypatch.setattr("phlo_dbt.build_history.build_history_store", lambda runtime: store)
+
+    def broken(**_kwargs: Any) -> None:
+        raise RuntimeError("evidence store down")
+
+    monkeypatch.setattr("phlo_dbt.transformer.emit_build_artifacts", broken)
+    _transformer(tmp_path).run_transform(parameters={"generate_docs": False})
+    assert store.calls == [(41, ["gold", "silver"], True)]

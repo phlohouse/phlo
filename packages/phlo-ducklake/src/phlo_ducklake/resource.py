@@ -875,7 +875,8 @@ class DuckLakeResource:
             )
             # Finished builds are only needed while a build that overlapped them runs.
             conn.execute(
-                f"DELETE FROM {runs} WHERE finished_at < ? OR started_at < ?",
+                f"DELETE FROM {runs} WHERE finished_at < ? "
+                "OR (finished_at IS NULL AND started_at < ?)",
                 [now - BUILD_RUN_KEEP_SECONDS, now - BUILD_RUN_KEEP_SECONDS],
             )
             if not succeeded:
