@@ -30,7 +30,7 @@ import shutil
 import subprocess
 import tempfile
 import uuid
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -92,11 +92,16 @@ def sign_certificate(ca_dir: Path, hosts: Sequence[str], target: Path) -> None:
     """Write ``server.crt``/``server.key`` for ``hosts`` into ``target``, signed by the CA."""
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
-    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives.asymmetric import ec, rsa
     from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
     ca_cert = x509.load_pem_x509_certificate((ca_dir / "ca.crt").read_bytes())
     ca_key = serialization.load_pem_private_key((ca_dir / "ca.key").read_bytes(), None)
+    ca_public = ca_cert.public_key()
+    if not isinstance(ca_key, rsa.RSAPrivateKey | ec.EllipticCurvePrivateKey) or not isinstance(
+        ca_public, rsa.RSAPublicKey | ec.EllipticCurvePublicKey
+    ):
+        raise ValueError("the project CA must be an RSA or EC key")
     key = ec.generate_private_key(ec.SECP256R1())
     now = dt.datetime.now(dt.UTC)
     cert = (
@@ -112,7 +117,7 @@ def sign_certificate(ca_dir: Path, hosts: Sequence[str], target: Path) -> None:
         )
         .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
         .add_extension(
-            x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_cert.public_key()),
+            x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_public),
             critical=False,
         )
         .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
@@ -185,7 +190,7 @@ def _network(project: LiveProject) -> str:
 @contextmanager
 def warehouse_emulators(
     project: LiveProject, kinds: Sequence[str], *, bigquery_datasets: Sequence[str] = ()
-) -> Iterator[None]:
+) -> Generator[None]:
     """Run the emulators ``kinds`` names (snowflake, bigquery, databricks) beside a started project.
 
     BigQuery datasets cannot be created through the emulator's SQL, so the

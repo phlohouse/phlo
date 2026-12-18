@@ -228,7 +228,7 @@ class DatabricksWarehouse(TCLIService.Iface):
 
     # Sessions
 
-    def OpenSession(self, req: t.TOpenSessionReq) -> t.TOpenSessionResp:  # noqa: N802 (Thrift name)
+    def OpenSession(self, req: t.TOpenSessionReq) -> t.TOpenSessionResp:
         namespace = req.initialNamespace
         catalog = (namespace.catalogName if namespace else None) or DEFAULT_CATALOG
         schema = (namespace.schemaName if namespace else None) or DEFAULT_SCHEMA
@@ -247,25 +247,26 @@ class DatabricksWarehouse(TCLIService.Iface):
             configuration={},
         )
 
-    def CloseSession(self, req: t.TCloseSessionReq) -> t.TCloseSessionResp:  # noqa: N802
-        session = self.sessions.pop(req.sessionHandle.sessionId.guid, None)
+    def CloseSession(self, req: t.TCloseSessionReq) -> t.TCloseSessionResp:
+        session = self.sessions.pop(_session_id(req.sessionHandle), None)
         if session is not None:
             session.cursor.close()
         return t.TCloseSessionResp(status=_OK)
 
-    def GetInfo(self, req: t.TGetInfoReq) -> t.TGetInfoResp:  # noqa: N802
+    def GetInfo(self, req: t.TGetInfoReq) -> t.TGetInfoResp:
         return t.TGetInfoResp(status=_OK, infoValue=t.TGetInfoValue(stringValue="Databricks"))
 
     # Statements
 
-    def ExecuteStatement(self, req: t.TExecuteStatementReq) -> t.TExecuteStatementResp:  # noqa: N802
-        session = self.sessions.get(req.sessionHandle.sessionId.guid)
+    def ExecuteStatement(self, req: t.TExecuteStatementReq) -> t.TExecuteStatementResp:
+        session = self.sessions.get(_session_id(req.sessionHandle))
         if session is None:
             return t.TExecuteStatementResp(status=_error("Invalid SessionHandle"))
-        self.statements.append(req.statement)
+        statement = req.statement or ""
+        self.statements.append(statement)
         try:
             with session.lock:
-                result = self._run(session, req.statement, req.parameters or [])
+                result = self._run(session, statement, req.parameters or [])
         except (duckdb.Error, sqlglot.errors.SqlglotError, ValueError) as exc:
             return t.TExecuteStatementResp(status=_error(f"[EMULATOR] {exc}"))
         response = self._register(result)
@@ -297,8 +298,8 @@ class DatabricksWarehouse(TCLIService.Iface):
             ),
         )
 
-    def GetOperationStatus(self, req: t.TGetOperationStatusReq) -> t.TGetOperationStatusResp:  # noqa: N802
-        result = self.operations.get(req.operationHandle.operationId.guid)
+    def GetOperationStatus(self, req: t.TGetOperationStatusReq) -> t.TGetOperationStatusResp:
+        result = self.operations.get(_operation_id(req.operationHandle))
         if result is None:
             return t.TGetOperationStatusResp(status=_error("Invalid OperationHandle"))
         return t.TGetOperationStatusResp(
@@ -308,14 +309,14 @@ class DatabricksWarehouse(TCLIService.Iface):
             numModifiedRows=result.modified,
         )
 
-    def GetResultSetMetadata(self, req: t.TGetResultSetMetadataReq) -> t.TGetResultSetMetadataResp:  # noqa: N802
-        result = self.operations.get(req.operationHandle.operationId.guid)
+    def GetResultSetMetadata(self, req: t.TGetResultSetMetadataReq) -> t.TGetResultSetMetadataResp:
+        result = self.operations.get(_operation_id(req.operationHandle))
         if result is None:
             return t.TGetResultSetMetadataResp(status=_error("Invalid OperationHandle"))
         return _metadata(result)
 
-    def FetchResults(self, req: t.TFetchResultsReq) -> t.TFetchResultsResp:  # noqa: N802
-        result = self.operations.get(req.operationHandle.operationId.guid)
+    def FetchResults(self, req: t.TFetchResultsReq) -> t.TFetchResultsResp:
+        result = self.operations.get(_operation_id(req.operationHandle))
         if result is None:
             return t.TFetchResultsResp(status=_error("Invalid OperationHandle"))
         return self._fetch(result)
@@ -334,24 +335,24 @@ class DatabricksWarehouse(TCLIService.Iface):
             resultSetMetadata=_metadata(result),
         )
 
-    def CloseOperation(self, req: t.TCloseOperationReq) -> t.TCloseOperationResp:  # noqa: N802
-        self.operations.pop(req.operationHandle.operationId.guid, None)
+    def CloseOperation(self, req: t.TCloseOperationReq) -> t.TCloseOperationResp:
+        self.operations.pop(_operation_id(req.operationHandle), None)
         return t.TCloseOperationResp(status=_OK)
 
-    def CancelOperation(self, req: t.TCancelOperationReq) -> t.TCancelOperationResp:  # noqa: N802
+    def CancelOperation(self, req: t.TCancelOperationReq) -> t.TCancelOperationResp:
         return t.TCancelOperationResp(status=_OK)
 
     # Metadata calls clients make through the protocol rather than SQL
 
-    def GetCatalogs(self, req: t.TGetCatalogsReq) -> t.TGetCatalogsResp:  # noqa: N802
-        session = self.sessions[req.sessionHandle.sessionId.guid]
+    def GetCatalogs(self, req: t.TGetCatalogsReq) -> t.TGetCatalogsResp:
+        session = self.sessions[_session_id(req.sessionHandle)]
         result = self._query(session, self._catalogs_sql(), names=["TABLE_CAT"])
         return t.TGetCatalogsResp(
             status=_OK, operationHandle=self._register(result).operationHandle
         )
 
-    def GetSchemas(self, req: t.TGetSchemasReq) -> t.TGetSchemasResp:  # noqa: N802
-        session = self.sessions[req.sessionHandle.sessionId.guid]
+    def GetSchemas(self, req: t.TGetSchemasReq) -> t.TGetSchemasResp:
+        session = self.sessions[_session_id(req.sessionHandle)]
         catalog = _bare(req.catalogName or session.catalog)
         sql = (
             "SELECT schema_name AS TABLE_SCHEM, catalog_name AS TABLE_CATALOG "
@@ -361,8 +362,8 @@ class DatabricksWarehouse(TCLIService.Iface):
         result = self._query(session, sql)
         return t.TGetSchemasResp(status=_OK, operationHandle=self._register(result).operationHandle)
 
-    def GetTables(self, req: t.TGetTablesReq) -> t.TGetTablesResp:  # noqa: N802
-        session = self.sessions[req.sessionHandle.sessionId.guid]
+    def GetTables(self, req: t.TGetTablesReq) -> t.TGetTablesResp:
+        session = self.sessions[_session_id(req.sessionHandle)]
         catalog = _bare(req.catalogName or session.catalog)
         sql = (
             "SELECT table_catalog AS TABLE_CAT, table_schema AS TABLE_SCHEM, "
@@ -377,8 +378,8 @@ class DatabricksWarehouse(TCLIService.Iface):
         result = self._query(session, sql + " ORDER BY 2, 3")
         return t.TGetTablesResp(status=_OK, operationHandle=self._register(result).operationHandle)
 
-    def GetColumns(self, req: t.TGetColumnsReq) -> t.TGetColumnsResp:  # noqa: N802
-        session = self.sessions[req.sessionHandle.sessionId.guid]
+    def GetColumns(self, req: t.TGetColumnsReq) -> t.TGetColumnsResp:
+        session = self.sessions[_session_id(req.sessionHandle)]
         catalog = _bare(req.catalogName or session.catalog)
         sql = (
             "SELECT table_catalog, table_schema, table_name, column_name, data_type, "
@@ -546,6 +547,16 @@ class DatabricksWarehouse(TCLIService.Iface):
             types=["STRING", "STRING", "STRING"],
             rows=[(column, _hive_type(kind).lower(), None) for column, kind in rows],
         )
+
+
+def _session_id(handle: Any) -> bytes:
+    """The session a request names (Thrift types every field as optional)."""
+    return handle.sessionId.guid
+
+
+def _operation_id(handle: Any) -> bytes:
+    """The operation a request names."""
+    return handle.operationId.guid
 
 
 class ThriftHandler:

@@ -27,11 +27,13 @@ from __future__ import annotations
 
 import argparse
 import http.client
+import importlib
 import json
 import re
 import ssl
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
 from urllib.parse import urlsplit
 
 TOKEN = json.dumps({"access_token": "emulator", "expires_in": 3600, "token_type": "Bearer"})
@@ -45,10 +47,10 @@ class Front(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     snowflake: str = ""
     bigquery: str = ""
-    databricks: object | None = None
+    databricks: Any = None
     databricks_lock = threading.Lock()
 
-    def log_message(self, format: str, *args: object) -> None:  # noqa: A002 (stdlib name)
+    def log_message(self, format: str, *args: object) -> None:
         print(f"{self.headers.get('Host', '-')} {format % args}", flush=True)
 
     def _body(self) -> bytes:
@@ -94,14 +96,14 @@ class Front(BaseHTTPRequestHandler):
                 self._reply(401, b"credentials required", "text/plain")
                 return
             with self.databricks_lock:
-                answer = self.databricks.handle(body)  # type: ignore[attr-defined]  # reason: optional import
+                answer = self.databricks.handle(body)
             self._reply(200, answer, "application/x-thrift")
         else:
             self._reply(404, f"no emulator for {host}".encode(), "text/plain")
 
     def _proxy(self, upstream: str, body: bytes) -> None:
         target = urlsplit(upstream)
-        connection = http.client.HTTPConnection(target.hostname, target.port, timeout=300)
+        connection = http.client.HTTPConnection(target.netloc, timeout=300)
         headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP_HEADERS}
         headers["Host"] = target.netloc
         headers["Content-Length"] = str(len(body))
@@ -121,7 +123,7 @@ class Front(BaseHTTPRequestHandler):
         )
         connection.close()
 
-    do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = _route  # noqa: N815 (stdlib names)
+    do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = _route
 
 
 def _databricks_oidc(host: str, path: str) -> str:
@@ -182,7 +184,7 @@ _LEGACY_TYPES = {"INTEGER": "INT64", "FLOAT": "FLOAT64", "BOOLEAN": "BOOL", "REC
 
 def _emulator_json(base: str, path: str) -> dict:
     target = urlsplit(base)
-    connection = http.client.HTTPConnection(target.hostname, target.port, timeout=60)
+    connection = http.client.HTTPConnection(target.netloc, timeout=60)
     connection.request("GET", path)
     response = connection.getresponse()
     payload = response.read()
@@ -268,9 +270,7 @@ def main(argv: list[str] | None = None) -> None:
     Front.bigquery = args.bigquery
     if args.databricks:
         # Run as a script inside an emulator container, beside its sibling module.
-        from databricks_warehouse import ThriftHandler
-
-        Front.databricks = ThriftHandler()
+        Front.databricks = importlib.import_module("databricks_warehouse").ThriftHandler()
     server = ThreadingHTTPServer(("0.0.0.0", args.port), Front)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(args.cert, args.key)

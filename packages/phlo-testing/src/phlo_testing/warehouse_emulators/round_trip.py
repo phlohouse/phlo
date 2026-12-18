@@ -22,7 +22,7 @@ connection, so the test needs no driver on the host.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any, ClassVar
@@ -162,7 +162,7 @@ def warehouse_sql(project: LiveProject, *statements: str) -> list[list[Any]]:
 
 
 @contextmanager
-def warehouse_project(case: WarehouseCase) -> Iterator[LiveProject]:
+def warehouse_project(case: WarehouseCase) -> Generator[LiveProject]:
     """A started TLS project with the warehouse emulator, its connection and seeded orders."""
 
     def configure(config: dict[str, Any]) -> None:
