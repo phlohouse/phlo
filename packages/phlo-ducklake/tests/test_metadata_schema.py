@@ -70,3 +70,20 @@ def test_lake_works_with_its_tables_in_the_schema(
     assert [f.name for f in table.schema().fields] == ["id", "ts"]
     exported = schema_store.export_table(table_name="raw.events", directory=tmp_path / "out")
     assert exported.partition_spec == (("ts", "day"),)
+
+
+@pytest.mark.parametrize(
+    ("catalog", "secret"),
+    [
+        ("postgres:host=db dbname=lake user=lake password=hunter2", True),
+        ("postgres:postgresql://lake:hunter2@db:5432/lake", True),
+        ("postgres:host=db dbname=lake user=lake", False),
+        ("postgres:postgresql://lake@db:5432/lake", False),
+        ("sqlite:catalog.sqlite", False),
+    ],
+)
+def test_a_catalogue_password_marks_the_attach_path_secret(
+    lake_settings: DuckLakeSettings, catalog: str, secret: bool
+) -> None:
+    lake_settings.ducklake_catalog = catalog
+    assert lake_attachment(lake_settings).path_is_secret is secret

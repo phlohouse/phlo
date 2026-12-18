@@ -9,6 +9,7 @@ resolve. A store that cannot be attached is refused with a message naming it.
 from __future__ import annotations
 
 import os
+import re
 
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager
@@ -84,6 +85,20 @@ def secret_sql(name: str, secret: EngineSecret) -> str:
 _ADDRESS_OPTIONS = frozenset(
     {"provider", "region", "endpoint", "use_ssl", "url_style", "scope", "account_id"}
 )
+
+
+def dbt_attach_path(attachment: EngineAttachment) -> str:
+    """Return the attach path for a dbt profile, as an ``env_var()`` reference when secret.
+
+    A path that carries a password (a Postgres catalogue's connection string)
+    goes into this process's environment, which the dbt process inherits,
+    instead of into the profile file in the project.
+    """
+    if not attachment.path_is_secret:
+        return attachment.path
+    name = f"PHLO_DUCKDB_ATTACH_{re.sub(r'[^A-Za-z0-9]', '_', attachment.alias).upper()}_PATH"
+    os.environ[name] = attachment.path
+    return "{{ env_var('" + name + "') }}"
 
 
 def dbt_secret(index: int, secret: EngineSecret) -> dict[str, Any]:
@@ -429,7 +444,7 @@ class DuckDBEngine:
             },
             "attach": [
                 {
-                    "path": attachment.path,
+                    "path": dbt_attach_path(attachment),
                     "alias": attachment.alias,
                     **({"options": options} if options else {}),
                 }

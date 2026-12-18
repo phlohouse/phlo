@@ -128,6 +128,7 @@ def lake_attachment(
         secrets=(secret,) if secret else (),
         # A read-only engine locked away from other URLs still reads the lake's files.
         locations=(settings.data_path(),) if secret else (),
+        path_is_secret=settings.catalog_has_password(),
     )
 
 

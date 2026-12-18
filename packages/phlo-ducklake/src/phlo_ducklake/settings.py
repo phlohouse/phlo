@@ -10,6 +10,7 @@ machines share.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -331,6 +332,14 @@ class DuckLakeSettings(BaseConfig):
         """Return the ``ATTACH`` target, for example ``ducklake:sqlite:/lake/catalog.sqlite``."""
         backend, location = self.catalog()
         return f"ducklake:{backend}:{location}"
+
+    def catalog_has_password(self) -> bool:
+        """Whether the catalogue location carries a password (a Postgres or MySQL DSN)."""
+        backend, location = self.catalog()
+        if backend in {"sqlite", "duckdb"}:
+            return False
+        lowered = location.lower()
+        return "password=" in lowered or bool(re.search(r"://[^/@:]+:[^/@]+@", location))
 
     def extensions(self) -> tuple[str, ...]:
         """Return the DuckDB extensions the catalogue needs, ducklake first."""
