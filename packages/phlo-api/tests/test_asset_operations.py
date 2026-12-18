@@ -887,3 +887,38 @@ def test_under_wap_an_orchestrator_that_starts_queued_launches_is_told_to(monkey
         )
     # The orchestrator may have started it: the run it started needs the record.
     assert len(queue.queued()) == 2
+
+
+def test_a_wap_backfill_queues_in_order_then_starts_every_partition(monkeypatch, tmp_path):
+    import asyncio
+
+    from phlo.capabilities.orchestrator_reads import FEATURE_WAP_QUEUE
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+    from phlo_api.api import v1_assets
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    started: list[str] = []
+    in_flight = {"now": 0, "most": 0}
+
+    class Model:
+        features = frozenset({FEATURE_WAP_QUEUE})
+
+        async def start_queued_launch(self, logical_run_id):
+            in_flight["now"] += 1
+            in_flight["most"] = max(in_flight["most"], in_flight["now"])
+            await asyncio.sleep(0)
+            in_flight["now"] -= 1
+            started.append(logical_run_id)
+
+    partitions = [f"2026-11-{day:02d}" for day in range(1, 31)]
+    result = asyncio.run(
+        v1_assets._queue_wap_backfill(
+            Model(), "orders", partitions, actor="alice", idempotency_key="k", environment="dev"
+        )
+    )
+    ids = result["details"]["logical_run_ids"]
+    assert sorted(started) == sorted(ids)
+    assert 1 < in_flight["most"] <= v1_assets._START_CONCURRENCY
+    queued = WapLaunchQueue(tmp_path).queued()
+    # Their place in line follows the partitions, whatever order they started in.
+    assert [launch.launch["partition_key"] for launch in queued] == partitions

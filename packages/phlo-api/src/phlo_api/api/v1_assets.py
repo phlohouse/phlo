@@ -2527,7 +2527,38 @@ async def _start_queued(model: Any, queue: Any, logical_run_id: str) -> None:
         raise
 
 
-async def _queue_wap_launch(model: Any, asset_id: str, request: dict[str, Any]) -> dict[str, Any]:
+_START_CONCURRENCY = 16
+
+
+async def _start_queued_all(model: Any, logical_run_ids: list[str]) -> None:
+    """Start many queued launches, at most ``_START_CONCURRENCY`` at once."""
+    import asyncio
+
+    from phlo.config.process import get_process_settings
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+
+    queue = WapLaunchQueue(Path(get_process_settings().get("PHLO_PROJECT_PATH", ".")))
+    gate = asyncio.Semaphore(_START_CONCURRENCY)
+
+    async def start(logical_run_id: str) -> None:
+        async with gate:
+            await _start_queued(model, queue, logical_run_id)
+
+    await orchestrator_call(_gather(start(logical) for logical in logical_run_ids))
+
+
+async def _gather(awaitables: Any) -> None:
+    import asyncio
+
+    results = await asyncio.gather(*awaitables, return_exceptions=True)
+    for result in results:
+        if isinstance(result, BaseException):
+            raise result
+
+
+async def _queue_wap_launch(
+    model: Any, asset_id: str, request: dict[str, Any], *, start: bool = True
+) -> dict[str, Any]:
     """Ask the orchestrator for a Write-Audit-Publish launch of one planned run.
 
     The API cannot prepare a WAP launch itself: it neither writes WAP reports
@@ -2563,7 +2594,7 @@ async def _queue_wap_launch(model: Any, asset_id: str, request: dict[str, Any]) 
         raise BackendUnavailableError(
             "The Write-Audit-Publish launch queue is not writable; nothing was launched."
         ) from exc
-    if model is not None and FEATURE_WAP_QUEUE in model.features:
+    if start and model is not None and FEATURE_WAP_QUEUE in model.features:
         await orchestrator_call(_start_queued(model, queue, queued.logical_run_id))
     return {
         "operation": "materialize_asset",
@@ -3244,6 +3275,9 @@ async def _queue_wap_backfill(
     if len(keys) > 500:
         raise HTTPException(status_code=422, detail="Backfill exceeds the 500-partition limit.")
     queued = []
+    # Queue every partition first, in order (their place in line), then ask
+    # the orchestrator to start them a few at a time, so a large backfill
+    # answers in seconds rather than one round trip after another.
     for key in keys:
         result = await _queue_wap_launch(
             model,
@@ -3257,8 +3291,11 @@ async def _queue_wap_backfill(
                 "tags": {"phlo/actor": actor},
                 "environment": environment,
             },
+            start=False,
         )
         queued.append(result["logical_run_id"])
+    if model is not None and FEATURE_WAP_QUEUE in model.features:
+        await _start_queued_all(model, queued)
     return {
         "operation": "backfill_asset",
         "asset_key_path": asset_id,
