@@ -479,3 +479,20 @@ func TestANarrowOverviewCountsCPUAgainstEveryCore(t *testing.T) {
 		t.Error("the narrow overview does not divide CPU by the cores")
 	}
 }
+
+func TestSmallWindowsShowNoClippedWords(t *testing.T) {
+	m, _ := fedModel(t, 100, 30)
+	c := m.draw()
+	if !c.contains("1 failed") || c.contains("fa…") {
+		t.Errorf("the runs tile clips its words at 100 columns: %q", c.row(4))
+	}
+	m.key("5")
+	narrow, _ := fedModel(t, 80, 24)
+	narrow.key("5")
+	c = narrow.draw()
+	for y := 0; y < c.h; y++ {
+		if row := c.row(y); strings.Contains(row, "SERVICE") && !strings.HasSuffix(row, "UP") {
+			t.Errorf("a ports column too narrow to read is drawn: %q", row)
+		}
+	}
+}

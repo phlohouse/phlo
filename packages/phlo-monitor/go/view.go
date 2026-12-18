@@ -554,7 +554,9 @@ func (m *model) columns(c *canvas, x, y, w int, cols []column) {
 		if i == len(cols)-1 || cx+cw > x+w {
 			cw = x + w - cx
 		}
-		if cw <= 0 {
+		if cw <= 0 || (i == len(cols)-1 && col.width == 0 && cw < 8) {
+			// A last column with only a few cells left would show a stray
+			// character or two; it is left out.
 			return
 		}
 		if col.right {

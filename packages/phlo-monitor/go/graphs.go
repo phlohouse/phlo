@@ -139,10 +139,18 @@ func (m *model) drawRunsTile(c *canvas, x, y, w, row int) {
 				failed++
 			}
 		}
-		n := c.text(x, y, fmt.Sprint(len(m.running())), fg(p.fg).strong())
+		// Both counts when they fit; failures first when they do not.
+		running := fmt.Sprint(len(m.running()))
+		bad := fmt.Sprint(failed)
+		if failed > 0 && len(running)+len(bad)+len(" running  failed")+1 > w {
+			n := c.text(x, y, bad, fg(p.red).strong())
+			c.text(x+n+1, y, "failed", fg(p.dim), max(0, w-n-1))
+			return
+		}
+		n := c.text(x, y, running, fg(p.fg).strong())
 		n += c.text(x+n+1, y, "running", fg(p.dim)) + 1
 		if failed > 0 {
-			n += c.text(x+n+2, y, fmt.Sprint(failed), fg(p.red).strong()) + 2
+			n += c.text(x+n+2, y, bad, fg(p.red).strong()) + 2
 			c.text(x+n+1, y, "failed", fg(p.dim), max(0, w-n-1))
 		}
 		return
