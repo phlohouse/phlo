@@ -75,6 +75,7 @@ type pager struct {
 	at     time.Time
 	asking bool
 	why    []string // a failed run's cause, above its tree
+	toEnd  bool     // the next reading opens at the end (a service's output)
 }
 
 type toast struct {
@@ -677,7 +678,7 @@ func (m *model) open(it *item) {
 		}
 		m.readPage(pg)
 	case it.svc != nil:
-		pg := &pager{title: it.svc.Service + " · output", op: "output", target: it.svc.Container, follow: true, top: -1}
+		pg := &pager{title: it.svc.Service + " · output", op: "output", target: it.svc.Container, follow: true, toEnd: true}
 		m.page = pg
 		m.readPage(pg)
 	case it.ast != nil:
@@ -693,13 +694,14 @@ func (m *model) readPage(pg *pager) {
 	id := m.send(request{Op: pg.op, Target: pg.target})
 	m.waiting[id] = func(r reply) {
 		pg.asking, pg.at = false, time.Now()
+		// A page at its end stays at its end as lines arrive.
+		atEnd := pg.toEnd || pg.top >= len(pg.all())-m.pageHeight()
+		pg.toEnd = false
 		if r.Error != "" {
 			pg.lines = []string{r.Error}
-			return
+		} else {
+			pg.lines = r.Lines
 		}
-		// A page at its end stays at its end as lines arrive.
-		atEnd := pg.top < 0 || pg.top >= len(pg.all())-m.pageHeight()
-		pg.lines = r.Lines
 		if pg.op == "output" && atEnd {
 			pg.top = len(pg.all())
 		}
@@ -922,7 +924,7 @@ func (m *model) troubles() []attention {
 			if s.Restarts > 0 {
 				why += fmt.Sprintf(" · restarted %d %s", s.Restarts, plural(s.Restarts, "time", "times"))
 			}
-			out = append(out, attention{&item{key: "s" + s.Service, svc: s}, "✗", p.red, s.Service, s.Status, strings.TrimPrefix(why, " · ")})
+			out = append(out, attention{&item{key: "!s" + s.Service, svc: s}, "✗", p.red, s.Service, s.Status, strings.TrimPrefix(why, " · ")})
 		}
 	}
 	if m.rn != nil {
@@ -947,7 +949,7 @@ func (m *model) troubles() []attention {
 			if why == "" {
 				why = "enter shows why"
 			}
-			out = append(out, attention{&item{key: "r" + r.RunID, run: r}, "✗", p.red, name,
+			out = append(out, attention{&item{key: "!r" + r.RunID, run: r}, "✗", p.red, name,
 				"failed " + ago(r.EndedAt, time.Now()), why})
 		}
 	}
@@ -961,7 +963,7 @@ func (m *model) troubles() []attention {
 			if why == "" {
 				why = "last written " + ago(a.WrittenAt, time.Now())
 			}
-			out = append(out, attention{&item{key: "a" + a.ID, ast: a}, "▲", p.yellow, a.ID, "stale", why})
+			out = append(out, attention{&item{key: "!a" + a.ID, ast: a}, "▲", p.yellow, a.ID, "stale", why})
 		}
 	}
 	return out

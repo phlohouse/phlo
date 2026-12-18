@@ -992,7 +992,8 @@ func (m *model) drawPage(c *canvas) {
 	h := m.pageHeight()
 	c.text(1, y0-1, " "+pg.title+" ", fg(p.fg).strong().on(p.sel))
 	lines := pg.all()
-	for i := 0; i < h-1 && pg.top+i < len(lines); i++ {
+	pg.top = max(0, min(pg.top, len(lines)-h))
+	for i := 0; i < h && pg.top+i < len(lines); i++ {
 		c.pieces(2, y0+i, p.pieces(lines[pg.top+i]), m.w-4)
 	}
 	switch {
@@ -1002,8 +1003,8 @@ func (m *model) drawPage(c *canvas) {
 		c.text(2, y0, "Nothing to show.", fg(p.dim))
 	}
 	note := ""
-	if len(lines) > h-1 {
-		note = fmt.Sprintf("%d–%d of %d", pg.top+1, min(len(lines), pg.top+h-1), len(lines))
+	if len(lines) > h {
+		note = fmt.Sprintf("%d–%d of %d", pg.top+1, min(len(lines), pg.top+h), len(lines))
 	}
 	if pg.follow {
 		note += "  live"

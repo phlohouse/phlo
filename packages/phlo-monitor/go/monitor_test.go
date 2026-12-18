@@ -326,3 +326,54 @@ func TestDagsterSpellingsReadAsBritish(t *testing.T) {
 		t.Errorf("got %q, %q and %q", statusWord("CANCELED"), statusWord("CANCELING"), statusWord("STARTED"))
 	}
 }
+
+func TestAServiceOutputPageDrawsBeforeAndAfterItsReply(t *testing.T) {
+	m, _ := fedModel(t, 120, 40)
+	var asked []request
+	m.send = func(r request) int { asked = append(asked, r); return len(asked) }
+	m.key("5")
+	m.key("enter")
+	m.draw() // before the feed answers
+	if len(asked) == 0 || asked[len(asked)-1].Op != "output" {
+		t.Fatalf("opening a service asked %+v", asked)
+	}
+	m.take(message{reply: &reply{ID: len(asked), Error: "the container is gone"}})
+	if c := m.draw(); !c.contains("the container is gone") {
+		t.Error("the page does not show the error")
+	}
+	// A long reply opens at its end, and the last line is on screen.
+	m.readPage(m.page)
+	lines := make([]string, 200)
+	for i := range lines {
+		lines[i] = "line " + strings.Repeat("x", i%3) + string(rune('a'+i%26))
+	}
+	lines[199] = "the very last line"
+	m.take(message{reply: &reply{ID: len(asked), Lines: lines}})
+	c := m.draw()
+	if !c.contains("the very last line") {
+		t.Error("a page at its end does not draw its last line")
+	}
+	if !c.contains("of 200") || !c.contains("–200 of 200") {
+		t.Errorf("the page note does not match what is shown: %q", c.row(2))
+	}
+}
+
+func TestTheCursorStaysOnTheRowChosenWhenARunShowsTwice(t *testing.T) {
+	m, _ := fedModel(t, 120, 40)
+	// The failed run is under Needs attention and again under Recent runs.
+	first := m.cursor
+	for i := 0; i < 20; i++ {
+		m.key("j")
+		if it := m.current(); it != nil && it.run != nil && it.run.RunID == "abcdef0123" && m.cursor != first {
+			break
+		}
+	}
+	chosen := m.cursor
+	if chosen == first {
+		t.Fatal("the run does not show twice on the overview")
+	}
+	m.take(mustDecode(t, servicesLine))
+	if m.cursor != chosen {
+		t.Errorf("the cursor moved from line %d to line %d", chosen, m.cursor)
+	}
+}
