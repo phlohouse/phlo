@@ -214,7 +214,8 @@ class Feed:
             try:
                 self._reasons[run_id] = self.sources.runs.reason(run_id)
             except Exception:  # noqa: BLE001  # reason: the run shows without its reason
-                self._reasons[run_id] = ""
+                # Not kept, so the next read tries again.
+                return ""
         return self._reasons[run_id]
 
     def _run_events(self, snapshot: RunsSnapshot) -> None:

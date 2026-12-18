@@ -85,7 +85,9 @@ class RunsSource:
         if summary is None:
             return ""
         answer = explain(self.root, summary, None)
-        return answer.cause[0] if answer.cause else answer.headline
+        text = answer.cause[0] if answer.cause else answer.headline
+        # A cause can be a multi-line message; the screen shows one line.
+        return " ".join(str(text).split())
 
     def why_lines(self, run_id: str) -> list[str]:
         """Why the run failed, as ``phlo why`` prints it."""

@@ -402,8 +402,9 @@ def test_a_line_that_went_quiet_is_one_event_however_long_it_stays_quiet(tmp_pat
 class _FailedRuns:
     """A runs source with one failed run, counting how often its reason is asked."""
 
-    def __init__(self) -> None:
+    def __init__(self, failures: int = 0) -> None:
         self.asked = 0
+        self.failures = failures  # how many reads fail before one answers
 
     def sample(self) -> RunsSnapshot:
         from phlo.runs.journal import RunSummary
@@ -413,6 +414,9 @@ class _FailedRuns:
 
     def reason(self, run_id: str) -> str:
         self.asked += 1
+        if self.failures:
+            self.failures -= 1
+            raise OSError("the journal is busy")
         return "ConnectionError: the API timed out"
 
 
@@ -472,3 +476,32 @@ def test_a_refusal_with_the_same_plan_is_shown_as_it_is(tmp_path: Path) -> None:
 
     assert refused["error"] == "operation_in_progress"
     assert "confirm" not in refused and "note" not in refused
+
+
+def test_a_reason_that_could_not_be_read_is_read_again(tmp_path: Path) -> None:
+    runs = _FailedRuns(failures=1)
+    feed, out = _feed(tmp_path, runs=runs)
+
+    feed.runs()
+    assert _kinds(out, "runs")[-1]["runs"][0]["reason"] == ""
+    feed.runs()
+
+    assert _kinds(out, "runs")[-1]["runs"][0]["reason"] == "ConnectionError: the API timed out"
+    assert runs.asked == 2
+
+
+def test_a_reason_is_one_line(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    import phlo.runs.why as why
+
+    monkeypatch.setattr(journal, "resolve_run", lambda root, run_id: object())
+    monkeypatch.setattr(
+        why,
+        "explain",
+        lambda root, summary, _: SimpleNamespace(
+            cause=["ValueError: bad row\n  at line 3\n\tin orders"], headline="failed"
+        ),
+    )
+
+    assert RunsSource(tmp_path).reason("run-9") == "ValueError: bad row at line 3 in orders"
