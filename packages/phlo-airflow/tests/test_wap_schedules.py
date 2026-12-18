@@ -305,7 +305,7 @@ def test_a_request_started_twice_launches_once(launches, monkeypatch, tmp_path):
         "phlo.orchestrators.wap.launch.write_wap_report",
         lambda logical, **fields: written.setdefault(logical, fields),
     )
-    with pytest.raises(AirflowFailException, match="No Write-Audit-Publish launch is queued"):
+    with pytest.raises(AirflowFailException, match="No Write-Audit-Publish request is queued"):
         wap_schedules.start_request(specs, dag_ids, **_request_context("request-unknown"))
     assert len(launches) == 1
     # Nothing else would give the vanished request an outcome.
@@ -476,8 +476,56 @@ def test_a_far_back_waiter_polls_less_often(monkeypatch, tmp_path):
     queue = WapLaunchQueue(tmp_path)
     waits: list = []
     answers = iter([[f"r{n}" for n in range(40)], []])
-    monkeypatch.setattr(queue, "blockers", lambda logical: next(answers))
+    monkeypatch.setattr(wap_schedules, "_blockers_now", lambda q, logical: next(answers))
     wap_schedules._wait_for_earlier_runs(
         queue, "late", 10.0, per_blocker=True, sleep=waits.append, clock=lambda: 0.0
     )
     assert waits == [wap_schedules.QUEUE_POLL_SECONDS * 5]
+
+
+def test_a_request_run_naming_another_kind_of_launch_leaves_it_alone(tmp_path, monkeypatch):
+    """Someone triggered phlo_wap_requests by hand with a cron launch's ID."""
+    from airflow.sdk.exceptions import AirflowFailException
+    from phlo.orchestrators.wap import serial
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.launch._evidence",
+        lambda: SimpleNamespace(read_report=lambda _logical: None),
+    )
+    monkeypatch.setattr(
+        serial, "record_failed_request", lambda *a: pytest.fail("recorded a failure")
+    )
+    queue = WapLaunchQueue(tmp_path)
+    queue.enqueue("cron-abc", ["orders"], {"kind": "cron"})
+    with pytest.raises(AirflowFailException, match="No Write-Audit-Publish request"):
+        wap_schedules.start_request(
+            [_orders_spec()], {"orders": "phlo_orders"}, **_request_context("cron-abc")
+        )
+    assert queue.get("cron-abc").held is False
+
+
+@pytest.mark.parametrize(("start_state", "recorded"), [("failed", True), ("skipped", False)])
+def test_finish_gives_a_request_whose_start_died_an_outcome(monkeypatch, start_state, recorded):
+    from phlo.orchestrators.wap import serial
+
+    failures: list = []
+    monkeypatch.setattr(
+        serial, "record_failed_request", lambda logical, error: failures.append(logical)
+    )
+    monkeypatch.setattr(
+        wap.TaskSdkApi,
+        "task_states",
+        lambda self, dag, run: {wap_schedules.START_TASK: start_state},
+    )
+    from airflow.sdk.exceptions import AirflowFailException
+
+    dag_run = SimpleNamespace(
+        dag_id=wap_schedules.REQUESTS_DAG_ID, conf={"logical_run_id": "request-9"}
+    )
+    try:
+        wap_schedules.finish_batch(ti=Ti(), dag_run=dag_run, run_id="request__request-9")
+    except AirflowFailException:
+        assert start_state == "failed"
+    assert failures == (["request-9"] if recorded else [])

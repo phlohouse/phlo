@@ -200,19 +200,25 @@ def start_request(
     conf = getattr(context.get("dag_run"), "conf", None) or {}
     logical = str(conf.get("logical_run_id") or "")
     queue = project_launch_queue()
-    queued = queue.hold(logical) if logical else None
-    if queued is None or queued.launch.get("kind") != REQUESTED_LAUNCH_KIND:
+    # Check the record is a request before taking it over: a cron, watch or
+    # manual launch named here belongs to its own launcher and is left alone.
+    found = queue.get(logical) if logical else None
+    is_request = found is not None and found.launch.get("kind") == REQUESTED_LAUNCH_KIND
+    queued = queue.hold(logical) if is_request else None
+    if queued is None:
         existing = _evidence().read_report(logical) if logical else None
         if existing:
             raise AirflowSkipException(
                 f"{logical} was already launched ({existing.get('status') or 'unknown'})."
             )
-        if logical:
+        if found is None and logical.startswith(f"{REQUESTED_LAUNCH_KIND}-"):
             # Nothing else will give this request an outcome.
             record_failed_request(
                 logical, RuntimeError("its queue record was gone when the request ran")
             )
-        raise AirflowFailException(f"No Write-Audit-Publish launch is queued as {logical!r}.")
+        raise AirflowFailException(
+            f"No Write-Audit-Publish request is queued as {logical!r}; nothing was launched."
+        )
     launch = queued.launch
     partition = launch.get("partition_key")
     # Only the run that wins the claim owns the record and removes it. Any
@@ -385,6 +391,12 @@ def _sleep(seconds: float) -> None:
     time.sleep(seconds)
 
 
+def _blockers_now(queue: Any, logical: str) -> list[str]:
+    """One snapshot of the line (one read of the queue and reports) per poll."""
+    own = queue.get(logical)
+    return [] if own is None else queue.line().blockers(own)
+
+
 def _wait_for_earlier_runs(
     queue: Any,
     logical: str,
@@ -408,7 +420,7 @@ def _wait_for_earlier_runs(
     started = clock()
     deadline: float | None = None
     logged: list[str] = []
-    while blockers := queue.blockers(logical):
+    while blockers := _blockers_now(queue, logical):
         if deadline is None:
             deadline = started + timeout_seconds * (max(1, len(blockers)) if per_blocker else 1)
         if blockers != logged:
@@ -463,6 +475,11 @@ def finish_batch(**context: Any) -> None:
             logical_run_id=started["logical_run_id"],
             runs=len(runs),
         )
+    elif (
+        getattr(dag_run, "dag_id", None) == REQUESTS_DAG_ID and states.get(START_TASK) != "skipped"
+    ):
+        # Skipped: launched, or being launched, by another run of the request.
+        _record_request_that_never_started(getattr(dag_run, "conf", None) or {})
     failed = sorted(
         task for task, state in states.items() if state in {"failed", "upstream_failed"}
     )
@@ -470,6 +487,21 @@ def finish_batch(**context: Any) -> None:
         raise AirflowFailException(
             f"The WAP batch did not run cleanly: {', '.join(failed)} failed."
         )
+
+
+def _record_request_that_never_started(conf: Mapping[str, Any]) -> None:
+    """Give a request whose start task died (killed, timed out) an outcome.
+
+    Its start task left no result, and may have died holding the queue record,
+    which then lapses: without this, the request would end with no report.
+    """
+    from phlo.orchestrators.wap.serial import REQUESTED_LAUNCH_KIND, record_failed_request
+
+    logical = str(conf.get("logical_run_id") or "")
+    if not logical.startswith(f"{REQUESTED_LAUNCH_KIND}-"):
+        return
+    # A report already written (prepared, or refused with a reason) is kept.
+    record_failed_request(logical, RuntimeError("its start task ended without preparing it"))
 
 
 def batch_dag(
