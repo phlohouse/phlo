@@ -2511,6 +2511,22 @@ def _wap_launches_queued() -> bool:
 _WAP_REQUEST_TAGS = ("phlo/actor", "phlo/materialize_mode", "phlo/full_refresh_asset", "phlo/plan")
 
 
+async def _start_queued(model: Any, queue: Any, logical_run_id: str) -> None:
+    """Ask the orchestrator to start a queued launch.
+
+    Only a refusal proves nothing will start it, so only then does it leave
+    the line. On any other failure (a lost response, a timeout) the
+    orchestrator may have started it, and the run it started needs the record.
+    """
+    from phlo.capabilities.orchestrator_reads import OrchestratorActionRefused
+
+    try:
+        await model.start_queued_launch(logical_run_id)
+    except OrchestratorActionRefused:
+        queue.dequeue(logical_run_id)
+        raise
+
+
 async def _queue_wap_launch(model: Any, asset_id: str, request: dict[str, Any]) -> dict[str, Any]:
     """Ask the orchestrator for a Write-Audit-Publish launch of one planned run.
 
@@ -2548,12 +2564,7 @@ async def _queue_wap_launch(model: Any, asset_id: str, request: dict[str, Any]) 
             "The Write-Audit-Publish launch queue is not writable; nothing was launched."
         ) from exc
     if model is not None and FEATURE_WAP_QUEUE in model.features:
-        try:
-            await orchestrator_call(model.start_queued_launch(queued.logical_run_id))
-        except BaseException:
-            # Nothing will start it: it must not hold later runs of its assets up.
-            queue.dequeue(queued.logical_run_id)
-            raise
+        await orchestrator_call(_start_queued(model, queue, queued.logical_run_id))
     return {
         "operation": "materialize_asset",
         "asset_key_path": asset_id,

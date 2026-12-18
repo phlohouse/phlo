@@ -289,7 +289,7 @@ def test_a_requested_launch_is_prepared_and_handed_its_dag_run(launches, tmp_pat
     assert queue.get(queued.logical_run_id) is None
 
 
-def test_a_request_started_twice_launches_once(launches, tmp_path):
+def test_a_request_started_twice_launches_once(launches, monkeypatch, tmp_path):
     from airflow.sdk.exceptions import AirflowFailException, AirflowSkipException
     from phlo.orchestrators.wap.serial import WapLaunchQueue, request_launch
 
@@ -300,9 +300,16 @@ def test_a_request_started_twice_launches_once(launches, tmp_path):
     wap_schedules.start_request(specs, dag_ids, **_request_context(queued.logical_run_id))
     with pytest.raises(AirflowSkipException, match="already launched"):
         wap_schedules.start_request(specs, dag_ids, **_request_context(queued.logical_run_id))
+    written: dict = {}
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.launch.write_wap_report",
+        lambda logical, **fields: written.setdefault(logical, fields),
+    )
     with pytest.raises(AirflowFailException, match="No Write-Audit-Publish launch is queued"):
         wap_schedules.start_request(specs, dag_ids, **_request_context("request-unknown"))
     assert len(launches) == 1
+    # Nothing else would give the vanished request an outcome.
+    assert written["request-unknown"]["status"] == "launch_rejected"
 
 
 def test_a_request_run_that_loses_the_claim_leaves_the_record_to_its_owner(launches, tmp_path):

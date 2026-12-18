@@ -206,6 +206,11 @@ def start_request(
             raise AirflowSkipException(
                 f"{logical} was already launched ({existing.get('status') or 'unknown'})."
             )
+        if logical:
+            # Nothing else will give this request an outcome.
+            record_failed_request(
+                logical, RuntimeError("its queue record was gone when the request ran")
+            )
         raise AirflowFailException(f"No Write-Audit-Publish launch is queued as {logical!r}.")
     launch = queued.launch
     partition = launch.get("partition_key")

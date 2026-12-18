@@ -874,3 +874,16 @@ def test_under_wap_an_orchestrator_that_starts_queued_launches_is_told_to(monkey
         )
     # Nothing will start it, so it does not hold later runs of the asset up.
     assert [launch.logical_run_id for launch in queue.queued()] == [result["logical_run_id"]]
+
+    class Lost(Model):
+        async def start_queued_launch(self, logical_run_id):
+            from phlo.capabilities.orchestrator_reads import OrchestratorUnavailable
+
+            raise OrchestratorUnavailable("response lost")
+
+    with pytest.raises(Exception, match="response lost"):
+        asyncio.run(
+            v1_assets._queue_wap_launch(Lost(), "orders", {**request, "idempotency_key": "k-3"})
+        )
+    # The orchestrator may have started it: the run it started needs the record.
+    assert len(queue.queued()) == 2
