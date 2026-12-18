@@ -107,10 +107,9 @@ type palette struct {
 	green, yellow, red, blue rgb
 	magenta, cyan, orange    rgb
 	accent, sel, panel       rgb
-	other, track             rgb              // use outside the services, and the empty part of a bar
-	ramp                     [legendParts]rgb // the top services' colors, in the list's order: hues far apart
+	other, track             rgb              // the rest of a bar, and its empty part
+	ramp                     [legendParts]rgb // the four busiest services: hues far apart
 	metric                   [nTiles]rgb      // CPU, memory, network, disk and runs
-	wave                     [nMetrics][3]rgb // each metric's chart, from low to high
 }
 
 // loadPalette asks the terminal for its colors, then draws the rest from them.
@@ -155,16 +154,6 @@ func (p *palette) paint() {
 	p.cyan = hue(0.82, 0.11, 210)
 	p.orange = hue(0.76, 0.16, 55)
 	p.accent = hue(0.8, 0.12, 195)
-	p.ramp = [legendParts]rgb{hue(0.8, 0.14, 165), hue(0.74, 0.15, 295), hue(0.84, 0.14, 85),
-		hue(0.76, 0.13, 240)}
-	p.metric = [nTiles]rgb{hue(0.8, 0.13, 178), hue(0.74, 0.15, 295), hue(0.76, 0.13, 240),
-		hue(0.74, 0.15, 350), hue(0.84, 0.14, 85)}
-	p.wave = [nMetrics][3]rgb{
-		{hue(0.6, 0.11, 190), hue(0.78, 0.16, 150), hue(0.88, 0.15, 100)},  // teal, green, yellow
-		{hue(0.52, 0.14, 280), hue(0.68, 0.17, 315), hue(0.8, 0.13, 350)},  // indigo, violet, pink
-		{hue(0.52, 0.13, 260), hue(0.72, 0.13, 230), hue(0.88, 0.09, 195)}, // blue, sky, pale cyan
-		{hue(0.55, 0.15, 345), hue(0.72, 0.16, 10), hue(0.85, 0.12, 50)},   // deep pink, rose, peach
-	}
 	p.dim = p.fg.mix(p.bg, 0.45)
 	p.faint = p.fg.mix(p.bg, 0.68)
 	p.line = p.fg.mix(p.bg, 0.82)
@@ -172,11 +161,8 @@ func (p *palette) paint() {
 	p.panel = p.bg.mix(p.fg, 0.04)
 	p.other = p.fg.mix(p.bg, 0.68)
 	p.track = p.fg.mix(p.bg, 0.8)
-}
-
-// along is the color at f, from 0 to 1, on a gradient through stops.
-func along(stops []rgb, f float64) rgb {
-	f = max(0, min(1, f)) * float64(len(stops)-1)
-	i := min(int(f), len(stops)-2)
-	return stops[i].mix(stops[i+1], f-float64(i))
+	p.ramp = [legendParts]rgb{hue(0.8, 0.14, 165), hue(0.74, 0.15, 295), hue(0.84, 0.14, 85),
+		hue(0.76, 0.13, 240)}
+	p.metric = [nTiles]rgb{hue(0.8, 0.13, 178), hue(0.74, 0.15, 295), hue(0.76, 0.13, 240),
+		hue(0.74, 0.15, 350), hue(0.84, 0.14, 85)}
 }

@@ -20,6 +20,8 @@ dev = [
     "phlo-files>=0.1.0",
     "phlo-fivetran>=0.1.0",
     "phlo-snowflake>=0.1.0",
+    "phlo-bigquery>=0.1.0",
+    "phlo-databricks>=0.1.0",
     "pytest>=9.0.3",
     "pytest-cov>=6.0",
     "sqlfluff>=4.2.0",
@@ -217,6 +219,8 @@ openbao = ["phlo-openbao>=0.1.0"]
 openmetadata = ["phlo-openmetadata>=0.1.0"]
 s3 = ["phlo-s3>=0.1.0"]
 snowflake = ["phlo-snowflake>=0.1.0"]
+bigquery = ["phlo-bigquery>=0.1.0"]
+databricks = ["phlo-databricks>=0.1.0"]
 gcs = ["phlo-gcs>=0.1.0"]
 azure = ["phlo-azure>=0.1.0"]
 runtime = [
@@ -272,6 +276,8 @@ root_packages = [
     "phlo_files",
     "phlo_fivetran",
     "phlo_snowflake",
+    "phlo_bigquery",
+    "phlo_databricks",
     "phlo_dlt",
     "phlo_grafana",
     "phlo_hasura",
@@ -391,6 +397,8 @@ modules = [
     "phlo_files",
     "phlo_fivetran",
     "phlo_snowflake",
+    "phlo_bigquery",
+    "phlo_databricks",
     "phlo_dlt",
     "phlo_grafana",
     "phlo_hasura",
@@ -444,6 +452,8 @@ forbidden_modules = [
     "phlo_files",
     "phlo_fivetran",
     "phlo_snowflake",
+    "phlo_bigquery",
+    "phlo_databricks",
     "phlo_dlt",
     "phlo_grafana",
     "phlo_hasura",
@@ -584,6 +594,8 @@ extra-paths = [
     "packages/phlo-files/src",
     "packages/phlo-fivetran/src",
     "packages/phlo-snowflake/src",
+    "packages/phlo-bigquery/src",
+    "packages/phlo-databricks/src",
     "packages/phlo-dlt/src",
     "packages/phlo-sling/src",
     "packages/phlo-grafana/src",
@@ -696,6 +708,12 @@ workspace = true
 workspace = true
 
 [tool.uv.sources.phlo-snowflake]
+workspace = true
+
+[tool.uv.sources.phlo-bigquery]
+workspace = true
+
+[tool.uv.sources.phlo-databricks]
 workspace = true
 
 [tool.uv.sources.phlo-grafana]

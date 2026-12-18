@@ -46,6 +46,8 @@ packages = [
     "phlo-files",
     "phlo-fivetran",
     "phlo-snowflake",
+    "phlo-bigquery",
+    "phlo-databricks",
     "phlo-grafana",
     "phlo-hasura",
     "phlo-iceberg",

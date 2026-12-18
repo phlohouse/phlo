@@ -19,6 +19,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.alerts import AlertDestination, AlertSource
+from phlo.capabilities.connection_types import ConnectionType
 from phlo.capabilities.export_destinations import ExportDestination
 from phlo.capabilities.interfaces import (
     AlertSink,
@@ -511,6 +512,19 @@ class ExportDestinationSpec:
 
     name: str
     provider: ExportDestination
+    metadata: dict[str, Any] = field(default_factory=dict)
+    support: CapabilitySupport = field(default_factory=CapabilitySupport)
+
+
+@dataclass(frozen=True, slots=True)
+class ConnectionTypeSpec:
+    """Connection type capability: one ``type`` of ``phlo.yaml`` connection (``snowflake``, ...).
+
+    ``name`` is the type users write under ``connections.<name>.type``.
+    """
+
+    name: str
+    provider: ConnectionType
     metadata: dict[str, Any] = field(default_factory=dict)
     support: CapabilitySupport = field(default_factory=CapabilitySupport)
 

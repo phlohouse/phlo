@@ -56,8 +56,12 @@ def _detail(response: httpx.Response) -> str:
             value = payload.get(key)
             if isinstance(value, str) and value:
                 return value
-            if isinstance(value, Mapping) and isinstance(value.get("message"), str):
-                return str(value["message"])
+            if isinstance(value, Mapping):
+                if isinstance(value.get("message"), str) and value["message"]:
+                    return str(value["message"])
+                if isinstance(value.get("error"), str) and value["error"]:
+                    # A bare code such as operation_in_progress.
+                    return str(value["error"]).replace("_", " ")
         return json.dumps(payload)[:300]
     return str(payload)[:300]
 

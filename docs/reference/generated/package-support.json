@@ -1,5 +1,5 @@
 {
-  "package_count": 52,
+  "package_count": 54,
   "packages": [
     {
       "current_maturity": "alpha",
@@ -202,6 +202,15 @@
     {
       "current_maturity": "preview",
       "default_install": false,
+      "description": "BigQuery as a warehouse Phlo pipelines read from and write to",
+      "name": "phlo-bigquery",
+      "scope": "outside_v1",
+      "status": "preview",
+      "version": "0.1.0"
+    },
+    {
+      "current_maturity": "preview",
+      "default_install": false,
       "description": "phlo-catalog service wiring, hook consumer, ADR 0072 schema, and CLI for Phlo",
       "name": "phlo-catalog-plugin",
       "scope": "outside_v1",
@@ -225,6 +234,15 @@
       "scope": "optional",
       "status": "supported",
       "version": "0.17.0"
+    },
+    {
+      "current_maturity": "preview",
+      "default_install": false,
+      "description": "Databricks SQL warehouses as a warehouse Phlo pipelines read from and write to",
+      "name": "phlo-databricks",
+      "scope": "outside_v1",
+      "status": "preview",
+      "version": "0.1.0"
     },
     {
       "current_maturity": "alpha",
@@ -427,7 +445,7 @@
     {
       "current_maturity": "preview",
       "default_install": false,
-      "description": "Snowflake as a Phlo query engine, through the Snowflake SQL API",
+      "description": "Snowflake as a Phlo query engine and a warehouse pipelines read from and write to",
       "name": "phlo-snowflake",
       "scope": "outside_v1",
       "status": "preview",

@@ -48,6 +48,7 @@ from phlo.infrastructure.container_usage import (
     RuntimeCapacity,
     read_capacity,
     read_usage,
+    stream_command,
 )
 from phlo.logging_context import get_logger
 from phlo.plugins.compose.secret_env import PROJECT_SECRETS_VARIABLE, SECRETS_REVISION_VARIABLE
@@ -602,6 +603,10 @@ class DockerBackend:
         """What each named running container uses of the machine now."""
         return read_usage("docker", containers)
 
+    def usage_stream_command(self) -> list[str]:
+        """Docker's kept-running ``docker stats``; it refreshes about once a second."""
+        return stream_command("docker")
+
     def runtime_capacity(self) -> RuntimeCapacity | None:
         """The CPUs and memory this runtime's containers share."""
         return read_capacity("docker")
@@ -833,6 +838,10 @@ class PodmanBackend:
     def container_usage(self, containers: Sequence[str]) -> list[ContainerUsageSample] | None:
         """What each named running container uses of the machine now."""
         return read_usage("podman", containers)
+
+    def usage_stream_command(self) -> list[str]:
+        """Podman's kept-running ``podman stats``, refreshed every second."""
+        return stream_command("podman", "--interval", "1")
 
     def runtime_capacity(self) -> RuntimeCapacity | None:
         """The CPUs and memory this runtime's containers share."""

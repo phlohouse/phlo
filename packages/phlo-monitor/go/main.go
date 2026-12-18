@@ -89,10 +89,9 @@ func serve(feedArgs []string) error {
 			}
 		case <-stop:
 			return nil
-		case now := <-tick.C:
+		case <-tick.C:
 			m.resize(s.size())
-			m.step(now.Sub(m.last))
-			m.last = now
+			m.tick()
 		}
 		s.draw(m.draw())
 	}

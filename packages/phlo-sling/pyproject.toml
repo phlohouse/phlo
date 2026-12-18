@@ -28,6 +28,9 @@ sling = "phlo_sling.plugin:SlingAssetProvider"
 [project.entry-points."phlo.plugins.cli"]
 sling = "phlo_sling.cli_plugin:SlingCliPlugin"
 
+[project.entry-points."phlo.plugins.resources"]
+sling = "phlo_sling.plugin:SlingResourceProvider"
+
 [project.entry-points."phlo.plugins.ingestion_providers"]
 sling = "phlo_sling.plugin:SlingIngestionProvider"
 

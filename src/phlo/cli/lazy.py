@@ -32,6 +32,7 @@ ROOT_SECTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "dbt",
             "transform",
             "sling",
+            "connections",
         ),
     ),
     (

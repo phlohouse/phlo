@@ -15,6 +15,7 @@ on:
     paths:
       - .github/workflows/live-packages.yml
       - packages/phlo-testing/src/phlo_testing/live.py
+      - packages/phlo-testing/src/phlo_testing/warehouse_emulators/**
       - packages/*/tests/test_live_*.py
       - registry/support/v1.json
 

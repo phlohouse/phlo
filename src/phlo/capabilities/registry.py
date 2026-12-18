@@ -33,6 +33,7 @@ from phlo.capabilities.specs import (
     CatalogSpec,
     ConnectClientSpec,
     ConnectEndpointSpec,
+    ConnectionTypeSpec,
     CoordinationLockSpec,
     DataMigrationSourceSpec,
     DatasetEvidenceSourceSpec,
@@ -227,6 +228,12 @@ CAPABILITY_FAMILIES: dict[str, CapabilityFamilyDefinition[Any, Any]] = {
         spec_type=ExportDestinationSpec,
         key=lambda spec: spec.name,
         provider_method="get_export_destinations",
+    ),
+    "connection_type": CapabilityFamilyDefinition(
+        name="connection_type",
+        spec_type=ConnectionTypeSpec,
+        key=lambda spec: spec.name,
+        provider_method="get_connection_types",
     ),
     "alert_source": CapabilityFamilyDefinition(
         name="alert_source",

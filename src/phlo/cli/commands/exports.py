@@ -38,7 +38,7 @@ def _emit_error(message: str, output_json: bool, reason: str = "configuration_er
     return 1
 
 
-def _in_service(child: list[str]) -> int | None:
+def run_in_orchestrator(child: list[str]) -> int | None:
     """Run ``child`` in the orchestrator's service container; None when there is no stack."""
     from phlo.cli.commands.services.utils import ensure_phlo_dir
     from phlo.cli.infrastructure.compose import compose_base_cmd, host_identity_exec_args
@@ -135,7 +135,7 @@ def _test_local(name: str, output_json: bool) -> int:
 def test_cmd(name: str, local: bool, output_json: bool = False) -> None:
     """Connect to one destination and confirm it can be used; writes nothing."""
     child = ["phlo", "exports", "test", name, "--local", *(["--json"] if output_json else [])]
-    status = None if local else _in_service(child)
+    status = None if local else run_in_orchestrator(child)
     if status is None:
         status = _test_local(name, output_json)
     if status:
@@ -236,7 +236,7 @@ def deliver_cmd(
         child += ["--to", item]
     if output_json:
         child.append("--json")
-    status = None if local else _in_service(child)
+    status = None if local else run_in_orchestrator(child)
     if status is None:
         status = _deliver_local(export_name, to, output_json)
     if status:
