@@ -159,7 +159,7 @@ def read_usage(binary: str, containers: Sequence[str]) -> list[ContainerUsageSam
 
 
 def stream_command(binary: str, *extra: str) -> list[str]:
-    """``stats`` for every running container, kept running, in the shared template."""
+    """The kept-running ``stats`` command for every running container, in the shared template."""
     return [binary, "stats", "--format", _TEMPLATE, *extra]
 
 

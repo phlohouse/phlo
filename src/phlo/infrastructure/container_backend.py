@@ -604,7 +604,7 @@ class DockerBackend:
         return read_usage("docker", containers)
 
     def usage_stream_command(self) -> list[str]:
-        """``docker stats`` kept running; it refreshes about once a second."""
+        """Docker's kept-running ``docker stats``; it refreshes about once a second."""
         return stream_command("docker")
 
     def runtime_capacity(self) -> RuntimeCapacity | None:
@@ -840,7 +840,7 @@ class PodmanBackend:
         return read_usage("podman", containers)
 
     def usage_stream_command(self) -> list[str]:
-        """``podman stats`` kept running, refreshed every second."""
+        """Podman's kept-running ``podman stats``, refreshed every second."""
         return stream_command("podman", "--interval", "1")
 
     def runtime_capacity(self) -> RuntimeCapacity | None:
