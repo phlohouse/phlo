@@ -68,9 +68,12 @@ def discard_refusal(report: Mapping[str, Any] | None) -> str | None:
     ):
         return "This run's staging data is already gone."
     status = report.get("status")
-    if status in _ENDED:
-        return None
-    if status == "promotion_blocked" and report.get("failure_reason") in _NOT_PUBLISHED:
+    ended = status in _ENDED or (
+        status == "promotion_blocked" and report.get("failure_reason") in _NOT_PUBLISHED
+    )
+    if ended and not report.get("branch"):
+        return "This run never staged anything, so there is nothing to discard."
+    if ended:
         return None
     return (
         f"This run has not ended unpublished (status: {status}). Only failed, cancelled, "

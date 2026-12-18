@@ -265,6 +265,17 @@ def test_a_queued_launch_that_started_blocks_through_its_report(queue):
     assert queue.blockers("cron-2", now=NOW) == []
 
 
+def test_a_launch_still_waiting_its_turn_is_kept_past_the_queue_cap(queue):
+    """A long backfill's last partitions wait hours behind live runs of the earlier ones."""
+    queue.enqueue("request-1", ["events"], joinable=False, now=NOW - STALE_AFTER * 2)
+    queue.keep_waiting("request-1", now=NOW - timedelta(minutes=1))
+    assert queue.drop_stale(now=NOW) == []
+    queue.enqueue("cron-2", ["events"], now=NOW)
+    assert queue.blockers("cron-2", now=NOW) == ["request-1"]
+    assert [launch.logical_run_id for launch in queue.queued()] == ["request-1", "cron-2"]
+    assert queue.drop_stale(now=NOW + STALE_AFTER) == ["request-1", "cron-2"]
+
+
 def test_waiting_in_line_holds_its_place_while_it_waits(queue, monkeypatch):
     from phlo.orchestrators.wap import serial
 

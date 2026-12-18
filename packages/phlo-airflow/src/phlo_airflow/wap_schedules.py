@@ -190,6 +190,7 @@ def start_request(
         REQUESTED_LAUNCH_KIND,
         holding_place,
         project_launch_queue,
+        record_failed_request,
     )
 
     from phlo_airflow import wap
@@ -223,7 +224,10 @@ def start_request(
         [run] = runs
         tags = {str(k): str(v) for k, v in (launch.get("tags") or {}).items()}
         with holding_place(queue, logical):
-            _wait_for_earlier_runs(queue, logical, RUN_TIMEOUT_SECONDS)
+            # A backfill queues every partition at once: allow a run's time
+            # for each launch ahead in line, not one in all.
+            ahead = len(queue.blockers(logical))
+            _wait_for_earlier_runs(queue, logical, RUN_TIMEOUT_SECONDS * max(1, ahead))
             with queue.claim(logical) as claimed:
                 if not claimed or _evidence().read_report(logical):
                     raise AirflowSkipException(f"{logical} is being launched by another run.")
@@ -235,6 +239,12 @@ def start_request(
                     tags={**tags, TRIGGER_TAG: REQUEST_TRIGGER},
                     run_timeout=RUN_TIMEOUT_SECONDS,
                 )
+    except AirflowSkipException:
+        raise
+    except BaseException as exc:
+        # Nothing asks again for an API request: give it a visible outcome.
+        record_failed_request(logical, exc)
+        raise
     finally:
         if owned:
             queue.dequeue(logical)

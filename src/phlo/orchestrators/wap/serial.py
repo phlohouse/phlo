@@ -84,6 +84,8 @@ class QueuedLaunch:
     joinable: bool = True
     # Kept in line by a live process (``holding_place``); dropped once it stops.
     held: bool = False
+    # Last time its consumer saw it still waiting its turn (``keep_waiting``).
+    refreshed_at: datetime | None = None
 
 
 def _expired(launch: QueuedLaunch, now: datetime) -> bool:
@@ -91,7 +93,10 @@ def _expired(launch: QueuedLaunch, now: datetime) -> bool:
 
     Held launches live as long as their holder's heartbeat (see ``_read``).
     """
-    return not launch.held and launch.queued_at + STALE_AFTER <= now
+    if launch.held:
+        return False
+    alive_since = max(launch.queued_at, launch.refreshed_at or launch.queued_at)
+    return alive_since + STALE_AFTER <= now
 
 
 def _parse_time(value: Any) -> datetime | None:
@@ -240,6 +245,21 @@ class WapLaunchQueue:
         self._write(path, record)
         return self.get(logical_run_id)
 
+    def keep_waiting(self, logical_run_id: str, *, now: datetime | None = None) -> None:
+        """Say a queued launch is still waiting its turn behind live runs.
+
+        A launch queued long before its turn (a long backfill's last
+        partitions) would otherwise pass ``STALE_AFTER`` and be dropped while
+        the runs ahead of it are still going. Its place in line is unchanged.
+        """
+        path = self._path(logical_run_id)
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return
+        record["refreshed_at"] = (now or datetime.now(UTC)).isoformat()
+        self._write(path, record)
+
     def heartbeat(self, logical_run_id: str) -> None:
         """Say the command waiting on this launch is still there."""
         # Dequeued meanwhile, or the volume hiccuped: the next beat retries.
@@ -357,6 +377,7 @@ class WapLaunchQueue:
             build=record.get("build"),
             joinable=record.get("joinable", True) is not False,
             held=record.get("held") is True,
+            refreshed_at=_parse_time(record.get("refreshed_at")),
         )
 
 
@@ -408,6 +429,25 @@ def request_launch(
         },
         # A person's request is theirs: no schedule joins it, it joins none.
         joinable=False,
+    )
+
+
+def record_failed_request(logical_run_id: str, error: BaseException) -> None:
+    """Give a requested launch that failed before its report existed an outcome.
+
+    A cron tick or watched change fires again; nothing asks again for a
+    request made through the API, so without a report it would look queued
+    forever. A launch that got far enough to write its report keeps it.
+    """
+    from phlo.orchestrators.wap.launch import _evidence, write_wap_report
+
+    if _evidence().read_report(logical_run_id) is not None:
+        return
+    write_wap_report(
+        logical_run_id,
+        status="launch_rejected",
+        failure_reason="launch_failed",
+        launch_error=f"The requested launch could not be prepared, so nothing ran: {error}",
     )
 
 

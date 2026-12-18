@@ -2174,6 +2174,23 @@ def test_discard_request_deletes_a_failed_runs_branch_on_the_next_tick(monkeypat
         request_discard(tmp_path, logical_run_id, actor="local:me")
 
 
+def test_a_launch_that_never_staged_anything_cannot_be_discarded(monkeypatch, tmp_path):
+    from phlo.wap_discard import DiscardError, WapDiscards, request_discard
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    write_wap_report("request-failed", status="launch_rejected", failure_reason="launch_failed")
+    with pytest.raises(DiscardError, match="never staged"):
+        request_discard(tmp_path, "request-failed", actor="local:me")
+    # A request recorded before this refusal existed must not stop the tick.
+    discards = WapDiscards(tmp_path)
+    discards.record("request-failed", actor="local:me", reason=None)
+    assert discards.requested() == ["request-failed"]
+    instance = MagicMock()
+    instance.get_runs.return_value = []
+    _promotion_tick(monkeypatch, instance, MagicMock())
+    assert discards.requested() == []
+
+
 def test_discard_waits_for_a_run_still_going_and_refuses_published_runs(monkeypatch, tmp_path):
     """A re-execution still running keeps the branch; a published run is never discarded."""
     from phlo.wap_discard import DiscardError, WapDiscards, discard_refusal, request_discard
@@ -2208,12 +2225,16 @@ def test_discard_waits_for_a_run_still_going_and_refuses_published_runs(monkeypa
     )
     # Held for good: the target moved on in the same tables, so it can never publish.
     assert (
-        discard_refusal({"status": "promotion_blocked", "failure_reason": "target_hash_drift"})
+        discard_refusal(
+            {"status": "promotion_blocked", "failure_reason": "target_hash_drift", "branch": "b"}
+        )
         is None
     )
-    assert discard_refusal({"status": "launch_rejected"}) is None
+    assert discard_refusal({"status": "launch_rejected", "branch": "b"}) is None
     assert (
-        discard_refusal({"status": "promotion_blocked", "failure_reason": "asset_checks_failed"})
+        discard_refusal(
+            {"status": "promotion_blocked", "failure_reason": "asset_checks_failed", "branch": "b"}
+        )
         is None
     )
     with pytest.raises(DiscardError, match="has not ended unpublished"):

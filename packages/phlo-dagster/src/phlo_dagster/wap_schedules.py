@@ -149,32 +149,16 @@ def launch_unattended_wap(
                 environment,
             )
         except Exception as exc:
-            from phlo.orchestrators.wap.serial import REQUESTED_LAUNCH_KIND
+            from phlo.orchestrators.wap.serial import (
+                REQUESTED_LAUNCH_KIND,
+                record_failed_request,
+            )
 
             if trigger.kind == REQUESTED_LAUNCH_KIND:
-                _record_failed_request(logical_run_id, exc)
+                record_failed_request(logical_run_id, exc)
             raise
         finally:
             queue.dequeue(logical_run_id)
-
-
-def _record_failed_request(logical_run_id: str, error: Exception) -> None:
-    """Give a requested launch that failed before its report existed an outcome.
-
-    A cron tick or watched change fires again; nothing re-asks for a request
-    made from the Observatory, so without a report it would look queued forever.
-    """
-    from phlo.orchestrators.wap.launch import write_wap_report
-    from phlo.wap_evidence import WapEvidence
-
-    if WapEvidence(_project_root()).read_report(logical_run_id) is not None:
-        return  # Preparation got far enough to record its own outcome.
-    write_wap_report(
-        logical_run_id,
-        status="launch_rejected",
-        failure_reason="launch_failed",
-        launch_error=f"The requested launch could not be prepared, so nothing ran: {error}",
-    )
 
 
 def _submit_unattended_wap(
@@ -346,6 +330,8 @@ def _start_queued_launches(context: dg.SensorEvaluationContext) -> Any:
             # partition): their command launches it, not this sensor.
             continue
         if queue.blockers(queued.logical_run_id):
+            # Waiting behind live runs is not abandonment (a long backfill).
+            queue.keep_waiting(queued.logical_run_id)
             continue
         trigger = WapTrigger(str(launch["kind"]), str(launch["name"]), str(launch["occurrence"]))
         if trigger.logical_run_id != queued.logical_run_id:

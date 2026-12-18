@@ -1694,7 +1694,11 @@ def _carry_out_discards(
             logger.warning("wap_discard_refused", run_id=logical_run_id, reason=refusal)
             discards.finish(logical_run_id)
             continue
-        branch_name = str(report["branch"])
+        branch_name = str(report.get("branch") or "")
+        if not branch_name:
+            # Nothing was staged (refused when asked; guards older requests).
+            discards.finish(logical_run_id)
+            continue
         if not _cleanup_owned_wap_branch(catalog, branch_name, query_catalog_manager):
             logger.warning("wap_discard_incomplete", run_id=logical_run_id, branch_name=branch_name)
             continue

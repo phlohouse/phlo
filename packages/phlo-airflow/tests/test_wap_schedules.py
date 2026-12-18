@@ -320,6 +320,32 @@ def test_a_request_run_that_loses_the_claim_leaves_the_record_to_its_owner(launc
     assert launches == []
 
 
+def test_a_request_that_fails_to_prepare_ends_rejected(launches, monkeypatch, tmp_path):
+    """Nothing asks again for an Observatory request, so a failure must be visible."""
+    from phlo.orchestrators.wap.serial import WapLaunchQueue, request_launch
+
+    written: dict = {}
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.launch.write_wap_report",
+        lambda logical, **fields: written.setdefault(logical, fields),
+    )
+
+    def start_batch(assets, **kwargs):
+        raise RuntimeError("catalog unavailable")
+
+    monkeypatch.setattr(wap, "start_batch", start_batch)
+    queue = WapLaunchQueue(tmp_path)
+    queued = request_launch(queue, assets=["orders"], requested_by="a", request_id="k")
+    with pytest.raises(RuntimeError, match="catalog unavailable"):
+        wap_schedules.start_request(
+            [_orders_spec()], {"orders": "phlo_orders"}, **_request_context(queued.logical_run_id)
+        )
+    fields = written[queued.logical_run_id]
+    assert (fields["status"], fields["failure_reason"]) == ("launch_rejected", "launch_failed")
+    assert "catalog unavailable" in fields["launch_error"]
+    assert queue.get(queued.logical_run_id) is None
+
+
 def test_the_requests_dag_starts_one_launch_and_records_its_run():
     from airflow.sdk import DAG
 
