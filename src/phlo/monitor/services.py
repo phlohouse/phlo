@@ -2,7 +2,9 @@
 
 Each sample reads every container of the project (stopped ones too) and,
 when the runtime has the :class:`~phlo.infrastructure.container_usage.ContainerUsage`
-capability, what each running container uses of the machine. Two samples
+capability, what each running container uses of the machine (from a kept
+running :class:`~phlo.infrastructure.container_usage.UsageStream` when the
+runtime has one, so a sample is quick). Two samples
 in a row turn the runtime's running totals into rates and show what
 changed: a service that went down, came back, turned unhealthy, restarted
 or ran out of memory.
@@ -21,6 +23,7 @@ from phlo.infrastructure.container_usage import (
     ContainerUsage,
     ContainerUsageSample,
     RuntimeCapacity,
+    UsageStream,
 )
 from phlo.monitor.text import parse_time
 
@@ -158,8 +161,10 @@ class ServiceMonitor:
         available: Callable[[], tuple[bool, str | None]] | None = None,
         capacity: Callable[[], RuntimeCapacity | None] | None = None,
         clock: Callable[[], float] = monotonic,
+        usage_stream: UsageStream | None = None,
     ) -> None:
         self._runtime = runtime
+        self._stream = usage_stream
         self._project = project_name
         self._available = available
         self._capacity = capacity
@@ -172,6 +177,11 @@ class ServiceMonitor:
         self.network_history: deque[float] = deque(maxlen=HISTORY)
         self.disk_history: deque[float] = deque(maxlen=HISTORY)
         self._sampled = False
+
+    def close(self) -> None:
+        """Stop the runtime's kept-running stats, if they were started."""
+        if self._stream is not None:
+            self._stream.close()
 
     def sample(self, now: datetime | None = None) -> ServiceSnapshot:
         """Read the runtime once."""
@@ -194,7 +204,19 @@ class ServiceMonitor:
         runtime = self._runtime
         usage_available = isinstance(runtime, ContainerUsage)
         if isinstance(runtime, ContainerUsage) and running:
-            usage = runtime.container_usage(running)
+            # The kept-running stats answer at once; a one-off read takes the
+            # runtime about two seconds.
+            if self._stream is not None:
+                self._stream.revive()
+            if self._stream is not None and self._stream.alive:
+                usage = self._stream.latest(running)
+                if usage is not None and len(usage) < len(running):
+                    # The stream has nothing fresh for some services (it has
+                    # not answered yet, or hangs): read them all now rather
+                    # than show old numbers as current.
+                    usage = None
+            if usage is None:
+                usage = runtime.container_usage(running)
         changes: list[ServiceChange] = []
         rows = self._fold(details, {s.container: s for s in usage or []}, now, changes)
         snapshot = ServiceSnapshot(

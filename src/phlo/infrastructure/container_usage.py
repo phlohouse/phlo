@@ -8,14 +8,22 @@ runtime's name.
 Docker and Podman both answer ``stats --no-stream`` with the same Go
 template fields, so one template is read for both. Network and disk are
 running totals; a caller turns two samples into a rate.
+
+A one-off ``stats --no-stream`` takes the runtime about two seconds, since it
+measures CPU over an interval. A runtime that can also keep ``stats`` running
+implements :class:`ContainerUsageStream`; :class:`UsageStream` reads that
+command and always holds each container's latest sample, so a caller that
+looks every second sees readings at most a second old.
 """
 
 from __future__ import annotations
 
 import re
 import subprocess
-from collections.abc import Sequence
+import threading
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from time import monotonic
 from typing import Protocol, runtime_checkable
 
 _TIMEOUT_SECONDS = 15.0
@@ -63,6 +71,14 @@ class ContainerUsage(Protocol):
 
     def runtime_capacity(self) -> RuntimeCapacity | None:
         """The CPUs and memory the runtime's containers share, or None when it did not answer."""
+
+
+@runtime_checkable
+class ContainerUsageStream(Protocol):
+    """A runtime that can keep reporting what its containers use."""
+
+    def usage_stream_command(self) -> list[str]:
+        """Command that writes one ``stats`` template line per running container, repeatedly."""
 
 
 @dataclass(frozen=True)
@@ -140,6 +156,96 @@ def read_usage(binary: str, containers: Sequence[str]) -> list[ContainerUsageSam
         return None
     samples = (parse_usage_line(line) for line in result.stdout.splitlines())
     return [sample for sample in samples if sample is not None]
+
+
+def stream_command(binary: str, *extra: str) -> list[str]:
+    """The kept-running ``stats`` command for every running container, in the shared template."""
+    return [binary, "stats", "--format", _TEMPLATE, *extra]
+
+
+# The cursor and erase codes a runtime writes between refreshes of ``stats``.
+_TERMINAL_CODES = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+# A sample older than this is from a container the stream no longer reports.
+STREAM_MAX_AGE_SECONDS = 5.0
+STREAM_RESTART_SECONDS = 10.0
+
+
+class UsageStream:
+    """Keeps a runtime's ``stats`` running and holds each container's latest sample."""
+
+    def __init__(
+        self,
+        command: Sequence[str],
+        *,
+        popen: Callable[..., subprocess.Popen[str]] = subprocess.Popen,
+        clock: Callable[[], float] = monotonic,
+    ) -> None:
+        self._clock = clock
+        self._command = list(command)
+        self._popen = popen
+        self._latest: dict[str, tuple[float, ContainerUsageSample]] = {}
+        self._lock = threading.Lock()
+        self._process: subprocess.Popen[str] | None = None
+        self._started = clock()
+        self._start()
+
+    def _start(self) -> None:
+        self._started = self._clock()
+        try:
+            self._process = self._popen(
+                self._command,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                stdin=subprocess.DEVNULL,
+                text=True,
+                errors="replace",
+            )
+        except OSError:
+            self._process = None
+            return
+        threading.Thread(target=self._read, args=(self._process,), daemon=True).start()
+
+    def revive(self) -> None:
+        """Start ``stats`` again if it stopped (the runtime restarted, or was not up yet).
+
+        Tried at most every ``STREAM_RESTART_SECONDS``, so a runtime that keeps
+        refusing is not asked every second.
+        """
+        if self.alive or self._clock() - self._started < STREAM_RESTART_SECONDS:
+            return
+        self._start()
+
+    def _read(self, process: subprocess.Popen[str]) -> None:
+        if process.stdout is None:
+            return
+        for line in process.stdout:
+            sample = parse_usage_line(_TERMINAL_CODES.sub("", line).rstrip("\n"))
+            if sample is not None:
+                with self._lock:
+                    self._latest[sample.container] = (self._clock(), sample)
+
+    @property
+    def alive(self) -> bool:
+        """Whether the runtime is still reporting."""
+        return self._process is not None and self._process.poll() is None
+
+    def latest(self, containers: Sequence[str]) -> list[ContainerUsageSample] | None:
+        """The newest sample of each named container, or None once the stream has stopped."""
+        if not self.alive:
+            return None
+        oldest = self._clock() - STREAM_MAX_AGE_SECONDS
+        with self._lock:
+            found = (self._latest.get(name) for name in containers)
+            return [sample for at, sample in (f for f in found if f) if at >= oldest]
+
+    def close(self) -> None:
+        """Stop the runtime's ``stats``."""
+        if self._process is not None and self._process.poll() is None:
+            self._process.terminate()
+            try:
+                self._process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                self._process.kill()
 
 
 _CAPACITY_TEMPLATES = {

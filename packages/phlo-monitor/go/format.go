@@ -12,36 +12,6 @@ import (
 // rex-stack's agent monitor (internal/monitor/view.go, MIT, Copyright (c)
 // 2026 Tornike Gomareli).
 
-// amount writes a metric's value for a column.
-func amount(k int, v float64) string {
-	if k == mCPU {
-		return percent(v)
-	}
-	if k == mMem {
-		return size(v)
-	}
-	return rate(v)
-}
-
-// figure splits a total into the number and its unit, which is dimmer.
-func figure(k int, v float64) (string, string) {
-	if k == mCPU {
-		if v < 10 {
-			return fmt.Sprintf("%.1f", v), "%"
-		}
-		return fmt.Sprintf("%.0f", v), "%"
-	}
-	s := size(v)
-	num, unit := s, " B"
-	if last := s[len(s)-1]; last > '9' {
-		num, unit = s[:len(s)-1], " "+string(last)+"B"
-	}
-	if k == mNet || k == mDisk {
-		unit += "/s"
-	}
-	return num, unit
-}
-
 func percent(v float64) string {
 	switch {
 	case v < 0.05:
@@ -171,6 +141,9 @@ func statusWord(s string) string {
 	}
 	if s == "CANCELING" {
 		return "cancelling"
+	}
+	if s == "STARTED" {
+		return "running"
 	}
 	return strings.ToLower(strings.ReplaceAll(s, "_", " "))
 }

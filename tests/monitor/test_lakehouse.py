@@ -74,6 +74,10 @@ def test_assets_are_read_page_by_page_in_the_environment() -> None:
         ),
         (httpx.Response(500, text="boom"), "500: boom"),
         (httpx.Response(409, json={"other": 1}), '409: {"other": 1}'),
+        (
+            httpx.Response(409, json={"detail": {"error": "operation_in_progress"}}),
+            "409: operation in progress",
+        ),
         (httpx.Response(200, text="not json"), "not JSON"),
     ],
 )

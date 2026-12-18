@@ -1,0 +1,2 @@
+# `go build` in go/ writes a binary named after the directory.
+/go/go
