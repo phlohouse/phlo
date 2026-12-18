@@ -159,6 +159,13 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 - Applicable gates: none.
 - Blockers: none.
 
+### `phlo-bigquery`
+
+- Target profile: `outside_v1`; target status: `preview`.
+- Current maturity: `preview`; readiness: `not gated`.
+- Applicable gates: none.
+- Blockers: none.
+
 ### `phlo-catalog-plugin`
 
 - Target profile: `outside_v1`; target status: `preview`.
@@ -192,6 +199,13 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 - Target profile: `blessed_core`; target status: `supported`.
 - Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`, `maintenance`.
+- Blockers: none.
+
+### `phlo-databricks`
+
+- Target profile: `outside_v1`; target status: `preview`.
+- Current maturity: `preview`; readiness: `not gated`.
+- Applicable gates: none.
 - Blockers: none.
 
 ### `phlo-dbt`

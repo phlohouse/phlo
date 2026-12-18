@@ -40,7 +40,7 @@ def lake(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> DuckLakeResource:
     settings.ducklake_extension_directory = str(Path.home() / ".duckdb" / "extensions")
     store = DuckLakeResource(settings)
     monkeypatch.setattr(sling, "Sling", FakeSling)
-    monkeypatch.setattr("phlo_sling.connections.apply_sling_connection_env", lambda: None)
+    monkeypatch.setattr("phlo_sling.connections.apply_sling_connection_env", lambda **_: None)
     monkeypatch.setattr("phlo_sling.staged.resolve_table_store", lambda runtime: store)
     clear_sling_assets()
     yield store

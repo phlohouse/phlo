@@ -117,13 +117,15 @@ class SlingIngester(BaseIngester):
         emitter.emit_start()
 
         try:
-            from sling import Sling
             from phlo_sling.connections import apply_sling_connection_env
+            from phlo_sling.runtime import sling_module
+
+            Sling = sling_module().Sling
 
             # Connections must be in the environment before Sling resolves
             # src_conn/tgt_conn names; auto-discovered values never overwrite
-            # variables that are already set.
-            apply_sling_connection_env()
+            # variables that are already set, phlo.yaml connections do.
+            apply_sling_connection_env(names=self._connection_names())
             if config.staged or not self._has_destination():
                 return self._run_staged(partition_key, emitter, start_time)
             sling_kwargs = self._build_sling_kwargs(partition_key)
@@ -189,6 +191,14 @@ class SlingIngester(BaseIngester):
             )
             raise
 
+    def _connection_names(self) -> list[str | None]:
+        """The source and target connection names, after the function's overrides."""
+        config = self.replication_config
+        return [
+            self.overrides.get("src_conn") or config.source_conn,
+            self.overrides.get("tgt_conn") or config.target_conn,
+        ]
+
     def _has_destination(self) -> bool:
         """Whether the config or the function's overrides name a Sling destination.
 
@@ -207,8 +217,6 @@ class SlingIngester(BaseIngester):
         self, partition_key: str | None, emitter: Any, start_time: float
     ) -> IngestionResult:
         """Stage Sling's output privately, apply the shared policies, then commit."""
-        from sling import Sling
-
         from phlo.capabilities.change_merge import require_change_merge_support
         from phlo.ingest_policies import IngestPolicies
 
@@ -220,6 +228,9 @@ class SlingIngester(BaseIngester):
             resolve_key_if_needed,
             resolve_table_store,
         )
+        from phlo_sling.runtime import sling_module
+
+        Sling = sling_module().Sling
 
         config = self.replication_config
         policies = IngestPolicies(
@@ -326,6 +337,7 @@ class SlingIngester(BaseIngester):
             kwargs["tgt_options"] = config.target_options
 
         kwargs.update(self.overrides)
+        _apply_target_bulk_setting(kwargs)
         if extra_where:
             existing = kwargs.get("where")
             kwargs["where"] = f"({existing}) AND {extra_where}" if existing else extra_where
@@ -352,3 +364,12 @@ class SlingIngester(BaseIngester):
             )
 
         return kwargs
+
+
+def _apply_target_bulk_setting(kwargs: dict[str, Any]) -> None:
+    """Merge the target connection's bulk setting under any explicit target options."""
+    from phlo_sling.connections import target_bulk_options
+
+    defaults = target_bulk_options(kwargs.get("tgt_conn"))
+    if defaults:
+        kwargs["tgt_options"] = {**defaults, **(kwargs.get("tgt_options") or {})}

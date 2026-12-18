@@ -35,7 +35,9 @@ Each package's support status (supported, preview, or development only), whether
 | `phlo-airbyte` | Airbyte connections as ingestion assets |
 | `phlo-airflow` | Apache Airflow orchestration |
 | `phlo-fivetran` | Fivetran integration |
-| `phlo-snowflake` | Snowflake query engine |
+| `phlo-snowflake` | Snowflake query engine and warehouse connection |
+| `phlo-bigquery` | BigQuery warehouse connection |
+| `phlo-databricks` | Databricks warehouse connection |
 | `phlo-alloy` | Telemetry collector |
 | `phlo-clickhouse` | ClickHouse storage |
 | `phlo-clickstack` | ClickHouse observability stack |
@@ -195,6 +197,20 @@ Runs or records syncs of connections set up in Fivetran and records the tables t
 Makes a Snowflake account the project's query engine through the Snowflake SQL API, so the Query page and quality checks run there and phlo-transform builds models in it. Install with `uv add phlo-snowflake` (or `phlo[snowflake]`). Support tier: preview. Settings class: `SnowflakeSettings`.
 
 **Enable:** Install it, set `capabilities.defaults.query_engine: snowflake` in `phlo.yaml`, set `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER`, `SNOWFLAKE_WAREHOUSE` and `SNOWFLAKE_DATABASE`, and store one credential with `phlo secrets set`: `SNOWFLAKE_TOKEN` (programmatic access token) or `SNOWFLAKE_PRIVATE_KEY` (key-pair authentication; or `SNOWFLAKE_PRIVATE_KEY_FILE`). **Settings:** also `SNOWFLAKE_SCHEMA`, `SNOWFLAKE_ROLE`, and `SNOWFLAKE_ENDPOINT` for a private link or an emulator. **Runs through Dagster as:** no assets of its own; transform assets build in Snowflake when phlo-transform is the transformation provider.
+
+**As a connection:** `type: snowflake` under `connections:` in `phlo.yaml` (`account`, `user`, optional `warehouse`, `database`, `schema`, `role`, `host`, and one of `token`, `private_key` or `password`). Sling, dlt and `connection://` export destinations use it; see [Read from and deliver to warehouses](../guides/connect-warehouses.md).
+
+## phlo-bigquery
+
+BigQuery as a warehouse that Sling and dlt read from and exports deliver to. Install with `uv add phlo-bigquery` (or `phlo[bigquery]`). Support tier: preview.
+
+**Enable:** `type: bigquery` under `connections:` in `phlo.yaml`: `project`, optional `dataset`, `location` and `bucket` (Sling's bulk staging bucket), and one of `key` (a service account key, from `phlo secrets set`), `key_file` or `application_default: true`. **Runs through Dagster as:** no assets of its own; `@phlo.ingest.sling` and `@phlo.ingest.dlt` assets read through the connection. See [Read from and deliver to warehouses](../guides/connect-warehouses.md).
+
+## phlo-databricks
+
+A Databricks SQL warehouse that Sling and dlt read from and exports deliver to. Install with `uv add phlo-databricks` (or `phlo[databricks]`). Support tier: preview.
+
+**Enable:** `type: databricks` under `connections:` in `phlo.yaml`: `host`, `http_path`, optional `catalog` and `schema`, and either `token` or `client_id` with `client_secret` (a service principal). **Runs through Dagster as:** no assets of its own; `@phlo.ingest.sling` and `@phlo.ingest.dlt` assets read through the connection. See [Read from and deliver to warehouses](../guides/connect-warehouses.md).
 
 ## phlo-alloy
 

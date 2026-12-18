@@ -27,7 +27,7 @@ def test_run_command_derives_target_object_from_stream(monkeypatch) -> None:
         def run(self) -> None:
             captured["ran"] = True
 
-    monkeypatch.setattr("phlo_sling.cli_commands.apply_sling_connection_env", lambda: {})
+    monkeypatch.setattr("phlo_sling.cli_commands.apply_sling_connection_env", lambda **_: {})
     monkeypatch.setattr("sling.Sling", _FakeSling)
 
     result = CliRunner().invoke(
@@ -54,7 +54,7 @@ def test_run_command_uses_configured_default_mode(monkeypatch) -> None:
         def run(self) -> None:
             captured["ran"] = True
 
-    monkeypatch.setattr("phlo_sling.cli_commands.apply_sling_connection_env", lambda: {})
+    monkeypatch.setattr("phlo_sling.cli_commands.apply_sling_connection_env", lambda **_: {})
     monkeypatch.setattr(
         "phlo_sling.cli_commands.get_settings",
         lambda: type("Settings", (), {"sling_default_mode": "full-refresh"})(),
@@ -73,7 +73,7 @@ def test_run_command_uses_configured_default_mode(monkeypatch) -> None:
 
 def test_run_command_requires_object_for_wildcard_stream(monkeypatch) -> None:
     """Wildcard streams need an explicit target object in ad-hoc mode."""
-    monkeypatch.setattr("phlo_sling.cli_commands.apply_sling_connection_env", lambda: {})
+    monkeypatch.setattr("phlo_sling.cli_commands.apply_sling_connection_env", lambda **_: {})
 
     result = CliRunner().invoke(
         run_command,
@@ -97,7 +97,7 @@ def test_discover_command_uses_sling_conns_discover(monkeypatch) -> None:
             stderr="",
         )
 
-    monkeypatch.setattr("phlo_sling.cli_commands.apply_sling_connection_env", lambda: {})
+    monkeypatch.setattr("phlo_sling.cli_commands.apply_sling_connection_env", lambda **_: {})
     monkeypatch.setattr("phlo_sling.cli_commands._run_sling_cli_command", _run_command)
 
     result = CliRunner().invoke(
@@ -122,7 +122,7 @@ def test_discover_command_returns_empty_json_for_no_matches(monkeypatch) -> None
             stderr="",
         )
 
-    monkeypatch.setattr("phlo_sling.cli_commands.apply_sling_connection_env", lambda: {})
+    monkeypatch.setattr("phlo_sling.cli_commands.apply_sling_connection_env", lambda **_: {})
     monkeypatch.setattr("phlo_sling.cli_commands._run_sling_cli_command", _run_command)
 
     result = CliRunner().invoke(
@@ -141,7 +141,7 @@ def test_discover_command_hides_raw_sling_error(monkeypatch) -> None:
     def _run_command(args: list[str]) -> subprocess.CompletedProcess[str]:
         raise RuntimeError("binary blew up with secret DSN")
 
-    monkeypatch.setattr("phlo_sling.cli_commands.apply_sling_connection_env", lambda: {})
+    monkeypatch.setattr("phlo_sling.cli_commands.apply_sling_connection_env", lambda **_: {})
     monkeypatch.setattr("phlo_sling.cli_commands._run_sling_cli_command", _run_command)
 
     result = CliRunner().invoke(discover_command, ["PHLO_POSTGRES"])

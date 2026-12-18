@@ -96,6 +96,15 @@ phlo sling discover PHLO_POSTGRES
 phlo sling discover PHLO_POSTGRES --schema public --format json
 ```
 
+### Warehouses and other named connections
+
+A name under `connections:` in `phlo.yaml` (a Snowflake, BigQuery or Databricks
+warehouse, from `phlo-snowflake`, `phlo-bigquery` or `phlo-databricks`) works as
+`source_conn`, `target_conn` and in `phlo sling run`. Its `sling:` settings are
+passed through, and `use_bulk: false` is carried into every write. Exports
+deliver into its tables with a `connection://<name>/<schema>` destination. See
+[Read from and deliver to warehouses](../../docs/guides/connect-warehouses.md).
+
 ## Configuration
 
 The following environment variables can be used to configure Sling:
