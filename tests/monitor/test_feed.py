@@ -29,6 +29,7 @@ class FakeApi:
         self.partitions: list[str] = []
         self.freshness: dict[str, str] = {}
         self.run_status = "FAILURE"
+        self.plan_hash = "plan-1"
 
     def _read(self, name: str, value: list[dict[str, Any]]) -> list[dict[str, Any]]:
         self.calls.append((name,))
@@ -90,6 +91,7 @@ class FakeApi:
             "selected_assets": [asset_id],
             "partition_keys": self.partitions,
             "estimated_rows": 1200,
+            "plan_hash": self.plan_hash,
         }
 
     def materialize(self, asset_id: str, plan: dict[str, Any]) -> dict[str, Any]:
@@ -429,14 +431,18 @@ def test_a_failed_run_carries_why_it_failed_read_once(tmp_path: Path) -> None:
 class _MovedOnApi(FakeApi):
     """phlo-api whose branch moved on between the plan and its confirmation, once."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, moved: bool = True) -> None:
         super().__init__()
         self.conflicts = 1
+        self.moved = moved
 
     def materialize(self, asset_id: str, plan: dict[str, Any]) -> dict[str, Any]:
         if self.conflicts:
             self.conflicts -= 1
-            raise ApiError("The ref changed. Refresh the estimate.", status=409)
+            if self.moved:
+                self.plan_hash = "moved-on"
+                raise ApiError("The ref changed. Refresh the estimate.", status=409)
+            raise ApiError("operation_in_progress", status=409)
         return super().materialize(asset_id, plan)
 
 
@@ -453,3 +459,16 @@ def test_a_plan_that_went_out_of_date_is_shown_again_not_run(tmp_path: Path) -> 
     assert again["confirm"]["title"] == "Materialize dlt_events"
     done = feed.answer({"op": "do", "token": again["confirm"]["token"]})
     assert done["toast"].startswith("materializing dlt_events")
+
+
+def test_a_refusal_with_the_same_plan_is_shown_as_it_is(tmp_path: Path) -> None:
+    api = _MovedOnApi(moved=False)
+    feed, _ = _feed(tmp_path, api=api)
+    token = feed.answer({"op": "plan", "action": "materialize", "target": "dlt_events"})["confirm"][
+        "token"
+    ]
+
+    refused = feed.answer({"op": "do", "token": token})
+
+    assert refused["error"] == "operation_in_progress"
+    assert "confirm" not in refused and "note" not in refused

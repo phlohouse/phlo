@@ -5,4 +5,5 @@
 
 ### Fixed
 - phlo-dagster: cancelling a `phlo materialize` run stops it. Nothing delivered the cancel to the process running it, so it ran on to the end; the run is now interrupted, ended after 10 seconds if a step does not return, and recorded as cancelled, and `phlo materialize` says it was cancelled.
-- phlo: confirming a materialization in `phlo monitor` after another run wrote to the branch shows the refreshed plan to confirm again, instead of an error.
+- phlo: confirming a materialization in `phlo monitor` after another run wrote to the branch shows the refreshed plan to confirm again, instead of an error. Other refusals, such as the same work already in progress, are shown as phlo-api words them.
+- phlo-monitor: when runs, phlo-api or services cannot be read, the overview and title say so instead of reading as all good.

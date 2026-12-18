@@ -181,6 +181,32 @@ func (m *model) take(msg message) {
 }
 
 // ready says whether the screen has anything to show yet.
+// unreadable is a source the feed could not read, and why.
+type unreadable struct{ what, why string }
+
+// unread are the sources that answered with a failure, so the screen never
+// reads as all good only because it could not see.
+func (m *model) unread() []unreadable {
+	var out []unreadable
+	if m.rn != nil && !m.rn.Available {
+		out = append(out, unreadable{"runs", or(m.rn.Note, "the run journal did not answer")})
+	}
+	if m.lake != nil && m.lake.Error != "" {
+		out = append(out, unreadable{"phlo-api", m.lake.Error})
+	}
+	if m.svc != nil && !m.svc.Available {
+		out = append(out, unreadable{"services", or(m.svc.Note, "the container runtime did not answer")})
+	}
+	return out
+}
+
+func or(s, otherwise string) string {
+	if s == "" {
+		return otherwise
+	}
+	return s
+}
+
 func (m *model) ready() bool { return m.svc != nil || m.lake != nil || m.rn != nil || m.ended != "" }
 
 func (m *model) feedEvent(e feedEvent) {
@@ -621,9 +647,12 @@ func (m *model) actions(it *item) []action {
 	case it.run != nil:
 		r := it.run
 		out = append(out, action{"enter", "open", func() { m.open(it) }})
-		if r.Status == "running" {
+		// Only what phlo-api accepts: cancel a run that is running and not
+		// already being cancelled, retry a run that failed.
+		switch {
+		case r.Status == "running" && r.Doing != "cancelling":
 			out = append(out, action{"c", "cancel", func() { m.plan("cancel", r.RunID) }})
-		} else {
+		case r.Status == "failed":
 			out = append(out, action{"r", "retry", func() { m.plan("retry", r.RunID) }})
 		}
 	case it.ast != nil:

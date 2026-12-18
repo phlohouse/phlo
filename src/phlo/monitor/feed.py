@@ -379,9 +379,12 @@ class Feed:
             danger=True,
         )
 
-    def _plan_materialize(self, asset_id: str) -> dict[str, Any]:
+    def _plan_materialize(
+        self, asset_id: str, plan: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
         api = self._api()
-        plan = api.materialize_plan(asset_id)
+        if plan is None:
+            plan = api.materialize_plan(asset_id)
         lines = [
             f"pipeline    {job_label(str(plan.get('job_name') or '-'))}",
             "assets      " + (", ".join(plan.get("selected_assets") or []) or asset_id),
@@ -403,10 +406,14 @@ class Feed:
             except ApiError as exc:
                 if exc.status != 409:
                     raise
-                # Something was written since the plan was shown (another run
-                # moved the branch on): show the plan as it is now and ask again.
+                # phlo-api refuses with 409 both when the plan went out of date
+                # and when the same work is already in hand. Only a plan whose
+                # hash moved on is shown again; any other refusal is its own.
+                now = api.materialize_plan(asset_id)
+                if now.get("plan_hash") == plan.get("plan_hash"):
+                    raise
                 raise _AskAgain(
-                    self._plan_materialize(asset_id),
+                    self._plan_materialize(asset_id, now),
                     "The lakehouse changed since that plan was shown. Check it again.",
                 ) from exc
             result = response.get("result") or {}

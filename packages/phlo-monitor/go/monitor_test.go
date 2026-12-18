@@ -377,3 +377,40 @@ func TestTheCursorStaysOnTheRowChosenWhenARunShowsTwice(t *testing.T) {
 		t.Errorf("the cursor moved from line %d to line %d", chosen, m.cursor)
 	}
 }
+
+func TestASourceThatCannotBeReadIsNeverAllGood(t *testing.T) {
+	m, _ := fedModel(t, 120, 40)
+	m.take(mustDecode(t, `{"type":"runs","data":{"available":false,"note":"the run journal is locked","runs":[]}}`))
+	c := m.draw()
+	if c.contains("all good") || c.contains("Nothing needs attention") {
+		t.Error("the screen reads as fine while runs cannot be read")
+	}
+	for _, want := range []string{"runs not readable", "runs cannot be read: the run journal is locked", "Runs cannot be read."} {
+		if !c.contains(want) {
+			t.Errorf("the overview does not say %q", want)
+		}
+	}
+}
+
+func TestRunKeysAreOnlyTheOnesTheApiAccepts(t *testing.T) {
+	m, _ := fedModel(t, 120, 40)
+	keys := func(r run) []string {
+		var out []string
+		for _, a := range m.actions(&item{run: &r}) {
+			out = append(out, a.key)
+		}
+		return out
+	}
+	cases := map[string]run{
+		"enter":   {Status: "ok"},
+		"enter ":  {Status: "cancelled"},
+		"enter  ": {Status: "running", Doing: "cancelling"},
+		"enter c": {Status: "running"},
+		"enter r": {Status: "failed"},
+	}
+	for want, r := range cases {
+		if got := strings.Join(keys(r), " "); got != strings.TrimSpace(want) {
+			t.Errorf("a %s %s run offers %q", r.Status, r.Doing, got)
+		}
+	}
+}

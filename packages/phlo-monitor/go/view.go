@@ -132,6 +132,9 @@ func (m *model) status() []piece {
 	if n := len(m.running()); n > 0 {
 		add(fmt.Sprintf("%s %d running", m.spin(), n), p.accent)
 	}
+	for _, u := range m.unread() {
+		add("▲ "+u.what+" not readable", p.yellow)
+	}
 	if len(out) == 0 && m.ready() {
 		add("✓ all good", p.green)
 	}
@@ -311,9 +314,13 @@ func (m *model) overviewLines() []line {
 
 	// Needs attention.
 	tr := m.troubles()
-	if len(tr) == 0 {
+	unread := m.unread()
+	switch {
+	case len(tr) == 0 && len(unread) == 0:
 		out = append(out, m.heading("NEEDS ATTENTION", "", p.fg), m.note("✓ Nothing needs attention.", p.green))
-	} else {
+	case len(tr) == 0:
+		out = append(out, m.heading("NEEDS ATTENTION", "", p.fg))
+	default:
 		out = append(out, m.heading("NEEDS ATTENTION", fmt.Sprint(len(tr)), p.fg))
 	}
 	nameW := 10
@@ -330,9 +337,12 @@ func (m *model) overviewLines() []line {
 			c.text(sx+18, y, t.why, fg(p.dim), max(0, w-(sx-x)-18))
 		}})
 	}
-	if m.lake != nil && m.lake.Error != "" {
-		out = append(out, m.note("▲ phlo-api: "+m.lake.Error, p.yellow))
-	} else if m.lake == nil && m.hello.APINote != "" {
+	// A source that cannot be read is said so here, so nothing reads as fine
+	// only because it was not seen.
+	for _, u := range unread {
+		out = append(out, m.note("▲ "+u.what+" cannot be read: "+u.why, p.yellow))
+	}
+	if m.lake == nil && m.hello.APINote != "" {
 		out = append(out, m.note("▲ "+m.hello.APINote, p.yellow))
 	}
 	out = append(out, blank)
@@ -351,7 +361,10 @@ func (m *model) overviewLines() []line {
 		}
 	}
 	out = append(out, m.heading("RECENT RUNS", "last 24 hours", p.fg))
-	if len(recent) == 0 {
+	switch {
+	case m.rn != nil && !m.rn.Available:
+		out = append(out, m.note("Runs cannot be read.", p.yellow))
+	case len(recent) == 0:
 		out = append(out, m.note("No finished runs in the last day.", p.dim))
 	}
 	limit := max(3, m.lay.body.h-len(out)-8)
