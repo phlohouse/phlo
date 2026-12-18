@@ -94,6 +94,7 @@ from phlo_dlt.contract_coverage import detect_dropped_source_columns
 from phlo_dlt.dlt_helpers import (
     apply_data_interval,
     apply_validation_schema_hints,
+    change_tracking_policy,
     rows_as_resource,
     extract_to_parquet,
     inject_metadata_columns,
@@ -849,6 +850,8 @@ class DltIngester(BaseIngester):
         try:
             pii_policy = self.table_config.pii
             pii_key = resolve_pii_key() if pii_policy else None
+            # Refused before the source is read, not after staging it.
+            change_tracking_policy(self.table_store, self.table_config, self.merge_strategy)
             with phlo_observe.stage("extract", plan=list(_STAGE_PLAN)) as extract_stage:
                 dlt_source = self._create_source(partition_key, routing)
                 source_identity = normalize_source_identity(

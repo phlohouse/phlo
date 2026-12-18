@@ -981,7 +981,7 @@ def _combine_staged_parquet(parquet_paths: list[Path]) -> list[Path]:
     return [combined]
 
 
-def _change_policy(
+def change_tracking_policy(
     table_store: Any, table_config: TableConfig, merge_strategy: str
 ) -> ChangeMergePolicy | None:
     """Return the asset's change-tracking policy once the store is known to carry it out."""
@@ -1088,7 +1088,7 @@ def merge_to_table_store(
             getattr(table_store, "support", None), "supports_history", False
         ) or not isinstance(table_store, HistoryTableStore):
             raise PhloConfigError(message="Active table store does not support atomic history mode")
-    change_policy = _change_policy(table_store, table_config, merge_strategy)
+    change_policy = change_tracking_policy(table_store, table_config, merge_strategy)
     policies = getattr(getattr(table_store, "support", None), "schema_policies", frozenset())
     policy_kwargs = schema_policy_kwargs(
         table_store,

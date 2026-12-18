@@ -172,3 +172,18 @@ def test_nested_lists_split_into_child_tables_fail_fast(tmp_path: Path) -> None:
         working_dir,
     )
     assert len(staged.parquet_paths) == 1
+
+
+def test_a_store_without_the_capability_is_refused_before_the_source_is_read() -> None:
+    from phlo_dlt.executor import DltIngester
+
+    ingester = DltIngester(
+        context=None,
+        logger=get_logger("test_change_tracking_preflight"),
+        table_config=_config(),
+        table_store_resource=PlainStore(),  # type: ignore[arg-type]  # reason: test double
+        dlt_source_func=lambda partition_date: pytest.fail("the source must not be read"),
+    )
+
+    with pytest.raises(PhloConfigError, match="change_detection"):
+        ingester.run_ingestion(partition_key="2026-03-05")

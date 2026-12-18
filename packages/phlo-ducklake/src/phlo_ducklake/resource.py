@@ -454,7 +454,8 @@ class DuckLakeResource:
                         f"SELECT {columns} FROM phlo_changed WHERE phlo_new"
                     )
                 deleted = 0
-                if policy.soft_delete:
+                # An empty batch is more likely an outage than an emptied source.
+                if policy.soft_delete and len(incoming):
                     scope = "".join(
                         f" AND {quote_identifier(c)} IN (SELECT {quote_identifier(c)} "
                         "FROM phlo_incoming)"

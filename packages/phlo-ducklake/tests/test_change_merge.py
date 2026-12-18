@@ -152,3 +152,17 @@ def test_drop_extra_hashes_only_the_columns_it_keeps(
     assert ("source_only",) not in _rows(
         store, "SELECT column_name FROM information_schema.columns WHERE table_name = 'papers'"
     )
+
+
+def test_an_empty_batch_deletes_nothing(store: DuckLakeResource, tmp_path: Path) -> None:
+    store.ensure_table(table_name="raw.papers", schema=SCHEMA)
+    _merge(store, _batch(tmp_path, "one", [(1, "a", 0), (2, "b", 0)]))
+    before = _snapshots(store)
+    empty = tmp_path / "empty.parquet"
+    pq.write_table(SCHEMA.empty_table(), empty)
+
+    merge = _merge(store, empty)
+
+    assert merge["rows_deleted"] == 0
+    assert _snapshots(store) == before
+    assert _rows(store, "SELECT count(*) FROM lake.raw_current.papers")[0][0] == 2
