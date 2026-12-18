@@ -44,6 +44,29 @@ def private_staging_dir() -> Generator[Path, None, None]:
         shutil.rmtree(path, ignore_errors=True)
 
 
+def refuse_narrowed_soft_delete(config: ReplicationConfig, where: str | None) -> None:
+    """Refuse an unscoped soft delete over a batch a ``where`` clause narrows.
+
+    soft_delete treats the batch as every live row, so rows the filter leaves
+    out would be marked deleted. A ``scope`` names the columns the filter
+    narrows by, so only rows of the scopes in the batch are considered.
+    """
+    policy = config.change_tracking
+    if policy is None or not policy.soft_delete or policy.delete_scope or not where:
+        return
+    raise PhloConfigError(
+        message=(
+            f"change_tracking soft_delete on {config.full_table_name} would mark every row "
+            f"outside where={where!r} deleted"
+        ),
+        suggestions=[
+            "Give soft_delete a scope naming the columns the where clause narrows by, "
+            "for example soft_delete={'scope': ['region']}",
+            "Or drop the where clause, or soft_delete",
+        ],
+    )
+
+
 def staging_overrides(staging: Path) -> dict[str, Any]:
     """Sling arguments that send the replication to a private parquet file."""
     return {

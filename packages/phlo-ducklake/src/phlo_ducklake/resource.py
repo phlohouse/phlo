@@ -461,7 +461,7 @@ class DuckLakeResource:
                     scope = (
                         " AND EXISTS (SELECT 1 FROM phlo_incoming s WHERE "
                         + " AND ".join(
-                            f"s.{quote_identifier(c)} = t.{quote_identifier(c)}"
+                            f"s.{quote_identifier(c)} IS NOT DISTINCT FROM t.{quote_identifier(c)}"
                             for c in policy.delete_scope
                         )
                         + ")"
@@ -484,12 +484,14 @@ class DuckLakeResource:
                     if policy.current_view
                     else False
                 )
-                if inserted or updated or deleted or view_changed:
+                # A column the additive policy brings in is kept even when no row
+                # changed (it may be hash-excluded); store-only columns are not.
+                if inserted or updated or deleted or view_changed or additions:
                     _ensure_snapshot_macro(conn, self.catalog_name)
                     _label_commit(conn, self.catalog_name, name, "merge")
                     conn.execute("COMMIT")
                 else:
-                    # Nothing changed: no snapshot, and no columns added for nothing.
+                    # Nothing changed: no snapshot, and no store columns added for nothing.
                     conn.execute("ROLLBACK")
             except Exception:
                 conn.execute("ROLLBACK")

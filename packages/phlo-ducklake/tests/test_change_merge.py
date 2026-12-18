@@ -215,3 +215,45 @@ def test_a_composite_scope_deletes_only_within_the_scopes_in_the_batch(
     )
     # (A, 2) and (B, 1) were not refetched, so ids 2 and 4 stay live.
     assert deleted == [(1,), (3,)]
+
+
+def test_a_null_scope_value_is_a_scope_like_any_other(
+    store: DuckLakeResource, tmp_path: Path
+) -> None:
+    store.ensure_table(table_name="raw.items", schema=SCOPED)
+    _scoped_merge(store, tmp_path, "all", [(1, None, 1), (2, None, 1), (3, "A", 1)])
+
+    merge = _scoped_merge(store, tmp_path, "some", [(1, None, 1)])
+
+    assert merge["rows_deleted"] == 1
+    deleted = _rows(store, "SELECT id FROM lake.raw.items WHERE _phlo_deleted_at IS NOT NULL")
+    assert deleted == [(2,)]
+
+
+def test_an_additive_column_is_kept_when_no_row_changed(
+    store: DuckLakeResource, tmp_path: Path
+) -> None:
+    store.ensure_table(table_name="raw.papers", schema=SCHEMA)
+    _merge(store, _batch(tmp_path, "one", [(1, "a", 0)]))
+    path = tmp_path / "wider.parquet"
+    pq.write_table(
+        pa.table(
+            {"id": [1], "name": ["a"], "citations": [0], "_phlo_run_id": ["r"], "notes": ["x"]}
+        ),
+        path,
+    )
+    policy = ChangeMergePolicy(change_detection=True, hash_exclude=("citations", "notes"))
+
+    merge = store.change_merge_parquet(
+        table_name="raw.papers",
+        data_path=path,
+        unique_key="id",
+        policy=policy,
+        schema_policy="additive",
+    )
+
+    assert merge["rows_unchanged"] == 1
+    columns = _rows(
+        store, "SELECT column_name FROM information_schema.columns WHERE table_name = 'papers'"
+    )
+    assert ("notes",) in columns

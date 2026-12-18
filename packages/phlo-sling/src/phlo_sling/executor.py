@@ -216,6 +216,7 @@ class SlingIngester(BaseIngester):
             commit_staged,
             incremental_filter,
             private_staging_dir,
+            refuse_narrowed_soft_delete,
             resolve_key_if_needed,
             resolve_table_store,
         )
@@ -245,6 +246,8 @@ class SlingIngester(BaseIngester):
             sling_kwargs = self._build_sling_kwargs(
                 partition_key, staging=staging, extra_where=bookmark
             )
+            # Config and run overrides are both in by now, before Sling reads anything.
+            refuse_narrowed_soft_delete(config, sling_kwargs.get("where"))
             sling_start = time.time()
             Sling(**sling_kwargs).run()
             sling_elapsed = time.time() - sling_start

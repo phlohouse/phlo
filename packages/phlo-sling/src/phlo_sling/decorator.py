@@ -37,6 +37,7 @@ from phlo.retention import RetentionPolicy, normalize_retention, retention_metad
 
 from phlo_sling.registry import SLING_INGESTION_SUPPORT, ReplicationConfig, SlingReplication
 from phlo_sling.settings import get_settings
+from phlo_sling.staged import refuse_narrowed_soft_delete
 
 # Populated at decoration time and kept for the process lifetime. Cleared only
 # by clear_sling_assets(), which tests and plugin reloads use to reset state.
@@ -119,7 +120,8 @@ def _build_replication_config(
 
     Raises: PhloConfigError when validation fails, such as an invalid mode,
         a missing update_key for incremental replication, or ``change_tracking``
-        without one primary_key column (or soft deletes outside ``full-refresh``).
+        without one primary_key column (or soft deletes outside ``full-refresh``,
+        or an unscoped soft delete with ``where``).
     """
     resolved_mode = mode or get_settings().sling_default_mode
     _validate_replication_mode(resolved_mode)
@@ -142,7 +144,7 @@ def _build_replication_config(
             message=f"change_tracking soft_delete needs mode='full-refresh', not {resolved_mode!r}",
             suggestions=["Use mode='full-refresh', or drop soft_delete from change_tracking"],
         )
-    return ReplicationConfig(
+    config = ReplicationConfig(
         stream_name=stream_name,
         table_name=table_name,
         source_conn=source_conn,
@@ -161,6 +163,8 @@ def _build_replication_config(
         schema_policy=policies.schema_policy,
         change_tracking=tracking,
     )
+    refuse_narrowed_soft_delete(config, where)
+    return config
 
 
 def _build_asset_run(

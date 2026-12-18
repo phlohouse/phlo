@@ -61,8 +61,12 @@ class IngestPolicies:
 
     @property
     def active(self) -> bool:
-        """Whether any row policy was requested."""
-        return self.pii is not None or self.on_schema_change is not None
+        """Whether any ingestion policy was requested."""
+        return (
+            self.pii is not None
+            or self.on_schema_change is not None
+            or self.change_tracking is not None
+        )
 
 
 def _providers_that_can(exclude: str) -> list[str]:

@@ -111,3 +111,10 @@ def test_change_tracking_off_is_no_policy():
         provider="someengine", support=IngestionSupport("none"), change_tracking=False
     )
     assert result.change_tracking is None
+
+
+def test_change_tracking_alone_is_an_active_policy():
+    result = resolve_ingest_policies(
+        provider="x", support=IngestionSupport("staged"), unique_key="id", change_tracking=True
+    )
+    assert result.active
