@@ -55,6 +55,18 @@ WAP_TIMEOUT = 900
 EVIDENCE_TIMEOUT = 180
 
 
+def _scheduled(logical: str, report: dict[str, Any]) -> bool:
+    """Whether a run was launched by a cron schedule or watched folder.
+
+    Dagster names those runs ``cron-``/``watch-``; Airflow batches are
+    ``airflow-...`` and carry the trigger in their batch tags.
+    """
+    if logical.startswith(("cron-", "watch-")):
+        return True
+    tags = report.get("airflow_batch_tags") or report.get("launch_tags") or {}
+    return isinstance(tags, dict) and tags.get("phlo/trigger") in {"cron", "watch"}
+
+
 class MatrixError(RuntimeError):
     """A scenario found wrong data, a wrong outcome, or did not settle."""
 
@@ -1019,8 +1031,8 @@ class Scenarios:
         # The cron schedule and watched folder keep launching their own runs.
         created = [
             logical
-            for logical in self.lake.reports()
-            if logical not in before and not logical.startswith(("cron-", "watch-"))
+            for logical, report in self.lake.reports().items()
+            if logical not in before and not _scheduled(logical, report)
         ]
         if created:
             raise MatrixError(f"a run nobody prepared created a WAP report: {created}")
