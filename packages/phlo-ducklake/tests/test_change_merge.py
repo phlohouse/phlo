@@ -113,3 +113,42 @@ def test_a_fresh_lake_can_be_read_before_the_first_write(store: DuckLakeResource
     assert store.settings.local_catalog_missing()
     assert store.observe_table_schema(table_name="raw.papers") is None
     assert not store.settings.local_catalog_missing()
+
+
+def test_drop_extra_hashes_only_the_columns_it_keeps(
+    store: DuckLakeResource, tmp_path: Path
+) -> None:
+    store.ensure_table(table_name="raw.papers", schema=SCHEMA, schema_policy="drop_extra")
+    path = tmp_path / "extra.parquet"
+    pq.write_table(
+        pa.table(
+            {
+                "id": [1, 2],
+                "name": ["a", "b"],
+                "citations": [0, 0],
+                "_phlo_run_id": ["r", "r"],
+                "source_only": ["x", "y"],
+            }
+        ),
+        path,
+    )
+    policy = ChangeMergePolicy(change_detection=True, soft_delete=True)
+    merge = store.change_merge_parquet(
+        table_name="raw.papers",
+        data_path=path,
+        unique_key="id",
+        policy=policy,
+        schema_policy="drop_extra",
+    )
+    assert merge["rows_inserted"] == 2
+    again = store.change_merge_parquet(
+        table_name="raw.papers",
+        data_path=path,
+        unique_key="id",
+        policy=policy,
+        schema_policy="drop_extra",
+    )
+    assert again["rows_unchanged"] == 2
+    assert ("source_only",) not in _rows(
+        store, "SELECT column_name FROM information_schema.columns WHERE table_name = 'papers'"
+    )

@@ -342,12 +342,6 @@ class DuckLakeResource:
             [column for column in incoming.column_names if column in STORE_COLUMNS]
         )
         policy.check_columns(incoming.column_names, table_name=str(name))
-        hashed = policy.hashed_columns(incoming.column_names, unique_key)
-        if policy.change_detection and not hashed:
-            raise PhloConfigError(
-                message=f"change_detection has no columns to hash in {name}",
-                suggestions=["Remove columns from hash_exclude"],
-            )
         with self.connect() as conn:
             target = self._table_schema(conn, name)
             if target is None:
@@ -368,6 +362,19 @@ class DuckLakeResource:
             target = pa.schema([*target, *additions, *store_fields])
             if schema_policy == "drop_extra":
                 incoming = incoming.select([c for c in incoming.column_names if c in target.names])
+            # After drop_extra, so the hash and scope only name columns that are written.
+            dropped_scope = [c for c in policy.delete_scope if c not in incoming.column_names]
+            if dropped_scope:
+                raise PhloConfigError(
+                    message=f"soft_delete scope columns {dropped_scope} are not columns of {name}",
+                    suggestions=["Add them to the table, or use a scope the table keeps"],
+                )
+            hashed = policy.hashed_columns(incoming.column_names, unique_key)
+            if policy.change_detection and not hashed:
+                raise PhloConfigError(
+                    message=f"change_detection has no columns to hash in {name}",
+                    suggestions=["Remove columns from hash_exclude"],
+                )
             staged = align(incoming, target, table_name=str(name))  # noqa: F841  # reason: scanned by DuckDB
             qualified = name.qualified(self.catalog_name)
             key = quote_identifier(_require_key(unique_key, target))
