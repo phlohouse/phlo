@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -256,6 +256,8 @@ class DuckLakeResource:
                             f"DELETE FROM {qualified} WHERE {key} IN (SELECT {key} FROM staged)"
                         )
                 conn.execute(f"INSERT INTO {qualified} ({columns}) SELECT {columns} FROM staged")
+                _ensure_snapshot_macro(conn, self.catalog_name)
+                _label_commit(conn, self.catalog_name, name, mode)
                 conn.execute("COMMIT")
             except Exception:
                 conn.execute("ROLLBACK")
@@ -607,6 +609,67 @@ class DuckLakeResource:
                 ]
         return {"snapshots": [row[0] for row in snapshots], "files": files}
 
+    # -- Build history -----------------------------------------------------
+
+    def build_snapshot_marker(self) -> int:
+        """Return the lake's current snapshot id, taken before a transform build."""
+        # Not read-only: a build may be the first thing to open a new lake.
+        with self.connect() as conn:
+            row = _first_row(
+                conn.execute(
+                    f"SELECT id FROM {quote_identifier(self.catalog_name)}.current_snapshot()"
+                )
+            )
+        return int(row[0]) if row else 0
+
+    def squash_build_snapshots(self, marker: Any, *, schemas: Collection[str]) -> dict[str, Any]:
+        """Expire the snapshots a build left between ``marker`` and the latest snapshot.
+
+        DuckLake history is lake-wide and every statement of a build commits,
+        so a build of many models leaves as many half-built states. Only a
+        snapshot whose every change is in one of the build's ``schemas`` and
+        that carries no commit message (Phlo labels its own table writes) is
+        expired: the state before the build, the state after it and anything
+        another writer committed in between stay readable. The files that only
+        expired snapshots referenced are deleted.
+        """
+        wanted = {schema.lower() for schema in schemas}
+        catalog = _literal(self.catalog_name)
+        with self.connect() as conn:
+            rows = conn.execute(
+                f"SELECT snapshot_id, changes, author, commit_message, commit_extra_info "
+                f"FROM {quote_identifier(self.catalog_name)}.snapshots() "
+                "WHERE snapshot_id > ? ORDER BY snapshot_id",
+                [int(marker)],
+            ).fetchall()
+            if len(rows) < 2:
+                return {"snapshots_expired": 0, "snapshots_kept": 0, "files_removed": 0}
+            owners = _change_owners(conn, self.settings.metadata_database())
+            expired: list[int] = []
+            kept = 0
+            for snapshot_id, changes, author, message, extra in rows[:-1]:
+                touched = _changed_schemas(changes or {}, owners)
+                if touched is not None and touched <= wanted and not (author or message or extra):
+                    expired.append(int(snapshot_id))
+                else:
+                    kept += 1
+            files: list[Any] = []
+            if expired:
+                versions = ", ".join(str(version) for version in expired)
+                conn.execute(
+                    f"CALL ducklake_expire_snapshots({catalog}, versions => [{versions}])"
+                ).fetchall()
+                files = conn.execute(
+                    f"CALL ducklake_cleanup_old_files({catalog}, cleanup_all => true)"
+                ).fetchall()
+        result = {
+            "snapshots_expired": len(expired),
+            "snapshots_kept": kept,
+            "files_removed": len(files),
+        }
+        logger.info("ducklake_build_snapshots_squashed", **result)
+        return result
+
     # -- Retention ---------------------------------------------------------
 
     def _older_than(self, conn: Any, name: TableName, column: str, cutoff: datetime) -> str:
@@ -820,23 +883,141 @@ def _table_snapshots(
         return []
     wanted = {str(name), str(table_id[0])}
     snapshots: list[dict[str, Any]] = []
-    for snapshot_id, timestamp, changes in conn.execute(
-        f"SELECT snapshot_id, snapshot_time, changes FROM {quote_identifier(catalog)}.snapshots() "
-        "ORDER BY snapshot_id DESC"
+    for snapshot_id, timestamp, changes, extra in conn.execute(
+        f"SELECT snapshot_id, snapshot_time, changes, commit_extra_info "
+        f"FROM {quote_identifier(catalog)}.snapshots() ORDER BY snapshot_id DESC"
     ).fetchall():
         touched = {str(value) for values in (changes or {}).values() for value in values or []}
         if touched & wanted:
-            snapshots.append(
-                {
-                    "snapshot_id": int(snapshot_id),
-                    "timestamp": timestamp.isoformat() if timestamp else None,
-                    "operation": ",".join(sorted((changes or {}).keys())),
-                    "changes": dict(changes or {}),
-                }
-            )
+            snapshot = {
+                "snapshot_id": int(snapshot_id),
+                "timestamp": timestamp.isoformat() if timestamp else None,
+                "operation": ",".join(sorted((changes or {}).keys())),
+                "changes": dict(changes or {}),
+            }
+            snapshot.update(_commit_labels(extra))
+            snapshots.append(snapshot)
     return snapshots
 
 
 def _latest_table_snapshot(conn: Any, settings: DuckLakeSettings, name: TableName) -> int | None:
     snapshots = _table_snapshots(conn, settings, name)
     return snapshots[0]["snapshot_id"] if snapshots else None
+
+
+def _label_commit(conn: Any, catalog: str, name: TableName, operation: str) -> None:
+    """Label the open transaction's snapshot with the asset run it belongs to.
+
+    The logical partition a backfill or replay loads is then readable next to
+    the snapshot (``commit_extra_info``), and the lake's ``snapshot_for_date``
+    macro finds the snapshot for a partition date.
+    """
+    from phlo.capabilities.write_scope import current_table_write_scope
+
+    scope = current_table_write_scope()
+    info: dict[str, Any] = {"table": str(name), "operation": operation}
+    if scope is not None:
+        info.update(scope.as_dict())
+    message = " ".join(
+        part
+        for part in (info.get("asset_key"), operation, str(name), info.get("partition_key"))
+        if part
+    )
+    conn.execute(
+        f"CALL {quote_identifier(catalog)}.set_commit_message('phlo', ?, extra_info => ?)",
+        [message, json.dumps(info, sort_keys=True)],
+    )
+
+
+SNAPSHOT_MACRO = "snapshot_for_date"
+
+
+def _ensure_snapshot_macro(conn: Any, catalog: str) -> None:
+    """Create the lake's ``main.snapshot_for_date(d[, table_name])`` macro once.
+
+    It returns the newest snapshot a Phlo write made for a partition on or
+    before ``d`` (optionally to one table), so time travel follows the logical
+    date of data loaded in date order, a backfill included, rather than the
+    wall-clock time of its commits:
+    ``SET VARIABLE s = lake.main.snapshot_for_date('2026-01-31');`` then
+    ``SELECT * FROM lake.raw.events AT (VERSION => getvariable('s'))``.
+    """
+    lake = quote_identifier(catalog)
+    conn.execute(
+        f"CREATE MACRO IF NOT EXISTS {lake}.main.{SNAPSHOT_MACRO}(d, table_name := NULL) AS ("
+        f"SELECT max(snapshot_id) FROM {lake}.snapshots() WHERE author = 'phlo' "
+        "AND json_extract_string(commit_extra_info, '$.partition_key') <= CAST(d AS VARCHAR) "
+        "AND (table_name IS NULL "
+        "OR json_extract_string(commit_extra_info, '$.table') = table_name))"
+    )
+
+
+def _commit_labels(extra: Any) -> dict[str, Any]:
+    """Return the asset, partition and run a Phlo-labelled snapshot belongs to."""
+    if not extra:
+        return {}
+    try:
+        info = json.loads(extra)
+    except (TypeError, ValueError):
+        return {}
+    if not isinstance(info, dict):
+        return {}
+    return {key: info[key] for key in ("asset_key", "partition_key", "run_id") if info.get(key)}
+
+
+# Change kinds whose values are view or macro ids; other id-valued kinds name tables.
+_VIEW_CHANGES = ("views_",)
+_MACRO_CHANGES = ("macros_",)
+
+
+def _change_owners(conn: Any, metadata: str) -> dict[str, dict[str, str]]:
+    """Map table, view, macro and schema ids to the schema name that holds them."""
+    schemas = {
+        str(schema_id): str(schema_name)
+        for schema_id, schema_name in conn.execute(
+            f"SELECT schema_id, schema_name FROM {metadata}.ducklake_schema"
+        ).fetchall()
+    }
+
+    def owners(table: str, id_column: str) -> dict[str, str]:
+        try:
+            rows = conn.execute(f"SELECT {id_column}, schema_id FROM {metadata}.{table}").fetchall()
+        except duckdb.Error:
+            return {}
+        return {str(item): schemas.get(str(schema), "") for item, schema in rows}
+
+    return {
+        "schema": schemas,
+        "table": owners("ducklake_table", "table_id"),
+        "view": owners("ducklake_view", "view_id"),
+        "macro": owners("ducklake_macro", "macro_id"),
+    }
+
+
+def _changed_schemas(changes: dict[str, Any], owners: dict[str, dict[str, str]]) -> set[str] | None:
+    """Return the schemas a snapshot's changes touched, or None when one cannot be told."""
+    touched: set[str] = set()
+    for kind, values in changes.items():
+        for value in values or []:
+            text = str(value)
+            if kind.startswith("schemas_"):
+                schema = owners["schema"].get(text, text) if text.isdigit() else text
+            elif not text.isdigit():
+                # Created objects are named schema.name.
+                schema = _unquote(text.split(".", 1)[0]) if "." in text else ""
+            elif kind.startswith(_VIEW_CHANGES):
+                schema = owners["view"].get(text, "")
+            elif any(marker in kind for marker in _MACRO_CHANGES):
+                schema = owners["macro"].get(text, "")
+            else:
+                schema = owners["table"].get(text, "")
+            if not schema:
+                return None
+            touched.add(schema.lower())
+    return touched
+
+
+def _unquote(identifier: str) -> str:
+    if len(identifier) >= 2 and identifier[0] == identifier[-1] == '"':
+        return identifier[1:-1].replace('""', '"')
+    return identifier

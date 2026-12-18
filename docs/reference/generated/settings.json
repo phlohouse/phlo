@@ -1,5 +1,5 @@
 {
-  "field_count": 404,
+  "field_count": 405,
   "model_count": 59,
   "models": [
     {
@@ -2686,6 +2686,17 @@
             "DBT_GROUP_EXECUTION"
           ],
           "name": "dbt_group_execution",
+          "required": false
+        },
+        {
+          "alias": "dbt_keep_build_snapshots",
+          "annotation": "<class 'bool'>",
+          "default": false,
+          "description": "Keep every snapshot a dbt build commits. By default, in a table store whose history is lake-wide (DuckLake), the half-built snapshots between the states before and after a successful build are expired.",
+          "environment_names": [
+            "DBT_KEEP_BUILD_SNAPSHOTS"
+          ],
+          "name": "dbt_keep_build_snapshots",
           "required": false
         },
         {

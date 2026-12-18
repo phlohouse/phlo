@@ -15,6 +15,7 @@ from typing import Any
 
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.capabilities.specs import AssetSpec
+from phlo.capabilities.write_scope import table_write_scope
 from phlo.exceptions import PhloConfigError, non_retryable_cause, retry_refusal
 from phlo.wap_approval import requires_approval
 
@@ -94,8 +95,14 @@ def run_asset_function(
         return None
     try:
         # A run function may be a generator that fails while it is consumed.
-        results = spec.run.fn(runtime)
-        return list(results) if results is not None else None
+        # Table stores that label their commits read the asset run from here.
+        with table_write_scope(
+            asset_key=spec.key,
+            partition_key=_runtime_value(runtime, "partition_key"),
+            run_id=_runtime_value(runtime, "run_id"),
+        ):
+            results = spec.run.fn(runtime)
+            return list(results) if results is not None else None
     except passthrough:
         raise
     except Exception as error:
@@ -103,3 +110,12 @@ def run_asset_function(
         if cause is None:
             raise
         raise NonRetryableRunError(cause, retry_refusal(cause)) from error
+
+
+def _runtime_value(runtime: RuntimeContext, name: str) -> str | None:
+    """Read a label for table writes; a runtime that cannot tell gives none."""
+    try:
+        value = getattr(runtime, name, None)
+    except Exception:  # noqa: BLE001  # reason: labels are descriptive, never required
+        return None
+    return str(value) if value else None

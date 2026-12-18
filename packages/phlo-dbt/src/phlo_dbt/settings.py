@@ -190,6 +190,15 @@ class DbtSettings(BaseConfig):
         description="Worker threads for generated dbt profiles",
     )
 
+    dbt_keep_build_snapshots: bool = Field(
+        default=False,
+        description=(
+            "Keep every snapshot a dbt build commits. By default, in a table store "
+            "whose history is lake-wide (DuckLake), the half-built snapshots between "
+            "the states before and after a successful build are expired."
+        ),
+    )
+
     dbt_project_dir: str = Field(
         default="workflows/transforms/dbt",
         description="Path to dbt project directory",

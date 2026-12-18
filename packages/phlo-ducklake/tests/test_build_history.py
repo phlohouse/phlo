@@ -1,0 +1,123 @@
+"""Build history: dbt's half-built snapshots squashed, Phlo writes labelled with their partition."""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+
+from phlo.capabilities import BuildSnapshotStore
+from phlo.capabilities.write_scope import table_write_scope
+from phlo_ducklake.resource import DuckLakeResource
+
+NOW = datetime(2026, 12, 1, tzinfo=UTC)
+SCHEMA = pa.schema([pa.field("id", pa.int64(), nullable=False), pa.field("name", pa.string())])
+
+
+def _load(store: DuckLakeResource, tmp_path: Path, ids: list[int], stem: str) -> None:
+    path = tmp_path / f"{stem}.parquet"
+    pq.write_table(pa.table({"id": ids, "name": [str(i) for i in ids]}), path)
+    store.merge_parquet(table_name="raw.events", data_path=path, unique_key="id")
+
+
+def _snapshot_ids(store: DuckLakeResource) -> list[int]:
+    with store.connect(read_only=True) as conn:
+        return [
+            row[0] for row in conn.execute("SELECT snapshot_id FROM lake.snapshots()").fetchall()
+        ]
+
+
+def test_a_build_keeps_only_its_first_and_last_states(
+    store: DuckLakeResource, tmp_path: Path
+) -> None:
+    assert isinstance(store, BuildSnapshotStore)
+    store.ensure_table(table_name="raw.events", schema=SCHEMA)
+    _load(store, tmp_path, [1, 2], "a")
+    marker = store.build_snapshot_marker()
+
+    with store.connect() as conn:
+        # What dbt-duckdb does for two table models and a view, one commit per statement.
+        conn.execute("CREATE SCHEMA lake.silver")
+        conn.execute("CREATE TABLE lake.silver.m__dbt_tmp AS SELECT * FROM lake.raw.events")
+        conn.execute("ALTER TABLE lake.silver.m__dbt_tmp RENAME TO m")
+        conn.execute("CREATE VIEW lake.silver.v AS SELECT id FROM lake.silver.m")
+    # Another run loads bronze while the build is going: its snapshot stays.
+    with table_write_scope(asset_key="dlt_events", partition_key="2026-11-30", run_id="r2"):
+        _load(store, tmp_path, [3], "b")
+    with store.connect() as conn:
+        conn.execute("CREATE TABLE lake.silver.m2 AS SELECT count(*) AS n FROM lake.silver.m")
+        conn.execute("INSERT INTO lake.silver.m2 VALUES (7)")
+    before = _snapshot_ids(store)
+    latest = before[-1]
+
+    result = store.squash_build_snapshots(marker, schemas=["silver"])
+
+    after = _snapshot_ids(store)
+    assert result["snapshots_expired"] == 5
+    assert result["snapshots_kept"] == 1
+    assert marker in after and latest in after
+    assert len(after) == len(before) - 5
+    with store.connect(read_only=True) as conn:
+        assert conn.execute("SELECT count(*) FROM lake.silver.m").fetchall() == [(2,)]
+        assert conn.execute("SELECT count(*) FROM lake.raw.events").fetchall() == [(3,)]
+        assert conn.execute("SELECT * FROM lake.silver.m2 ORDER BY n").fetchall() == [(2,), (7,)]
+        # The bronze load during the build is still a point to travel back to.
+        labelled = conn.execute(
+            "SELECT commit_extra_info FROM lake.snapshots() WHERE author = 'phlo'"
+        ).fetchall()
+    assert any(json.loads(row[0]).get("run_id") == "r2" for row in labelled)
+
+
+def test_nothing_to_squash_when_the_build_committed_once(store: DuckLakeResource) -> None:
+    marker = store.build_snapshot_marker()
+    with store.connect() as conn:
+        conn.execute("CREATE TABLE lake.main.only AS SELECT 1 AS a")
+    assert store.squash_build_snapshots(marker, schemas=["main"])["snapshots_expired"] == 0
+
+
+def test_writes_are_labelled_with_their_logical_partition(
+    store: DuckLakeResource, tmp_path: Path
+) -> None:
+    store.ensure_table(table_name="raw.events", schema=SCHEMA)
+    # A backfill a month later: every commit's wall-clock time is today.
+    for ids, partition in (([1], "2026-11-01"), ([2], "2026-11-02"), ([3], "2026-11-03")):
+        with table_write_scope(asset_key="dlt_events", partition_key=partition, run_id="r1"):
+            _load(store, tmp_path, ids, partition)
+
+    snapshots = store.list_snapshots(table_name="raw.events")
+    assert [s.get("partition_key") for s in snapshots[:3]] == [
+        "2026-11-03",
+        "2026-11-02",
+        "2026-11-01",
+    ]
+    assert snapshots[0]["asset_key"] == "dlt_events"
+    assert snapshots[0]["run_id"] == "r1"
+    with store.connect(read_only=True) as conn:
+        conn.execute("SET VARIABLE s = lake.main.snapshot_for_date('2026-11-02', 'raw.events')")
+        as_of = conn.execute(
+            "SELECT id FROM lake.raw.events AT (VERSION => getvariable('s')) ORDER BY id"
+        ).fetchall()
+        before_any = conn.execute(
+            "SELECT lake.main.snapshot_for_date(DATE '2026-10-31')"
+        ).fetchall()
+        message = conn.execute(
+            "SELECT commit_message FROM lake.snapshots() ORDER BY snapshot_id DESC LIMIT 1"
+        ).fetchall()
+    assert as_of == [(1,), (2,)]
+    assert before_any == [(None,)]
+    assert message == [("dlt_events merge raw.events 2026-11-03",)]
+
+
+def test_writes_outside_an_asset_run_name_their_table(
+    store: DuckLakeResource, tmp_path: Path
+) -> None:
+    store.ensure_table(table_name="raw.events", schema=SCHEMA)
+    _load(store, tmp_path, [1], "a")
+    with store.connect(read_only=True) as conn:
+        info = conn.execute(
+            "SELECT commit_extra_info FROM lake.snapshots() ORDER BY snapshot_id DESC LIMIT 1"
+        ).fetchall()[0][0]
+    assert json.loads(info) == {"operation": "merge", "table": "raw.events"}
