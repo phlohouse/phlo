@@ -218,6 +218,17 @@ def test_a_held_launch_whose_process_died_leaves_the_line(queue):
     assert queue.get("manual-1") is None
 
 
+def test_a_held_request_whose_process_died_is_released_not_dropped(queue):
+    """Nobody asks again for an API request: its consumer must still see it."""
+    from phlo.orchestrators.wap.serial import REQUESTED_LAUNCH_KIND
+
+    queue.enqueue("request-1", ["events"], {"kind": REQUESTED_LAUNCH_KIND}, held=True)
+    _age(queue, "request-1", 120)
+    released = queue.get("request-1")
+    assert released is not None and released.held is False
+    assert queue.get("request-1").held is False
+
+
 def test_a_held_launch_kept_fresh_keeps_its_place(queue):
     from phlo.orchestrators.wap import serial
 

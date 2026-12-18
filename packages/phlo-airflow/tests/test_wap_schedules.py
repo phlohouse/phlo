@@ -529,3 +529,48 @@ def test_finish_gives_a_request_whose_start_died_an_outcome(monkeypatch, start_s
     except AirflowFailException:
         assert start_state == "failed"
     assert failures == (["request-9"] if recorded else [])
+
+
+def test_the_sweep_keeps_requests_waiting_for_their_run_and_clears_leftovers(monkeypatch, tmp_path):
+    """A long backfill's later requests wait for the DAG's active-run limit."""
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    from phlo.orchestrators.wap import serial
+    from phlo.orchestrators.wap.serial import WapLaunchQueue, request_launch
+
+    queue = WapLaunchQueue(tmp_path)
+    waiting, done = (
+        request_launch(queue, assets=["orders"], requested_by="a", request_id=name).logical_run_id
+        for name in ("waiting", "done")
+    )
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.launch._evidence",
+        lambda: SimpleNamespace(read_report={done: {"status": "launch_rejected"}}.get),
+    )
+    states = {wap_schedules.request_dag_run_id(waiting): "queued"}
+    monkeypatch.setattr(wap.TaskSdkApi, "dag_run_state", lambda self, dag, run: states.get(run))
+    kept: list = []
+    monkeypatch.setattr(WapLaunchQueue, "keep_waiting", lambda self, logical: kept.append(logical))
+    monkeypatch.setattr(serial, "record_failed_request", lambda *a: pytest.fail("failed"))
+    monkeypatch.setattr(wap_schedules, "SWEEP_GRACE_SECONDS", 0.0)
+
+    assert wap_schedules.unstarted_requests() == []
+    assert kept == [waiting]
+    assert queue.get(done) is None  # given an outcome already: it waits for nothing
+
+
+def test_the_sweep_gives_an_expired_request_an_outcome(monkeypatch, tmp_path):
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    from phlo.orchestrators.wap import serial
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+
+    monkeypatch.setattr(WapLaunchQueue, "drop_stale", lambda self: ["request-old", "cron-old"])
+    failed: list = []
+    monkeypatch.setattr(
+        serial, "record_failed_request", lambda logical, error: failed.append(logical)
+    )
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.launch._evidence",
+        lambda: SimpleNamespace(read_report=lambda _logical: None),
+    )
+    assert wap_schedules.unstarted_requests() == []
+    assert failed == ["request-old"]

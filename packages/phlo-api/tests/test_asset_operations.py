@@ -945,3 +945,35 @@ def test_a_plan_s_queued_wap_launches_are_started_once_all_are_in_line(monkeypat
     asyncio.run(v1_assets._start_wap_launches(Model(), True, True, results))
     asyncio.run(v1_assets._start_wap_launches(Model(), False, False, results))
     assert len(started) == 2
+
+
+def test_a_wap_backfill_that_fails_part_way_withdraws_what_it_queued(monkeypatch, tmp_path):
+    """The caller is told nothing ran, so no queued partition may start later."""
+    import asyncio
+
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+    from phlo_api.api import v1_assets
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    queue_launch = v1_assets._queue_wap_launch
+    calls = {"n": 0}
+
+    async def flaky(model, asset_id, request, *, start=True):
+        calls["n"] += 1
+        if calls["n"] == 3:
+            raise OSError("volume full")
+        return await queue_launch(model, asset_id, request, start=start)
+
+    monkeypatch.setattr(v1_assets, "_queue_wap_launch", flaky)
+    with pytest.raises(OSError, match="volume full"):
+        asyncio.run(
+            v1_assets._queue_wap_backfill(
+                None,
+                "orders",
+                ["2026-11-01", "2026-11-02", "2026-11-03"],
+                actor="alice",
+                idempotency_key="k",
+                environment="dev",
+            )
+        )
+    assert WapLaunchQueue(tmp_path).queued() == []

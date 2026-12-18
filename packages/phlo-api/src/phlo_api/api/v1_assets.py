@@ -2538,6 +2538,23 @@ async def _start_wap_launches(
         await _start_queued_all(model, queued)
 
 
+def _withdraw_queued(logical_run_ids: list[str]) -> None:
+    """Take back launches queued for a request that then failed part way.
+
+    The caller is told nothing was launched, so none of its queued launches may
+    start later and publish part of what it asked for. One the orchestrator
+    already took over keeps going: its record is held or already gone.
+    """
+    from phlo.config.process import get_process_settings
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+
+    queue = WapLaunchQueue(Path(get_process_settings().get("PHLO_PROJECT_PATH", ".")))
+    for logical_run_id in logical_run_ids:
+        queued = queue.get(logical_run_id)
+        if queued is not None and not queued.held:
+            queue.dequeue(logical_run_id)
+
+
 _START_CONCURRENCY = 16
 
 
@@ -3048,33 +3065,42 @@ async def v1_asset_materialize(
                     detail="The ref, job revision, selection or partition config changed. Refresh the estimate.",
                 )
             results = []
-            for index, run in enumerate(plan["runs"]):
-                child_key = hashlib.sha256(
-                    f"{auth['subject']}:{payload.idempotency_key}:{index}".encode()
-                ).hexdigest()
-                result = await launch(
-                    {
-                        "job_name": plan["job_name"],
-                        "dry_run": payload.dry_run,
-                        "partition_key": run["partition_key"],
-                        "run_config": run["run_config"],
-                        "asset_selection": plan["selected_assets"],
-                        "repository_location_name": plan["location"],
-                        "repository_name": plan["repository"],
-                        "idempotency_key": child_key,
-                        "tags": {
-                            **tags,
-                            "phlo/materialize_mode": payload.mode,
-                            "phlo/full_refresh_asset": asset_id if payload.mode == "full" else "",
-                            "phlo/plan": payload.plan_hash,
-                            "phlo/ref_hash": plan["ref_hash"],
-                            "phlo/job_snapshot_id": plan["job_snapshot_id"],
+            try:
+                for index, run in enumerate(plan["runs"]):
+                    child_key = hashlib.sha256(
+                        f"{auth['subject']}:{payload.idempotency_key}:{index}".encode()
+                    ).hexdigest()
+                    result = await launch(
+                        {
+                            "job_name": plan["job_name"],
+                            "dry_run": payload.dry_run,
+                            "partition_key": run["partition_key"],
+                            "run_config": run["run_config"],
+                            "asset_selection": plan["selected_assets"],
+                            "repository_location_name": plan["location"],
+                            "repository_name": plan["repository"],
+                            "idempotency_key": child_key,
+                            "tags": {
+                                **tags,
+                                "phlo/materialize_mode": payload.mode,
+                                "phlo/full_refresh_asset": asset_id
+                                if payload.mode == "full"
+                                else "",
+                                "phlo/plan": payload.plan_hash,
+                                "phlo/ref_hash": plan["ref_hash"],
+                                "phlo/job_snapshot_id": plan["job_snapshot_id"],
+                            },
                         },
-                    },
+                    )
+                    results.append(result)
+                    if result.get("accepted") is not True:
+                        break
+            except BaseException:
+                # Told nothing ran: none of the plan's queued runs may start later.
+                _withdraw_queued(
+                    [str(i["logical_run_id"]) for i in results if i.get("logical_run_id")]
                 )
-                results.append(result)
-                if result.get("accepted") is not True:
-                    break
+                raise
             await _start_wap_launches(model, wap, payload.dry_run, results)
             return {
                 "accepted": len(results) == len(plan["runs"])
@@ -3291,26 +3317,30 @@ async def _queue_wap_backfill(
         raise HTTPException(status_code=422, detail="No partitions were selected.")
     if len(keys) > 500:
         raise HTTPException(status_code=422, detail="Backfill exceeds the 500-partition limit.")
-    queued = []
+    queued: list[str] = []
     # Queue every partition first, in order (their place in line), then ask
     # the orchestrator to start them a few at a time, so a large backfill
     # answers in seconds rather than one round trip after another.
-    for key in keys:
-        result = await _queue_wap_launch(
-            model,
-            asset_id,
-            {
-                "asset_selection": [asset_id],
-                "partition_key": key,
-                "idempotency_key": hashlib.sha256(
-                    f"{actor}:{idempotency_key}:{key}".encode()
-                ).hexdigest(),
-                "tags": {"phlo/actor": actor},
-                "environment": environment,
-            },
-            start=False,
-        )
-        queued.append(result["logical_run_id"])
+    try:
+        for key in keys:
+            result = await _queue_wap_launch(
+                model,
+                asset_id,
+                {
+                    "asset_selection": [asset_id],
+                    "partition_key": key,
+                    "idempotency_key": hashlib.sha256(
+                        f"{actor}:{idempotency_key}:{key}".encode()
+                    ).hexdigest(),
+                    "tags": {"phlo/actor": actor},
+                    "environment": environment,
+                },
+                start=False,
+            )
+            queued.append(result["logical_run_id"])
+    except BaseException:
+        _withdraw_queued(queued)
+        raise
     if model is not None and FEATURE_WAP_QUEUE in model.features:
         await _start_queued_all(model, queued)
     return {

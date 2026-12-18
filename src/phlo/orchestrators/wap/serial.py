@@ -31,7 +31,7 @@ import threading
 import time
 from collections.abc import Callable, Generator, Iterable, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -390,6 +390,13 @@ class WapLaunchQueue:
             launch = self._from_record(record)
             if launch.held and self._holder_gone(path):
                 logger.warning("wap_waiting_launch_abandoned", logical_run_id=launch.logical_run_id)
+                if launch.launch.get("kind") == REQUESTED_LAUNCH_KIND:
+                    # Nobody asks again for a request: release it rather than
+                    # drop it, so its orchestrator's consumer can start it again
+                    # or give it an outcome.
+                    record["held"] = False
+                    self._write(path, record)
+                    return replace(launch, held=False)
                 path.unlink(missing_ok=True)
                 return None
             return launch

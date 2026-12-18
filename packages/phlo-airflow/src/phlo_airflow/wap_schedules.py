@@ -340,6 +340,8 @@ def unstarted_requests(**_context: Any) -> list[dict[str, Any]]:
     # leaves the line, as the Dagster sensor drops it.
     for dropped in queue.drop_stale():
         logger.warning("airflow_wap_request_expired", logical_run_id=dropped)
+        if dropped.startswith(f"{REQUESTED_LAUNCH_KIND}-"):
+            record_failed_request(dropped, RuntimeError("it waited in line past the queue's limit"))
     now = datetime.now(UTC)
     triggers: list[dict[str, Any]] = []
     for queued in queue.queued():
@@ -348,9 +350,17 @@ def unstarted_requests(**_context: Any) -> list[dict[str, Any]]:
         if (now - queued.queued_at).total_seconds() < SWEEP_GRACE_SECONDS:
             continue  # The API is most likely still starting it.
         if evidence.read_report(queued.logical_run_id) is not None:
+            # Prepared or given an outcome, but its run died before removing
+            # the record: it no longer waits for anything.
+            queue.dequeue(queued.logical_run_id)
             continue
         run_id = request_dag_run_id(queued.logical_run_id)
         state = api.dag_run_state(REQUESTS_DAG_ID, run_id)
+        if state in {"queued", "running"}:
+            # Waiting for the DAG's active-run limit (a long backfill): still
+            # wanted, so it must not lapse before its run starts.
+            queue.keep_waiting(queued.logical_run_id)
+            continue
         if state == "failed":
             # Its run died before taking the launch over (killed, say): give
             # the request a visible outcome and free its assets.
@@ -361,7 +371,7 @@ def unstarted_requests(**_context: Any) -> list[dict[str, Any]]:
             queue.dequeue(queued.logical_run_id)
             continue
         if state is not None:
-            continue  # Started, and queued behind the DAG's active-run limit.
+            continue  # Succeeded: its finish task records the outcome.
         triggers.append(
             {"trigger_run_id": run_id, "conf": {"logical_run_id": queued.logical_run_id}}
         )
