@@ -421,7 +421,11 @@ def test_front_serves_databricks_discovery_and_thrift(front_url: str) -> None:
 def test_service_account_key_signs_in_like_a_google_key() -> None:
     key = json.loads(warehouse_emulators.service_account_key("demo"))
     assert key["type"] == "service_account" and key["project_id"] == "demo"
-    assert key["private_key"].startswith("-----BEGIN PRIVATE KEY-----")
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    loaded = serialization.load_pem_private_key(key["private_key"].encode(), None)
+    assert isinstance(loaded, rsa.RSAPrivateKey)
     assert key["token_uri"] == "https://oauth2.googleapis.com/token"
 
 
