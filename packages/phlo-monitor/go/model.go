@@ -112,6 +112,7 @@ type model struct {
 	selKey  [nTabs]string
 	moved   [nTabs]bool // the person moved the cursor on this tab; until then it stays on the first item
 	hist    map[string]*history
+	total   history // the machine's totals
 	events  []event
 	toast   *toast
 	w, h    int
@@ -159,6 +160,7 @@ func (m *model) take(msg message) {
 	case msg.services != nil:
 		m.svc = msg.services
 		m.record()
+		m.recordTotal()
 	case msg.lakehouse != nil:
 		m.lake = msg.lakehouse
 	case msg.runs != nil:

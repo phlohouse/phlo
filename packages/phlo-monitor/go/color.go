@@ -107,6 +107,9 @@ type palette struct {
 	green, yellow, red, blue rgb
 	magenta, cyan, orange    rgb
 	accent, sel, panel       rgb
+	other, track             rgb              // the rest of a bar, and its empty part
+	ramp                     [legendParts]rgb // the four busiest services: hues far apart
+	metric                   [nTiles]rgb      // CPU, memory, network, disk and runs
 }
 
 // loadPalette asks the terminal for its colors, then draws the rest from them.
@@ -156,4 +159,10 @@ func (p *palette) paint() {
 	p.line = p.fg.mix(p.bg, 0.82)
 	p.sel = p.bg.mix(p.accent, 0.16)
 	p.panel = p.bg.mix(p.fg, 0.04)
+	p.other = p.fg.mix(p.bg, 0.68)
+	p.track = p.fg.mix(p.bg, 0.8)
+	p.ramp = [legendParts]rgb{hue(0.8, 0.14, 165), hue(0.74, 0.15, 295), hue(0.84, 0.14, 85),
+		hue(0.76, 0.13, 240)}
+	p.metric = [nTiles]rgb{hue(0.8, 0.13, 178), hue(0.74, 0.15, 295), hue(0.76, 0.13, 240),
+		hue(0.74, 0.15, 350), hue(0.84, 0.14, 85)}
 }

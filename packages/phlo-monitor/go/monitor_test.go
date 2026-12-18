@@ -414,3 +414,28 @@ func TestRunKeysAreOnlyTheOnesTheApiAccepts(t *testing.T) {
 		}
 	}
 }
+
+func TestTheGraphsAreBack(t *testing.T) {
+	m, _ := fedModel(t, 150, 46)
+	for i := 0; i < 5; i++ {
+		m.take(mustDecode(t, servicesLine))
+	}
+	c := m.draw()
+	for _, want := range []string{"NETWORK", "DISK", "RUNS · 24H", "of 4 cores", "■ trino 10.0%", "■ other"} {
+		if !c.contains(want) {
+			t.Errorf("the overview does not show %q", want)
+		}
+	}
+	m.key("5")
+	c = m.draw()
+	for _, want := range []string{"CPU", "MEMORY", "now"} {
+		if !c.contains(want) {
+			t.Errorf("the service panel does not show %q", want)
+		}
+	}
+	// A small screen keeps its rows for what needs attention.
+	small, _ := fedModel(t, 80, 24)
+	if small.draw().contains("NETWORK") {
+		t.Error("a small screen shows the machine tiles")
+	}
+}

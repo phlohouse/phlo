@@ -300,6 +300,12 @@ func (m *model) overviewLines() []line {
 	now := time.Now()
 	var out []line
 
+	// The machine at a glance, when there is room for it.
+	if m.lay.body.h >= 26 && m.lay.body.w >= 90 {
+		out = append(out, m.tileLines()...)
+		out = append(out, blank)
+	}
+
 	// Running now.
 	running := m.running()
 	out = append(out, m.heading("RUNNING NOW", "", p.fg))
@@ -427,13 +433,15 @@ func (m *model) servicesSummary() []line {
 	if done > 0 {
 		note += fmt.Sprintf(", %d setup %s finished", done, plural(done, "job", "jobs"))
 	}
-	if m.svc.CPUs > 0 {
-		note += fmt.Sprintf(" · CPU %s of %d cores", strings.TrimSpace(percentOr0(cpu)), m.svc.CPUs)
-	}
-	if m.svc.Memory > 0 {
-		note += fmt.Sprintf(" · memory %s of %s", size(mem), size(m.svc.Memory))
-	}
 	out := []line{m.heading("SERVICES", note, p.fg)}
+	if m.lay.body.w >= 90 {
+		// What each service takes, as two thin bars.
+		out = append(out, m.shareLines()...)
+	} else {
+		if m.svc.CPUs > 0 {
+			out[0] = m.heading("SERVICES", note+fmt.Sprintf(" · CPU %s of %d cores", strings.TrimSpace(percentOr0(cpu)), m.svc.CPUs), p.fg)
+		}
+	}
 	// Chips, wrapped to the width.
 	items := m.serviceItems()
 	w := m.lay.body.w - 6
@@ -812,6 +820,7 @@ func (m *model) drawPanel(c *canvas, r rect) {
 	var facts []fact
 	var title string
 	var body []string
+	skip := 0 // rows a graph takes above the body
 	switch {
 	case it.run != nil:
 		// The run's steps say what it is in their first line.
@@ -835,8 +844,17 @@ func (m *model) drawPanel(c *canvas, r rect) {
 			facts = append(facts, fact{"net", rate(s.NetIn+s.NetOut) + "/s"}, fact{"disk", rate(s.DiskRead+s.DiskWrite) + "/s"})
 		}
 		body = m.panelLines("output " + s.Container)
+		// CPU and memory over the last minutes, side by side, above the
+		// output, when the panel has the room.
+		if h := m.hist[s.Service]; h != nil && in.h >= 14 {
+			ch := min(8, in.h/2)
+			gw := (in.w - 2) / 2
+			m.chart(c, rect{in.x, in.y + 2, gw, ch}, h[mCPU], mCPU, "CPU", p.metric[mCPU])
+			m.chart(c, rect{in.x + gw + 2, in.y + 2, gw, ch}, h[mMem], mMem, "MEMORY", p.metric[mMem])
+			skip = ch + 1
+		}
 		// Output reads best from its newest end.
-		if n := in.h - 3; len(body) > n && n > 0 {
+		if n := in.h - 3 - skip; len(body) > n && n > 0 {
 			body = body[len(body)-n:]
 		}
 	case it.ast != nil:
@@ -856,7 +874,7 @@ func (m *model) drawPanel(c *canvas, r rect) {
 		fx += c.text(fx, y, f.Label+" ", fg(p.faint))
 		fx += c.text(fx, y, f.Value, fg(p.fg), max(0, in.x+in.w-fx)) + 2
 	}
-	y += 2
+	y += 2 + skip
 	for _, l := range body {
 		if y >= in.y+in.h {
 			break
