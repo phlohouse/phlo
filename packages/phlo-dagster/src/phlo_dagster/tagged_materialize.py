@@ -168,7 +168,7 @@ def watch_for_cancel(
     stop: threading.Event,
     every: float = CANCEL_POLL_SECONDS,
     grace: float = CANCEL_GRACE_SECONDS,
-) -> threading.Thread:
+) -> CancelWatcher:
     """Interrupt once a run of this process is being cancelled; look every ``every`` seconds.
 
     A step blocked in a call that does not return to Python (a sleep, a slow
@@ -193,12 +193,14 @@ def watch_for_cancel(
                     give_up(found)
                 return
 
-    thread = _Watcher(target=watch, name="phlo-cancel-watch", daemon=True)
+    thread = CancelWatcher(target=watch, name="phlo-cancel-watch", daemon=True)
     thread.start()
     return thread
 
 
-class _Watcher(threading.Thread):
+class CancelWatcher(threading.Thread):
+    """The thread that watches for a cancel; ``cancelled`` holds the runs it interrupted for."""
+
     cancelled: list[str]
 
     def __init__(self, **kwargs: Any) -> None:
