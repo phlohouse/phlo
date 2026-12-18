@@ -591,3 +591,35 @@ def test_an_active_waiver_defers_a_fixable_finding_until_it_expires() -> None:
     assert warnings == [f"{image}: fixable CRITICAL CVE-2026-0002 deferred by an active waiver"]
     errors, _ = container_security.apply_policy(report, image, [waiver], dt.date(2026, 12, 11))
     assert errors == [f"{image}: fixable CRITICAL CVE-2026-0002 (fixed in 2.0)"]
+
+
+def test_a_waiver_on_a_published_image_covers_its_development_build() -> None:
+    import datetime as dt
+
+    report = {
+        "Results": [
+            {
+                "Vulnerabilities": [
+                    {
+                        "VulnerabilityID": "CVE-2026-0003",
+                        "Severity": "HIGH",
+                        "FixedVersion": "1.1",
+                    }
+                ]
+            }
+        ]
+    }
+    waiver = {
+        "id": "observatory-cve-2026-0003",
+        "image": "ghcr.io/phlohouse/phlo-observatory",
+        "vulnerability_id": "CVE-2026-0003",
+        "approval_date": "2026-12-18",
+        "expiry_date": "2026-12-25",
+    }
+    today = dt.date(2026, 12, 20)
+    candidate = "ghcr.io/phlohouse/phlo-observatory-development:abc123@sha256:" + "0" * 64
+    errors, _ = container_security.apply_policy(report, candidate, [waiver], today)
+    assert errors == []
+    other = "ghcr.io/phlohouse/phlo-api-development:abc123"
+    errors, _ = container_security.apply_policy(report, other, [waiver], today)
+    assert errors == [f"{other}: fixable HIGH CVE-2026-0003 (fixed in 1.1)"]

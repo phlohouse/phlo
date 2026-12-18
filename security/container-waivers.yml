@@ -3,7 +3,7 @@
 version: 1
 waivers:
   - id: observatory-arm64-busybox-cve-2026-124747
-    image: ghcr.io/phlohouse/phlo-observatory-development
+    image: ghcr.io/phlohouse/phlo-observatory
     vulnerability_id: CVE-2026-124747
     severity: HIGH
     reachability: >-

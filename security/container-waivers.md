@@ -18,7 +18,7 @@ None.
 
 | ID | Image/package | Finding | Severity | Owner | Expires | Remediation |
 |---|---|---|---|---|---|---|
-| observatory-arm64-busybox-cve-2026-124747 | ghcr.io/phlohouse/phlo-observatory-development | CVE-2026-124747 | HIGH | phlohouse | 2026-12-25 | https://github.com/phlohouse/phlo/pull/1625 |
+| observatory-arm64-busybox-cve-2026-124747 | ghcr.io/phlohouse/phlo-observatory | CVE-2026-124747 | HIGH | phlohouse | 2026-12-25 | https://github.com/phlohouse/phlo/pull/1625 |
 
 ## Expired waivers
 
