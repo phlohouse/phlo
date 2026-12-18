@@ -10,7 +10,11 @@ from typing import Any
 
 from phlo.config_schema import WapConfig
 from phlo.orchestrators.wap.launch import WapLaunch, WapLaunchError
-from phlo_dagster.operations import MaterializationNotSubmitted, launch_materialize
+from phlo_dagster.operations import (
+    MaterializationNotSubmitted,
+    launch_materialize,
+    partition_run_config,
+)
 
 
 async def submit_wap_launch(
@@ -40,6 +44,24 @@ async def submit_wap_launch(
         if not asset_key_path:
             raise ValueError("A WAP launch needs an asset or a sealed asset selection")
         selection = [asset_key_path]
+    location = launch.context.location if launch.context else config.repository_location_name
+    run_config: dict[str, Any] = {}
+    if partition_key:
+        try:
+            run_config = await partition_run_config(
+                dagster_url=dagster_url,
+                job_name=config.job_name,
+                partition_key=partition_key,
+                asset_selection=selection,
+                repository_location_name=location,
+                repository_name=config.repository_name,
+                access_token=access_token,
+            )
+        except Exception as exc:
+            # Nothing was submitted: the launch is refused, not ambiguous.
+            message = f"Could not read the partition's run configuration: {exc}"
+            launch.record_launch_result(status="launch_rejected", error=message)
+            raise WapLaunchError(message, rejected=True) from exc
     try:
         result = await launch_materialize(
             dagster_url=dagster_url,
@@ -47,12 +69,11 @@ async def submit_wap_launch(
             asset_selection=selection,
             journal_store=journal_store,
             job_name=config.job_name,
-            repository_location_name=launch.context.location
-            if launch.context
-            else config.repository_location_name,
+            repository_location_name=location,
             repository_name=config.repository_name,
             access_token=access_token,
             partition_key=partition_key,
+            run_config=run_config,
             idempotency_key=launch.logical_run_id,
             tags={**(extra_tags or {}), **launch.tags},
         )

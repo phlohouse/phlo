@@ -367,3 +367,47 @@ def test_the_requests_dag_starts_one_launch_and_records_its_run():
         wap_schedules.FINISH_TASK,
     ]
     assert dag.get_task(wap_schedules.FINISH_TASK).trigger_rule == "all_done"
+
+
+def test_the_sweep_starts_only_requests_whose_start_was_lost(monkeypatch, tmp_path):
+    """The API queued them, but only some got a phlo_wap_requests run."""
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    from phlo.orchestrators.wap.serial import WapLaunchQueue, request_launch
+
+    queue = WapLaunchQueue(tmp_path)
+    lost, started, launched, waiting = (
+        request_launch(queue, assets=[name], requested_by="a", request_id=name).logical_run_id
+        for name in ("lost", "started", "launched", "waiting")
+    )
+    queue.hold(waiting)  # Its run is waiting in line right now.
+    # Prepared already (its record not yet removed): it has a report.
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.launch._evidence",
+        lambda: SimpleNamespace(read_report={launched: {"status": "launched"}}.get),
+    )
+    runs = {(wap_schedules.REQUESTS_DAG_ID, wap_schedules.request_dag_run_id(started)): "queued"}
+    monkeypatch.setattr(
+        wap.TaskSdkApi, "dag_run_state", lambda self, dag, run: runs.get((dag, run))
+    )
+
+    # Just queued: the API is most likely still starting them.
+    assert wap_schedules.unstarted_requests() == []
+    monkeypatch.setattr(wap_schedules, "SWEEP_GRACE_SECONDS", 0.0)
+    assert wap_schedules.unstarted_requests() == [
+        {
+            "trigger_run_id": wap_schedules.request_dag_run_id(lost),
+            "conf": {"logical_run_id": lost},
+        }
+    ]
+
+
+def test_the_sweep_dag_starts_each_lost_request_once():
+    from airflow.sdk import DAG
+
+    dag = wap_schedules.sweep_dag(
+        DAG(wap_schedules.SWEEP_DAG_ID, schedule=None, auto_register=False)
+    )
+    start = dag.get_task("start")
+    assert start.partial_kwargs["trigger_dag_id"] == wap_schedules.REQUESTS_DAG_ID
+    assert start.partial_kwargs["skip_when_already_exists"] is True
+    assert dag.get_task("find").python_callable is wap_schedules.unstarted_requests

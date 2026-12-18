@@ -499,3 +499,52 @@ def test_an_interrupted_materialize_records_its_batch_as_incomplete(monkeypatch,
             refresh_contracts=False,
         )
     assert finished == [([("phlo_orders", "r-phlo_orders"), ("phlo_summary", None)], False)]
+
+
+def test_a_timed_out_run_without_keep_going_records_its_batch_as_incomplete(monkeypatch, tmp_path):
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    assets = [
+        AssetSpec(key="orders", group=None, description=None, run=RunSpec(fn=lambda c: [])),
+        AssetSpec(
+            key="summary",
+            group=None,
+            description=None,
+            deps={"orders"},
+            run=RunSpec(fn=lambda c: []),
+        ),
+    ]
+    monkeypatch.setattr(
+        runs, "_load", lambda: (assets, {"orders": "phlo_orders", "summary": "phlo_summary"})
+    )
+    batch = SimpleNamespace(
+        batch_id="airflow-batch-1",
+        tags={"phlo/run_id": "airflow-1", wap.BATCH_TAG: "airflow-batch-1"},
+        launch=SimpleNamespace(logical_run_id="airflow-1", branch="b", strategy="branch"),
+    )
+    finished: list = []
+    monkeypatch.setattr(wap, "wap_enabled", lambda: True)
+    monkeypatch.setattr(wap, "start_batch", lambda keys, **kwargs: batch)
+    monkeypatch.setattr(
+        wap, "finish_batch", lambda b, ran, **kw: finished.append((list(ran), kw["complete"]))
+    )
+    monkeypatch.setattr(wap, "extend_deadline", lambda b, timeout: None)
+
+    def trigger(run, tags):
+        run.run_id = f"r-{run.dag_id}"
+
+    def wait(run, timeout, emit):
+        run.state = "timeout"  # still running in Airflow, so it may yet succeed
+
+    monkeypatch.setattr(runs, "_trigger", trigger)
+    monkeypatch.setattr(runs, "_wait", wait)
+    code = runs.materialize(
+        "orders+",
+        [None],
+        tags={},
+        keep_going=False,
+        timeout=1,
+        emit=lambda _e: None,
+        refresh_contracts=False,
+    )
+    assert code == 1
+    assert finished == [([("phlo_orders", "r-phlo_orders"), ("phlo_summary", None)], False)]

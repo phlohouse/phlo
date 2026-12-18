@@ -165,7 +165,10 @@ def test_wap_projects_run_cron_and_watch_as_wap_batches(monkeypatch):
         cron_id,
         # Starts the WAP launches asked for from the Observatory.
         wap_schedules.REQUESTS_DAG_ID,
+        # Starts any of them whose start from the API was lost.
+        wap_schedules.SWEEP_DAG_ID,
     }
+    assert type(dags[wap_schedules.SWEEP_DAG_ID].timetable).__name__ == "CronTriggerTimetable"
     # Asset DAGs never run on their own under WAP: only a prepared batch starts them.
     assert type(dags[naming.asset_dag_id("orders")].timetable).__name__ == "NullTimetable"
 

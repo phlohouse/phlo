@@ -276,7 +276,6 @@ def materialize(
         return 1
     run_tags = {**tags, **batch.tags} if batch is not None else tags
     failed = 0
-    finished = False
     try:
         failed = _run_all(
             runs,
@@ -286,13 +285,13 @@ def materialize(
             emit=emit,
             before_each=(lambda: _extend_wap_deadline(batch, timeout)) if batch else None,
         )
-        finished = True
     finally:
         if batch is not None:
-            # Interrupted (Ctrl-C, a lost link) before every planned run
-            # started: the batch is incomplete and never publishes part of the
-            # selection. Runs it did start carry on and are judged as usual.
-            complete = finished or all(run.run_id for run in runs)
+            # Stopped (Ctrl-C, a lost link, a failure or timeout without
+            # --keep-going) before every planned run started: the batch is
+            # incomplete and never publishes part of the selection. Runs it
+            # did start carry on and are judged as usual.
+            complete = all(run.run_id for run in runs)
             _finish_wap_batch(batch, runs, emit, complete=complete)
     if batch is not None and wait:
         return _wait_for_publication(batch, failed=bool(failed), timeout=timeout, emit=emit)

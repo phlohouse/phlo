@@ -6,4 +6,6 @@
 - phlo-api: under WAP, the Observatory's Materialize and Backfill buttons queue WAP launches that Dagster's queued-launch sensor, or Airflow's new `phlo_wap_requests` DAG, prepares and starts; before, they started runs that WAP refused
 - phlo: `phlo wap discard` accepts runs held because the same table moved on (`target_hash_drift`) and launches that never started
 - phlo: rejecting and then discarding a run no longer flips it back to pending and blocks its assets for six hours
-- phlo-airflow: an interrupted `phlo materialize` that had not started every planned DAG run no longer publishes the part that ran
+- phlo-airflow: a `phlo materialize` that stopped before starting every planned DAG run (interrupted, or a run failed or timed out without `--keep-going`) no longer publishes the part that ran
+- phlo-airflow: a new `phlo_wap_request_sweep` DAG starts Observatory WAP requests whose start was lost, instead of leaving them to hold their assets for six hours
+- phlo-dagster: partitioned WAP runs carry the run configuration Dagster derives for their partition; before, they launched with none

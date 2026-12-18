@@ -242,3 +242,75 @@ def test_submit_wap_launch_binds_only_acknowledged_runs(
         assert manifest["tags"] == launch.tags
     else:
         assert "dagster_run_id" not in report
+
+
+@pytest.mark.parametrize("config_answer", ["config", "missing"])
+def test_submit_wap_launch_sends_the_partitions_run_config(
+    monkeypatch, tmp_path, config_answer
+) -> None:
+    from phlo_dagster import operations, wap_launch
+
+    monkeypatch.setattr(wap_launch, "partition_run_config", operations.partition_run_config)
+    catalog = _Catalog()
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.setenv("PHLO_OPERATIONS_JOURNAL_DIR", str(tmp_path / "operations"))
+    monkeypatch.setattr("phlo.orchestrators.wap.launch.configured_project_id", lambda: "warehouse")
+    monkeypatch.setattr(
+        "phlo.orchestrators.wap.launch.resolve_capability",
+        lambda _: SimpleNamespace(
+            provider=catalog, support=SimpleNamespace(supports_refs=True, supports_promote=True)
+        ),
+    )
+    launch = prepare_wap_launch(logical_run_id="request-43")
+    launched: list[dict] = []
+
+    async def post(self, url, *, json, headers):
+        if "PartitionRunConfig" in json["query"]:
+            assert json["variables"]["partition"] == "2025-06-19"
+            assert json["variables"]["assets"] == [{"path": ["silver", "orders"]}]
+            value = (
+                {
+                    "__typename": "PartitionRunConfig",
+                    "yaml": "ops:\n  load:\n    config: {day: x}\n",
+                }
+                if config_answer == "config"
+                else {"__typename": "PythonError", "message": "no such partition"}
+            )
+            data = {
+                "pipelineOrError": {
+                    "__typename": "Pipeline",
+                    "partition": {"runConfigOrError": value},
+                }
+            }
+        elif "ExistingMaterializationRun" in json["query"]:
+            data = {"runsOrError": {"__typename": "Runs", "results": []}}
+        else:
+            launched.append(json["variables"]["executionParams"])
+            data = {
+                "launchPipelineExecution": {
+                    "__typename": "LaunchRunSuccess",
+                    "run": {"runId": "physical-18", "status": "STARTING"},
+                }
+            }
+        return httpx.Response(200, request=httpx.Request("POST", url), json={"data": data})
+
+    monkeypatch.setattr(httpx.AsyncClient, "post", post)
+    submission = submit_wap_launch(
+        launch,
+        config=WapConfig(job_name="custom-job"),
+        dagster_url="http://dagster.test/graphql",
+        asset_key_path="silver/orders",
+        access_token="caller-token",
+        partition_key="2025-06-19",
+    )
+    report_status = "launched"
+    if config_answer == "config":
+        assert asyncio.run(submission) == "physical-18"
+        assert launched[0]["runConfigData"] == {"ops": {"load": {"config": {"day": "x"}}}}
+    else:
+        with pytest.raises(WapLaunchError) as failure:
+            asyncio.run(submission)
+        assert failure.value.rejected is True
+        assert launched == []
+        report_status = "launch_rejected"
+    assert WapEvidence(tmp_path).read_report("request-43")["status"] == report_status

@@ -103,3 +103,16 @@ def _wap_selection_is_the_named_asset(monkeypatch):
 def _launchers_run_in_the_stack(monkeypatch):
     """CLI fakes model a launcher inside the stack network, unless a test says otherwise."""
     monkeypatch.setattr("phlo_dagster.cli_materialize.in_stack_network", lambda: True)
+
+
+@pytest.fixture(autouse=True)
+def _partitions_carry_no_run_config(monkeypatch):
+    """CLI and sensor fakes have no Dagster to ask for a partition's run config.
+
+    test_wap_launch.py checks the lookup itself.
+    """
+
+    async def no_config(**_kwargs):
+        return {}
+
+    monkeypatch.setattr("phlo_dagster.wap_launch.partition_run_config", no_config)

@@ -298,6 +298,24 @@ def _wap_requests_dag(assets: list[AssetSpec], dag_ids: Mapping[str, str]) -> An
     return wap_schedules.requests_dag(dag, assets=assets, dag_ids=dag_ids)
 
 
+def _wap_request_sweep_dag() -> Any:
+    """Under WAP, start requested launches whose start from the API was lost."""
+    from airflow.sdk import DAG
+
+    dag = DAG(
+        wap_schedules.SWEEP_DAG_ID,
+        schedule="*/5 * * * *",
+        start_date=START_DATE,
+        catchup=False,
+        max_active_runs=1,
+        is_paused_upon_creation=False,
+        description="Starts Observatory Write-Audit-Publish requests whose start was lost.",
+        tags=sorted({naming.TAG, "wap"}),
+        auto_register=False,
+    )
+    return wap_schedules.sweep_dag(dag)
+
+
 def _add_dag(dags: dict[str, Any], dag: Any) -> None:
     """Add a DAG, refusing one whose ID another DAG already has.
 
@@ -368,6 +386,7 @@ def build_dags(
             _add_dag(dags, dag)
         dag = _wap_requests_dag(asset_list, dag_for_asset)
         _add_dag(dags, dag)
+        _add_dag(dags, _wap_request_sweep_dag())
 
     for dag in platform.platform_dags(asset_list):
         _add_dag(dags, dag)

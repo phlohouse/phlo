@@ -304,6 +304,64 @@ def requests_dag(dag: Any, *, assets: Sequence[AssetSpec], dag_ids: Mapping[str,
     return dag
 
 
+SWEEP_DAG_ID = "phlo_wap_request_sweep"
+# A request the API queued but could not start (Airflow restarting, the
+# request cut off part way through a large backfill) is started by the sweep
+# once it has waited this long with no run of its own.
+SWEEP_GRACE_SECONDS = 300.0
+
+
+def unstarted_requests(**_context: Any) -> list[dict[str, Any]]:
+    """Requested launches still queued with no ``phlo_wap_requests`` run.
+
+    Returns one trigger per launch for the sweep's mapped start task. Dagster's
+    queued-launch sensor does the same; without it, a request whose start was
+    lost would hold its assets until the queue's stale bound.
+    """
+    from phlo.orchestrators.wap.launch import _evidence
+    from phlo.orchestrators.wap.serial import REQUESTED_LAUNCH_KIND, project_launch_queue
+
+    from phlo_airflow import wap
+
+    api = wap.TaskSdkApi()
+    evidence = _evidence()
+    now = datetime.now(UTC)
+    triggers: list[dict[str, Any]] = []
+    for queued in project_launch_queue().queued():
+        if queued.launch.get("kind") != REQUESTED_LAUNCH_KIND or queued.held:
+            continue  # Not a request, or its run is waiting in line right now.
+        if (now - queued.queued_at).total_seconds() < SWEEP_GRACE_SECONDS:
+            continue  # The API is most likely still starting it.
+        if evidence.read_report(queued.logical_run_id) is not None:
+            continue
+        run_id = request_dag_run_id(queued.logical_run_id)
+        if api.dag_run_state(REQUESTS_DAG_ID, run_id) is not None:
+            continue  # Started, and queued behind the DAG's active-run limit.
+        triggers.append(
+            {"trigger_run_id": run_id, "conf": {"logical_run_id": queued.logical_run_id}}
+        )
+    if triggers:
+        logger.info("airflow_wap_requests_swept", count=len(triggers))
+    return triggers
+
+
+def sweep_dag(dag: Any) -> Any:
+    """Add the tasks that start requested launches whose start was lost."""
+    from airflow.providers.standard.operators.python import PythonOperator
+    from airflow.providers.standard.operators.trigger_dagrun import TriggerDagRunOperator
+
+    find = PythonOperator(task_id="find", python_callable=unstarted_requests, dag=dag)
+    TriggerDagRunOperator.partial(
+        task_id="start",
+        trigger_dag_id=REQUESTS_DAG_ID,
+        wait_for_completion=False,
+        # Started meanwhile by the API: one run per request, never two.
+        skip_when_already_exists=True,
+        dag=dag,
+    ).expand_kwargs(find.output)
+    return dag
+
+
 def _sleep(seconds: float) -> None:
     time.sleep(seconds)
 
