@@ -170,3 +170,10 @@ def test_inherited_incremental_settings_are_checked_and_ported() -> None:
     assert result.sql == "{{ config(incremental_strategy='merge') }}\n" + sql
     settled = {**inherited, "incremental_strategy": "append"}
     assert check_sql(sql, read="snowflake", write="trino", inherited=settled) == []
+
+
+def test_a_file_with_an_opaque_statement_is_not_rewritten() -> None:
+    sql = "alter session set timezone = 'UTC';\nselect a::int from t"
+    result = port_sql(sql, read="snowflake", write="trino")
+    assert result.sql is None
+    assert result.issues

@@ -640,6 +640,9 @@ def port_sql(
     configs = ported
     try:
         trees = [_read_semantics(tree, read) for tree in _parse(protected, read)]
+        if any(isinstance(tree, exp.Command) for tree in trees):
+            # sqlglot passes statements it cannot read through as text; never rewrite those.
+            return PortResult(None, issues)
         for tree in trees:
             if write not in _GROUP_BY_ALL and not _expand_group_by_all(tree):
                 return PortResult(None, issues)
@@ -651,7 +654,11 @@ def port_sql(
         return PortResult(None, issues)
     text = "\n".join([*configs, ""] if configs else []) + restored + "\n"
     remaining = check_sql(text, read=write, write=write, source=source, inherited=inherited)
-    if remaining:
+    try:
+        opaque = any(isinstance(tree, exp.Command) for tree in _parse(strip_jinja(text), write))
+    except SqlglotError:
+        opaque = True
+    if remaining or opaque:
         return PortResult(None, issues)
     return PortResult(text, [])
 

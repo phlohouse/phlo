@@ -496,3 +496,66 @@ def test_a_seed_with_properties_gets_its_schema_there(tmp_path: Path) -> None:
     assert seed["config"] == {"schema": "marts"} and seed["columns"] == [{"name": "id"}]
     assert not (destination / "seeds" / "_phlo_adopt_seeds.yml").exists()
     assert any("seed orders builds in schema marts" in edit for edit in report.edits)
+
+
+def test_an_alias_in_properties_is_the_relation_checked(tmp_path: Path) -> None:
+    source = _shop_copy(tmp_path)
+    _write_properties(
+        source / "models" / "marts" / "alias.yml",
+        [{"name": "order_statuses", "config": {"alias": "orders"}}],
+    )
+    destination, report = _adopt_copy(source, tmp_path)
+    adopted = (destination / "models" / "marts" / "order_statuses.sql").read_text(encoding="utf-8")
+    assert adopted.startswith("{{ config(schema='marts') }}")
+    assert any("source table orders" in edit for edit in report.edits)
+
+
+def test_the_new_schema_never_lands_on_a_source_schema(tmp_path: Path) -> None:
+    source = _shop_copy(tmp_path)
+    sources = source / "models" / "staging" / "_sources.yml"
+    document = yaml.safe_load(sources.read_text(encoding="utf-8"))
+    document["sources"].append({"name": "other", "schema": "shop_analytics", "tables": []})
+    sources.write_text(yaml.safe_dump(document), encoding="utf-8")
+    destination = tmp_path / "adopted"
+    report = adopt_project(
+        source, destination, read="snowflake", write="trino", model_schema="shop"
+    )
+    customers = (destination / "models" / "marts" / "customers.sql").read_text(encoding="utf-8")
+    assert customers.startswith("{{ config(schema='analytics_2') }}")
+    assert report.edits
+
+
+def test_an_override_macro_means_the_custom_schema_is_used_as_written(tmp_path: Path) -> None:
+    source = _shop_copy(tmp_path)
+    (source / "macros").mkdir()
+    (source / "macros" / "schemas.sql").write_text(
+        "{% macro generate_schema_name(custom, node) %}{{ custom or target.schema }}{% endmacro %}\n",
+        encoding="utf-8",
+    )
+    model = source / "models" / "marts" / "customers.sql"
+    model.write_text("{{ config(schema='raw') }}\n" + model.read_text(encoding="utf-8"))
+    destination, _ = _adopt_copy(source, tmp_path)
+    customers = (destination / "models" / "marts" / "customers.sql").read_text(encoding="utf-8")
+    assert customers.startswith("{{ config(schema='marts') }}\n{{ config(schema='raw') }}")
+
+
+def test_cli_checks_clashes_in_the_federated_schema(
+    lakehouse: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from phlo_dbt import adopt as adopt_api
+
+    shutil.copytree(FIXTURE, lakehouse / "workflows" / "transforms" / "dbt")
+    seen: dict[str, object] = {}
+    original = adopt_api.adopt_project
+
+    def spy(*args: object, **kwargs: object) -> object:
+        seen.update(kwargs)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(cli_adopt, "adopt_project", spy)
+    result = CliRunner().invoke(
+        cli_adopt.adopt_cmd,
+        [str(FIXTURE), "--into", "workflows/transforms/shop", "--to", "trino", "--json"],
+    )
+    assert result.exit_code == 0, result.output
+    assert seen["model_schema"] == "snowflake_shop_raw"

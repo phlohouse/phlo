@@ -90,11 +90,18 @@ def known_functions(dialect: str) -> frozenset[str]:
     return frozenset(names)
 
 
-def _model_schema() -> str:
-    """The schema phlo builds dbt models in (DBT_QUERY_SCHEMA)."""
+def _model_schema(project_name: str, *, federated: bool) -> str:
+    """The schema phlo will build the adopted project's models in.
+
+    DBT_QUERY_SCHEMA, prefixed with the project name when the project runs
+    next to others without a shared schema (as resolve_dbt_runtime_config does).
+    """
     from phlo_dbt.settings import get_settings
 
-    return get_settings().dbt_query_schema
+    settings = get_settings()
+    if federated and not settings.dbt_shared_schema:
+        return f"{project_name}_{settings.dbt_query_schema}"
+    return settings.dbt_query_schema
 
 
 def _dialect_option(value: str | None) -> str | None:
@@ -231,7 +238,9 @@ def adopt_cmd(
             source_schema=source_schema,
             port=not no_port,
             dry_run=dry_run,
-            model_schema=_model_schema(),
+            model_schema=_model_schema(
+                str(config.get("name") or source.resolve().name), federated=bool(others)
+            ),
             known_functions=known_functions(write),
             profile_schema=detected.schema if detected else None,
         )

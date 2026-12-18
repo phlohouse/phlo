@@ -708,7 +708,7 @@ def _config_value(config: Mapping[str, Any], key: str) -> Any:
     return config.get(f"+{key}", config.get(key))
 
 
-_SETTING_KEYS = ("schema", "materialized", "unique_key", "incremental_strategy")
+_SETTING_KEYS = ("schema", "alias", "materialized", "unique_key", "incremental_strategy")
 
 
 def _settings(block: Mapping[str, Any]) -> dict[str, Any]:
@@ -778,7 +778,8 @@ def _resources(project: Path, config: Mapping[str, Any]) -> list[_Resource]:
                     **_folder_settings(config, kind, project_name, parts),
                     **properties[kind].get(file.stem, {}),
                 }
-                relation, schema = file.stem, inherited.get("schema")
+                relation = str(inherited.get("alias") or file.stem)
+                schema = inherited.get("schema")
                 if kind == "models":
                     for call in config_calls(file.read_text(encoding="utf-8")):
                         alias, named = _ALIAS.search(call), _SCHEMA_ARG.search(call)
@@ -811,6 +812,7 @@ def _source_tables_by_schema(project: Path, config: Mapping[str, Any]) -> dict[s
             if not isinstance(entry, dict) or not entry.get("name"):
                 continue
             schema = str(entry.get("schema") or entry["name"]).lower()
+            sources.setdefault(schema, set())
             for table in entry.get("tables") or []:
                 if isinstance(table, dict) and table.get("name"):
                     sources.setdefault(schema, set()).add(
@@ -890,6 +892,15 @@ def _give_listed_seed_schema(
     return None
 
 
+def _custom_schema_as_written(project: Path, config: Mapping[str, Any]) -> bool:
+    """Whether the project overrides generate_schema_name (most overrides use it as written)."""
+    for root in (project / item for item in _config_paths(config, "macro-paths", "macros")):
+        for file in sql_files([root]) if root.is_dir() else []:
+            if re.search(r"macro\s+generate_schema_name\b", file.read_text(encoding="utf-8")):
+                return True
+    return False
+
+
 def _separate_models(
     project: Path,
     config: Mapping[str, Any],
@@ -902,23 +913,35 @@ def _separate_models(
 
     In the warehouse, sources and models often lived in different databases;
     in the lakehouse they share one catalogue, so a model named like the raw
-    table it reads would write over it. Only the clashing resources that do
-    not already set a schema (in dbt_project.yml folders, their properties or
-    their own ``config()``) are changed, so no other model moves.
+    table it reads would write over it. A resource clashes when the schema it
+    builds in (after any schema it already sets in dbt_project.yml folders,
+    its properties or its own ``config()``) holds a source table of the same
+    name (or alias); only those resources change, so no other model moves.
     """
     sources = _source_tables_by_schema(project, config)
-    shared = sources.get(model_schema.lower(), set())
-    if not shared:
-        return
-    taken = set(sources)
-    choice = (
-        preferred if preferred and preferred not in taken | {model_schema.lower()} else "analytics"
-    )
+    as_written = _custom_schema_as_written(project, config)
+    default = model_schema.lower()
+
+    def built(custom: str | None) -> str:
+        # dbt's own generate_schema_name appends a custom schema to the target's.
+        if custom is None:
+            return default
+        return custom.lower() if as_written else f"{default}_{custom.lower()}"
+
     clashes = [
         resource
         for resource in _resources(project, config)
-        if resource.relation in shared and resource.schema is None
+        if resource.relation in sources.get(built(resource.schema), set())
     ]
+    if not clashes:
+        return
+    taken = set(sources) | {default}
+    candidates = [preferred, "analytics", *(f"analytics_{n}" for n in range(2, 100))]
+    choice = next(
+        candidate
+        for candidate in candidates
+        if candidate and built(candidate) not in taken and candidate.lower() not in taken
+    )
     properties = _property_settings(project, config)
     seeds: list[_Resource] = []
     for resource in clashes:
