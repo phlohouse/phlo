@@ -61,12 +61,18 @@ def built_schemas(run_results: Mapping[str, Any] | None, manifest_path: Path) ->
     if not run_results:
         return set()
     try:
-        nodes = json.loads(manifest_path.read_text()).get("nodes") or {}
+        manifest = json.loads(manifest_path.read_text())
     except (OSError, ValueError):
         return set()
+    nodes = manifest.get("nodes") if isinstance(manifest, Mapping) else None
+    results = run_results.get("results")
+    if not isinstance(nodes, Mapping) or not isinstance(results, list):
+        return set()
     schemas: set[str] = set()
-    for result in run_results.get("results") or []:
-        node = nodes.get(result.get("unique_id")) or {}
+    for result in results:
+        node = nodes.get(result.get("unique_id")) if isinstance(result, Mapping) else None
+        if not isinstance(node, Mapping):
+            continue
         if node.get("resource_type") in {"model", "seed", "snapshot"} and node.get("schema"):
             schemas.add(str(node["schema"]))
     return schemas
@@ -86,8 +92,8 @@ def squash_build_history(
     Reports what happened and never raises: a failure here is logged as a
     warning and reported in the result rather than failing the run.
     """
-    schemas = built_schemas(run_results, manifest_path) if succeeded else set()
     try:
+        schemas = built_schemas(run_results, manifest_path) if succeeded else set()
         result = dict(
             store.squash_build_snapshots(marker, schemas=sorted(schemas), succeeded=succeeded)
         )

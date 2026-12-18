@@ -208,3 +208,23 @@ def test_writes_outside_an_asset_run_name_their_table(
             "SELECT commit_extra_info FROM lake.snapshots() ORDER BY snapshot_id DESC LIMIT 1"
         ).fetchall()[0][0]
     assert json.loads(info) == {"operation": "merge", "table": "raw.events"}
+
+
+def test_a_long_build_that_finished_recently_still_counts(store: DuckLakeResource) -> None:
+    import time
+
+    first = store.build_snapshot_marker()
+    _build_commits(store, "CREATE SCHEMA lake.silver", "CREATE TABLE lake.silver.a AS SELECT 1 x")
+    second = store.build_snapshot_marker()
+    _build_commits(store, "INSERT INTO lake.silver.a VALUES (2)")
+    store.squash_build_snapshots(first, schemas=["silver"])
+    with store.connect() as conn:
+        # The first build started 30 hours ago and finished just now.
+        conn.execute(
+            f"UPDATE {store.settings.metadata_database()}.phlo_build_runs "
+            "SET started_at = ? WHERE build_id = ?",
+            [time.time() - 30 * 3600, first["build_id"]],
+        )
+    _build_commits(store, "INSERT INTO lake.silver.a VALUES (3)")
+    result = store.squash_build_snapshots(second, schemas=["silver"])
+    assert result.get("skipped") == "another build ran at the same time"

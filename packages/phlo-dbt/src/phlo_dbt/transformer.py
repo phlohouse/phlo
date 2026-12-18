@@ -609,6 +609,13 @@ class DbtTransformer(BaseTransformer):
                     raise
                 result_stdout = result.stdout
                 self.build_run_results = _read_run_results(artifact_path / "run_results.json")
+                # Reported as soon as dbt exits, so nothing below can leave the
+                # build registered as running.
+                build_history = history.finish(
+                    succeeded=result.returncode == 0,
+                    run_results=self.build_run_results,
+                    manifest_path=manifest_path,
+                )
                 # Emit the dbt invocation + per-node events before the
                 # returncode check so failed builds still report their model
                 # and test outcomes. run_results carries its own invocation_id,
@@ -627,18 +634,9 @@ class DbtTransformer(BaseTransformer):
                 )
 
                 if result.returncode != 0:
-                    history.finish(
-                        succeeded=False,
-                        run_results=self.build_run_results,
-                        manifest_path=manifest_path,
-                    )
                     raise RuntimeError(
                         f"dbt build failed: {result.stderr}\nSTDOUT: {result.stdout}"
                     )
-
-                build_history = history.finish(
-                    succeeded=True, run_results=self.build_run_results, manifest_path=manifest_path
-                )
 
                 elapsed = time.time() - start_time
 
