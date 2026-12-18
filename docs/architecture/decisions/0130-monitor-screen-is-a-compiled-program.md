@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-17).
+Accepted (2026-12-17). Amended 2026-12-18: see the amendment at the end.
 
 - Decision owner: Phlo project maintainers
 
@@ -27,3 +27,13 @@ A Python terminal UI framework could not match that finish without rebuilding th
 - Contributors who change the screen need Go 1.24 or newer; the Go code has its own `go test` and `go vet` in the package tests.
 - The phlo-monitor wheel is about 7 MB, as it holds six binaries.
 - Anything a later screen (a web view, an editor panel) needs can come from the same feed.
+
+## Amendment (2026-12-18): plain and quick over motion
+
+People found the first screen laggy and hard to read: rows glided and numbers counted up to readings that were already two to four seconds old, and the default view was a ranking of containers by CPU. The screen now:
+
+- opens on an overview of what needs a person (runs in progress, failed runs with their error, stale assets, services that are down), with plain tables for runs, assets, pipelines and services on tabs, in an order that does not move while you read it;
+- draws readings as they arrive, with no glide, fade or count-up, and redraws ten times a second for the clock and spinners;
+- uses one key scheme on every tab (`enter` opens, `r` runs again, `c` cancels, `p` pauses a schedule), all lower case.
+
+The feed reads services every second from a container runtime's kept-running `stats` (the `ContainerUsageStream` capability, which Docker and Podman have), instead of a two second one-off reading each time. A runtime without it is read one-off, as before.

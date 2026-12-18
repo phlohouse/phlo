@@ -65,7 +65,13 @@ from phlo.cli.infrastructure.container_backend import (
 from phlo.cli.launcher_link import LAUNCHER_LINK_ENV, run_linked
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.partitions import parse_partitions
-from phlo.cli.output import command_failed_error, json_envelope, service_unavailable_error
+from phlo_dagster.tagged_materialize import CANCELLED_EXIT_CODE
+from phlo.cli.output import (
+    command_failed_error,
+    json_envelope,
+    service_unavailable_error,
+    user_error,
+)
 from phlo.config_schema import WapConfig
 from phlo.infrastructure import load_wap_config
 from phlo.logging import get_logger
@@ -182,6 +188,10 @@ def _materialization_failure(
     """The error for a failed materialization, from the best evidence there is."""
     # A run cut off by its container cannot say so itself; the services can.
     trees = with_service_activity(trees)
+    if returncode == CANCELLED_EXIT_CODE:
+        # tagged_materialize ends a run whose cancel it could not deliver with this code.
+        run = f"phlo logs --run {trees[-1].run_id[:8]}" if trees else None
+        return user_error("materialization was cancelled", run=run)
     failed = next((tree for tree in trees if tree.failed), None)
     if failed is not None:
         if not output_json:

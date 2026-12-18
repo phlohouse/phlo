@@ -17,6 +17,7 @@ import secrets
 import subprocess
 import sys
 import threading
+import time
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -28,9 +29,9 @@ from phlo.monitor.services import ServiceMonitor, ServiceRow, ServiceSnapshot, u
 from phlo.monitor.text import span
 from phlo.runs.journal import short_run_id
 
-SERVICES_SECONDS = 2.0
-RUNS_SECONDS = 3.0
-LAKEHOUSE_SECONDS = 10.0
+SERVICES_SECONDS = 1.0
+RUNS_SECONDS = 2.0
+LAKEHOUSE_SECONDS = 5.0
 
 _ACTIONS = ("restart", "materialize", "launch", "schedule", "cancel", "retry")
 
@@ -108,6 +109,7 @@ class Feed:
         self._seen_unusual: set[tuple[str, str, str]] = set()
         self._seen_assets: dict[str, str] = {}
         self._first_runs = True
+        self._reasons: dict[str, str] = {}
         self._stop = threading.Event()
 
     # -- writing ---------------------------------------------------------------------
@@ -201,9 +203,19 @@ class Feed:
                     "elapsed_ms": now.elapsed_ms if now else None,
                     "usual": now.usual if now and now.usual else "",
                     "slow": bool(now and now.slow),
+                    "reason": self._reason(run.run_id) if run.status == "failed" else "",
                 }
             )
         self.send("runs", {"available": snapshot.available, "note": snapshot.note, "runs": rows})
+
+    def _reason(self, run_id: str) -> str:
+        """Why a failed run failed, in one line; a failed run never changes, so once."""
+        if run_id not in self._reasons:
+            try:
+                self._reasons[run_id] = self.sources.runs.reason(run_id)
+            except Exception:  # noqa: BLE001  # reason: the run shows without its reason
+                self._reasons[run_id] = ""
+        return self._reasons[run_id]
 
     def _run_events(self, snapshot: RunsSnapshot) -> None:
         for run in snapshot.runs:
@@ -214,7 +226,7 @@ class Feed:
                 if run.status == "running" and before is None:
                     self.event(f"started: {what}", "info", who)
                 elif run.status == "failed":
-                    self.event(f"failed: {what} · w explains", "error", who)
+                    self.event(f"failed: {what}", "error", who)
                 elif run.status == "ok":
                     self.event(f"finished: {what}", "ok", who)
                 elif run.status == "cancelled":
@@ -290,7 +302,11 @@ class Feed:
                 plan = self._plans.pop(str(request.get("token") or ""), None)
                 if plan is None:
                     raise _Refused("That question has expired. Ask again.")
-                reply["toast"] = plan.run()
+                try:
+                    reply["toast"] = plan.run()
+                except _AskAgain as again:
+                    reply.update(again.reply)
+                    reply["note"] = again.note
             else:
                 raise _Refused(f"Unknown request {op!r}.")
         except _Refused as exc:
@@ -382,7 +398,17 @@ class Feed:
             lines.append(f"takes about {span(plan['estimated_duration_seconds'])}")
 
         def run() -> str:
-            response = api.materialize(asset_id, plan)
+            try:
+                response = api.materialize(asset_id, plan)
+            except ApiError as exc:
+                if exc.status != 409:
+                    raise
+                # Something was written since the plan was shown (another run
+                # moved the branch on): show the plan as it is now and ask again.
+                raise _AskAgain(
+                    self._plan_materialize(asset_id),
+                    "The lakehouse changed since that plan was shown. Check it again.",
+                ) from exc
             result = response.get("result") or {}
             ids = result.get("run_ids") or ([result["run_id"]] if result.get("run_id") else [])
             started = ", ".join(short_run_id(str(run_id)) for run_id in ids)
@@ -496,9 +522,11 @@ class Feed:
     # -- running ---------------------------------------------------------------------
 
     def _every(self, seconds: float, read: Callable[[], None]) -> None:
+        # A steady clock: a read that takes a while shortens the wait after it.
         while not self._stop.is_set():
+            started = time.monotonic()
             read()
-            self._stop.wait(seconds)
+            self._stop.wait(max(0.0, seconds - (time.monotonic() - started)))
 
     def serve(self, requests: IO[str]) -> None:
         """Send readings until the screen closes the feed's stdin."""
@@ -525,6 +553,15 @@ class Feed:
 
 class _Refused(Exception):
     """A request the feed cannot carry out, with the reason for the person."""
+
+
+class _AskAgain(Exception):
+    """A confirmed plan went out of date before it ran: the fresh plan, to confirm again."""
+
+    def __init__(self, reply: dict[str, Any], note: str) -> None:
+        super().__init__(note)
+        self.reply = reply
+        self.note = note
 
 
 def _service(row: ServiceRow, now: datetime) -> dict[str, Any]:

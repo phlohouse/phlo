@@ -9,6 +9,13 @@ the same origin the webserver gives runs it launches. It also tags the run with
 the process executing it and, first, fails earlier runs on this host whose
 process died (see ``phlo_dagster.run_worker_health``).
 
+Dagster cancels a run by asking the launcher that started it to stop it, and
+no launcher started these: a cancel (from Observatory, phlo-api or
+``phlo monitor``) only marked the run cancelling while it ran on to the end.
+So a watcher thread looks every second for this process's runs that are
+being cancelled and interrupts the process, as a launcher would, and the run
+ends cancelled.
+
 ``--default-partition KEY`` is the partition ``phlo materialize`` picks when the
 user names none. It applies only when the selected assets are partitioned, so an
 unpartitioned asset still runs (Dagster refuses ``--partition`` for those).
@@ -26,8 +33,10 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import sys
-from collections.abc import Sequence
+import threading
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -145,6 +154,102 @@ def _fail_orphaned_runs(fail: Any) -> None:
         return
 
 
+CANCEL_POLL_SECONDS = 1.0
+CANCEL_GRACE_SECONDS = 10.0
+# phlo materialize reads this exit code as a cancelled run (as a shell does SIGINT).
+CANCELLED_EXIT_CODE = 130
+
+
+def watch_for_cancel(
+    cancelling: Callable[[], Sequence[str]],
+    interrupt: Callable[[], None],
+    give_up: Callable[[Sequence[str]], None],
+    *,
+    stop: threading.Event,
+    every: float = CANCEL_POLL_SECONDS,
+    grace: float = CANCEL_GRACE_SECONDS,
+) -> threading.Thread:
+    """Interrupt once a run of this process is being cancelled; look every ``every`` seconds.
+
+    A step blocked in a call that does not return to Python (a sleep, a slow
+    request) does not see the interrupt. If the run has not ended ``grace``
+    seconds later, ``give_up`` records the runs cancelled and ends the
+    process, as Dagster's multiprocess executor ends a step by ending its
+    process. The ids of the runs it interrupted for are in the returned
+    watcher's ``cancelled``.
+    """
+
+    def watch() -> None:
+        while not stop.wait(every):
+            try:
+                found = list(cancelling())
+            except Exception:
+                # The run storage did not answer: look again next time.
+                continue
+            if found:
+                thread.cancelled.extend(found)
+                interrupt()
+                if not stop.wait(grace):
+                    give_up(found)
+                return
+
+    thread = _Watcher(target=watch, name="phlo-cancel-watch", daemon=True)
+    thread.start()
+    return thread
+
+
+class _Watcher(threading.Thread):
+    cancelled: list[str]
+
+    def __init__(self, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self.cancelled = []
+
+
+def _cancelling(instance: Any, worker: str) -> Callable[[], Sequence[str]]:
+    """The runs this process executes that are being cancelled."""
+    from dagster import DagsterRunStatus, RunsFilter
+
+    from phlo_dagster.run_worker_health import RUN_WORKER_TAG
+
+    def check() -> Sequence[str]:
+        return instance.get_run_ids(
+            RunsFilter(tags={RUN_WORKER_TAG: worker}, statuses=[DagsterRunStatus.CANCELING])
+        )
+
+    return check
+
+
+def _finish_cancelled(instance: Any, run_ids: Sequence[str]) -> None:
+    """Record as cancelled the interrupted runs that the interrupt left cancelling."""
+    from dagster import DagsterRunStatus
+
+    for run_id in run_ids:
+        run = instance.get_run_by_id(run_id)
+        if run is not None and run.status == DagsterRunStatus.CANCELING:
+            instance.report_run_canceled(run, message="Cancelled while running in this process.")
+
+
+def _end_cancelled(instance: Any) -> Callable[[Sequence[str]], None]:
+    def end(run_ids: Sequence[str]) -> None:
+        print(
+            f"phlo: the run did not stop within {CANCEL_GRACE_SECONDS:.0f}s of its cancel;"
+            " ending it.",
+            file=sys.stderr,
+        )
+        try:
+            _finish_cancelled(instance, run_ids)
+        finally:
+            _exit_now(CANCELLED_EXIT_CODE)
+
+    return end
+
+
+def _interrupt_self() -> None:
+    # A real signal: it also wakes a step blocked in a sleep or a socket read.
+    os.kill(os.getpid(), signal.SIGINT)
+
+
 def _error_text(error: BaseException) -> str:
     message = getattr(error, "message", None) or str(error)
     return f"{type(error).__name__}: {message}" if message else type(error).__name__
@@ -239,8 +344,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     execute_job = asset_cli.execute_job
     execute_materialize = asset_cli.execute_materialize_command
     create_run_for_job = DagsterInstance.create_run_for_job
-    extra = {RUN_WORKER_TAG: cli_worker_id(), **tags}
+    worker = cli_worker_id()
+    extra = {RUN_WORKER_TAG: worker, **tags}
     _fail_orphaned_runs(fail_orphaned_cli_runs)
+    stop_watching = threading.Event()
+    watcher = None
+    try:
+        instance = DagsterInstance.get()
+        watcher = watch_for_cancel(
+            _cancelling(instance, worker),
+            _interrupt_self,
+            _end_cancelled(instance),
+            stop=stop_watching,
+        )
+    except Exception as error:
+        # No run storage to watch: the run still runs, but say it cannot be cancelled.
+        print(f"phlo: a cancel will not stop this run ({_error_text(error)})", file=sys.stderr)
     run_ids: list[str] = []
 
     def tagged_execute_job(*args: Any, tags: dict[str, str] | None = None, **kwargs: Any) -> Any:
@@ -287,7 +406,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     for owner, name, replacement in replacements:
         setattr(owner, name, replacement)
     sys.argv = ["dagster", "asset", "materialize", *rest]
-    result = dagster_main()
+    try:
+        result = dagster_main()
+    finally:
+        stop_watching.set()
+        if watcher is not None and watcher.cancelled:
+            _finish_cancelled(instance, watcher.cancelled)
     return int(result or 0)
 
 

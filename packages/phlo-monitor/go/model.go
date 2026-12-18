@@ -1,72 +1,49 @@
 package main
 
-// The model follows rex-stack's agent monitor (internal/monitor/model.go,
-// https://github.com/tornikegomareli/rex-stack, MIT licence, Copyright (c)
-// 2026 Tornike Gomareli): rows that glide to their places, numbers that
-// follow their readings, an order that changes only when one row clearly
-// leads another, and a count-up on launch. See NOTICE-rex-stack.txt.
-
 import (
 	"fmt"
-	"math"
 	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
 )
 
-type view int
+// tab is one of the screen's pages: the overview, then a list of each kind
+// of thing phlo knows.
+type tab int
 
 const (
-	servicesView view = iota
-	assetsView
-	pipelinesView
-	runsView
-	nViews
+	overviewTab tab = iota
+	runsTab
+	assetsTab
+	pipelinesTab
+	servicesTab
+	nTabs
 )
 
-var viewNames = [nViews]string{"services", "assets", "pipelines", "runs"}
+var tabNames = [nTabs]string{"Overview", "Runs", "Assets", "Pipelines", "Services"}
 
-// The numbers a service row shows, in this order. The runs tile comes after.
+// The numbers a service has, in this order.
 const (
 	mCPU = iota
 	mMem
 	mNet
 	mDisk
 	nMetrics
-	runsTile = nMetrics
-	nTiles   = nMetrics + 1
 )
-
-var metricNames = []string{"cpu", "memory", "network", "disk"}
-
-// What each view can be sorted by, in the order s steps through them.
-var sortNames = [nViews][]string{
-	{"cpu", "memory", "network", "disk", "name"},
-	{"trouble", "name", "written", "rows"},
-	{"name", "last run", "failures"},
-	{"newest"},
-}
 
 const (
-	frameEvery = time.Second / 20
-	rowEase    = 90 * time.Millisecond
-	points     = 300 // readings kept for each line and chart
-	intro      = time.Second
-	passBy     = 1.15
-	treeFresh  = 3 * time.Second // a running run's tree is read again after this
+	frameEvery = time.Second / 10 // the clock, "running for" times and spinners move on
+	points     = 120              // readings kept for each service's lines
+	panelFresh = 2 * time.Second  // a live panel (a running run, a service's output) is read again after this
+	toastFor   = 4 * time.Second
 )
-
-// margins are how far ahead a service must also be to pass another.
-var margins = [nMetrics]float64{0.5, 16 << 20, 1 << 10, 1 << 10}
-
-// eases are how fast each shown number follows its readings.
-var eases = [nMetrics]time.Duration{150 * time.Millisecond, 150 * time.Millisecond, 600 * time.Millisecond, 150 * time.Millisecond}
 
 type metrics [nMetrics]float64
 
-// row is one line of a list: a service, an asset, a pipeline or a run.
-type row struct {
+// item is a thing the cursor can stand on: a run, an asset, a pipeline or a
+// service. Every key does the same kind of thing whatever the item is.
+type item struct {
 	key  string
 	svc  *service
 	ast  *asset
@@ -74,33 +51,30 @@ type row struct {
 	run  *run
 }
 
-func (r row) target() metrics {
-	if r.svc != nil {
-		return r.svc.metrics()
-	}
-	return metrics{}
+// line is one line of a tab's body. Lines with an item can be selected; the
+// rest are headings, notes and blank lines.
+type line struct {
+	it   *item
+	draw func(c *canvas, x, y, w int, selected bool)
 }
 
-// shown is where a row is drawn, the numbers it shows now, and when it came.
-type shown struct {
-	y    float64
-	v    metrics
-	born time.Time
-}
-
-// history is a service's readings, one each time the feed samples, for each metric.
+// history is a service's readings, one each time the feed samples.
 type history [nMetrics][]float64
 
 type confirm struct {
-	c    confirmation
-	born time.Time
+	c confirmation
 }
 
 type pager struct {
-	title string
-	lines []string
-	top   int
-	born  time.Time
+	title  string
+	lines  []string
+	top    int
+	follow bool // a live page (a running run, a service's output) is read again while open
+	op     string
+	target string
+	at     time.Time
+	asking bool
+	why    []string // a failed run's cause, above its tree
 }
 
 type toast struct {
@@ -116,7 +90,7 @@ type event struct {
 	who, text string
 }
 
-type tree struct {
+type panel struct {
 	lines  []string
 	at     time.Time
 	asking bool
@@ -130,46 +104,35 @@ type model struct {
 	rn    *runs
 	ended string // why the feed stopped
 
-	view   view
-	orders map[view][]string
-	rows   []row
-	shown  map[string]*shown
-	hist   map[string]*history
-	svcV   map[string]*metrics // each service's numbers, as shown
-	cpuV   float64             // all services' CPU, as shown
-	rank   map[string]int      // running services in the list's order
-	hueOf  map[string]int      // running services by name: each keeps its color while the list moves
+	tab     tab
+	lines   []line
+	cursor  int // index into lines; always a line with an item when there is one
+	top     int // first body line on screen
+	selKey  [nTabs]string
+	moved   [nTabs]bool // the person moved the cursor on this tab; until then it stays on the first item
+	hist    map[string]*history
+	events  []event
+	toast   *toast
+	w, h    int
+	lay     layout
+	started time.Time
 
-	events []event
-	toasts []toast
-
-	cursor, top int
-	topY, selY  float64
-	w, h        int
-	lay         layout
-	introAt     time.Time
-	started     time.Time
-	last        time.Time
-	selKey      [nViews]string
-	sortBy      [nViews]int
-	filter      string
-	filtering   bool
-	help        bool
-	ask         *confirm
-	page        *pager
-	cv          *canvas
-	tabX        [nViews][2]int // where each view's name is in the title
+	filter    string
+	filtering bool
+	help      bool
+	ask       *confirm
+	page      *pager
+	cv        *canvas
+	tabX      [nTabs][2]int // where each tab's name is in the tab bar
 
 	send    func(request) int
 	waiting map[int]func(reply)
-	trees   map[string]*tree
+	panels  map[string]*panel
 }
 
 func newModel(p palette, send func(request) int) *model {
-	now := time.Now()
-	return &model{p: p, send: send, orders: map[view][]string{}, shown: map[string]*shown{},
-		hist: map[string]*history{}, svcV: map[string]*metrics{}, rank: map[string]int{},
-		waiting: map[int]func(reply){}, trees: map[string]*tree{}, started: now, last: now}
+	return &model{p: p, send: send, hist: map[string]*history{},
+		waiting: map[int]func(reply){}, panels: map[string]*panel{}, started: time.Now()}
 }
 
 func (m *model) resize(w, h int) {
@@ -177,7 +140,7 @@ func (m *model) resize(w, h int) {
 		return
 	}
 	m.w, m.h = w, h
-	m.lay = plan(w, h)
+	m.lay = plan(w, h, m.tab)
 	m.show()
 }
 
@@ -193,13 +156,6 @@ func (m *model) take(msg message) {
 			m.log("▲", m.p.yellow, "services", m.hello.ServicesNote)
 		}
 	case msg.services != nil:
-		if m.introAt.IsZero() {
-			m.introAt = time.Now()
-			if msg.services.Available {
-				n := len(msg.services.Rows)
-				m.log("●", m.p.green, "", fmt.Sprintf("watching %d %s", n, plural(n, "service", "services")))
-			}
-		}
 		m.svc = msg.services
 		m.record()
 	case msg.lakehouse != nil:
@@ -219,8 +175,8 @@ func (m *model) take(msg message) {
 		m.log("✕", m.p.red, "", m.ended)
 		return
 	}
-	m.rebuild(false)
-	m.wantTree()
+	m.rebuild()
+	m.wantPanel()
 }
 
 // ready says whether the screen has anything to show yet.
@@ -230,31 +186,37 @@ func (m *model) feedEvent(e feedEvent) {
 	mark, col := "·", m.p.dim
 	switch e.Severity {
 	case "error":
-		mark, col = "▲", m.p.red
+		mark, col = "✗", m.p.red
 	case "warning":
 		mark, col = "▲", m.p.yellow
 	case "ok":
-		mark, col = "●", m.p.green
+		mark, col = "✓", m.p.green
 	case "info":
-		mark, col = "◆", m.p.accent
+		mark, col = "·", m.p.accent
 	}
-	m.log(mark, col, e.Who, e.Text)
+	at := time.Now()
+	if t, ok := when(e.At); ok {
+		at = t.Local()
+	}
+	m.events = append(m.events, event{at: at, mark: mark, col: col, who: e.Who, text: e.Text})
+	m.trimEvents()
 }
 
-const maxEvents = 40
+const maxEvents = 50
 
 func (m *model) log(mark string, col rgb, who, text string) {
 	m.events = append(m.events, event{at: time.Now(), mark: mark, col: col, who: who, text: text})
+	m.trimEvents()
+}
+
+func (m *model) trimEvents() {
 	if len(m.events) > maxEvents {
 		m.events = m.events[len(m.events)-maxEvents:]
 	}
 }
 
 func (m *model) say(icon, text string, color rgb) {
-	m.toasts = append(m.toasts, toast{icon: icon, text: text, color: color, born: time.Now()})
-	if len(m.toasts) > 3 {
-		m.toasts = m.toasts[len(m.toasts)-3:]
-	}
+	m.toast = &toast{icon: icon, text: text, color: color, born: time.Now()}
 }
 
 func push(h []float64, v float64) []float64 {
@@ -265,34 +227,23 @@ func push(h []float64, v float64) []float64 {
 	return h
 }
 
-// record adds each service's reading, and all of them together, to its history.
+// record adds each service's reading to its history.
 func (m *model) record() {
-	seen := map[string]bool{"t": true}
-	add := func(key string, v metrics) {
-		h := m.hist[key]
-		if h == nil {
-			h = &history{}
-			m.hist[key] = h
-		}
-		for i := range v {
-			h[i] = push(h[i], v[i])
-		}
-	}
-	var total metrics
+	seen := map[string]bool{}
 	for i := range m.svc.Rows {
 		s := &m.svc.Rows[i]
 		if !s.HasUsage {
 			continue
 		}
-		v := s.metrics()
-		for k := range v {
-			total[k] += v[k]
+		seen[s.Service] = true
+		h := m.hist[s.Service]
+		if h == nil {
+			h = &history{}
+			m.hist[s.Service] = h
 		}
-		seen["s"+s.Service] = true
-		add("s"+s.Service, v)
-	}
-	if m.svc.Available {
-		add("t", total)
+		for k, v := range s.metrics() {
+			h[k] = push(h[k], v)
+		}
 	}
 	for k := range m.hist {
 		if !seen[k] {
@@ -301,15 +252,7 @@ func (m *model) record() {
 	}
 }
 
-// interval is how far apart readings are.
-func (m *model) interval() time.Duration {
-	if m.hello.Interval > 0 {
-		return seconds(m.hello.Interval)
-	}
-	return 2 * time.Second
-}
-
-// matches says whether a row passes the filter.
+// matches says whether an item passes the filter.
 func (m *model) matches(texts ...string) bool {
 	if m.filter == "" {
 		return true
@@ -323,348 +266,268 @@ func (m *model) matches(texts ...string) bool {
 	return false
 }
 
-// rebuild orders and lists the rows of the current view, then keeps the
-// cursor on the same row.
-func (m *model) rebuild(full bool) {
-	m.rows = m.rows[:0]
-	switch m.view {
-	case servicesView:
-		m.serviceRows(full)
-	case assetsView:
-		m.assetRows()
-	case pipelinesView:
-		m.pipelineRows()
-	case runsView:
-		m.runRows()
+// rebuild lays out the open tab's lines, then keeps the cursor on the same item.
+func (m *model) rebuild() {
+	switch m.tab {
+	case overviewTab:
+		m.lines = m.overviewLines()
+	case runsTab:
+		m.lines = m.listLines(m.runItems(), m.drawRunRow, runHeader)
+	case assetsTab:
+		m.lines = m.listLines(m.assetItems(), m.drawAssetRow, assetHeader)
+	case pipelinesTab:
+		m.lines = m.listLines(m.pipelineItems(), m.drawPipelineRow, pipelineHeader)
+	case servicesTab:
+		m.lines = m.listLines(m.serviceItems(), m.drawServiceRow, serviceHeader)
 	}
-	m.place()
 	m.restore()
 }
 
-func (m *model) serviceRows(full bool) {
-	if m.svc == nil {
-		return
+// listLines are a list tab's lines: a header, then a row for each item.
+func (m *model) listLines(items []*item, draw func(*canvas, int, int, int, *item, bool), header func(*model, *canvas, int, int, int)) []line {
+	if len(items) == 0 {
+		return nil
 	}
-	byKey := map[string]*service{}
-	var keys []string
-	for i := range m.svc.Rows {
-		s := &m.svc.Rows[i]
-		if m.matches(s.Service, s.Container, s.Status, strings.Join(s.Ports, " ")) {
-			byKey[s.Service] = s
-			keys = append(keys, s.Service)
-		}
+	lines := []line{{draw: func(c *canvas, x, y, w int, _ bool) { header(m, c, x, y, w) }}}
+	for _, it := range items {
+		it := it
+		lines = append(lines, line{it: it, draw: func(c *canvas, x, y, w int, sel bool) { draw(c, x, y, w, it, sel) }})
 	}
-	k := m.sortBy[servicesView]
-	if k == len(metricNames) { // by name
-		sort.Strings(keys)
-		m.orders[servicesView] = keys
-	} else {
-		value := func(name string) float64 {
-			s := byKey[name]
-			// Services that are not running sink below the rest.
-			if s.State != "running" {
-				return -1
-			}
-			if v := m.shown[m.rowKey(row{svc: s})]; v != nil {
-				return v.v[k]
-			}
-			return s.metrics()[k]
-		}
-		m.settle(keys, value, full, margins[k])
-	}
-	for _, name := range m.orders[servicesView] {
-		if s := byKey[name]; s != nil {
-			m.rows = append(m.rows, row{key: name, svc: s})
-		}
-	}
-	clear(m.rank)
-	n := 0
-	for _, r := range m.rows {
-		if r.svc.State == "running" {
-			m.rank[r.svc.Service] = n
-			n++
-		}
-	}
+	return lines
 }
 
-// settle orders items. Unless full is set, it starts from the order on screen
-// and moves an item up only past one it clearly leads.
-func (m *model) settle(keys []string, value func(string) float64, full bool, margin float64) {
-	present := map[string]bool{}
-	for _, k := range keys {
-		present[k] = true
+func (m *model) runItems() []*item {
+	var out []*item
+	if m.rn == nil || !m.rn.Available {
+		return out
 	}
-	var order []string
-	have := map[string]bool{}
-	if !full {
-		for _, k := range m.orders[m.view] {
-			if present[k] && !have[k] {
-				order = append(order, k)
-				have[k] = true
-			}
+	for i := range m.rn.Runs {
+		r := &m.rn.Runs[i]
+		if m.matches(r.RunID, strings.Join(r.Assets, " "), r.Status, r.Partition, r.Reason) {
+			out = append(out, &item{key: "r" + r.RunID, run: r})
 		}
 	}
-	var added []string
-	for _, k := range keys {
-		if !have[k] {
-			added = append(added, k)
-		}
-	}
-	sort.SliceStable(added, func(i, j int) bool { return value(added[i]) > value(added[j]) })
-	for _, k := range added {
-		i := sort.Search(len(order), func(i int) bool { return value(order[i]) < value(k) })
-		order = append(order[:i], append([]string{k}, order[i:]...)...)
-	}
-	if !full {
-		for range order {
-			swapped := false
-			for i := 0; i+1 < len(order); i++ {
-				a, b := value(order[i]), value(order[i+1])
-				// A stopped service never passes a running one, and the
-				// reverse is immediate.
-				if (b > a*passBy+margin) || (a < 0 && b >= 0) {
-					order[i], order[i+1] = order[i+1], order[i]
-					swapped = true
-				}
-			}
-			if !swapped {
-				break
-			}
-		}
-	}
-	m.orders[m.view] = order
+	return out
 }
 
 var freshRank = map[string]int{"stale": 0, "unknown": 1, "fresh": 2}
 
-func (m *model) assetRows() {
+func (m *model) assetItems() []*item {
+	var out []*item
 	if m.lake == nil || m.lake.Error != "" {
-		return
+		return out
 	}
-	var list []*asset
+	list := make([]*asset, 0, len(m.lake.Assets))
 	for i := range m.lake.Assets {
 		a := &m.lake.Assets[i]
 		if m.matches(a.ID, a.Group, a.Layer, a.Kind, a.Fresh) {
 			list = append(list, a)
 		}
 	}
-	by := sortNames[assetsView][m.sortBy[assetsView]]
+	// Stale first, then by name: the order stays put while you read it.
 	sort.SliceStable(list, func(i, j int) bool {
 		a, b := list[i], list[j]
-		switch by {
-		case "trouble":
-			if freshRank[a.Fresh] != freshRank[b.Fresh] {
-				return freshRank[a.Fresh] < freshRank[b.Fresh]
-			}
-		case "written":
-			if a.WrittenAt != b.WrittenAt {
-				return a.WrittenAt > b.WrittenAt
-			}
-		case "rows":
-			ra, rb := -1.0, -1.0
-			if a.Rows != nil {
-				ra = *a.Rows
-			}
-			if b.Rows != nil {
-				rb = *b.Rows
-			}
-			if ra != rb {
-				return ra > rb
-			}
+		if freshRank[a.Fresh] != freshRank[b.Fresh] {
+			return freshRank[a.Fresh] < freshRank[b.Fresh]
 		}
 		return a.ID < b.ID
 	})
 	for _, a := range list {
-		m.rows = append(m.rows, row{key: a.ID, ast: a})
+		out = append(out, &item{key: "a" + a.ID, ast: a})
 	}
+	return out
 }
 
-func failures(p *pipeline) int {
-	n := 0
-	for _, r := range p.Runs {
-		if r.Status == "FAILURE" {
-			n++
-		}
-	}
-	return n
-}
-
-func (m *model) pipelineRows() {
+func (m *model) pipelineItems() []*item {
+	var out []*item
 	if m.lake == nil || m.lake.Error != "" {
-		return
+		return out
 	}
-	var list []*pipeline
+	list := make([]*pipeline, 0, len(m.lake.Pipelines))
 	for i := range m.lake.Pipelines {
 		p := &m.lake.Pipelines[i]
 		if m.matches(p.ID, p.Name, strings.Join(p.Assets, " ")) {
 			list = append(list, p)
 		}
 	}
-	by := sortNames[pipelinesView][m.sortBy[pipelinesView]]
+	// Named pipelines first, the orchestrator's ad hoc one last.
 	sort.SliceStable(list, func(i, j int) bool {
 		a, b := list[i], list[j]
-		switch by {
-		case "last run":
-			la, lb := "", ""
-			if len(a.Runs) > 0 {
-				la = a.Runs[0].Created
-			}
-			if len(b.Runs) > 0 {
-				lb = b.Runs[0].Created
-			}
-			if la != lb {
-				return la > lb
-			}
-		case "failures":
-			if fa, fb := failures(a), failures(b); fa != fb {
-				return fa > fb
-			}
+		if adhoc(a) != adhoc(b) {
+			return !adhoc(a)
 		}
 		return a.Name < b.Name
 	})
 	for _, p := range list {
-		m.rows = append(m.rows, row{key: p.ID, pipe: p})
+		out = append(out, &item{key: "p" + p.ID, pipe: p})
 	}
+	return out
 }
 
-func (m *model) runRows() {
-	if m.rn == nil || !m.rn.Available {
+func adhoc(p *pipeline) bool { return strings.HasPrefix(p.ID, "__ASSET_JOB") }
+
+var statusRank = map[string]int{"down": 0, "unhealthy": 1, "starting": 2, "up": 3, "done": 4}
+
+func (m *model) serviceItems() []*item {
+	var out []*item
+	if m.svc == nil {
+		return out
+	}
+	list := make([]*service, 0, len(m.svc.Rows))
+	for i := range m.svc.Rows {
+		s := &m.svc.Rows[i]
+		if m.matches(s.Service, s.Container, s.Status, strings.Join(s.Ports, " ")) {
+			list = append(list, s)
+		}
+	}
+	// Trouble first, then by name, so a row never jumps because its CPU moved.
+	sort.SliceStable(list, func(i, j int) bool {
+		a, b := list[i], list[j]
+		if statusRank[a.Status] != statusRank[b.Status] {
+			return statusRank[a.Status] < statusRank[b.Status]
+		}
+		return a.Service < b.Service
+	})
+	for _, s := range list {
+		out = append(out, &item{key: "s" + s.Service, svc: s})
+	}
+	return out
+}
+
+// restore keeps the cursor on the same item after the lines change. If that
+// item is gone, the cursor stays near where it was.
+func (m *model) restore() {
+	if !m.moved[m.tab] {
+		// Until the person moves, the cursor is on the first thing to look at,
+		// whatever arrives above it.
+		m.cursor = m.nearest(0, 1)
+		m.remember()
+		m.show()
 		return
 	}
-	for i := range m.rn.Runs {
-		r := &m.rn.Runs[i]
-		if m.matches(r.RunID, strings.Join(r.Assets, " "), r.Status, r.Partition) {
-			m.rows = append(m.rows, row{key: r.RunID, run: r})
+	for i, l := range m.lines {
+		if l.it != nil && l.it.key == m.selKey[m.tab] {
+			m.cursor = i
+			m.show()
+			return
 		}
 	}
+	m.cursor = m.nearest(m.cursor, 1)
+	m.remember()
+	m.show()
 }
 
-// rowKey names a row on screen. Rows of each view have their own names, so a
-// view's rows fade in when it opens.
-func (m *model) rowKey(r row) string {
-	if r.svc != nil {
-		return "s" + r.svc.Service
-	}
-	return viewNames[m.view][:1] + r.key
-}
-
-// place gives new rows a start, where they belong, fading in. Rows that are
-// gone are forgotten.
-func (m *model) place() {
-	now := time.Now()
-	seen := map[string]bool{}
-	for i, r := range m.rows {
-		k := m.rowKey(r)
-		seen[k] = true
-		if m.shown[k] != nil {
-			continue
-		}
-		born := now
-		if !m.introAt.IsZero() && now.Sub(m.introAt) < intro {
-			born = now.Add(time.Duration(i) * 25 * time.Millisecond) // rows arrive one after another
-		}
-		m.shown[k] = &shown{y: float64(i), v: r.target(), born: born}
-	}
-	for k := range m.shown {
-		if !seen[k] {
-			delete(m.shown, k)
+// nearest is the selectable line at i, or the next one in direction dir, or
+// the other way when there is none that way. It is -1 when nothing can be selected.
+func (m *model) nearest(i, dir int) int {
+	i = max(0, min(i, len(m.lines)-1))
+	for j := i; j >= 0 && j < len(m.lines); j += dir {
+		if m.lines[j].it != nil {
+			return j
 		}
 	}
+	for j := i; j >= 0 && j < len(m.lines); j -= dir {
+		if m.lines[j].it != nil {
+			return j
+		}
+	}
+	return -1
 }
 
-// ease moves v toward target over dt, and stops once within near.
-func ease(v *float64, target float64, dt, tau time.Duration, near float64) {
-	*v += (target - *v) * (1 - math.Exp(-dt.Seconds()/tau.Seconds()))
-	if math.Abs(target-*v) <= near {
-		*v = target
+func (m *model) remember() {
+	if it := m.current(); it != nil {
+		m.selKey[m.tab] = it.key
 	}
 }
 
-func near(target float64, i int) float64 {
-	if i == mCPU {
-		return 0.02
+func (m *model) current() *item {
+	if m.cursor < 0 || m.cursor >= len(m.lines) {
+		return nil
 	}
-	return max(0.001, math.Abs(target)*0.001)
+	return m.lines[m.cursor].it
 }
 
-// counting says how far the launch count-up is, eased, and whether it still runs.
-func (m *model) counting() (float64, bool) {
-	t := float64(time.Since(m.introAt)) / float64(intro)
-	if m.introAt.IsZero() || t >= 1 {
-		return 1, false
-	}
-	return 1 - math.Pow(1-t, 3), true
-}
-
-// follow moves a shown number toward its reading, or counts it up on launch.
-func (m *model) follow(v *float64, target float64, dt, tau time.Duration, near float64) {
-	if e, ok := m.counting(); ok {
-		*v = target * e
+// move steps the cursor n selectable lines on (or back, when n is negative).
+func (m *model) move(n int) {
+	if m.nearest(0, 1) < 0 {
 		return
 	}
-	ease(v, target, dt, tau, near)
+	dir := 1
+	if n < 0 {
+		dir, n = -1, -n
+	}
+	m.moved[m.tab] = true
+	i := m.cursor
+	for ; n > 0; n-- {
+		j := i + dir
+		for j >= 0 && j < len(m.lines) && m.lines[j].it == nil {
+			j += dir
+		}
+		if j < 0 || j >= len(m.lines) {
+			break
+		}
+		i = j
+	}
+	m.cursor = i
+	m.remember()
+	m.show()
+	m.wantPanel()
 }
 
-// step moves rows, numbers and the cursor one frame on.
-func (m *model) step(dt time.Duration) {
-	for i, r := range m.rows {
-		s := m.shown[m.rowKey(r)]
-		if s == nil {
-			continue
-		}
-		ease(&s.y, float64(i), dt, rowEase, 0.01)
-		t := r.target()
-		for k := range t {
-			m.follow(&s.v[k], t[k], dt, eases[k], near(t[k], k))
-		}
+func (m *model) moveTo(i int) {
+	dir := 1
+	if i >= len(m.lines)-1 {
+		dir = -1
 	}
-	ease(&m.topY, float64(m.top), dt, rowEase, 0.01)
-	ease(&m.selY, float64(m.cursor), dt, rowEase, 0.01)
-	if m.svc != nil {
-		live := map[string]bool{}
-		total := 0.0
-		for i := range m.svc.Rows {
-			s := &m.svc.Rows[i]
-			live[s.Service] = true
-			v := m.svcV[s.Service]
-			if v == nil {
-				v = &metrics{}
-				m.svcV[s.Service] = v
-			}
-			t := s.metrics()
-			for k := range t {
-				m.follow(&v[k], t[k], dt, eases[k], near(t[k], k))
-			}
-			total += t[mCPU]
-		}
-		for k := range m.svcV {
-			if !live[k] {
-				delete(m.svcV, k)
-			}
-		}
-		m.follow(&m.cpuV, total, dt, 150*time.Millisecond, 0.02)
-	}
-	for len(m.toasts) > 0 && time.Since(m.toasts[0].born) > 4*time.Second {
-		m.toasts = m.toasts[1:]
+	if j := m.nearest(i, dir); j >= 0 {
+		m.moved[m.tab] = true
+		m.cursor = j
+		m.remember()
+		m.show()
+		m.wantPanel()
 	}
 }
 
-// totals are every service's numbers added up, as shown.
-func (m *model) totals() metrics {
-	var t metrics
-	for _, v := range m.svcV {
-		for i := range v {
-			t[i] += v[i]
+// show scrolls so that the cursor is on screen, with its heading when it has one.
+func (m *model) show() {
+	h := m.bodyHeight()
+	if m.cursor >= 0 {
+		if m.cursor < m.top {
+			m.top = m.cursor
+			// Keep the heading or blank line just above in view.
+			for m.top > 0 && m.lines[m.top-1].it == nil && m.cursor-m.top < 2 {
+				m.top--
+			}
+		}
+		if m.cursor >= m.top+h {
+			m.top = m.cursor - h + 1
 		}
 	}
-	return t
+	m.top = max(0, min(m.top, len(m.lines)-h))
+}
+
+func (m *model) bodyHeight() int { return max(1, m.lay.body.h) }
+
+func (m *model) switchTo(t tab) {
+	if t == m.tab || t < 0 || t >= nTabs {
+		return
+	}
+	m.tab = t
+	m.filter, m.filtering = "", false
+	m.lay = plan(m.w, m.h, t)
+	m.cursor, m.top = 0, 0
+	m.rebuild()
+	m.wantPanel()
 }
 
 // key handles a key press, and says whether to quit.
 func (m *model) key(k key) bool {
+	if k == "ctrl+c" {
+		return true
+	}
 	if m.ask != nil {
 		switch k {
-		case "y":
+		case "y", "enter":
 			m.act(m.ask.c)
 			m.ask = nil
 		case "n", "esc", "q":
@@ -672,18 +535,19 @@ func (m *model) key(k key) bool {
 		}
 		return false
 	}
-	if m.page != nil {
-		return m.pageKey(k)
-	}
 	if m.help {
 		m.help = false
+		return false
+	}
+	if m.page != nil {
+		m.pageKey(k)
 		return false
 	}
 	if m.filtering {
 		switch k {
 		case "esc":
 			m.filter, m.filtering = "", false
-		case "enter":
+		case "enter", "down", "up":
 			m.filtering = false
 		case "backspace":
 			if r := []rune(m.filter); len(r) > 0 {
@@ -696,185 +560,173 @@ func (m *model) key(k key) bool {
 				m.filter += string(k)
 			}
 		}
-		m.rebuild(false)
+		m.rebuild()
 		return false
 	}
-	half := max(1, m.listHeight()/2)
+	half := max(1, m.bodyHeight()/2)
 	switch k {
-	case "q", "ctrl+c":
+	case "q":
 		return true
 	case "esc":
 		if m.filter != "" {
 			m.filter = ""
-			m.rebuild(false)
+			m.rebuild()
 		}
-	case "j", "down", "ctrl+n":
-		m.moveTo(m.cursor + 1)
-	case "k", "up", "ctrl+p":
-		m.moveTo(m.cursor - 1)
-	case "ctrl+d", "pgdown":
-		m.moveTo(m.cursor + half)
-	case "ctrl+u", "pgup":
-		m.moveTo(m.cursor - half)
+	case "j", "down":
+		m.move(1)
+	case "k", "up":
+		m.move(-1)
+	case "pgdown", "ctrl+d", " ":
+		m.move(half)
+	case "pgup", "ctrl+u":
+		m.move(-half)
 	case "g", "home":
 		m.moveTo(0)
 	case "G", "end":
-		m.moveTo(len(m.rows) - 1)
-	case "tab":
-		m.switchTo((m.view + 1) % nViews)
-	case "shift+tab":
-		m.switchTo((m.view + nViews - 1) % nViews)
-	case "1", "2", "3", "4":
-		m.switchTo(view(k[0] - '1'))
-	case "s":
-		m.sortOn((m.sortBy[m.view] + 1) % len(sortNames[m.view]))
+		m.moveTo(len(m.lines) - 1)
+	case "tab", "right", "l":
+		m.switchTo((m.tab + 1) % nTabs)
+	case "shift+tab", "left", "h":
+		m.switchTo((m.tab + nTabs - 1) % nTabs)
+	case "1", "2", "3", "4", "5":
+		m.switchTo(tab(k[0] - '1'))
 	case "/":
-		m.filtering = true
+		if m.tab != overviewTab {
+			m.filtering = true
+		}
 	case "?":
 		m.help = true
 	default:
-		m.viewKey(k)
+		m.itemKey(k)
 	}
 	return false
 }
 
-// viewKey handles the keys of the open view's actions.
-func (m *model) viewKey(k key) {
-	r, ok := m.current()
-	if !ok {
-		return
+// action is something a key does to the selected item.
+type action struct {
+	key, label string
+	do         func()
+}
+
+// actions are what the keys do to an item, in the order the key line shows
+// them. The same keys mean the same kind of thing for every item: enter opens
+// it, r runs it again, c cancels it, p pauses its schedule.
+func (m *model) actions(it *item) []action {
+	if it == nil {
+		return nil
 	}
+	var out []action
 	switch {
-	case m.view == servicesView && k == "l":
-		m.read("output", r.svc.Container, false, r.svc.Service+" · output")
-	case m.view == servicesView && k == "r":
-		m.plan("restart", r.svc.Service)
-	case m.view == assetsView && k == "m":
-		m.plan("materialize", r.ast.ID)
-	case m.view == pipelinesView && k == "L":
-		m.plan("launch", r.pipe.ID)
-	case m.view == pipelinesView && k == "p":
-		m.plan("schedule", r.pipe.ID)
-	case m.view == runsView && (k == "enter" || k == " "):
-		m.read("tree", r.run.RunID, true, "run "+short(r.run.RunID))
-	case m.view == runsView && k == "w":
-		m.read("why", r.run.RunID, false, "why · run "+short(r.run.RunID))
-	case m.view == runsView && k == "c":
-		m.plan("cancel", r.run.RunID)
-	case m.view == runsView && k == "R":
-		m.plan("retry", r.run.RunID)
+	case it.run != nil:
+		r := it.run
+		out = append(out, action{"enter", "open", func() { m.open(it) }})
+		if r.Status == "running" {
+			out = append(out, action{"c", "cancel", func() { m.plan("cancel", r.RunID) }})
+		} else {
+			out = append(out, action{"r", "retry", func() { m.plan("retry", r.RunID) }})
+		}
+	case it.ast != nil:
+		out = append(out, action{"enter", "open", func() { m.open(it) }})
+		out = append(out, action{"r", "materialize", func() { m.plan("materialize", it.ast.ID) }})
+	case it.pipe != nil:
+		p := it.pipe
+		out = append(out, action{"enter", "open", func() { m.open(it) }})
+		if !adhoc(p) {
+			out = append(out, action{"r", "launch", func() { m.plan("launch", p.ID) }})
+		}
+		if len(p.Schedules) > 0 {
+			word := "pause"
+			if p.Schedules[0].Status != "RUNNING" {
+				word = "resume"
+			}
+			out = append(out, action{"p", word + " schedule", func() { m.plan("schedule", p.ID) }})
+		}
+	case it.svc != nil:
+		s := it.svc
+		out = append(out, action{"enter", "output", func() { m.open(it) }})
+		out = append(out, action{"r", "restart", func() { m.plan("restart", s.Service) }})
+	}
+	return out
+}
+
+func (m *model) itemKey(k key) {
+	for _, a := range m.actions(m.current()) {
+		if string(k) == a.key {
+			a.do()
+			return
+		}
 	}
 }
 
-// read asks the feed for text and shows it on a page.
-func (m *model) read(op, target string, verbose bool, title string) {
-	m.say("…", "reading", m.p.dim)
-	id := m.send(request{Op: op, Target: target, Verbose: verbose})
-	m.waiting[id] = func(r reply) {
-		if r.Error != "" {
-			m.say("✕", r.Error, m.p.red)
-			return
-		}
-		if r.Title != "" {
-			title = r.Title
-		}
-		pg := &pager{title: title, lines: r.Lines, born: time.Now()}
-		if op == "output" {
-			pg.top = max(0, len(r.Lines)-m.pageHeight())
-		}
+// open shows an item on a whole page: a run's steps (with why it failed), a
+// service's output, an asset's facts or a pipeline's runs.
+func (m *model) open(it *item) {
+	switch {
+	case it.run != nil:
+		r := it.run
+		pg := &pager{title: "run " + short(r.RunID) + " · " + strings.Join(r.Assets, ", "), op: "tree", target: r.RunID,
+			follow: r.Status == "running"}
 		m.page = pg
-	}
-}
-
-// plan asks the feed what an action would do; its answer is a question.
-func (m *model) plan(action, target string) {
-	m.say("…", "checking "+action, m.p.dim)
-	id := m.send(request{Op: "plan", Action: action, Target: target})
-	m.waiting[id] = func(r reply) {
-		switch {
-		case r.Error != "":
-			m.say("✕", r.Error, m.p.red)
-		case r.Confirm != nil:
-			m.ask = &confirm{c: *r.Confirm, born: time.Now()}
-		case r.Toast != "":
-			m.say("·", r.Toast, m.p.dim)
-		}
-	}
-}
-
-// act does what was confirmed.
-func (m *model) act(c confirmation) {
-	m.say("→", c.Yes+"…", m.p.accent)
-	id := m.send(request{Op: "do", Token: c.Token})
-	m.waiting[id] = func(r reply) {
-		if r.Error != "" {
-			m.say("✕", r.Error, m.p.red)
-			return
-		}
-		if r.Toast != "" {
-			m.say("✓", r.Toast, m.p.green)
-		}
-	}
-}
-
-// wantTree reads what the selected row's panel shows from the feed: a run's
-// tree, or a service's latest output. It is read again when it may have
-// changed: a running run's tree, and a service's output, after a few seconds.
-func (m *model) wantTree() {
-	r, ok := m.current()
-	if !ok {
-		return
-	}
-	var op, target string
-	var settled bool
-	switch {
-	case m.view == runsView:
-		op, target, settled = "tree", r.run.RunID, r.run.Status != "running"
-	case m.view == servicesView && m.lay.wide:
-		op, target = "output", r.svc.Container
-	default:
-		return
-	}
-	key := op + " " + target
-	t := m.trees[key]
-	if t != nil && (t.asking || (settled && t.lines != nil) || time.Since(t.at) < treeFresh) {
-		return
-	}
-	if t == nil {
-		t = &tree{}
-		m.trees[key] = t
-	}
-	t.asking = true
-	id := m.send(request{Op: op, Target: target})
-	m.waiting[id] = func(rp reply) {
-		t := m.trees[key]
-		if t == nil {
-			return
-		}
-		t.asking, t.at = false, time.Now()
-		t.lines = rp.Lines
-		if rp.Error != "" {
-			t.lines = []string{rp.Error}
-		}
-	}
-	if len(m.trees) > 50 {
-		for k := range m.trees {
-			if k != key {
-				delete(m.trees, k)
-				break
+		if r.Status == "failed" {
+			id := m.send(request{Op: "why", Target: r.RunID})
+			m.waiting[id] = func(rp reply) {
+				if rp.Error == "" {
+					pg.why = rp.Lines
+				}
 			}
 		}
+		m.readPage(pg)
+	case it.svc != nil:
+		pg := &pager{title: it.svc.Service + " · output", op: "output", target: it.svc.Container, follow: true, top: -1}
+		m.page = pg
+		m.readPage(pg)
+	case it.ast != nil:
+		m.page = &pager{title: it.ast.ID, lines: m.assetPage(it.ast)}
+	case it.pipe != nil:
+		m.page = &pager{title: it.pipe.Name, lines: m.pipelinePage(it.pipe)}
 	}
 }
 
-func (m *model) pageHeight() int { return max(1, m.h-6) }
+// readPage asks the feed for a live page's text.
+func (m *model) readPage(pg *pager) {
+	pg.asking = true
+	id := m.send(request{Op: pg.op, Target: pg.target})
+	m.waiting[id] = func(r reply) {
+		pg.asking, pg.at = false, time.Now()
+		if r.Error != "" {
+			pg.lines = []string{r.Error}
+			return
+		}
+		// A page at its end stays at its end as lines arrive.
+		atEnd := pg.top < 0 || pg.top >= len(pg.all())-m.pageHeight()
+		pg.lines = r.Lines
+		if pg.op == "output" && atEnd {
+			pg.top = len(pg.all())
+		}
+		pg.top = max(0, min(pg.top, len(pg.all())-m.pageHeight()))
+	}
+}
 
-func (m *model) pageKey(k key) bool {
+// all is what a page shows: a failed run's cause, then its steps.
+func (pg *pager) all() []string {
+	if len(pg.why) == 0 {
+		return pg.lines
+	}
+	out := append([]string{}, pg.why...)
+	out = append(out, "", "\x1b[2m── steps ──\x1b[0m", "")
+	return append(out, pg.lines...)
+}
+
+func (m *model) pageHeight() int { return max(1, m.h-4) }
+
+func (m *model) pageKey(k key) {
 	pg := m.page
 	h := m.pageHeight()
+	n := len(pg.all())
 	switch k {
-	case "q", "esc", "enter":
+	case "q", "esc", "enter", "backspace", "left", "h":
 		m.page = nil
+		return
 	case "j", "down":
 		pg.top++
 	case "k", "up":
@@ -886,133 +738,258 @@ func (m *model) pageKey(k key) bool {
 	case "g", "home":
 		pg.top = 0
 	case "G", "end":
-		pg.top = len(pg.lines)
-	case "ctrl+c":
-		return true
+		pg.top = n
 	}
-	pg.top = max(0, min(pg.top, len(pg.lines)-h))
-	return false
+	pg.top = max(0, min(pg.top, n-h))
 }
 
-func (m *model) sortOn(k int) {
-	m.sortBy[m.view] = k
-	m.rebuild(true)
-	if len(sortNames[m.view]) > 1 {
-		m.say("↕", "by "+sortNames[m.view][k], m.p.dim)
+// plan asks the feed what an action would do; its answer is a question.
+func (m *model) plan(action, target string) {
+	m.say("…", "checking", m.p.dim)
+	id := m.send(request{Op: "plan", Action: action, Target: target})
+	m.waiting[id] = func(r reply) {
+		switch {
+		case r.Error != "":
+			m.say("✗", r.Error, m.p.red)
+		case r.Confirm != nil:
+			m.toast = nil
+			m.ask = &confirm{c: *r.Confirm}
+		case r.Toast != "":
+			m.say("·", r.Toast, m.p.dim)
+		}
 	}
 }
 
-func (m *model) switchTo(v view) {
-	if v == m.view || v < 0 || v >= nViews {
+// act does what was confirmed.
+func (m *model) act(c confirmation) {
+	m.say("…", c.Yes+"…", m.p.accent)
+	id := m.send(request{Op: "do", Token: c.Token})
+	m.waiting[id] = func(r reply) {
+		switch {
+		case r.Error != "":
+			m.say("✗", r.Error, m.p.red)
+		case r.Confirm != nil:
+			// The plan went out of date: the fresh one, with why it asks again.
+			c := *r.Confirm
+			if r.Note != "" {
+				c.Lines = append([]string{"\x1b[33m" + r.Note + "\x1b[0m", ""}, c.Lines...)
+			}
+			m.toast = nil
+			m.ask = &confirm{c: c}
+		case r.Toast != "":
+			m.say("✓", r.Toast, m.p.green)
+		}
+	}
+}
+
+// wantPanel reads what the selected item's panel shows from the feed: a
+// run's steps, or a service's latest output. A running run's steps and a
+// service's output are read again every couple of seconds.
+func (m *model) wantPanel() {
+	if m.lay.panel.h == 0 {
 		return
 	}
-	m.view = v
-	m.filter, m.filtering = "", false
-	m.cursor, m.top, m.topY, m.selY = 0, 0, 0, 0
-	// The order kept from the last visit may be minutes old: sort afresh
-	// rather than let rows climb past each other one reading at a time.
-	m.rebuild(true)
-	m.wantTree()
+	it := m.current()
+	if it == nil {
+		return
+	}
+	var op, target string
+	var settled bool
+	switch {
+	case it.run != nil:
+		op, target, settled = "tree", it.run.RunID, it.run.Status != "running"
+	case it.svc != nil:
+		op, target = "output", it.svc.Container
+	default:
+		return
+	}
+	k := op + " " + target
+	p := m.panels[k]
+	if p != nil && (p.asking || (settled && p.lines != nil) || time.Since(p.at) < panelFresh) {
+		return
+	}
+	if p == nil {
+		p = &panel{}
+		m.panels[k] = p
+	}
+	p.asking = true
+	id := m.send(request{Op: op, Target: target})
+	m.waiting[id] = func(rp reply) {
+		p.asking, p.at = false, time.Now()
+		p.lines = rp.Lines
+		if rp.Error != "" {
+			p.lines = []string{rp.Error}
+		}
+	}
+	if len(m.panels) > 50 {
+		for key := range m.panels {
+			if key != k {
+				delete(m.panels, key)
+				break
+			}
+		}
+	}
 }
 
-// mouse handles a click: a view's name switches to it, a total sorts the
-// services by it, and a row is selected.
+// tick moves the clock on: live pages and panels are read again, and an old toast goes.
+func (m *model) tick() {
+	if m.toast != nil && time.Since(m.toast.born) > toastFor {
+		m.toast = nil
+	}
+	if pg := m.page; pg != nil && pg.follow && !pg.asking && time.Since(pg.at) > panelFresh {
+		m.readPage(pg)
+	}
+	m.wantPanel()
+}
+
+// mouse handles a click or the wheel: a tab's name opens it, a row is
+// selected, and a click on the selected row opens it.
 func (m *model) mouse(e click) {
 	switch {
 	case m.ask != nil || m.help:
 	case m.page != nil:
 		if e.button == 65 {
 			m.pageKey("down")
+			m.pageKey("down")
+			m.pageKey("down")
 		} else if e.button == 64 {
+			m.pageKey("up")
+			m.pageKey("up")
 			m.pageKey("up")
 		}
 	case e.button == 65:
-		m.moveTo(m.cursor + 3)
+		m.move(3)
 	case e.button == 64:
-		m.moveTo(m.cursor - 3)
+		m.move(-3)
 	case e.button == 0:
-		if e.y == m.lay.header.y {
+		if e.y == m.lay.tabs.y {
 			for i, x := range m.tabX {
 				if e.x >= x[0] && e.x < x[1] {
-					m.switchTo(view(i))
+					m.switchTo(tab(i))
 					return
 				}
 			}
 			return
 		}
-		if k := m.lay.kpi; m.view == servicesView && e.y >= k.y && e.y < k.y+k.h {
-			if i := e.x * nTiles / max(1, m.w); i < nMetrics {
-				m.sortOn(i)
+		b := m.lay.body
+		if e.x < b.x || e.x >= b.x+b.w || e.y < b.y || e.y >= b.y+b.h {
+			return
+		}
+		i := m.top + e.y - b.y
+		if i < 0 || i >= len(m.lines) || m.lines[i].it == nil {
+			return
+		}
+		if i == m.cursor {
+			m.open(m.lines[i].it)
+			return
+		}
+		m.moved[m.tab] = true
+		m.cursor = i
+		m.remember()
+		m.wantPanel()
+	}
+}
+
+// attention is something that needs a person to look at it, for the overview.
+type attention struct {
+	it    *item
+	mark  string
+	col   rgb
+	name  string
+	state string
+	why   string
+}
+
+// troubles are what needs looking at now: the last failed run of each set of
+// assets (when no later run of them succeeded), stale assets, and services
+// that are down or unhealthy.
+func (m *model) troubles() []attention {
+	var out []attention
+	p := m.p
+	if m.svc != nil {
+		for i := range m.svc.Rows {
+			s := &m.svc.Rows[i]
+			if !s.trouble() {
+				continue
 			}
-			return
-		}
-		if e.x < m.lay.list.x || e.x >= m.lay.list.x+m.lay.list.w {
-			return
-		}
-		if i := m.rowAt(e.y - m.listTop()); i >= 0 {
-			m.moveTo(i)
-		}
-	}
-}
-
-// line is the list line a row is drawn on now.
-func (m *model) line(r row) (int, bool) {
-	s := m.shown[m.rowKey(r)]
-	if s == nil {
-		return 0, false
-	}
-	return int(math.Round(s.y - m.topY)), true
-}
-
-func (m *model) rowAt(y int) int {
-	if y < 0 || y >= m.listHeight() {
-		return -1
-	}
-	for i, r := range m.rows {
-		if l, ok := m.line(r); ok && l == y {
-			return i
+			why := s.Health
+			switch {
+			case s.OOM:
+				why = "ran out of memory"
+			case s.ExitCode != nil && s.Status == "down":
+				why = fmt.Sprintf("exited with code %d", *s.ExitCode)
+			}
+			if s.Restarts > 0 {
+				why += fmt.Sprintf(" · restarted %d %s", s.Restarts, plural(s.Restarts, "time", "times"))
+			}
+			out = append(out, attention{&item{key: "s" + s.Service, svc: s}, "✗", p.red, s.Service, s.Status, strings.TrimPrefix(why, " · ")})
 		}
 	}
-	return -1
-}
-
-func (m *model) current() (row, bool) {
-	if m.cursor < 0 || m.cursor >= len(m.rows) {
-		return row{}, false
-	}
-	return m.rows[m.cursor], true
-}
-
-// restore keeps the cursor on the same row after the rows change. If that row
-// is gone, the cursor stays on the same line.
-func (m *model) restore() {
-	for i, r := range m.rows {
-		if r.key == m.selKey[m.view] {
-			m.cursor = i
-			m.show()
-			return
+	if m.rn != nil {
+		seen := map[string]bool{}
+		for i := range m.rn.Runs { // newest first
+			r := &m.rn.Runs[i]
+			what := strings.Join(r.Assets, ",")
+			if seen[what] {
+				continue
+			}
+			if r.Status == "ok" || r.Status == "failed" {
+				seen[what] = true
+			}
+			if r.Status != "failed" {
+				continue
+			}
+			name := strings.Join(r.Assets, ", ")
+			if name == "" {
+				name = "run " + short(r.RunID)
+			}
+			why := r.Reason
+			if why == "" {
+				why = "enter shows why"
+			}
+			out = append(out, attention{&item{key: "r" + r.RunID, run: r}, "✗", p.red, name,
+				"failed " + ago(r.EndedAt, time.Now()), why})
 		}
 	}
-	m.moveTo(m.cursor)
+	if m.lake != nil && m.lake.Error == "" {
+		for i := range m.lake.Assets {
+			a := &m.lake.Assets[i]
+			if a.Fresh != "stale" {
+				continue
+			}
+			why := a.Reason
+			if why == "" {
+				why = "last written " + ago(a.WrittenAt, time.Now())
+			}
+			out = append(out, attention{&item{key: "a" + a.ID, ast: a}, "▲", p.yellow, a.ID, "stale", why})
+		}
+	}
+	return out
 }
 
-func (m *model) moveTo(i int) {
-	m.cursor = max(0, min(i, len(m.rows)-1))
-	if r, ok := m.current(); ok {
-		m.selKey[m.view] = r.key
+// running are the runs that have not finished, oldest first.
+func (m *model) running() []*run {
+	var out []*run
+	if m.rn == nil {
+		return out
 	}
-	m.show()
-	m.wantTree()
+	for i := len(m.rn.Runs) - 1; i >= 0; i-- {
+		if r := &m.rn.Runs[i]; r.Status == "running" {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
-// show scrolls so that the cursor is on screen.
-func (m *model) show() {
-	h := m.listHeight()
-	if m.cursor < m.top {
-		m.top = m.cursor
+func (m *model) failedToday() int {
+	if m.rn == nil {
+		return 0
 	}
-	if m.cursor >= m.top+h {
-		m.top = m.cursor - h + 1
+	n := 0
+	for _, r := range m.rn.Runs {
+		if r.Status == "failed" {
+			n++
+		}
 	}
-	m.top = max(0, min(m.top, len(m.rows)-h))
+	return n
 }

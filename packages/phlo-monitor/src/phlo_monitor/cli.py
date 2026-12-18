@@ -43,11 +43,11 @@ from phlo_monitor.screen import ScreenMissing, binary_path
 def monitor_cmd(env: str | None, api_url: str | None, backend_name: str | None, feed: bool) -> None:
     """Watch the lakehouse live: services, assets, pipelines and runs.
 
-    Each service's CPU, memory, network and disk with a line of the last
-    minutes; every asset with its freshness; each pipeline with its schedule
-    and recent runs; each run as phlo recorded it. Events that matter (a
-    service down, a run failed, an asset gone stale) show as they happen.
-    Press ? inside for every key.
+    Opens on an overview: runs in progress, what needs attention (failed
+    runs, stale assets, services that are down), service health and recent
+    runs. Tabs 2 to 5 list every run, asset, pipeline and service.
+    Keys: enter opens, r runs again, c cancels, p pauses a schedule,
+    1-5 switch tabs, ? lists every key.
 
     \b
     Examples:
@@ -106,6 +106,8 @@ def _feed(root: Path, *, env: str | None, api_url: str | None, backend_name: str
     finally:
         if sources.api is not None:
             sources.api.close()
+        if sources.services is not None:
+            sources.services.close()
 
 
 def _attach_services(sources, backend_name: str | None) -> None:
@@ -125,7 +127,11 @@ def _attach_services(sources, backend_name: str | None) -> None:
         return
     sources.project = project_name
     sources.services = ServiceMonitor(
-        backend, project_name, available=backend.check_available, capacity=_capacity(backend)
+        backend,
+        project_name,
+        available=backend.check_available,
+        capacity=_capacity(backend),
+        usage_stream=_usage_stream(backend),
     )
     sources.restart = lambda service: subprocess.run(
         [
@@ -151,6 +157,15 @@ def _attach_services(sources, backend_name: str | None) -> None:
         return [f"{line.at[11:19]}  {line.text}" for line in lines]
 
     sources.service_output = output
+
+
+def _usage_stream(backend):
+    """The runtime's kept-running stats, when it can keep them running."""
+    from phlo.infrastructure.container_usage import ContainerUsageStream, UsageStream
+
+    if not isinstance(backend, ContainerUsageStream):
+        return None
+    return UsageStream(backend.usage_stream_command())
 
 
 def _capacity(backend):

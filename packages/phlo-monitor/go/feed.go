@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"time"
 )
 
 // The feed is the phlo process that reads the lakehouse: it writes one JSON
@@ -123,6 +124,7 @@ type run struct {
 	Usual     string   `json:"usual"`
 	Slow      bool     `json:"slow"`
 	Orchestr  string   `json:"orchestrator_status"`
+	Reason    string   `json:"reason"` // why a failed run failed, in one line
 }
 
 type runs struct {
@@ -153,6 +155,7 @@ type reply struct {
 	Lines   []string      `json:"lines"`
 	Confirm *confirmation `json:"confirm"`
 	Toast   string        `json:"toast"`
+	Note    string        `json:"note"` // why a confirmed action asks again
 }
 
 type request struct {
@@ -214,6 +217,7 @@ type feed struct {
 	mu     sync.Mutex
 	next   int
 	stderr *tail
+	exited chan struct{} // closed once the process has ended
 }
 
 // tail keeps the last lines a process wrote, to say why it stopped.
@@ -255,7 +259,7 @@ func startFeed(args []string, out chan<- message) (*feed, error) {
 	if err != nil {
 		return nil, err
 	}
-	f := &feed{cmd: cmd, in: in, stderr: &tail{}}
+	f := &feed{cmd: cmd, in: in, stderr: &tail{}, exited: make(chan struct{})}
 	// What the feed prints for people must not land on the screen.
 	cmd.Stderr = f.stderr
 	if err := cmd.Start(); err != nil {
@@ -264,6 +268,7 @@ func startFeed(args []string, out chan<- message) (*feed, error) {
 	go func() {
 		read(stdout, out)
 		err := cmd.Wait()
+		close(f.exited)
 		why := "the feed stopped"
 		if last := f.stderr.last(); last != "" {
 			why += ": " + last
@@ -298,9 +303,16 @@ func (f *feed) ask(r request) int {
 	return r.ID
 }
 
+// close ends the feed. Its stdin closing is its cue to stop the programs it
+// started; it is killed only if it has not stopped within a second.
 func (f *feed) close() {
 	f.in.Close()
-	if f.cmd.Process != nil {
+	if f.cmd.Process == nil {
+		return
+	}
+	select {
+	case <-f.exited:
+	case <-time.After(time.Second):
 		f.cmd.Process.Kill()
 	}
 }

@@ -144,7 +144,7 @@ def test_hello_names_the_project_and_what_is_missing(tmp_path: Path) -> None:
             "env": "dev",
             "api_note": "phlo-api is not running.",
             "services_note": "",
-            "services_seconds": 2.0,
+            "services_seconds": 1.0,
         }
     ]
 
@@ -395,3 +395,61 @@ def test_a_line_that_went_quiet_is_one_event_however_long_it_stays_quiet(tmp_pat
 
     quiet = [e for e in _kinds(out, "event") if "WARN memory" in e["text"]]
     assert len(quiet) == 1
+
+
+class _FailedRuns:
+    """A runs source with one failed run, counting how often its reason is asked."""
+
+    def __init__(self) -> None:
+        self.asked = 0
+
+    def sample(self) -> RunsSnapshot:
+        from phlo.runs.journal import RunSummary
+
+        failed = RunSummary(run_id="run-9", assets=["dlt_events"], failed=True, finished=True)
+        return RunsSnapshot(runs=[failed])
+
+    def reason(self, run_id: str) -> str:
+        self.asked += 1
+        return "ConnectionError: the API timed out"
+
+
+def test_a_failed_run_carries_why_it_failed_read_once(tmp_path: Path) -> None:
+    runs = _FailedRuns()
+    feed, out = _feed(tmp_path, runs=runs)
+
+    feed.runs()
+    feed.runs()
+
+    [run] = _kinds(out, "runs")[-1]["runs"]
+    assert run["reason"] == "ConnectionError: the API timed out"
+    assert runs.asked == 1
+
+
+class _MovedOnApi(FakeApi):
+    """phlo-api whose branch moved on between the plan and its confirmation, once."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.conflicts = 1
+
+    def materialize(self, asset_id: str, plan: dict[str, Any]) -> dict[str, Any]:
+        if self.conflicts:
+            self.conflicts -= 1
+            raise ApiError("The ref changed. Refresh the estimate.", status=409)
+        return super().materialize(asset_id, plan)
+
+
+def test_a_plan_that_went_out_of_date_is_shown_again_not_run(tmp_path: Path) -> None:
+    api = _MovedOnApi()
+    feed, _ = _feed(tmp_path, api=api)
+    token = feed.answer({"op": "plan", "action": "materialize", "target": "dlt_events"})["confirm"][
+        "token"
+    ]
+
+    again = feed.answer({"op": "do", "token": token})
+
+    assert "toast" not in again and "changed since" in again["note"]
+    assert again["confirm"]["title"] == "Materialize dlt_events"
+    done = feed.answer({"op": "do", "token": again["confirm"]["token"]})
+    assert done["toast"].startswith("materializing dlt_events")

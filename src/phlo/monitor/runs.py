@@ -75,6 +75,18 @@ class RunsSource:
         tree = build_run_tree(run_id, run_services.run_events(self.root, run_id))
         return render_tree(tree, style=click.style, verbose=verbose)
 
+    def reason(self, run_id: str) -> str:
+        """Why a failed run failed, in one line: its first cause, as ``phlo why`` finds it."""
+        if self.root is None:
+            return ""
+        from phlo.runs.why import explain
+
+        summary = journal.resolve_run(self.root, run_id)
+        if summary is None:
+            return ""
+        answer = explain(self.root, summary, None)
+        return answer.cause[0] if answer.cause else answer.headline
+
     def why_lines(self, run_id: str) -> list[str]:
         """Why the run failed, as ``phlo why`` prints it."""
         if self.root is None:
