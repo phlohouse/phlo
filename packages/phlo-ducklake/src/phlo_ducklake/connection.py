@@ -113,6 +113,10 @@ def is_transient(exc: BaseException) -> bool:
     return isinstance(exc, duckdb.Error) and any(marker in message for marker in _TRANSIENT_ERRORS)
 
 
+# Tests replace this rather than the process-wide time.sleep.
+_backoff_sleep = time.sleep
+
+
 def retry_transient[T](operation: Callable[[], T], *, attempts: int = RETRY_ATTEMPTS) -> T:
     """Run ``operation``, retrying it with jittered backoff while it fails transiently."""
     for attempt in range(1, attempts + 1):
@@ -121,7 +125,7 @@ def retry_transient[T](operation: Callable[[], T], *, attempts: int = RETRY_ATTE
         except duckdb.Error as exc:
             if attempt == attempts or not is_transient(exc):
                 raise
-            time.sleep(min(2.0, 0.05 * 2**attempt) * (0.5 + random.random()))
+            _backoff_sleep(min(2.0, 0.05 * 2**attempt) * (0.5 + random.random()))
     raise AssertionError("unreachable")
 
 

@@ -11,7 +11,7 @@ from phlo_ducklake.connection import is_transient, retry_transient
 
 @pytest.fixture(autouse=True)
 def no_sleep(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(connection.time, "sleep", lambda _: None)
+    monkeypatch.setattr(connection, "_backoff_sleep", lambda _: None)
 
 
 @pytest.mark.parametrize(
