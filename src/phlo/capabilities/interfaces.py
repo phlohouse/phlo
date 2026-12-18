@@ -10,7 +10,7 @@ and phlo-delta; builds its object inventory on phlo.capabilities.inventory.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -202,6 +202,34 @@ class EngineAttachableTableStore(Protocol):
 
     def engine_attachment(self, engine: str, *, read_only: bool = False) -> EngineAttachment | None:
         """Return the attachment for ``engine`` (for example ``"duckdb"``), or ``None``."""
+        ...
+
+
+@runtime_checkable
+class BuildSnapshotStore(Protocol):
+    """Optional capability: squash the history a multi-statement build leaves behind.
+
+    In a store whose history is catalogue-wide (DuckLake), every statement of a
+    transform build commits its own snapshot, so a build of a hundred models
+    leaves a hundred half-built states. A transform runner takes a marker
+    before the build and reports every build's end to the store, which drops
+    the build's intermediate snapshots in the build's ``schemas`` when it
+    succeeded. The state before the build and the state it left stay, and so
+    do other writers' commits; a store that cannot tell a build's snapshots
+    from another build's keeps everything.
+    """
+
+    def build_snapshot_marker(self) -> Any:
+        """Record that a build starts and return an opaque marker for it."""
+        ...
+
+    def squash_build_snapshots(
+        self, marker: Any, *, schemas: Collection[str], succeeded: bool = True
+    ) -> dict[str, Any]:
+        """Record the build's end and, if it succeeded, expire its intermediate snapshots.
+
+        Returns at least ``snapshots_expired`` (an int).
+        """
         ...
 
 

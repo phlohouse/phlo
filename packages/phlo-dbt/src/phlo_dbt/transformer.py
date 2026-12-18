@@ -55,6 +55,7 @@ from phlo.hooks.emitters import (
 )
 from phlo.hooks.events import HookCorrelation
 from phlo_dbt import telemetry as dbt_telemetry
+from phlo_dbt.build_history import BuildHistory
 from phlo_dbt.discovery import get_dbt_project_dir
 from phlo_dbt.evidence import EVIDENCE_PROVIDER, emit_build_artifacts
 from phlo_dbt.locking import exclusive_lock
@@ -591,15 +592,30 @@ class DbtTransformer(BaseTransformer):
         start_time = time.time()
         elapsed = 0.0
         result_stdout = ""
+        build_history: dict[str, Any] | None = None
         if not skip_build:
             emitter.emit_start()
 
         try:
             # 1. Run dbt build (unless skipped)
             if not skip_build:
-                result = self._run_build(build_args, artifact_path)
+                history = BuildHistory(self.context, self.logger)
+                manifest_path = artifact_path / "manifest.json"
+                try:
+                    result = self._run_build(build_args, artifact_path)
+                except BaseException:
+                    # Recorded so a concurrent build keeps this build's snapshots.
+                    history.finish(succeeded=False, run_results=None, manifest_path=manifest_path)
+                    raise
                 result_stdout = result.stdout
                 self.build_run_results = _read_run_results(artifact_path / "run_results.json")
+                # Reported as soon as dbt exits, so nothing below can leave the
+                # build registered as running.
+                build_history = history.finish(
+                    succeeded=result.returncode == 0,
+                    run_results=self.build_run_results,
+                    manifest_path=manifest_path,
+                )
                 # Emit the dbt invocation + per-node events before the
                 # returncode check so failed builds still report their model
                 # and test outcomes. run_results carries its own invocation_id,
@@ -712,6 +728,7 @@ class DbtTransformer(BaseTransformer):
                     "dbt_output": result_stdout,
                     "dbt_summary": summary,
                     "counts_source": counts_source,
+                    **({"build_history": build_history} if build_history is not None else {}),
                 },
             )
 

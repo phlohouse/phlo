@@ -82,6 +82,7 @@ from phlo.orchestrators.execution import (
     NonRetryableRunError,
     refuse_unapproved_publish,
     run_asset_function,
+    run_group_function,
     verify_isolated_write,
 )
 from phlo.plugins.base import OrchestratorAdapterPlugin, PluginMetadata
@@ -844,7 +845,7 @@ def _build_group(group: RunGroupSpec, members: list[AssetSpec]) -> dg.AssetsDefi
         result = RunGroupResult({})
         if not individual:
             with phlo_observe.dagster_run_scope(context):
-                result = group.fn(runtime, frozenset(selected))
+                result = run_group_function(group, runtime, frozenset(selected))
         if result.outcomes.keys() - selected.keys():
             raise dg.Failure("Run group returned outcomes for unselected assets")
         failures = []
