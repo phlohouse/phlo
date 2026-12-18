@@ -107,9 +107,16 @@ def stop_cmd(
                 "Reset only these services' data:\n"
                 f"    phlo services reset --service {','.join(parse_service_args(service))}"
             )
-        scope = f"the {', '.join(profile)} profile services" if profile else "every service"
+        # Compose takes the whole project down: default services stop too, and
+        # every volume the project declares is deleted, whatever the profile.
+        scope = (
+            f"the default services and the {', '.join(profile)} profile services"
+            if profile
+            else "every service"
+        )
         click.echo(
-            f"This stops {scope} and deletes their data volumes. This cannot be undone.",
+            f"This stops {scope} and deletes all of the project's data volumes, "
+            "including the default services' data. This cannot be undone.",
             err=True,
         )
         confirm_action("Delete the data volumes?", yes=yes, abort=True)

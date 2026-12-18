@@ -134,9 +134,16 @@ def _parse_group_args(group: click.Group, original: Any) -> Any:
     def parse_args(ctx: click.Context, args: list[str]) -> list[str]:
         # A group run without a subcommand shows its help and succeeds; Click
         # would print the same help but exit 2 as if it were a usage error.
-        if not args and group.no_args_is_help and not ctx.resilient_parsing:
-            click.echo(ctx.get_help(), color=ctx.color)
-            ctx.exit(0)
+        # Options alone, such as `phlo --json`, still name no subcommand.
+        if group.no_args_is_help and not ctx.resilient_parsing:
+            if not args:
+                click.echo(ctx.get_help(), color=ctx.color)
+                ctx.exit(0)
+            rest = original(ctx, args)
+            if not ctx._protected_args and not group.invoke_without_command and not group.chain:
+                click.echo(ctx.get_help(), color=ctx.color)
+                ctx.exit(0)
+            return rest
         return original(ctx, args)
 
     return parse_args
@@ -341,7 +348,9 @@ class _InvocationBoundary(click.Command):
         try:
             data = json.loads(content)
         except ValueError:
-            if any(token in args for token in (*HELP_OPTION_NAMES, "--version")):
+            # Help asked for, or shown by a group run without a subcommand.
+            shown_help = exit_code == 0 and content.startswith("Usage:")
+            if shown_help or any(token in args for token in (*HELP_OPTION_NAMES, "--version")):
                 return json.loads(json_envelope(data={"help": content})), exit_code
             payload = json.loads(
                 json_envelope(

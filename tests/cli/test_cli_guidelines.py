@@ -8,6 +8,7 @@ exit 2 and names the option to pass instead. Cancelling exits 130.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import click
@@ -85,6 +86,9 @@ def test_group_without_a_command_shows_help_and_succeeds(
     result = CliRunner().invoke(cli, list(path))
     assert result.exit_code == 0, result.output
     assert "Usage:" in result.stdout
+    as_json = CliRunner().invoke(cli, ["--json", *path])
+    assert as_json.exit_code == 0, as_json.output
+    assert json.loads(as_json.stdout)["data"]["help"].startswith("Usage:")
 
 
 @pytest.mark.parametrize(
@@ -271,6 +275,10 @@ def test_stopping_with_volumes_asks_first(tmp_path, monkeypatch) -> None:
     refused = runner.invoke(cli, ["services", "stop", "--volumes"])
     assert refused.exit_code == 2, refused.output
     assert "cannot be undone" in refused.stderr
+    profile = runner.invoke(cli, ["services", "stop", "--volumes", "--profile", "observability"])
+    assert profile.exit_code == 2
+    assert "the default services and the observability profile services" in profile.stderr
+    assert "all of the project's data volumes" in profile.stderr
     one = runner.invoke(cli, ["services", "stop", "--volumes", "--service", "postgres", "--yes"])
     assert one.exit_code == 2
     assert "phlo services reset --service postgres" in one.stderr
