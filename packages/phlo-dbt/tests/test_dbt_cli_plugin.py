@@ -95,6 +95,15 @@ def test_dbt_run_uses_active_orchestrator_container_by_default(monkeypatch, tmp_
             # Credentials live in the service's secret_env file, so load them first.
             *with_secret_env(
                 [
+                    # Sets the variables the generated profile refers to, in the container.
+                    "python",
+                    "-m",
+                    "phlo_dbt.exec_env",
+                    "--project-dir",
+                    "/app/workflows/transforms/dbt",
+                    "--target",
+                    "dev",
+                    "--",
                     "dbt",
                     "run",
                     "--project-dir",

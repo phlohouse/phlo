@@ -100,7 +100,10 @@ def _compile_commands(tmp_path: Path, monkeypatch, packages: str | None) -> list
 def _parsed_remote_command(command_token: str) -> tuple[str, list[str]]:
     """Split the composed 'cd <dir> && dbt <argv>' payload."""
     change_dir, _, dbt_invocation = command_token.partition("&&")
-    return change_dir.removeprefix("cd ").strip(), shlex.split(dbt_invocation)
+    argv = shlex.split(dbt_invocation)
+    if argv[:3] == ["python", "-m", "phlo_dbt.exec_env"]:
+        argv = argv[argv.index("--") + 1 :]
+    return change_dir.removeprefix("cd ").strip(), argv
 
 
 def test_compile_dbt_uses_discovered_nested_project_path(tmp_path: Path, monkeypatch) -> None:
@@ -115,6 +118,14 @@ def test_compile_dbt_uses_discovered_nested_project_path(tmp_path: Path, monkeyp
 
     compile_workdir, compile_argv = _parsed_remote_command(commands[1][-1])
     assert compile_workdir == workdir
+    # compile resolves the profile, so it runs with the variables the profile refers to.
+    assert shlex.split(commands[1][-1].partition("&&")[2])[:5] == [
+        "python",
+        "-m",
+        "phlo_dbt.exec_env",
+        "--project-dir",
+        workdir,
+    ]
     assert compile_argv[:2] == ["dbt", "compile"]
     assert compile_argv[compile_argv.index("--profiles-dir") + 1] == ("/app/.phlo/dbt-profiles")
 

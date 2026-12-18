@@ -38,6 +38,7 @@ from phlo.plugins.compose.secret_env import with_secret_env
 from phlo.plugins.base import cli_command_plugin_class
 from phlo_dbt.authorization import get_dbt_adapter
 from phlo_dbt.cli_publishing import publishing
+from phlo_dbt.exec_env import exec_command
 from phlo_dbt.runtime_config import DEFAULT_DBT_TARGET, ensure_dbt_profile
 
 DBT_PROJECT_HELP = (
@@ -156,13 +157,16 @@ def _run_dbt_in_container(
     worst_returncode = 0
     for project_dir in projects:
         profiles_dir = settings.dbt_profiles_path_for(project_dir)
+        container_project = _container_path(project_dir, project_root=project_root)
         dbt_cmd = ["dbt", subcommand]
-        dbt_cmd.extend(["--project-dir", _container_path(project_dir, project_root=project_root)])
+        dbt_cmd.extend(["--project-dir", container_project])
         dbt_cmd.extend(["--profiles-dir", _container_path(profiles_dir, project_root=project_root)])
         dbt_cmd.extend(["--target", target])
         if select_expr is not None:
             dbt_cmd.extend(["--select", select_expr])
-        # Credentials live in the service's secret_env file, not its environment.
+        # Credentials live in the service's secret_env file, not its environment,
+        # and the profile refers to some of them by variables the exec_env
+        # wrapper sets inside the container.
         cmd = [
             *compose_cmd,
             "exec",
@@ -170,7 +174,7 @@ def _run_dbt_in_container(
             # As the host user, so dbt's target/ in the project stays writable (#1542).
             *host_identity_exec_args(exec_service_name),
             exec_service_name,
-            *with_secret_env(dbt_cmd),
+            *with_secret_env(exec_command(dbt_cmd, project_dir=container_project, target=target)),
         ]
 
         click.echo(f"Running dbt {subcommand} in {exec_service_name} at {project_dir}...")
