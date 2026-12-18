@@ -194,7 +194,8 @@ def warehouse_emulators(
     """Run the emulators ``kinds`` names (snowflake, bigquery, databricks) beside a started project.
 
     BigQuery datasets cannot be created through the emulator's SQL, so the
-    ones a test uses are named in ``bigquery_datasets``.
+    ones a test uses are named in ``bigquery_datasets`` and created through its
+    REST API (its ``--dataset`` flag keeps only the last one given).
     """
     unknown = sorted(set(kinds) - set(HOSTS))
     if unknown:
@@ -219,7 +220,6 @@ def warehouse_emulators(
                 network,
                 BIGQUERY_IMAGE,
                 f"--project={BIGQUERY_PROJECT}",
-                *(f"--dataset={dataset}" for dataset in bigquery_datasets),
             )
             started.append(bigquery)
             command += ["--bigquery", f"http://{bigquery}:9050"]
@@ -260,10 +260,37 @@ def warehouse_emulators(
                 interval=2,
                 describe="fakesnow",
             )
+        for dataset in bigquery_datasets:
+            _create_dataset(front, f"http://{bigquery}:9050", dataset)
         yield
     finally:
         if not LiveSettings().keep:
             subprocess.run(["docker", "rm", "-f", *started], capture_output=True, check=False)
+
+
+_CREATE_DATASET = """
+import json, sys, time, urllib.request
+base, project, dataset = sys.argv[1:]
+body = {"datasetReference": {"projectId": project, "datasetId": dataset}}
+request = urllib.request.Request(
+    f"{base}/bigquery/v2/projects/{project}/datasets",
+    data=json.dumps(body).encode(),
+    headers={"Content-Type": "application/json"},
+)
+for attempt in range(30):
+    try:
+        urllib.request.urlopen(request, timeout=30).read()
+        break
+    except OSError:
+        if attempt == 29:
+            raise
+        time.sleep(1)
+"""
+
+
+def _create_dataset(front: str, emulator: str, dataset: str) -> None:
+    """Create one BigQuery dataset in the emulator, from the front container on its network."""
+    _docker("exec", front, "python", "-c", _CREATE_DATASET, emulator, BIGQUERY_PROJECT, dataset)
 
 
 def _logs(container: str) -> str:
