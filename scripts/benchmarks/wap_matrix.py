@@ -991,9 +991,13 @@ class Scenarios:
         path.write_text(json.dumps(report), encoding="utf-8")
         settled = self.lake.wait_for_status(
             logical,
-            lambda report: report.get("status") == "launch_rejected",
+            # Settling and deleting its branch are two report writes.
+            lambda report: (
+                report.get("status") == "launch_rejected"
+                and report.get("cleanup_state") == "cleanup_complete"
+            ),
             timeout=300,
-            what=f"{logical} to settle as abandoned",
+            what=f"{logical} to settle as abandoned and lose its branch",
         )
         if settled.get("failure_reason") != "launch_abandoned":
             raise MatrixError(f"{logical} settled as {settled.get('failure_reason')}")
