@@ -1539,16 +1539,20 @@ def _settle_abandoned_launches(
         return
     for path in paths:
         report = evidence.read_report(path.stem)
-        if (
-            report is None
-            or report.get("status") not in _UNSUBMITTED_STATES
-            or report.get("dagster_run_id")
-        ):
+        if report is None or report.get("dagster_run_id"):
+            continue
+        logical_run_id = path.stem
+        if _abandoned_awaiting_cleanup(report):
+            # Settled earlier, but its staging ref could not be removed then.
+            _clean_abandoned_launch(
+                logical_run_id, report, strategy, catalog, query_catalog_manager
+            )
+            continue
+        if report.get("status") not in _UNSUBMITTED_STATES:
             continue
         created = _report_time(report.get("created_at"))
         if created is None or created + LAUNCH_ABANDONED_AFTER > now:
             continue
-        logical_run_id = path.stem
         try:
             if any(True for _ in instance.runs_with_logical_id(logical_run_id)):
                 # The orchestrator did take a run: its end settles the report.
@@ -1564,24 +1568,58 @@ def _settle_abandoned_launches(
             "the orchestrator was given a run. Nothing ran.",
         ):
             continue
-        branch_name = report.get("branch")
+        cleaned = _clean_abandoned_launch(
+            logical_run_id, report, strategy, catalog, query_catalog_manager
+        )
+        logger.warning(
+            "wap_abandoned_launch_settled", run_id=logical_run_id, branch_deleted=cleaned
+        )
+
+
+def _abandoned_awaiting_cleanup(report: dict[str, Any]) -> bool:
+    return (
+        report.get("status") == "launch_rejected"
+        and report.get("failure_reason") == "launch_abandoned"
+        and not report.get("cleanup_complete")
+        and report.get("cleanup_state") != "cleanup_complete"
+    )
+
+
+def _clean_abandoned_launch(
+    logical_run_id: str,
+    report: dict[str, Any],
+    strategy: str,
+    catalog: Any,
+    query_catalog_manager: RefQueryCatalogManager | None,
+) -> bool:
+    """Remove an abandoned launch's staging ref; retried on later passes until done.
+
+    Branch strategy deletes the branch only while it is still at the commit
+    it was created from (nothing was written). Snapshot strategy aborts the
+    candidate namespace, which publishes nothing.
+    """
+    branch_name = report.get("branch")
+    if not isinstance(branch_name, str) or not branch_name:
+        return False
+    if report.get("strategy", strategy) != strategy:
+        # Written under another strategy: this pass holds the wrong catalogue.
+        return False
+    if strategy == WAP_STRATEGY_SNAPSHOT:
+        cleaned = _cleanup_owned_candidates(catalog, branch_name)
+    else:
         unchanged = report.get("launch_source_hash")
         cleaned = bool(
-            strategy == WAP_STRATEGY_BRANCH
-            and isinstance(branch_name, str)
-            and isinstance(unchanged, str)
+            isinstance(unchanged, str)
             and unchanged
             and _cleanup_owned_wap_branch(
                 catalog, branch_name, query_catalog_manager, expected_hash=unchanged
             )
         )
-        if cleaned:
-            write_wap_report(
-                logical_run_id, status="cleanup_complete", branch=branch_name, cleanup_complete=True
-            )
-        logger.warning(
-            "wap_abandoned_launch_settled", run_id=logical_run_id, branch_deleted=cleaned
+    if cleaned:
+        write_wap_report(
+            logical_run_id, status="cleanup_complete", branch=branch_name, cleanup_complete=True
         )
+    return cleaned
 
 
 def _report_time(value: Any) -> datetime | None:

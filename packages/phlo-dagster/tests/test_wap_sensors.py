@@ -2374,6 +2374,62 @@ def test_a_launch_never_submitted_settles_and_its_empty_branch_is_deleted(monkey
     assert discard_refusal(report) == "This run's staging data is already gone."
 
 
+def test_an_abandoned_launch_cleanup_is_retried_after_a_failure(monkeypatch, tmp_path):
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    branch = _wap_branch_name("logical-retry")
+    write_wap_report(
+        "logical-retry",
+        status="branch_created",
+        branch=branch,
+        asset_selection=["orders"],
+        launch_source_hash="hash-at-launch",
+    )
+    _age_report(tmp_path, "logical-retry", 11)
+    instance = MagicMock()
+    instance.get_runs.return_value = []
+    catalog = MagicMock()
+    catalog.get_branch_hash.return_value = "hash-at-launch"
+    catalog.delete_branch.side_effect = [RuntimeError("nessie restarting"), True]
+
+    _promotion_tick(monkeypatch, instance, catalog)
+    report = WapEvidence(tmp_path).read_report("logical-retry")
+    assert report["status"] == "launch_rejected"
+    assert report.get("cleanup_state") != "cleanup_complete"
+
+    _promotion_tick(monkeypatch, instance, catalog)
+    assert catalog.delete_branch.call_count == 2
+    report = WapEvidence(tmp_path).read_report("logical-retry")
+    assert report["cleanup_state"] == "cleanup_complete"
+    _promotion_tick(monkeypatch, instance, catalog)
+    assert catalog.delete_branch.call_count == 2
+
+
+def test_an_abandoned_snapshot_launch_aborts_its_candidates(monkeypatch, tmp_path):
+    from phlo.orchestrators.wap.promotion import _settle_abandoned_launches
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    namespace = _wap_branch_name("logical-snap")
+    write_wap_report(
+        "logical-snap",
+        status="branch_created",
+        branch=namespace,
+        strategy="snapshot",
+        asset_selection=["orders"],
+    )
+    _age_report(tmp_path, "logical-snap", 11)
+    instance = MagicMock()
+    instance.get_runs.return_value = []
+    catalog = MagicMock()
+    catalog.abort_candidates.return_value = True
+
+    _settle_abandoned_launches(instance, "snapshot", catalog, None, datetime.now(timezone.utc))
+
+    catalog.abort_candidates.assert_called_once_with(namespace=namespace)
+    report = WapEvidence(tmp_path).read_report("logical-snap")
+    assert report["failure_reason"] == "launch_abandoned"
+    assert report["cleanup_state"] == "cleanup_complete"
+
+
 def test_an_unsubmitted_launch_the_orchestrator_did_take_is_left_alone(monkeypatch, tmp_path):
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     branch = _wap_branch_name("logical-taken")

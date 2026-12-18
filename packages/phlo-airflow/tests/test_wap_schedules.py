@@ -300,6 +300,21 @@ def test_a_request_started_twice_launches_once(launches, tmp_path):
     assert len(launches) == 1
 
 
+def test_a_request_run_that_loses_the_claim_leaves_the_record_to_its_owner(launches, tmp_path):
+    from airflow.sdk.exceptions import AirflowSkipException
+    from phlo.orchestrators.wap.serial import WapLaunchQueue, request_launch
+
+    queue = WapLaunchQueue(tmp_path)
+    queued = request_launch(queue, assets=["orders"], requested_by="a", request_id="k")
+    specs, dag_ids = [_orders_spec()], {"orders": "phlo_orders"}
+    with queue.claim(queued.logical_run_id) as owner:
+        assert owner
+        with pytest.raises(AirflowSkipException, match="another run"):
+            wap_schedules.start_request(specs, dag_ids, **_request_context(queued.logical_run_id))
+        assert queue.get(queued.logical_run_id) is not None
+    assert launches == []
+
+
 def test_the_requests_dag_starts_one_launch_and_records_its_run():
     from airflow.sdk import DAG
 

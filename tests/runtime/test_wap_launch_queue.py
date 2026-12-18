@@ -232,6 +232,14 @@ def test_a_held_launch_kept_fresh_keeps_its_place(queue):
     assert serial.WAITER_STALE_AFTER.total_seconds() > serial.WAITER_HEARTBEAT_SECONDS * 4
 
 
+def test_a_held_launch_outlives_the_queue_cap_while_its_holder_lives(queue):
+    """A waiter with a long --timeout keeps its place past ``STALE_AFTER``."""
+    queue.enqueue("manual-1", ["events"], joinable=False, held=True, now=NOW - STALE_AFTER * 2)
+    queue.enqueue("cron-2", ["events"], now=NOW)
+    assert queue.drop_stale(now=NOW) == []
+    assert queue.blockers("cron-2", now=NOW) == ["manual-1"]
+
+
 def test_waiting_in_line_holds_its_place_while_it_waits(queue, monkeypatch):
     from phlo.orchestrators.wap import serial
 

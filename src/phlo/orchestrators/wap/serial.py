@@ -86,6 +86,14 @@ class QueuedLaunch:
     held: bool = False
 
 
+def _expired(launch: QueuedLaunch, now: datetime) -> bool:
+    """Whether an unheld queued launch waited past ``STALE_AFTER``.
+
+    Held launches live as long as their holder's heartbeat (see ``_read``).
+    """
+    return not launch.held and launch.queued_at + STALE_AFTER <= now
+
+
 def _parse_time(value: Any) -> datetime | None:
     if not isinstance(value, str) or not value:
         return None
@@ -265,7 +273,7 @@ class WapLaunchQueue:
             for other in self.queued()
             if other.logical_run_id != logical_run_id
             and (other.queued_at, other.logical_run_id) < (own.queued_at, own.logical_run_id)
-            and other.queued_at + STALE_AFTER > moment
+            and not _expired(other, moment)
             and assets & set(other.assets)
         ]
         waiting_for.extend(
@@ -274,13 +282,13 @@ class WapLaunchQueue:
         return sorted(set(waiting_for))
 
     def drop_stale(self, *, now: datetime | None = None) -> list[str]:
-        """Remove queued launches that waited past ``STALE_AFTER``; return their IDs."""
+        """Remove queued launches that waited past ``STALE_AFTER``; return their IDs.
+
+        A held launch is never dropped here: its holder's heartbeat says it
+        is still wanted, and it leaves the line soon after the holder stops.
+        """
         moment = now or datetime.now(UTC)
-        dropped = [
-            launch.logical_run_id
-            for launch in self.queued()
-            if launch.queued_at + STALE_AFTER <= moment
-        ]
+        dropped = [launch.logical_run_id for launch in self.queued() if _expired(launch, moment)]
         for logical_run_id in dropped:
             logger.warning("wap_queued_launch_dropped_stale", logical_run_id=logical_run_id)
             self.dequeue(logical_run_id)

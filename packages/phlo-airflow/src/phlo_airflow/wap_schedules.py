@@ -208,6 +208,10 @@ def start_request(
         raise AirflowFailException(f"No Write-Audit-Publish launch is queued as {logical!r}.")
     launch = queued.launch
     partition = launch.get("partition_key")
+    # Only the run that wins the claim owns the record and removes it. Any
+    # other run leaves it alone: once its holder stops, it leaves the line
+    # within ``WAITER_STALE_AFTER``.
+    owned = False
     try:
         runs = plan_runs(list(queued.assets), assets, dict(dag_ids), [partition])
         if len(runs) != 1:
@@ -223,6 +227,7 @@ def start_request(
             with queue.claim(logical) as claimed:
                 if not claimed or _evidence().read_report(logical):
                     raise AirflowSkipException(f"{logical} is being launched by another run.")
+                owned = True
                 batch = wap.start_batch(
                     list(queued.assets),
                     environment=launch.get("environment"),
@@ -231,7 +236,8 @@ def start_request(
                     run_timeout=RUN_TIMEOUT_SECONDS,
                 )
     finally:
-        queue.dequeue(logical)
+        if owned:
+            queue.dequeue(logical)
     run_conf: dict[str, Any] = {"tags": batch.tags, "assets": list(run.assets)}
     if run.partition:
         run_conf["partition"] = run.partition
