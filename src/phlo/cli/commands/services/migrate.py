@@ -273,11 +273,7 @@ def _echo_migration_json(
                 for s, t in moves
             ],
             "shared": [f".phlo/{relative}" for relative in sorted(shared)],
-            "writes": [
-                str(path.relative_to(project))
-                for path in sorted(writes)
-                if path.parent == state / "overrides"
-            ],
+            "writes": [str(path.relative_to(project)) for path in sorted(writes)],
         }
     )
 

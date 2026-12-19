@@ -142,3 +142,42 @@ def test_services_migrate_dry_run_returns_the_plan(tmp_path, monkeypatch) -> Non
     assert document["warnings"] == []
     assert document["data"]["applied"] is False
     assert {"from": ".phlo/.env", "to": ".phlo/overrides/.env"} in document["data"]["moves"]
+
+
+def test_a_native_result_followed_by_a_failing_exit_still_reports_an_error() -> None:
+    import click
+
+    from phlo.cli.contract import PhloCommand, PhloGroup
+    from phlo.cli.output import echo_json, json_option
+
+    @click.command(cls=PhloCommand)
+    @json_option
+    def checking(output_json: bool) -> None:
+        click.echo("2 models failed", err=True)
+        echo_json({"exit_code": 1})
+        raise SystemExit(1)
+
+    @click.group(cls=PhloGroup)
+    def root() -> None: ...
+
+    root.add_command(checking)
+
+    result = CliRunner().invoke(root, ["checking", "--json"])
+
+    assert result.exit_code == 1
+    document = json.loads(result.stdout)
+    assert document["status"] == "error"
+    assert document["errors"] == ["2 models failed"]
+    assert document["data"] == {"exit_code": 1}
+
+
+def test_hasura_partial_failures_are_listed(capsys) -> None:
+    import pytest
+    from phlo_hasura.cli import _echo_item_results
+
+    with pytest.raises(SystemExit):
+        _echo_item_results({"schema": "api"}, {"tables": {"orders": True, "users": False}})
+
+    data = json.loads(capsys.readouterr().out)["data"]
+    assert data["configured"] is False
+    assert data["failed"] == ["tables:users"]

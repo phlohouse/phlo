@@ -45,6 +45,20 @@ def _log_error_and_raise(exception: Exception, log_context: dict, error_msg: str
     ) from exception
 
 
+def _echo_item_results(summary: dict, results: dict) -> None:
+    """Print per-item outcomes; exit 1 naming how many failed so a partial run is not a success."""
+    flat = {
+        f"{kind}:{key if isinstance(key, str) else '.'.join(map(str, key))}": bool(ok)
+        for kind, items in results.items()
+        for key, ok in items.items()
+    }
+    failed = sorted(name for name, ok in flat.items() if not ok)
+    echo_json({**summary, "configured": not failed, "results": flat, "failed": failed})
+    if failed:
+        click.echo(f"{len(failed)} of {len(flat)} items could not be configured", err=True)
+        raise SystemExit(1)
+
+
 @click.group()
 def hasura() -> None:
     """Hasura GraphQL metadata management CLI.
@@ -231,9 +245,9 @@ def auto_setup(schema: str, verbose: bool, output_json: bool) -> None:
 
     """
     try:
-        auto_track(schema, verbose=verbose)
+        results = auto_track(schema, verbose=verbose and not output_json)
         if output_json:
-            echo_json({"schema": schema, "configured": True})
+            _echo_item_results({"schema": schema}, results)
     except Exception as e:
         _log_error_and_raise(
             e,
@@ -346,9 +360,9 @@ def sync_permissions(config: str, output_json: bool) -> None:
     try:
         manager = HasuraPermissionManager()
         config_dict = manager.load_config(config)
-        manager.sync_permissions(config_dict, verbose=not output_json)
+        results = manager.sync_permissions(config_dict, verbose=not output_json)
         if output_json:
-            echo_json({"synced_from": config})
+            _echo_item_results({"synced_from": config}, results)
             return
         click.echo("Permissions synced")
     except Exception as e:

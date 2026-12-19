@@ -629,6 +629,14 @@ class _InvocationBoundary(click.Command):
             )
         if exit_code and payload["status"] == "success":
             payload["status"] = "error"
+        if exit_code and not payload["errors"]:
+            # A native result followed by a failing exit: the last thing the command
+            # said on stderr is the reason, else say how it ended.
+            if payload["warnings"]:
+                payload["errors"] = [payload["warnings"][-1]]
+                payload["warnings"] = payload["warnings"][:-1]
+            else:
+                payload["errors"] = [f"Command exited with code {exit_code}"]
         if payload["status"] in {"error", "partial", "cancelled"} or payload["errors"]:
             exit_code = exit_code or 1
         if exit_code and not payload.get("reason_code"):

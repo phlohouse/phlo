@@ -88,7 +88,10 @@ def health(output_json: bool) -> None:
     ok = client.health_check()
     if output_json:
         echo_json({"reachable": bool(ok), "uri": cfg.openmetadata_uri()})
-        sys.exit(0 if ok else 1)
+        if not ok:
+            click.echo("OpenMetadata is not reachable", err=True)
+            sys.exit(1)
+        return
     if ok:
         logger.info("openmetadata_health_check_succeeded")
         console.print("[green]OpenMetadata is reachable[/green]")
