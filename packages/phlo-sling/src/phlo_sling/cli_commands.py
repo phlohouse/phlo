@@ -150,12 +150,11 @@ def conns_command(auto: bool) -> None:
 @click.argument("connection")
 @click.option("--schema", help="Filter by schema name.")
 @click.option(
-    "--format",
+    "--json",
     "output_format",
-    type=click.Choice(["table", "json"]),
+    flag_value="json",
     default="table",
-    show_default=True,
-    help="Output format.",
+    help="Return a structured result.",
 )
 def discover_command(connection: str, schema: str | None, output_format: str) -> None:
     """Discover available streams from a Sling connection.

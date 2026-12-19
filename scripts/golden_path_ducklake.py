@@ -344,10 +344,8 @@ def _start_services(run: GoldenPathRun) -> None:
 
 
 def _duckdb_rows(run: GoldenPathRun, sql: str) -> list[dict[str, Any]]:
-    result = run.phlo(
-        ["duckdb", "query", sql, "--format", "json"], timeout=300, stream_output=False
-    )
-    return json.loads(result.stdout.strip().splitlines()[-1])
+    result = run.phlo(["duckdb", "query", sql, "--json"], timeout=300, stream_output=False)
+    return json.loads(result.stdout)["data"]
 
 
 def _materialize(run: GoldenPathRun, asset: str) -> None:

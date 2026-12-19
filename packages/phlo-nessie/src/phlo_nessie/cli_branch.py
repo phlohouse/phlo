@@ -128,10 +128,7 @@ def branch():
     help="Include tags in addition to branches",
 )
 @click.option(
-    "--format",
-    type=click.Choice(["table", "json"]),
-    default="table",
-    help="Output format",
+    "--json", "format", flag_value="json", default="table", help="Return a structured result."
 )
 def list(all: bool, format: str):
     """List all branches.
@@ -141,7 +138,7 @@ def list(all: bool, format: str):
     Examples:
         phlo branch list
         phlo branch list --all
-        phlo branch list --format json
+        phlo branch list --json
 
     """
     logger.info(
@@ -228,7 +225,8 @@ def list(all: bool, format: str):
     default="main",
     help="Create branch from reference (default: main)",
 )
-def create(branch_name: str, from_ref: str):
+@click.option("--json", "output_json", is_flag=True, help="Return a structured result.")
+def create(branch_name: str, from_ref: str, output_json: bool):
     """Create a new branch.
 
     Creates branch from specified reference (default: main).
@@ -272,10 +270,13 @@ def create(branch_name: str, from_ref: str):
                 ref=from_ref,
                 hash_on_ref=_ref_hash(source_ref),
             )
-            console.print(f"[green]✓ Created branch: {branch_name}[/green]")
-            console.print(f"  From: {from_ref}")
             new_hash = _ref_hash(new_branch)
-            console.print(f"  Head: {new_hash[:8] if new_hash else 'unknown'}")
+            if output_json:
+                click.echo(json.dumps({"branch": branch_name, "from": from_ref, "head": new_hash}))
+            else:
+                console.print(f"[green]✓ Created branch: {branch_name}[/green]")
+                console.print(f"  From: {from_ref}")
+                console.print(f"  Head: {new_hash[:8] if new_hash else 'unknown'}")
             logger.info(
                 "nessie_branch_create_succeeded",
                 branch_name=branch_name,
@@ -334,7 +335,8 @@ def create(branch_name: str, from_ref: str):
 @branch.command()
 @click.argument("branch_name")
 @click.option("--yes", "-y", is_flag=True, help="Do not ask for confirmation.")
-def delete(branch_name: str, yes: bool):
+@click.option("--json", "output_json", is_flag=True, help="Return a structured result.")
+def delete(branch_name: str, yes: bool, output_json: bool):
     """Delete a branch, and every commit only it holds. Asks first.
 
     Examples:
@@ -393,7 +395,10 @@ def delete(branch_name: str, yes: bool):
             )
             confirm_action(f"Delete branch {branch_name}?", yes=yes, abort=True)
             client.delete_branch(branch=branch_name, hash_=branch_hash)
-            console.print(f"[green]✓ Deleted branch: {branch_name}[/green]")
+            if output_json:
+                click.echo(json.dumps({"deleted": branch_name, "head": branch_hash}))
+            else:
+                console.print(f"[green]✓ Deleted branch: {branch_name}[/green]")
             logger.info(
                 "nessie_branch_delete_succeeded",
                 branch_name=branch_name,
@@ -724,10 +729,7 @@ def _render_differences(differences: dict[str, builtins.list[str]], format: str)
 @click.argument("source_branch")
 @click.argument("target_branch", required=False, default="main")
 @click.option(
-    "--format",
-    type=click.Choice(["table", "json"]),
-    default="table",
-    help="Output format",
+    "--json", "format", flag_value="json", default="table", help="Return a structured result."
 )
 def diff(source_branch: str, target_branch: str, format: str):
     """Show differences between branches.
@@ -736,7 +738,7 @@ def diff(source_branch: str, target_branch: str, format: str):
 
     Examples:
         phlo branch diff feature/new-model main
-        phlo branch diff dev main --format json
+        phlo branch diff dev main --json
 
     """
     logger.info(

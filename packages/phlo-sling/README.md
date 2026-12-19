@@ -93,7 +93,7 @@ phlo sling connections
 
 # Discover available streams
 phlo sling discover PHLO_POSTGRES
-phlo sling discover PHLO_POSTGRES --schema public --format json
+phlo sling discover PHLO_POSTGRES --schema public --json
 ```
 
 ### Warehouses and other named connections

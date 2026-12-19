@@ -2,31 +2,47 @@
 
 Commands still own their data and human presentation. This boundary selects a
 command's explicit JSON renderer, normalizes legacy JSON documents, and renders
-parse, authorization, and execution failures through the same envelope. Raw
-exports and subprocess streams are never captured unless the command explicitly
-advertises a JSON result. In particular, a child's ``--json`` after ``--`` is
-not a Phlo option.
+parse, authorization, and execution failures through the same envelope. Every
+command takes ``--json``: one with its own structured result prints it; any
+other has what it printed captured (child processes included) and returned as
+``data.output``. In JSON mode nothing is written to stderr on success (what a
+command wrote there becomes ``warnings``) and a failure is one line on stderr.
+Commands that stream or talk interactively refuse ``--json`` before running.
+A child's ``--json`` after ``--`` is not a Phlo option.
 """
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import functools
-import io
 import json
 import logging
 import os
+import re
 import sys
-from collections.abc import Sequence
-from contextlib import redirect_stdout
+import tempfile
+from collections.abc import Callable, Generator, Sequence
 from typing import Any, cast
 from weakref import WeakSet
 
 import click
 
 from phlo.cli.output import json_envelope, user_error
+from phlo.config.secrets import MissingSecretError
 
 _CONFIGURED_COMMANDS: WeakSet[click.Command] = WeakSet()
 _GLOBAL_OPTION_COMMANDS: WeakSet[click.Command] = WeakSet()
+
+#: Set by the JSON boundary; the invoked command records whether it renders its own result.
+_JSON_RUN: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar(
+    "phlo_json_run", default=None
+)
+
+#: Attribute marking a command that streams or is interactive, so it has no JSON result.
+NO_JSON_ATTRIBUTE = "phlo_no_json"
+
+_ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
 #: Every command accepts both spellings; child contexts inherit them from the root.
 HELP_OPTION_NAMES = ("-h", "--help")
@@ -35,7 +51,7 @@ HELP_OPTION_NAMES = ("-h", "--help")
 CANCELLED_EXIT_CODE = 130
 
 #: Options every command takes wherever they appear, listed once in root help.
-GLOBAL_OPTION_NAMES = ("--no-color", "--non-interactive")
+GLOBAL_OPTION_NAMES = ("--json", "--no-color", "--non-interactive")
 
 #: The line every help page but the root's ends its options with.
 GLOBAL_OPTIONS_POINTER = "Global Options: See `phlo --help`"
@@ -311,22 +327,54 @@ def _set_mode(ctx: click.Context, param: click.Parameter, value: bool) -> None:
         ctx.meta["phlo_json" if param.name == "json" else "phlo_non_interactive"] = True
 
 
+def refuses_json(reason: str) -> Callable[[click.Command], click.Command]:
+    """Mark a command that streams or talks interactively: ``--json`` is refused before it runs.
+
+    Put it above the ``@click.command`` line.
+    """
+
+    def mark(command: click.Command) -> click.Command:
+        setattr(command, NO_JSON_ATTRIBUTE, reason)
+        return command
+
+    return mark
+
+
+def _json_selected(option: click.Option | None, ctx: click.Context) -> bool:
+    """Whether the command's own ``--json`` option was passed (a flag, or a ``flag_value``)."""
+    if option is None or not option.name or option.name not in ctx.params:
+        return False
+    value = ctx.params[option.name]
+    if isinstance(option.flag_value, str):
+        return value == option.flag_value
+    return bool(value)
+
+
 def _prepare_command(ctx: click.Context, command: click.Command) -> None:
     option = _json_option(command)
     requested = bool(ctx.meta.get("phlo_json"))
-    local = bool(option and option.name and ctx.params.get(option.name))
+    local = _json_selected(option, ctx)
     if local:
         ctx.meta["phlo_json"] = True
-    if requested and not isinstance(command, click.Group):
-        if option is None:
+    if (requested or local) and not isinstance(command, click.Group):
+        reason = getattr(command, NO_JSON_ATTRIBUTE, None)
+        if reason:
             raise user_error(
-                f"'{ctx.command_path}' does not provide a structured JSON result",
+                f"'{ctx.command_path}' has no JSON result: {reason}",
                 reason_code="json_not_supported",
-                details=["Run without --json to use its native output."],
-                run="phlo commands --json",
+                details=["Run without --json."],
             )
-        if option.name and option.expose_value:
-            ctx.params[option.name] = True
+        run = _JSON_RUN.get()
+        if run is not None and run.get("generic") is None:
+            run["generic"] = option is None or isinstance(option, GlobalOption)
+    if (
+        requested
+        and not isinstance(command, click.Group)
+        and option is not None
+        and option.name
+        and option.expose_value
+    ):
+        ctx.params[option.name] = option.flag_value if isinstance(option.flag_value, str) else True
 
 
 def _configure(command: click.Command) -> None:
@@ -357,6 +405,49 @@ def _configure(command: click.Command) -> None:
     _CONFIGURED_COMMANDS.add(command)
 
 
+@contextlib.contextmanager
+def _captured_streams() -> Generator[tuple[Any, Any]]:
+    """Capture stdout and stderr, including what child processes write to them.
+
+    Python-level writes and child writes share one file per stream, so they keep
+    their order. Yields the two files; read them after the block.
+    """
+    with tempfile.TemporaryFile(mode="w+b") as out, tempfile.TemporaryFile(mode="w+b") as err:
+        yield from _redirected(out, err)
+
+
+def _redirected(out: Any, err: Any) -> Generator[tuple[Any, Any]]:
+    saved_streams = (sys.stdout, sys.stderr)
+    for stream in saved_streams:
+        with contextlib.suppress(Exception):
+            stream.flush()
+    saved_fds = [os.dup(1), os.dup(2)]
+    try:
+        os.dup2(out.fileno(), 1)
+        os.dup2(err.fileno(), 2)
+        # reason: the streams must outlive this block (loggers keep them), so no `with`
+        sys.stdout = open(1, "w", encoding="utf-8", closefd=False, buffering=1)  # noqa: SIM115
+        # reason: same as stdout above
+        sys.stderr = open(2, "w", encoding="utf-8", closefd=False, buffering=1)  # noqa: SIM115
+        yield out, err
+    finally:
+        for stream in (sys.stdout, sys.stderr):
+            with contextlib.suppress(Exception):
+                # Left open: a logging handler may still hold the stream, and it
+                # writes to fd 1 or 2, which the lines below point back at the terminal.
+                stream.flush()
+        sys.stdout, sys.stderr = saved_streams
+        os.dup2(saved_fds[0], 1)
+        os.dup2(saved_fds[1], 2)
+        for fd in saved_fds:
+            os.close(fd)
+
+
+def _read_captured(handle: Any) -> str:
+    handle.seek(0)
+    return _ANSI.sub("", handle.read().decode("utf-8", errors="replace"))
+
+
 class _InvocationBoundary(click.Command):
     """Own machine serialization once, at the outermost invoked command."""
 
@@ -367,6 +458,14 @@ class _InvocationBoundary(click.Command):
     def invoke(self, ctx: click.Context) -> Any:
         try:
             return super().invoke(ctx)
+        except MissingSecretError as exc:
+            # A project that was never initialised, or lost a credential: say how to fix it.
+            raise user_error(
+                f"{exc.name} is not set",
+                details=[f"Set it with `phlo secrets set {exc.name}`, or in the environment."],
+                run="phlo services init",
+                reason_code="missing_secret",
+            ) from exc
         except (click.Abort, KeyboardInterrupt, EOFError):
             # Cancelling is not a failure: say so plainly and exit 130 like other
             # programs stopped by Ctrl+C. Machine output reports it in its envelope.
@@ -376,51 +475,66 @@ class _InvocationBoundary(click.Command):
             ctx.exit(CANCELLED_EXIT_CODE)
 
     def _execute_json(self, args, prog_name, complete_var, extra):
-        stdout = io.StringIO()
         error = None
         exit_code = 0
+        run: dict[str, Any] = {"generic": None}
+        token = _JSON_RUN.set(run)
         try:
-            with redirect_stdout(stdout):
-                if not _requests_json(self, args):
-                    return None
-                # Discovery is not command output, even if an extension prints
-                # while importing. Capture intent resolution inside this boundary.
-                stdout.seek(0)
-                stdout.truncate()
-                result = super().main(
-                    args=args,
-                    prog_name=prog_name,
-                    complete_var=complete_var,
-                    standalone_mode=False,
-                    **extra,
-                )
-                if isinstance(result, int):
-                    exit_code = result
-        except click.ClickException as exc:
-            error = exc
-            exit_code = exc.exit_code
-        except (click.Abort, KeyboardInterrupt, EOFError):
-            error = user_error("Cancelled. Nothing more was changed.", reason_code="cancelled")
-            exit_code = CANCELLED_EXIT_CODE
-        except SystemExit as exc:
-            exit_code = exc.code if isinstance(exc.code, int) else 1
-        except Exception as exc:
-            logging.getLogger(__name__).error(
-                "cli_unexpected_failure", extra={"error_type": type(exc).__name__}
-            )
-            error = user_error(
-                "Unexpected command failure",
-                reason_code="internal_error",
-                run="phlo doctor",
-            )
-            exit_code = 1
-        return stdout.getvalue().strip(), error, exit_code
+            with _captured_streams() as (out, err):
+                try:
+                    if not _requests_json(self, args):
+                        return None
+                    # Discovery is not command output, even if an extension prints
+                    # while importing. Capture intent resolution inside this boundary.
+                    out.seek(0)
+                    out.truncate()
+                    err.seek(0)
+                    err.truncate()
+                    result = super().main(
+                        args=args,
+                        prog_name=prog_name,
+                        complete_var=complete_var,
+                        standalone_mode=False,
+                        **extra,
+                    )
+                    if isinstance(result, int):
+                        exit_code = result
+                except click.ClickException as exc:
+                    error = exc
+                    exit_code = exc.exit_code
+                except (click.Abort, KeyboardInterrupt, EOFError):
+                    error = user_error(
+                        "Cancelled. Nothing more was changed.", reason_code="cancelled"
+                    )
+                    exit_code = CANCELLED_EXIT_CODE
+                except SystemExit as exc:
+                    exit_code = exc.code if isinstance(exc.code, int) else 1
+                except Exception as exc:
+                    logging.getLogger(__name__).error(
+                        "cli_unexpected_failure", extra={"error_type": type(exc).__name__}
+                    )
+                    error = user_error(
+                        "Unexpected command failure",
+                        reason_code="internal_error",
+                        run="phlo doctor",
+                    )
+                    exit_code = 1
+                for stream in (sys.stdout, sys.stderr):
+                    with contextlib.suppress(Exception):
+                        stream.flush()
+                content = _read_captured(out).strip()
+                chatter = _read_captured(err)
+        finally:
+            _JSON_RUN.reset(token)
+        warnings = [line.strip() for line in chatter.splitlines() if line.strip()]
+        return content, error, exit_code, warnings, bool(run["generic"])
 
     @staticmethod
-    def _build_json_payload(args, content, error, exit_code):
+    def _build_json_payload(args, content, error, exit_code, warnings=(), generic=False):
         if error is not None:
             return json.loads(
                 json_envelope(
+                    warnings=warnings,
                     errors=[error.format_message()],
                     reason_code=getattr(
                         error,
@@ -440,9 +554,24 @@ class _InvocationBoundary(click.Command):
             # Help asked for, or shown by a group run without a subcommand.
             shown_help = exit_code == 0 and content.startswith("Usage:")
             if shown_help or any(token in args for token in (*HELP_OPTION_NAMES, "--version")):
-                return json.loads(json_envelope(data={"help": content})), exit_code
+                return json.loads(json_envelope(data={"help": content}, warnings=warnings)), (
+                    exit_code
+                )
+            if generic and not exit_code:
+                return json.loads(
+                    json_envelope(data={"output": content}, warnings=warnings)
+                ), exit_code
+            if generic:
+                return json.loads(
+                    json_envelope(
+                        errors=[content or "Command failed"],
+                        warnings=warnings,
+                        reason_code="operation_failed",
+                    )
+                ), exit_code
             payload = json.loads(
                 json_envelope(
+                    warnings=warnings,
                     errors=[
                         "Command failed" if exit_code else "Command did not produce a JSON result"
                     ],
@@ -453,13 +582,16 @@ class _InvocationBoundary(click.Command):
 
         if isinstance(data, dict) and {"data", "warnings", "errors"} <= data.keys():
             payload = data
+            payload["warnings"] = [*payload["warnings"], *warnings]
             payload.setdefault("schema_version", 1)
             payload.setdefault("status", "error" if exit_code or data["errors"] else "success")
             payload.setdefault("reason_code", None)
             payload.setdefault("next_steps", [])
         else:
             payload = json.loads(
-                json_envelope(data=data, status="error" if exit_code else "success")
+                json_envelope(
+                    data=data, warnings=warnings, status="error" if exit_code else "success"
+                )
             )
         if exit_code and payload["status"] == "success":
             payload["status"] = "error"
@@ -484,8 +616,10 @@ class _InvocationBoundary(click.Command):
                 standalone_mode=standalone_mode,
                 **extra,
             )
-        content, error, exit_code = execution
-        payload, exit_code = self._build_json_payload(args, content, error, exit_code)
+        content, error, exit_code, warnings, generic = execution
+        payload, exit_code = self._build_json_payload(
+            args, content, error, exit_code, warnings, generic
+        )
         payload["exit_code"] = exit_code
         if exit_code and not payload.get("data"):
             # A failure with no result: stdout stays empty and the error
@@ -531,7 +665,7 @@ class PhloGroup(_InvocationBoundary, click.Group):
                     is_flag=True,
                     expose_value=False,
                     callback=_set_mode,
-                    help="Return a structured result (for commands advertising JSON support).",
+                    help="Return a structured result.",
                 ),
                 click.Option(
                     ["--non-interactive"],

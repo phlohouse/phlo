@@ -48,19 +48,13 @@ def config():
 
 @config.command("inspect", cls=PhloCommand)
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
-@click.option(
-    "--format",
-    type=click.Choice(["yaml", "json"]),
-    default="yaml",
-    help="Output format",
-)
-def show(format: str, output_json: bool = False):
+def show(output_json: bool = False):
     """Show the effective infrastructure configuration.
 
     \b
     Examples:
       phlo config inspect
-      phlo config inspect --format json
+      phlo config inspect --json
     """
     try:
         infra_config = load_infrastructure_config()
@@ -68,25 +62,21 @@ def show(format: str, output_json: bool = False):
         config_path = Path.cwd() / "phlo.yaml"
         logger.warning("config_show_yaml_invalid", path=str(config_path), error=str(exc))
         raise user_error("invalid phlo.yaml", details={"File": config_path, "Error": exc}) from exc
-    logger.info("config_show_succeeded", output_format=format)
+    logger.info("config_show_succeeded", output_format="json" if output_json else "yaml")
 
     if output_json:
         click.echo(json_envelope(data={"infrastructure": infra_config.model_dump(mode="json")}))
         return
 
-    if format == "yaml":
-        config_dict = infra_config.model_dump(exclude_none=False)
-        yaml_output = yaml.dump(
-            {"infrastructure": config_dict},
-            default_flow_style=False,
-            sort_keys=False,
-        )
-        syntax = Syntax(yaml_output, "yaml", theme="monokai", line_numbers=False)
-        console.print("\n[bold]Effective Infrastructure Configuration:[/bold]\n")
-        console.print(syntax)
-    else:
-        config_dict = infra_config.model_dump(exclude_none=False)
-        console.print_json(data={"infrastructure": config_dict})
+    config_dict = infra_config.model_dump(exclude_none=False)
+    yaml_output = yaml.dump(
+        {"infrastructure": config_dict},
+        default_flow_style=False,
+        sort_keys=False,
+    )
+    syntax = Syntax(yaml_output, "yaml", theme="monokai", line_numbers=False)
+    console.print("\n[bold]Effective Infrastructure Configuration:[/bold]\n")
+    console.print(syntax)
 
 
 @config.command("validate", cls=PhloCommand)

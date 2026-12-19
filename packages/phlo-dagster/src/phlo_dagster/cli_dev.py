@@ -39,12 +39,14 @@ from pathlib import Path
 
 import click
 
+from phlo.cli.contract import refuses_json
 from phlo.config.env import load_project_env
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
 
 
+@refuses_json("it runs until you stop it")
 @click.command("dev")
 @click.option("--host", default="127.0.0.1", help="Host to bind to")
 @click.option("--port", default=3000, type=int, help="Port to bind to")

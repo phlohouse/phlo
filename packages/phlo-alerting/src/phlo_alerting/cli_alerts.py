@@ -25,6 +25,7 @@ Examples:
 
 from __future__ import annotations
 
+import json
 from typing import Optional, cast
 
 import click
@@ -87,7 +88,8 @@ def alerts_group():
     default=None,
     help="Specific destination to test (default: all)",
 )
-def test_alerts(severity: str, destination: Optional[str]) -> None:
+@click.option("--json", "output_json", is_flag=True, help="Return a structured result.")
+def test_alerts(severity: str, destination: Optional[str], output_json: bool) -> None:
     """Send a test alert to configured destinations.
 
         Sends a test alert through the alerting system to verify that
@@ -130,11 +132,18 @@ def test_alerts(severity: str, destination: Optional[str]) -> None:
             )
         except (AlertDeliveryError, AlertsConfigError) as exc:
             raise click.ClickException(str(exc)) from exc
-        for target in project_destinations:
-            if destination is None or target.destination_name == destination:
-                console.print(
-                    f"[green]✓[/green] Test alert sent to {target.label} ({target.destination_name})"
-                )
+        sent = [
+            {"label": target.label, "destination": target.destination_name}
+            for target in project_destinations
+            if destination is None or target.destination_name == destination
+        ]
+        if output_json:
+            click.echo(json.dumps({"sent": True, "severity": severity, "destinations": sent}))
+            return
+        for item in sent:
+            console.print(
+                f"[green]✓[/green] Test alert sent to {item['label']} ({item['destination']})"
+            )
         return
 
     manager = get_alert_manager()
@@ -156,6 +165,17 @@ def test_alerts(severity: str, destination: Optional[str]) -> None:
     destinations = [destination] if destination else None
 
     if manager.send(alert, destinations=destinations):
+        if output_json:
+            click.echo(
+                json.dumps(
+                    {
+                        "sent": True,
+                        "severity": severity,
+                        "destinations": destinations or list(manager.destinations),
+                    }
+                )
+            )
+            return
         console.print(
             "[green]✓[/green] Test alert sent successfully! "
             "Check your configured alert destinations."
@@ -165,7 +185,8 @@ def test_alerts(severity: str, destination: Optional[str]) -> None:
 
 
 @alerts_group.command(name="list")
-def list_destinations() -> None:
+@click.option("--json", "output_json", is_flag=True, help="Return a structured result.")
+def list_destinations(output_json: bool) -> None:
     """List configured alert destinations.
 
         Displays all currently configured alert destinations with their
@@ -190,6 +211,23 @@ def list_destinations() -> None:
     project_destinations = _project_destinations() or []
     manager = get_alert_manager()
 
+    if output_json:
+        click.echo(
+            json.dumps(
+                {
+                    "destinations": [
+                        {"name": t.label, "type": t.destination_name, "source": "phlo.yaml"}
+                        for t in project_destinations
+                    ]
+                    + [
+                        {"name": name, "type": dest.__class__.__name__, "source": "environment"}
+                        for name, dest in manager.destinations.items()
+                    ]
+                }
+            )
+        )
+        return
+
     if not manager.destinations and not project_destinations:
         console.print("[yellow]⚠[/yellow]  No alert destinations configured.\n" + _SETUP_HINT)
         return
@@ -211,7 +249,8 @@ def list_destinations() -> None:
 
 
 @alerts_group.command(name="status")
-def check_status() -> None:
+@click.option("--json", "output_json", is_flag=True, help="Return a structured result.")
+def check_status(output_json: bool) -> None:
     """Check alert system status.
 
         Displays overall alert system health including configured destinations,
@@ -234,6 +273,20 @@ def check_status() -> None:
     """
     project_destinations = _project_destinations() or []
     manager = get_alert_manager()
+
+    if output_json:
+        names = [f"{t.label} ({t.destination_name}, phlo.yaml)" for t in project_destinations]
+        names += list(manager.destinations)
+        click.echo(
+            json.dumps(
+                {
+                    "configured_destinations": names,
+                    "successful_route_deliveries": manager.delivery_count,
+                    "receipts": "process lifetime, reset on restart",
+                }
+            )
+        )
+        return
 
     console.print("[bold]Alert System Status[/bold]\n")
 

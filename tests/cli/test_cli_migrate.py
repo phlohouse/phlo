@@ -108,11 +108,11 @@ def test_migrate_run_dry_run_writes_history() -> None:
 
         result = runner.invoke(
             cli,
-            ["migrate", "run", "migrations/customers.yaml", "--format", "json"],
+            ["migrate", "run", "migrations/customers.yaml", "--json"],
         )
         assert result.exit_code == 0
 
-        payload = json.loads(result.output)
+        payload = json.loads(result.output)["data"]
         assert payload["status"] == "dry_run"
         assert payload["rows_read"] == 2
         assert payload["rows_written"] == 0
@@ -168,10 +168,10 @@ def test_migrate_status_reads_history_table() -> None:
             encoding="utf-8",
         )
 
-        result = runner.invoke(cli, ["migrate", "status", "--limit", "5", "--format", "json"])
+        result = runner.invoke(cli, ["migrate", "status", "--limit", "5", "--json"])
 
         assert result.exit_code == 0
-        payload = json.loads(result.output)
+        payload = json.loads(result.output)["data"]
         assert payload[0]["name"] == "initial_load_customers"
         assert payload[0]["status"] == "dry_run"
 

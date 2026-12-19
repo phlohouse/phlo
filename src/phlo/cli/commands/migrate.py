@@ -145,7 +145,9 @@ def validate(spec_file: Path) -> None:
 @migrate_group.command("run")
 @click.argument("spec_file", type=click.Path(path_type=Path, dir_okay=False))
 @click.option("--dry-run", is_flag=True, help="Validate and read without writing")
-@click.option("--format", "fmt", type=click.Choice(["table", "json"]), default="table")
+@click.option(
+    "--json", "fmt", flag_value="json", default="table", help="Return a structured result."
+)
 @require_mutation_authorization("migrate.run", when=lambda params: not params.get("dry_run"))
 def run(spec_file: Path, dry_run: bool, fmt: str) -> None:
     """Execute a migration spec."""
@@ -200,7 +202,9 @@ def list_specs(directory: Path | None) -> None:
 
 @migrate_group.command("status")
 @click.option("--limit", default=10, help="Max history entries to show")
-@click.option("--format", "fmt", type=click.Choice(["table", "json"]), default="table")
+@click.option(
+    "--json", "fmt", flag_value="json", default="table", help="Return a structured result."
+)
 def status(limit: int, fmt: str) -> None:
     """Show recent migration history."""
     entries = read_migration_history(limit=limit)

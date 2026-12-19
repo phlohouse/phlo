@@ -39,7 +39,7 @@ def test_config_show_supports_yaml_and_json(monkeypatch) -> None:
     assert "Effective Infrastructure Configuration" in yaml_result.output
     assert "dagster-webserver" in yaml_result.output
 
-    json_result = runner.invoke(config_group, ["inspect", "--format", "json"])
+    json_result = runner.invoke(config_group, ["inspect", "--json"])
     assert json_result.exit_code == 0
     assert '"dagster-webserver"' in json_result.output
 
@@ -191,14 +191,6 @@ def test_config_json_validation_reports_defaults_and_failures(tmp_path, monkeypa
     invalid = runner.invoke(config_group, ["validate", "--json"])
     assert invalid.exit_code == 1
     assert _envelope(invalid)["errors"]
-
-
-def test_config_show_json_envelope_preserves_raw_format(monkeypatch):
-    monkeypatch.setattr("phlo.cli.config.load_infrastructure_config", InfrastructureConfig)
-    runner = CliRunner()
-    structured = json.loads(runner.invoke(config_group, ["inspect", "--json"]).stdout)
-    raw = json.loads(runner.invoke(config_group, ["inspect", "--format", "json"]).stdout)
-    assert structured["data"] == raw
 
 
 def test_public_config_preserves_canonical_overrides_and_metadata(tmp_path, monkeypatch):

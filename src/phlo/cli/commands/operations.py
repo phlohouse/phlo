@@ -86,10 +86,7 @@ def maintenance_group() -> None:
     help="Catalog ref/branch to list; repeat for several.",
 )
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
-@click.option("--format", "output_format", type=click.Choice(["json", "table"]), default="table")
-def maintenance_inventory(
-    refs: tuple[str, ...], output_format: str, output_json: bool = False
-) -> None:
+def maintenance_inventory(refs: tuple[str, ...], output_json: bool = False) -> None:
     """List v1 tables with their provider and maintenance state (read-only)."""
     from phlo.capabilities.interfaces import MaintenanceDiscovery
     from phlo.operations.maintenance import MaintenanceError, maintenance_store
@@ -115,7 +112,7 @@ def maintenance_inventory(
                     entry["stats_unavailable"] = f"{type(exc).__name__}: {exc}"
                 inventory.append(entry)
 
-    if output_json or output_format == "json":
+    if output_json:
         _emit({"store": "iceberg", "tables": inventory})
     else:
         click.echo("Store: iceberg")
@@ -150,7 +147,6 @@ def maintenance_inventory(
     help="Safety limit recorded in the plan (snapshot_expiry and orphan_cleanup execute require it).",
 )
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
-@click.option("--format", "output_format", type=click.Choice(["json", "table"]), default="table")
 def maintenance_plan(
     operation: str,
     table: str,
@@ -160,7 +156,6 @@ def maintenance_plan(
     retain_last: int | None,
     max_affected_objects: int | None,
     max_affected_bytes: int | None,
-    output_format: str,
     output_json: bool = False,
 ) -> None:
     """Create a deterministic maintenance plan (read-only, no mutation)."""
@@ -184,7 +179,7 @@ def maintenance_plan(
         raise click.ClickException(str(exc)) from exc
     rejected = plan.get("accepted") is False or plan.get("status") in {"blocked", "failed"}
     valid = not rejected and bool(plan.get("plan_token"))
-    if output_json or output_format == "json":
+    if output_json:
         _emit(
             plan,
             status="planned" if valid else "error",
@@ -210,7 +205,7 @@ def maintenance_plan(
         click.echo(f"Maintenance plan: {operation} on {table} (ref {ref})")
         click.echo(f"Confirmation token: {plan.get('plan_token', '(unavailable)')}")
         click.echo(f"Expires at: {plan.get('expires_at', '(unavailable)')}")
-        click.echo("No changes applied. Save the plan with --format json before applying it.")
+        click.echo("No changes applied. Save the plan with --json before applying it.")
     if not valid:
         raise click.exceptions.Exit(1)
 
@@ -221,15 +216,12 @@ def maintenance_plan(
     "plan_path",
     type=click.Path(exists=True),
     required=True,
-    help="Path to the JSON plan file.",
+    help="Path to the saved plan (the result of `plan --json`).",
 )
 @click.option("--confirmation-token", required=True, help="The plan token from the plan step.")
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
-@click.option("--format", "output_format", type=click.Choice(["json", "table"]), default="table")
 @require_mutation_authorization("operations.maintenance.apply")
-def maintenance_apply(
-    plan_path: str, confirmation_token: str, output_format: str, output_json: bool = False
-) -> None:
+def maintenance_apply(plan_path: str, confirmation_token: str, output_json: bool = False) -> None:
     """Apply an exact, still-current maintenance plan (authorized, fail-before-mutation)."""
 
     from phlo.cli.authorization import CliPrincipalResolver
@@ -241,6 +233,9 @@ def maintenance_apply(
 
     with Path(plan_path).open(encoding="utf-8") as f:
         plan_data = json.load(f)
+    if isinstance(plan_data, dict) and {"data", "schema_version"} <= plan_data.keys():
+        # The file is the saved result of `plan --json`: the plan is its data.
+        plan_data = plan_data["data"]
 
     try:
         plan = MaintenancePlan.from_dict(plan_data, confirmation_token=confirmation_token)
@@ -253,7 +248,7 @@ def maintenance_apply(
         outcome = plan.apply(_durable_journal(), subject=CliPrincipalResolver.resolve().subject)
         result_dict = outcome.result or {}
         rejected = outcome.state is not OperationJournalState.SUCCEEDED
-        if output_json or output_format == "json":
+        if output_json:
             _emit(
                 result_dict,
                 status="error" if rejected else "success",

@@ -74,12 +74,44 @@
     {
       "command": "phlo alerts list",
       "package": "phlo-alerting",
-      "parameters": []
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
     },
     {
       "command": "phlo alerts status",
       "package": "phlo-alerting",
-      "parameters": []
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
     },
     {
       "command": "phlo alerts test",
@@ -120,6 +152,21 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -1534,6 +1581,21 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -1566,6 +1628,21 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -1594,23 +1671,19 @@
           "type": "text"
         },
         {
-          "choices": [
-            "table",
-            "json"
-          ],
           "default": "table",
           "envvar": null,
-          "is_flag": false,
+          "is_flag": true,
           "kind": "option",
           "multiple": false,
           "name": "format",
           "nargs": 1,
           "options": [
-            "--format"
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "choice"
+          "type": "text"
         }
       ]
     },
@@ -1634,23 +1707,19 @@
           "type": "boolean"
         },
         {
-          "choices": [
-            "table",
-            "json"
-          ],
           "default": "table",
           "envvar": null,
-          "is_flag": false,
+          "is_flag": true,
           "kind": "option",
           "multiple": false,
           "name": "format",
           "nargs": 1,
           "options": [
-            "--format"
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "choice"
+          "type": "text"
         }
       ]
     },
@@ -1929,25 +1998,6 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
-        },
-        {
-          "choices": [
-            "yaml",
-            "json"
-          ],
-          "default": "yaml",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "format",
-          "nargs": 1,
-          "options": [
-            "--format"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
         }
       ]
     },
@@ -4746,23 +4796,19 @@
           "type": "boolean"
         },
         {
-          "choices": [
-            "table",
-            "json"
-          ],
           "default": "table",
           "envvar": null,
-          "is_flag": false,
+          "is_flag": true,
           "kind": "option",
           "multiple": false,
           "name": "fmt",
           "nargs": 1,
           "options": [
-            "--format"
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "choice"
+          "type": "text"
         }
       ]
     },
@@ -4983,23 +5029,19 @@
           "type": "text"
         },
         {
-          "choices": [
-            "table",
-            "json"
-          ],
           "default": "table",
           "envvar": null,
-          "is_flag": false,
+          "is_flag": true,
           "kind": "option",
           "multiple": false,
           "name": "fmt",
           "nargs": 1,
           "options": [
-            "--format"
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "choice"
+          "type": "text"
         }
       ]
     },
@@ -5094,23 +5136,19 @@
           "type": "integer"
         },
         {
-          "choices": [
-            "table",
-            "json"
-          ],
           "default": "table",
           "envvar": null,
-          "is_flag": false,
+          "is_flag": true,
           "kind": "option",
           "multiple": false,
           "name": "fmt",
           "nargs": 1,
           "options": [
-            "--format"
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "choice"
+          "type": "text"
         }
       ]
     },
@@ -5174,23 +5212,19 @@
           "type": "text"
         },
         {
-          "choices": [
-            "table",
-            "json"
-          ],
           "default": "table",
           "envvar": null,
-          "is_flag": false,
+          "is_flag": true,
           "kind": "option",
           "multiple": false,
           "name": "fmt",
           "nargs": 1,
           "options": [
-            "--format"
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "choice"
+          "type": "text"
         }
       ]
     },
@@ -5326,23 +5360,19 @@
           "type": "integer"
         },
         {
-          "choices": [
-            "table",
-            "json"
-          ],
           "default": "table",
           "envvar": null,
-          "is_flag": false,
+          "is_flag": true,
           "kind": "option",
           "multiple": false,
           "name": "fmt",
           "nargs": 1,
           "options": [
-            "--format"
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "choice"
+          "type": "text"
         }
       ]
     },
@@ -5680,25 +5710,6 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
-        },
-        {
-          "choices": [
-            "json",
-            "table"
-          ],
-          "default": "table",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_format",
-          "nargs": 1,
-          "options": [
-            "--format"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
         }
       ]
     },
@@ -5737,25 +5748,6 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
-        },
-        {
-          "choices": [
-            "json",
-            "table"
-          ],
-          "default": "table",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_format",
-          "nargs": 1,
-          "options": [
-            "--format"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
         }
       ]
     },
@@ -5902,25 +5894,6 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
-        },
-        {
-          "choices": [
-            "json",
-            "table"
-          ],
-          "default": "table",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_format",
-          "nargs": 1,
-          "options": [
-            "--format"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
         }
       ]
     },
@@ -6664,23 +6637,19 @@
           "type": "text"
         },
         {
-          "choices": [
-            "text",
-            "json"
-          ],
           "default": "text",
           "envvar": null,
-          "is_flag": false,
+          "is_flag": true,
           "kind": "option",
           "multiple": false,
           "name": "format",
           "nargs": 1,
           "options": [
-            "--format"
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "choice"
+          "type": "text"
         }
       ]
     },
@@ -6891,23 +6860,19 @@
           "type": "text"
         },
         {
-          "choices": [
-            "table",
-            "json"
-          ],
           "default": "table",
           "envvar": null,
-          "is_flag": false,
+          "is_flag": true,
           "kind": "option",
           "multiple": false,
           "name": "format",
           "nargs": 1,
           "options": [
-            "--format"
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "choice"
+          "type": "text"
         }
       ]
     },
@@ -9686,23 +9651,19 @@
           "type": "text"
         },
         {
-          "choices": [
-            "table",
-            "json"
-          ],
           "default": "table",
           "envvar": null,
-          "is_flag": false,
+          "is_flag": true,
           "kind": "option",
           "multiple": false,
           "name": "output_format",
           "nargs": 1,
           "options": [
-            "--format"
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "choice"
+          "type": "text"
         }
       ]
     },
@@ -9734,6 +9695,21 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -9772,23 +9748,19 @@
           "type": "text"
         },
         {
-          "choices": [
-            "table",
-            "json"
-          ],
           "default": "table",
           "envvar": null,
-          "is_flag": false,
+          "is_flag": true,
           "kind": "option",
           "multiple": false,
           "name": "output_format",
           "nargs": 1,
           "options": [
-            "--format"
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "choice"
+          "type": "text"
         }
       ]
     },

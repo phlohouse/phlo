@@ -62,11 +62,14 @@ def duckdb_group() -> None:
 @click.option(
     "--format",
     "output_format",
-    type=click.Choice(["table", "csv", "json"]),
+    type=click.Choice(["table", "csv"]),
     default="table",
     show_default=True,
 )
-def duckdb_query(query: str | None, query_file: Path | None, output_format: str) -> None:
+@click.option("--json", "output_json", is_flag=True, help="Return the rows as a structured result.")
+def duckdb_query(
+    query: str | None, query_file: Path | None, output_format: str, output_json: bool
+) -> None:
     """Run SQL with DuckDB on the lake (tables are lake.NAMESPACE.TABLE).
 
     Example:
@@ -83,7 +86,7 @@ def duckdb_query(query: str | None, query_file: Path | None, output_format: str)
         cursor = conn.execute(sql)
         columns = [column[0] for column in cursor.description or []]
         rows = cursor.fetchall() if columns else []
-    if output_format == "json":
+    if output_json:
         click.echo(json.dumps([dict(zip(columns, row, strict=True)) for row in rows], default=str))
         return
     separator = "," if output_format == "csv" else "\t"
@@ -94,7 +97,10 @@ def duckdb_query(query: str | None, query_file: Path | None, output_format: str)
 
 
 @duckdb_group.command(name="tables")
-def duckdb_tables() -> None:
+@click.option(
+    "--json", "output_json", is_flag=True, help="Return the tables as a structured result."
+)
+def duckdb_tables(output_json: bool) -> None:
     """List the lake's tables."""
     from phlo_duckdb.engine import DuckDBEngine
 
@@ -104,6 +110,9 @@ def duckdb_tables() -> None:
             "SELECT table_schema, table_name FROM information_schema.tables "
             "WHERE table_catalog = current_database() ORDER BY 1, 2"
         ).fetchall()
+    if output_json:
+        click.echo(json.dumps({"tables": [f"{namespace}.{table}" for namespace, table in rows]}))
+        return
     for namespace, table in rows:
         click.echo(f"{namespace}.{table}")
 

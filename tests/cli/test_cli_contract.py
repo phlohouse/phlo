@@ -10,7 +10,7 @@ import json
 import click
 from click.testing import CliRunner
 
-from phlo.cli.contract import PhloCommand, PhloGroup
+from phlo.cli.contract import PhloCommand, PhloGroup, refuses_json
 from phlo.cli.output import json_envelope, user_error
 
 
@@ -92,6 +92,7 @@ def test_global_json_refuses_unsupported_command_before_mutation():
     def root():
         pass
 
+    @refuses_json("it streams")
     @root.command()
     def mutate():
         raise AssertionError("Must not execute unsupported commands")
@@ -230,3 +231,96 @@ def test_variadic_command_path_json_still_uses_boundary():
     result = CliRunner().invoke(command, ["services", "oops", "--json"])
     assert result.exit_code == 2
     assert _envelope(result)["reason_code"] == "invalid_arguments"
+
+
+def _generic_root():
+    @click.group(cls=PhloGroup)
+    def root():
+        pass
+
+    return root
+
+
+def test_command_without_its_own_json_result_returns_its_output():
+    root = _generic_root()
+
+    @root.command()
+    def plain():
+        click.echo("\x1b[32mall good\x1b[0m")
+        click.echo("second line")
+
+    for argv in (["--json", "plain"], ["plain", "--json"]):
+        result = CliRunner().invoke(root, argv)
+        assert result.exit_code == 0, result.output
+        document = json.loads(result.stdout)
+        assert document["status"] == "success"
+        assert document["data"] == {"output": "all good\nsecond line"}
+
+
+def test_json_mode_keeps_stderr_chatter_out_of_stderr_on_success():
+    root = _generic_root()
+
+    @root.command()
+    def chatty():
+        click.echo("progress", err=True)
+        click.echo("answer")
+
+    result = CliRunner().invoke(root, ["chatty", "--json"])
+    assert result.exit_code == 0, result.output
+    assert result.stderr == ""
+    document = json.loads(result.stdout)
+    assert document["data"] == {"output": "answer"}
+    assert document["warnings"] == ["progress"]
+
+
+def test_json_mode_captures_what_a_child_process_prints():
+    import subprocess
+    import sys
+
+    root = _generic_root()
+
+    @root.command()
+    def spawn():
+        subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "import sys; print('from child'); print('noise', file=sys.stderr)",
+            ],
+            check=True,
+        )
+
+    result = CliRunner().invoke(root, ["spawn", "--json"])
+    assert result.exit_code == 0, result.output
+    assert result.stderr == ""
+    document = json.loads(result.stdout)
+    assert document["data"] == {"output": "from child"}
+    assert document["warnings"] == ["noise"]
+
+
+def test_failing_command_without_a_result_is_one_stderr_line_and_empty_stdout():
+    root = _generic_root()
+
+    @root.command()
+    def broken():
+        raise click.ClickException("nope")
+
+    result = CliRunner().invoke(root, ["broken", "--json"])
+    assert result.exit_code == 1
+    assert result.stdout == ""
+    lines = result.stderr.strip().splitlines()
+    assert len(lines) == 1
+    assert json.loads(lines[0])["errors"] == ["nope"]
+
+
+def test_streaming_command_refuses_json_before_running():
+    root = _generic_root()
+
+    @refuses_json("it streams")
+    @root.command()
+    def follow():
+        raise AssertionError("must not run")
+
+    result = CliRunner().invoke(root, ["follow", "--json"])
+    assert result.exit_code == 1
+    assert json.loads(result.stderr)["reason_code"] == "json_not_supported"

@@ -378,6 +378,87 @@
       "replacement": "none: the option never changed any output",
       "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so options that do nothing are removed with no aliases.",
       "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo branch diff --format",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo branch diff --json",
+      "decision": "Every command takes --json; --format json was retired with no users, before 1.0.0.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo branch list --format",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo branch list --json",
+      "decision": "Every command takes --json; --format json was retired with no users, before 1.0.0.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo migrate run --format",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo migrate run --json",
+      "decision": "Every command takes --json; --format json was retired with no users, before 1.0.0.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo migrate status --format",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo migrate status --json",
+      "decision": "Every command takes --json; --format json was retired with no users, before 1.0.0.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo operations maintenance apply --format",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo operations maintenance apply --json",
+      "decision": "Every command takes --json; --format json was retired with no users, before 1.0.0.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo operations maintenance inventory --format",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo operations maintenance inventory --json",
+      "decision": "Every command takes --json; --format json was retired with no users, before 1.0.0.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo operations maintenance plan --format",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo operations maintenance plan --json",
+      "decision": "Every command takes --json; --format json was retired with no users, before 1.0.0.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo schema diff --format",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo schema diff --json",
+      "decision": "Every command takes --json; --format json was retired with no users, before 1.0.0.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo schema list --format",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo schema list --json",
+      "decision": "Every command takes --json; --format json was retired with no users, before 1.0.0.",
+      "without_deprecation": true
     }
   ]
 }

@@ -498,13 +498,12 @@ def journaled_maintenance(project: Path, journal_dir: Path) -> dict[str, Any]:
         "snapshot_expiry",
         "--table",
         EVIDENCE_TABLE,
-        "--format",
-        "json",
+        "--json",
         cwd=project,
         env=env,
     )
     plan_path.write_text(plan_out, encoding="utf-8")
-    plan = json.loads(plan_out)
+    plan = json.loads(plan_out)["data"]
     token = str(plan.get("plan_token") or "")
     if not token or plan.get("before_revision") is None:
         raise StepError(f"maintenance plan missing token/revision: {plan_out[:400]}")
@@ -517,12 +516,11 @@ def journaled_maintenance(project: Path, journal_dir: Path) -> dict[str, Any]:
         str(plan_path),
         "--confirmation-token",
         token,
-        "--format",
-        "json",
+        "--json",
         cwd=project,
         env=env,
     )
-    execute = json.loads(apply_out)
+    execute = json.loads(apply_out)["data"]
     states = [
         json.loads(record.read_text(encoding="utf-8")).get("state")
         for record in sorted(journal_dir.glob("*.json"))

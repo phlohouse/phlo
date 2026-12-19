@@ -171,7 +171,8 @@ def lineage_group():
     default=None,
     help="Maximum depth to traverse",
 )
-def show_lineage(asset_name: str, direction: str, depth: Optional[int]) -> None:
+@click.option("--json", "output_json", is_flag=True, help="Return a structured result.")
+def show_lineage(asset_name: str, direction: str, depth: Optional[int], output_json: bool) -> None:
     """Display asset dependencies in ASCII tree format.
 
     Shows upstream dependencies (sources) and/or downstream dependents
@@ -207,6 +208,13 @@ def show_lineage(asset_name: str, direction: str, depth: Optional[int]) -> None:
 
     resolved_name, matches = _resolve_asset_name(graph, asset_name)
     if not resolved_name:
+        if output_json:
+            raise user_error(
+                f"asset '{asset_name}' not found in the lineage graph",
+                details={"Candidates": ", ".join(sorted(matches or graph.assets))},
+                run="phlo lineage status",
+                reason_code="asset_not_found",
+            )
         console.print(f"[yellow]⚠[/yellow]  Asset '{asset_name}' not found in lineage graph")
         if matches:
             console.print("\nPossible matches:")
@@ -224,6 +232,19 @@ def show_lineage(asset_name: str, direction: str, depth: Optional[int]) -> None:
                     f"  • {name} ({asset.asset_type})",
                     style="cyan" if asset.status == "success" else "red",
                 )
+        return
+
+    if output_json:
+        click.echo(
+            json.dumps(
+                {
+                    "asset": resolved_name,
+                    "direction": direction,
+                    "depth": depth,
+                    "tree": graph.to_ascii_tree(resolved_name, direction=direction, depth=depth),
+                }
+            )
+        )
         return
 
     # Generate ASCII tree
@@ -324,7 +345,8 @@ def export_lineage(asset_name: str, format: str, output: Path) -> None:
 
 @lineage_group.command(name="impact")
 @click.argument("asset_name")
-def analyze_impact(asset_name: str) -> None:
+@click.option("--json", "output_json", is_flag=True, help="Return a structured result.")
+def analyze_impact(asset_name: str, output_json: bool) -> None:
     """Analyze downstream impact of an asset.
 
     Calculates the scope of potential impact if the specified asset were
@@ -356,6 +378,13 @@ def analyze_impact(asset_name: str) -> None:
 
     resolved_name, matches = _resolve_asset_name(graph, asset_name)
     if not resolved_name:
+        if output_json:
+            raise user_error(
+                f"asset '{asset_name}' not found in the lineage graph",
+                details={"Candidates": ", ".join(sorted(matches or graph.assets))},
+                run="phlo lineage status",
+                reason_code="asset_not_found",
+            )
         console.print(f"[yellow]⚠[/yellow]  Asset '{asset_name}' not found in lineage graph")
         if matches:
             console.print("\nPossible matches:")
@@ -364,6 +393,25 @@ def analyze_impact(asset_name: str) -> None:
         return
 
     impact = graph.get_impact(resolved_name)
+    if output_json:
+        click.echo(
+            json.dumps(
+                {
+                    "asset": resolved_name,
+                    "directly_affected": impact["direct_count"],
+                    "indirectly_affected": impact["indirect_count"],
+                    "publishing_affected": bool(impact["publishing_affected"]),
+                    "affected_assets": [
+                        {
+                            "name": name,
+                            "type": graph.assets[name].asset_type if name in graph.assets else None,
+                        }
+                        for name in sorted(impact["affected_assets"])
+                    ],
+                }
+            )
+        )
+        return
 
     # Display impact analysis
     console.print(f"\n[bold]Impact Analysis: {resolved_name}[/bold]\n")
@@ -385,7 +433,8 @@ def analyze_impact(asset_name: str) -> None:
 
 
 @lineage_group.command(name="status")
-def lineage_status() -> None:
+@click.option("--json", "output_json", is_flag=True, help="Return a structured result.")
+def lineage_status(output_json: bool) -> None:
     """Show lineage graph status and statistics.
 
     Displays summary statistics about the current lineage graph:
@@ -412,11 +461,29 @@ def lineage_status() -> None:
     """
     graph = get_lineage_graph()
 
-    console.print("[bold]Lineage Graph Status[/bold]\n")
-
     # Statistics
     asset_count = len(graph.assets)
     edge_count = sum(len(targets) for targets in graph.edges.values())
+
+    if output_json:
+        by_type: dict[str, int] = {}
+        by_status: dict[str, int] = {}
+        for asset in graph.assets.values():
+            by_type[asset.asset_type] = by_type.get(asset.asset_type, 0) + 1
+            by_status[asset.status] = by_status.get(asset.status, 0) + 1
+        click.echo(
+            json.dumps(
+                {
+                    "assets": asset_count,
+                    "dependencies": edge_count,
+                    "assets_by_type": dict(sorted(by_type.items())),
+                    "assets_by_status": dict(sorted(by_status.items())),
+                }
+            )
+        )
+        return
+
+    console.print("[bold]Lineage Graph Status[/bold]\n")
 
     console.print(f"Total Assets: {asset_count}")
     console.print(f"Total Dependencies: {edge_count}")
