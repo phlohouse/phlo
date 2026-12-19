@@ -47,7 +47,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Return a structured result (for commands advertising JSON support).",
+          "help": "Return a structured result.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -117,31 +117,65 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo alerts list",
       "description": "List configured alert destinations.",
       "kind": "command",
       "package": "phlo-alerting",
-      "parameters": []
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
     },
     {
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo alerts status",
       "description": "Check alert system status.",
       "kind": "command",
       "package": "phlo-alerting",
-      "parameters": []
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
     },
     {
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo alerts test",
       "description": "Send a test alert to configured destinations.",
@@ -185,6 +219,22 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -1174,7 +1224,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Return a structured result (for commands advertising JSON support).",
+          "help": "Return a structured result.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -1375,7 +1425,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Return a structured result (for commands advertising JSON support).",
+          "help": "Return a structured result.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -1668,7 +1718,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Return a structured result (for commands advertising JSON support).",
+          "help": "Return a structured result.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -1873,7 +1923,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo branch create",
       "description": "Create a new branch.",
@@ -1905,6 +1955,22 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -1912,7 +1978,7 @@
       "capabilities": {
         "confirmation_flag": true,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo branch delete",
       "description": "Delete a branch, and every commit only it holds.",
@@ -1945,6 +2011,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -1952,7 +2034,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo branch diff",
       "description": "Show differences between branches.",
@@ -1980,24 +2062,20 @@
           "type": "text"
         },
         {
-          "choices": [
-            "table",
-            "json"
-          ],
           "default": "table",
           "envvar": null,
-          "help": "Output format",
-          "is_flag": false,
+          "help": "Return a structured result.",
+          "is_flag": true,
           "kind": "option",
           "multiple": false,
           "name": "format",
           "nargs": 1,
           "options": [
-            "--format"
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "choice"
+          "type": "text"
         }
       ]
     },
@@ -2005,7 +2083,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo branch list",
       "description": "List all branches.",
@@ -2029,24 +2107,20 @@
           "type": "boolean"
         },
         {
-          "choices": [
-            "table",
-            "json"
-          ],
           "default": "table",
           "envvar": null,
-          "help": "Output format",
-          "is_flag": false,
+          "help": "Return a structured result.",
+          "is_flag": true,
           "kind": "option",
           "multiple": false,
           "name": "format",
           "nargs": 1,
           "options": [
-            "--format"
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "choice"
+          "type": "text"
         }
       ]
     },
@@ -2722,7 +2796,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Return a structured result (for commands advertising JSON support).",
+          "help": "Return a structured result.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -2779,26 +2853,6 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
-        },
-        {
-          "choices": [
-            "yaml",
-            "json"
-          ],
-          "default": "yaml",
-          "envvar": null,
-          "help": "Output format",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "format",
-          "nargs": 1,
-          "options": [
-            "--format"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
         }
       ]
     },
@@ -3001,7 +3055,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Return a structured result (for commands advertising JSON support).",
+          "help": "Return a structured result.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -3268,7 +3322,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Return a structured result (for commands advertising JSON support).",
+          "help": "Return a structured result.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -3437,7 +3491,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Return a structured result (for commands advertising JSON support).",
+          "help": "Return a structured result.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -4599,7 +4653,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo duckdb query",
       "description": "Run SQL with DuckDB on the lake (tables are lake.NAMESPACE.TABLE).",
@@ -4635,8 +4689,7 @@
         {
           "choices": [
             "table",
-            "csv",
-            "json"
+            "csv"
           ],
           "default": "table",
           "envvar": null,
@@ -4652,6 +4705,22 @@
           "required": false,
           "secondary_options": [],
           "type": "choice"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return the rows as a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -4659,13 +4728,30 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo duckdb tables",
       "description": "List the lake's tables.",
       "kind": "command",
       "package": "phlo-duckdb",
-      "parameters": []
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return the tables as a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
     },
     {
       "capabilities": {
@@ -4757,7 +4843,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Return a structured result (for commands advertising JSON support).",
+          "help": "Return a structured result.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -5950,7 +6036,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo lineage impact",
       "description": "Analyze downstream impact of an asset.",
@@ -5966,6 +6052,22 @@
           "options": [],
           "required": true,
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -5973,7 +6075,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo lineage inspect",
       "description": "Display asset dependencies in ASCII tree format.",
@@ -6026,6 +6128,22 @@
           "required": false,
           "secondary_options": [],
           "type": "integer"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -6033,13 +6151,30 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo lineage status",
       "description": "Show lineage graph status and statistics.",
       "kind": "command",
       "package": "phlo-lineage",
-      "parameters": []
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
     },
     {
       "capabilities": {
@@ -7267,7 +7402,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": true,
-        "json": false
+        "json": true
       },
       "command": "phlo migrate run",
       "description": "Execute a migration spec.",
@@ -7301,24 +7436,20 @@
           "type": "boolean"
         },
         {
-          "choices": [
-            "table",
-            "json"
-          ],
           "default": "table",
           "envvar": null,
-          "help": null,
-          "is_flag": false,
+          "help": "Return a structured result.",
+          "is_flag": true,
           "kind": "option",
           "multiple": false,
           "name": "fmt",
           "nargs": 1,
           "options": [
-            "--format"
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "choice"
+          "type": "text"
         }
       ]
     },
@@ -7336,7 +7467,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Return a structured result (for commands advertising JSON support).",
+          "help": "Return a structured result.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -7506,7 +7637,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo migrate schema diff",
       "description": "Show pending schema changes between quality schema and storage table.",
@@ -7572,24 +7703,20 @@
           "type": "text"
         },
         {
-          "choices": [
-            "table",
-            "json"
-          ],
           "default": "table",
           "envvar": null,
-          "help": null,
-          "is_flag": false,
+          "help": "Return a structured result.",
+          "is_flag": true,
           "kind": "option",
           "multiple": false,
           "name": "fmt",
           "nargs": 1,
           "options": [
-            "--format"
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "choice"
+          "type": "text"
         }
       ]
     },
@@ -7668,7 +7795,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo migrate schema history",
       "description": "Show schema version history for a table.",
@@ -7702,24 +7829,20 @@
           "type": "integer"
         },
         {
-          "choices": [
-            "table",
-            "json"
-          ],
           "default": "table",
           "envvar": null,
-          "help": null,
-          "is_flag": false,
+          "help": "Return a structured result.",
+          "is_flag": true,
           "kind": "option",
           "multiple": false,
           "name": "fmt",
           "nargs": 1,
           "options": [
-            "--format"
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "choice"
+          "type": "text"
         }
       ]
     },
@@ -7727,7 +7850,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo migrate schema plan",
       "description": "Generate a migration plan for a table.",
@@ -7793,24 +7916,20 @@
           "type": "text"
         },
         {
-          "choices": [
-            "table",
-            "json"
-          ],
           "default": "table",
           "envvar": null,
-          "help": null,
-          "is_flag": false,
+          "help": "Return a structured result.",
+          "is_flag": true,
           "kind": "option",
           "multiple": false,
           "name": "fmt",
           "nargs": 1,
           "options": [
-            "--format"
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "choice"
+          "type": "text"
         }
       ]
     },
@@ -7950,7 +8069,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo migrate status",
       "description": "Show recent migration history.",
@@ -7974,24 +8093,20 @@
           "type": "integer"
         },
         {
-          "choices": [
-            "table",
-            "json"
-          ],
           "default": "table",
           "envvar": null,
-          "help": null,
-          "is_flag": false,
+          "help": "Return a structured result.",
+          "is_flag": true,
           "kind": "option",
           "multiple": false,
           "name": "fmt",
           "nargs": 1,
           "options": [
-            "--format"
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "choice"
+          "type": "text"
         }
       ]
     },
@@ -8365,7 +8480,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Return a structured result (for commands advertising JSON support).",
+          "help": "Return a structured result.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -8410,7 +8525,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Return a structured result (for commands advertising JSON support).",
+          "help": "Return a structured result.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -8455,7 +8570,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Path to the JSON plan file.",
+          "help": "Path to the saved plan (the result of `plan --json`).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -8499,26 +8614,6 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
-        },
-        {
-          "choices": [
-            "json",
-            "table"
-          ],
-          "default": "table",
-          "envvar": null,
-          "help": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_format",
-          "nargs": 1,
-          "options": [
-            "--format"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
         }
       ]
     },
@@ -8566,26 +8661,6 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
-        },
-        {
-          "choices": [
-            "json",
-            "table"
-          ],
-          "default": "table",
-          "envvar": null,
-          "help": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_format",
-          "nargs": 1,
-          "options": [
-            "--format"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
         }
       ]
     },
@@ -8748,26 +8823,6 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
-        },
-        {
-          "choices": [
-            "json",
-            "table"
-          ],
-          "default": "table",
-          "envvar": null,
-          "help": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_format",
-          "nargs": 1,
-          "options": [
-            "--format"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
         }
       ]
     },
@@ -8785,7 +8840,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Return a structured result (for commands advertising JSON support).",
+          "help": "Return a structured result.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -9766,7 +9821,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Return a structured result (for commands advertising JSON support).",
+          "help": "Return a structured result.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -9874,7 +9929,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo schema diff",
       "description": "Compare a schema version against an older one.",
@@ -9908,24 +9963,20 @@
           "type": "text"
         },
         {
-          "choices": [
-            "text",
-            "json"
-          ],
           "default": "text",
           "envvar": null,
-          "help": null,
-          "is_flag": false,
+          "help": "Return a structured result.",
+          "is_flag": true,
           "kind": "option",
           "multiple": false,
           "name": "format",
           "nargs": 1,
           "options": [
-            "--format"
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "choice"
+          "type": "text"
         }
       ]
     },
@@ -10145,7 +10196,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo schema list",
       "description": "List all available Pandera schemas with name, field count, and file path.",
@@ -10169,24 +10220,20 @@
           "type": "text"
         },
         {
-          "choices": [
-            "table",
-            "json"
-          ],
           "default": "table",
           "envvar": null,
-          "help": "Output format",
-          "is_flag": false,
+          "help": "Return a structured result.",
+          "is_flag": true,
           "kind": "option",
           "multiple": false,
           "name": "format",
           "nargs": 1,
           "options": [
-            "--format"
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "choice"
+          "type": "text"
         }
       ]
     },
@@ -10263,7 +10310,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Return a structured result (for commands advertising JSON support).",
+          "help": "Return a structured result.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -10436,7 +10483,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Return a structured result (for commands advertising JSON support).",
+          "help": "Return a structured result.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -10789,7 +10836,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Return a structured result (for commands advertising JSON support).",
+          "help": "Return a structured result.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -13265,7 +13312,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo sling discover",
       "description": "Discover available streams from a Sling connection.",
@@ -13299,24 +13346,20 @@
           "type": "text"
         },
         {
-          "choices": [
-            "table",
-            "json"
-          ],
           "default": "table",
           "envvar": null,
-          "help": "Output format.",
-          "is_flag": false,
+          "help": "Return a structured result.",
+          "is_flag": true,
           "kind": "option",
           "multiple": false,
           "name": "output_format",
           "nargs": 1,
           "options": [
-            "--format"
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "choice"
+          "type": "text"
         }
       ]
     },
@@ -13582,7 +13625,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo tables history",
       "description": "Show table snapshot history.",
@@ -13632,24 +13675,20 @@
           "type": "text"
         },
         {
-          "choices": [
-            "table",
-            "json"
-          ],
           "default": "table",
           "envvar": null,
-          "help": null,
-          "is_flag": false,
+          "help": "Return a structured result.",
+          "is_flag": true,
           "kind": "option",
           "multiple": false,
           "name": "output_format",
           "nargs": 1,
           "options": [
-            "--format"
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "choice"
+          "type": "text"
         }
       ]
     },
@@ -13657,7 +13696,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo tables inspect",
       "description": "Show detailed table metadata.",
@@ -13689,6 +13728,22 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -13696,7 +13751,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo tables list",
       "description": "List all Iceberg tables in the catalog.",
@@ -13736,24 +13791,20 @@
           "type": "text"
         },
         {
-          "choices": [
-            "table",
-            "json"
-          ],
           "default": "table",
           "envvar": null,
-          "help": null,
-          "is_flag": false,
+          "help": "Return a structured result.",
+          "is_flag": true,
           "kind": "option",
           "multiple": false,
           "name": "output_format",
           "nargs": 1,
           "options": [
-            "--format"
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "choice"
+          "type": "text"
         }
       ]
     },
@@ -14763,7 +14814,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Return a structured result (for commands advertising JSON support).",
+          "help": "Return a structured result.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -15008,7 +15059,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Return a structured result (for commands advertising JSON support).",
+          "help": "Return a structured result.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,

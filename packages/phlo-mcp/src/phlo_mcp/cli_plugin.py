@@ -16,6 +16,7 @@ from typing import Any
 
 import click
 
+from phlo.cli.contract import refuses_json
 from phlo.cli.output import json_envelope
 from phlo.plugins.base import cli_command_plugin_class
 
@@ -48,6 +49,7 @@ def _mcp_runtime() -> tuple[Any, Any, Any]:
     return McpConfig, config_from_env, create_server
 
 
+@refuses_json("it speaks the MCP protocol on its own streams")
 @mcp_group.command("serve")
 @click.option("--transport", type=click.Choice(["stdio", "streamable-http"]))
 @click.option("--api-base-url")

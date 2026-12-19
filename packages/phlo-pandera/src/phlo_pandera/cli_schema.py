@@ -46,10 +46,7 @@ def schema():
     default=None,
 )
 @click.option(
-    "--format",
-    type=click.Choice(["table", "json"]),
-    default="table",
-    help="Output format",
+    "--json", "format", flag_value="json", default="table", help="Return a structured result."
 )
 def list(domain: Optional[str], format: str):
     """List all available Pandera schemas with name, field count, and file path.
@@ -60,7 +57,7 @@ def list(domain: Optional[str], format: str):
         ```bash
         phlo schema list                 # List all schemas
         phlo schema list --domain sales
-        phlo schema list --format json
+        phlo schema list --json
         ```
 
     """
@@ -208,9 +205,11 @@ def show(schema_name: str, iceberg: bool):
     help="Old version (git ref or file path)",
 )
 @click.option(
-    "--format",
-    type=click.Choice(["text", "json"]),
+    "--json",
+    "format",
+    flag_value="json",
     default="text",
+    help="Return a structured result.",
 )
 def diff(schema_name: str, old: str, format: str):
     """Compare a schema version against an older one.

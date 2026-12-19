@@ -590,3 +590,54 @@ def test_forwarded_error_document_survives_whitespace_on_stdout(capsys) -> None:
     printed = capsys.readouterr()
     assert json.loads(printed.out)["reason_code"] == "child_failed"
     assert printed.err == "a warning\n"
+
+
+def test_every_command_takes_json_unless_it_hands_options_on() -> None:
+    """``--json`` works after any command, as an answer on stdout and nothing on stderr."""
+    missing = [
+        " ".join(path)
+        for path, command in COMMANDS
+        if not _passes_through(command)
+        and not any("--json" in param.opts for param in command.params)
+    ]
+    assert missing == []
+
+
+def test_json_is_never_a_format_choice() -> None:
+    """One way to ask for machine output: ``--json``, not ``--format json``."""
+    formats = [
+        " ".join(path)
+        for path, command in COMMANDS
+        for param in command.params
+        if "--format" in param.opts
+        and isinstance(param.type, click.Choice)
+        and "json" in param.type.choices
+        and not _writes_a_file(command)
+    ]
+    assert formats == []
+
+
+def _writes_a_file(command: click.Command) -> bool:
+    """Exporters choose a file format with ``--format``; JSON there is not the CLI's own output."""
+    return any("--output" in param.opts for param in command.params)
+
+
+def test_commands_without_a_json_result_are_the_streaming_ones() -> None:
+    from phlo.cli.contract import NO_JSON_ATTRIBUTE
+
+    refusing = sorted(
+        " ".join(path) for path, command in COMMANDS if getattr(command, NO_JSON_ATTRIBUTE, None)
+    )
+    assert refusing == ["dev", "mcp serve", "monitor"]
+
+
+@pytest.mark.parametrize("argv", [["alerts", "list"], ["alerts", "status"]])
+def test_json_answer_is_one_document_on_stdout_and_stderr_stays_empty(
+    argv: list[str], tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    for flags in (["--json"],):
+        result = CliRunner().invoke(cli, [*argv, *flags])
+        document = json.loads(result.stdout)
+        assert document["schema_version"] == 1
+        assert result.stderr == ""

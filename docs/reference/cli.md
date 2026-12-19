@@ -41,28 +41,33 @@ Parameters: none.
 
 List configured alert destinations.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
-Parameters: none.
+| Name | Kind | Options | Type | Required | Default | Other |
+| --- | --- | --- | --- | --- | --- | --- |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo alerts status`
 
 Check alert system status.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
-Parameters: none.
+| Name | Kind | Options | Type | Required | Default | Other |
+| --- | --- | --- | --- | --- | --- | --- |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo alerts test`
 
 Send a test alert to configured destinations.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `severity` | option | `--severity` | `choice` | false | `warning` | choices: info, warning, error, critical |
 | `destination` | option | `--destination` | `text` | false | `none` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo audit`
 
@@ -433,46 +438,48 @@ Parameters: none.
 
 Create a new branch.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `branch_name` | argument | none | `text` | true | `Sentinel.UNSET` | none |
 | `from_ref` | option | `--from` | `text` | false | `main` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo branch delete`
 
 Delete a branch, and every commit only it holds.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=true`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=true`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `branch_name` | argument | none | `text` | true | `Sentinel.UNSET` | none |
 | `yes` | option | `--yes` `-y` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo branch diff`
 
 Show differences between branches.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `source_branch` | argument | none | `text` | true | `Sentinel.UNSET` | none |
 | `target_branch` | argument | none | `text` | false | `main` | none |
-| `format` | option | `--format` | `choice` | false | `table` | choices: table, json |
+| `format` | option | `--json` | `text` | false | `table` | flag |
 
 ## `phlo branch list`
 
 List all branches.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `all` | option | `--all` | `boolean` | false | `false` | flag |
-| `format` | option | `--format` | `choice` | false | `table` | choices: table, json |
+| `format` | option | `--json` | `text` | false | `table` | flag |
 
 ## `phlo branch merge`
 
@@ -647,7 +654,6 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `output_json` | option | `--json` | `boolean` | false | `false` | flag |
-| `format` | option | `--format` | `choice` | false | `yaml` | choices: yaml, json |
 
 ## `phlo config upgrade`
 
@@ -999,21 +1005,24 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 Run SQL with DuckDB on the lake (tables are lake.NAMESPACE.TABLE).
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `query` | argument | none | `text` | false | `Sentinel.UNSET` | none |
 | `query_file` | option | `--file` | `file` | false | `Sentinel.UNSET` | none |
-| `output_format` | option | `--format` | `choice` | false | `table` | choices: table, csv, json |
+| `output_format` | option | `--format` | `choice` | false | `table` | choices: table, csv |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo duckdb tables`
 
 List the lake's tables.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
-Parameters: none.
+| Name | Kind | Options | Type | Required | Default | Other |
+| --- | --- | --- | --- | --- | --- | --- |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo env`
 
@@ -1357,31 +1366,35 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 Analyze downstream impact of an asset.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `asset_name` | argument | none | `text` | true | `Sentinel.UNSET` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo lineage inspect`
 
 Display asset dependencies in ASCII tree format.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `asset_name` | argument | none | `text` | true | `Sentinel.UNSET` | none |
 | `direction` | option | `--direction` | `choice` | false | `both` | choices: upstream, downstream, both |
 | `depth` | option | `--depth` | `integer` | false | `none` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo lineage status`
 
 Show lineage graph status and statistics.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
-Parameters: none.
+| Name | Kind | Options | Type | Required | Default | Other |
+| --- | --- | --- | --- | --- | --- | --- |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo logs`
 
@@ -1615,13 +1628,13 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 Execute a migration spec.
 
-Capabilities: `json=false`, `dry_run=true`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=true`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `spec_file` | argument | none | `file` | true | `Sentinel.UNSET` | none |
 | `dry_run` | option | `--dry-run` | `boolean` | false | `false` | flag |
-| `fmt` | option | `--format` | `choice` | false | `table` | choices: table, json |
+| `fmt` | option | `--json` | `text` | false | `table` | flag |
 
 ## `phlo migrate schema`
 
@@ -1655,7 +1668,7 @@ Capabilities: `json=true`, `dry_run=true`, `confirmation_flag=true`
 
 Show pending schema changes between quality schema and storage table.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1663,7 +1676,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `schema_class` | option | `--schema-class` | `text` | false | `none` | none |
 | `migration_file` | option | `--migration-file` | `file` | false | `none` | none |
 | `rename` | option | `--rename` | `text` | false | `Sentinel.UNSET` | multiple |
-| `fmt` | option | `--format` | `choice` | false | `table` | choices: table, json |
+| `fmt` | option | `--json` | `text` | false | `table` | flag |
 
 ## `phlo migrate schema export-contract`
 
@@ -1682,19 +1695,19 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 Show schema version history for a table.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `table_name` | argument | none | `text` | true | `Sentinel.UNSET` | none |
 | `limit` | option | `--limit` | `integer` | false | `10` | none |
-| `fmt` | option | `--format` | `choice` | false | `table` | choices: table, json |
+| `fmt` | option | `--json` | `text` | false | `table` | flag |
 
 ## `phlo migrate schema plan`
 
 Generate a migration plan for a table.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1702,7 +1715,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `schema_class` | option | `--schema-class` | `text` | false | `none` | none |
 | `migration_file` | option | `--migration-file` | `file` | false | `none` | none |
 | `rename` | option | `--rename` | `text` | false | `Sentinel.UNSET` | multiple |
-| `fmt` | option | `--format` | `choice` | false | `table` | choices: table, json |
+| `fmt` | option | `--json` | `text` | false | `table` | flag |
 
 ## `phlo migrate schema scaffold-yaml`
 
@@ -1733,12 +1746,12 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 Show recent migration history.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `limit` | option | `--limit` | `integer` | false | `10` | none |
-| `fmt` | option | `--format` | `choice` | false | `table` | choices: table, json |
+| `fmt` | option | `--json` | `text` | false | `table` | flag |
 
 ## `phlo migrate tables`
 
@@ -1851,7 +1864,6 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 | `plan_path` | option | `--plan` | `path` | true | `Sentinel.UNSET` | none |
 | `confirmation_token` | option | `--confirmation-token` | `text` | true | `Sentinel.UNSET` | none |
 | `output_json` | option | `--json` | `boolean` | false | `false` | flag |
-| `output_format` | option | `--format` | `choice` | false | `table` | choices: json, table |
 
 ## `phlo operations maintenance inventory`
 
@@ -1863,7 +1875,6 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 | --- | --- | --- | --- | --- | --- | --- |
 | `refs` | option | `--ref` | `text` | false | `["main"]` | multiple |
 | `output_json` | option | `--json` | `boolean` | false | `false` | flag |
-| `output_format` | option | `--format` | `choice` | false | `table` | choices: json, table |
 
 ## `phlo operations maintenance plan`
 
@@ -1882,7 +1893,6 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 | `max_affected_objects` | option | `--max-affected-objects` | `integer` | false | `Sentinel.UNSET` | none |
 | `max_affected_bytes` | option | `--max-affected-bytes` | `integer` | false | `Sentinel.UNSET` | none |
 | `output_json` | option | `--json` | `boolean` | false | `false` | flag |
-| `output_format` | option | `--format` | `choice` | false | `table` | choices: json, table |
 
 ## `phlo plugin`
 
@@ -2098,13 +2108,13 @@ Parameters: none.
 
 Compare a schema version against an older one.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `schema_name` | argument | none | `text` | true | `Sentinel.UNSET` | none |
 | `old` | option | `--old` | `text` | false | `HEAD~1` | none |
-| `format` | option | `--format` | `choice` | false | `text` | choices: text, json |
+| `format` | option | `--json` | `text` | false | `text` | flag |
 
 ## `phlo schema generate`
 
@@ -2140,12 +2150,12 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 List all available Pandera schemas with name, field count, and file path.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `domain` | option | `--domain` | `text` | false | `none` | none |
-| `format` | option | `--format` | `choice` | false | `table` | choices: table, json |
+| `format` | option | `--json` | `text` | false | `table` | flag |
 
 ## `phlo schema validate`
 
@@ -2667,13 +2677,13 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 Discover available streams from a Sling connection.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `connection` | argument | none | `text` | true | `Sentinel.UNSET` | none |
 | `schema` | option | `--schema` | `text` | false | `Sentinel.UNSET` | none |
-| `output_format` | option | `--format` | `choice` | false | `table` | choices: table, json |
+| `output_format` | option | `--json` | `text` | false | `table` | flag |
 
 ## `phlo sling run`
 
@@ -2734,37 +2744,38 @@ Parameters: none.
 
 Show table snapshot history.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `table_name` | argument | none | `text` | true | `Sentinel.UNSET` | none |
 | `limit` | option | `--limit` | `integer` | false | `10` | none |
 | `ref` | option | `--ref` | `text` | false | `main` | none |
-| `output_format` | option | `--format` | `choice` | false | `table` | choices: table, json |
+| `output_format` | option | `--json` | `text` | false | `table` | flag |
 
 ## `phlo tables inspect`
 
 Show detailed table metadata.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `table_name` | argument | none | `text` | true | `Sentinel.UNSET` | none |
 | `ref` | option | `--ref` | `text` | false | `main` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo tables list`
 
 List all Iceberg tables in the catalog.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `namespace` | option | `--namespace` | `text` | false | `none` | none |
 | `ref` | option | `--ref` | `text` | false | `main` | none |
-| `output_format` | option | `--format` | `choice` | false | `table` | choices: table, json |
+| `output_format` | option | `--json` | `text` | false | `table` | flag |
 
 ## `phlo test`
 

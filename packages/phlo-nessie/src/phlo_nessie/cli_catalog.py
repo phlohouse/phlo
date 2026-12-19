@@ -85,7 +85,13 @@ def catalog():
 @catalog.command("list")
 @click.option("--namespace", default=None, help="Filter by namespace (e.g., raw, bronze)")
 @click.option("--ref", default="main", help="Nessie branch/tag reference")
-@click.option("--format", "output_format", type=click.Choice(["table", "json"]), default="table")
+@click.option(
+    "--json",
+    "output_format",
+    flag_value="json",
+    default="table",
+    help="Return a structured result.",
+)
 def tables(namespace: Optional[str], ref: str, output_format: str) -> None:
     """List all Iceberg tables in the catalog."""
     logger.info(
@@ -180,7 +186,8 @@ def tables(namespace: Optional[str], ref: str, output_format: str) -> None:
 @catalog.command("inspect")
 @click.argument("table_name")
 @click.option("--ref", default="main", help="Nessie branch/tag reference")
-def describe(table_name: str, ref: str) -> None:
+@click.option("--json", "output_json", is_flag=True, help="Return a structured result.")
+def describe(table_name: str, ref: str, output_json: bool) -> None:
     """Show detailed table metadata."""
     logger.info(
         "nessie_catalog_describe_requested",
@@ -209,6 +216,38 @@ def describe(table_name: str, ref: str) -> None:
 
         schema = table.schema()
         current_snapshot = table.current_snapshot()
+
+        if output_json:
+            spec = table.spec()
+            click.echo(
+                json.dumps(
+                    {
+                        "table": table_name,
+                        "ref": ref,
+                        "location": str(_value_or_call(table.location)),
+                        "current_snapshot_id": current_snapshot.snapshot_id
+                        if current_snapshot
+                        else None,
+                        "format_version": _value_or_call(table.format_version),
+                        "columns": [
+                            {
+                                "name": field.name,
+                                "type": str(field.field_type),
+                                "required": bool(field.required),
+                            }
+                            for field in schema.fields
+                        ],
+                        "partitioning": [
+                            {"source_id": part.source_id, "transform": str(part.transform)}
+                            for part in (spec.fields if spec else [])
+                        ],
+                        "properties": dict(
+                            sorted((_value_or_call(table.properties) or {}).items())
+                        ),
+                    }
+                )
+            )
+            return
 
         console.print(f"\n[bold blue]Table: {table_name}[/bold blue]")
         console.print(f"Location: {_value_or_call(table.location)}")
@@ -277,7 +316,13 @@ def describe(table_name: str, ref: str) -> None:
 @click.argument("table_name")
 @click.option("--limit", type=int, default=10, help="Number of snapshots to show")
 @click.option("--ref", default="main", help="Nessie branch/tag reference")
-@click.option("--format", "output_format", type=click.Choice(["table", "json"]), default="table")
+@click.option(
+    "--json",
+    "output_format",
+    flag_value="json",
+    default="table",
+    help="Return a structured result.",
+)
 def history(table_name: str, limit: int, ref: str, output_format: str) -> None:
     """Show table snapshot history."""
     logger.info(

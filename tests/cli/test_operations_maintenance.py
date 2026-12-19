@@ -93,7 +93,7 @@ def provider(monkeypatch):
 def _invoke(args: list[str], journal_dir: Path | None = None) -> Any:
     return CliRunner().invoke(
         maintenance_group,
-        args if "--format" in args or "--json" in args else [*args, "--format", "json"],
+        args if "--json" in args else [*args, "--json"],
         env={"PHLO_OPERATIONS_JOURNAL_DIR": str(journal_dir)} if journal_dir else {},
     )
 
@@ -101,7 +101,7 @@ def _invoke(args: list[str], journal_dir: Path | None = None) -> Any:
 def test_plan_returns_json_without_mutation(provider) -> None:
     result = _invoke(["plan", "--operation", "compact", "--table", "lake.orders"])
     assert result.exit_code == 0
-    payload = json.loads(result.output)
+    payload = json.loads(result.output)["data"]
     assert payload["provider_token"] == "plan-tok-1"
     assert payload["plan_token"] == maintenance_plan_digest(payload)
     planned_at = datetime.fromisoformat(payload["planned_at"])
@@ -244,7 +244,7 @@ def test_orphan_cleanup_plans_and_applies_through_the_table_store(
             "--plan",
             str(p),
             "--confirmation-token",
-            json.loads(planned.output)["plan_token"],
+            json.loads(planned.output)["data"]["plan_token"],
         ],
         journal_dir=tmp_path / "journal",
     )
@@ -272,7 +272,7 @@ def test_plan_defaults_to_human_summary_and_supports_envelope(provider):
 
 
 @pytest.mark.parametrize("status", ["blocked", "failed"])
-@pytest.mark.parametrize("output_args", [[], ["--json"], ["--format", "json"]])
+@pytest.mark.parametrize("output_args", [[], ["--json"]])
 def test_apply_rejected_provider_result_is_failure(provider, tmp_path, status, output_args):
     from phlo.capabilities.maintenance import MaintenanceOperationResult, MaintenanceOperationState
 
@@ -399,8 +399,6 @@ def test_apply_journals_each_exact_plan_for_the_authorized_principal(provider, t
                 str(plans[token]),
                 "--confirmation-token",
                 digests[token],
-                "--format",
-                "json",
             ],
             env=env,
         )
@@ -477,7 +475,7 @@ def test_real_iceberg_submission_ambiguity_fences_fresh_plans(
 
     first = apply("original")
     assert first.exit_code == 1, first.output
-    evidence = json.loads(first.stdout)
+    evidence = json.loads(first.stdout)["data"]
     assert evidence["status"] == "failed"
     assert evidence["failure"]["outcome"] == (
         "unknown" if phase == "submission" else "not_submitted"
@@ -505,7 +503,7 @@ def test_real_iceberg_stale_zero_revision_is_not_dropped(provider, monkeypatch, 
     monkeypatch.setattr(provider, "_compaction_metadata", lambda *_: (0, {"file_count": 4}))
     planned = _invoke(["plan", "--operation", "compact", "--table", "raw.events"])
     assert planned.exit_code == 0, planned.output
-    plan = json.loads(planned.output)
+    plan = json.loads(planned.output)["data"]
     assert plan["provider_token"] == "0"
     path = tmp_path / "plan.json"
     path.write_text(json.dumps(plan), encoding="utf-8")
@@ -515,7 +513,7 @@ def test_real_iceberg_stale_zero_revision_is_not_dropped(provider, monkeypatch, 
         tmp_path / "journal",
     )
     assert applied.exit_code == 1, applied.output
-    assert json.loads(applied.output)["failure"]["code"] == "concurrent_change_detected"
+    assert json.loads(applied.output)["data"]["failure"]["code"] == "concurrent_change_detected"
 
 
 def test_real_iceberg_expiry_plan_applies_with_nondefault_parameters(
@@ -560,7 +558,7 @@ def test_real_iceberg_expiry_plan_applies_with_nondefault_parameters(
         ]
     )
     assert planned.exit_code == 0, planned.output
-    plan = json.loads(planned.output)
+    plan = json.loads(planned.output)["data"]
     assert plan["operation"] == "expire_snapshots"
     assert plan["planned"]["retention_hours"] == 720
     assert plan["planned"]["retain_last"] == 3
@@ -571,7 +569,7 @@ def test_real_iceberg_expiry_plan_applies_with_nondefault_parameters(
         tmp_path / "journal",
     )
     assert applied.exit_code == 0, applied.output
-    result = json.loads(applied.output)
+    result = json.loads(applied.output)["data"]
     assert result["status"] == "noop"
     assert result["operation_id"] == f"snapshot_expiry:raw.events:review:{plan['plan_token']}"
     for key in (
@@ -607,8 +605,6 @@ def test_a_short_retention_window_is_planned_with_a_warning(provider, monkeypatc
             "raw.events",
             "--retention-hours",
             "24",
-            "--format",
-            "table",
         ],
     )
 
@@ -629,8 +625,6 @@ def test_compaction_never_warns_about_retention(provider) -> None:
             "lake.orders",
             "--retention-hours",
             "24",
-            "--format",
-            "table",
         ],
     )
 
@@ -706,10 +700,10 @@ def test_inventory_lists_each_requested_ref_and_reports_unreadable_stats(
     monkeypatch.setattr(provider, "get_table_stats", stats)
     assert isinstance(provider, MaintenanceDiscovery)
 
-    result = _invoke(["inventory", "--ref", "main", "--ref", "review", "--format", "json"])
+    result = _invoke(["inventory", "--ref", "main", "--ref", "review", "--json"])
 
     assert result.exit_code == 0, result.output
-    inventory = json.loads(result.output)["tables"]
+    inventory = json.loads(result.output)["data"]["tables"]
     assert [(entry["table"], entry["ref"]) for entry in inventory] == [
         ("raw.events", "main"),
         ("raw.events", "review"),

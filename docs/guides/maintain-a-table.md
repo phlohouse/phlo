@@ -25,7 +25,7 @@ For compaction, save the read-only plan to a file:
 phlo operations maintenance plan \
   --operation compact \
   --table <catalog.schema.table> \
-  --format json > .phlo/maintenance-plan.json
+  --json > .phlo/maintenance-plan.json
 ```
 
 For snapshot expiry, set explicit safety limits:
@@ -36,7 +36,7 @@ phlo operations maintenance plan \
   --table <catalog.schema.table> \
   --max-affected-objects <count> \
   --max-affected-bytes <bytes> \
-  --format json > .phlo/maintenance-plan.json
+  --json > .phlo/maintenance-plan.json
 ```
 
 To remove files under the table that no live table state reaches any more (old data and metadata that only expired history pointed at), plan `orphan_cleanup` the same way, with a `--retention-hours` window:
@@ -48,7 +48,7 @@ phlo operations maintenance plan \
   --retention-hours 168 \
   --max-affected-objects <count> \
   --max-affected-bytes <bytes> \
-  --format json > .phlo/maintenance-plan.json
+  --json > .phlo/maintenance-plan.json
 ```
 
 The plan lists every file it would delete (`candidate_files`). Only files older than the window are candidates. On a catalog that keeps branches, tags or commit history (Nessie does), a file stays if any branch or tag head, or any state from inside the window, still reaches it; the plan records this as `catalog_ref_evidence`. If the catalog cannot answer, or the table is marked `gc.enabled=false` and no catalog can list its live states, apply is refused.

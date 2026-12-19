@@ -82,7 +82,7 @@ def _invoke(*args: str):
 
 
 def test_json_output_classifies_added_modified_and_deleted_tables(nessie) -> None:
-    result = _invoke("feature", "main", "--format", "json")
+    result = _invoke("feature", "main", "--json")
 
     assert result.exit_code == 0, result.output
     assert json.loads(result.output) == {
@@ -114,7 +114,7 @@ def test_table_output_lists_each_difference_by_type(nessie) -> None:
 def test_target_branch_defaults_to_main(nessie) -> None:
     nessie.wrap_refs = True
 
-    result = _invoke("feature", "--format", "json")
+    result = _invoke("feature", "--json")
 
     assert result.exit_code == 0, result.output
     assert nessie.requested == ["http://nessie:19120/api/v1/diffs/feature...main"]
@@ -133,7 +133,7 @@ def test_reports_no_differences_for_identical_branches(nessie) -> None:
 def test_json_output_for_identical_branches_is_empty_lists(nessie) -> None:
     nessie.diffs = []
 
-    result = _invoke("feature", "main", "--format", "json")
+    result = _invoke("feature", "main", "--json")
 
     assert json.loads(result.output) == {
         "added_tables": [],
@@ -142,11 +142,11 @@ def test_json_output_for_identical_branches_is_empty_lists(nessie) -> None:
     }
 
 
-@pytest.mark.parametrize("output_format", ["table", "json"])
-def test_unsupported_diff_api_warns_without_rendering_results(nessie, output_format) -> None:
+@pytest.mark.parametrize("output_args", [[], ["--json"]])
+def test_unsupported_diff_api_warns_without_rendering_results(nessie, output_args) -> None:
     nessie.status = 404
 
-    result = _invoke("feature", "main", "--format", output_format)
+    result = _invoke("feature", "main", *output_args)
 
     assert result.exit_code == 0
     assert result.output == ""

@@ -465,7 +465,9 @@ def schema_migrate_group() -> None:
     multiple=True,
     help="Explicit rename instruction in old_name=new_name form. May be repeated.",
 )
-@click.option("--format", "fmt", type=click.Choice(["table", "json"]), default="table")
+@click.option(
+    "--json", "fmt", flag_value="json", default="table", help="Return a structured result."
+)
 def diff(
     table_name: str,
     schema_class: str | None,
@@ -478,7 +480,7 @@ def diff(
     Examples:
         phlo migrate schema diff warehouse.customers
         phlo migrate schema diff warehouse.customers --schema-class CustomerSchema
-        phlo migrate schema diff warehouse.customers --format json
+        phlo migrate schema diff warehouse.customers --json
     """
     _, migration_plan = _build_migration_plan(
         table_name=table_name,
@@ -514,7 +516,9 @@ def diff(
     multiple=True,
     help="Explicit rename instruction in old_name=new_name form. May be repeated.",
 )
-@click.option("--format", "fmt", type=click.Choice(["table", "json"]), default="table")
+@click.option(
+    "--json", "fmt", flag_value="json", default="table", help="Return a structured result."
+)
 def plan(
     table_name: str,
     schema_class: str | None,
@@ -657,14 +661,16 @@ def apply(
 @schema_migrate_group.command()
 @click.argument("table_name")
 @click.option("--limit", default=10, help="Max history entries to show")
-@click.option("--format", "fmt", type=click.Choice(["table", "json"]), default="table")
+@click.option(
+    "--json", "fmt", flag_value="json", default="table", help="Return a structured result."
+)
 def history(table_name: str, limit: int, fmt: str) -> None:
     """Show schema version history for a table.
 
     Examples:
         phlo migrate schema history warehouse.customers
         phlo migrate schema history warehouse.customers --limit 5
-        phlo migrate schema history warehouse.customers --format json
+        phlo migrate schema history warehouse.customers --json
     """
     migrator = _resolve_migrator().provider
 

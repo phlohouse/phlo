@@ -52,10 +52,10 @@ class TestSchemaCommands:
     def test_schema_list_json_format(self):
         """Test phlo schema list with JSON output."""
         runner = CliRunner()
-        result = runner.invoke(cli, ["schema", "list", "--format", "json"], env=SCHEMA_ENV)
+        result = runner.invoke(cli, ["schema", "list", "--json"], env=SCHEMA_ENV)
 
         assert result.exit_code == 0
-        data = json.loads(result.output)
+        data = json.loads(result.output)["data"]
         assert isinstance(data, dict)
         assert "RawGlucoseEntries" in data
 
@@ -128,14 +128,13 @@ class TestSchemaCommands:
                 "RawGlucoseEntries",
                 "--old",
                 str(self._write_old_schema(tmp_path)),
-                "--format",
-                "json",
+                "--json",
             ],
             env=SCHEMA_ENV,
         )
 
         assert result.exit_code == 0
-        data = json.loads(result.output)
+        data = json.loads(result.output)["data"]
         assert "classification" in data
         assert "details" in data
 
@@ -163,14 +162,13 @@ class RawGlucoseEntries(PhloSchema):
                 "RawGlucoseEntries",
                 "--old",
                 str(old_schema_file),
-                "--format",
-                "json",
+                "--json",
             ],
             env=SCHEMA_ENV,
         )
 
         assert result.exit_code == 0
-        data = json.loads(result.output)
+        data = json.loads(result.output)["data"]
         assert data["old_schema"] == {"_id": "str", "sgv": "int"}
         assert "Added columns: date" in data["details"]
 
@@ -208,14 +206,13 @@ class RawObservations(PhloSchema):
                 "RawObservations",
                 "--old",
                 str(old_schema_file),
-                "--format",
-                "json",
+                "--json",
             ],
             env={"PHLO_SCHEMA_SEARCH_PATHS": str(workflows)},
         )
 
         assert result.exit_code == 0, result.output
-        data = json.loads(result.output)
+        data = json.loads(result.output)["data"]
         assert data["classification"] == "SAFE"
         assert data["details"] == ["No changes detected"]
         assert data["old_schema"] == data["new_schema"]
@@ -314,10 +311,10 @@ class TestDiscoverPanderaSchemas:
         monkeypatch.chdir(tmp_path.parent)
         before_path = list(sys.path)
 
-        listed = CliRunner().invoke(cli, ["schema", "list", "--format", "json"])
+        listed = CliRunner().invoke(cli, ["schema", "list", "--json"])
 
         assert listed.exit_code == 0, listed.output
-        assert set(json.loads(listed.output)) == {"Orders"}
+        assert set(json.loads(listed.output)["data"]) == {"Orders"}
         assert executions.read_text().splitlines() == ["loaded"]
 
         discovered = PanderaSchemaDiscoveryProvider().discover_schemas()

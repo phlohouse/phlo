@@ -102,7 +102,7 @@ def test_discover_command_uses_sling_conns_discover(monkeypatch) -> None:
 
     result = CliRunner().invoke(
         discover_command,
-        ["PHLO_POSTGRES", "--schema", "public", "--format", "json"],
+        ["PHLO_POSTGRES", "--schema", "public", "--json"],
     )
 
     assert result.exit_code == 0
@@ -127,7 +127,7 @@ def test_discover_command_returns_empty_json_for_no_matches(monkeypatch) -> None
 
     result = CliRunner().invoke(
         discover_command,
-        ["PHLO_POSTGRES", "--schema", "missing", "--format", "json"],
+        ["PHLO_POSTGRES", "--schema", "missing", "--json"],
     )
 
     assert result.exit_code == 0

@@ -21,10 +21,12 @@ from pathlib import Path
 
 import click
 
+from phlo.cli.contract import refuses_json
 from phlo.cli.output import user_error
 from phlo_monitor.screen import ScreenMissing, binary_path
 
 
+@refuses_json("it is a live screen")
 @click.command("monitor")
 @click.option("--env", "env", default=None, help="Environment to read assets and pipelines from.")
 @click.option(
