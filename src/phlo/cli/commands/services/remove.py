@@ -103,7 +103,7 @@ def remove_cmd(service_name: str, keep_running: bool, yes: bool):
     all_services = discovery.discover()
 
     if service_name not in all_services and _forget_uninstalled_service(
-        config, config_file, service_name, discovery, phlo_dir
+        config, config_file, service_name, discovery, phlo_dir, yes=yes
     ):
         return
 
@@ -219,6 +219,8 @@ def _forget_uninstalled_service(
     service_name: str,
     discovery: ServiceDiscovery,
     phlo_dir: Path,
+    *,
+    yes: bool,
 ) -> bool:
     """Drop a service phlo.yaml enables but no installed package provides any more.
 
@@ -230,6 +232,11 @@ def _forget_uninstalled_service(
     enabled, disabled = normalize_services_enabled_disabled_config(config)
     if service_name not in enabled:
         return False
+    click.echo(
+        f"This removes {service_name} from phlo.yaml; no installed package provides it any more.",
+        err=True,
+    )
+    confirm_action(f"Remove {service_name}?", yes=yes, abort=True)
     config["services"]["enabled"] = [name for name in enabled if name != service_name]
     config["services"]["disabled"] = [name for name in disabled if name != service_name]
     normalize_services_enabled_disabled_config(config)

@@ -95,9 +95,7 @@ deployment configuration and have no announced removal release.
 | `PHLO_TEST_MINIO_SECRET_KEY` | `phlo-testing`, `profile_harness.py` | Harness secret override before local MinIO settings and fixture defaults. |
 
 `PHLO_NO_AUTO_DISCOVER` is a supported typed bootstrap control, not an exception.
-`phlo init` sets it before plugin discovery. `PHLO_QUIET` is written by the CLI's
-quiet option but has no Python production reader in this inventory; that write
-does not establish a supported setting contract.
+`phlo init` sets it before plugin discovery.
 
 ## Temporary compatibility controls
 

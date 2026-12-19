@@ -242,6 +242,10 @@ def backfill(
         logger.error("dagster_backfill_parallel_invalid", parallel=parallel)
         raise click.BadParameter("must be 1 or more", param_hint="--parallel")
 
+    wap_config = load_wap_config()
+    if environment is not None and not wap_config.enabled:
+        raise click.UsageError("--environment requires WAP to be enabled.")
+
     # Display backfill plan
     console.print("\n[bold blue]📦 Asset Backfill[/bold blue]\n")
     console.print(f"[cyan]Asset:[/cyan] {asset_name}")
@@ -251,10 +255,6 @@ def backfill(
     if completed_partitions:
         console.print(f"[yellow]Already completed:[/yellow] {len(completed_partitions)}")
         console.print(f"[yellow]Remaining:[/yellow] {len(partition_dates)}")
-
-    wap_config = load_wap_config()
-    if environment is not None and not wap_config.enabled:
-        raise click.UsageError("--environment requires WAP to be enabled.")
     saved_context = None
     if wap_config.enabled:
         from phlo.orchestrators.wap.context import select_wap_target

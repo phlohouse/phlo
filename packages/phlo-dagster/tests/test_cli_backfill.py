@@ -264,7 +264,12 @@ def test_wap_failure_envelope_and_readiness_order(monkeypatch, tmp_path, saved, 
     assert result.exit_code == 1
     assert order == ["ready", "discover", "execute"]
     if output_json:
-        payload = json.loads(result.stdout)
+        # Partial progress is a result (stdout); a failure with none is the error line.
+        if saved:
+            payload = json.loads(result.stdout)
+        else:
+            assert result.stdout == ""
+            payload = json.loads(result.stderr.strip().splitlines()[-1])
         assert payload["status"] == ("partial" if saved else "error")
         assert payload["data"] == (saved or {})
         assert payload["errors"] == ["promotion failed"]

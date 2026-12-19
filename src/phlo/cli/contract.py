@@ -467,7 +467,7 @@ class _InvocationBoundary(click.Command):
         content, error, exit_code = execution
         payload, exit_code = self._build_json_payload(args, content, error, exit_code)
         payload["exit_code"] = exit_code
-        if exit_code and payload.get("data") is None:
+        if exit_code and not payload.get("data"):
             # A failure with no result: stdout stays empty and the error
             # document is the one line on stderr. Results that carry per-item
             # failures (data set) stay on stdout.
