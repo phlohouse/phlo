@@ -25,7 +25,7 @@ from phlo.sql_portability import (
     validate_dialect,
 )
 from phlo_dbt.adopt import AdoptError, AdoptReport, adopt_project, detect_source_dialect
-from phlo_dbt.adopt import model_settings, read_project_config, sql_paths
+from phlo_dbt.adopt import model_settings, project_hook_issues, read_project_config, sql_paths
 from phlo_dbt.authorization import get_dbt_adapter
 from phlo_dbt.discovery import DEFAULT_DBT_PROJECT_DIR, find_dbt_projects
 
@@ -90,18 +90,25 @@ def known_functions(dialect: str) -> frozenset[str]:
     return frozenset(names)
 
 
-def _model_schema(project_name: str, *, federated: bool) -> str:
-    """The schema phlo will build the adopted project's models in.
+def _model_schemas(project_name: str, destination: Path, *, others: bool) -> list[str]:
+    """Every schema phlo may build the adopted project's models in.
 
-    DBT_QUERY_SCHEMA, prefixed with the project name when the project runs
-    next to others without a shared schema (as resolve_dbt_runtime_config does).
+    DBT_QUERY_SCHEMA, or ``<project>_<schema>`` when DBT_PROJECT_DIRS runs it
+    next to other projects without a shared schema (as resolve_dbt_runtime_config
+    does). When other projects exist but federation is not configured yet,
+    both are possible, so both are checked.
     """
     from phlo_dbt.settings import get_settings
 
     settings = get_settings()
-    if federated and not settings.dbt_shared_schema:
-        return f"{project_name}_{settings.dbt_query_schema}"
-    return settings.dbt_query_schema
+    plain = settings.dbt_query_schema
+    prefixed = f"{project_name}_{plain}"
+    if settings.dbt_shared_schema:
+        return [plain]
+    activated = [path.resolve() for path in settings.dbt_project_paths]
+    if len(activated) > 1 and destination.resolve() in activated:
+        return [prefixed]
+    return [plain, prefixed] if others or len(activated) > 1 else [plain]
 
 
 def _dialect_option(value: str | None) -> str | None:
@@ -238,8 +245,10 @@ def adopt_cmd(
             source_schema=source_schema,
             port=not no_port,
             dry_run=dry_run,
-            model_schema=_model_schema(
-                str(config.get("name") or source.resolve().name), federated=bool(others)
+            model_schema=_model_schemas(
+                str(config.get("name") or source.resolve().name),
+                destination,
+                others=bool(others),
             ),
             known_functions=known_functions(write),
             profile_schema=detected.schema if detected else None,
@@ -300,6 +309,7 @@ def portability_cmd(
     writes = [_dialect_option(target) or "" for target in targets] or [default()]
     selected = list(paths)
     inherited: dict[Path, dict[str, Any]] = {}
+    hooks_of: tuple[Path, dict[str, Any]] | None = None
     if not selected:
         project = get_settings().dbt_project_path
         if compiled:
@@ -315,6 +325,7 @@ def portability_cmd(
                 raise click.ClickException(str(exc)) from exc
             selected = sql_paths(project, project_config)
             inherited = model_settings(project, project_config)
+            hooks_of = (project, project_config)
     results: dict[str, Any] = {}
     failed = 0
     checked = 0
@@ -326,6 +337,8 @@ def portability_cmd(
             known=known_functions(write),
             inherited=inherited,
         )
+        if hooks_of is not None:
+            issues.extend(project_hook_issues(*hooks_of, read=read_dialect, write=write))
         failed += len(issues)
         results[write] = issues
     if output_json:

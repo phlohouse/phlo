@@ -177,3 +177,25 @@ def test_a_file_with_an_opaque_statement_is_not_rewritten() -> None:
     result = port_sql(sql, read="snowflake", write="trino")
     assert result.sql is None
     assert result.issues
+
+
+def test_a_function_after_a_multiplication_is_still_checked() -> None:
+    issues = check_sql("select amount * nvl(rate, 0) as x from t", read="snowflake", write="trino")
+    assert issues
+    assert port_sql("select * exclude (a) from t", read="duckdb", write="duckdb").issues == []
+
+
+def test_hooks_in_config_calls_are_checked() -> None:
+    sql = "{{ config(pre_hook=[\"alter session set timezone = 'UTC'\"]) }}\nselect 1"
+    issues = check_sql(sql, read="snowflake", write="trino", source="m.sql")
+    assert [issue.source for issue in issues] == ["m.sql (pre_hook)"]
+    result = port_sql(sql, read="snowflake", write="trino", source="m.sql")
+    assert result.sql is None and [issue.source for issue in result.issues] == ["m.sql (pre_hook)"]
+
+
+def test_an_empty_config_call_gets_a_valid_strategy() -> None:
+    inherited = {"materialized": "incremental", "unique_key": True}
+    result = port_sql(
+        "{{ config() }}\nselect 1", read="snowflake", write="trino", inherited=inherited
+    )
+    assert result.sql == "{{ config(incremental_strategy='merge') }}\nselect 1"

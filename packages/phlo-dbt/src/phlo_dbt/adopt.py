@@ -21,11 +21,10 @@ target from the engine phlo runs dbt on.
 
 from __future__ import annotations
 
-import ast
 import os
 import re
 import shutil
-from collections.abc import Callable, Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -35,6 +34,7 @@ import yaml
 from phlo.sql_portability import (
     PortabilityIssue,
     check_sql,
+    config_arguments,
     config_calls,
     display_name,
     port_sql,
@@ -59,7 +59,6 @@ _SKIP_DIRS = frozenset(
 _SKIP_FILES = frozenset({"profiles.yml", ".user.yml", ".env"})
 _DATABASE_KEYS = frozenset({"database", "+database", "target_database", "+target_database"})
 _DATABASE_ARGS = frozenset({"database", "target_database"})
-_HOOK_ARGS = frozenset({"pre_hook", "post_hook"})
 # Model configs only one warehouse's dbt adapter reads; other adapters ignore them.
 _WAREHOUSE_CONFIGS = {
     "automatic_clustering": "Snowflake",
@@ -508,49 +507,10 @@ def _hook_statements(value: Any) -> list[str]:
     return []
 
 
-def _config_arguments(call: str) -> tuple[int, list[tuple[int, int, str, str]]]:
-    """Keyword arguments of a ``config(...)`` call as (start, end, key, value) spans.
-
-    Spans index into ``call``; commas inside quotes, brackets or nested calls
-    (``env_var('X')``) do not split an argument. Returns the index just past
-    the opening parenthesis too, or -1 when the call has none.
-    """
-    opening = call.find("(")
-    if opening < 0:
-        return -1, []
-    spans: list[tuple[int, int]] = []
-    depth, quote, start = 0, "", opening + 1
-    for index in range(opening + 1, len(call)):
-        char = call[index]
-        if quote:
-            quote = "" if char == quote and call[index - 1] != "\\" else quote
-        elif char in "'\"":
-            quote = char
-        elif char in "([{":
-            depth += 1
-        elif char in ")]}" and depth:
-            depth -= 1
-        elif char == ")" or (char == "," and not depth):
-            spans.append((start, index))
-            start = index + 1
-            if char == ")":
-                break
-    arguments = []
-    for first, last in spans:
-        text = call[first:last]
-        key, equals, value = text.partition("=")
-        if not equals or not key.strip().isidentifier():
-            continue
-        lead = len(text) - len(text.lstrip())
-        trail = len(text.rstrip())
-        arguments.append((first + lead, first + trail, key.strip(), value.strip()))
-    return opening + 1, arguments
-
-
 def _drop_database_arguments(call: str) -> str:
     """Remove ``database=`` and ``target_database=`` (any value) from a ``config()`` call."""
     while True:
-        opening, arguments = _config_arguments(call)
+        opening, arguments = config_arguments(call)
         index = next(
             (i for i, argument in enumerate(arguments) if argument[2] in _DATABASE_ARGS), None
         )
@@ -567,15 +527,6 @@ def _drop_database_arguments(call: str) -> str:
         call = call[:start] + call[end:]
 
 
-def _hook_values(value: str) -> list[str]:
-    """SQL strings written as a literal hook value; Jinja expressions are left out."""
-    try:
-        parsed = ast.literal_eval(value)
-    except (ValueError, SyntaxError):
-        return []
-    return _hook_statements(parsed)
-
-
 def _hook_issues(document: Any, *, read: str, write: str, source: str) -> list[PortabilityIssue]:
     issues: list[PortabilityIssue] = []
     for _, key, value in _walk(document):
@@ -587,15 +538,19 @@ def _hook_issues(document: Any, *, read: str, write: str, source: str) -> list[P
     return issues
 
 
-def _sql_hook_issues(sql: str, *, read: str, write: str, source: str) -> list[PortabilityIssue]:
-    issues: list[PortabilityIssue] = []
-    for call in config_calls(sql):
-        for _, _, key, value in _config_arguments(call)[1]:
-            if key in _HOOK_ARGS:
-                for statement in _hook_values(value):
-                    issues.extend(
-                        check_sql(statement, read=read, write=write, source=f"{source} ({key})")
-                    )
+def project_hook_issues(
+    project: Path, config: Mapping[str, Any], *, read: str, write: str
+) -> list[PortabilityIssue]:
+    """Hook SQL in dbt_project.yml and the properties files that would not run on ``write``."""
+    issues = _hook_issues(dict(config), read=read, write=write, source="dbt_project.yml")
+    for path in _yaml_paths(project, config):
+        try:
+            document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError):
+            continue
+        issues.extend(
+            _hook_issues(document, read=read, write=write, source=_relative(path, project))
+        )
     return issues
 
 
@@ -822,9 +777,11 @@ def _source_tables_by_schema(project: Path, config: Mapping[str, Any]) -> dict[s
 
 
 def _give_model_schema(path: Path, schema: str) -> None:
-    """Add a ``config(schema=...)`` call to the model; dbt merges it with any other config."""
+    """Add a ``config(schema=...)`` call after the model's own; the last call wins in dbt."""
     text = path.read_text(encoding="utf-8")
-    path.write_text("{{ config(schema='" + schema + "') }}\n" + text, encoding="utf-8")
+    path.write_text(
+        text.rstrip("\n") + "\n{{ config(schema='" + schema + "') }}\n", encoding="utf-8"
+    )
 
 
 def _give_seed_schemas(project: Path, seeds: list[_Resource], schema: str) -> Path:
@@ -906,7 +863,7 @@ def _separate_models(
     config: Mapping[str, Any],
     report: AdoptReport,
     *,
-    model_schema: str,
+    model_schemas: Sequence[str],
     preferred: str | None,
 ) -> None:
     """Give a model or seed its own schema when it would replace a source table.
@@ -920,27 +877,30 @@ def _separate_models(
     """
     sources = _source_tables_by_schema(project, config)
     as_written = _custom_schema_as_written(project, config)
-    default = model_schema.lower()
+    defaults = [schema.lower() for schema in model_schemas]
+    model_schema = " or ".join(defaults)
 
-    def built(custom: str | None) -> str:
+    def built(custom: str | None) -> list[str]:
         # dbt's own generate_schema_name appends a custom schema to the target's.
         if custom is None:
-            return default
-        return custom.lower() if as_written else f"{default}_{custom.lower()}"
+            return defaults
+        if as_written:
+            return [custom.lower()]
+        return [f"{default}_{custom.lower()}" for default in defaults]
 
     clashes = [
         resource
         for resource in _resources(project, config)
-        if resource.relation in sources.get(built(resource.schema), set())
+        if any(resource.relation in sources.get(schema, set()) for schema in built(resource.schema))
     ]
     if not clashes:
         return
-    taken = set(sources) | {default}
+    taken = set(sources) | set(defaults)
     candidates = [preferred, "analytics", *(f"analytics_{n}" for n in range(2, 100))]
     choice = next(
         candidate
         for candidate in candidates
-        if candidate and built(candidate) not in taken and candidate.lower() not in taken
+        if candidate and candidate.lower() not in taken and not taken.intersection(built(candidate))
     )
     properties = _property_settings(project, config)
     seeds: list[_Resource] = []
@@ -988,7 +948,7 @@ def adopt_project(
     source_schema: str | None = None,
     port: bool = True,
     dry_run: bool = False,
-    model_schema: str | None = None,
+    model_schema: str | Sequence[str] | None = None,
     profile_schema: str | None = None,
     known_functions: Collection[str] = (),
 ) -> AdoptReport:
@@ -996,7 +956,7 @@ def adopt_project(
 
     Raises ``AdoptError`` when ``source`` is not a dbt project or
     ``destination`` already holds files. ``model_schema`` is the schema phlo
-    builds models in; a model or seed that would write over a source table
+    builds models in (or every schema it may build them in); a model or seed that would write over a source table
     there is given its own schema (``profile_schema``, the warehouse's, when
     it is free).
     """
@@ -1033,7 +993,11 @@ def adopt_project(
         )
         if model_schema:
             _separate_models(
-                working, config, report, model_schema=model_schema, preferred=profile_schema
+                working,
+                config,
+                report,
+                model_schemas=[model_schema] if isinstance(model_schema, str) else model_schema,
+                preferred=profile_schema,
             )
     finally:
         if scratch is not None:
@@ -1095,7 +1059,6 @@ def _adapt(
         if cleaned != text:
             report.edits.append(f"{relative}: removed the warehouse database from config()")
         report.notes.extend(_sql_config_notes(cleaned, relative, write))
-        report.hand_port.extend(_sql_hook_issues(cleaned, read=read, write=write, source=relative))
         if port:
             result = port_sql(
                 cleaned, read=read, write=write, source=relative, known=known, inherited=inherited

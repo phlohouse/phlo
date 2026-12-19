@@ -26,6 +26,7 @@ in compiled SQL.
 
 from __future__ import annotations
 
+import ast
 import logging
 import re
 from collections.abc import Callable, Collection, Generator, Iterable, Mapping, Sequence
@@ -225,6 +226,74 @@ def replace_config_calls(sql: str, replace: Callable[[str], str]) -> str:
     return sql
 
 
+def config_arguments(call: str) -> tuple[int, list[tuple[int, int, str, str]]]:
+    """List the keyword arguments of a dbt config call as (start, end, key, value) spans.
+
+    Spans index into ``call``; commas inside quotes, brackets or nested calls
+    (``env_var('X')``) do not split an argument. Returns the index just past
+    the opening parenthesis too, or -1 when the call has none.
+    """
+    opening = call.find("(")
+    if opening < 0:
+        return -1, []
+    spans: list[tuple[int, int]] = []
+    depth, quote, start = 0, "", opening + 1
+    for index in range(opening + 1, len(call)):
+        char = call[index]
+        if quote:
+            quote = "" if char == quote and call[index - 1] != "\\" else quote
+        elif char in "'\"":
+            quote = char
+        elif char in "([{":
+            depth += 1
+        elif char in ")]}" and depth:
+            depth -= 1
+        elif char == ")" or (char == "," and not depth):
+            spans.append((start, index))
+            start = index + 1
+            if char == ")":
+                break
+    arguments = []
+    for first, last in spans:
+        text = call[first:last]
+        key, equals, value = text.partition("=")
+        if not equals or not key.strip().isidentifier():
+            continue
+        lead = len(text) - len(text.lstrip())
+        trail = len(text.rstrip())
+        arguments.append((first + lead, first + trail, key.strip(), value.strip()))
+    return opening + 1, arguments
+
+
+_HOOK_ARGS = frozenset({"pre_hook", "post_hook"})
+
+
+def _hook_sql(value: str) -> list[str]:
+    """SQL strings written as a literal hook value; Jinja expressions are left out."""
+    try:
+        parsed = ast.literal_eval(value)
+    except (ValueError, SyntaxError):
+        return []
+    if isinstance(parsed, str):
+        return [parsed]
+    if isinstance(parsed, (list, tuple)):
+        return [item for item in parsed if isinstance(item, str)]
+    return []
+
+
+def _config_hook_issues(sql: str, *, read: str, write: str, source: str) -> list[PortabilityIssue]:
+    """Hooks set in the file's ``config()`` calls that would not run on ``write``."""
+    issues: list[PortabilityIssue] = []
+    for call in config_calls(sql):
+        for _, _, key, value in config_arguments(call)[1]:
+            if key in _HOOK_ARGS:
+                for statement in _hook_sql(value):
+                    issues.extend(
+                        check_sql(statement, read=read, write=write, source=f"{source} ({key})")
+                    )
+    return issues
+
+
 def incremental_settings(configs: Iterable[str]) -> dict[str, Any]:
     """The materialization, unique key and strategy that ``config()`` calls set, in order."""
     found: dict[str, Any] = {}
@@ -286,6 +355,9 @@ def _dcolon_statements(sql: str, read: str) -> set[int]:
     return found
 
 
+_STAR_MODIFIER_WORDS = frozenset({"EXCLUDE", "EXCEPT", "REPLACE", "RENAME", "ILIKE", "LIKE"})
+
+
 def _called_names(sql: str, read: str) -> dict[int, set[str]]:
     """Names called as functions in each 1-based statement, as written."""
     found: dict[int, set[str]] = {}
@@ -295,7 +367,11 @@ def _called_names(sql: str, read: str) -> dict[int, set[str]]:
         return found
     previous: list[Any] = [None, *tokens[:-1]]
     for token, following, before in zip(tokens, [*tokens[1:], None], previous, strict=True):
-        if before is not None and before.token_type == TokenType.STAR:
+        if (
+            before is not None
+            and before.token_type == TokenType.STAR
+            and token.text.upper() in _STAR_MODIFIER_WORDS
+        ):
             continue  # * EXCLUDE (...) and friends are syntax, not calls
         if token.token_type == TokenType.SEMICOLON:
             statement += 1
@@ -493,6 +569,7 @@ def check_sql(
     ``incremental_settings``), so a strategy set in properties is seen.
     """
     issues = _config_issues(sql, source, read, write, inherited or {})
+    issues.extend(_config_hook_issues(sql, read=read, write=write, source=source))
     if _has_jinja(sql):
         sql = strip_jinja(sql)
     try:
@@ -596,7 +673,13 @@ def _ported_configs(
         return None
     if not configs:
         return [f"{{{{ config(incremental_strategy='{before}') }}}}"]
-    first = re.sub(r"\)\s*\}\}$", f", incremental_strategy='{before}') }}}}", configs[0])
+    opening, arguments = config_arguments(configs[0])
+    if not arguments and not configs[0][opening:].lstrip().startswith(")"):
+        return None  # positional or unreadable arguments: leave it for a hand edit
+    separator = ", " if arguments else ""
+    first = re.sub(
+        r"\s*\)\s*\}\}$", f"{separator}incremental_strategy='{before}') }}}}", configs[0]
+    )
     return [first, *configs[1:]]
 
 
@@ -614,6 +697,7 @@ def port_sql(
     issues = check_sql(sql, read=read, write=write, source=source, known=known, inherited=inherited)
     if not issues:
         return PortResult(None, [])
+    hooks = _config_hook_issues(sql, read=read, write=write, source=source)
     protected, expressions, configs = _protect_jinja(sql)
     ported = _ported_configs(configs, read, write, inherited)
     if ported is None:
@@ -622,11 +706,11 @@ def port_sql(
     if not check_sql(body_only, read=read, write=write, source=source, known=known):
         # Only a config differs: change it in place and keep the SQL as written.
         if not configs:
-            return PortResult(ported[0] + "\n" + sql, [])
+            return PortResult(ported[0] + "\n" + sql, hooks)
         text = sql
         for before, after in zip(configs, ported, strict=True):
             text = text.replace(before, after, 1)
-        return PortResult(text, [])
+        return PortResult(text if text != sql else None, hooks)
     if _JINJA_TAG.search(sql):
         return PortResult(
             None,
@@ -660,7 +744,7 @@ def port_sql(
         opaque = True
     if remaining or opaque:
         return PortResult(None, issues)
-    return PortResult(text, [])
+    return PortResult(text, hooks)
 
 
 def sql_files(paths: Iterable[Path]) -> list[Path]:

@@ -223,7 +223,7 @@ def test_models_named_like_source_tables_get_their_own_schema(tmp_path: Path) ->
         tmp_path, source_schema="raw", model_schema="raw", profile_schema="marts"
     )
     customers = (destination / "models" / "marts" / "customers.sql").read_text(encoding="utf-8")
-    assert customers.startswith("{{ config(schema='marts') }}\n")
+    assert customers.endswith("\n{{ config(schema='marts') }}\n")
     # Only the clashing model moves; the project block and other models are untouched.
     project = (destination / "dbt_project.yml").read_text(encoding="utf-8")
     assert "+schema" not in yaml.safe_load(project)["models"]["snowflake_shop"]
@@ -506,7 +506,7 @@ def test_an_alias_in_properties_is_the_relation_checked(tmp_path: Path) -> None:
     )
     destination, report = _adopt_copy(source, tmp_path)
     adopted = (destination / "models" / "marts" / "order_statuses.sql").read_text(encoding="utf-8")
-    assert adopted.startswith("{{ config(schema='marts') }}")
+    assert adopted.endswith("{{ config(schema='marts') }}\n")
     assert any("source table orders" in edit for edit in report.edits)
 
 
@@ -521,7 +521,7 @@ def test_the_new_schema_never_lands_on_a_source_schema(tmp_path: Path) -> None:
         source, destination, read="snowflake", write="trino", model_schema="shop"
     )
     customers = (destination / "models" / "marts" / "customers.sql").read_text(encoding="utf-8")
-    assert customers.startswith("{{ config(schema='analytics_2') }}")
+    assert customers.endswith("{{ config(schema='analytics_2') }}\n")
     assert report.edits
 
 
@@ -536,7 +536,9 @@ def test_an_override_macro_means_the_custom_schema_is_used_as_written(tmp_path: 
     model.write_text("{{ config(schema='raw') }}\n" + model.read_text(encoding="utf-8"))
     destination, _ = _adopt_copy(source, tmp_path)
     customers = (destination / "models" / "marts" / "customers.sql").read_text(encoding="utf-8")
-    assert customers.startswith("{{ config(schema='marts') }}\n{{ config(schema='raw') }}")
+    # dbt applies config() calls in order, so the added one comes last and wins.
+    assert customers.index("config(schema='raw')") < customers.index("config(schema='marts')")
+    assert customers.endswith("{{ config(schema='marts') }}\n")
 
 
 def test_cli_checks_clashes_in_the_federated_schema(
@@ -558,4 +560,83 @@ def test_cli_checks_clashes_in_the_federated_schema(
         [str(FIXTURE), "--into", "workflows/transforms/shop", "--to", "trino", "--json"],
     )
     assert result.exit_code == 0, result.output
-    assert seen["model_schema"] == "snowflake_shop_raw"
+    # Federation is not configured yet, so both possible schemas are checked.
+    assert seen["model_schema"] == ["raw", "snowflake_shop_raw"]
+
+
+@pytest.mark.parametrize(
+    ("activated", "shared", "expected"),
+    [
+        (["workflows/transforms/dbt"], False, ["raw"]),
+        (["workflows/transforms/other", "workflows/transforms/dbt"], False, ["shop_raw"]),
+        (["workflows/transforms/other", "workflows/transforms/dbt"], True, ["raw"]),
+    ],
+)
+def test_model_schemas_follow_the_runtime_federation(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    activated: list[str],
+    shared: bool,
+    expected: list[str],
+) -> None:
+    from types import SimpleNamespace
+
+    from phlo_dbt import settings as dbt_settings
+
+    fake = SimpleNamespace(
+        dbt_query_schema="raw",
+        dbt_shared_schema=shared,
+        dbt_project_paths=[tmp_path / path for path in activated],
+    )
+    monkeypatch.setattr(dbt_settings, "get_settings", lambda: fake)
+    destination = tmp_path / "workflows" / "transforms" / "dbt"
+    assert cli_adopt._model_schemas("shop", destination, others=False) == expected
+
+
+def test_inherited_incremental_settings_fill_an_emptied_config(tmp_path: Path) -> None:
+    source = _shop_copy(tmp_path)
+    model = source / "models" / "marts" / "orders_incremental.sql"
+    model.write_text(
+        "{{ config(database='ANALYTICS') }}\nselect order_id from {{ ref('stg_orders') }}\n",
+        encoding="utf-8",
+    )
+    _write_properties(
+        source / "models" / "marts" / "incremental.yml",
+        [
+            {
+                "name": "orders_incremental",
+                "config": {"materialized": "incremental", "unique_key": "order_id"},
+            }
+        ],
+    )
+    destination, _ = _adopt_copy(source, tmp_path)
+    adopted = (destination / "models" / "marts" / "orders_incremental.sql").read_text(
+        encoding="utf-8"
+    )
+    assert adopted.startswith("{{ config(incremental_strategy='merge') }}\n")
+
+
+def test_cli_portability_reports_hooks_in_config_and_yaml(
+    lakehouse: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from types import SimpleNamespace
+
+    from phlo_dbt import settings as dbt_settings
+
+    project = lakehouse / "workflows" / "transforms" / "dbt"
+    shutil.copytree(FIXTURE, project)
+    model = project / "models" / "marts" / "order_statuses.sql"
+    model.write_text(
+        "{{ config(post_hook=\"alter session set timezone = 'UTC'\") }}\nselect 1 as id\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        dbt_settings, "get_settings", lambda: SimpleNamespace(dbt_project_path=project)
+    )
+    result = CliRunner().invoke(
+        cli_adopt.portability_cmd, ["--from", "snowflake", "--to", "trino", "--json"]
+    )
+    assert result.exit_code == 1
+    sources = [issue["source"] for issue in json.loads(result.output)["data"]["issues"]["trino"]]
+    assert any(source.endswith("order_statuses.sql (post_hook)") for source in sources)
+    assert "dbt_project.yml (on-run-start)" in sources
