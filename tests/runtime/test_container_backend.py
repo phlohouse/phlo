@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 from subprocess import CompletedProcess, TimeoutExpired
 
+import click
 import pytest
 
 from phlo.cli.commands.services.utils import require_container_backend
@@ -406,11 +407,8 @@ def test_require_container_backend_reports_availability_timeout(
         lambda cli_backend=None: SlowBackend(),
     )
 
-    with pytest.raises(SystemExit) as exc_info:
+    with pytest.raises(click.ClickException, match="podman availability check timed out"):
         require_container_backend("podman")
-
-    assert exc_info.value.code == 1
-    assert "podman availability check timed out" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("backend", [DockerBackend(), PodmanBackend()])

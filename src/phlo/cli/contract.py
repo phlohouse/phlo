@@ -310,7 +310,7 @@ def _requests_json(command: click.Command, args: Sequence[str]) -> bool:
             return _requests_json(child, tokens[index + 1 :])
         if arg_index < len(positional):
             argument = positional[arg_index]
-            if argument.type == click.UNPROCESSED:
+            if argument.type == click.UNPROCESSED and passes_options_through(command):
                 return False
             if argument.nargs == -1:
                 index += 1
@@ -501,6 +501,9 @@ class _InvocationBoundary(click.Command):
             ctx.exit(CANCELLED_EXIT_CODE)
 
     def _execute_json(self, args, prog_name, complete_var, extra):
+        from phlo.config.project_secrets import ProjectSecretsError
+        from phlo.exceptions import PhloError
+
         error = None
         exit_code = 0
         run: dict[str, Any] = {"generic": None}
@@ -535,6 +538,10 @@ class _InvocationBoundary(click.Command):
                     exit_code = CANCELLED_EXIT_CODE
                 except SystemExit as exc:
                     exit_code = exc.code if isinstance(exc.code, int) else 1
+                except (PhloError, ProjectSecretsError) as exc:
+                    # Says what is wrong and what to do, as it does without --json.
+                    error = user_error(str(exc), reason_code=type(exc).__name__)
+                    exit_code = 1
                 except Exception as exc:
                     logging.getLogger(__name__).error(
                         "cli_unexpected_failure", extra={"error_type": type(exc).__name__}

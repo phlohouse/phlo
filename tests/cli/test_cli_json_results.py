@@ -108,3 +108,37 @@ def test_missing_phlo_yaml_for_config_upgrade_is_a_real_error(tmp_path, monkeypa
     assert result.exit_code == 1
     assert result.stdout == ""
     assert "No phlo.yaml found" in json.loads(result.stderr)["errors"][0]
+
+
+def test_json_after_a_wrapper_subcommand_is_honoured(tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+
+    result = CliRunner().invoke(cli, ["polaris", "status", "--json"])
+
+    assert json.loads(result.stdout)["schema_version"] == 1
+
+
+def test_a_phlo_error_keeps_its_message_in_json(tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+
+    result = CliRunner().invoke(cli, ["airbyte", "status", "--json"])
+
+    assert result.exit_code == 1
+    assert "AIRBYTE_CLIENT_ID is not set" in json.loads(result.stderr)["errors"][0]
+
+
+def test_services_migrate_dry_run_returns_the_plan(tmp_path, monkeypatch) -> None:
+    state = tmp_path / ".phlo"
+    state.mkdir()
+    (state / "docker-compose.yml").write_text("services:\n  db:\n    image: postgres\n")
+    (state / ".env").write_text("A=1\n")
+    (tmp_path / "phlo.yaml").write_text("name: demo\n")
+    monkeypatch.chdir(tmp_path)
+
+    result = CliRunner().invoke(cli, ["services", "migrate", "--dry-run", "--json"])
+
+    assert result.exit_code == 0, result.stderr
+    document = json.loads(result.stdout)
+    assert document["warnings"] == []
+    assert document["data"]["applied"] is False
+    assert {"from": ".phlo/.env", "to": ".phlo/overrides/.env"} in document["data"]["moves"]

@@ -435,9 +435,11 @@ def init_cmd(
         and not shared_layout
         and not _is_uninitialized_phlo_dir(phlo_dir)
     ):
-        click.echo(f"Directory {phlo_dir} already exists.", err=True)
-        click.echo("Use --force to overwrite.", err=True)
-        sys.exit(1)
+        raise user_error(
+            f"Directory {phlo_dir} already exists",
+            run="phlo services init --force",
+            reason_code="project_exists",
+        )
 
     dev, phlo_src_path = _resolve_dev_mode(
         dev,
