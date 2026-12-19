@@ -581,3 +581,12 @@ def test_semantic_query_relays_its_service_childs_json_result(monkeypatch, child
         assert json.loads(lines[0])["reason_code"] == "child_failed"
     else:
         assert json.loads(result.stdout)["data"] == {"rows": []}
+
+
+def test_forwarded_error_document_survives_whitespace_on_stdout(capsys) -> None:
+    from phlo.cli.output import echo_forwarded_json
+
+    echo_forwarded_json("\n", "a warning\n" + _CHILD_ERROR + "\n")
+    printed = capsys.readouterr()
+    assert json.loads(printed.out)["reason_code"] == "child_failed"
+    assert printed.err == "a warning\n"

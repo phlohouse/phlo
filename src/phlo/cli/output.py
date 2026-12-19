@@ -282,7 +282,7 @@ def echo_forwarded_json(stdout: str, stderr: str) -> None:
             document = lines.pop()
     for line in lines:
         click.echo(line, err=True)
-    if stdout:
-        click.echo(stdout, nl=False)
-    elif document is not None:
+    if document is not None:
         click.echo(document)
+    elif stdout:
+        click.echo(stdout, nl=False)
