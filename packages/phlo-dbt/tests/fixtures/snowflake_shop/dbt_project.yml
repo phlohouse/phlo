@@ -1,0 +1,22 @@
+# A small dbt project written for Snowflake, used to test `phlo dbt adopt`.
+name: snowflake_shop
+version: "1.0.0"
+config-version: 2
+profile: snowflake_shop
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+
+on-run-start:
+  - "alter session set timezone = 'UTC'"
+
+models:
+  snowflake_shop:
+    +database: ANALYTICS # the Snowflake database models were built in
+    +snowflake_warehouse: TRANSFORMING
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table
+      +transient: false

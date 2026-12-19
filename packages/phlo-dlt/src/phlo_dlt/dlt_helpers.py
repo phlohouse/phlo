@@ -782,23 +782,27 @@ def with_load_columns(schema: Any, *, phlo_columns: bool = True) -> Any:
 
 
 def rows_as_resource(source: Any, table_schema: Any, name: str) -> Any:
-    """Give rows from a plain Python iterable the table's name and column types.
+    """Turn rows from a plain Python iterable, DataFrame or Arrow table into a
+    DLT resource named after the table.
 
-    Applies only when ``table_schema`` is a pyarrow schema and the source is
-    not already a DLT source or resource, so DLT never guesses a column's
-    type from its first value (a text column whose first value looks like a
-    date stays text).
+    DLT cannot name data handed to it directly ("Resource name is missing"),
+    so an asset that returns a list of dicts would fail. When ``table_schema``
+    is a pyarrow schema, plain rows also get its column types, so DLT never
+    guesses a column's type from its first value (a text column whose first
+    value looks like a date stays text). DLT sources and resources are
+    returned as they are.
     """
     import pyarrow as pa
 
-    if source is None or not isinstance(table_schema, pa.Schema):
+    if source is None:
         return source
     if hasattr(source, "resources") or callable(getattr(source, "apply_hints", None)):
         return source
-    if not isinstance(source, Iterable) or isinstance(
-        source, (str, bytes, Mapping, pd.DataFrame, pa.Table, pa.RecordBatch)
-    ):
+    frames = (pd.DataFrame, pa.Table, pa.RecordBatch)
+    if isinstance(source, (str, bytes, Mapping)) or not isinstance(source, (Iterable, *frames)):
         return source
+    if isinstance(source, frames) or not isinstance(table_schema, pa.Schema):
+        return dlt.resource(source, name=name)
     columns = {
         schema_field.name: {"data_type": data_type, "nullable": schema_field.nullable}
         for schema_field in table_schema

@@ -67,4 +67,11 @@ where id > (select max(id) from {{ this }})
 def test_incremental_unique_key_needs_a_strategy_on_trino(config: str, flagged: bool) -> None:
     sql = f"{{{{ config({config}) }}}}\nselect name from {{{{ ref('stg') }}}}"
     reasons = [issue.reason for issue in check_sql(sql)]
-    assert any("incremental_strategy='merge'" in reason for reason in reasons) is flagged
+    assert any("incremental_strategy='delete+insert'" in reason for reason in reasons) is flagged
+
+
+def test_engine_lists_its_function_names() -> None:
+    from phlo_duckdb.engine import DuckDBEngine
+
+    names = DuckDBEngine().sql_function_names()
+    assert {"IF", "DATEDIFF", "STRFTIME"} <= names

@@ -9,7 +9,9 @@ from inside the stack's containers.
 
 from __future__ import annotations
 
-from collections.abc import Generator, Iterable, Mapping
+import random
+import time
+from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import contextmanager
 from typing import Any
 
@@ -94,6 +96,39 @@ def secret_sql(name: str, secret: EngineSecret) -> str:
     return f"CREATE OR REPLACE TEMPORARY SECRET {quote_identifier(name)} ({', '.join(parts)})"
 
 
+# Errors another writer causes for a moment: a SQLite catalogue busy with a
+# concurrent commit or first-time set-up, or a DuckLake commit that lost a race
+# (two runs creating the same schema). Trying again after a short wait succeeds.
+_TRANSIENT_ERRORS = (
+    "database is locked",
+    "failed to commit ducklake transaction",
+    "transaction conflict",
+)
+RETRY_ATTEMPTS = 8
+
+
+def is_transient(exc: BaseException) -> bool:
+    """Whether ``exc`` comes from a concurrent writer and is worth retrying."""
+    message = str(exc).lower()
+    return isinstance(exc, duckdb.Error) and any(marker in message for marker in _TRANSIENT_ERRORS)
+
+
+# Tests replace this rather than the process-wide time.sleep.
+_backoff_sleep = time.sleep
+
+
+def retry_transient[T](operation: Callable[[], T], *, attempts: int = RETRY_ATTEMPTS) -> T:
+    """Run ``operation``, retrying it with jittered backoff while it fails transiently."""
+    for attempt in range(1, attempts + 1):
+        try:
+            return operation()
+        except duckdb.Error as exc:
+            if attempt == attempts or not is_transient(exc):
+                raise
+            _backoff_sleep(min(2.0, 0.05 * 2**attempt) * (0.5 + random.random()))
+    raise AssertionError("unreachable")
+
+
 def attach(conn: duckdb.DuckDBPyConnection, attachment: EngineAttachment) -> None:
     """Load the attachment's extensions, register its secrets and attach it under its alias."""
     load_extensions(conn, attachment.extensions)
@@ -101,10 +136,13 @@ def attach(conn: duckdb.DuckDBPyConnection, attachment: EngineAttachment) -> Non
         trust_stack_ca(conn)
     for index, secret in enumerate(attachment.secrets):
         conn.execute(secret_sql(f"phlo_{attachment.alias}_{index}", secret))
-    conn.execute(
+    statement = (
         f"ATTACH {quote_literal(attachment.path)} AS {quote_identifier(attachment.alias)}"
         + attach_options_sql(attachment.options)
     )
+    # The first attach of a new SQLite catalogue creates its tables; another
+    # process doing the same holds the file for a moment.
+    retry_transient(lambda: conn.execute(statement))
 
 
 def lake_attachment(

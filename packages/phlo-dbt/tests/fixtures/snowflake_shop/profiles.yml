@@ -1,0 +1,11 @@
+snowflake_shop:
+  target: prod
+  outputs:
+    prod:
+      type: snowflake
+      account: example-account
+      user: transformer
+      password: "{{ env_var('SNOWFLAKE_PASSWORD') }}"
+      database: ANALYTICS
+      warehouse: TRANSFORMING
+      schema: MARTS

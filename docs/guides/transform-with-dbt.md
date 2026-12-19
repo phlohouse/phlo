@@ -10,6 +10,8 @@ In Phlo, dbt models are not run with the dbt CLI. `phlo-dbt` reads the dbt manif
 - You know whether the model should be a view, table, or incremental model.
 - The project can install packages from its configured Python index. The `csv-batch` template does not include `phlo-dbt`.
 
+To bring in a dbt project you already run on a warehouse, see [Adopt a dbt project](adopt-a-dbt-project.md).
+
 If you prefer to start from a dbt-first project, `phlo init --template dbt-medallion` scaffolds the same layout with sample bronze, silver, and gold models but no ingestion asset.
 
 ## 1. Add the dbt project
@@ -143,6 +145,7 @@ The expected result is a table of transformed rows, a successful Dagster run for
 
 ## Related
 
+- [Adopt a dbt project](adopt-a-dbt-project.md) to move an existing dbt project in.
 - [Ingest data](ingest-data.md) for the raw table used by this model.
 - [Add quality checks](add-quality-checks.md) for checks on ingestion assets.
 - [Choose your stack](choose-your-stack.md) for query-engine and transformation packages.

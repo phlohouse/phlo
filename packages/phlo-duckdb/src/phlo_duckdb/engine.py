@@ -403,6 +403,12 @@ class DuckDBEngine:
             ),
         )
 
+    def sql_function_names(self) -> frozenset[str]:
+        """Every function name DuckDB accepts, upper-cased, for portability checks."""
+        with duckdb.connect(":memory:") as conn:
+            rows = conn.execute("SELECT DISTINCT upper(function_name) FROM duckdb_functions()")
+            return frozenset(str(row[0]) for row in rows.fetchall())
+
     def dbt_profile_output(self, *, schema: str, threads: int | None = None) -> dict[str, Any]:
         """Return a dbt-duckdb output that attaches the table store and builds into it."""
         attachment = table_store_attachment(read_only=False)
