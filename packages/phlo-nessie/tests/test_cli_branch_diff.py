@@ -73,6 +73,9 @@ def nessie(monkeypatch):
     )
     monkeypatch.setattr(cli_branch.requests, "get", get)
     monkeypatch.setattr(cli_branch, "console", Console(file=output, width=200, color_system=None))
+    monkeypatch.setattr(
+        cli_branch, "err_console", Console(file=output, width=200, color_system=None)
+    )
     state.console = output
     return state
 
@@ -91,7 +94,7 @@ def test_json_output_classifies_added_modified_and_deleted_tables(nessie) -> Non
         "deleted_tables": ["staging.legacy"],
     }
     assert nessie.requested == ["http://nessie:19120/api/v1/diffs/feature...main"]
-    assert "Differences: feature -> main" in nessie.console.getvalue()
+    assert "Differences:" not in nessie.console.getvalue()
 
 
 def test_table_output_lists_each_difference_by_type(nessie) -> None:
@@ -142,11 +145,20 @@ def test_json_output_for_identical_branches_is_empty_lists(nessie) -> None:
     }
 
 
-@pytest.mark.parametrize("output_args", [[], ["--json"]])
-def test_unsupported_diff_api_warns_without_rendering_results(nessie, output_args) -> None:
+def test_unsupported_diff_api_is_an_error_for_json(nessie) -> None:
     nessie.status = 404
 
-    result = _invoke("feature", "main", *output_args)
+    result = _invoke("feature", "main", "--json")
+
+    assert result.exit_code == 1
+    assert "diff is not supported by this Nessie version" in result.output
+    assert "Differences:" not in nessie.console.getvalue()
+
+
+def test_unsupported_diff_api_warns_without_rendering_results(nessie) -> None:
+    nessie.status = 404
+
+    result = _invoke("feature", "main")
 
     assert result.exit_code == 0
     assert result.output == ""

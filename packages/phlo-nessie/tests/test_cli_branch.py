@@ -28,6 +28,7 @@ def test_diff_skips_empty_render_when_api_falls_back(monkeypatch) -> None:
     )
     monkeypatch.setattr(cli_branch.requests, "get", MagicMock(side_effect=RuntimeError("boom")))
     monkeypatch.setattr(cli_branch.console, "print", print_spy)
+    monkeypatch.setattr(cli_branch.err_console, "print", print_spy)
 
     result = CliRunner().invoke(cli_branch.branch, ["diff", "feature", "main"])
 

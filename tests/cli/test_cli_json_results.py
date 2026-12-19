@@ -32,3 +32,49 @@ def test_lineage_column_without_a_database_fails_with_a_recovery_step(monkeypatc
     assert result.exit_code == 1
     assert result.stdout == ""
     assert "No lineage database configured" in result.stderr
+
+
+def test_a_native_command_that_prints_its_failure_reports_that_text(monkeypatch) -> None:
+    import click
+
+    from phlo.cli.contract import PhloCommand, PhloGroup
+    from phlo.cli.output import json_option
+
+    @click.command(cls=PhloCommand)
+    @json_option
+    def failing(output_json: bool) -> None:
+        click.echo("Could not load schema history for demo.orders")
+        raise SystemExit(1)
+
+    @click.group(cls=PhloGroup)
+    def root() -> None: ...
+
+    root.add_command(failing)
+
+    result = CliRunner().invoke(root, ["failing", "--json"])
+
+    assert result.exit_code == 1
+    assert result.stdout == ""
+    document = json.loads(result.stderr)
+    assert document["errors"] == ["Could not load schema history for demo.orders"]
+
+
+def test_commands_advertise_json_unless_they_refuse_it_or_pass_arguments_through() -> None:
+    from phlo.cli.commands.commands import describe_commands
+
+    without = {
+        entry["command"]
+        for entry in describe_commands(cli)
+        if entry["kind"] == "command" and not entry["capabilities"]["json"]
+    }
+
+    assert without == {
+        "phlo dev",
+        "phlo mcp serve",
+        "phlo monitor",
+        "phlo minio",
+        "phlo postgres",
+        "phlo secrets exec",
+        "phlo services exec",
+        "phlo trino",
+    }

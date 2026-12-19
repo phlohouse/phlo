@@ -11,7 +11,7 @@ from typing import Any
 
 import click
 
-from phlo.cli.contract import GlobalOption, PhloCommand
+from phlo.cli.contract import NO_JSON_ATTRIBUTE, GlobalOption, PhloCommand
 from phlo.cli.output import json_envelope
 
 
@@ -20,7 +20,10 @@ def _describe(command: click.Command, path: list[str]) -> dict[str, Any]:
     flags: set[str] = set()
     for param in command.params:
         if isinstance(param, GlobalOption):
-            continue  # listed with the root command, which owns it
+            # Listed with the root command, which owns it, but still a flag this command takes.
+            if not getattr(command, NO_JSON_ATTRIBUTE, None):
+                flags.update(param.opts)
+            continue
         options = list(param.opts) if isinstance(param, click.Option) else []
         flags.update(options)
         item: dict[str, Any] = {

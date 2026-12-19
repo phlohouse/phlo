@@ -140,7 +140,7 @@ def test_a_folder_without_dbt_project_is_refused(tmp_path: Path) -> None:
 def test_cli_adopts_into_the_default_project_folder(lakehouse: Path) -> None:
     result = CliRunner().invoke(cli_adopt.adopt_cmd, [str(FIXTURE), "--to", "trino", "--json"])
     assert result.exit_code == 0, result.output
-    payload = json.loads(result.output)["data"]
+    payload = json.loads(result.stdout)["data"]
     assert payload["from"] == "snowflake" and payload["to"] == "trino"
     assert (lakehouse / "workflows" / "transforms" / "dbt" / "dbt_project.yml").is_file()
 
@@ -194,7 +194,7 @@ def test_portability_json(tmp_path: Path) -> None:
         [str(tmp_path), "--from", "snowflake", "--to", "trino", "--json"],
     )
     assert result.exit_code == 0, result.output
-    payload = json.loads(result.output)
+    payload = json.loads(result.stdout)
     assert payload["status"] == "success"
     assert payload["data"]["issues"] == {"trino": []}
 
@@ -359,7 +359,7 @@ def test_cli_note_names_a_destination_outside_the_lakehouse(
         cli_adopt.adopt_cmd, [str(FIXTURE), "--into", str(outside), "--json"]
     )
     assert result.exit_code == 0, result.output
-    notes = json.loads(result.output)["data"]["notes"]
+    notes = json.loads(result.stdout)["data"]["notes"]
     assert any(f"DBT_PROJECT_DIRS=workflows/transforms/dbt,{outside.resolve()}" in n for n in notes)
 
 
@@ -646,7 +646,7 @@ def test_cli_portability_reports_hooks_in_config_and_yaml(
         cli_adopt.portability_cmd, ["--from", "snowflake", "--to", "trino", "--json"]
     )
     assert result.exit_code == 1
-    sources = [issue["source"] for issue in json.loads(result.output)["data"]["issues"]["trino"]]
+    sources = [issue["source"] for issue in json.loads(result.stdout)["data"]["issues"]["trino"]]
     assert any(source.endswith("order_statuses.sql (post_hook)") for source in sources)
     assert "dbt_project.yml (on-run-start)" in sources
 
@@ -685,7 +685,7 @@ def test_cli_notes_a_destination_phlo_will_not_find(lakehouse: Path) -> None:
         [str(FIXTURE), "--into", "analytics/dbt", "--to", "trino", "--json"],
     )
     assert result.exit_code == 0, result.output
-    notes = json.loads(result.output)["data"]["notes"]
+    notes = json.loads(result.stdout)["data"]["notes"]
     assert any("DBT_PROJECT_DIR=analytics/dbt" in note for note in notes)
 
 

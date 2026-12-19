@@ -39,6 +39,7 @@ from phlo_nessie.authorization import get_nessie_cli_adapter
 from phlo_nessie.settings import get_settings as get_nessie_settings
 
 console = Console()
+err_console = Console(stderr=True)
 logger = get_logger(__name__)
 
 
@@ -748,7 +749,7 @@ def _fetch_branch_differences(
             target_branch=target_branch,
             exc_info=True,
         )
-        console.print("[yellow]Diff not supported by this Nessie version[/yellow]")
+        err_console.print("[yellow]Diff not supported by this Nessie version[/yellow]")
         return None
 
 
@@ -794,10 +795,17 @@ def diff(source_branch: str, target_branch: str, format: str):
     try:
         _require_branches(get_nessie_client(), source_branch, target_branch)
 
-        console.print(f"\n[bold]Differences: {source_branch} -> {target_branch}[/bold]")
+        if format != "json":
+            console.print(f"\n[bold]Differences: {source_branch} -> {target_branch}[/bold]")
 
         differences = _fetch_branch_differences(source_branch, target_branch)
         if differences is None:
+            if format == "json":
+                raise user_error(
+                    "diff is not supported by this Nessie version",
+                    reason_code="diff_unsupported",
+                    run="phlo branch list",
+                )
             return
         _render_differences(differences, format)
         logger.info(

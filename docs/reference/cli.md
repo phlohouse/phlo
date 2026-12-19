@@ -23,7 +23,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 Check your Airbyte, list its connections, or run one sync.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -138,7 +138,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 Review and sign a member's complete role set, preserving identity metadata.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=true`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=true`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -153,7 +153,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=true`
 
 List installation-wide managed assignments and current versions.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 Parameters: none.
 
@@ -161,7 +161,7 @@ Parameters: none.
 
 Evaluate your session for a resource identity with no resource attributes.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -174,7 +174,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 List supported assignments and candidate policy rules, not guaranteed grants.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 Parameters: none.
 
@@ -1303,7 +1303,7 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 Show help for phlo or one of its commands, like `phlo COMMAND --help`.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1332,7 +1332,7 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 Interact with the Kafka broker (status, topics).
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -2044,7 +2044,7 @@ Capabilities: `json=true`, `dry_run=true`, `confirmation_flag=false`
 
 Manage the Polaris catalog service (status, bootstrap, migration).
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |

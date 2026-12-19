@@ -82,7 +82,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo airbyte",
       "description": "Check your Airbyte, list its connections, or run one sync.",
@@ -530,7 +530,7 @@
       "capabilities": {
         "confirmation_flag": true,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo authz identity assign",
       "description": "Review and sign a member's complete role set, preserving identity metadata.",
@@ -633,7 +633,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo authz identity members",
       "description": "List installation-wide managed assignments and current versions.",
@@ -645,7 +645,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo authz identity permissions",
       "description": "Evaluate your session for a resource identity with no resource attributes.",
@@ -704,7 +704,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo authz identity roles",
       "description": "List supported assignments and candidate policy rules, not guaranteed grants.",
@@ -6166,7 +6166,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo help",
       "description": "Show help for phlo or one of its commands, like `phlo COMMAND --help`.",
@@ -6368,7 +6368,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo kafka",
       "description": "Interact with the Kafka broker (status, topics).",
@@ -10142,7 +10142,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo polaris",
       "description": "Manage the Polaris catalog service (status, bootstrap, migration).",

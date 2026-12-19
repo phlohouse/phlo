@@ -594,6 +594,9 @@ class _InvocationBoundary(click.Command):
             warnings = list(warnings[: len(warnings) - len(reported)])
             if generic:
                 reported = reported or [content or "Command failed"]
+            elif exit_code and not reported and content.strip():
+                # A native command that printed its failure instead of raising one.
+                reported = [content.strip().splitlines()[-1].strip()]
             payload = json.loads(
                 json_envelope(
                     warnings=warnings,
