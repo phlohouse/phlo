@@ -678,3 +678,41 @@ def test_cli_notes_a_destination_phlo_will_not_find(lakehouse: Path) -> None:
     assert result.exit_code == 0, result.output
     notes = json.loads(result.output)["data"]["notes"]
     assert any("DBT_PROJECT_DIR=analytics/dbt" in note for note in notes)
+
+
+def test_hook_lists_with_sql_entries_are_checked(tmp_path: Path) -> None:
+    source = _shop_copy(tmp_path)
+    project = source / "dbt_project.yml"
+    project.write_text(
+        project.read_text(encoding="utf-8").replace(
+            "on-run-start:\n  - \"alter session set timezone = 'UTC'\"",
+            "on-run-start:\n  - sql: \"alter session set query_tag = 'x'\"\n    transaction: true",
+        ),
+        encoding="utf-8",
+    )
+    _, report = _adopt_copy(source, tmp_path)
+    assert "dbt_project.yml (on-run-start)" in [issue.source for issue in report.hand_port]
+
+
+def test_trimmed_config_loses_its_database(tmp_path: Path) -> None:
+    source = _shop_copy(tmp_path)
+    model = source / "models" / "marts" / "order_statuses.sql"
+    model.write_text(
+        "{{- config(database='ANALYTICS', materialized='table') -}}\nselect 1 as id\n",
+        encoding="utf-8",
+    )
+    destination, _ = _adopt_copy(source, tmp_path)
+    adopted = (destination / "models" / "marts" / "order_statuses.sql").read_text(encoding="utf-8")
+    assert adopted.startswith("{{- config(materialized='table') -}}")
+
+
+def test_portability_lists_property_files_it_cannot_read(tmp_path: Path) -> None:
+    source = _shop_copy(tmp_path)
+    (source / "models" / "marts" / "jinja.yml").write_text(
+        "models:\n{% if target.type == 'snowflake' %}\n  - name: customers\n{% endif %}\n",
+        encoding="utf-8",
+    )
+    issues = adopt_module.project_hook_issues(
+        source, read_project_config(source), read="snowflake", write="trino"
+    )
+    assert "models/marts/jinja.yml" in [issue.source for issue in issues]

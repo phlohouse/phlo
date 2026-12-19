@@ -212,3 +212,16 @@ def test_strategy_advice_names_only_strategies_the_target_has() -> None:
     [issue] = check_sql(explicit, read="clickhouse", write="trino")
     assert "does not exist on Trino" in issue.reason
     assert port_sql(explicit, read="clickhouse", write="trino").issues == [issue]
+
+
+def test_whitespace_control_delimiters_are_jinja_too() -> None:
+    from phlo.sql_portability import config_calls
+
+    sql = "{{- config(materialized='table') -}}\nselect id from {{- ref('x') -}}"
+    assert config_calls(sql) == ["{{- config(materialized='table') -}}"]
+    assert check_sql(sql, read="snowflake", write="trino") == []
+    inherited = {"materialized": "incremental", "unique_key": True}
+    result = port_sql(
+        "{{- config(alias='y') -}}\nselect 1", read="snowflake", write="trino", inherited=inherited
+    )
+    assert result.sql == "{{- config(alias='y', incremental_strategy='merge') -}}\nselect 1"

@@ -501,7 +501,7 @@ def _hook_statements(value: Any) -> list[str]:
     if isinstance(value, str):
         return [value]
     if isinstance(value, list):
-        return [item for item in value if isinstance(item, str)]
+        return [statement for item in value for statement in _hook_statements(item)]
     if isinstance(value, dict) and isinstance(value.get("sql"), str):
         return [value["sql"]]
     return []
@@ -541,12 +541,23 @@ def _hook_issues(document: Any, *, read: str, write: str, source: str) -> list[P
 def project_hook_issues(
     project: Path, config: Mapping[str, Any], *, read: str, write: str
 ) -> list[PortabilityIssue]:
-    """Hook SQL in dbt_project.yml and the properties files that would not run on ``write``."""
+    """Hook SQL in dbt_project.yml and the properties files that would not run on ``write``.
+
+    A properties file that is not plain YAML is listed too, since it went unchecked.
+    """
     issues = _hook_issues(dict(config), read=read, write=write, source="dbt_project.yml")
     for path in _yaml_paths(project, config):
         try:
             document = yaml.safe_load(path.read_text(encoding="utf-8"))
         except (OSError, yaml.YAMLError):
+            issues.append(
+                PortabilityIssue(
+                    _relative(path, project),
+                    1,
+                    "is not plain YAML (Jinja blocks?), so its hooks and model settings "
+                    "were not checked; check them by hand",
+                )
+            )
             continue
         issues.extend(
             _hook_issues(document, read=read, write=write, source=_relative(path, project))

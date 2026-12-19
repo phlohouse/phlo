@@ -135,9 +135,9 @@ _INCREMENTAL_STRATEGIES = {
 
 _JINJA_COMMENT = re.compile(r"\{#.*?#\}", re.DOTALL)
 _JINJA_TAG = re.compile(r"\{%.*?%\}", re.DOTALL)
-_JINJA_CONFIG_START = re.compile(r"\{\{\s*config\s*\(")
-_JINJA_CONFIG_END = re.compile(r"\s*\}\}")
-_JINJA_RELATION = re.compile(r"\{\{\s*(?:(?:ref|source)\s*\(.*?\)|this)\s*\}\}", re.DOTALL)
+_JINJA_CONFIG_START = re.compile(r"\{\{-?\s*config\s*\(")
+_JINJA_CONFIG_END = re.compile(r"\s*-?\}\}")
+_JINJA_RELATION = re.compile(r"\{\{-?\s*(?:(?:ref|source)\s*\(.*?\)|this)\s*-?\}\}", re.DOTALL)
 _JINJA_EXPRESSION = re.compile(r"\{\{.*?\}\}", re.DOTALL)
 _PLACEHOLDER = "phlo_jinja_{}_"
 _PLACEHOLDER_RE = re.compile(r"\bphlo_jinja_(\d+)_\b")
@@ -701,7 +701,9 @@ def _ported_configs(
         return None  # positional or unreadable arguments: leave it for a hand edit
     separator = ", " if arguments else ""
     first = re.sub(
-        r"\s*\)\s*\}\}$", f"{separator}incremental_strategy='{before}') }}}}", configs[0]
+        r"\s*\)(\s*-?\}\})$",
+        lambda match: f"{separator}incremental_strategy='{before}')" + match.group(1),
+        configs[0],
     )
     return [first, *configs[1:]]
 
