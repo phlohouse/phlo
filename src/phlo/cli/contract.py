@@ -443,6 +443,32 @@ def _redirected(out: Any, err: Any) -> Generator[tuple[Any, Any]]:
             os.close(fd)
 
 
+def _split_trailing_json(content: str) -> tuple[str, list[str]]:
+    """Split a run's output into what a wrapped tool printed and the result it ended with.
+
+    A command that runs ``docker compose`` prints that tool's output before its
+    own result. The result is the JSON document at the end; the lines before it
+    are chatter, returned to be reported as warnings. Output that is not
+    ``text`` followed by a JSON document comes back unchanged.
+    """
+    try:
+        json.loads(content)
+    except ValueError:
+        pass
+    else:
+        return content, []
+    for match in re.finditer(r"^[{\[]", content, re.MULTILINE):
+        try:
+            json.loads(content[match.start() :])
+        except ValueError:
+            continue
+        before = content[: match.start()]
+        return content[match.start() :], [
+            line.strip() for line in before.splitlines() if line.strip()
+        ]
+    return content, []
+
+
 def _read_captured(handle: Any) -> str:
     handle.seek(0)
     return _ANSI.sub("", handle.read().decode("utf-8", errors="replace"))
@@ -548,6 +574,8 @@ class _InvocationBoundary(click.Command):
                 )
             ), exit_code
 
+        content, preamble = _split_trailing_json(content)
+        warnings = [*warnings, *preamble]
         try:
             data = json.loads(content)
         except ValueError:

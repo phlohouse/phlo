@@ -64,7 +64,7 @@ from phlo.cli.infrastructure.container_backend import (
     select_project_container_backend,
 )
 from phlo.cli.infrastructure.utils import get_project_name
-from phlo.cli.output import missing_compose_file_error, user_error
+from phlo.cli.output import json_option, json_result, missing_compose_file_error, user_error
 from phlo.config.layout import env_defaults_path, env_secrets_path
 from phlo.config.project_secrets import (
     is_managed,
@@ -990,6 +990,15 @@ def _run_production_preflight(plan: StartPreflightPlan, *, allow_unready: bool =
         "Seconds to wait for every started service to report ready (default 60, or 180 "
         "with Observatory). Raise it on slow hosts, such as a small container VM."
     ),
+)
+@json_option
+@json_result(
+    lambda **options: {
+        "project": get_project_name(),
+        "services": parse_service_args(options["service"]),
+        "profiles": list(options["profile"]),
+        "native": options["native"],
+    }
 )
 @require_mutation_authorization("services.start")
 def start_cmd(

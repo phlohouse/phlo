@@ -33,6 +33,7 @@ from phlo.cli.commands.services.utils import (
     normalize_services_enabled_disabled_config,
 )
 from phlo.cli.infrastructure.secure_files import write_sensitive_file
+from phlo.cli.output import json_option, json_result
 from phlo.config.layout import SHARED_LAYOUT_MARKER, project_env_paths
 from phlo.config.project import as_current_format, read_older_format_in_memory
 from phlo.config.project_secrets import encrypted_secrets_path, project_env_layers
@@ -937,6 +938,14 @@ def _write_upgrade(
     is_flag=True,
     hidden=True,
     help="Internal: `phlo upgrade` moves services' data to a new major version itself.",
+)
+@json_option
+@json_result(
+    lambda **options: {
+        "dry_run": options["dry_run"],
+        "plan_file": str(options["output"]) if options["output"] else None,
+        "applied_plan": str(options["plan_path"]) if options["plan_path"] else None,
+    }
 )
 @require_mutation_authorization(
     "services.upgrade", when=lambda kwargs: kwargs.get("plan_path") is not None

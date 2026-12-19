@@ -11,7 +11,7 @@ import yaml
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services.utils import ensure_phlo_dir
-from phlo.cli.output import missing_compose_file_error
+from phlo.cli.output import json_option, json_result, missing_compose_file_error
 from phlo.plugins.compose.artifacts import (
     render_shared_gitignore,
     shared_artifact_files,
@@ -97,6 +97,10 @@ def _rewrite_compose(content: str, *, shared: bool = True) -> str:
     "includes",
     multiple=True,
     help="Additional shared Dockerfile/config path relative to .phlo (repeatable).",
+)
+@json_option
+@json_result(
+    lambda **options: {"dry_run": options["dry_run"], "includes": list(options["includes"])}
 )
 @require_mutation_authorization("services.migrate", when=lambda kwargs: not kwargs.get("dry_run"))
 def migrate_cmd(dry_run: bool, includes: tuple[str, ...]) -> None:

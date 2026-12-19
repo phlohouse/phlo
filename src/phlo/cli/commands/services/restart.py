@@ -21,6 +21,7 @@ from phlo.cli.commands.services.utils import (
 )
 from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.utils import get_project_name
+from phlo.cli.output import json_option, report
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
@@ -50,6 +51,7 @@ logger = get_logger(__name__)
     default=None,
     help="Container backend for this command.",
 )
+@json_option
 @require_mutation_authorization("services.restart")
 def restart_cmd(
     build: bool,
@@ -57,6 +59,7 @@ def restart_cmd(
     service: tuple[str, ...],
     dev: bool,
     backend_name: str | None,
+    output_json: bool,
 ):
     """Restart Phlo infrastructure services.
 
@@ -181,11 +184,22 @@ def restart_cmd(
             service_names=services_list,
             build=build,
         )
-        click.echo("")
+        if not output_json:
+            click.echo("")
         if services_list:
-            click.echo(f"Restarted services: {', '.join(services_list)}")
+            report(
+                f"Restarted services: {', '.join(services_list)}",
+                output_json=output_json,
+                project=project_name,
+                restarted=services_list,
+            )
         else:
-            click.echo(f"{project_name} infrastructure restarted.")
+            report(
+                f"{project_name} infrastructure restarted.",
+                output_json=output_json,
+                project=project_name,
+                restarted=[],
+            )
     else:
         logger.error(
             "services_restart_start_failed",

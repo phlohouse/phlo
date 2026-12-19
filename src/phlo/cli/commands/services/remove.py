@@ -23,7 +23,13 @@ from phlo.cli.commands.services.utils import (
 from phlo.cli.infrastructure.command import run_command
 from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.utils import get_project_name
-from phlo.cli.output import confirm_action, missing_phlo_project_error, user_error
+from phlo.cli.output import (
+    confirm_action,
+    json_option,
+    missing_phlo_project_error,
+    report,
+    user_error,
+)
 from phlo.config.yaml_blocks import render_changes
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDiscovery
@@ -55,8 +61,9 @@ def _dependent_closure(
 @click.argument("service_name")
 @click.option("--keep-running", is_flag=True, help="Don't stop the service")
 @click.option("--yes", "-y", is_flag=True, help="Do not ask for confirmation.")
+@json_option
 @require_mutation_authorization("services.remove")
-def remove_cmd(service_name: str, keep_running: bool, yes: bool):
+def remove_cmd(service_name: str, keep_running: bool, yes: bool, output_json: bool):
     """Remove a service, and the services that depend on it, from the project.
 
     Says which services go and asks first. Their data volumes are kept, so
@@ -105,6 +112,13 @@ def remove_cmd(service_name: str, keep_running: bool, yes: bool):
     if service_name not in all_services and _forget_uninstalled_service(
         config, config_file, service_name, discovery, phlo_dir, yes=yes
     ):
+        if output_json:
+            report(
+                f"Service '{service_name}' removed.",
+                output_json=True,
+                removed=[service_name],
+                uninstalled=True,
+            )
         return
 
     if service_name not in all_services:
@@ -140,7 +154,8 @@ def remove_cmd(service_name: str, keep_running: bool, yes: bool):
     if not keep_running:
         project_name = get_project_name()
 
-        click.echo(f"Stopping {service_name}...")
+        if not output_json:
+            click.echo(f"Stopping {service_name}...")
         logger.info(
             "services_remove_stop_started",
             project_name=project_name,
@@ -198,19 +213,25 @@ def remove_cmd(service_name: str, keep_running: bool, yes: bool):
     )
     logger.info("services_remove_config_updated", service_name=service_name)
 
-    if dependent_names:
-        click.echo(
-            f"Removed '{service_name}' and dependent services from phlo.yaml: "
-            + ", ".join(dependent_names)
-        )
-    else:
-        click.echo(f"Removed '{service_name}' from phlo.yaml")
+    if not output_json:
+        if dependent_names:
+            click.echo(
+                f"Removed '{service_name}' and dependent services from phlo.yaml: "
+                + ", ".join(dependent_names)
+            )
+        else:
+            click.echo(f"Removed '{service_name}' from phlo.yaml")
 
     # Regenerate docker-compose.yml
     _regenerate_compose(discovery, config, phlo_dir)
     logger.info("services_remove_completed", service_name=service_name)
 
-    click.echo(f"Service '{service_name}' removed.")
+    report(
+        f"Service '{service_name}' removed.",
+        output_json=output_json,
+        removed=names_to_disable,
+        stopped=not keep_running,
+    )
 
 
 def _forget_uninstalled_service(
