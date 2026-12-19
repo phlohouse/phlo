@@ -141,11 +141,12 @@ def show(output_json: bool, schema_name: str, iceberg: bool):
         schemas = discover_pandera_schemas()
 
         if schema_name not in schemas:
-            console.print(
-                f"[red]Schema not found: {schema_name}[/red]\n"
-                f"Available schemas: {', '.join(sorted(schemas.keys()))}"
+            raise user_error(
+                f"Schema not found: {schema_name}",
+                details=[f"Available schemas: {', '.join(sorted(schemas.keys()))}"],
+                run="phlo schema list",
+                reason_code="schema_not_found",
             )
-            sys.exit(1)
 
         schema_cls = schemas[schema_name]
 
@@ -204,6 +205,8 @@ def show(output_json: bool, schema_name: str, iceberg: bool):
             syntax = Syntax(iceberg_equiv, "yaml", theme="monokai", line_numbers=True)
             console.print(syntax)
 
+    except click.ClickException:
+        raise
     except Exception as e:
         logger.exception(
             "schema_show_failed",

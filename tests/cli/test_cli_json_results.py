@@ -78,3 +78,33 @@ def test_commands_advertise_json_unless_they_refuse_it_or_pass_arguments_through
         "phlo services exec",
         "phlo trino",
     }
+
+
+def test_upgrade_plan_json_carries_the_plan_not_just_a_summary(capsys) -> None:
+    from types import SimpleNamespace
+
+    from phlo.cli.commands.services.upgrade import _report_plan
+
+    current = SimpleNamespace(
+        model_dump=lambda **_: {"files": ["compose.yml"]}, token=lambda: "abc123"
+    )
+
+    _report_plan(current, None, True)
+
+    data = json.loads(capsys.readouterr().out)["data"]
+    assert data == {
+        "applied": False,
+        "plan": {"files": ["compose.yml"]},
+        "token": "abc123",
+        "plan_file": None,
+    }
+
+
+def test_missing_phlo_yaml_for_config_upgrade_is_a_real_error(tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+
+    result = CliRunner().invoke(cli, ["config", "upgrade", "--json"])
+
+    assert result.exit_code == 1
+    assert result.stdout == ""
+    assert "No phlo.yaml found" in json.loads(result.stderr)["errors"][0]

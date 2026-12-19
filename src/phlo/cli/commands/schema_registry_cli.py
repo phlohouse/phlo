@@ -18,7 +18,7 @@ from rich.table import Table
 from phlo.capabilities.schema import CLASSIFICATION_ORDER
 from phlo.cli.authorization import get_cli_adapter
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
-from phlo.cli.output import echo_json, json_option
+from phlo.cli.output import echo_json, json_option, user_error
 from phlo.logging import get_logger
 from phlo.schema_migration.planning import plan_schema_migration
 from phlo.schema_registry import (
@@ -37,11 +37,14 @@ def _require_registry_db_url() -> str:
     if db_url:
         return db_url
 
-    console.print("[red]No registry database URL configured.[/red]")
-    console.print(
-        "Set PHLO_REGISTRY_DB_URL, PHLO_LINEAGE_DB_URL, or DAGSTER_PG_DB_CONNECTION_STRING."
+    raise user_error(
+        "No registry database URL configured",
+        details=[
+            "Set PHLO_REGISTRY_DB_URL, PHLO_LINEAGE_DB_URL, or DAGSTER_PG_DB_CONNECTION_STRING."
+        ],
+        run="phlo services status postgres",
+        reason_code="registry_db_missing",
     )
-    raise SystemExit(1)
 
 
 @click.group("contracts")

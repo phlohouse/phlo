@@ -203,9 +203,12 @@ def upgrade(force: bool, plan_only: bool, output_json: bool):
     # --- detect ---
     if not config_path.exists():
         logger.warning("config_upgrade_file_missing", path=str(config_path))
-        error_console.print("[red]Error: No phlo.yaml found in current directory[/red]")
-        error_console.print("Run [cyan]phlo services init[/cyan] to create a new project")
-        sys.exit(1)
+        raise user_error(
+            "No phlo.yaml found in current directory",
+            missing=config_path,
+            run="phlo services init",
+            reason_code="project_missing",
+        )
 
     project_config = _load_phlo_yaml(config_path)
 

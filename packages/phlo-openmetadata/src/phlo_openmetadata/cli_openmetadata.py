@@ -140,8 +140,11 @@ def sync(
 
     if not client.health_check():
         logger.warning("openmetadata_sync_health_check_failed")
-        console.print("[red]OpenMetadata is not reachable[/red]")
-        sys.exit(1)
+        raise user_error(
+            "OpenMetadata is not reachable",
+            run="phlo openmetadata health",
+            reason_code="openmetadata_unreachable",
+        )
 
     try:
         scanner = resolve_catalog_scanner(cfg.openmetadata_catalog_scanner)
