@@ -1,7 +1,9 @@
 """Candidate catalogs are newly created and file-attested, never silently adopted."""
 
 from types import SimpleNamespace
+
 import pytest
+
 from phlo_trino import candidates
 
 ID = "a" * 32

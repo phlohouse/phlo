@@ -9,13 +9,12 @@ from types import SimpleNamespace
 from urllib.parse import unquote
 
 import pytest
-from phlo.capabilities import AuthPrincipal, AuthorizationDecision, Principal
 from fastapi.testclient import TestClient
+from phlo.capabilities import AuthorizationDecision, AuthPrincipal, Principal
 
-from phlo_api.api import v1_branch_workflows
-from phlo_api.api import v1_jobs
-from phlo_api.main import app
 from phlo_api import security_manifest
+from phlo_api.api import v1_branch_workflows, v1_jobs
+from phlo_api.main import app
 
 
 @pytest.fixture

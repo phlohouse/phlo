@@ -5,6 +5,7 @@ from unittest.mock import Mock
 
 import click
 import pytest
+
 from phlo_nessie import cli_branch
 
 

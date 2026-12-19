@@ -35,22 +35,23 @@ See Also:
 
 from __future__ import annotations
 
+import contextlib
 import os
 import time
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
 
 import dlt
 import numpy as np
-import pyarrow as pa
 import pandas as pd
+import phlo.telemetry as phlo_observe
+import pyarrow as pa
 import ulid
 from dlt.common.pipeline import LoadInfo
 from dlt.common.schema.typing import TTableSchemaColumns
-import phlo.telemetry as phlo_observe
 from phlo.capabilities import CapabilitySupport, resolve_runtime_ref
 from phlo.capabilities.change_merge import ChangeMergePolicy, require_change_merge_support
 from phlo.capabilities.history import HistoryPolicy
@@ -354,7 +355,7 @@ def inject_metadata_columns(
     if log is not None:
         log.info(f"Injecting metadata columns into {num_rows} rows")
 
-    ingested_at = datetime.now(timezone.utc)
+    ingested_at = datetime.now(UTC)
 
     row_id_col = generate_row_ids(num_rows)
 
@@ -594,70 +595,70 @@ def stage_to_parquet(
 
     # DLT staging is nested work in the enclosing Dagster run. Keep the load
     # identity as an invocation rather than creating a second observer run.
-    with dlt_telemetry.dlt_pipeline_scope(pipeline):
-        with dlt_telemetry.dlt_pipeline_run(pipeline) as dlt_run:
-            phlo_observe.bind_run_entity(dlt_run)
-            dlt_run.set_correlation(
-                invocation_id=f"{getattr(pipeline, 'pipeline_name', 'dlt')}-{ulid.ULID()}"
+    with (
+        dlt_telemetry.dlt_pipeline_scope(pipeline),
+        dlt_telemetry.dlt_pipeline_run(pipeline) as dlt_run,
+    ):
+        phlo_observe.bind_run_entity(dlt_run)
+        dlt_run.set_correlation(
+            invocation_id=f"{getattr(pipeline, 'pipeline_name', 'dlt')}-{ulid.ULID()}"
+        )
+        load_info = _run_pipeline(pipeline, dlt_source)
+        if load_info is None:
+            logger.error(
+                "dlt_stage_to_parquet_missing_load_info",
+                pipeline_name=getattr(pipeline, "pipeline_name", ""),
             )
-            load_info = _run_pipeline(pipeline, dlt_source)
-            if load_info is None:
-                logger.error(
-                    "dlt_stage_to_parquet_missing_load_info",
-                    pipeline_name=getattr(pipeline, "pipeline_name", ""),
-                )
-                raise DltStagingError("DLT pipeline returned no load info", load_info)
-            # Best-effort diagnostic hook: stash the load info on the pipeline
-            # for later inspection, before the outcome checks so failed loads
-            # keep their info. Failure is ignored: it must never break staging.
-            try:
-                setattr(pipeline, "_phlo_last_load_info", load_info)
-            except Exception:
-                pass
-            load_id = getattr(load_info, "load_id", None)
-            if load_id is None:
-                # DLT exposes `loads_ids` (list of package load ids), not
-                # `load_id`; take the first package id as the run identity.
-                for attr in ("loads_ids", "load_ids"):
-                    load_ids = getattr(load_info, attr, None) or []
-                    if load_ids:
-                        load_id = load_ids[0]
-                        break
-            if load_id is not None:
-                dlt_run.set_correlation(invocation_id=str(load_id))
-            dlt_run.set(**dlt_telemetry.dlt_load_info_attributes(load_info))
+            raise DltStagingError("DLT pipeline returned no load info", load_info)
+        # Best-effort diagnostic hook: stash the load info on the pipeline
+        # for later inspection, before the outcome checks so failed loads
+        # keep their info. Failure is ignored: it must never break staging.
+        with contextlib.suppress(Exception):
+            pipeline._phlo_last_load_info = load_info
+        load_id = getattr(load_info, "load_id", None)
+        if load_id is None:
+            # DLT exposes `loads_ids` (list of package load ids), not
+            # `load_id`; take the first package id as the run identity.
+            for attr in ("loads_ids", "load_ids"):
+                load_ids = getattr(load_info, attr, None) or []
+                if load_ids:
+                    load_id = load_ids[0]
+                    break
+        if load_id is not None:
+            dlt_run.set_correlation(invocation_id=str(load_id))
+        dlt_run.set(**dlt_telemetry.dlt_load_info_attributes(load_info))
 
-            # Load-outcome validation lives inside the scope so the stage event
-            # records the failure it causes.
-            if not load_info.load_packages and not allow_empty:
-                logger.error(
-                    "dlt_stage_to_parquet_missing_load_packages",
-                    pipeline_name=getattr(pipeline, "pipeline_name", ""),
-                )
-                raise DltStagingError("DLT pipeline completed without load packages", load_info)
-            for load_package in load_info.load_packages:
-                failed_jobs = load_package.jobs.get("failed_jobs", [])
-                if failed_jobs:
-                    logger.error(
-                        "dlt_stage_to_parquet_failed_jobs",
-                        pipeline_name=getattr(pipeline, "pipeline_name", ""),
-                        failed_job_count=len(failed_jobs),
-                    )
-                    raise DltStagingError("DLT pipeline reported failed loader jobs", load_info)
-
-            parquet_paths, completed_job_count, staged_tables = _completed_parquet(
-                load_info, local_staging_root
+        # Load-outcome validation lives inside the scope so the stage event
+        # records the failure it causes.
+        if not load_info.load_packages and not allow_empty:
+            logger.error(
+                "dlt_stage_to_parquet_missing_load_packages",
+                pipeline_name=getattr(pipeline, "pipeline_name", ""),
             )
-            _refuse_child_tables(staged_tables, load_info)
-            if not parquet_paths and not allow_empty:
+            raise DltStagingError("DLT pipeline completed without load packages", load_info)
+        for load_package in load_info.load_packages:
+            failed_jobs = load_package.jobs.get("failed_jobs", [])
+            if failed_jobs:
                 logger.error(
-                    "dlt_stage_to_parquet_missing_parquet_output",
+                    "dlt_stage_to_parquet_failed_jobs",
                     pipeline_name=getattr(pipeline, "pipeline_name", ""),
-                    completed_job_count=completed_job_count,
+                    failed_job_count=len(failed_jobs),
                 )
-                raise DltStagingError(
-                    "DLT pipeline completed without producing parquet files", load_info
-                )
+                raise DltStagingError("DLT pipeline reported failed loader jobs", load_info)
+
+        parquet_paths, completed_job_count, staged_tables = _completed_parquet(
+            load_info, local_staging_root
+        )
+        _refuse_child_tables(staged_tables, load_info)
+        if not parquet_paths and not allow_empty:
+            logger.error(
+                "dlt_stage_to_parquet_missing_parquet_output",
+                pipeline_name=getattr(pipeline, "pipeline_name", ""),
+                completed_job_count=completed_job_count,
+            )
+            raise DltStagingError(
+                "DLT pipeline completed without producing parquet files", load_info
+            )
 
     elapsed = time.time() - start_time
     log.info(f"DLT staging completed in {elapsed:.2f}s")

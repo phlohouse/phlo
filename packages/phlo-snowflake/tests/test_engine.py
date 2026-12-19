@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -83,7 +83,7 @@ def test_statements_run_with_the_token_and_convert_values() -> None:
         1,
         Decimal("2.50"),
         date(2026, 9, 10),
-        datetime(2026, 9, 10, 0, 26, 40, 500000),
+        datetime(2026, 9, 10, 0, 26, 40, 500000, tzinfo=UTC).replace(tzinfo=None),
         True,
         "a",
     )

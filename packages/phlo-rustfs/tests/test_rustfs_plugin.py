@@ -43,8 +43,9 @@ def test_rustfs_service_definition():
 def test_rustfs_volume_setup_uses_named_volume():
     """RustFS ownership setup should not require host bind-mount chown."""
 
-    import yaml
     from importlib.resources import files
+
+    import yaml
 
     service_definition = yaml.safe_load(
         files("phlo_rustfs").joinpath("rustfs-volume-setup.yaml").read_text()

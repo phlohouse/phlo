@@ -26,10 +26,9 @@ from pathlib import Path
 from subprocess import TimeoutExpired
 
 import click
-
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
+from phlo.cli.commands.services.utils import ensure_compose_project
 from phlo.cli.commands.services.utils import (
-    ensure_compose_project,
     require_container_backend as _require_selected_container_backend,
 )
 from phlo.cli.infrastructure.command import CommandError, run_command
@@ -40,10 +39,11 @@ from phlo.cli.output import (
     empty_file_error,
     exclusive_options_error,
     file_read_error,
+    missing_query_error,
 )
-from phlo.cli.output import missing_query_error
 from phlo.cli.sql import is_mutating_sql
 from phlo.plugins.observatory_settings import StorageUnavailableError, get_operational_settings
+
 from phlo_trino.authorization import get_trino_cli_adapter
 from phlo_trino.preview_provision import provision_preview
 from phlo_trino.sql_policy import require_governed_sql

@@ -5,10 +5,10 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
-
 from phlo.capabilities import TableRevisionStore
 from phlo.capabilities.registry import get_capability_registry
 from phlo.capabilities.specs import TableStoreSpec
+
 from phlo_api import table_revisions
 from phlo_api.errors import BackendUnavailableError
 

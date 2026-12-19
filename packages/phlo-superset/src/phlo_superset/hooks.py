@@ -21,9 +21,9 @@ import json
 import os
 import time
 from typing import Any
+from urllib.parse import quote, urlsplit, urlunsplit
 
 import requests
-from urllib.parse import quote, urlsplit, urlunsplit
 from phlo.application.discovery import discover_capabilities
 from phlo.capabilities import resolve_capability
 from phlo.config.env import load_project_env
@@ -434,7 +434,6 @@ def publish_semantic_models() -> bool:
     from pathlib import Path
 
     from phlo.semantic.definitions import project_semantic_layer
-
     from phlo.semantic.errors import SemanticError
 
     from phlo_superset.semantic import SupersetSemanticSink

@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import dagster as dg
 import pytest
-
 from phlo.config_schema import WapConfig
 from phlo.orchestrators.wap.context import WapPartitioning
 from phlo.orchestrators.wap.promotion import _publication_commit_meta
+
 from phlo_dagster import wap_schedules
 
 
@@ -106,7 +106,7 @@ def test_a_partitioned_schedule_builds_the_latest_partition_at_its_tick(monkeypa
         [dg.AssetKey("events")],
         dg.DailyPartitionsDefinition(start_date="2026-01-01"),
     )
-    tick = datetime(2026, 12, 17, 2, 0, tzinfo=timezone.utc)
+    tick = datetime(2026, 12, 17, 2, 0, tzinfo=UTC)
     with dg.build_schedule_context(scheduled_execution_time=tick) as context:
         schedule.evaluate_tick(context)
     assert launches == [("2026-12-16", ("events",))]
@@ -120,7 +120,7 @@ def test_a_schedule_skips_once_wap_is_turned_off(monkeypatch):
         lambda *_a: (_ for _ in ()).throw(AssertionError("must not launch")),
     )
     schedule = wap_schedules.build_wap_cron_schedule("0 2 * * *", [dg.AssetKey("events")], None)
-    tick = datetime(2026, 12, 17, 2, 0, tzinfo=timezone.utc)
+    tick = datetime(2026, 12, 17, 2, 0, tzinfo=UTC)
     with dg.build_schedule_context(scheduled_execution_time=tick) as context:
         result = schedule.evaluate_tick(context)
     assert "WAP is disabled" in (result.skip_message or "")
@@ -147,7 +147,7 @@ def _running_report(root, logical, assets):
     evidence.directory.mkdir(parents=True, exist_ok=True)
     report = {
         "status": "launched",
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(UTC).isoformat(),
         "asset_selection": assets,
     }
     evidence.report_path(logical).write_text(json.dumps(report))
@@ -287,8 +287,8 @@ def test_a_launch_requested_through_the_api_is_started_by_the_queued_launch_sens
 
 
 def test_a_requested_launch_waits_behind_an_unsettled_run_of_its_assets(launcher):
-    from phlo.orchestrators.wap.serial import WapLaunchQueue, request_launch
     from phlo.orchestrators.wap.launch import write_wap_report
+    from phlo.orchestrators.wap.serial import WapLaunchQueue, request_launch
 
     write_wap_report("earlier", status="launched", asset_selection=["orders"])
     queue = WapLaunchQueue(launcher.root)

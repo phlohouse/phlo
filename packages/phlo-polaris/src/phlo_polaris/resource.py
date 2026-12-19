@@ -11,8 +11,8 @@ from __future__ import annotations
 from typing import Any
 
 import requests
-
 from phlo.logging import get_logger
+
 from phlo_polaris.settings import PolarisSettings, get_settings
 
 logger = get_logger(__name__)

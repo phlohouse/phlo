@@ -9,12 +9,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from phlo_api.observatory_api.observatory_capabilities import build_capability_inventory
 from phlo_api.observatory_api.observatory import (
     _add_orchestrator_plugin_providers,
     _filter_capabilities_to_project_services,
     _pages_from_inventory,
 )
+from phlo_api.observatory_api.observatory_capabilities import build_capability_inventory
 from phlo_api.observatory_api.observatory_models import (
     ObservatoryCapabilityInventory,
     ObservatoryCapabilityProvider,

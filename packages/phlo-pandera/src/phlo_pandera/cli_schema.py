@@ -16,15 +16,14 @@ import json
 import subprocess
 import sys
 from pathlib import Path
-from typing import Optional
 
 import click
+from phlo.cli.output import echo_json, json_option, user_error
+from phlo.logging import get_logger
 from rich.console import Console
 from rich.syntax import Syntax
 from rich.table import Table
 
-from phlo.cli.output import echo_json, json_option, user_error
-from phlo.logging import get_logger
 from phlo_pandera.cli_schema_codegen import generate as codegen_generate
 from phlo_pandera.cli_schema_utils import classify_schema_change, discover_pandera_schemas
 from phlo_pandera.cli_validate import validate_schema
@@ -36,7 +35,6 @@ logger = get_logger(__name__)
 @click.group()
 def schema():
     """Manage Pandera schemas and schema validation."""
-    pass
 
 
 @schema.command()
@@ -48,7 +46,7 @@ def schema():
 @click.option(
     "--json", "format", flag_value="json", default="table", help="Return a structured result."
 )
-def list(domain: Optional[str], format: str):
+def list(domain: str | None, format: str):
     """List all available Pandera schemas with name, field count, and file path.
 
     Optionally filters by domain; prints results as a table or JSON.

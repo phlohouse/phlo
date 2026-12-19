@@ -12,9 +12,9 @@ import pandera.errors
 import pytest
 from pandera.pandas import DataFrameModel
 from pandera.typing import Series  # type: ignore[possibly-missing-import]
-from phlo_dlt.dlt_helpers import validate_with_pandera
-
 from phlo.logging import get_logger
+
+from phlo_dlt.dlt_helpers import validate_with_pandera
 
 
 class StrictTestSchema(DataFrameModel):
@@ -68,6 +68,7 @@ class TestValidateWithPanderaStrictMode:
 def test_strict_validation_failures_are_not_retried() -> None:
     """The same rows fail validation on every attempt, so retrying is futile."""
     from phlo.exceptions import non_retryable_cause
+
     from phlo_dlt.executor import DomainQualityEvaluation, DomainQualityValidationError
     from phlo_dlt.pandera_checks import PanderaContractEvaluation, PanderaContractValidationError
 

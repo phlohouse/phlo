@@ -4,7 +4,6 @@ inferred Pandera schemas from ingestion assets and existing source tables."""
 from __future__ import annotations
 
 import contextlib
-import tempfile
 from pathlib import Path
 
 import pytest
@@ -33,10 +32,10 @@ def _add_cwd_to_syspath() -> None:
             sys.modules.pop(name, None)
 
 
-def test_schema_generate_dry_run_from_ingestion_asset() -> None:
+def test_schema_generate_dry_run_from_ingestion_asset(tmp_path: Path) -> None:
     """Verify dry-run schema generation renders an inferred schema class."""
     runner = CliRunner()
-    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
+    with contextlib.chdir(tmp_path):
         _add_cwd_to_syspath()
         _write(Path("workflows/__init__.py"), "")
         _write(Path("workflows/ingestion/__init__.py"), "")
@@ -85,10 +84,10 @@ def user_events(partition_date: str):
         assert "created_at:" in result.output
 
 
-def test_schema_generate_write_new_file_default_location() -> None:
+def test_schema_generate_write_new_file_default_location(tmp_path: Path) -> None:
     """Verify schema generation writes a new schema file at the default path."""
     runner = CliRunner()
-    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
+    with contextlib.chdir(tmp_path):
         _add_cwd_to_syspath()
         _write(Path("workflows/__init__.py"), "")
         _write(Path("workflows/ingestion/__init__.py"), "")
@@ -136,10 +135,10 @@ def user_events(partition_date: str):
         assert "class RawUserEvents(PhloSchema):" in content
 
 
-def test_schema_generate_refuses_overwrite_by_default() -> None:
+def test_schema_generate_refuses_overwrite_by_default(tmp_path: Path) -> None:
     """Verify generation fails when output file exists and `--update` is not set."""
     runner = CliRunner()
-    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
+    with contextlib.chdir(tmp_path):
         _add_cwd_to_syspath()
         _write(Path("workflows/__init__.py"), "")
         _write(Path("workflows/ingestion/__init__.py"), "")
@@ -185,10 +184,10 @@ def user_events(partition_date: str):
         assert "Refusing to overwrite existing file" in result.output
 
 
-def test_schema_generate_update_in_place() -> None:
+def test_schema_generate_update_in_place(tmp_path: Path) -> None:
     """Verify generation updates an existing schema file when `--update` is used."""
     runner = CliRunner()
-    with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
+    with contextlib.chdir(tmp_path):
         _add_cwd_to_syspath()
         _write(Path("workflows/__init__.py"), "")
         _write(Path("workflows/ingestion/__init__.py"), "")

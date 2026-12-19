@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from time import monotonic
 from typing import Annotated, Any
 from urllib.parse import urlsplit
@@ -14,7 +14,6 @@ import httpx
 from anyio.to_thread import run_sync
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
-
 from phlo.capabilities import (
     AuthPrincipal,
     EventSourceInvalid,
@@ -26,20 +25,21 @@ from phlo.config.project import get_default_environment, get_environment_targets
 from phlo.plugins.discovery import ServiceDiscovery
 from phlo.security import enforce, is_regulated
 from phlo.security.enforcement import EnforcementContext
+
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.authorization import (
     create_decision_context,
     get_authorization_backend,
     resolve_request_principal,
 )
-from phlo_api.event_sources import ref_sources, run_sources, source_service_ids
 from phlo_api.errors import (
-    BadGatewayError,
     BackendUnavailableError,
+    BadGatewayError,
     BadInputError,
     UnprocessableInputError,
     error_envelope,
 )
+from phlo_api.event_sources import ref_sources, run_sources, source_service_ids
 from phlo_api.observatory_api.http_client import backend_client
 from phlo_api.observatory_api.observatory_services import (
     load_docker_containers,
@@ -47,8 +47,8 @@ from phlo_api.observatory_api.observatory_services import (
 )
 from phlo_api.v1_contract import (
     Environment,
-    EnvironmentTarget,
     EnvironmentsResponse,
+    EnvironmentTarget,
     MeResponse,
     ReadPermission,
     RunStatusEvent,
@@ -198,9 +198,11 @@ async def _runs(location: str, ref: str) -> dict[str, str]:
 async def _service_health_probe(name: str, url: str) -> ServiceSnapshot:
     started = monotonic()
     try:
-        async with backend_client() as client:
-            async with client.stream("GET", url, timeout=3.0, follow_redirects=False) as response:
-                status_code = response.status_code
+        async with (
+            backend_client() as client,
+            client.stream("GET", url, timeout=3.0, follow_redirects=False) as response,
+        ):
+            status_code = response.status_code
         status = "healthy" if 200 <= status_code < 300 else "unhealthy"
         reason = "health_probe_ok" if status == "healthy" else "health_probe_http_error"
     except (httpx.HTTPError, OSError, ValueError):
@@ -209,7 +211,7 @@ async def _service_health_probe(name: str, url: str) -> ServiceSnapshot:
     return ServiceSnapshot(
         id=name,
         status=status,
-        observed_at=datetime.now(timezone.utc),
+        observed_at=datetime.now(UTC),
         response_time_seconds=monotonic() - started,
         runtime_state="unknown",
         definition_state="configured",
@@ -245,7 +247,7 @@ async def _bound_service_health_snapshots(
             snapshots[name] = ServiceSnapshot(
                 id=name,
                 status="unavailable",
-                observed_at=datetime.now(timezone.utc),
+                observed_at=datetime.now(UTC),
                 response_time_seconds=None,
                 runtime_state="unknown",
                 definition_state="configured",
@@ -274,7 +276,7 @@ async def _event_source_snapshots(target: EnvironmentTarget) -> dict[str, Servic
         snapshots[source.service_id] = ServiceSnapshot(
             id=source.service_id,
             status=status,
-            observed_at=datetime.now(timezone.utc),
+            observed_at=datetime.now(UTC),
             response_time_seconds=monotonic() - started,
             reason=reason,
         )
@@ -290,7 +292,7 @@ async def _event_source_snapshots(target: EnvironmentTarget) -> dict[str, Servic
             snapshots[source.service_id] = ServiceSnapshot(
                 id=source.service_id,
                 status="unavailable",
-                observed_at=datetime.now(timezone.utc),
+                observed_at=datetime.now(UTC),
                 response_time_seconds=monotonic() - started,
                 reason="scoped_probe_failed",
             )
@@ -298,7 +300,7 @@ async def _event_source_snapshots(target: EnvironmentTarget) -> dict[str, Servic
         snapshots[source.service_id] = ServiceSnapshot(
             id=source.service_id,
             status=probe.status,
-            observed_at=datetime.now(timezone.utc) if probe.observed else None,
+            observed_at=datetime.now(UTC) if probe.observed else None,
             response_time_seconds=probe.response_time_seconds,
             reason=probe.reason,
         )
@@ -348,7 +350,7 @@ async def _service_snapshots(target: EnvironmentTarget) -> list[ServiceSnapshot]
             items[name] = ServiceSnapshot(
                 id=name,
                 status=status,
-                observed_at=datetime.now(timezone.utc),
+                observed_at=datetime.now(UTC),
                 response_time_seconds=None,
                 runtime_state="running" if runtime == "unhealthy" else runtime,
                 definition_state="configured",
@@ -569,7 +571,7 @@ async def v1_events(request: Request, env: Annotated[Environment, Query()]) -> S
                             "env": env,
                             "run_id": run_id,
                             "status": status,
-                            "observed_at": datetime.now(timezone.utc),
+                            "observed_at": datetime.now(UTC),
                         }
                     )
                     yield _frame(

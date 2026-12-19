@@ -10,7 +10,7 @@ Tests cover:
 """
 
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -151,7 +151,7 @@ class TestFreshnessCheck:
 
     def test_freshness_check_passes_recent_data(self):
         """Test that FreshnessCheck passes when data is recent."""
-        now = datetime.now()
+        now = datetime.now(UTC)
         recent = now - timedelta(hours=1)
 
         check = FreshnessCheck(timestamp_column="timestamp", max_age_hours=2, reference_time=now)
@@ -164,7 +164,7 @@ class TestFreshnessCheck:
 
     def test_freshness_check_fails_stale_data(self):
         """Test that FreshnessCheck fails when data is stale."""
-        now = datetime.now()
+        now = datetime.now(UTC)
         stale = now - timedelta(hours=25)
 
         check = FreshnessCheck(timestamp_column="timestamp", max_age_hours=2, reference_time=now)
@@ -179,7 +179,7 @@ class TestFreshnessCheck:
     def test_freshness_check_missing_column(self):
         """Test that FreshnessCheck handles missing column."""
         check = FreshnessCheck(timestamp_column="missing", max_age_hours=1)
-        df = pd.DataFrame({"timestamp": [datetime.now()]})
+        df = pd.DataFrame({"timestamp": [datetime.now(UTC)]})
 
         result = check.execute(df, context=None)
 
@@ -336,8 +336,6 @@ class TestPhloQualityDecorator:
         def test_check():
             """No-op asset function used to register a test check."""
 
-            pass
-
         # Verify a new check was registered
         checks = get_quality_checks()
         assert len(checks) > baseline
@@ -353,8 +351,6 @@ class TestPhloQualityDecorator:
         )
         def custom_key_check():
             """No-op asset function used to register custom asset-key checks."""
-
-            pass
 
         spec = next(spec for spec in get_quality_checks() if spec.name == "custom_key_check")
         assert spec.asset_key == "custom.path"
@@ -374,8 +370,6 @@ class TestPhloQualityDecorator:
         def multi_check():
             """No-op asset function used to register multiple checks."""
 
-            pass
-
         registered = get_quality_checks()
         assert len(registered) - baseline == 1
         spec = next(spec for spec in registered if spec.name == "multi_check")
@@ -394,8 +388,6 @@ class TestPhloQualityDecorator:
         )
         def contract_meta_check():
             """No-op asset function used to register contract metadata tags."""
-
-            pass
 
         checks = get_quality_checks()
         quality_check = next(spec for spec in checks if spec.name == "contract_meta_check")
@@ -452,7 +444,7 @@ class TestQualityCheckIntegration:
             {
                 "id": [1, 2, 3],
                 "temperature": [20, 25, 30],
-                "timestamp": [datetime.now()] * 3,
+                "timestamp": [datetime.now(UTC)] * 3,
             }
         )
 
@@ -778,7 +770,7 @@ def test_explicit_freshness_public_declarations_execute_against_duckdb(
 @pytest.mark.parametrize("state", ["fresh", "stale", "null", "empty"])
 def test_native_freshness_returns_only_bounded_aggregate_rows(timestamp_type, state):
     frames = []
-    reference = datetime(2025, 1, 15, 12, tzinfo=timezone.utc)
+    reference = datetime(2025, 1, 15, 12, tzinfo=UTC)
     with duckdb.connect() as connection:
         connection.execute(
             f'CREATE TABLE readings ("event""time" {timestamp_type}, payload VARCHAR)'
@@ -841,12 +833,16 @@ def test_native_freshness_preserves_pandas_timestamp_coercion():
     check = FreshnessCheck(
         timestamp_column="event_time",
         max_age_hours=2,
-        reference_time=datetime(2025, 1, 15, 12, tzinfo=timezone.utc),
+        reference_time=datetime(2025, 1, 15, 12, tzinfo=UTC),
         require_timestamps=True,
     )
     # Pandas 2 coerces year 9999 in DB-API object results to NaT. Pandas 3
     # retains it at microsecond resolution. SQL MAX must preserve both paths.
-    values = [datetime(2025, 1, 15, 11), datetime(9999, 1, 1)]
+    # The SQL side yields naive TIMESTAMP values, so keep these naive as well.
+    values = [
+        datetime.fromisoformat("2025-01-15T11:00:00"),
+        datetime.fromisoformat("9999-01-01T00:00:00"),
+    ]
     expected = check.execute(pd.DataFrame({"event_time": values}), None)
     with duckdb.connect() as connection:
         runtime = SimpleNamespace(resources={"trino": connection})
@@ -884,9 +880,9 @@ def test_explicit_sla_without_reference_uses_wall_clock() -> None:
             logger=get_logger("test.freshness"),
         )
         [spec] = get_quality_checks()
-        before = datetime.now(timezone.utc)
+        before = datetime.now(UTC)
         result = spec.fn(runtime)
-        after = datetime.now(timezone.utc)
+        after = datetime.now(UTC)
     assert result.passed
     assert result.metadata["freshness_check_event_time_reference_mode"] == "wall_clock"
     evaluated_at = datetime.fromisoformat(
@@ -1095,8 +1091,8 @@ def test_aggregate_results_against_real_trino_nan_and_nulls() -> None:
     import time
 
     import httpx
-    from testcontainers.core.container import DockerContainer
     from phlo_trino.resource import TrinoResource
+    from testcontainers.core.container import DockerContainer
 
     with DockerContainer("trinodb/trino:483").with_exposed_ports(8080) as container:
         port = int(container.get_exposed_port(8080))

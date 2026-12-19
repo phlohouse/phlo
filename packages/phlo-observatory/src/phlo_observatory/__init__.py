@@ -41,6 +41,7 @@ from phlo.plugins.observatory_settings import (
     SettingsStore,
     get_settings_service,
 )
+
 from phlo_observatory.plugin import ObservatoryServicePlugin
 from phlo_observatory.settings import ObservatorySettings, get_settings
 

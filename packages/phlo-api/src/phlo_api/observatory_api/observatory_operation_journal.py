@@ -14,11 +14,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-from phlo_api.observatory_api.observatory_metadata import safe_metadata
 from phlo_api.observatory_api.observatory_durable_state import (
     load_collection,
     mutate_collection,
 )
+from phlo_api.observatory_api.observatory_metadata import safe_metadata
 from phlo_api.observatory_api.observatory_models import (
     HealthState,
     ObservatoryActionResult,

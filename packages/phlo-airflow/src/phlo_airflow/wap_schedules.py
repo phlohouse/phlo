@@ -503,9 +503,8 @@ def _record_request_that_never_started(conf: Mapping[str, Any]) -> None:
     Its start task left no result, and may have died holding the queue record,
     which then lapses: without this, the request would end with no report.
     """
-    from phlo.orchestrators.wap.serial import REQUESTED_LAUNCH_KIND, record_failed_request
-
     from phlo.orchestrators.wap.launch import _evidence
+    from phlo.orchestrators.wap.serial import REQUESTED_LAUNCH_KIND, record_failed_request
 
     from phlo_airflow import wap
 

@@ -3,19 +3,19 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from datetime import UTC, datetime
 from importlib import import_module
 from typing import Any, Literal
 from urllib.parse import quote
-import re
 
-from pydantic import TypeAdapter, ValidationError
 from phlo.config_schema import EnvironmentId
+from pydantic import TypeAdapter, ValidationError
 
 from phlo_api.api.operation_controls import project_root
 from phlo_api.errors import BackendUnavailableError, ConflictError
-from phlo_api.table_revisions import table_revision_store
 from phlo_api.observatory_api.observatory_durable_state import load_collection, mutate_collection
+from phlo_api.table_revisions import table_revision_store
 from phlo_api.v1_contract import Environment, WireModel
 
 _COLLECTION = "v1_owned_candidates"

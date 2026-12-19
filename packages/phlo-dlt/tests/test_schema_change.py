@@ -7,10 +7,11 @@ import phlo
 import pyarrow as pa
 import pytest
 from pandera.pandas import DataFrameModel
-from pyiceberg.catalog.sql import SqlCatalog
-
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
+from phlo_iceberg.resource import IcebergResource
+from pyiceberg.catalog.sql import SqlCatalog
+
 from phlo_dlt.decorator import clear_ingestion_assets, get_ingestion_assets
 from phlo_dlt.schema_change import (
     ON_SCHEMA_CHANGE_VALUES,
@@ -18,7 +19,6 @@ from phlo_dlt.schema_change import (
     apply_schema_change_policy,
     resolve_store_schema_policy,
 )
-from phlo_iceberg.resource import IcebergResource
 
 
 class Watering(DataFrameModel):

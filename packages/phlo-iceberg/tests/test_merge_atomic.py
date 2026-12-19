@@ -19,7 +19,6 @@ from pyiceberg.types import LongType, NestedField, StringType
 from phlo_iceberg.resource import IcebergResource
 from phlo_iceberg.tables import merge_to_table
 
-
 TABLE = "raw.events"
 SCHEMA = Schema(
     NestedField(1, "id", LongType(), required=True),
@@ -223,7 +222,12 @@ def test_resource_ref_metrics_and_evidence_follow_publication(
     monkeypatch.setattr("phlo_iceberg.tables.iceberg_telemetry.iceberg_commit", observation)
     snapshot_before = _snapshot(local_catalog)
     resource = IcebergResource(ref="unused")
-    kwargs = dict(table_name=TABLE, data_path=str(batch), unique_key="id", override_ref="dev")
+    kwargs = {
+        "table_name": TABLE,
+        "data_path": str(batch),
+        "unique_key": "id",
+        "override_ref": "dev",
+    }
     if fail:
         monkeypatch.setattr(
             local_catalog, "commit_table", MagicMock(side_effect=RuntimeError("precommit failure"))

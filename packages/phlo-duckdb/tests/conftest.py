@@ -6,8 +6,8 @@ from pathlib import Path
 
 import duckdb
 import pytest
-
 from phlo.capabilities.interfaces import EngineAttachment
+
 from phlo_duckdb import engine, read_only
 from phlo_duckdb.settings import DuckDBSettings
 

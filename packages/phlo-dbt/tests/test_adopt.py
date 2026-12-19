@@ -202,6 +202,7 @@ def test_portability_json(tmp_path: Path) -> None:
 def test_lakehouse_dialect_follows_the_engine_dbt_runs_on(monkeypatch: pytest.MonkeyPatch) -> None:
     import phlo.application.discovery as discovery
     import phlo.capabilities as capabilities
+
     import phlo_dbt.runtime_config as runtime_config
 
     class Config:
@@ -365,6 +366,7 @@ def test_cli_note_names_a_destination_outside_the_lakehouse(
 
 def test_a_model_that_would_replace_its_source_table_is_refused() -> None:
     from phlo.exceptions import PhloCapabilitySetupError
+
     from phlo_dbt.assets import refuse_models_over_sources
 
     manifest = {

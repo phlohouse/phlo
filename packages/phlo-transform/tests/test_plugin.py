@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import re
-
 from importlib.metadata import entry_points
 from pathlib import Path
 
 import pytest
-
 from phlo import transform
 from phlo.plugins.discovery import discover_plugins, get_global_registry
+
 from phlo_transform.plugin import TransformAssetProvider, TransformProvider
 
 
@@ -85,6 +84,7 @@ def test_engine_is_built_into_the_images_only_when_the_project_uses_it(
     tmp_path, monkeypatch
 ) -> None:
     from phlo.plugins.compose.image_build import contributed_build_args, render_dockerfile
+
     from phlo_transform.binary import ENGINE_IMAGE, ENGINE_REVISION
     from phlo_transform.image_build import image_build
 

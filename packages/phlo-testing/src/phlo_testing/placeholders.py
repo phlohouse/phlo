@@ -27,12 +27,14 @@ For comprehensive testing guide, see: docs/guides/test-a-project.md
 """
 
 import json
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterator, List, Optional, Union
+from typing import Any
 
 import pandas as pd
 from phlo.logging import get_logger
+
 from phlo_testing.mock_iceberg import MockIcebergCatalog
 
 logger = get_logger(__name__)
@@ -63,7 +65,7 @@ class MockDLTSource:
 
     def __init__(
         self,
-        data: Union[List[Dict[str, Any]], pd.DataFrame],
+        data: list[dict[str, Any]] | pd.DataFrame,
         resource_name: str = "mock_resource",
     ):
         """Initialize mock DLT source.
@@ -80,10 +82,9 @@ class MockDLTSource:
 
         self.resource_name = resource_name
 
-    def __iter__(self) -> Iterator[Dict[str, Any]]:
+    def __iter__(self) -> Iterator[dict[str, Any]]:
         """Yield each data record in turn."""
-        for row in self.data:
-            yield row
+        yield from self.data
 
     def __call__(self):
         """Return self so the source is callable like a DLT resource."""
@@ -111,7 +112,7 @@ class MockDLTSource:
 
 @contextmanager
 def mock_dlt_source(
-    data: Union[List[Dict[str, Any]], pd.DataFrame],
+    data: list[dict[str, Any]] | pd.DataFrame,
     resource_name: str = "mock_resource",
 ):
     """Context manager for mocking DLT sources.
@@ -154,9 +155,9 @@ class TestAssetResult:
     def __init__(
         self,
         success: bool,
-        data: Optional[pd.DataFrame] = None,
-        error: Optional[Exception] = None,
-        metadata: Optional[Dict[str, Any]] = None,
+        data: pd.DataFrame | None = None,
+        error: Exception | None = None,
+        metadata: dict[str, Any] | None = None,
     ):
         """Initialize test result from its success flag, optional data,
         optional error, and optional metadata."""
@@ -175,8 +176,8 @@ class TestAssetResult:
 def test_asset_execution(
     asset_fn: Callable[..., Any],
     partition: str,
-    mock_data: Optional[Union[List[Dict[str, Any]], pd.DataFrame]] = None,
-    validation_schema: Optional[Any] = None,
+    mock_data: list[dict[str, Any]] | pd.DataFrame | None = None,
+    validation_schema: Any | None = None,
 ) -> TestAssetResult:
     """Test asset execution with mocked dependencies.
 
@@ -300,8 +301,8 @@ def test_asset_execution(
 
 
 def load_fixture(
-    path: Union[str, Path],
-) -> Union[pd.DataFrame, List[Dict[str, Any]], Dict[str, Any]]:
+    path: str | Path,
+) -> pd.DataFrame | list[dict[str, Any]] | dict[str, Any]:
     """Load test fixture from file.
 
     Supports JSON, CSV, and Parquet files, detecting the format from the
@@ -331,27 +332,25 @@ def load_fixture(
     suffix = path.suffix.lower()
 
     if suffix == ".json":
-        with open(path, "r") as f:
-            data = json.load(f)
+        with path.open() as f:
+            return json.load(f)
         # JSON payloads pass through unchanged so they can feed MockDLTSource
         # directly.
-        return data
 
-    elif suffix == ".csv":
+    if suffix == ".csv":
         return pd.read_csv(path)
 
-    elif suffix == ".parquet":
+    if suffix == ".parquet":
         return pd.read_parquet(path)
 
-    else:
-        raise ValueError(
-            f"Unsupported fixture format: {suffix}. Supported formats: .json, .csv, .parquet"
-        )
+    raise ValueError(
+        f"Unsupported fixture format: {suffix}. Supported formats: .json, .csv, .parquet"
+    )
 
 
 def save_fixture(
-    data: Union[pd.DataFrame, List[Dict[str, Any]], Dict[str, Any]],
-    path: Union[str, Path],
+    data: pd.DataFrame | list[dict[str, Any]] | dict[str, Any],
+    path: str | Path,
     pretty: bool = True,
 ) -> None:
     """Save test data as fixture file.
@@ -385,7 +384,7 @@ def save_fixture(
     suffix = path.suffix.lower()
 
     if suffix == ".json":
-        with open(path, "w") as f:
+        with path.open("w") as f:
             if pretty:
                 json.dump(data, f, indent=2, default=str)
             else:

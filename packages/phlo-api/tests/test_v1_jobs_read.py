@@ -465,9 +465,8 @@ def test_failure_diagnostics_and_captured_logs_are_returned(api, monkeypatch):
 
 
 def test_run_diagnostics_queries_match_installed_dagster_schema():
-    from graphql import parse, validate
-
     from dagster_graphql.schema import create_schema
+    from graphql import parse, validate
 
     schema = create_schema().graphql_schema
     for query in (v1_jobs.RUN_QUERY, v1_jobs.RUN_CAPTURED_LOGS_QUERY):
@@ -906,7 +905,7 @@ def test_job_membership_uses_exact_repository_and_location_not_workspace_winner(
 
     for wrong_origin in ({"name": "unrelated"}, {"location": {"name": "stage_loc"}}):
 
-        async def out_of_scope(url, query, variables=None):
+        async def out_of_scope(url, query, variables=None, wrong_origin=wrong_origin):
             result = await graphql(url, query, variables)
             if "V1AssetJobs" in query:
                 result["data"]["repositoryOrError"]["assetNodes"][0]["repository"].update(
@@ -927,8 +926,9 @@ def test_real_dagster_job_membership_survives_overlapping_location_asset_keys(
     from dagster_graphql.test.utils import SCHEMA
     from phlo.capabilities import AuthPrincipal
     from phlo.security.adapters import EnforcementResult
-    from phlo_api.api import operation_controls, v1_assets
     from phlo_dagster import authorization_middleware
+
+    from phlo_api.api import operation_controls, v1_assets
 
     definitions = tmp_path / "definitions.py"
     definitions.write_text("""
@@ -975,75 +975,75 @@ def definitions():
     monkeypatch.setattr(
         operation_controls, "require_scope", lambda request, scope: {"subject": "operator"}
     )
-    with dg.instance_for_test() as instance:
-        with WorkspaceProcessContext(
-            instance, WorkspaceFileTarget(paths=[str(workspace)])
-        ) as process:
-            with process.create_request_context() as context:
-                # Run the queries through Phlo's Dagster authorization middleware so
-                # every root field must yield an authoritative resource identity.
-                middleware = authorization_middleware.DagsterGraphQLAuthorizationMiddleware()
-                monkeypatch.setattr(
-                    middleware,
-                    "_extract_principal",
-                    lambda info: AuthPrincipal(subject="phlo-api", principal_type="service"),
-                )
-                monkeypatch.setattr(
-                    authorization_middleware, "enforce", lambda **_: EnforcementResult.allow()
-                )
+    with (
+        dg.instance_for_test() as instance,
+        WorkspaceProcessContext(instance, WorkspaceFileTarget(paths=[str(workspace)])) as process,
+        process.create_request_context() as context,
+    ):
+        # Run the queries through Phlo's Dagster authorization middleware so
+        # every root field must yield an authoritative resource identity.
+        middleware = authorization_middleware.DagsterGraphQLAuthorizationMiddleware()
+        monkeypatch.setattr(
+            middleware,
+            "_extract_principal",
+            lambda info: AuthPrincipal(subject="phlo-api", principal_type="service"),
+        )
+        monkeypatch.setattr(
+            authorization_middleware, "enforce", lambda **_: EnforcementResult.allow()
+        )
 
-                async def graphql(url, query, variables=None):
-                    result = await SCHEMA.execute_async(
-                        query,
-                        context_value=context,
-                        variable_values=variables or {},
-                        middleware=[middleware],
-                    )
-                    context.loaders.clear()
-                    assert not result.errors, result.errors
-                    return result.formatted
+        async def graphql(url, query, variables=None):
+            result = await SCHEMA.execute_async(
+                query,
+                context_value=context,
+                variable_values=variables or {},
+                middleware=[middleware],
+            )
+            context.loaders.clear()
+            assert not result.errors, result.errors
+            return result.formatted
 
-                monkeypatch.setattr(v1_jobs, "graphql_request", graphql)
-                monkeypatch.setattr(v1_assets, "graphql_request", graphql)
-                for env in ("prod", "staging"):
-                    result = asyncio.run(
-                        v1_jobs.v1_jobs(
-                            Request(
-                                {
-                                    "type": "http",
-                                    "headers": [],
-                                    "query_string": f"env={env}".encode(),
-                                }
-                            ),
-                            env=env,
-                        )
-                    )
-                    jobs = {job.id: job for job in result.items}
-                    assert jobs["hourly"].selected_assets == [["shared", "source"]]
-                    assert jobs["daily"].selected_assets == [["shared", "report"]]
-                    assert sorted(jobs["__ASSET_JOB"].selected_assets) == [
-                        ["shared", "report"],
-                        ["shared", "source"],
-                    ]
-                    assert all(job.repository_name == "telemetry" for job in jobs.values())
-                targets = asyncio.run(
-                    v1_jobs.preflight_incident_pause(
-                        Request({"type": "http", "headers": [], "query_string": b"env=staging"}),
-                        env="staging",
-                        asset_ids=["shared.source"],
-                    )
+        monkeypatch.setattr(v1_jobs, "graphql_request", graphql)
+        monkeypatch.setattr(v1_assets, "graphql_request", graphql)
+        for env in ("prod", "staging"):
+            result = asyncio.run(
+                v1_jobs.v1_jobs(
+                    Request(
+                        {
+                            "type": "http",
+                            "headers": [],
+                            "query_string": f"env={env}".encode(),
+                        }
+                    ),
+                    env=env,
                 )
-                assert [
-                    (
-                        target["location"],
-                        target["repository_name"],
-                        target["schedule_id"],
-                        target["asset_ids"],
-                    )
-                    for target in targets
-                ] == [
-                    ("stage_loc", "telemetry", "gold_daily", ["shared/report"]),
-                ]
+            )
+            jobs = {job.id: job for job in result.items}
+            assert jobs["hourly"].selected_assets == [["shared", "source"]]
+            assert jobs["daily"].selected_assets == [["shared", "report"]]
+            assert sorted(jobs["__ASSET_JOB"].selected_assets) == [
+                ["shared", "report"],
+                ["shared", "source"],
+            ]
+            assert all(job.repository_name == "telemetry" for job in jobs.values())
+        targets = asyncio.run(
+            v1_jobs.preflight_incident_pause(
+                Request({"type": "http", "headers": [], "query_string": b"env=staging"}),
+                env="staging",
+                asset_ids=["shared.source"],
+            )
+        )
+        assert [
+            (
+                target["location"],
+                target["repository_name"],
+                target["schedule_id"],
+                target["asset_ids"],
+            )
+            for target in targets
+        ] == [
+            ("stage_loc", "telemetry", "gold_daily", ["shared/report"]),
+        ]
 
 
 def test_incident_pause_uses_explicit_gold_graph_and_preserves_actor_scope(api, tmp_path):
@@ -1274,6 +1274,7 @@ def test_incident_preflight_uses_staging_repository_graph_and_rejects_local_ambi
 def test_operational_windows_merge_without_overriding_operator_policy(api):
     client, _, monkeypatch = api
     from phlo.plugins.observatory_settings import StorageUnavailableError
+
     from phlo_api.observatory_api import settings
 
     operator = {

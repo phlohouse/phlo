@@ -28,12 +28,12 @@ import shlex
 from pathlib import Path
 
 import yaml
-
 from phlo.cli.infrastructure.command import CommandError, run_command
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.infrastructure import find_service_container
 from phlo.logging import get_logger
 from phlo.plugins.compose.secret_env import with_secret_env
+
 from phlo_dbt.exec_env import exec_command
 from phlo_dbt.settings import get_settings
 

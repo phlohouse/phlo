@@ -852,7 +852,7 @@ def test_observatory_capabilities_enable_manifest_backed_operations(monkeypatch)
     monkeypatch.setattr(
         "phlo_api.observatory_api.observatory._load_capability_registry", lambda: None
     )
-    monkeypatch.setattr("phlo_api.observatory_api.observatory._load_services", lambda: [])
+    monkeypatch.setattr("phlo_api.observatory_api.observatory._load_services", list)
     monkeypatch.setattr(
         "phlo_api.observatory_api.observatory._load_lakehouse_manifest",
         lambda: {
@@ -885,7 +885,7 @@ def test_observatory_capabilities_gate_provider_pages_when_providers_are_absent(
     monkeypatch.setattr(
         "phlo_api.observatory_api.observatory._load_capability_registry", lambda: None
     )
-    monkeypatch.setattr("phlo_api.observatory_api.observatory._load_services", lambda: [])
+    monkeypatch.setattr("phlo_api.observatory_api.observatory._load_services", list)
 
     payload = _load_capabilities().model_dump()
 

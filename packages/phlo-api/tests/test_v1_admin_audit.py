@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
+import json
 from contextlib import contextmanager
 from dataclasses import replace
-import json
 
 import psycopg2
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
-
 from phlo.audit.events import CanonicalAuditEvent
 from phlo.compliance.audit.sealed import GENESIS_HASH, SealedAuditRecord
 from phlo.compliance.audit.store import InMemoryAuditStore
+
 from phlo_api.api import v1_admin_audit
 from phlo_api.errors import PhloApiError, error_envelope
 

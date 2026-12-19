@@ -106,7 +106,7 @@ def discover_workspaces(project_root: Path) -> list[Path]:
     """Return candidate workspace roots in deterministic precedence order."""
 
     candidates: list[Path] = []
-    for relative in (Path("transforms"), Path("workflows") / "transforms", Path(".")):
+    for relative in (Path("transforms"), Path("workflows") / "transforms", Path()):
         marker = project_root / relative / WORKSPACE_MARKER
         if marker.is_file():
             candidates.append(marker.parent)

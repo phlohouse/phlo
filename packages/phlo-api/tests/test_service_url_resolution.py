@@ -13,12 +13,11 @@ from unittest.mock import Mock, patch
 
 import pytest
 import yaml
-
 from phlo.plugins.compose import ComposeGenerator
 from phlo.plugins.discovery import ServiceDefinition
+
 from phlo_api.observatory_api import dagster, trino
-from phlo_api.observatory_api.observatory_models import ObservatoryExternalLink
-from phlo_api.observatory_api.observatory_models import ObservatoryHealth
+from phlo_api.observatory_api.observatory_models import ObservatoryExternalLink, ObservatoryHealth
 from phlo_api.observatory_api.observatory_services import (
     merge_service_links,
     native_service_override,

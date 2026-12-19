@@ -6,6 +6,7 @@ from pandera.pandas import DataFrameModel
 pytest.importorskip("pyiceberg")
 
 from phlo.exceptions import PhloConfigError
+
 from phlo_dlt.decorator import clear_ingestion_assets, get_ingestion_assets, phlo_ingestion
 
 

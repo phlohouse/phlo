@@ -12,8 +12,8 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
-
 from phlo.exceptions import PhloDiscoveryError
+
 from phlo_dagster.framework.discovery import discover_user_workflows
 
 
@@ -86,6 +86,6 @@ def test_build_definitions_surfaces_workflow_discovery_errors() -> None:
                 "broken module=workflows.broken path=workflows/broken.py"
             ),
         ),
+        pytest.raises(PhloDiscoveryError, match="workflows.broken"),
     ):
-        with pytest.raises(PhloDiscoveryError, match="workflows.broken"):
-            definitions.build_definitions(workflows_path="workflows")
+        definitions.build_definitions(workflows_path="workflows")

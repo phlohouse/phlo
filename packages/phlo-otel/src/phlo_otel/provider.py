@@ -18,6 +18,7 @@ import atexit
 import importlib
 import os
 import socket
+import threading
 from typing import Any, cast
 
 from phlo.config import get_settings
@@ -171,6 +172,9 @@ def _signal_export_enabled(
     return default_enabled
 
 
+_init_lock = threading.Lock()
+
+
 def _ensure_initialized() -> None:
     """Set up global TracerProvider and MeterProvider once.
 
@@ -182,37 +186,40 @@ def _ensure_initialized() -> None:
     global _initialized, _logger_provider, _meter_provider, _tracer_provider
     if _initialized:
         return
+    with _init_lock:
+        if _initialized:
+            return
 
-    resource_attributes = _build_resource_attributes()
-    resource = Resource.create(resource_attributes)
+        resource_attributes = _build_resource_attributes()
+        resource = Resource.create(resource_attributes)
 
-    tracer_provider = None
-    if _traces_export_enabled():
-        tracer_provider = TracerProvider(resource=resource)
-        tracer_provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
-        trace.set_tracer_provider(tracer_provider)
+        tracer_provider = None
+        if _traces_export_enabled():
+            tracer_provider = TracerProvider(resource=resource)
+            tracer_provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
+            trace.set_tracer_provider(tracer_provider)
 
-    logger_provider = None
-    if _logs_export_enabled():
-        logger_provider = LoggerProvider(resource=resource)
-        logger_provider.add_log_record_processor(BatchLogRecordProcessor(OTLPLogExporter()))
+        logger_provider = None
+        if _logs_export_enabled():
+            logger_provider = LoggerProvider(resource=resource)
+            logger_provider.add_log_record_processor(BatchLogRecordProcessor(OTLPLogExporter()))
 
-    meter_provider = None
-    if _metrics_export_enabled():
-        metric_reader = PeriodicExportingMetricReader(OTLPMetricExporter())
-        meter_provider = MeterProvider(resource=resource, metric_readers=[metric_reader])
-        metrics.set_meter_provider(meter_provider)
+        meter_provider = None
+        if _metrics_export_enabled():
+            metric_reader = PeriodicExportingMetricReader(OTLPMetricExporter())
+            meter_provider = MeterProvider(resource=resource, metric_readers=[metric_reader])
+            metrics.set_meter_provider(meter_provider)
 
-    _logger_provider = logger_provider
-    _tracer_provider = tracer_provider
-    _meter_provider = meter_provider
-    _initialized = True
-    logger.info(
-        "otel_initialized",
-        service_name=resource_attributes[SERVICE_NAME],
-        service_namespace=resource_attributes["service.namespace"],
-        environment=resource_attributes["deployment.environment"],
-    )
+        _logger_provider = logger_provider
+        _tracer_provider = tracer_provider
+        _meter_provider = meter_provider
+        _initialized = True
+        logger.info(
+            "otel_initialized",
+            service_name=resource_attributes[SERVICE_NAME],
+            service_namespace=resource_attributes["service.namespace"],
+            environment=resource_attributes["deployment.environment"],
+        )
 
 
 def get_tracer() -> Tracer:
@@ -264,7 +271,10 @@ def get_log_emitter() -> Any:
         ...     )
         ...     emitter.emit(log_record)
     """
-    _ensure_initialized()
+    if _logger_provider is None:
+        if not _logs_export_enabled():
+            return None
+        _ensure_initialized()
     if _logger_provider is None:
         return None
     return _logger_provider.get_logger(INSTRUMENTATION_NAME, INSTRUMENTATION_VERSION)
@@ -280,17 +290,21 @@ def shutdown_otel() -> None:
     """
     global _initialized, _logger_provider, _meter_provider, _tracer_provider
 
-    for provider in (_logger_provider, _meter_provider, _tracer_provider):
-        if provider is None or not _provider_needs_shutdown(provider):
-            continue
-        shutdown = getattr(provider, "shutdown", None)
-        if callable(shutdown):
-            shutdown()
+    with _init_lock:
+        for provider in (_logger_provider, _meter_provider, _tracer_provider):
+            if provider is None or not _provider_needs_shutdown(provider):
+                continue
+            shutdown = getattr(provider, "shutdown", None)
+            if callable(shutdown):
+                try:
+                    shutdown()
+                except Exception:  # noqa: BLE001  # reason: one provider failing to flush must not skip remaining providers
+                    logger.warning("otel_provider_shutdown_failed", exc_info=True)
 
-    _logger_provider = None
-    _meter_provider = None
-    _tracer_provider = None
-    _initialized = False
+        _logger_provider = None
+        _meter_provider = None
+        _tracer_provider = None
+        _initialized = False
 
 
 def _provider_needs_shutdown(provider: Any) -> bool:
@@ -301,11 +315,11 @@ def _provider_needs_shutdown(provider: Any) -> bool:
     already shut down.
     """
     if hasattr(provider, "_shutdown"):
-        return not bool(getattr(provider, "_shutdown"))
+        return not bool(provider._shutdown)
     if hasattr(provider, "_at_exit_handler"):
-        return getattr(provider, "_at_exit_handler") is not None
+        return provider._at_exit_handler is not None
     if hasattr(provider, "_atexit_handler"):
-        return getattr(provider, "_atexit_handler") is not None
+        return provider._atexit_handler is not None
     return True
 
 

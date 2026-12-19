@@ -14,9 +14,9 @@ from types import SimpleNamespace
 
 import pytest
 from click.testing import CliRunner
+from phlo.plugins.compose.secret_env import with_secret_env
 
 import phlo_dbt.settings as dbt_settings
-from phlo.plugins.compose.secret_env import with_secret_env
 from phlo_dbt.cli_plugin import DbtCliPlugin, dbt_group
 
 

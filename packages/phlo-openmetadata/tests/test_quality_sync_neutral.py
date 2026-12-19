@@ -5,11 +5,11 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
-import phlo_openmetadata.quality_sync as quality_sync
 import pytest
-from phlo_openmetadata.quality_sync import QualityCheckMapper
-
 from phlo.capabilities import QualityCheckDescription
+
+import phlo_openmetadata.quality_sync as quality_sync
+from phlo_openmetadata.quality_sync import QualityCheckMapper
 
 _KINDS = {
     "not_null": QualityCheckDescription("not_null", ("a", "b"), {"allow_threshold": 0.1}),

@@ -25,7 +25,21 @@ def commands(selection: dict[str, object]) -> list[list[str]]:
             )
         )
         if "all" in selection["reasons"]:
-            checks.append(["uv", "run", "--locked", "pytest", "-m", "not integration"])
+            checks.append(
+                [
+                    "uv",
+                    "run",
+                    "--locked",
+                    "pytest",
+                    "-m",
+                    "not integration",
+                    "-n",
+                    "auto",
+                    "--dist",
+                    "worksteal",
+                    "--timeout=300",
+                ]
+            )
         else:
             # Groups repeat once per CI Python version; local checks use one interpreter.
             packages = dict.fromkeys(
@@ -58,7 +72,7 @@ def commands(selection: dict[str, object]) -> list[list[str]]:
         checks.append(["make", "lint-ts", "format-ts", "typecheck-ts"])
         checks.extend(
             ["npm", "--prefix", "packages/phlo-observatory/src/phlo_observatory", "run", task]
-            for task in ("test", "build")
+            for task in ("knip", "test", "build")
         )
     if selection["docs"]:
         checks.append(["python3", "scripts/check_markdown_links.py"])

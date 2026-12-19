@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import pytest
-
 from phlo.config.object_store import parse_location
+
 from phlo_azure.settings import KEY_FILE, container_from_config, generate_provides, parse_key
 
 LOCATION = "abfss://lake@acmedata.dfs.core.windows.net/phlo"

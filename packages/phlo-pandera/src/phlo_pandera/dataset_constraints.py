@@ -8,10 +8,10 @@ from decimal import Decimal, localcontext
 from typing import Any
 
 import pandas as pd
-
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.helpers.quality import QualityRule
 from phlo.helpers.sql import literal, quote_identifier
+
 from phlo_pandera.checks import QualityCheck, QualityCheckResult
 from phlo_pandera.partitioning import PartitionScope, apply_partition_scope
 

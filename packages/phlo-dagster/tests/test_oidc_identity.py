@@ -12,9 +12,6 @@ import time
 
 import httpx
 import pytest
-
-from phlo_dagster.oidc_identity import OIDCIdentityValidator
-
 from _oidc_test_helpers import (
     AUDIENCE,
     ISSUER,
@@ -24,6 +21,8 @@ from _oidc_test_helpers import (
     key_and_jwks,
     token,
 )
+
+from phlo_dagster.oidc_identity import OIDCIdentityValidator
 
 
 def _configure(monkeypatch, *, allow_http: bool = True) -> None:

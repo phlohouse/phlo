@@ -12,6 +12,7 @@ from typing import Any
 
 from phlo.capabilities.interfaces import SourceOffsetRange
 from phlo.logging import get_logger
+
 from phlo_kafka.settings import get_settings
 
 _CONSUME_POLL_TIMEOUT_SECONDS = 5.0

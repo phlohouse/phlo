@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from phlo.logging import get_logger
+
 from phlo_dbt import build_history
 from phlo_dbt.transformer import DbtTransformer
 

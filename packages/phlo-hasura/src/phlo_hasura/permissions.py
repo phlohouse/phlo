@@ -18,10 +18,11 @@ Example:
 
 import json
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
+
+from phlo.logging import get_logger
 
 from phlo_hasura.client import HasuraClient
-from phlo.logging import get_logger
 
 logger = get_logger(__name__)
 
@@ -40,7 +41,7 @@ class HasuraPermissionManager:
         >>> manager.save_permissions(current, "backup.json")
     """
 
-    def __init__(self, client: Optional[HasuraClient] = None):
+    def __init__(self, client: HasuraClient | None = None):
         """Initialize permission manager.
 
         Example:
@@ -65,16 +66,16 @@ class HasuraPermissionManager:
         config_path = Path(config_path)
 
         if config_path.suffix == ".json":
-            with open(config_path) as f:
+            with config_path.open() as f:
                 return json.load(f)
 
         elif config_path.suffix in [".yaml", ".yml"]:
             try:
                 import yaml
-            except ImportError:
-                raise ImportError("PyYAML required for YAML config files")
+            except ImportError as err:
+                raise ImportError("PyYAML required for YAML config files") from err
 
-            with open(config_path) as f:
+            with config_path.open() as f:
                 return yaml.safe_load(f) or {}
 
         else:
@@ -122,35 +123,43 @@ class HasuraPermissionManager:
                 logger.info("Syncing %s...", table_path)
 
             permission_syncers = {
-                "select": lambda role, perm_config: self.client.create_select_permission(
-                    schema,
-                    table,
-                    role,
-                    filter=perm_config.get("filter", {}),
-                    columns=perm_config.get("columns"),
+                "select": lambda role, perm_config, schema=schema, table=table: (
+                    self.client.create_select_permission(
+                        schema,
+                        table,
+                        role,
+                        filter=perm_config.get("filter", {}),
+                        columns=perm_config.get("columns"),
+                    )
                 ),
-                "insert": lambda role, perm_config: self.client.create_insert_permission(
-                    schema,
-                    table,
-                    role,
-                    check=perm_config.get("check", {}),
-                    columns=perm_config.get("columns"),
-                    set=perm_config.get("set"),
+                "insert": lambda role, perm_config, schema=schema, table=table: (
+                    self.client.create_insert_permission(
+                        schema,
+                        table,
+                        role,
+                        check=perm_config.get("check", {}),
+                        columns=perm_config.get("columns"),
+                        set=perm_config.get("set"),
+                    )
                 ),
-                "update": lambda role, perm_config: self.client.create_update_permission(
-                    schema,
-                    table,
-                    role,
-                    filter=perm_config.get("filter", {}),
-                    check=perm_config.get("check", {}),
-                    columns=perm_config.get("columns"),
-                    set=perm_config.get("set"),
+                "update": lambda role, perm_config, schema=schema, table=table: (
+                    self.client.create_update_permission(
+                        schema,
+                        table,
+                        role,
+                        filter=perm_config.get("filter", {}),
+                        check=perm_config.get("check", {}),
+                        columns=perm_config.get("columns"),
+                        set=perm_config.get("set"),
+                    )
                 ),
-                "delete": lambda role, perm_config: self.client.create_delete_permission(
-                    schema,
-                    table,
-                    role,
-                    filter=perm_config.get("filter", {}),
+                "delete": lambda role, perm_config, schema=schema, table=table: (
+                    self.client.create_delete_permission(
+                        schema,
+                        table,
+                        role,
+                        filter=perm_config.get("filter", {}),
+                    )
                 ),
             }
 
@@ -261,16 +270,16 @@ class HasuraPermissionManager:
         output_path = Path(output_path)
 
         if format == "json":
-            with open(output_path, "w") as f:
+            with output_path.open("w") as f:
                 json.dump(config, f, indent=2)
 
         elif format == "yaml":
             try:
                 import yaml
-            except ImportError:
-                raise ImportError("PyYAML required for YAML format")
+            except ImportError as err:
+                raise ImportError("PyYAML required for YAML format") from err
 
-            with open(output_path, "w") as f:
+            with output_path.open("w") as f:
                 yaml.dump(config, f, default_flow_style=False, sort_keys=False)
 
         else:
@@ -291,7 +300,7 @@ class RoleHierarchy:
         >>> expanded = hierarchy.expand_permissions(config)
     """
 
-    def __init__(self, hierarchy: Optional[dict[str, list[str]]] = None):
+    def __init__(self, hierarchy: dict[str, list[str]] | None = None):
         """Initialize role hierarchy.
 
         Example:

@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import click
 import requests
-
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import command_failed_error
+
 from phlo_polaris.authorization import get_polaris_cli_adapter
 
 

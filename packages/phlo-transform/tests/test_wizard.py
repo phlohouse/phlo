@@ -6,6 +6,7 @@ import sqlite3
 from contextlib import closing
 
 from phlo.capabilities import WorkflowScaffoldContext
+
 from phlo_transform.plugin import TransformProvider
 from phlo_transform.wizard import CONTRIBUTION_ID, scaffold
 

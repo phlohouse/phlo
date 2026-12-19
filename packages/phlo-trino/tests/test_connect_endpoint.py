@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from phlo.connect import ConnectContext
+
 from phlo_trino.connect import TrinoConnectEndpoint
 from phlo_trino.plugin import TrinoResourceProvider
 

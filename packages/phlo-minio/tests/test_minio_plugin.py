@@ -9,6 +9,7 @@ backed by MinioResourceProvider.
 from pathlib import Path
 
 from phlo.plugins.discovery._service_definition import ServiceDefinition
+
 from phlo_minio.plugin import (
     MinioObjectStoreProvider,
     MinioResourceProvider,

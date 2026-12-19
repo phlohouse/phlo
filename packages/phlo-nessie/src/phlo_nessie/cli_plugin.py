@@ -8,11 +8,10 @@ Registers the nessie catalog and branch command groups via phlo.plugins.base.
 
 from __future__ import annotations
 
-
 from phlo.plugins.base import cli_command_plugin_class
+
 from phlo_nessie.cli_branch import branch
 from phlo_nessie.cli_catalog import catalog
-
 
 NessieCliPlugin = cli_command_plugin_class(
     "NessieCliPlugin",

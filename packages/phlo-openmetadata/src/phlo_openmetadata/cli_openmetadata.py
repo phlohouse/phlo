@@ -16,11 +16,11 @@ import json
 import sys
 
 import click
-from rich.console import Console
-
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import echo_json, json_option, user_error
 from phlo.logging import get_logger
+from rich.console import Console
+
 from phlo_openmetadata.authorization import get_openmetadata_adapter
 from phlo_openmetadata.capabilities import resolve_catalog_scanner
 from phlo_openmetadata.dbt_sync import DbtManifestParser

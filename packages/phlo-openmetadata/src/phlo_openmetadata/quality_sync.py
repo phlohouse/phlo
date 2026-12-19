@@ -20,14 +20,14 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
-from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Any, Optional, TypeAlias, TypeVar
+from datetime import UTC, datetime
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from phlo.application.discovery import discover_capabilities
 from phlo.capabilities import QualityCheckDescription, get_capability_registry
 from phlo.logging import get_logger
 
-QualityCheckResult: TypeAlias = Any
+type QualityCheckResult = Any
 
 
 def describe_check(check: Any) -> QualityCheckDescription | None:
@@ -57,7 +57,7 @@ T = TypeVar("T")
 logger = get_logger(__name__)
 
 
-def _publish_items(
+def _publish_items[T](
     items: list[T],
     publish_fn: Callable[[T], None],
     item_name_fn: Callable[[T], str],
@@ -161,7 +161,7 @@ class QualityCheckMapper:
         cls,
         check: Any,
         table_fqn: str,
-        test_suite_name: Optional[str] = None,
+        test_suite_name: str | None = None,
     ) -> dict[str, Any]:
         """Convert a quality check to OpenMetadata test case format.
 
@@ -198,7 +198,7 @@ class QualityCheckMapper:
         cls,
         check_result: QualityCheckResult,
         test_case_fqn: str,
-        execution_timestamp: Optional[datetime] = None,
+        execution_timestamp: datetime | None = None,
     ) -> dict[str, Any]:
         """Convert a check result to OpenMetadata test result format.
 
@@ -206,7 +206,7 @@ class QualityCheckMapper:
         (message and metadata) are included only when the check failed.
         """
         if execution_timestamp is None:
-            execution_timestamp = datetime.now(timezone.utc)
+            execution_timestamp = datetime.now(UTC)
 
         return {
             "result": "Success" if check_result.passed else "Failed",
@@ -473,7 +473,7 @@ class QualityCheckPublisher:
         self,
         checks: list[Any],
         table_fqn: str,
-        test_suite_name: Optional[str] = None,
+        test_suite_name: str | None = None,
     ) -> dict[str, int]:
         """Map each check to an OpenMetadata test case and create it.
 
@@ -533,7 +533,9 @@ class QualityCheckPublisher:
                 self.om_client.publish_test_result(
                     test_case_fqn=test_case_fqn,
                     result=om_result["result"],
-                    test_execution_date=datetime.fromtimestamp(om_result["timestamp"] / 1000),
+                    test_execution_date=datetime.fromtimestamp(
+                        om_result["timestamp"] / 1000, tz=UTC
+                    ),
                     result_value=om_result.get("result_value"),
                 )
 

@@ -6,7 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
-from phlo.capabilities import AuthPrincipal, AuthorizationDecision, Principal
+from phlo.capabilities import AuthorizationDecision, AuthPrincipal, Principal
+
 from phlo_api import incidents, notifications, security_manifest
 from phlo_api.main import app
 

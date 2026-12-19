@@ -11,9 +11,9 @@ from __future__ import annotations
 
 import os
 
+from phlo.plugins.base import CatalogPlugin, PluginMetadata
 from phlo.plugins.object_store import object_store_addressing
 
-from phlo.plugins.base import CatalogPlugin, PluginMetadata
 from phlo_polaris.settings import get_settings
 
 

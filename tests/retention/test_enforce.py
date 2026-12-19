@@ -251,3 +251,24 @@ def test_the_report_counts_removed_files_only_when_the_store_reports_them() -> N
         }
     )
     assert "(0 expired, 13 unreferenced file(s) to remove)" in planned
+
+
+def test_snapshot_expiry_rounds_up_sub_second_durations() -> None:
+    recorded_hours: list[int] = []
+
+    class RecordingStore(FakeStore):
+        def expire_history(
+            self, *, table_name: str, older_than_hours: int, dry_run: bool = True, **_
+        ):
+            recorded_hours.append(older_than_hours)
+            return {"status": "planned" if dry_run else "succeeded", "snapshots_expired": 0}
+
+    _register(
+        "fmt", RecordingStore(_rows()), supports_row_delete=True, supports_snapshot_expiry=True
+    )
+    run_retention(
+        [_policy(snapshots=timedelta(hours=1, microseconds=500_000))],
+        dry_run=True,
+        now=NOW,
+    )
+    assert recorded_hours == [2]

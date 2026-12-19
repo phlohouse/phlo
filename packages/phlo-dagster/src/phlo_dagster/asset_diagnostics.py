@@ -12,15 +12,14 @@ from __future__ import annotations
 
 import inspect
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 import dagster as dg
-
 from phlo.capabilities.specs import AssetSpec
 from phlo.exceptions import PhloDiscoveryError
-
 
 _PROVIDER_METADATA_KEYS = ("provider", "phlo/provider", "provider_name", "source")
 _MODULE_METADATA_KEYS = ("module", "phlo/module", "source_module")

@@ -22,7 +22,6 @@ from email.utils import parsedate_to_datetime
 from typing import Any
 
 import requests
-
 from phlo.logging import get_logger
 
 from phlo_fivetran.settings import FivetranSettings, get_settings

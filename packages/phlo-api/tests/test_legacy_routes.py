@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from phlo_api.route_table import app_routes
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from phlo_api import legacy_routes
 from phlo_api.main import app
+from phlo_api.route_table import app_routes
 
 
 def _routes() -> dict[tuple[str, str], APIRoute]:

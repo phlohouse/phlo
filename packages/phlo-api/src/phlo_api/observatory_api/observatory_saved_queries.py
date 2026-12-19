@@ -8,18 +8,18 @@ StorageCorruptionError rather than surfacing validation details.
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 from pathlib import Path
-import re
 from uuid import uuid4
 
 from fastapi import HTTPException
 
-from phlo_api.observatory_api.observatory_metadata import safe_metadata
 from phlo_api.observatory_api.observatory_durable_state import (
     load_collection,
     mutate_collection,
 )
+from phlo_api.observatory_api.observatory_metadata import safe_metadata
 from phlo_api.observatory_api.observatory_models import (
     ObservatorySavedQuery,
     ObservatorySavedQueryRequest,

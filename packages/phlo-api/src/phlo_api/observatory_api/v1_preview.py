@@ -558,10 +558,9 @@ async def execute_preview(
         raise PreviewUnavailable("Preview capacity is busy; retry later.") from exc
     try:
         async with backend_client() as client, asyncio.timeout(budget.seconds):
-            result = await _run_query(
+            return await _run_query(
                 client, sql, catalog, disconnected, limit, on_progress, should_cancel, budget
             )
-            return result
     except httpx.TimeoutException as exc:
         raise PreviewLimitExceeded("Preview exceeded its execution time budget.") from exc
     except TimeoutError as exc:

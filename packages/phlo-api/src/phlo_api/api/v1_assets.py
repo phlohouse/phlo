@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import base64
 import asyncio
+import base64
 import hashlib
 import json
 import math
@@ -14,26 +14,7 @@ from typing import Annotated, Any, Literal
 
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
-from pydantic import AwareDatetime, Field
-
 from phlo.capabilities.asset_roles import FULL_REFRESH_TAG, SUPPORTED, tag_list_declares
-from phlo.plugins.observatory_settings import (
-    OperationalSettings,
-    get_operational_settings,
-    StorageUnavailableError,
-)
-from phlo_api.api.v1 import _run_on_ref, _target
-from phlo_api.api.v1_query import QuerySessionView, start_exact_asset_count
-from phlo_api.api.authentication import get_request_principal
-from phlo_api.api.asset_preview_filters import preview_filters, preview_where
-from phlo_api.api.operation_controls import shared_operation_controls
-from phlo_api.errors import BackendUnavailableError, BadGatewayError, NotFoundError
-from phlo_api.orchestrator_reads import active_read_model
-from phlo_api.orchestrator_reads import asset_nodes as read_model_asset_nodes
-from phlo_api.orchestrator_reads import call as orchestrator_call
-from phlo_api.orchestrator_reads import check_execution as orchestrator_check_execution
-from phlo_api.orchestrator_reads import require_feature as require_orchestrator_feature
-from phlo_api.orchestrator_reads import run_row as orchestrator_run_row
 from phlo.capabilities.orchestrator_reads import (
     FEATURE_BACKFILL,
     FEATURE_CHECK_HISTORY,
@@ -41,14 +22,17 @@ from phlo.capabilities.orchestrator_reads import (
     FEATURE_PARTITIONS,
     FEATURE_WAP_QUEUE,
 )
-from phlo_api.observatory_api.dagster import graphql_request, resolve_dagster_url
-from phlo_api.observatory_api.v1_preview import (
-    PreviewLimitExceeded,
-    PreviewUnavailable,
-    execute_preview,
-    preview_catalog,
-    quote_table,
+from phlo.plugins.observatory_settings import (
+    OperationalSettings,
+    StorageUnavailableError,
+    get_operational_settings,
 )
+from pydantic import AwareDatetime, Field
+
+from phlo_api.api.asset_preview_filters import preview_filters, preview_where
+from phlo_api.api.authentication import get_request_principal
+from phlo_api.api.operation_controls import shared_operation_controls
+from phlo_api.api.v1 import _run_on_ref, _target
 from phlo_api.api.v1_audit_proposals import (
     AssetAuditProposal,
     AssetAuditProposalRequest,
@@ -56,8 +40,8 @@ from phlo_api.api.v1_audit_proposals import (
     audit_schema_digest,
     create_audit_proposal,
     evaluate_audit_rules,
-    get_audit_proposal,
     generate_check_file,
+    get_audit_proposal,
 )
 from phlo_api.api.v1_git_review import (
     AssetAuditDraftPullRequest,
@@ -68,6 +52,22 @@ from phlo_api.api.v1_git_review import (
     project_git_review_config,
     publish_project_draft_pr,
 )
+from phlo_api.api.v1_query import QuerySessionView, start_exact_asset_count
+from phlo_api.errors import BackendUnavailableError, BadGatewayError, NotFoundError
+from phlo_api.observatory_api.dagster import graphql_request, resolve_dagster_url
+from phlo_api.observatory_api.v1_preview import (
+    PreviewLimitExceeded,
+    PreviewUnavailable,
+    execute_preview,
+    preview_catalog,
+    quote_table,
+)
+from phlo_api.orchestrator_reads import active_read_model
+from phlo_api.orchestrator_reads import asset_nodes as read_model_asset_nodes
+from phlo_api.orchestrator_reads import call as orchestrator_call
+from phlo_api.orchestrator_reads import check_execution as orchestrator_check_execution
+from phlo_api.orchestrator_reads import require_feature as require_orchestrator_feature
+from phlo_api.orchestrator_reads import run_row as orchestrator_run_row
 from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, enforce_http_operation
 from phlo_api.settings import get_deployment_settings
 from phlo_api.usage import QueryUsagePage, read_query_usage
@@ -365,14 +365,14 @@ class AssetPage(WireModel):
 
 
 class AssetDetail(AssetView):
-    columns: list["AssetColumn"]
+    columns: list[AssetColumn]
     schema_observed_at: datetime | None
     schema_source: Literal["materialization", "definition", "catalog", "unavailable"] = (
         "unavailable"
     )
     current_snapshot_id: str | None = None
     sort_order: list[str] | None = None
-    column_lineage: dict[str, list["ColumnLineageDependency"]] | None = None
+    column_lineage: dict[str, list[ColumnLineageDependency]] | None = None
     downstream: list[AssetView] = Field(default_factory=list)
 
 
@@ -1598,7 +1598,9 @@ async def v1_table_access(
 async def v1_table_rollback(
     request: Request, table_name: str, payload: SnapshotRollback, env: Environment = Query()
 ) -> dict[str, Any]:
+    from phlo.capabilities import StaleTableRevision
     from phlo.compliance.signatures.step_up import RecentMfaClaimsChallenge
+
     from phlo_api.api.authentication import authenticate_request
     from phlo_api.api.operation_controls import (
         audit_operation,
@@ -1606,7 +1608,6 @@ async def v1_table_rollback(
         replay_or_execute_async,
         require_scope,
     )
-    from phlo.capabilities import StaleTableRevision
     from phlo_api.table_revisions import table_revision_store
 
     target = _target(request, env)
@@ -2713,7 +2714,7 @@ def _time_range_keys(keys: list[str], fmt: str, start: str | None, end: str | No
         if fmt == "%Y-%m-%d":
             step = timedelta(days=1)
         elif len(boundaries) > 1:
-            step = min(b - a for a, b in zip(boundaries, boundaries[1:]))
+            step = min(b - a for a, b in zip(boundaries, boundaries[1:], strict=False))
         else:
             raise ValueError("partition interval unavailable")
         chosen = [key for key, timestamp in times if first <= timestamp < last]
@@ -2890,8 +2891,9 @@ async def _materialization_plan(
     *,
     allowed_query: frozenset[str] = frozenset({"env"}),
 ) -> dict[str, Any]:
-    from phlo_api.api.v1_branch_workflows import _scoped_reference
     from phlo.security import is_regulated
+
+    from phlo_api.api.v1_branch_workflows import _scoped_reference
 
     target, repository, jobs = await _action_context(
         request, env, asset_id, allowed_query=allowed_query
@@ -2973,9 +2975,10 @@ async def _materialization_plan(
 
 
 def _require_full_refresh_mfa(request: Request) -> None:
-    from phlo_api.api.authentication import authenticate_request
     from phlo.capabilities import AuthenticatedSession
     from phlo.compliance.signatures.step_up import RecentMfaClaimsChallenge
+
+    from phlo_api.api.authentication import authenticate_request
 
     auth = authenticate_request(request)
     if (
@@ -3047,8 +3050,8 @@ async def v1_asset_materialize(
         replay_or_execute_async,
         require_scope,
     )
-    from phlo_api.observatory_api.run_action_contract import require_idempotency_key
     from phlo_api.observatory_api.orchestrator_operations import resolve_orchestrator_operations
+    from phlo_api.observatory_api.run_action_contract import require_idempotency_key
 
     asset_id = asset_id.strip("/")
     target, repository_name, job_names = await _action_context(request, env, asset_id)
@@ -3177,8 +3180,8 @@ async def v1_asset_backfill(
         replay_or_execute_async,
         require_scope,
     )
-    from phlo_api.observatory_api.run_action_contract import require_idempotency_key
     from phlo_api.observatory_api.orchestrator_operations import resolve_orchestrator_operations
+    from phlo_api.observatory_api.run_action_contract import require_idempotency_key
 
     asset_id = asset_id.strip("/")
     if not payload.dry_run and not payload.confirmed:

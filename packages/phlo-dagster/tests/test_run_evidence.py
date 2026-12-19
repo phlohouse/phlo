@@ -7,13 +7,13 @@ from types import SimpleNamespace
 
 import dagster as dg
 import pytest
-
 from phlo.run_evidence import (
     RequiredEvidenceProfile,
     RunEvidenceUnavailable,
     RunReconciler,
     SQLiteRunEvidenceStore,
 )
+
 from phlo_dagster.run_evidence import DagsterRunEvidenceSource
 
 
@@ -426,6 +426,7 @@ def test_local_sqlite_runs_have_independent_replay_safe_event_ids(tmp_path):
 def test_legacy_bare_event_replay_preserves_stage_and_terminal_report():
     from dataclasses import replace
     from datetime import UTC, datetime
+
     from phlo.run_evidence import build_run_report
 
     source = DagsterRunEvidenceSource(

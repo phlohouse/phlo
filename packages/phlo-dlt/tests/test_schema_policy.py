@@ -9,14 +9,14 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 from pandera.pandas import DataFrameModel
-from pyiceberg.catalog.sql import SqlCatalog
-
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
+from phlo_iceberg.resource import IcebergResource
+from pyiceberg.catalog.sql import SqlCatalog
+
 from phlo_dlt.decorator import clear_ingestion_assets, get_ingestion_assets
 from phlo_dlt.dlt_helpers import merge_to_table_store
 from phlo_dlt.registry import TableConfig
-from phlo_iceberg.resource import IcebergResource
 
 
 @pytest.mark.parametrize("policy", ["strict", "additive", "drop_extra"])

@@ -1,24 +1,24 @@
 """Candidate ingestion preserves actor, immutable review and real run/result identity."""
 
 import asyncio
-import json
 import hashlib
+import json
 from collections import OrderedDict
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
-import pytest
-from phlo.exceptions import PhloConfigError
 import httpx
-from graphql import parse, validate
+import pytest
+import security_test_support
 from dagster_graphql.schema import create_schema
-
-from phlo_api.api import v1_upload_ingestion as ingestion
+from graphql import parse, validate
+from phlo.exceptions import PhloConfigError
+from phlo.rbac.models import CanonicalAction
 from phlo_dlt.csv_upload import author_csv_upload
 from security_test_support import authenticated_client
-import security_test_support
-from phlo.rbac.models import CanonicalAction
+
+from phlo_api.api import v1_upload_ingestion as ingestion
 
 
 @pytest.fixture
@@ -311,6 +311,7 @@ def test_failed_destination_retains_reservation_and_inputs_until_same_destinatio
 @pytest.mark.parametrize("unknown", [None, "metadata", "receipt"])
 def test_legacy_candidate_reservation_migration_fails_closed(candidate, unknown):
     from phlo.plugins.observatory_settings import SettingsScope, get_settings_service
+
     from phlo_api.observatory_api.observatory_durable_state import state_namespace
 
     client, path, upload, root = candidate
@@ -357,6 +358,7 @@ def test_legacy_candidate_reservation_migration_fails_closed(candidate, unknown)
 @pytest.mark.parametrize("mismatch", ["review", "actor", "env", "checksum", "recipe_digest"])
 def test_legacy_mismatch_fences_only_its_upload(candidate, mismatch):
     from phlo.plugins.observatory_settings import SettingsScope, get_settings_service
+
     from phlo_api.observatory_api.observatory_durable_state import state_namespace
 
     client, path, upload, root = candidate
@@ -461,6 +463,7 @@ def test_concurrent_legacy_readers_accept_only_identical_migration(
     from copy import deepcopy
 
     from phlo.plugins.observatory_settings import SettingsScope, get_settings_service
+
     from phlo_api.observatory_api import observatory_durable_state as durable
 
     client, path, upload, root = candidate
@@ -484,8 +487,8 @@ def test_concurrent_legacy_readers_accept_only_identical_migration(
     )
     with ExitStack() as stack:
         if store_kind == "postgres":
-            from testcontainers.community.postgres import PostgresContainer
             from phlo_postgres.settings_store import PostgresSettingsStore
+            from testcontainers.community.postgres import PostgresContainer
 
             postgres = stack.enter_context(PostgresContainer("postgres:18-alpine", password="test"))
             monkeypatch.setenv(
@@ -543,6 +546,7 @@ def test_concurrent_legacy_readers_accept_only_identical_migration(
 
 def test_destination_replay_preserves_unknown_candidate_metadata(candidate):
     from phlo.plugins.observatory_settings import SettingsScope, get_settings_service
+
     from phlo_api.observatory_api.observatory_durable_state import state_namespace
 
     client, path, upload, root = candidate
@@ -812,6 +816,7 @@ def test_reclamation_cannot_remove_inputs_for_unresolved_candidates(candidate, s
 
 def test_reclamation_checks_collection_fences_inside_atomic_update(candidate, monkeypatch):
     from phlo.plugins.observatory_settings import SettingsScope, get_settings_service
+
     from phlo_api.observatory_api.observatory_durable_state import state_namespace
 
     client, path, upload, root = candidate

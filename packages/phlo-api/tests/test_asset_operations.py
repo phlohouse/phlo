@@ -6,13 +6,13 @@ import os
 from pathlib import Path
 
 import pytest
+import test_v1_api
+from dagster_graphql.schema import create_schema
 from fastapi import HTTPException
 from graphql import parse, validate
-from dagster_graphql.schema import create_schema
-
-import test_v1_api
 from test_v1_api import _asset_inventory_response
-from phlo_api.api import v1_assets, v1_branch_workflows, operation_controls
+
+from phlo_api.api import operation_controls, v1_assets, v1_branch_workflows
 from phlo_api.observatory_api import orchestrator_operations, run_action_contract
 
 client = test_v1_api.client
@@ -252,7 +252,9 @@ def test_full_refresh_requires_work_branch_confirmation_and_mfa(operations):
 
 def test_full_refresh_accepts_recent_verified_mfa_and_targets_only_root(operations, monkeypatch):
     from datetime import UTC, datetime
-    from phlo.capabilities import AuthPrincipal, AuthResult, AuthenticatedSession
+
+    from phlo.capabilities import AuthenticatedSession, AuthPrincipal, AuthResult
+
     from phlo_api.api import authentication
 
     http, calls, *_ = operations
@@ -290,6 +292,7 @@ def test_full_refresh_accepts_recent_verified_mfa_and_targets_only_root(operatio
 
 def test_adapter_checks_every_selected_asset_permission(monkeypatch):
     import asyncio
+
     from phlo_api.observatory_api import dagster
 
     async def details(key):
@@ -318,9 +321,11 @@ def test_adapter_checks_every_selected_asset_permission(monkeypatch):
 
 def test_adapter_uses_shared_launch_journal_without_local_fallback(monkeypatch, tmp_path):
     import asyncio
+
     from phlo.operations.journal_store import FileOperationJournalStore
-    from phlo_api.observatory_api import dagster
     from phlo_dagster import operations as provider
+
+    from phlo_api.observatory_api import dagster
 
     monkeypatch.delenv("PHLO_OPERATIONS_JOURNAL_DIR", raising=False)
     store = FileOperationJournalStore(tmp_path / "shared-journal")
@@ -445,11 +450,13 @@ def test_duplicate_definitions_execute_in_requested_repository(operations, monke
     import asyncio
     import json
     import time
+
     import dagster as dg
     from dagster._core.workspace.context import WorkspaceProcessContext
     from dagster._core.workspace.load_target import CompositeTarget, PythonFileTarget
     from dagster_graphql.test.utils import execute_dagster_graphql
     from phlo_dagster import operations as provider
+
     from phlo_api.observatory_api import dagster as adapter
 
     http, *_ = operations
@@ -489,90 +496,91 @@ defs = dg.Definitions(assets=[orders, summary], jobs=[dg.define_asset_job("wareh
             "class": "DefaultRunCoordinator",
         }
     }
-    with dg.instance_for_test(temp_dir=str(instance_dir), overrides=overrides) as instance:
-        with WorkspaceProcessContext(instance, CompositeTarget(targets)) as workspace:
-            context = workspace.create_request_context()
+    with (
+        dg.instance_for_test(temp_dir=str(instance_dir), overrides=overrides) as instance,
+        WorkspaceProcessContext(instance, CompositeTarget(targets)) as workspace,
+    ):
+        context = workspace.create_request_context()
 
-            async def graphql(query, variables=None):
-                result = await asyncio.to_thread(execute_dagster_graphql, context, query, variables)
-                assert not result.errors, result.errors
-                return {"data": result.data}
+        async def graphql(query, variables=None):
+            result = await asyncio.to_thread(execute_dagster_graphql, context, query, variables)
+            assert not result.errors, result.errors
+            return {"data": result.data}
 
-            async def transport(url, query, variables, **kwargs):
-                return await graphql(query, variables)
+        async def transport(url, query, variables, **kwargs):
+            return await graphql(query, variables)
 
-            monkeypatch.setattr(v1_assets, "_graphql", graphql)
-            monkeypatch.setattr(adapter, "graphql_request", transport)
-            monkeypatch.setattr(provider, "_graphql", transport)
-            monkeypatch.setattr(
-                orchestrator_operations,
-                "resolve_orchestrator_operations",
-                lambda: orchestrator_operations.LegacyDagsterOrchestratorOperationsProvider(),
-            )
-            plan = estimate(http, env="staging", write_ref="candidate")
-            assert plan.status_code == 200, plan.text
-            assert plan.json()["partition_keys"] == ["2026-09-25", "2026-09-26"]
-            body = action(plan.json()["plan_hash"], write_ref="candidate")
-            # Dagster warns about the deliberately duplicated workspace asset keys.
-            # Assert that warning while exercising the repository-qualified launch.
-            with pytest.warns(
-                UserWarning,
-                match="Found MATERIALIZATION nodes for some asset keys in multiple code locations",
-            ):
-                response = http.post(
-                    "/api/v1/assets/warehouse/orders/materialize?env=staging", json=body
-                )
-            assert response.status_code == 200, response.text
-            assert response.json()["result"]["accepted"] is True, response.text
-            assert (
-                http.post(
-                    "/api/v1/assets/warehouse/orders/materialize?env=staging", json=body
-                ).json()
-                == response.json()
-            )
-            run_ids = response.json()["result"]["run_ids"]
-            assert len(run_ids) == 2
-            deadline = time.monotonic() + 60
-            while (
-                not all(instance.get_run_by_id(run_id).is_finished for run_id in run_ids)
-                and time.monotonic() < deadline
-            ):
-                time.sleep(0.2)
-            for run_id in run_ids:
-                run = instance.get_run_by_id(run_id)
-                assert run.status == dg.DagsterRunStatus.SUCCESS
-                assert (
-                    run.remote_job_origin.repository_origin.code_location_origin.location_name
-                    == "testing_jobs"
-                )
-                assert run.tags["phlo/ref"] == "candidate"
-            assert len(instance.get_runs()) == 2
-            assert not (tmp_path / "production_jobs" / "executed.json").exists()
-            executed = json.loads((tmp_path / "testing_jobs" / "executed.json").read_text())
-            assert executed["count"] in (125, 130)
-            assert json.loads((tmp_path / "testing_jobs" / "summary.json").read_text())[
-                "total"
-            ] in (875, 910)
+        monkeypatch.setattr(v1_assets, "_graphql", graphql)
+        monkeypatch.setattr(adapter, "graphql_request", transport)
+        monkeypatch.setattr(provider, "_graphql", transport)
+        monkeypatch.setattr(
+            orchestrator_operations,
+            "resolve_orchestrator_operations",
+            lambda: orchestrator_operations.LegacyDagsterOrchestratorOperationsProvider(),
+        )
+        plan = estimate(http, env="staging", write_ref="candidate")
+        assert plan.status_code == 200, plan.text
+        assert plan.json()["partition_keys"] == ["2026-09-25", "2026-09-26"]
+        body = action(plan.json()["plan_hash"], write_ref="candidate")
+        # Dagster warns about the deliberately duplicated workspace asset keys.
+        # Assert that warning while exercising the repository-qualified launch.
+        with pytest.warns(
+            UserWarning,
+            match="Found MATERIALIZATION nodes for some asset keys in multiple code locations",
+        ):
             response = http.post(
-                "/api/v1/assets/warehouse/orders/backfill?env=staging",
-                json={
-                    "job_name": "warehouse_job",
-                    "partition_set_name": "warehouse_job_partition_set",
-                    "selection": "latest",
-                    "idempotency_key": "native-backfill",
-                    "dry_run": False,
-                    "confirmed": True,
-                },
+                "/api/v1/assets/warehouse/orders/materialize?env=staging", json=body
             )
-            assert response.status_code == 200, response.text
-            assert response.json()["result"]["accepted"] is True
-            backfill = instance.get_backfills()[0]
+        assert response.status_code == 200, response.text
+        assert response.json()["result"]["accepted"] is True, response.text
+        assert (
+            http.post("/api/v1/assets/warehouse/orders/materialize?env=staging", json=body).json()
+            == response.json()
+        )
+        run_ids = response.json()["result"]["run_ids"]
+        assert len(run_ids) == 2
+        deadline = time.monotonic() + 60
+        while (
+            not all(instance.get_run_by_id(run_id).is_finished for run_id in run_ids)
+            and time.monotonic() < deadline
+        ):
+            time.sleep(0.2)
+        for run_id in run_ids:
+            run = instance.get_run_by_id(run_id)
+            assert run.status == dg.DagsterRunStatus.SUCCESS
             assert (
-                backfill.partition_set_origin.repository_origin.code_location_origin.location_name
+                run.remote_job_origin.repository_origin.code_location_origin.location_name
                 == "testing_jobs"
             )
-            assert backfill.tags["phlo/ref"] == "candidate"
-            assert len(backfill.partition_names) == 1
+            assert run.tags["phlo/ref"] == "candidate"
+        assert len(instance.get_runs()) == 2
+        assert not (tmp_path / "production_jobs" / "executed.json").exists()
+        executed = json.loads((tmp_path / "testing_jobs" / "executed.json").read_text())
+        assert executed["count"] in (125, 130)
+        assert json.loads((tmp_path / "testing_jobs" / "summary.json").read_text())["total"] in (
+            875,
+            910,
+        )
+        response = http.post(
+            "/api/v1/assets/warehouse/orders/backfill?env=staging",
+            json={
+                "job_name": "warehouse_job",
+                "partition_set_name": "warehouse_job_partition_set",
+                "selection": "latest",
+                "idempotency_key": "native-backfill",
+                "dry_run": False,
+                "confirmed": True,
+            },
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["result"]["accepted"] is True
+        backfill = instance.get_backfills()[0]
+        assert (
+            backfill.partition_set_origin.repository_origin.code_location_origin.location_name
+            == "testing_jobs"
+        )
+        assert backfill.tags["phlo/ref"] == "candidate"
+        assert len(backfill.partition_names) == 1
 
 
 def test_automatic_plan_discovers_common_implicit_job_and_launches_selection(operations):
@@ -663,12 +671,14 @@ def test_native_implicit_job_executes_only_selected_asset(
 ):
     import asyncio
     import time
+
     import dagster as dg
     from dagster._core.workspace.context import WorkspaceProcessContext
     from dagster._core.workspace.load_target import PythonFileTarget
     from dagster_graphql.test.utils import execute_dagster_graphql
-    from phlo_api.observatory_api import dagster as adapter
     from phlo_dagster import operations as provider
+
+    from phlo_api.observatory_api import dagster as adapter
 
     http, *_ = operations
     definitions = tmp_path / "definitions.py"
@@ -894,6 +904,7 @@ def test_a_wap_backfill_queues_in_order_then_starts_every_partition(monkeypatch,
 
     from phlo.capabilities.orchestrator_reads import FEATURE_WAP_QUEUE
     from phlo.orchestrators.wap.serial import WapLaunchQueue
+
     from phlo_api.api import v1_assets
 
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
@@ -952,6 +963,7 @@ def test_a_wap_backfill_that_fails_part_way_withdraws_what_it_queued(monkeypatch
     import asyncio
 
     from phlo.orchestrators.wap.serial import WapLaunchQueue
+
     from phlo_api.api import v1_assets
 
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
@@ -985,6 +997,7 @@ def test_a_wap_backfill_whose_start_fails_withdraws_its_queued_launches(monkeypa
 
     from phlo.capabilities.orchestrator_reads import FEATURE_WAP_QUEUE, OrchestratorUnavailable
     from phlo.orchestrators.wap.serial import WapLaunchQueue
+
     from phlo_api.api import v1_assets
 
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))

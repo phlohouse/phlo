@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
-
 from phlo.capabilities import WorkflowFilePreview
+
 from phlo_api.observatory_api import observatory_workflow_wizard as wizard
 
 
@@ -205,8 +205,8 @@ def test_source_kinds_come_only_from_installed_contributions(monkeypatch):
 
 
 def test_source_kinds_are_empty_without_ingestion_packages(monkeypatch):
-    monkeypatch.setattr(wizard, "list_workflow_wizard_contributions", lambda: [])
-    monkeypatch.setattr(wizard, "_authoring_providers_by_contribution", lambda: {})
+    monkeypatch.setattr(wizard, "list_workflow_wizard_contributions", list)
+    monkeypatch.setattr(wizard, "_authoring_providers_by_contribution", dict)
     assert wizard.list_source_kinds() == []
 
 
@@ -250,3 +250,24 @@ def test_file_upload_source_is_any_package_with_an_upload_flow_and_writer(monkey
 
     monkeypatch.setattr(wizard, "list_source_kinds", lambda: kinds[:2])
     assert wizard.file_upload_source_kind() is None
+
+
+def test_render_dbt_helpers_reject_sql_injection() -> None:
+    assert "user_id as id" in wizard._render_dbt_rename_columns("raw.users", ["user_id:id"])
+    assert "cast(amount as decimal(10, 2)) as amount" in wizard._render_dbt_cast_columns(
+        "raw.orders", ["amount:decimal(10, 2)"]
+    )
+    assert "where status = 'active'" in wizard._render_dbt_filter_rows(
+        "raw.orders", "status = 'active'"
+    )
+
+    with pytest.raises(ValueError, match="Invalid SQL identifier"):
+        wizard._render_dbt_rename_columns("raw.users", ["id; drop table users --:id"])
+    with pytest.raises(ValueError, match="Invalid SQL type"):
+        wizard._render_dbt_cast_columns("raw.orders", ["amount:int; drop table orders"])
+    with pytest.raises(ValueError, match="Unsafe SQL expression"):
+        wizard._render_dbt_filter_rows("raw.orders", "1 = 1; drop table orders --")
+    with pytest.raises(ValueError, match="Invalid SQL identifier"):
+        wizard._render_dbt_deduplicate("raw.orders", "id; --", "updated_at")
+    with pytest.raises(ValueError, match="Unsafe SQL expression"):
+        wizard._render_dbt_aggregate("raw.orders", "region", ["total:sum(amount); --"])

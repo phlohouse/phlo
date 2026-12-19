@@ -12,7 +12,6 @@ from phlo.plugins.base import cli_command_plugin_class
 
 from phlo_openmetadata.cli_openmetadata import openmetadata
 
-
 OpenMetadataCliPlugin = cli_command_plugin_class(
     "OpenMetadataCliPlugin",
     name="openmetadata",

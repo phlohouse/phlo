@@ -15,7 +15,6 @@ from time import monotonic
 import httpx
 import pytest
 from fastapi import FastAPI, HTTPException
-
 from phlo.capabilities import (
     LogQuery,
     LogRecord,
@@ -24,6 +23,7 @@ from phlo.capabilities import (
     LogStoreUnavailableError,
     MonitoringSourceSpec,
 )
+
 from phlo_api.errors import BackendUnavailableError, BadGatewayError, BadInputError
 from phlo_api.observatory_api import logs
 from phlo_api.observatory_api.logs import (

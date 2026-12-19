@@ -2,6 +2,7 @@
 workflow wizard."""
 
 from phlo.capabilities import WorkflowContributionMode
+
 from phlo_dagster.plugin import get_workflow_wizard_contributions
 
 

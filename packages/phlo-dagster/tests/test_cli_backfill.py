@@ -12,9 +12,9 @@ import errno
 import json
 import shlex
 import sys
-import tempfile
 from contextlib import nullcontext
 from datetime import datetime
+from pathlib import Path
 from subprocess import CompletedProcess
 from types import SimpleNamespace
 from unittest.mock import ANY, patch
@@ -1088,10 +1088,10 @@ class TestBackfillCLI:
         assert "Make sure the dagster service is running." in result.output
         assert "Run: phlo services start" in result.output
 
-    def test_resume_without_state(self):
+    def test_resume_without_state(self, tmp_path: Path):
         """Reject resume without state file."""
         runner = CliRunner()
-        with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
+        with contextlib.chdir(tmp_path):
             result = runner.invoke(backfill, ["--resume"])
             assert result.exit_code == 1
             assert "No backfill state found" in result.output
@@ -1126,7 +1126,7 @@ class TestBackfillStateManagement:
 
         from phlo_dagster.cli_backfill import _save_backfill_state
 
-        original_cwd = os.getcwd()
+        original_cwd = Path.cwd()
         try:
             os.chdir(tmp_path)
 
@@ -1152,7 +1152,7 @@ class TestBackfillStateManagement:
 
         from phlo_dagster.cli_backfill import _save_backfill_state
 
-        original_cwd = os.getcwd()
+        original_cwd = Path.cwd()
         try:
             os.chdir(tmp_path)
 
@@ -1269,6 +1269,7 @@ def test_backfill_stops_waiting_on_an_unpublishable_run(monkeypatch, status):
 def test_wap_backfill_rebuilds_unpartitioned_assets_in_each_partition_run(monkeypatch):
     """A mixed selection backfills one run per partition, each rebuilding the unpartitioned assets."""
     from phlo.orchestrators.wap.context import WapPartitioning
+
     from phlo_dagster.cli_backfill import _run_wap_backfill
     from phlo_dagster.wap_selection import WapSelection
 

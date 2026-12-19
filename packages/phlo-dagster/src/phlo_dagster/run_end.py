@@ -24,7 +24,6 @@ import dagster as dg
 from dagster._core.definitions.executor_definition import ExecutorDefinition
 from dagster._core.events import DagsterEventType
 from dagster._core.executor.base import Executor
-
 from phlo import telemetry
 
 RUN_EVENT = "pipeline.run"

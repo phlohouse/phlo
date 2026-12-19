@@ -10,14 +10,13 @@ import pytest
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
+from phlo.capabilities import AuthorizationDecision, AuthPrincipal, Principal
 
-from phlo.capabilities import AuthPrincipal, AuthorizationDecision, Principal
+from phlo_api import security_manifest, trino_read_only
 from phlo_api.api import v1_query
-from phlo_api import trino_read_only
-from phlo_api.observatory_api.v1_preview import PreviewQueryRejected, PreviewUnavailable
-from phlo_api import security_manifest
 from phlo_api.errors import PhloApiError, error_envelope
 from phlo_api.main import app as full_app
+from phlo_api.observatory_api.v1_preview import PreviewQueryRejected, PreviewUnavailable
 
 
 @pytest.fixture
@@ -132,7 +131,9 @@ def test_shared_query_history_is_durable_bounded_ref_scoped_and_keeps_results_pr
     query_api, monkeypatch
 ):
     import hashlib
+
     from testcontainers.community.postgres import PostgresContainer
+
     from phlo_api import incidents
 
     client, _ = query_api

@@ -27,8 +27,9 @@ from typing import Any
 
 from phlo.capabilities import AssetCheckSpec, CheckResult, MaterializeResult, RuntimeContext
 from phlo.logging import get_logger
-from phlo_dbt.translator import DbtSpecTranslator
+
 from phlo_dbt.seeds import UNCHANGED_SEED_STATUS
+from phlo_dbt.translator import DbtSpecTranslator
 
 logger = get_logger(__name__)
 
@@ -543,9 +544,12 @@ def _resolve_dbt_test(
     target_unique_id = attached_node if isinstance(attached_node, str) else None
     if target_unique_id not in nodes:
         depends_on = test_props.get("depends_on") or {}
-        if not isinstance(depends_on, Mapping) and dependency_fallback is not None:
-            depends_on = dependency_fallback.get("depends_on") or {}
-        elif not depends_on and dependency_fallback is not None:
+        if (
+            not isinstance(depends_on, Mapping)
+            and dependency_fallback is not None
+            or not depends_on
+            and dependency_fallback is not None
+        ):
             depends_on = dependency_fallback.get("depends_on") or {}
         depends_nodes = depends_on.get("nodes") if isinstance(depends_on, Mapping) else []
         target_unique_id = (

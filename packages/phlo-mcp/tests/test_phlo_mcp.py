@@ -66,7 +66,7 @@ def test_api_client_takes_only_config_and_uses_shared_tracer() -> None:
 
     assert isinstance(client._tracer, CanonicalTracer)
     with pytest.raises(TypeError):
-        PhloApiClient(McpConfig(), **{"tracer_name": "phlo.mcp"})
+        PhloApiClient(McpConfig(), tracer_name="phlo.mcp")
 
 
 def test_api_client_wraps_observability_routes(monkeypatch) -> None:
@@ -898,7 +898,6 @@ def test_registered_tools_trace_success_and_failure_without_changing_results(
 ) -> None:
     from observe_core import flush
     from observe_core.runtime import get_runtime
-
     from phlo import telemetry
 
     def response(_self):

@@ -10,6 +10,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from phlo.hooks.events import TelemetryEvent
+
 from phlo_dagster.iceberg_maintenance_utils import (
     MaintenanceConfig,
     finish_maintenance_op,

@@ -846,7 +846,7 @@ def _table_columns_from_metadata(table: ObservatoryTable) -> list[str]:
 
     schema = table.metadata.get("schema")
     if isinstance(schema, Mapping):
-        return [str(key) for key in schema.keys()]
+        return [str(key) for key in schema]
 
     return []
 
@@ -967,8 +967,7 @@ def _select_sql_for_table(
     sql = f"select * from {relation}"
     if offset > 0:
         sql = f"{sql} offset {max(0, offset)}"
-    sql = f"{sql} limit {max(1, min(limit, 500))}"
-    return sql
+    return f"{sql} limit {max(1, min(limit, 500))}"
 
 
 def _refuse_unmasked_preview(table: ObservatoryTable, provider: Any) -> None:

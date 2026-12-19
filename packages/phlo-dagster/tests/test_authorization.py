@@ -7,12 +7,12 @@ service gating for the dagster-daemon regulated surface.
 """
 
 import pytest
-
 from phlo.capabilities import get_capability_registry
+
 from phlo_dagster.authorization import (
+    SURFACE_NAME,
     DagsterRegulatedSurfaceAdapter,
     get_adapter,
-    SURFACE_NAME,
 )
 
 

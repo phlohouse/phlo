@@ -8,10 +8,9 @@ Registers the alerts command group from phlo_alerting.cli_alerts via phlo.plugin
 
 from __future__ import annotations
 
-
 from phlo.plugins.base import cli_command_plugin_class
-from phlo_alerting.cli_alerts import alerts_group
 
+from phlo_alerting.cli_alerts import alerts_group
 
 AlertingCliPlugin = cli_command_plugin_class(
     "AlertingCliPlugin",

@@ -19,14 +19,13 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from importlib import resources
 from pathlib import Path
 from typing import Any
 
 import pyarrow as pa
 import pyarrow.compute as pc
-
 
 ConnectFactory = Callable[[], Any]
 
@@ -172,7 +171,7 @@ def _array(values: list[Any]) -> pa.Array:
     if not (pa.types.is_timestamp(array.type) and array.type.tz):
         return array
     utc = [
-        value.astimezone(timezone.utc).replace(tzinfo=None)
+        value.astimezone(UTC).replace(tzinfo=None)
         if isinstance(value, datetime) and value.tzinfo is not None
         else value
         for value in values

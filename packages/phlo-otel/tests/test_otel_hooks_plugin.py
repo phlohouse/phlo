@@ -15,7 +15,6 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from opentelemetry.trace import StatusCode, get_current_span
-
 from phlo.hooks.emitters import TelemetryEventContext, TelemetryEventEmitter
 from phlo.hooks.events import (
     DataMigrationEvent,

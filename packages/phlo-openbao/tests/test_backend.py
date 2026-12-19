@@ -9,13 +9,13 @@ from pathlib import Path
 
 import httpx
 import pytest
-
 from phlo.capabilities.secrets import (
     SecretBackend,
     SecretBackendContext,
     SecretBackendError,
     SecretBackendUnavailableError,
 )
+
 from phlo_openbao import OpenBaoSecretBackend, secret_backend_spec
 from phlo_openbao.plugin import OpenBaoResourceProvider
 
@@ -124,7 +124,7 @@ def test_write_read_and_versions_with_check_and_set(server, tmp_path, monkeypatc
     assert backend.read(context) == {"A": "2", "B": "x"}
     assert backend.revision(context) == "2"
     assert backend.read_revision(context, "1") == {"A": "1"}
-    assert "OpenBao at http://bao.test:8200 (KV v2 secret/phlo/demo)" == backend.describe(context)
+    assert backend.describe(context) == "OpenBao at http://bao.test:8200 (KV v2 secret/phlo/demo)"
 
 
 def test_a_concurrent_writer_is_never_overwritten(server, tmp_path, monkeypatch):

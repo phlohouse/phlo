@@ -14,6 +14,7 @@ from phlo.application.discovery import discover_capabilities
 from phlo.capabilities import resolve_capability
 from phlo.config.env import project_env_value
 from phlo.config.network import resolve_url
+from phlo.helpers.sql import quote_identifier
 from phlo.logging import get_bound_correlation_context, get_logger
 from pydantic import BaseModel
 
@@ -28,19 +29,6 @@ _TRINO_USER_ENV = "TRINO_USER"
 _TRINO_ROLE_ENV = "TRINO_ROLE"
 # Set when the project turns on query sign-in (query_auth): this API's identity.
 _TRINO_PASSWORD_ENV = "TRINO_PASSWORD"
-
-
-def quote_identifier(identifier: str) -> str:
-    """Quote an SQL identifier safely for Trino.
-
-    Raises: ValueError if identifier is empty or contains NUL bytes.
-    """
-    if not identifier:
-        raise ValueError("Identifier cannot be empty")
-    if "\x00" in identifier:
-        raise ValueError("Identifier cannot contain NUL bytes")
-    escaped = identifier.replace('"', '""')
-    return f'"{escaped}"'
 
 
 def qualify_table_name(catalog: str, schema: str, table: str) -> str:

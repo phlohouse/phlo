@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 from hashlib import sha256
-import json
 from typing import Annotated, Any, Literal
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from pydantic import Field, StringConstraints, ValidationError, model_validator
-
 from phlo.dataset_projection import DatasetAuthority, build_dataset_authority
 from phlo.dataset_state import DatasetStoreResolutionError
 from phlo.plugins.observatory_settings import StorageUnavailableError
+from pydantic import Field, StringConstraints, ValidationError, model_validator
+
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.operation_controls import (
     audit_operation,
@@ -31,8 +31,8 @@ from phlo_api.errors import (
 )
 from phlo_api.observatory_api import observatory
 from phlo_api.observatory_api.observatory_durable_state import load_collection, mutate_collection
-from phlo_api.v1_contract import Environment, WireModel
 from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, enforce_http_operation
+from phlo_api.v1_contract import Environment, WireModel
 
 router = APIRouter(tags=["v1 data products"])
 _COLLECTION = "v1_data_products"

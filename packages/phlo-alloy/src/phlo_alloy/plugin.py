@@ -11,7 +11,6 @@ from __future__ import annotations
 
 from phlo.plugins import service_plugin_class
 
-
 AlloyServicePlugin = service_plugin_class(
     "AlloyServicePlugin",
     name="alloy",

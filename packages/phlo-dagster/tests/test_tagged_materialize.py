@@ -7,7 +7,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from phlo.plugins.compose.secret_env import with_secret_env
 
 from phlo_dagster import materialization_command, tagged_materialize
@@ -28,7 +27,7 @@ def test_command_tags_runs_with_the_default_environment_ref(
 ) -> None:
     """Verify the run is started through the tagging entry point with the ref."""
     monkeypatch.setattr(materialization_command, "_default_run_target", lambda: ("main", "defs"))
-    monkeypatch.setattr(materialization_command, "load_project_env", lambda: {})
+    monkeypatch.setattr(materialization_command, "load_project_env", dict)
     argv = materialization_command.build_materialization_command(
         _Backend(), "dagster", "orders", "2026-02-03"
     )
@@ -50,7 +49,7 @@ def test_command_tags_the_host_user_who_launched_it(
 ) -> None:
     """Verify the host user is recorded, so the commit that publishes the run names them."""
     monkeypatch.setattr(materialization_command, "_default_run_target", lambda: None)
-    monkeypatch.setattr(materialization_command, "load_project_env", lambda: {})
+    monkeypatch.setattr(materialization_command, "load_project_env", dict)
     monkeypatch.setattr(materialization_command, "_host_user", lambda: "local:ana")
     argv = materialization_command.build_materialization_command(
         _Backend(), "dagster", "orders", None
@@ -69,7 +68,7 @@ def test_command_passes_a_chosen_partition_as_a_default(
 ) -> None:
     """Verify a CLI-chosen partition reaches Dagster only as a default."""
     monkeypatch.setattr(materialization_command, "_default_run_target", lambda: None)
-    monkeypatch.setattr(materialization_command, "load_project_env", lambda: {})
+    monkeypatch.setattr(materialization_command, "load_project_env", dict)
     argv = materialization_command.build_materialization_command(
         _Backend(), "dagster", "orders", "2026-02-03", partition_is_default=True
     )
@@ -89,7 +88,7 @@ def test_command_without_environments_still_tags_the_run_worker(
 ) -> None:
     """Verify a project without environments runs untagged apart from its worker."""
     monkeypatch.setattr(materialization_command, "_default_run_target", lambda: None)
-    monkeypatch.setattr(materialization_command, "load_project_env", lambda: {})
+    monkeypatch.setattr(materialization_command, "load_project_env", dict)
     argv = materialization_command.build_materialization_command(
         _Backend(), "dagster", "orders", None
     )

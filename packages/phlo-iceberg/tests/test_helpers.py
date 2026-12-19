@@ -1,5 +1,6 @@
 """Tests for phlo_iceberg.helpers partitioning and maintenance recommendations."""
 
+from datetime import UTC
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -84,13 +85,13 @@ def test_advertised_temporal_transforms_compute_partition_values(
     transform: str, expected: int
 ) -> None:
     """Appends to transform-partitioned tables need pyiceberg-core at write time."""
-    from datetime import datetime, timezone
+    from datetime import datetime
 
     import pyarrow as pa
     from pyiceberg.transforms import parse_transform
     from pyiceberg.types import TimestamptzType
 
     compute = parse_transform(transform).pyarrow_transform(TimestamptzType())
-    value = pa.array([datetime(2026, 10, 31, tzinfo=timezone.utc)], pa.timestamp("us", tz="UTC"))
+    value = pa.array([datetime(2026, 10, 31, tzinfo=UTC)], pa.timestamp("us", tz="UTC"))
 
     assert compute(value).to_pylist() == [expected]

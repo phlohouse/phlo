@@ -14,13 +14,13 @@ from azure.core.exceptions import (
     ResourceNotFoundError,
     ServiceRequestError,
 )
-
 from phlo.config.object_store import (
     ListableObjectStore,
     ObjectStoreClients,
     ObjectStoreUnreachable,
 )
 from phlo.plugins.discovery._service_definition import ServiceDefinition
+
 from phlo_azure.plugin import (
     AzureObjectStore,
     AzureResourceProvider,

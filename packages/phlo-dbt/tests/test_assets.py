@@ -10,8 +10,8 @@ from __future__ import annotations
 import json
 
 import pytest
-
 from phlo.exceptions import PhloCapabilitySetupError
+
 from phlo_dbt.assets import build_dbt_asset_specs
 
 

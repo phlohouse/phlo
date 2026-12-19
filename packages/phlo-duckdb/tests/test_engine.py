@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-
 from phlo.capabilities.interfaces import (
     EngineAttachment,
     EngineFilesystem,
@@ -13,6 +12,7 @@ from phlo.capabilities.interfaces import (
     SessionQueryEngine,
 )
 from phlo.exceptions import PhloConfigError
+
 from phlo_duckdb import engine
 from phlo_duckdb.engine import DuckDBEngine, attach_sql, setup_statements
 

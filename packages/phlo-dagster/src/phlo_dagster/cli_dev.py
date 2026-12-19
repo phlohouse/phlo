@@ -38,7 +38,6 @@ import sys
 from pathlib import Path
 
 import click
-
 from phlo.cli.contract import refuses_json
 from phlo.config.env import load_project_env
 from phlo.logging import get_logger

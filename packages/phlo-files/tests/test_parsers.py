@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 import pytest
 
+from phlo_files.locations import media_type_for
 from phlo_files.parsers import builtin_parsers, decode_text, plain, text_chunks
 from phlo_files.parsing import (
     FileInfo,
@@ -16,7 +17,6 @@ from phlo_files.parsing import (
     Part,
     iter_parts,
 )
-from phlo_files.locations import media_type_for
 
 
 def parse(name: str, data: bytes) -> tuple[str, Parsed, list[Part]]:

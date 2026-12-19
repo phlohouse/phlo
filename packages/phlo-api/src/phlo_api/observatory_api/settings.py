@@ -32,23 +32,22 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import yaml
 from anyio.to_thread import run_sync
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
-import yaml
-
+from phlo.capabilities import AlertSink, resolve_capability
 from phlo.config.process import get_process_settings
 from phlo.logging import get_logger
-from phlo.capabilities import AlertSink, resolve_capability
 from phlo.plugins.observatory_settings import (
     SettingsScope,
-    get_settings_service,
     get_operational_settings,
+    get_settings_service,
     operational_environment_target,
     operational_schedule_slot,
 )
-from phlo_api.api.authorization import check_admin_manage, check_admin_read
+from pydantic import BaseModel
 
+from phlo_api.api.authorization import check_admin_manage, check_admin_read
 
 logger = get_logger(__name__)
 

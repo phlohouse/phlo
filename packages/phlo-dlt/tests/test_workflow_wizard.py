@@ -5,6 +5,7 @@ expected browser payload fields and apply capability.
 """
 
 from phlo.capabilities import WorkflowContributionMode
+
 from phlo_dlt.plugin import get_workflow_wizard_contributions
 
 
@@ -48,6 +49,7 @@ def test_dlt_authoring_declares_both_source_contributions() -> None:
 
 def test_dlt_authoring_refuses_urls_with_credentials_or_query(tmp_path) -> None:
     import pytest
+
     from phlo_dlt.plugin import DltWorkflowAuthoringProvider
 
     for url in ("https://user:pw@example.org", "https://example.org/?token=x", "ftp://example.org"):

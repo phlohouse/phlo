@@ -17,10 +17,10 @@ import pandas as pd
 import pytest
 from pandera.pandas import DataFrameModel
 from pandera.typing import Series  # type: ignore[possibly-missing-import]
-
 from phlo.exceptions import PhloConfigError
-from phlo.logging import get_logger
 from phlo.hooks.events import IngestionEvent, TelemetryEvent
+from phlo.logging import get_logger
+
 from phlo_dlt.decorator import phlo_ingestion
 from phlo_dlt.dlt_helpers import DltStagingResult
 from phlo_dlt.executor import DltIngester

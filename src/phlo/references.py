@@ -18,8 +18,10 @@ from phlo.capabilities.specs import AssetSpec
 
 def quote_identifier(identifier: str) -> str:
     """Render one SQL identifier segment with ANSI double-quote escaping."""
-    escaped = identifier.replace('"', '""')
-    return f'"{escaped}"'
+    # Imported lazily: ``phlo.helpers`` imports this module while initializing.
+    from phlo.helpers.sql import quote_identifier as _quote_identifier
+
+    return _quote_identifier(identifier)
 
 
 @dataclass(frozen=True, slots=True)

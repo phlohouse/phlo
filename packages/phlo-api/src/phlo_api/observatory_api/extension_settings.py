@@ -32,12 +32,10 @@ from typing import Any
 
 from anyio.to_thread import run_sync
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
-
 from phlo.logging import get_logger
 from phlo.plugins.observatory import get_observatory_extension
 from phlo.plugins.observatory_settings import SettingsScope, get_settings_service
-
+from pydantic import BaseModel
 
 logger = get_logger(__name__)
 

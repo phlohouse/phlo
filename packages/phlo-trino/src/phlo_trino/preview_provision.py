@@ -12,10 +12,10 @@ from importlib.resources import files
 from pathlib import Path
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
-
 from phlo.config.env import resolve_project_root
 from phlo.config.project import get_environment_targets, load_project_config
+from pydantic import BaseModel, ConfigDict, Field
+
 from phlo_trino.access_control import merge_table_rules, preview_table_rules
 from phlo_trino.guardrails import render_preview_template
 

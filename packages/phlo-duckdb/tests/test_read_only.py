@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 
 import pytest
-
 from phlo.capabilities.interfaces import EngineAttachment
 from phlo.capabilities.read_only_query import (
     ReadOnlyQueryBudget,
@@ -14,6 +13,7 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryRejected,
     ReadOnlyQueryUnavailable,
 )
+
 from phlo_duckdb.read_only import DuckDBReadOnlyQuery
 
 QUERY = DuckDBReadOnlyQuery()

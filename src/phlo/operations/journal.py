@@ -133,11 +133,14 @@ class InMemoryOperationJournalStore:
             return deepcopy(self._entries.get(operation_id))
 
 
-def new_claim(entry: OperationJournalEntry) -> OperationJournalEntry:
+def new_claim(
+    entry: OperationJournalEntry, *, now: datetime | None = None
+) -> OperationJournalEntry:
     """Validate the only insertion state, including direct adapter callers."""
     if entry.state is not OperationJournalState.CLAIMED or entry.result is not None:
         raise OperationJournalError("invalid_claim", (entry.operation_id,))
-    expiry = entry.claim_expiry or (datetime.now(UTC) + timedelta(minutes=5)).isoformat()
+    current = now if now is not None else datetime.now(UTC)
+    expiry = entry.claim_expiry or (current + timedelta(minutes=5)).isoformat()
     try:
         timestamp = datetime.fromisoformat(expiry)
     except ValueError as exc:
@@ -150,7 +153,7 @@ def new_claim(entry: OperationJournalEntry) -> OperationJournalEntry:
 def claims_conflict(record: OperationJournalEntry, entry: OperationJournalEntry) -> bool:
     """One canonical action/target is fenced until its outcome is definitive."""
     return (
-        canonical_maintenance_action(record.action) == entry.action
+        canonical_maintenance_action(record.action) == canonical_maintenance_action(entry.action)
         and record.target == entry.target
         and record.state
         in {
@@ -161,12 +164,15 @@ def claims_conflict(record: OperationJournalEntry, entry: OperationJournalEntry)
     )
 
 
-def expire_claim(entry: OperationJournalEntry) -> OperationJournalEntry:
+def expire_claim(
+    entry: OperationJournalEntry, *, now: datetime | None = None
+) -> OperationJournalEntry:
     """Release only an expired pre-submission lease, retaining its receipt."""
     if entry.state is not OperationJournalState.CLAIMED or not entry.claim_expiry:
         return entry
     expiry = datetime.fromisoformat(entry.claim_expiry)
-    if expiry.tzinfo is None or datetime.now(UTC) >= expiry:
+    current = now if now is not None else datetime.now(UTC)
+    if expiry.tzinfo is None or current >= expiry:
         return replace(
             entry,
             state=OperationJournalState.FAILED,
@@ -179,6 +185,8 @@ def transition_entry(
     entry: OperationJournalEntry,
     state: OperationJournalState,
     result: dict[str, Any] | None,
+    *,
+    now: datetime | None = None,
 ) -> OperationJournalEntry:
     """The complete graph, evaluated while the adapter holds its write lock.
 
@@ -202,7 +210,7 @@ def transition_entry(
     }
     if state not in edges.get(entry.state, set()):
         raise OperationJournalError("invalid_transition", (entry.operation_id, entry.state, state))
-    if state is OperationJournalState.SUBMITTED and expire_claim(entry) != entry:
+    if state is OperationJournalState.SUBMITTED and expire_claim(entry, now=now) != entry:
         raise OperationJournalError("claim_expired", (entry.operation_id,))
     if state in {OperationJournalState.SUCCEEDED, OperationJournalState.FAILED} and result is None:
         raise OperationJournalError("missing_result", (entry.operation_id,))
@@ -216,8 +224,9 @@ def transition_entry(
             raise OperationJournalError("inconsistent_outcome", (entry.operation_id, state))
         if "state" in result and result["state"] != state.value:
             raise OperationJournalError("inconsistent_outcome", (entry.operation_id, state))
+    current = now if now is not None else datetime.now(UTC)
     return replace(
-        entry, state=state, result=deepcopy(result), observation_time=datetime.now(UTC).isoformat()
+        entry, state=state, result=deepcopy(result), observation_time=current.isoformat()
     )
 
 
@@ -264,14 +273,14 @@ def _maintenance_state(result: Mapping[str, Any]) -> OperationJournalState:
     if outcome == "unknown" or "outcome_unknown" in code:
         return OperationJournalState.UNKNOWN
     if result.get("status") in {"failed", "blocked"}:
+        if result.get("executed") is True:
+            return OperationJournalState.UNKNOWN
         if result.get("accepted") is False and (
             outcome == "not_submitted" or result.get("executed") is False
         ):
             return OperationJournalState.FAILED
         if outcome != "not_submitted" and (
-            result.get("retry_safe") is False
-            or result.get("accepted") is True
-            or result.get("executed") is True
+            result.get("retry_safe") is False or result.get("accepted") is True
         ):
             return OperationJournalState.UNKNOWN
         if result.get("accepted") is False:
@@ -395,7 +404,7 @@ class OperationJournal:
         state: OperationJournalState,
         result: dict[str, Any],
     ) -> None:
-        """Resolve only UNKNOWN, using explicit definitive verification evidence."""
+        """Resolve UNKNOWN or crashed SUBMITTED entries using explicit definitive verification evidence."""
         self._require_terminal(operation_id, state)
         entry = self._store.read(operation_id)
         if (
@@ -404,7 +413,12 @@ class OperationJournal:
             and _maintenance_state(result) is not state
         ):
             raise OperationJournalError("unknown_outcome_blocks_replay", (operation_id,))
-        self._transition(operation_id, OperationJournalState.UNKNOWN, state, result)
+        expected = (
+            OperationJournalState.SUBMITTED
+            if entry is not None and entry.state is OperationJournalState.SUBMITTED
+            else OperationJournalState.UNKNOWN
+        )
+        self._transition(operation_id, expected, state, result)
 
     @staticmethod
     def replay_block_reason(entry: OperationJournalEntry) -> str | None:

@@ -137,7 +137,7 @@ def _persist_credentials(credentials: dict[str, str]) -> None:
             stream.write(json.dumps(existing, indent=2, sort_keys=True))
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(temporary, path)
+        temporary.replace(path)
     finally:
         temporary.unlink(missing_ok=True)
     logger.info("polaris_bootstrap_credentials_persisted", path=str(path))

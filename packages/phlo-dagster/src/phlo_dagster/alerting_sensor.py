@@ -29,17 +29,16 @@ Example:
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from dagster import (
-    DefaultSensorStatus,
     DagsterEventType,
     DagsterRunStatus,
+    DefaultSensorStatus,
     RunsFilter,
     SkipReason,
     sensor,
 )
-
 from phlo.capabilities import AlertSink, resolve_capability
 from phlo.config.process import get_process_settings
 from phlo.logging import get_logger
@@ -88,7 +87,7 @@ def failure_alert_sensor(context):
             cutoff_time = None
 
     if cutoff_time is None:
-        cutoff_time = datetime.now(timezone.utc) - timedelta(minutes=5)
+        cutoff_time = datetime.now(UTC) - timedelta(minutes=5)
 
     alerted_count = 0
     scanned_event_count = 0
@@ -154,7 +153,7 @@ def failure_alert_sensor(context):
         raise
 
     # Advance cursor to now so next tick only sees newer runs
-    context.update_cursor(datetime.now(timezone.utc).isoformat())
+    context.update_cursor(datetime.now(UTC).isoformat())
 
 
 @sensor(
@@ -169,7 +168,7 @@ def email_digest_sensor(context):
         return SkipReason("No operational consumer environment is bound.")
     location, ref = operational_environment_target(env)
     settings = get_operational_settings()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     slot = operational_schedule_slot(settings.email_digest, now)
     if slot is None or context.cursor == slot.isoformat():
         return SkipReason("No new email digest slot is due.")
@@ -199,6 +198,7 @@ def email_digest_sensor(context):
     if confirmed is not True:
         raise RuntimeError("Email digest delivery was not confirmed.")
     context.update_cursor(slot.isoformat())
+    return None
 
 
 def _extract_error_message(event) -> str | None:

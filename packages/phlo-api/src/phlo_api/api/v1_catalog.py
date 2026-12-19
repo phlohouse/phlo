@@ -19,9 +19,9 @@ import httpx
 import jwt
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
+from phlo.config.settings import Settings
 from pydantic import BaseModel, Field
 
-from phlo.config.settings import Settings
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.settings import get_deployment_settings
 

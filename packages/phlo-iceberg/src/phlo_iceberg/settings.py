@@ -37,20 +37,18 @@ and phlo.config.network; consumed through get_settings() rather than imported wi
 
 from __future__ import annotations
 
-from typing import Any
-
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
-
-from pydantic import AliasChoices, Field
 
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
 from phlo.config.network import resolve_url as _resolve_service_url
 from phlo.config.secrets import require_secret
 from phlo.config.tls import ca_file, tls_enabled
-from phlo_iceberg.compatibility import validate_pyiceberg_rest_catalog_config
+from pydantic import AliasChoices, Field
 
+from phlo_iceberg.compatibility import validate_pyiceberg_rest_catalog_config
 
 _STACK_HOSTS = frozenset({"minio", "nessie", "localhost", "127.0.0.1"})
 

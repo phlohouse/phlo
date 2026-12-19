@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from pydantic import Field
-
 from phlo.config.base import BaseConfig
+from pydantic import Field
 
 
 class CatalogSettings(BaseConfig):

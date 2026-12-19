@@ -24,7 +24,7 @@ class _RecordingScope:
 
     def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
         self.sink.append(("exit", exc_type))
-        return None
+        return
 
     def set(self, **attrs: Any) -> None:
         self.sink.append(("set", attrs))
@@ -115,7 +115,7 @@ def test_stage_to_parquet_failed_jobs_records_exception(
     assert exits[-1] is DltStagingError
     # The diagnostic stash must be set even on failure — a failed load's
     # info is exactly what post-hoc inspection needs.
-    assert getattr(pipeline, "_phlo_last_load_info") is info
+    assert pipeline._phlo_last_load_info is info
 
 
 def test_stage_to_parquet_missing_output_records_exception(

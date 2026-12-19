@@ -55,7 +55,6 @@ from decimal import Decimal
 from typing import Any, Union, get_args, get_origin, get_type_hints
 
 from pandera.pandas import DataFrameModel
-
 from phlo.capabilities.specs import FieldSpec, NormalizedSchema
 
 _DTYPE_MAP: dict[type, str] = {

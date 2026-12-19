@@ -41,7 +41,8 @@ Example:
 
 from __future__ import annotations
 
-from typing import Any, Callable, TypeVar
+from collections.abc import Callable
+from typing import Any, TypeVar
 from uuid import uuid4
 
 from fastapi import HTTPException, Request
@@ -192,7 +193,7 @@ def get_request_correlation_id(request: Request) -> str:
     if not request_id:
         request_id = request.headers.get("x-request-id") or str(uuid4())
         if state is not None:
-            setattr(state, "request_id", request_id)
+            state.request_id = request_id
     return request_id
 
 

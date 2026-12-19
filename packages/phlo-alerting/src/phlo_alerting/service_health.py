@@ -22,7 +22,6 @@ from typing import Any
 from urllib.parse import quote
 
 import requests
-
 from phlo.capabilities.alerts import AlertEvent
 from phlo.logging_context import get_logger
 

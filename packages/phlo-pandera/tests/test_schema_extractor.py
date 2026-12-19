@@ -11,8 +11,8 @@ from __future__ import annotations
 import pytest
 from pandera.pandas import Field
 from pandera.typing import Series
-
 from phlo.capabilities.interfaces import SchemaExtractor
+
 from phlo_pandera.schema_extractor import PanderaSchemaExtractor, _map_dtype
 from phlo_pandera.schemas.base import PhloSchema
 

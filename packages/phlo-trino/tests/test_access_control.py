@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 import yaml
-
 from phlo.plugins.compose.service_files import prepare_service_files
 from phlo.plugins.discovery.services import ServiceDiscovery
 from phlo.security.access_policy import parse_access_policies
+
 from phlo_trino.access_control import (
     generate_preview_files,
     generate_service_files,

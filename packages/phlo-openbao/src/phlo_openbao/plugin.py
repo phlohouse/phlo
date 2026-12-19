@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from phlo.capabilities.specs import SecretBackendSpec
 from phlo.plugins.base import PluginMetadata, ResourceProviderPlugin
+
 from phlo_openbao.backend import secret_backend_spec
 
 

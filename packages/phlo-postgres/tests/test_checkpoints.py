@@ -12,6 +12,7 @@ from contextlib import contextmanager
 
 import pytest
 from phlo.capabilities.interfaces import IngestionCheckpointStore, SourceOffsetRange
+
 from phlo_postgres.checkpoints import PostgresIngestionCheckpointStore
 from phlo_postgres.plugin import PostgresResourceProvider
 
@@ -31,8 +32,7 @@ class FakeCursor:
     def fetchone(self) -> tuple | None:
         if not self._results:
             return None
-        item = self._results.pop(0)
-        return item
+        return self._results.pop(0)
 
     def fetchall(self) -> list[tuple]:
         rows = list(self._results)
@@ -119,12 +119,12 @@ def test_claim_persists_a_new_checkpoint_and_resumes_it() -> None:
 
     try:
         store = PostgresIngestionCheckpointStore(resource=ClaimResource(), table_ensured=True)
-        request = dict(
-            source_id="kafka:events",
-            target_table="bronze.events",
-            ranges=_ranges(),
-            idempotency_key="kafka:events:0:100",
-        )
+        request = {
+            "source_id": "kafka:events",
+            "target_table": "bronze.events",
+            "ranges": _ranges(),
+            "idempotency_key": "kafka:events:0:100",
+        }
         record = store.claim(**request)
         assert record.status == "claimed"
         assert record.ranges == tuple(_ranges())

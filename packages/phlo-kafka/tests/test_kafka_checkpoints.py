@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 from phlo.capabilities.interfaces import CheckpointRecord, SourceOffsetRange
+
 from phlo_kafka.checkpoints import (
     KafkaCheckpointAdapter,
     idempotency_key,

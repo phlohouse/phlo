@@ -12,7 +12,17 @@ from pathlib import Path
 from threading import Barrier, Thread
 
 import pytest
+from phlo.plugins.observatory_settings import (
+    SettingsScope,
+    StorageCorruptionError,
+    get_settings_service,
+)
 
+from phlo_api.observatory_api.observatory_durable_state import (
+    load_collection,
+    mutate_collection,
+    state_namespace,
+)
 from phlo_api.observatory_api.observatory_models import (
     ObservatoryAction,
     ObservatoryActionResult,
@@ -31,16 +41,6 @@ from phlo_api.observatory_api.observatory_operation_journal import (
 from phlo_api.observatory_api.observatory_saved_queries import (
     load_saved_queries,
     save_query,
-)
-from phlo_api.observatory_api.observatory_durable_state import (
-    load_collection,
-    mutate_collection,
-    state_namespace,
-)
-from phlo.plugins.observatory_settings import (
-    SettingsScope,
-    StorageCorruptionError,
-    get_settings_service,
 )
 
 

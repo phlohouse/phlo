@@ -9,7 +9,6 @@ from typing import Any
 
 import click
 import yaml
-
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.commands.services.utils import ensure_compose_project, require_container_backend
 from phlo.cli.infrastructure.command import CommandError, run_command
@@ -18,6 +17,7 @@ from phlo.cli.infrastructure.secure_files import write_sensitive_file
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.operations.generated_stack import REWRITES, rewrite_record
 from phlo.plugins.compose.secret_env import wrapped_entrypoint_target
+
 from phlo_minio.authorization import get_minio_cli_adapter
 
 
@@ -39,9 +39,14 @@ def _storage(config: dict[str, Any]) -> tuple[str, str]:
             parts = mount.split(":")
             if len(parts) >= 2 and parts[1] == directory and parts[2:] in ([], ["rw"]):
                 return parts[0], directory
-        elif isinstance(mount, dict) and mount.get("target") == directory:
-            if mount.get("type") == "volume" and not mount.get("read_only") and mount.get("source"):
-                return mount["source"], directory
+        elif (
+            isinstance(mount, dict)
+            and mount.get("target") == directory
+            and mount.get("type") == "volume"
+            and not mount.get("read_only")
+            and mount.get("source")
+        ):
+            return mount["source"], directory
     raise click.ClickException("Expected a writable named MinIO data volume.")
 
 

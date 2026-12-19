@@ -9,10 +9,9 @@ imported directly.
 
 from __future__ import annotations
 
-
 from phlo.plugins.base import cli_command_plugin_class
-from phlo_pandera.cli_schema import schema
 
+from phlo_pandera.cli_schema import schema
 
 PanderaCliPlugin = cli_command_plugin_class(
     "PanderaCliPlugin",

@@ -12,10 +12,9 @@ from __future__ import annotations
 import contextlib
 import fcntl
 import json
-import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 from phlo.plugins.observatory_settings import (
     SettingsRecord,
@@ -26,7 +25,7 @@ from phlo.plugins.observatory_settings import (
 class FileLockSettingsStore:
     """File-backed settings store with a process-spanning locked mutate.
 
-    Writes are atomic (temp file + ``os.replace``) and serialized by an
+    Writes are atomic (temp file + ``Path.replace``) and serialized by an
     ``fcntl`` lock on a dedicated lock file, so a reader — locked or not —
     never observes a torn document, mirroring the transactional guarantees
     the real PostgreSQL backend derives from its advisory row lock.
@@ -80,14 +79,14 @@ class FileLockSettingsStore:
     @contextlib.contextmanager
     def _transaction(self) -> Iterator[dict[str, dict[str, Any]]]:
         """Hold the lock across read, mutation, and atomic write."""
-        with open(self._lock_path, "r+") as lock_handle:
+        with self._lock_path.open("r+") as lock_handle:
             fcntl.flock(lock_handle.fileno(), fcntl.LOCK_EX)
             try:
                 entries = json.loads(self._path.read_text() or "{}")
                 yield entries
                 temp_path = self._path.with_suffix(self._path.suffix + ".tmp")
                 temp_path.write_text(json.dumps(entries), encoding="utf-8")
-                os.replace(temp_path, self._path)
+                temp_path.replace(self._path)
             finally:
                 fcntl.flock(lock_handle.fileno(), fcntl.LOCK_UN)
 

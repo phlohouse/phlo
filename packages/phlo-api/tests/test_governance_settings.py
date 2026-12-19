@@ -14,10 +14,10 @@ import dagster as dg
 import pytest
 from click.testing import CliRunner
 from fastapi import HTTPException, Request
-
-from phlo.compliance.signatures.types import SignatureMeaning, SignatureRecord, SignatureRequest
 from phlo.capabilities.interfaces import IndependentReviewRequired
+from phlo.compliance.signatures.types import SignatureMeaning, SignatureRecord, SignatureRequest
 from phlo.identity.authority import IdentityAuthority
+from phlo.orchestrators.wap import promotion as wap_sensors
 from phlo.plugins.observatory_settings import (
     ADMIN_SETTINGS_NAMESPACE,
     InMemorySettingsService,
@@ -25,6 +25,19 @@ from phlo.plugins.observatory_settings import (
     StorageUnavailableError,
     get_settings_service,
 )
+from phlo_dagster import wap_sensors as dagster_wap_sensors
+from phlo_iceberg import tables
+from phlo_iceberg.resource import IcebergResource
+from phlo_nessie.resource import NessieResource
+from phlo_polaris.promotion import PolarisSnapshotPromotionCatalog
+from phlo_trino import cli as trino_cli
+from phlo_trino import resource as trino_resource
+from phlo_trino.sql_policy import require_governed_sql
+from test_v1_branch_workflows import _enable_branch_mutations, _passing_checks
+from test_v1_branch_workflows import branch_api as branch_api
+from test_v1_staging import _async, _candidate, _git, _signature
+from test_v1_staging import staging_api as staging_api
+
 from phlo_api.api import (
     operation_controls,
     v1_admin_identity,
@@ -32,20 +45,7 @@ from phlo_api.api import (
     v1_branch_workflows,
     v1_staging,
 )
-from phlo_iceberg import tables
-from phlo_iceberg.resource import IcebergResource
-from phlo.orchestrators.wap import promotion as wap_sensors
-from phlo_dagster import wap_sensors as dagster_wap_sensors
-from phlo_nessie.resource import NessieResource
-from phlo_polaris.promotion import PolarisSnapshotPromotionCatalog
-from phlo_trino import cli as trino_cli
-from phlo_trino import resource as trino_resource
-from phlo_trino.sql_policy import require_governed_sql
 from phlo_api.errors import BackendUnavailableError
-from test_v1_branch_workflows import _enable_branch_mutations, _passing_checks
-from test_v1_branch_workflows import branch_api as branch_api
-from test_v1_staging import _async, _candidate, _git, _signature
-from test_v1_staging import staging_api as staging_api
 
 
 def _settings(**values):

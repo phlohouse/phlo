@@ -9,6 +9,7 @@ import pytest
 from phlo.capabilities.registry import CapabilityRegistry
 from phlo.capabilities.specs import ResourceSpec
 from phlo.exceptions import PhloConfigError
+
 from phlo_kafka import checkpoints, hooks
 from phlo_kafka.resource import KafkaResource
 from phlo_kafka.settings import KafkaSettings

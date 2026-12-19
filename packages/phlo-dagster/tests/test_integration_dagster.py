@@ -32,7 +32,7 @@ def test_phlo_dagster_partitions():
 
 def test_phlo_dagster_plugin_metadata():
     """Test that phlo-dagster plugin provides correct metadata."""
-    from phlo_dagster.plugin import DagsterServicePlugin, DagsterDaemonServicePlugin
+    from phlo_dagster.plugin import DagsterDaemonServicePlugin, DagsterServicePlugin
 
     # Test main plugin
     plugin = DagsterServicePlugin()
@@ -48,8 +48,9 @@ def test_dagster_services_propagate_iceberg_s3_credentials():
     """Dagster containers must pass the bound object store's credentials to Iceberg I/O."""
     from phlo.plugins.discovery._service_definition import ServiceDefinition
     from phlo.plugins.discovery.service_roles import RoleBinder
-    from phlo_dagster.plugin import DagsterDaemonServicePlugin, DagsterServicePlugin
     from phlo_minio.plugin import MinioServicePlugin
+
+    from phlo_dagster.plugin import DagsterDaemonServicePlugin, DagsterServicePlugin
 
     minio = ServiceDefinition.from_dict(MinioServicePlugin().service_definition, None)
     plugins = [DagsterServicePlugin(), DagsterDaemonServicePlugin()]
@@ -203,6 +204,7 @@ def test_dagster_runtime_preserves_valid_retry_attempt():
 def test_materialize_result_failure_status_fails_step():
     """Failure statuses from capability assets must fail Dagster runs."""
     from phlo.capabilities import AssetSpec, MaterializeResult, RunSpec
+
     from phlo_dagster.adapter import DagsterOrchestratorAdapter
 
     def _run(_runtime):
@@ -221,6 +223,7 @@ def test_materialize_result_failure_status_fails_step():
 def test_run_fn_returning_none_materializes_successfully():
     """A run function returning None has nothing to report; the step succeeds."""
     from phlo.capabilities import AssetSpec, RunSpec
+
     from phlo_dagster.adapter import DagsterOrchestratorAdapter
 
     def _run(_runtime):

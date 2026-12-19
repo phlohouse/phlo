@@ -27,16 +27,16 @@ Display Components:
 
 import json
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import click
+from phlo.logging import get_logger
 from rich.console import Console
 from rich.live import Live
 from rich.syntax import Syntax
 from rich.table import Table
 from rich.text import Text
 
-from phlo.logging import get_logger
 from phlo_dagster.logs_client import _get_logs
 
 console = Console()
@@ -63,7 +63,7 @@ def _tail_logs(
     )
     console.print("[yellow]Tailing logs (press Ctrl+C to stop)...[/yellow]\n")
 
-    last_fetch_time = datetime.now(timezone.utc)
+    last_fetch_time = datetime.now(UTC)
     seen_logs = set()
 
     def generate_logs_table():
@@ -73,7 +73,7 @@ def _tail_logs(
         # Fetch new logs
         filters["start_time"] = last_fetch_time
         logs_data = _get_logs(filters)
-        last_fetch_time = datetime.now(timezone.utc)
+        last_fetch_time = datetime.now(UTC)
 
         if not logs_data:
             return Text("[dim]No new logs...[/dim]")

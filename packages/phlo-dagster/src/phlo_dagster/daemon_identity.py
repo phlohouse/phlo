@@ -18,16 +18,16 @@ Run Tag Propagation:
 from __future__ import annotations
 
 from collections.abc import Mapping
+
 from dagster._core.run_coordinator import QueuedRunCoordinator, SubmitRunContext
 from dagster._core.storage.tags import (
-    AUTOMATION_CONDITION_TAG,
     AUTO_MATERIALIZE_TAG,
     AUTO_RETRY_RUN_ID_TAG,
+    AUTOMATION_CONDITION_TAG,
     RETRY_NUMBER_TAG,
     SCHEDULE_NAME_TAG,
     SENSOR_NAME_TAG,
 )
-
 from phlo.capabilities import AuthPrincipal, DecisionContext, ResourceRef
 from phlo.capabilities.runtime import runtime_ref_from_tags
 from phlo.logging import get_logger

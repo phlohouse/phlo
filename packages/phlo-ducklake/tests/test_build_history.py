@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.parquet as pq
-
 from phlo.capabilities import BuildSnapshotStore
 from phlo.capabilities.write_scope import table_write_scope
+
 from phlo_ducklake.resource import DuckLakeResource
 
 NOW = datetime(2026, 12, 1, tzinfo=UTC)

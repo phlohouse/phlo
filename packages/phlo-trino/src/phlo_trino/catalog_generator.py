@@ -21,13 +21,13 @@ Example:
 
 from __future__ import annotations
 
-import os
 import importlib.metadata
+import os
 from pathlib import Path
 
-from phlo.plugins.discovery import discover_plugins
 from phlo.logging import get_logger, setup_logging
 from phlo.plugins.base import CatalogPlugin
+from phlo.plugins.discovery import discover_plugins
 
 logger = get_logger(__name__)
 
@@ -122,8 +122,7 @@ def _to_properties_file(properties: dict[str, object]) -> str:
         if text and text[0] in (" ", "\t", "#", "!"):
             text = f"\\{text}"
         text = text.replace("=", "\\=")
-        text = text.replace(":", "\\:")
-        return text
+        return text.replace(":", "\\:")
 
     lines = [f"{escape_value(key)}={escape_value(value)}" for key, value in properties.items()]
     return "\n".join(lines) + "\n"

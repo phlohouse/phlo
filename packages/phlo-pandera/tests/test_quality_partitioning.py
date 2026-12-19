@@ -4,7 +4,7 @@ composition with existing filters, and rolling-window date bounds."""
 from __future__ import annotations
 
 import importlib
-from datetime import date
+from datetime import datetime
 
 import pytest
 
@@ -40,17 +40,17 @@ def test_apply_partition_scope_predicates(sql: str, expected: str) -> None:
 def test_apply_partition_scope_rolling_window(monkeypatch) -> None:
     """Verify rolling window scope uses today's date minus window days."""
 
-    class _Date(date):
-        """Deterministic date replacement for rolling window tests."""
+    class _DateTime(datetime):
+        """Deterministic datetime replacement for rolling window tests."""
 
         @classmethod
-        def today(cls):  # type: ignore[override]
-            """Return a fixed date for reproducible assertions."""
+        def now(cls, tz=None):  # type: ignore[override]
+            """Return a fixed instant for reproducible assertions."""
 
-            return cls(2024, 1, 10)
+            return cls(2024, 1, 10, 12, tzinfo=tz)
 
     module = importlib.import_module("phlo_pandera.partitioning")
-    monkeypatch.setattr(module, "date", _Date)
+    monkeypatch.setattr(module, "datetime", _DateTime)
 
     scope = PartitionScope(
         partition_key=None,

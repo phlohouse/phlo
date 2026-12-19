@@ -25,6 +25,7 @@ from phlo.config.object_store import (
 from phlo.connect.context import ConnectContext
 from phlo.connect.model import ConnectCredential, ConnectEndpoint
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
+
 from phlo_azure.settings import (
     ENDPOINT_SUFFIX,
     KEY_FILE,

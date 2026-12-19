@@ -12,10 +12,7 @@ from urllib.parse import urlencode
 import dagster as dg
 import requests
 from dagster._core.definitions.freshness import TimeWindowFreshnessPolicy
-
 from phlo.config.process import get_process_settings as get_core_process_settings
-from phlo_dagster.check_events import check_evaluation
-from phlo_dagster.settings import get_process_settings
 from phlo.plugins.observatory_settings import (
     OperationalSettings,
     get_operational_settings,
@@ -27,6 +24,9 @@ from phlo.security.service_identity import (
     build_service_headers,
     load_service_identity_credentials,
 )
+
+from phlo_dagster.check_events import check_evaluation
+from phlo_dagster.settings import get_process_settings
 
 _LOCATION_ENV_MAP = "PHLO_DAGSTER_INCIDENT_LOCATION_ENV_MAP"
 _API_URL = "PHLO_INCIDENT_API_URL"

@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 
 import httpx
 from phlo.capabilities import RefHealthSource
+
 from phlo_nessie import event_source
 from phlo_nessie.resource_provider import NessieResourceProvider
 

@@ -21,6 +21,7 @@ from typing import Any
 
 from phlo.capabilities.interfaces import CatalogLiveMetadata
 from phlo.logging import get_logger
+
 from phlo_iceberg.storage import storage_path_key
 
 logger = get_logger(__name__)

@@ -7,12 +7,12 @@ from pathlib import Path
 
 import pyarrow as pa
 import pytest
+from phlo.capabilities import TableTransferStore
+from phlo.exceptions import PhloConfigError
 from pyiceberg.catalog.sql import SqlCatalog
 from pyiceberg.schema import Schema
 from pyiceberg.types import LongType, NestedField, StringType
 
-from phlo.capabilities import TableTransferStore
-from phlo.exceptions import PhloConfigError
 from phlo_iceberg.resource import IcebergResource
 
 SCHEMA = Schema(

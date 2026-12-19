@@ -26,17 +26,17 @@ Implements the Trino capability resource; nothing outside this package imports i
 
 from __future__ import annotations
 
-from contextlib import contextmanager, suppress
-from dataclasses import dataclass
 import re
 import time
-from typing import Any, Iterable
+from collections.abc import Iterable
+from contextlib import contextmanager, suppress
+from dataclasses import dataclass
+from typing import Any
 
 import pandas as pd
-from trino.dbapi import connect
-
 import phlo.telemetry as phlo_observe
 from phlo.capabilities import (
+    SAFE_MIN_RETENTION_HOURS,
     CapabilitySupport,
     EngineSession,
     MaintenanceExecutionError,
@@ -44,13 +44,14 @@ from phlo.capabilities import (
     MaintenancePreconditionError,
     QueryPreviewResult,
     QueryRows,
-    SAFE_MIN_RETENTION_HOURS,
     RuntimeContext,
     resolve_runtime_ref,
 )
 from phlo.config.tls import http_scheme
 from phlo.logging import get_logger
 from phlo.references import LogicalRelation, quote_identifier
+from trino.dbapi import connect
+
 from phlo_trino import telemetry as trino_telemetry
 from phlo_trino._errors import iter_exception_chain
 from phlo_trino.settings import get_settings as get_trino_settings
@@ -1105,7 +1106,7 @@ def _is_transient_trino_error(exc: Exception) -> bool:
             return True
         module_name = getattr(error.__class__, "__module__", "")
         class_name = error.__class__.__name__.lower()
-        if module_name.startswith("urllib3") or module_name.startswith("requests"):
+        if module_name.startswith(("urllib3", "requests")):
             return True
         if "connectionerror" in class_name or "connection" in class_name:
             return True

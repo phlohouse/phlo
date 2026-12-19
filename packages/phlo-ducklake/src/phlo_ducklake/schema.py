@@ -16,7 +16,6 @@ from typing import Any, Literal, get_args, get_origin, get_type_hints
 import duckdb
 import pyarrow as pa
 import pyarrow.compute as pc
-
 from phlo.exceptions import PhloConfigError
 
 SchemaPolicy = Literal["strict", "additive", "drop_extra"]

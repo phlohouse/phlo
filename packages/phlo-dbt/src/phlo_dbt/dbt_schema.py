@@ -37,7 +37,6 @@ from typing import Any
 import yaml
 from pandera.api.pandas.model_config import BaseConfig as PanderaConfig
 from pandera.pandas import DataFrameModel, Field
-
 from phlo.logging import get_logger
 
 
@@ -74,12 +73,10 @@ def _parse_dbt_tests(data_tests: list[Any]) -> dict[str, Any]:
             for test_name, test_config in test.items():
                 if test_name == "accepted_values":
                     accepted_values = test_config.get("values", [])
-                elif test_name == "dbt_expectations.expect_column_values_to_be_between":
-                    if "min_value" in test_config:
-                        kwargs["ge"] = test_config["min_value"]
-                    if "max_value" in test_config:
-                        kwargs["le"] = test_config["max_value"]
-                elif test_name == "dbt_utils.accepted_range":
+                elif (
+                    test_name == "dbt_expectations.expect_column_values_to_be_between"
+                    or test_name == "dbt_utils.accepted_range"
+                ):
                     if "min_value" in test_config:
                         kwargs["ge"] = test_config["min_value"]
                     if "max_value" in test_config:
@@ -156,7 +153,7 @@ def dbt_model_to_pandera(
     )
 
     try:
-        with open(yaml_path) as f:
+        with yaml_path.open() as f:
             dbt_config = yaml.safe_load(f)
 
         # Find the model in the YAML

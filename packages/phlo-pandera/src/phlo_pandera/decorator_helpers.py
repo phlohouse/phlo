@@ -28,11 +28,11 @@ Example:
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, List
+from typing import Any
 
 import pandas as pd
-
 from phlo.capabilities.runtime import RuntimeContext, routing_from_context
+from phlo.helpers.sql import quote_identifier
 from phlo.hooks.emitters import (
     QualityResultEventContext,
     QualityResultEventEmitter,
@@ -40,9 +40,13 @@ from phlo.hooks.emitters import (
     TelemetryEventEmitter,
 )
 from phlo.hooks.events import HookCorrelation
-from phlo.helpers.sql import quote_identifier
 from phlo.logging import get_logger
 
+from phlo_pandera.aggregate_checks import (
+    execute_aggregate_check,
+    fetch_counts,
+    supports_aggregation,
+)
 from phlo_pandera.checks import (
     FreshnessCheck,
     NullCheck,
@@ -51,13 +55,8 @@ from phlo_pandera.checks import (
     RangeCheck,
 )
 from phlo_pandera.contract import QualityCheckContract
-from phlo_pandera.evidence import EVIDENCE_PROVIDER
-from phlo_pandera.aggregate_checks import (
-    execute_aggregate_check,
-    fetch_counts,
-    supports_aggregation,
-)
 from phlo_pandera.dataset_constraints import DatasetConstraintCheck
+from phlo_pandera.evidence import EVIDENCE_PROVIDER
 from phlo_pandera.partitioning import PartitionScope
 from phlo_pandera.query_engines import load_frame, query_engine_name, resolve_query_engine
 
@@ -261,7 +260,7 @@ def _load_data(
     return frame
 
 
-def _build_metadata(df: Any, check_results: List[QualityCheckResult]) -> dict[str, Any]:
+def _build_metadata(df: Any, check_results: list[QualityCheckResult]) -> dict[str, Any]:
     """Aggregate check results into a metadata dictionary for Dagster metadata
     and observability: row/column counts, pass/fail counts, individual metrics,
     and a Markdown quality summary table.
@@ -317,7 +316,7 @@ def _build_metadata(df: Any, check_results: List[QualityCheckResult]) -> dict[st
     return metadata
 
 
-def _estimate_failed_count(check_results: List[QualityCheckResult]) -> int:
+def _estimate_failed_count(check_results: list[QualityCheckResult]) -> int:
     """Estimate total failed rows from check-result metadata (failed_rows,
     failure_count, duplicate_count, out_of_range, non_match_count), falling
     back to counting failed checks when no row counts are available.
@@ -350,7 +349,7 @@ def _estimate_failed_count(check_results: List[QualityCheckResult]) -> int:
     return sum(1 for r in check_results if not r.passed)
 
 
-def _collect_failure_sample(check_results: List[QualityCheckResult]) -> list[dict[str, Any]]:
+def _collect_failure_sample(check_results: list[QualityCheckResult]) -> list[dict[str, Any]]:
     """Collect sample failure rows from failed checks, capped at 20 items and
     each tagged with its producing check name.
 

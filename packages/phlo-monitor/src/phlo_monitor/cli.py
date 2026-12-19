@@ -20,9 +20,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import click
-
 from phlo.cli.contract import refuses_json
 from phlo.cli.output import user_error
+
 from phlo_monitor.screen import ScreenMissing, binary_path
 
 

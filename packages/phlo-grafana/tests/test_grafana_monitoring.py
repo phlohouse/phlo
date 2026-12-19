@@ -11,8 +11,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from phlo.capabilities import LogReader, MonitoringLinks
+
 from phlo_grafana.monitoring import GrafanaMonitoringSource, GrafanaResourceProvider
 
 

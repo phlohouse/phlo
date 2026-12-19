@@ -13,10 +13,9 @@ from __future__ import annotations
 
 import json
 
+import phlo
 import pytest
 from click.testing import CliRunner
-
-import phlo
 from phlo.cli.commands.dataset import dataset_group
 from phlo.cli.commands.governance import governance_group
 from security_test_support import authenticated_client  # noqa: F401

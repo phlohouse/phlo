@@ -5,11 +5,19 @@ This conftest.py imports fixtures from phlo_testing and makes them available
 to all tests in the repository.
 """
 
+import atexit
+import contextlib
+import importlib
+import importlib.util
+import logging
 import os
+import shutil
 import sys
 import tempfile
 from pathlib import Path
 from urllib.parse import urlparse
+
+import pytest
 
 # Disable Telemetry aggressively at system level before any imports
 # Note: Lowercase 'false' is safer for TOML-based config parsers in dlt
@@ -27,14 +35,9 @@ os.environ["_AIRFLOW__AS_LIBRARY"] = "1"
 # the user's sops key file. Tests get a throwaway key file so they never read
 # or append to the developer's real one.
 os.environ.pop("SOPS_AGE_KEY", None)
-os.environ["SOPS_AGE_KEY_FILE"] = str(Path(tempfile.mkdtemp(prefix="phlo-test-age-")) / "keys.txt")
-
-import contextlib
-import importlib
-import importlib.util
-import logging
-
-import pytest
+_TEST_AGE_DIR = Path(tempfile.mkdtemp(prefix="phlo-test-age-"))
+atexit.register(shutil.rmtree, _TEST_AGE_DIR, ignore_errors=True)
+os.environ["SOPS_AGE_KEY_FILE"] = str(_TEST_AGE_DIR / "keys.txt")
 
 logger = logging.getLogger(__name__)
 

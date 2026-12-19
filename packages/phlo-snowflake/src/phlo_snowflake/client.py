@@ -17,6 +17,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 from typing import Any, Protocol
 
 import requests
@@ -69,7 +70,7 @@ class _Auth:
                     "Set SNOWFLAKE_PRIVATE_KEY_FILE or SNOWFLAKE_PRIVATE_KEY, not both"
                 )
             try:
-                with open(settings.snowflake_private_key_file, encoding="utf-8") as handle:
+                with Path(settings.snowflake_private_key_file).open(encoding="utf-8") as handle:
                     key = handle.read()
             except OSError as exc:
                 raise PhloConfigError(
@@ -234,7 +235,10 @@ class SnowflakeClient:
             columns=[str(column.get("name")) for column in columns_meta],
             column_types=[_type_name(column) for column in columns_meta],
             rows=[
-                tuple(_convert(value, column) for value, column in zip(row, columns_meta))
+                tuple(
+                    _convert(value, column)
+                    for value, column in zip(row, columns_meta, strict=False)
+                )
                 for row in data
             ],
         )

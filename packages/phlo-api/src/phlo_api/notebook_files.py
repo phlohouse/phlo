@@ -15,7 +15,7 @@ import re
 import tempfile
 import threading
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
@@ -37,10 +37,8 @@ _SEGMENT = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$")
 _WRITE_LOCK = threading.Lock()
 
 _fcntl: Any = None
-try:
+with suppress(ImportError):  # Windows: the in-process lock still serialises saves.
     import fcntl as _fcntl
-except ImportError:
-    pass  # Windows: the in-process lock still serialises saves.
 
 
 class NotebookPathError(ValueError):
@@ -374,7 +372,7 @@ def write_notebook(
         try:
             with os.fdopen(handle, "wb") as stream:
                 stream.write(raw)
-            os.replace(temp, file)
+            Path(temp).replace(file)
         except BaseException:
             Path(temp).unlink(missing_ok=True)
             raise

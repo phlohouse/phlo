@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 from hashlib import sha256
-import json
 from typing import Annotated, Literal
 from urllib.parse import urlencode
 
@@ -21,8 +21,8 @@ from phlo_api.api.v1 import _target
 from phlo_api.api.v1_assets import AssetDetail, v1_asset_detail
 from phlo_api.errors import ConflictError, NotFoundError, UnprocessableInputError
 from phlo_api.observatory_api.observatory_durable_state import load_collection, mutate_collection
-from phlo_api.v1_contract import Environment, WireModel
 from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, enforce_http_operation
+from phlo_api.v1_contract import Environment, WireModel
 
 router = APIRouter(tags=["v1 metrics"])
 _COLLECTION = "v1_metric_models"

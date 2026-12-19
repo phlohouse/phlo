@@ -23,9 +23,6 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 import sqlglot
-from sqlglot import exp
-from sqlglot.errors import SqlglotError
-
 from phlo.security.access_policy import (
     KEY,
     AccessPolicies,
@@ -33,6 +30,8 @@ from phlo.security.access_policy import (
     parse_access_policies,
     policy_for_table,
 )
+from sqlglot import exp
+from sqlglot.errors import SqlglotError
 
 DIALECT = "duckdb"
 _MAX_VIEW_DEPTH = 16

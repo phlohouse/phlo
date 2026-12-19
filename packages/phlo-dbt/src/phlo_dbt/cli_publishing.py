@@ -28,17 +28,18 @@ from __future__ import annotations
 
 import fnmatch
 import json
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 import click
 import yaml
-
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import echo_json, json_option
 from phlo.config.yaml_blocks import render_changes
 from phlo.logging import get_logger
+
 from phlo_dbt.authorization import get_dbt_adapter
 from phlo_dbt.settings import get_settings
 
@@ -75,7 +76,7 @@ def _load_yaml(path: Path) -> dict[str, Any]:
     """
     if not path.exists():
         return {}
-    with open(path) as f:
+    with path.open() as f:
         data = yaml.safe_load(f) or {}
     if not isinstance(data, dict):
         raise ValueError(f"Expected YAML mapping at root in {path}")

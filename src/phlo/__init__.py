@@ -26,18 +26,19 @@ Direct Exports:
     - Quality check classes: NullCheck, RangeCheck, FreshnessCheck, etc.
 
 Plugin Entry Points:
-    Phlo uses the following entry point groups for plugin discovery:
-    - ``phlo.sources``: Data source connectors
-    - ``phlo.quality``: Quality check implementations
-    - ``phlo.ingestion_providers``: Ingestion providers
-    - ``phlo.transformation_providers``: Transformation providers
-    - ``phlo.services``: Infrastructure services
-    - ``phlo.cli_commands``: CLI command extensions
-    - ``phlo.hooks``: Hook handlers
-    - ``phlo.catalogs``: Metadata catalogs
-    - ``phlo.asset_providers``: Asset definitions
-    - ``phlo.resource_providers``: Resource definitions
-    - ``phlo.orchestrators``: Orchestrator adapters
+    Phlo discovers plugins through the ``phlo.plugins.*`` entry-point groups:
+    - ``phlo.plugins.assets``: Asset definitions
+    - ``phlo.plugins.catalogs``: Metadata catalogs
+    - ``phlo.plugins.cli``: CLI command extensions
+    - ``phlo.plugins.hooks``: Hook handlers
+    - ``phlo.plugins.ingestion_providers``: Ingestion providers
+    - ``phlo.plugins.observatory``: Observatory UI/backend extensions
+    - ``phlo.plugins.orchestrators``: Orchestrator adapters
+    - ``phlo.plugins.quality`` / ``phlo.plugins.quality_providers``: Quality checks and providers
+    - ``phlo.plugins.resources``: Resource definitions
+    - ``phlo.plugins.services``: Infrastructure services
+    - ``phlo.plugins.sources``: Data source connectors
+    - ``phlo.plugins.transforms`` / ``phlo.plugins.transformation_providers``: Transform providers
 
 Version Information:
     - ``__version__``: Current Phlo version string
@@ -76,9 +77,180 @@ from __future__ import annotations
 
 from importlib import import_module
 from importlib.metadata import version
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo._arrow_timezones import keep_arrow_timezones
+
+if TYPE_CHECKING:
+    from types import ModuleType
+
+    from phlo import (
+        ingest as ingest,
+    )
+    from phlo import (
+        metrics as metrics,
+    )
+    from phlo import (
+        quality as quality,
+    )
+    from phlo import (
+        transform as transform,
+    )
+
+    helpers: ModuleType
+    from phlo.config.workflow import (
+        workflow_settings as settings,  # noqa: F401  # reason: static TYPE_CHECKING alias for lazy __getattr__ export
+    )
+    from phlo.contracts import SLA as SLA
+    from phlo.contracts import Consumer as Consumer
+    from phlo.exports import export as export
+    from phlo.flow import (
+        access as access,
+    )
+    from phlo.flow import (
+        clear_access_policies as clear_access_policies,
+    )
+    from phlo.flow import (
+        clear_backfill_assets as clear_backfill_assets,
+    )
+    from phlo.flow import (
+        clear_contract_specs as clear_contract_specs,
+    )
+    from phlo.flow import (
+        clear_flow_declarations as clear_flow_declarations,
+    )
+    from phlo.flow import (
+        clear_observe_assets as clear_observe_assets,
+    )
+    from phlo.flow import (
+        clear_publish_assets as clear_publish_assets,
+    )
+    from phlo.flow import (
+        clear_schedules as clear_schedules,
+    )
+    from phlo.flow import (
+        contract as contract,
+    )
+    from phlo.flow import (
+        get_access_policies as get_access_policies,
+    )
+    from phlo.flow import (
+        get_backfill_assets as get_backfill_assets,
+    )
+    from phlo.flow import (
+        get_contract_specs as get_contract_specs,
+    )
+    from phlo.flow import (
+        get_observe_assets as get_observe_assets,
+    )
+    from phlo.flow import (
+        get_publish_assets as get_publish_assets,
+    )
+    from phlo.flow import (
+        get_schedules as get_schedules,
+    )
+    from phlo.flow import (
+        observe as observe,
+    )
+    from phlo.flow import (
+        publish as publish,
+    )
+    from phlo.helpers.io import read_dataframe as read_dataframe
+    from phlo.helpers.sql import synthetic_key as synthetic_key
+    from phlo.quality import (
+        PANDERA_CONTRACT_CHECK_NAME as PANDERA_CONTRACT_CHECK_NAME,
+    )
+    from phlo.quality import (
+        AggregateConsistencyCheck as AggregateConsistencyCheck,
+    )
+    from phlo.quality import (
+        AggregateSpec as AggregateSpec,
+    )
+    from phlo.quality import (
+        ChecksumReconciliationCheck as ChecksumReconciliationCheck,
+    )
+    from phlo.quality import (
+        CountCheck as CountCheck,
+    )
+    from phlo.quality import (
+        CustomSQLCheck as CustomSQLCheck,
+    )
+    from phlo.quality import (
+        FreshnessCheck as FreshnessCheck,
+    )
+    from phlo.quality import (
+        KeyParityCheck as KeyParityCheck,
+    )
+    from phlo.quality import (
+        MultiAggregateConsistencyCheck as MultiAggregateConsistencyCheck,
+    )
+    from phlo.quality import (
+        NullCheck as NullCheck,
+    )
+    from phlo.quality import (
+        PatternCheck as PatternCheck,
+    )
+    from phlo.quality import (
+        QualityCheck as QualityCheck,
+    )
+    from phlo.quality import (
+        QualityCheckContract as QualityCheckContract,
+    )
+    from phlo.quality import (
+        RangeCheck as RangeCheck,
+    )
+    from phlo.quality import (
+        ReconciliationCheck as ReconciliationCheck,
+    )
+    from phlo.quality import (
+        SchemaCheck as SchemaCheck,
+    )
+    from phlo.quality import (
+        UniqueCheck as UniqueCheck,
+    )
+    from phlo.quality import (
+        clear_quality_checks as clear_quality_checks,
+    )
+    from phlo.quality import (
+        dbt_check_name as dbt_check_name,
+    )
+    from phlo.quality import (
+        get_quality_checks as get_quality_checks,
+    )
+    from phlo.quality_rules import (
+        accepted_values as accepted_values,
+    )
+    from phlo.quality_rules import (
+        freshness as freshness,
+    )
+    from phlo.quality_rules import (
+        grain as grain,
+    )
+    from phlo.quality_rules import (
+        not_null as not_null,
+    )
+    from phlo.quality_rules import (
+        range_between as range_between,
+    )
+    from phlo.quality_rules import (
+        reconcile_aggregate as reconcile_aggregate,
+    )
+    from phlo.quality_rules import (
+        unique as unique,
+    )
+    from phlo.references import (
+        LogicalRelation as LogicalRelation,
+    )
+    from phlo.references import (
+        quote_identifier as quote_identifier,
+    )
+    from phlo.references import (
+        ref as ref,
+    )
+    from phlo.references import (
+        source as source,
+    )
+    from phlo.runs.capture import log as log
 
 keep_arrow_timezones()
 

@@ -110,7 +110,19 @@ def test_package_commands_follow_selected_groups_and_full_diff() -> None:
     assert all("not integration" in command for command in tests)
     assert not any(command[0] in {"npm", "node", "docker"} for command in commands)
     full = check_changed.commands(select_ci.select(set()))
-    assert ["uv", "run", "--locked", "pytest", "-m", "not integration"] in full
+    assert [
+        "uv",
+        "run",
+        "--locked",
+        "pytest",
+        "-m",
+        "not integration",
+        "-n",
+        "auto",
+        "--dist",
+        "worksteal",
+        "--timeout=300",
+    ] in full
     assert ["make", "lint-ts", "format-ts", "typecheck-ts"] in full
 
 

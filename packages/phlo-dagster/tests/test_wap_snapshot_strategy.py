@@ -9,39 +9,39 @@ covered by test_wap_launch.py / test_wap_sensors.py and must remain unchanged.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import dagster as dg
-import pytest
-
 import phlo.infrastructure
+import pytest
 from phlo.capabilities.interfaces import CandidateSnapshot
 from phlo.config_schema import WapConfig
-from phlo.wap_evidence import WapEvidence
 from phlo.orchestrators.wap.context import WapContext
 from phlo.orchestrators.wap.launch import (
-    WapLaunch,
     WAP_ATTEMPT_TAG,
     WAP_BRANCH_TAG,
     WAP_PROJECT_ID_TAG,
     WAP_REF_TAG,
     WAP_RUN_ID_TAG,
+    WapLaunch,
     prepare_wap_launch,
+)
+from phlo.orchestrators.wap.launch import (
+    _write_launch_manifest as _write_immutable_launch_manifest,
 )
 from phlo.orchestrators.wap.promotion import (
     _advance_snapshot_promotion,
     write_wap_report,
 )
+from phlo.wap_evidence import WapEvidence
+
 from phlo_dagster.wap_sensors import (
-    wap_auto_promotion_sensor,
-    wap_candidate_cleanup_sensor,
-    wap_branch_cleanup_sensor,
     get_wap_definitions,
-)
-from phlo.orchestrators.wap.launch import (
-    _write_launch_manifest as _write_immutable_launch_manifest,
+    wap_auto_promotion_sensor,
+    wap_branch_cleanup_sensor,
+    wap_candidate_cleanup_sensor,
 )
 
 pytestmark = pytest.mark.usefixtures("synthetic_wap_context")
@@ -271,8 +271,7 @@ def _promotion_sensor_env(monkeypatch, tmp_path, catalog, *, strategy="snapshot"
     monkeypatch.setattr(
         "phlo.orchestrators.wap.promotion._reconcile_promoted_wap_run", lambda *a, **_k: True
     )
-    instance = MagicMock()
-    return instance
+    return MagicMock()
 
 
 def test_snapshot_promotion_advances_release_pointer_and_aborts_candidates(
@@ -526,7 +525,7 @@ def test_candidate_cleanup_sensor_aborts_stale_namespace(
         assert write_wap_report(
             logical_run_id, status="promotion_pending", merge_state="merge_started"
         )
-    backdated = datetime.now(timezone.utc) - timedelta(hours=48)
+    backdated = datetime.now(UTC) - timedelta(hours=48)
     report_path = tmp_path / ".phlo" / "wap-reports" / f"{logical_run_id}.json"
     payload = json.loads(report_path.read_text())
     payload["updated_at"] = backdated.isoformat()
@@ -570,7 +569,7 @@ def test_candidate_cleanup_sensor_retains_active_run_candidates(monkeypatch, tmp
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     _snapshot_strategy(monkeypatch)
     _write_snapshot_launch(logical_run_id, "run-active", namespace)
-    backdated = datetime.now(timezone.utc) - timedelta(hours=48)
+    backdated = datetime.now(UTC) - timedelta(hours=48)
     report_path = tmp_path / ".phlo" / "wap-reports" / f"{logical_run_id}.json"
     payload = json.loads(report_path.read_text())
     payload["updated_at"] = backdated.isoformat()

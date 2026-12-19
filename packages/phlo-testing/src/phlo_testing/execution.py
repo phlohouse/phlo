@@ -18,12 +18,13 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable, Optional
+from typing import Any
 
 import pandas as pd
-
 from phlo.logging import get_logger
+
 from phlo_testing.mock_iceberg import MockIcebergCatalog
 from phlo_testing.mock_trino import MockTrinoResource
 
@@ -38,12 +39,12 @@ class AssetTestResult:
     """
 
     success: bool
-    data: Optional[pd.DataFrame] = None
+    data: pd.DataFrame | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
     logs: list[str] = field(default_factory=list)
     duration: float = 0.0
-    error: Optional[Exception] = None
-    raw_result: Optional[Any] = None
+    error: Exception | None = None
+    raw_result: Any | None = None
 
 
 class MockAssetContext:
@@ -61,9 +62,9 @@ class MockAssetContext:
 
     def __init__(
         self,
-        partition_key: Optional[str] = None,
-        mock_iceberg: Optional[MockIcebergCatalog] = None,
-        mock_trino: Optional[MockTrinoResource] = None,
+        partition_key: str | None = None,
+        mock_iceberg: MockIcebergCatalog | None = None,
+        mock_trino: MockTrinoResource | None = None,
     ) -> None:
         """Initialize the context, creating fresh mocks when none are given."""
         self.partition_key = partition_key or "2024-01-01"
@@ -135,11 +136,11 @@ class MockAssetContext:
 def test_asset_execution(
     asset_fn: Callable,
     partition: str = "2024-01-01",
-    mock_data: Optional[list[dict[str, Any]]] = None,
-    mock_iceberg: Optional[MockIcebergCatalog] = None,
-    mock_trino: Optional[MockTrinoResource] = None,
-    expected_schema: Optional[Any] = None,
-    materialize_kwargs: Optional[dict[str, Any]] = None,
+    mock_data: list[dict[str, Any]] | None = None,
+    mock_iceberg: MockIcebergCatalog | None = None,
+    mock_trino: MockTrinoResource | None = None,
+    expected_schema: Any | None = None,
+    materialize_kwargs: dict[str, Any] | None = None,
     _pytest_skip: bool = True,  # Flag to prevent pytest collection
 ) -> AssetTestResult:
     """Execute an asset with mocked dependencies.
@@ -228,7 +229,7 @@ def test_asset_execution(
 def test_asset_with_catalog(
     asset_fn: Callable,
     partition: str = "2024-01-01",
-    catalog: Optional[MockIcebergCatalog] = None,
+    catalog: MockIcebergCatalog | None = None,
 ) -> AssetTestResult:
     """Execute an asset with access to mock Iceberg catalog.
 
@@ -258,7 +259,7 @@ def test_asset_with_catalog(
 def test_asset_with_trino(
     asset_fn: Callable,
     partition: str = "2024-01-01",
-    trino: Optional[MockTrinoResource] = None,
+    trino: MockTrinoResource | None = None,
 ) -> AssetTestResult:
     """Execute an asset with access to mock Trino resource.
 
@@ -299,8 +300,8 @@ class TestAssetExecutor:
 
     def __init__(
         self,
-        catalog: Optional[MockIcebergCatalog] = None,
-        trino: Optional[MockTrinoResource] = None,
+        catalog: MockIcebergCatalog | None = None,
+        trino: MockTrinoResource | None = None,
     ) -> None:
         """Initialize the executor with shared mocks, defaulting to fresh
         instances."""
@@ -312,7 +313,7 @@ class TestAssetExecutor:
         self,
         asset_fn: Callable,
         partition: str = "2024-01-01",
-        mock_data: Optional[list[dict[str, Any]]] = None,
+        mock_data: list[dict[str, Any]] | None = None,
     ) -> AssetTestResult:
         """Execute an asset with the executor's shared catalog and Trino
         mocks, recording every AssetTestResult in `results`."""

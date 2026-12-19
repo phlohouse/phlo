@@ -89,9 +89,8 @@ def test_run_report_recovers_without_replacing_application_store(read_during_out
             deadline = time.monotonic() + 30
             while True:
                 try:
-                    with psycopg2.connect(dsn) as connection:
-                        with connection.cursor() as cursor:
-                            cursor.execute("SELECT 1")
+                    with psycopg2.connect(dsn) as connection, connection.cursor() as cursor:
+                        cursor.execute("SELECT 1")
                     break
                 except psycopg2.OperationalError:
                     if time.monotonic() >= deadline:

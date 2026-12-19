@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -11,8 +11,8 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 from pandera.pandas import DataFrameModel, Field
-
 from phlo.logging import get_logger
+
 from phlo_dlt.dlt_helpers import apply_validation_schema_hints
 from phlo_dlt.executor import DltIngester
 from phlo_dlt.registry import TableConfig
@@ -42,14 +42,14 @@ def test_validation_schema_hints_preserve_strings_in_staged_parquet(tmp_path: Pa
             "record_id": "001",
             "observed_at": "2026-01-01T00:00:00Z",
             "optional_label": None,
-            "event_time": datetime(2026, 1, 1),
+            "event_time": datetime(2026, 1, 1, tzinfo=UTC),
             "caller_wins": "2026-01-01T00:00:00Z",
         }
         yield {
             "record_id": "002",
             "observed_at": "later text",
             "optional_label": "present later",
-            "event_time": datetime(2026, 1, 2),
+            "event_time": datetime(2026, 1, 2, tzinfo=UTC),
             "caller_wins": "2026-01-02T00:00:00Z",
         }
 

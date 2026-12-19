@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import pytest
-
 import phlo.telemetry as phlo_observe
+import pytest
 
 from phlo_dbt import telemetry as dbt_telemetry
 

@@ -3,9 +3,9 @@
 from typing import Any, Literal
 
 from fastapi import APIRouter, Request
+from phlo.capabilities.workflow_wizard import WorkflowFieldType
 from pydantic import field_validator
 
-from phlo.capabilities.workflow_wizard import WorkflowFieldType
 from phlo_api.api import authoring
 from phlo_api.api.authoring import CreateWorkflowRequest, PathValidationRequest
 from phlo_api.observatory_api.observatory_workflow_wizard import list_source_kinds

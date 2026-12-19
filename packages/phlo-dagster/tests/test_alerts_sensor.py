@@ -6,13 +6,13 @@ import json
 from pathlib import Path
 
 import dagster as dg
-import pytest
-
 import phlo.alerts as alerts
+import pytest
 from phlo.capabilities import AlertDestinationSpec
 from phlo.capabilities.alerts import AlertDeliveryError
 from phlo.capabilities.registry import clear_capabilities, register_capability
 from phlo.config.project import clear_config_cache
+
 from phlo_dagster.alerts_sensor import phlo_alerts_sensor
 
 

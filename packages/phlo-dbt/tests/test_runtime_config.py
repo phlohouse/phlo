@@ -10,9 +10,10 @@ from __future__ import annotations
 import socket
 from types import SimpleNamespace
 
-import phlo_dbt.runtime_config as runtime_config
 import pytest
 import yaml
+
+import phlo_dbt.runtime_config as runtime_config
 from phlo_dbt.runtime_config import (
     DEFAULT_DBT_TARGET,
     DbtRuntimeConfig,

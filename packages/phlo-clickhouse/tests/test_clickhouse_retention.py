@@ -6,8 +6,8 @@ from datetime import UTC, datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
-
 from phlo.exceptions import PhloConfigError
+
 from phlo_clickhouse.resource import ClickHouseResource
 
 CUTOFF = datetime(2026, 11, 1, 12, 30, tzinfo=UTC)

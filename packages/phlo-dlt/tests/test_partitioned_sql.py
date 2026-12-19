@@ -7,19 +7,19 @@ handling, missing-template reporting, and packaged SQL template loading.
 
 from __future__ import annotations
 
+import importlib
+import sys
 from dataclasses import dataclass
 from datetime import date
-import importlib
 from pathlib import Path
-import sys
 from typing import Any
 
 import pytest
 
 import phlo_dlt
 from phlo_dlt.partitioned_sql import (
-    PartitionWindow,
     PartitionedSqlConfig,
+    PartitionWindow,
     load_sql_template,
     run_partitioned_sql,
 )

@@ -14,7 +14,6 @@ from types import SimpleNamespace
 import duckdb
 import pytest
 import yaml
-
 from phlo.logging import get_logger
 
 pytestmark = pytest.mark.integration

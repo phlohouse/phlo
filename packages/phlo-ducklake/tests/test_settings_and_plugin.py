@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pyarrow as pa
 import pytest
-
 from phlo.exceptions import PhloConfigError
+
 from phlo_ducklake.catalog import DuckLakeCatalog
 from phlo_ducklake.plugin import DuckLakeResourceProvider
 from phlo_ducklake.resource import DuckLakeResource

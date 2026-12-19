@@ -43,8 +43,8 @@ from phlo_api import notebook_signing as signing
 from phlo_api import notebook_state as state
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.operation_controls import audit_operation, project_root
-from phlo_api.api.v1_semantic import rewrite_query_sql
 from phlo_api.api.v1 import _target, _targets, is_allowed
+from phlo_api.api.v1_semantic import rewrite_query_sql
 from phlo_api.errors import (
     BackendUnavailableError,
     BadInputError,

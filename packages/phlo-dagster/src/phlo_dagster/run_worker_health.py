@@ -25,11 +25,11 @@ from __future__ import annotations
 
 import os
 import socket
+from pathlib import Path
 from typing import Any
 
 from dagster import DefaultRunLauncher
 from dagster._core.launcher.base import CheckRunHealthResult, WorkerStatus
-
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
@@ -41,8 +41,8 @@ CLI_WORKER_PREFIX = "cli:"
 def _start_ticks(pid: int) -> int | None:
     """Return a process's start time in clock ticks since boot, or None if it is gone."""
     try:
-        with open(f"/proc/{pid}/stat", encoding="ascii") as handle:
-            return int(handle.read().rsplit(")", 1)[1].split()[19])
+        stat = Path(f"/proc/{pid}/stat").read_text(encoding="ascii")
+        return int(stat.rsplit(")", 1)[1].split()[19])
     except (OSError, ValueError, IndexError):
         return None
 

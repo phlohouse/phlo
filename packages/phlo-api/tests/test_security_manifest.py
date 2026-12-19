@@ -14,18 +14,18 @@ import json
 from types import SimpleNamespace
 
 import pytest
-from phlo_api.route_table import app_routes
 from fastapi import APIRouter, FastAPI
 from fastapi.testclient import TestClient
+from phlo.capabilities.interfaces import AuthorizationDecision, AuthPrincipal, Principal
+from phlo.security.adapters import EnforcementResult
 from starlette.requests import Request
 
-from phlo.capabilities.interfaces import AuthPrincipal, AuthorizationDecision, Principal
-from phlo.security.adapters import EnforcementResult
 from phlo_api.main import app
+from phlo_api.route_table import app_routes
 from phlo_api.security_manifest import (
     HTTP_ROUTE_MANIFEST,
-    _route_for_request,
     OperationSpec,
+    _route_for_request,
     resolve_resource,
     validate_manifest,
     validate_operation_registry,
@@ -600,6 +600,7 @@ def test_production_allowed_principal_reaches_handler(monkeypatch, tmp_path) -> 
 
 def test_production_explicit_optional_authorization_starts_with_a_warning(monkeypatch) -> None:
     from phlo.security import mode as security_mode
+
     from phlo_api import security_manifest
 
     warnings: list[str] = []

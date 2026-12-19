@@ -8,14 +8,15 @@ from __future__ import annotations
 
 import ast
 import re
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import click
-
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import echo_json, json_option
 from phlo.logging import get_logger
+
 from phlo_pandera.authorization import get_pandera_adapter
 
 _DEFAULT_SCHEMA_OUT_DIR = Path("workflows/schemas")
@@ -203,9 +204,13 @@ def _ensure_imports_in_module(content: str, import_lines: list[str]) -> str:
 
     insert_after = 0
     first_node = tree.body[0] if tree.body else None
-    if isinstance(first_node, ast.Expr) and isinstance(first_node.value, ast.Constant):
-        if isinstance(first_node.value.value, str) and first_node.end_lineno is not None:
-            insert_after = first_node.end_lineno
+    if (
+        isinstance(first_node, ast.Expr)
+        and isinstance(first_node.value, ast.Constant)
+        and isinstance(first_node.value.value, str)
+        and first_node.end_lineno is not None
+    ):
+        insert_after = first_node.end_lineno
 
     lines = content.splitlines()
     existing = set(lines)
@@ -237,9 +242,7 @@ def _limit_sample(dlt_obj: Any, max_records: int, dlt_source: type, dlt_resource
 def _select_table(schema: Any, table_name: str | None) -> str:
     """Pick the inferred table to generate; ClickException when ambiguous or absent."""
     candidate_tables = [
-        t
-        for t in schema.tables.keys()
-        if not t.startswith("_dlt_") and t not in {"_dlt_pipeline_state"}
+        t for t in schema.tables if not t.startswith("_dlt_") and t not in {"_dlt_pipeline_state"}
     ]
 
     selected_table = table_name
@@ -294,7 +297,7 @@ def _infer_dlt_table(
 
     with tempfile.TemporaryDirectory(prefix="phlo-schema-generate-") as tmpdir:
         pipeline = dlt.pipeline(
-            pipeline_name=f"phlo_schema_generate_{_dt.datetime.now().strftime('%Y%m%d_%H%M%S')}",
+            pipeline_name=f"phlo_schema_generate_{_dt.datetime.now(_dt.UTC).strftime('%Y%m%d_%H%M%S')}",
             destination=dlt.destinations.filesystem(bucket_url=Path(tmpdir).as_uri()),
             dataset_name=_snake_case(domain),
             pipelines_dir=tmpdir,
@@ -321,7 +324,7 @@ def _infer_columns(
     inferred_columns: list[dict[str, Any]] = []
     imports: set[str] = set()
     for col_name, col in sorted(dlt_columns.items()):
-        if col_name.startswith("_dlt_") or col_name.startswith("_phlo_"):
+        if col_name.startswith(("_dlt_", "_phlo_")):
             continue
 
         ann, imp = _map_dlt_type(str(col.get("data_type", "text")))
@@ -485,7 +488,7 @@ def generate(
     obj = _import_object(from_ref)
     source_fn, meta = _extract_source_callable(obj)
 
-    partition_date_value = partition_date or _dt.date.today().isoformat()
+    partition_date_value = partition_date or _dt.datetime.now(_dt.UTC).date().isoformat()
     dlt_obj = source_fn(partition_date_value)
 
     selected_table, dlt_columns = _infer_dlt_table(

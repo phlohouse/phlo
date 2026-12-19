@@ -57,20 +57,22 @@ from __future__ import annotations
 
 import inspect
 import time
+from collections.abc import Callable, Sequence
 from contextlib import suppress
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, Callable, Dict, Sequence
+from typing import Any
 
 import pandas as pd
-
 import phlo.telemetry as phlo_observe
+from phlo._attempt import normalize_attempt
+from phlo.capabilities.history import HistoryWriteError
+from phlo.capabilities.interfaces import TableStore
+from phlo.capabilities.runtime import DataInterval, RuntimeRouting, routing_from_context
+from phlo.capabilities.specs import CheckResult
 from phlo.exceptions import NonRetryableError, PhloConfigError
-from phlo.logging import log_event
-from phlo.operations.ingestion import BaseIngester, IngestionResult
-from phlo.operations.parquet_validation import ValidationMode
 from phlo.hooks import (
     HookCorrelation,
     IngestionEventContext,
@@ -82,23 +84,21 @@ from phlo.hooks import (
     TelemetryEventContext,
     TelemetryEventEmitter,
 )
-from phlo._attempt import normalize_attempt
+from phlo.logging import log_event
+from phlo.operations.ingestion import BaseIngester, IngestionResult
+from phlo.operations.parquet_validation import ValidationMode
 from phlo.run_evidence import emit_lifecycle_safely, emit_observation, evidence_scope
 from phlo.run_evidence.redaction import safe_error_summary
-from phlo.capabilities.history import HistoryWriteError
-from phlo.capabilities.interfaces import TableStore
-from phlo.capabilities.runtime import DataInterval, RuntimeRouting, routing_from_context
-from phlo.capabilities.specs import CheckResult
 
 from phlo_dlt.contract_coverage import detect_dropped_source_columns
 from phlo_dlt.dlt_helpers import (
     apply_data_interval,
     apply_validation_schema_hints,
     change_tracking_policy,
-    rows_as_resource,
     extract_to_parquet,
     inject_metadata_columns,
     merge_to_table_store,
+    rows_as_resource,
     validate_interval_options,
     validate_merge_config,
 )
@@ -110,19 +110,19 @@ from phlo_dlt.evidence import (
     staged_object_inventory,
     table_state,
 )
-from phlo_dlt.pii import apply_pii_policy, resolve_pii_key
-from phlo_dlt.schema_change import (
-    apply_schema_change_policy,
-    contract_violation,
-    schema_change_error,
-)
 from phlo_dlt.pandera_checks import (
     PanderaContractEvaluation,
     PanderaContractValidationError,
     evaluate_pandera_contract_parquet_files,
     pandera_contract_asset_check_result,
 )
+from phlo_dlt.pii import apply_pii_policy, resolve_pii_key
 from phlo_dlt.registry import TableConfig
+from phlo_dlt.schema_change import (
+    apply_schema_change_policy,
+    contract_violation,
+    schema_change_error,
+)
 
 
 def validate_runtime_options(
@@ -371,7 +371,7 @@ class DltIngester(BaseIngester):
         strict_validation: bool = True,
         add_metadata_columns: bool = True,
         merge_strategy: str = "merge",
-        merge_config: Dict[str, Any] | None = None,
+        merge_config: dict[str, Any] | None = None,
         quality_checks: Sequence[Callable[[pd.DataFrame], str | None]] | None = None,
         validation_mode: ValidationMode = "materialized",
         validation_batch_size: int = 65_536,
@@ -758,7 +758,7 @@ class DltIngester(BaseIngester):
     def run_ingestion(
         self,
         partition_key: str | None,
-        parameters: Dict[str, Any] | None = None,
+        parameters: dict[str, Any] | None = None,
     ) -> DltIngestionResult:
         """Run the full DLT -> Parquet -> table_store flow for one partition.
 

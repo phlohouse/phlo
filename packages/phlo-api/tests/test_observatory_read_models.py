@@ -25,8 +25,8 @@ from phlo_api.observatory_api.observatory_services import (
     configured_compose_services,
     docker_status_from_container,
     load_docker_containers,
-    load_project_docker_containers,
     load_docker_service_statuses,
+    load_project_docker_containers,
     service_name_from_container,
 )
 

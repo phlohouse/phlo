@@ -27,7 +27,8 @@ Example:
 from collections.abc import Callable
 from typing import Any
 
-from phlo_sling.authorization import SlingSurfaceAdapter, get_adapter as get_sling_adapter
+from phlo_sling.authorization import SlingSurfaceAdapter
+from phlo_sling.authorization import get_adapter as get_sling_adapter
 from phlo_sling.helpers import (
     ConnectionSummary,
     ReplicationPlan,

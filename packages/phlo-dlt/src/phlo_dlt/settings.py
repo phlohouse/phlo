@@ -36,10 +36,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pydantic import Field
-
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
+from pydantic import Field
 
 
 class DltSettings(BaseConfig):

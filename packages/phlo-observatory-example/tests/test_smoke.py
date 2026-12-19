@@ -12,6 +12,7 @@ import pytest
 pytest.importorskip("phlo_observatory_example")
 
 from phlo.plugins.observatory import ObservatoryExtensionManifest
+
 from phlo_observatory_example.observatory_plugin import ExampleObservatoryExtension
 
 

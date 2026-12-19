@@ -77,11 +77,11 @@ def create_server(config: McpConfig | None = None) -> MCPServer:
             return "project:write"
         if tool_name == "install_plugin":
             return "admin"
-        if (
-            tool_name.startswith("get_")
-            or tool_name.startswith("search_")
-            or tool_name in {"list_operations", "list_assets", "list_runs"}
-        ):
+        if tool_name.startswith(("get_", "search_")) or tool_name in {
+            "list_operations",
+            "list_assets",
+            "list_runs",
+        }:
             return "lakehouse:read"
         return None
 

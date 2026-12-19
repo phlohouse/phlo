@@ -17,15 +17,13 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable, Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import Any, cast
 
 _fcntl: Any = None
-try:
+with suppress(ImportError):  # Windows: the in-process lock still serialises writes.
     import fcntl as _fcntl
-except ImportError:
-    pass  # Windows: the in-process lock still serialises writes.
 
 STATE_DIR = ".phlo"
 OUTPUTS_DIR = "notebook-outputs"
@@ -77,7 +75,7 @@ def _store(file: Path, payload: dict[str, Any]) -> None:
     try:
         with os.fdopen(handle, "w") as stream:
             json.dump(payload, stream, default=str, separators=(",", ":"))
-        os.replace(temp, file)
+        Path(temp).replace(file)
     except BaseException:
         Path(temp).unlink(missing_ok=True)
         raise

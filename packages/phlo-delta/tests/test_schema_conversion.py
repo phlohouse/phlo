@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any, Optional
+from typing import Any
 
 import pandera.pandas as pa_pandas
 import pyarrow as pa
@@ -42,9 +42,9 @@ def _model(annotation: Any) -> type[DataFrameModel]:
         (bytes, pa.binary()),
         (Decimal, pa.float64()),
         (Series[int], pa.int64()),
-        (Optional[int], pa.int64()),
         (int | None, pa.int64()),
-        (Optional[Decimal], pa.float64()),
+        (int | None, pa.int64()),
+        (Decimal | None, pa.float64()),
     ],
 )
 def test_maps_each_supported_annotation_to_arrow_type(annotation: Any, expected: pa.DataType):
@@ -59,7 +59,7 @@ def test_maps_each_supported_annotation_to_arrow_type(annotation: Any, expected:
         (complex, "Unsupported type for field value"),
         (list[int], "Lists are not supported for field value"),
         (dict[str, int], "Dicts are not supported for field value"),
-        (Optional[complex], "Unsupported type for field value"),
+        (complex | None, "Unsupported type for field value"),
     ],
 )
 def test_rejects_unsupported_annotations(annotation: Any, message: str):

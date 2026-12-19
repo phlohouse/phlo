@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 from click.testing import CliRunner
+
 from phlo_airbyte import assets
 from phlo_airbyte.cli import airbyte_group
 from phlo_airbyte.client import AirbyteAuthError, AirbyteError

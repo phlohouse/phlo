@@ -37,8 +37,8 @@ observability is disabled; translation failures are logged by the hook bus
 
 from __future__ import annotations
 
-from collections.abc import Callable
 import importlib
+from collections.abc import Callable
 from typing import Any
 
 import phlo.telemetry as phlo_observe

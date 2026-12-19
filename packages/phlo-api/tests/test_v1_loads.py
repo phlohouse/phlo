@@ -6,12 +6,12 @@ from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import HTTPException
+from security_test_support import authenticated_client
 
 from phlo_api.api import v1_loads as loads
 from phlo_api.api.v1_assets import AssetView, AssetWriteCount
 from phlo_api.api.v1_jobs import Run
 from phlo_api.errors import BackendUnavailableError
-from security_test_support import authenticated_client
 
 NOW = datetime(2026, 10, 22, 12, tzinfo=UTC)
 
@@ -156,6 +156,7 @@ def test_failed_run_without_write_evidence_preserves_timestamp_basis(observation
 
 def test_unavailable_inventory_fails_closed_and_anonymous_is_denied(observations, monkeypatch):
     from fastapi.testclient import TestClient
+
     from phlo_api.main import app
 
     assert TestClient(app).get("/api/v1/loads?env=sandbox").status_code == 401
@@ -244,7 +245,7 @@ def test_one_run_spans_pages_without_losing_assets_or_repeating_receipts(observa
 
 def test_empty_scan_can_continue_and_rechecks_authorization(observations, monkeypatch):
     _, run, _ = observations
-    monkeypatch.setattr(loads.uploads, "_records", lambda: [])
+    monkeypatch.setattr(loads.uploads, "_records", list)
     monkeypatch.setattr(
         loads.jobs, "_run_page", AsyncMock(side_effect=[([], "unrelated-run"), ([run], None)])
     )

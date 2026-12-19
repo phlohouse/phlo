@@ -26,7 +26,6 @@ import re
 import shutil
 import subprocess
 import tarfile
-import tempfile
 import time
 import urllib.request
 from collections.abc import Iterator
@@ -191,26 +190,26 @@ def _lake_address(project: LiveProject, service: str, network: str) -> str:
 
 
 @pytest.fixture(scope="module")
-def airbyte() -> Iterator[Airbyte]:
-    with tempfile.TemporaryDirectory(prefix="abctl-") as workdir:
-        abctl = _abctl(Path(workdir))
-        installed_here = NODE not in _run("docker", "ps", "-a", "--format", "{{.Names}}")
-        if installed_here:
-            _run(
-                abctl,
-                "local",
-                "install",
-                "--no-browser",
-                "--insecure-cookies",
-                "--port",
-                str(PORT),
-                timeout=2400,
-            )
-        try:
-            yield Airbyte(*_credentials(abctl))
-        finally:
-            if installed_here and not os.environ.get("PHLO_LIVE_KEEP"):
-                _run(abctl, "local", "uninstall", "--persisted", timeout=600, check=False)
+def airbyte(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Airbyte]:
+    workdir = tmp_path_factory.mktemp("abctl")
+    abctl = _abctl(workdir)
+    installed_here = NODE not in _run("docker", "ps", "-a", "--format", "{{.Names}}")
+    if installed_here:
+        _run(
+            abctl,
+            "local",
+            "install",
+            "--no-browser",
+            "--insecure-cookies",
+            "--port",
+            str(PORT),
+            timeout=2400,
+        )
+    try:
+        yield Airbyte(*_credentials(abctl))
+    finally:
+        if installed_here and not os.environ.get("PHLO_LIVE_KEEP"):
+            _run(abctl, "local", "uninstall", "--persisted", timeout=600, check=False)
 
 
 def _extra_hosts(config: dict[str, Any]) -> None:

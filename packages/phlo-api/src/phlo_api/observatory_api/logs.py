@@ -33,16 +33,14 @@ import os
 import subprocess
 import sys
 import threading
-from datetime import datetime, timedelta
+from collections.abc import AsyncIterator, Callable
+from datetime import UTC, datetime, timedelta
 from multiprocessing.connection import Connection
 from pathlib import Path
-from collections.abc import AsyncIterator, Callable
 from typing import Annotated, Literal, TypeVar, cast
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
-
 from phlo.capabilities import (
     LogQuery,
     LogReader,
@@ -53,6 +51,8 @@ from phlo.capabilities import (
     resolve_log_reader,
 )
 from phlo.logging import get_logger
+from pydantic import BaseModel
+
 from phlo_api.errors import (
     BackendUnavailableError,
     BadGatewayError,
@@ -277,7 +277,7 @@ def _log_reader(store: str | None) -> tuple[str, LogReader]:
     raise BadInputError(f"Several log stores are installed; pass store=. Available: {available}.")
 
 
-async def _read(store: str | None, call: Callable[[LogReader], _T]) -> _T:
+async def _read[T](store: str | None, call: Callable[[LogReader], T]) -> T:
     """Run one blocking log store call off the event loop with typed failures."""
     name, reader = _log_reader(store)
     try:
@@ -379,7 +379,7 @@ async def fetch_run_log_entries(
         raise HTTPException(status_code=400, detail=_INVALID_REGEX_ERROR)
 
     try:
-        end = datetime.fromisoformat(until.replace("Z", "+00:00")) if until else datetime.now()
+        end = datetime.fromisoformat(until.replace("Z", "+00:00")) if until else datetime.now(UTC)
         start = (
             datetime.fromisoformat(since.replace("Z", "+00:00"))
             if since
@@ -425,7 +425,7 @@ async def fetch_asset_log_entries(
     store: str | None = None,
 ) -> LogQueryResult:
     """Read the logs belonging to an asset over a lookback window ending now."""
-    end = datetime.now()
+    end = datetime.now(UTC)
     start = end - timedelta(hours=hours_back)
 
     return await fetch_log_entries(
@@ -531,13 +531,13 @@ async def stream_run_logs(
 
     async def events() -> AsyncIterator[str]:
         """Yield log events until the deadline, then a done event."""
-        deadline = datetime.now() + timedelta(seconds=timeout_seconds)
+        deadline = datetime.now(UTC) + timedelta(seconds=timeout_seconds)
         # Polling re-reads the store from scratch each interval and log stores
         # offer no shared cursor, so entries are deduped by content identity
         # (timestamp, level, message) to emit each record once per stream.
         seen: set[str] = set()
         result = first_result
-        while datetime.now() < deadline:
+        while datetime.now(UTC) < deadline:
             for entry in result.entries:
                 entry_id = f"{entry.timestamp}:{entry.level}:{entry.message}"
                 if entry_id in seen:
@@ -545,7 +545,7 @@ async def stream_run_logs(
                 seen.add(entry_id)
                 yield f"event: log\ndata: {entry.model_dump_json()}\n\n"
             await asyncio.sleep(interval_seconds)
-            if datetime.now() < deadline:
+            if datetime.now(UTC) < deadline:
                 try:
                     result = await fetch_run_log_entries(run_id=run_id, limit=limit, store=store)
                 except PhloApiError as exc:

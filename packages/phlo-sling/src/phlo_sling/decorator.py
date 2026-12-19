@@ -24,16 +24,16 @@ Private Functions:
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator, Mapping
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from phlo.capabilities import AssetSpec, MaterializeResult, PartitionSpec, RunSpec
 from phlo.capabilities.runtime import RuntimeContext
-from phlo.contracts import Consumer, SLA, normalize_consumers, serialize_consumers, serialize_sla
+from phlo.contracts import SLA, Consumer, normalize_consumers, serialize_consumers, serialize_sla
 from phlo.exceptions import PhloConfigError
-from phlo.wap_approval import approval_tags
 from phlo.ingest_policies import resolve_ingest_policies
 from phlo.logging import log_event
 from phlo.retention import RetentionPolicy, normalize_retention, retention_metadata
+from phlo.wap_approval import approval_tags
 
 from phlo_sling.registry import SLING_INGESTION_SUPPORT, ReplicationConfig, SlingReplication
 from phlo_sling.settings import get_settings
@@ -451,7 +451,7 @@ def phlo_sling_replication(
             cron=cron,
             freshness_hours=freshness_hours,
         )
-        setattr(func, "_phlo_replication_config", repl_config)
+        cast(Any, func)._phlo_replication_config = repl_config
         return func
 
     return decorator

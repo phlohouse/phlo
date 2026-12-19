@@ -30,22 +30,21 @@ from typing import Any
 from uuid import uuid4
 
 from fastapi import HTTPException, Request
-
+from phlo.application.discovery import require_capability
 from phlo.config.process import get_process_settings as get_core_process_settings
+from phlo.operations.journal import RATE_BUCKET_CAP, OperationExclusionConflict
 from phlo.plugins.observatory_settings import (
     OperationalSettings,
     StorageUnavailableError,
     get_operational_settings,
 )
-from phlo.application.discovery import require_capability
-from phlo.operations.journal import RATE_BUCKET_CAP, OperationExclusionConflict
 from phlo.security.mode import requires_http_authorization
+
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.authorization import get_authorization_mode
 from phlo_api.errors import BackendUnavailableError
-from phlo_api.settings import get_process_settings
+from phlo_api.settings import get_deployment_settings, get_process_settings
 from phlo_api.settings import get_settings as get_api_settings
-from phlo_api.settings import get_deployment_settings
 
 _TOKEN_CONFIG_ENV = "PHLO_API_TOKENS"
 _DEFAULT_IDEMPOTENCY_RETENTION_HOURS = 24
@@ -731,13 +730,12 @@ def _claim_idempotency_key(
         )
     conn = _idempotency_connection()
     try:
-        _delete_expired(conn)
         now = datetime.now(UTC)
         expires_at = now + timedelta(hours=_DEFAULT_IDEMPOTENCY_RETENTION_HOURS)
-        # BEGIN IMMEDIATE acquires the write lock up front so two concurrent
-        # claims serialize: exactly one INSERT succeeds and the other sees the
-        # committed row rather than racing on the primary key.
+        # BEGIN IMMEDIATE acquires the write lock up front so expiry cleanup and
+        # concurrent claims serialize within the same transaction.
         conn.execute("BEGIN IMMEDIATE")
+        _delete_expired(conn, commit=False)
         row = conn.execute(
             "SELECT target, state, response_json FROM operations "
             "WHERE project=? AND key_hash=? AND operation=? AND (? OR target=?)",
@@ -995,7 +993,7 @@ def _migrate_operations_schema(conn: sqlite3.Connection) -> None:
         raise
 
 
-def _delete_expired(conn: sqlite3.Connection) -> None:
+def _delete_expired(conn: sqlite3.Connection, *, commit: bool = True) -> None:
     """Expire completed rows only.
 
     Pending and unknown claims never expire: retries must keep receiving the
@@ -1005,7 +1003,8 @@ def _delete_expired(conn: sqlite3.Connection) -> None:
         "DELETE FROM operations WHERE state = ? AND expires_at < ?",
         (_STATE_COMPLETED, datetime.now(UTC).isoformat()),
     )
-    conn.commit()
+    if commit:
+        conn.commit()
 
 
 def _idempotency_hash(key: str) -> str:

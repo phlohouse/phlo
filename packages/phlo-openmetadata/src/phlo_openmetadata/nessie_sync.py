@@ -17,6 +17,7 @@ from typing import Any
 
 from phlo.capabilities.interfaces import CatalogScanner
 from phlo.logging import get_logger
+
 from phlo_openmetadata.openmetadata import OpenMetadataClient, OpenMetadataColumn, OpenMetadataTable
 
 logger = get_logger(__name__)

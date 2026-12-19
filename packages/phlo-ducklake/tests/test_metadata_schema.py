@@ -8,8 +8,8 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
-
 from phlo.exceptions import PhloConfigError
+
 from phlo_ducklake.connection import attach_options_sql, lake_attachment
 from phlo_ducklake.resource import DuckLakeResource
 from phlo_ducklake.settings import DuckLakeSettings

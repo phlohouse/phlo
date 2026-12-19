@@ -34,21 +34,21 @@ Example:
 
 import time
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import click
-import yaml
 import requests as http_requests
+import yaml
+from phlo.cli.contract import PhloCommand
+from phlo.cli.output import json_envelope
+from phlo.config.env import load_project_env, resolve_project_root
+from phlo.infrastructure.sign_in import gateway_auth_headers
+from phlo.logging import get_logger
 from requests import exceptions as requests_exceptions
 from rich.console import Console
 from rich.table import Table
 
-from phlo.cli.output import json_envelope
-from phlo.cli.contract import PhloCommand
-from phlo.config.env import load_project_env, resolve_project_root
-from phlo.infrastructure.sign_in import gateway_auth_headers
-from phlo.logging import get_logger
 from phlo_dagster.settings import get_settings
 
 console = Console()
@@ -198,7 +198,7 @@ def status(
     elapsed = time.time() - start_time
 
     if output_json:
-        result["timestamp"] = datetime.now(timezone.utc).isoformat()
+        result["timestamp"] = datetime.now(UTC).isoformat()
         result["elapsed_seconds"] = round(elapsed, 2)
         click.echo(
             json_envelope(
@@ -478,7 +478,7 @@ def _from_epoch(value: Any, *, milliseconds: bool = False) -> datetime | None:
     """A Dagster timestamp (seconds, or milliseconds as a string) as a UTC datetime."""
     try:
         number = float(value)
-        return datetime.fromtimestamp(number / 1000 if milliseconds else number, tz=timezone.utc)
+        return datetime.fromtimestamp(number / 1000 if milliseconds else number, tz=UTC)
     except (TypeError, ValueError, OverflowError, OSError):
         return None
 
@@ -496,7 +496,7 @@ def _check_if_stale(last_run: dict[str, Any] | None) -> bool:
         return True
 
     # Check if older than 24 hours
-    age = datetime.now(timezone.utc) - last_run_time
+    age = datetime.now(UTC) - last_run_time
     return age > timedelta(hours=24)
 
 
@@ -519,14 +519,13 @@ def _get_freshness_indicator(last_run: dict[str, Any] | None) -> str:
     if not last_run_time:
         return "never_run" if "written_at" in last_run else "unknown"
 
-    age = datetime.now(timezone.utc) - last_run_time
+    age = datetime.now(UTC) - last_run_time
 
     if age < timedelta(hours=1):
         return "fresh"
-    elif age < timedelta(hours=24):
+    if age < timedelta(hours=24):
         return "okay"
-    else:
-        return "stale"
+    return "stale"
 
 
 _HEALTH_CHECKED_SERVICES = {"trino": "Trino", "minio": "MinIO", "nessie": "Nessie"}
@@ -746,7 +745,7 @@ def _display_asset_status(
             last_run_str = "[dim]—[/dim]"
         elif last_run and last_run.get("timestamp"):
             ts = last_run["timestamp"]
-            age = datetime.now(timezone.utc) - ts
+            age = datetime.now(UTC) - ts
             if age < timedelta(hours=1):
                 last_run_str = f"{int(age.total_seconds() / 60)}m ago"
             elif age < timedelta(days=1):
@@ -797,10 +796,7 @@ def _display_service_status(services: dict[str, dict[str, Any]]) -> None:
 
         # Latency
         latency = service.get("latency_ms")
-        if latency:
-            latency_str = f"{latency:.0f}ms"
-        else:
-            latency_str = "[dim]—[/dim]"
+        latency_str = f"{latency:.0f}ms" if latency else "[dim]—[/dim]"
 
         table.add_row(
             service["name"],

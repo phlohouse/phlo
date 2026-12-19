@@ -9,9 +9,9 @@ from pathlib import Path
 import click
 import pytest
 from click.testing import CliRunner
+from phlo.cli.main import cli
 
 from phlo_monitor import cli as monitor_command
-from phlo.cli.main import cli
 
 
 @pytest.fixture

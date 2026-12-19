@@ -12,9 +12,9 @@ import pytest
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
-
 from phlo.capabilities import AuthPrincipal
 from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid
+
 from phlo_api.api import v1_query, v1_semantic
 from phlo_api.errors import PhloApiError, error_envelope
 

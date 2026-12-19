@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
-
 from phlo.cli.main import cli
+
 from phlo_pandera.cli_schema_utils import classify_schema_change, discover_pandera_schemas
 from phlo_pandera.plugin import PanderaSchemaDiscoveryProvider
 

@@ -11,8 +11,8 @@ from typing import Any, Literal
 from anyio.to_thread import run_sync
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from fastapi.responses import FileResponse
-
 from phlo.plugins.observatory import ObservatoryExtensionManifest
+
 from phlo_api.api.v1_pages import reject_unknown_query
 from phlo_api.errors import (
     BackendUnavailableError,

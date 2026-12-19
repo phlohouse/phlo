@@ -8,8 +8,8 @@ and uv-managed projects install through `uv add`.
 
 from __future__ import annotations
 
-from pathlib import Path
 import subprocess
+from pathlib import Path
 
 from phlo_api.observatory_api import package_install
 

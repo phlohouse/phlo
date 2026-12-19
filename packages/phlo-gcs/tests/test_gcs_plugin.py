@@ -7,15 +7,15 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from google.auth.exceptions import RefreshError, TransportError
 import yaml
-
+from google.auth.exceptions import RefreshError, TransportError
 from phlo.config.object_store import (
     ListableObjectStore,
     ObjectStoreClients,
     ObjectStoreUnreachable,
 )
 from phlo.plugins.discovery._service_definition import ServiceDefinition
+
 from phlo_gcs.plugin import (
     GCSObjectStore,
     GCSResourceProvider,

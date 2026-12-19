@@ -10,18 +10,18 @@ from __future__ import annotations
 from unittest.mock import MagicMock, patch
 
 import pytest
-
 from phlo_testing.authorization_surface import (
     assert_mutation_enforcement_allows_and_denies,
     assert_unknown_command_denied,
     reset_surface_adapter_singleton,
 )
+
 from phlo_dbt.authorization import (
     COMMAND_ACTION_MAP,
     COMMAND_RESOURCE_MAP,
-    DbtSurfaceAdapter,
     MUTATION_COMMANDS,
     READ_COMMANDS,
+    DbtSurfaceAdapter,
 )
 
 pytestmark = pytest.mark.core_regression

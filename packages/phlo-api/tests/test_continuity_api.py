@@ -21,20 +21,21 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-
-from phlo.capabilities.registry import clear_capabilities, register_capability
 from phlo.capabilities.interfaces import Principal
+from phlo.capabilities.registry import clear_capabilities, register_capability
 from phlo.operations.journal import OperationJournal
 from phlo.operations.journal_store import FileOperationJournalStore
 from phlo.operations.maintenance import maintenance_plan_digest
-from phlo_api.api.continuity import JOURNAL_DIR_ENV
 from security_test_support import authenticated_client
+
+from phlo_api.api.continuity import JOURNAL_DIR_ENV
 
 
 @pytest.fixture(name="regulated_api_boundary")
 def _regulated_api_boundary(monkeypatch: pytest.MonkeyPatch) -> None:
     """Run API authorization expectations through an explicit regulated boundary."""
     from phlo.security.adapters import EnforcementResult
+
     from phlo_api import security_manifest
 
     monkeypatch.setenv("PHLO_REGULATED", "true")
@@ -353,9 +354,8 @@ def test_maintenance_planning_rejects_bad_identifiers_before_metadata(
 def test_maintenance_planning_distinguishes_precondition_rejection_from_server_failure(
     client, maintenance_backend, journal_dir, monkeypatch, failure, status
 ):
-    from phlo_iceberg.resource import IcebergResource
-
     from phlo.capabilities.maintenance import MaintenancePreconditionError
+    from phlo_iceberg.resource import IcebergResource
 
     monkeypatch.setattr(client._transport, "raise_server_exceptions", False)
 
@@ -537,6 +537,7 @@ def test_maintenance_uncertain_failures_do_not_authorize_same_key_retry(
     client, maintenance_backend, monkeypatch, failure
 ):
     from phlo_iceberg.resource import IcebergResource
+
     from phlo_api.api import continuity
 
     planned = _maintenance_plan(client)

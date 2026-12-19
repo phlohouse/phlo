@@ -92,6 +92,7 @@ def register_csv_upload(root: Path, contract: str, expected_digest: str) -> None
     """Register a real DLT asset whose immutable contract fixes its candidate ref."""
     import dlt
     import pandera.pandas as pa
+
     from phlo_dlt.decorator import phlo_ingestion
 
     content = (root / contract).read_bytes()

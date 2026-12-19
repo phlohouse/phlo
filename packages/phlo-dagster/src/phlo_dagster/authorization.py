@@ -23,12 +23,11 @@ Route vs Operation Granularity:
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import re
+from dataclasses import dataclass
 from typing import Any
 
 from graphql import GraphQLObjectType
-
 from phlo.capabilities import (
     RegulatedSurfaceSpec,
     register_capability,
@@ -533,6 +532,19 @@ def validate_graphql_schema(schema: Any | None = None) -> None:
     validate_graphql_resource_bindings(schema)
 
 
+def _collect_reachable_fields(graphql_type: Any, reachable: set[str], visited: set[int]) -> None:
+    """Collect field names reachable from a GraphQL type."""
+    while hasattr(graphql_type, "of_type"):
+        graphql_type = graphql_type.of_type
+    fields = getattr(graphql_type, "fields", None)
+    if not isinstance(fields, dict) or id(graphql_type) in visited:
+        return
+    visited.add(id(graphql_type))
+    for nested_name, nested_field in fields.items():
+        reachable.add(nested_name)
+        _collect_reachable_fields(nested_field.type, reachable, visited)
+
+
 def validate_graphql_resource_bindings(schema: Any) -> None:
     """Ensure every registry resource key exists in its live input schema."""
     roots = {
@@ -551,21 +563,9 @@ def validate_graphql_resource_bindings(schema: Any) -> None:
             reachable: set[str] = set()
             visited: set[int] = set()
 
-            def visit(graphql_type: Any) -> None:
-                """Collect field names reachable from a GraphQL type."""
-                while hasattr(graphql_type, "of_type"):
-                    graphql_type = graphql_type.of_type
-                fields = getattr(graphql_type, "fields", None)
-                if not isinstance(fields, dict) or id(graphql_type) in visited:
-                    return
-                visited.add(id(graphql_type))
-                for nested_name, nested_field in fields.items():
-                    reachable.add(nested_name)
-                    visit(nested_field.type)
-
             for argument_name, argument in field.args.items():
                 reachable.add(argument_name)
-                visit(argument.type)
+                _collect_reachable_fields(argument.type, reachable, visited)
             missing = sorted(set(spec.keys_for_field(field_name)) - reachable)
             if missing:
                 raise RuntimeError(

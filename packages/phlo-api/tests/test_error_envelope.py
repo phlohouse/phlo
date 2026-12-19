@@ -14,16 +14,15 @@ import types
 import typing
 
 import pytest
-from phlo_api.route_table import app_routes
 from fastapi.routing import APIRoute
+from phlo.capabilities import LogStoreResponseError, LogStoreUnavailableError, MonitoringSourceSpec
+from security_test_support import authenticated_client
 
 from phlo_api.api import maintenance, observability
-from phlo.capabilities import LogStoreResponseError, LogStoreUnavailableError, MonitoringSourceSpec
 from phlo_api.errors import BackendUnavailableError
 from phlo_api.main import app
 from phlo_api.observatory_api import logs
-
-from security_test_support import authenticated_client
+from phlo_api.route_table import app_routes
 
 _SECRET = "secret-internal-path-/srv/phlo"
 
@@ -131,8 +130,8 @@ def test_log_store_failure_returns_typed_503(path: str, monkeypatch) -> None:
 
 
 def test_no_log_store_returns_typed_503(monkeypatch) -> None:
-    monkeypatch.setattr("phlo.application.observability.monitoring_sources", lambda: [])
-    monkeypatch.setattr(logs, "monitoring_sources", lambda: [])
+    monkeypatch.setattr("phlo.application.observability.monitoring_sources", list)
+    monkeypatch.setattr(logs, "monitoring_sources", list)
 
     response = authenticated_client("admin").get("/api/v1/logs/connection")
 

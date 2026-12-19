@@ -52,10 +52,10 @@ def synthetic_wap_context(monkeypatch):
     Real environment/backend/origin enforcement is exercised without this
     fixture in test_wap_environment.py.
     """
+    import phlo.infrastructure
     from phlo.orchestrators.wap import context as wap_context
     from phlo.orchestrators.wap import launch as wap_launch
     from phlo.orchestrators.wap import promotion as wap_sensors
-    import phlo.infrastructure
 
     context = wap_context.WapContext("test", "main", "phlo_dagster", "a" * 64)
     # Sensors re-read project policy each tick; these fakes model enabled WAP.

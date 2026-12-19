@@ -6,11 +6,11 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from security_test_support import authenticated_client
 
 from phlo_api.api import v1_metrics as metrics
 from phlo_api.errors import NotFoundError
 from phlo_api.main import app
-from security_test_support import authenticated_client
 
 
 @pytest.fixture
@@ -643,6 +643,7 @@ def test_metric_reclaim_preserves_unknown_mutation_evidence(
     metric_setup, tmp_path, fence, monkeypatch
 ):
     from phlo.plugins.observatory_settings import SettingsScope, get_settings_service
+
     from phlo_api.observatory_api.observatory_durable_state import state_namespace
 
     client = authenticated_client("operator")

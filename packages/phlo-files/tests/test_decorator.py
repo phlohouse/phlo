@@ -8,12 +8,12 @@ from types import SimpleNamespace
 import dlt
 import phlo
 import pytest
-from pyiceberg.catalog.sql import SqlCatalog
-
 from phlo.capabilities.specs import MaterializeResult
 from phlo.config.env import use_project_root
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
+from pyiceberg.catalog.sql import SqlCatalog
+
 from phlo_files import decorator
 from phlo_files.decorator import clear_file_assets, get_file_assets, row_engine
 

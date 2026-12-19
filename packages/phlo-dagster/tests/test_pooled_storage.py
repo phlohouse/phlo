@@ -8,8 +8,8 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
-from dagster._core.instance.config import dagster_instance_config_schema
 from dagster._config import validate_config
+from dagster._core.instance.config import dagster_instance_config_schema
 from sqlalchemy import exc, pool
 
 from phlo_dagster import pooled_storage

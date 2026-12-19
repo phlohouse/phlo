@@ -106,7 +106,7 @@ def to_record(event: dict, engine: str) -> dict:
 def append(record: dict) -> None:
     day = record["timestamp"][:10]
     line = json.dumps(record, separators=(",", ":"), ensure_ascii=False) + "\n"
-    with _lock, open(DATA_DIR / f"queries-{day}.jsonl", "a", encoding="utf-8") as handle:
+    with _lock, (DATA_DIR / f"queries-{day}.jsonl").open("a", encoding="utf-8") as handle:
         handle.write(line)
         handle.flush()
         os.fsync(handle.fileno())

@@ -178,7 +178,7 @@ class ObservatoryActionResult(BaseModel):
     action: ObservatoryAction
     status: Literal["succeeded", "failed", "skipped"]
     message: str
-    operation: "ObservatoryOperation | None" = None
+    operation: ObservatoryOperation | None = None
 
 
 class ObservatoryServicePort(BaseModel):
@@ -260,7 +260,7 @@ class ObservatoryOperationDetail(BaseModel):
 
     operation: ObservatoryOperation
     related: list[ObservatoryResourceRef] = Field(default_factory=list)
-    logs: list["ObservatoryLogEvent"] = Field(default_factory=list)
+    logs: list[ObservatoryLogEvent] = Field(default_factory=list)
     actions: list[ObservatoryAction] = Field(default_factory=list)
 
 

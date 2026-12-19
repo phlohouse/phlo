@@ -19,8 +19,6 @@ from collections.abc import Mapping
 from typing import Any
 
 import sqlglot
-from sqlglot.errors import SqlglotError
-
 from phlo.config.query_auth import project_query_auth_enabled
 from phlo.security.access_policy import (
     KEY,
@@ -28,6 +26,7 @@ from phlo.security.access_policy import (
     TableAccessPolicy,
     parse_access_policies,
 )
+from sqlglot.errors import SqlglotError
 
 ACCESS_CONTROL_PROPERTIES = "trino/access-control.properties"
 ACCESS_CONTROL_JSON = "trino/access-control.json"

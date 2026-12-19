@@ -8,7 +8,6 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
-
 from phlo.capabilities.interfaces import (
     ArrowSchemaTableStore,
     ColumnBoundTableStore,
@@ -19,6 +18,7 @@ from phlo.capabilities.interfaces import (
     TableStateObserver,
 )
 from phlo.exceptions import PhloConfigError
+
 from phlo_ducklake.resource import DuckLakeResource
 
 NOW = datetime(2026, 12, 1, tzinfo=UTC)
@@ -268,6 +268,7 @@ def test_table_revisions_for_observatory(store: DuckLakeResource, tmp_path: Path
 
 def test_tables_copy_between_lakes(store: DuckLakeResource, tmp_path: Path) -> None:
     from phlo.capabilities.interfaces import TableTransferStore
+
     from phlo_ducklake.settings import DuckLakeSettings
 
     assert isinstance(store, TableTransferStore)

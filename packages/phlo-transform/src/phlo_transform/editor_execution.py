@@ -11,22 +11,23 @@ import shutil
 from copy import deepcopy
 from datetime import UTC, datetime
 from pathlib import Path
-from uuid import UUID
 from typing import Any
+from uuid import UUID
 
 from phlo.plugins.observatory_settings import SettingsScope, get_settings_service
+
 from phlo_transform.assets import adapter_args
 from phlo_transform.binary import require_binary, run_json
 from phlo_transform.editor import (
     TransformEditorError,
     _artifact,
     _contained,
+    _digest,
     _inputs,
     _namespace,
-    _records,
     _reclaim_workspace,
     _reclaim_workspace_bytes,
-    _digest,
+    _records,
     _uuid,
     _workspace_digest,
     read_model_draft,

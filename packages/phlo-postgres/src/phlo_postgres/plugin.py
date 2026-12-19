@@ -22,18 +22,18 @@ import shlex
 from typing import Any
 
 from phlo.capabilities import (
-    ExportDestinationSpec,
-    PublishTargetSpec,
-    ResourceSpec,
-    SettingsStoreSpec,
-    SlingConnectionSpec,
     BackendReadinessSpec,
-    SecurityAdvisorSpec,
     CapabilitySupport,
     CoordinationLockSpec,
     DatasetStateStoreSpec,
+    ExportDestinationSpec,
     GovernanceBackendSpec,
     OperationControlStoreSpec,
+    PublishTargetSpec,
+    ResourceSpec,
+    SecurityAdvisorSpec,
+    SettingsStoreSpec,
+    SlingConnectionSpec,
 )
 from phlo.plugins import (
     PackageYamlServicePlugin,
@@ -47,7 +47,6 @@ from phlo_postgres.dataset_state_store import get_dataset_state_stores
 from phlo_postgres.publish_target import PostgresPublishTarget
 from phlo_postgres.resource import PostgresResource
 from phlo_postgres.settings_store import get_settings_stores
-
 
 POSTGRES_DATA_DIR = "/var/lib/postgresql"
 

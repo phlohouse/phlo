@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from phlo_api.observatory_api.observatory_metadata import safe_metadata
 from phlo_api.observatory_api.observatory_models import (
     ObservatoryCapabilityInventory,
     ObservatoryCapabilityProvider,
@@ -19,7 +20,6 @@ from phlo_api.observatory_api.observatory_models import (
     ObservatoryRouteRequirement,
     ObservatoryUiContribution,
 )
-from phlo_api.observatory_api.observatory_metadata import safe_metadata
 
 CAPABILITY_FAMILIES = (
     "query_engine",

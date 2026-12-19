@@ -21,10 +21,11 @@ Example:
 
 import json
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
+
+from phlo.logging import get_logger
 
 from phlo_hasura.client import HasuraClient
-from phlo.logging import get_logger
 
 logger = get_logger(__name__)
 
@@ -43,7 +44,7 @@ class HasuraMetadataSync:
         >>> diff = syncer.get_diff(old_metadata, current)
     """
 
-    def __init__(self, client: Optional[HasuraClient] = None):
+    def __init__(self, client: HasuraClient | None = None):
         """Initialize metadata sync.
 
         ``client`` defaults to a new HasuraClient built with default settings.
@@ -54,7 +55,7 @@ class HasuraMetadataSync:
         """
         self.client = client or HasuraClient()
 
-    def export_metadata(self, output_path: Optional[str | Path] = None) -> dict[str, Any]:
+    def export_metadata(self, output_path: str | Path | None = None) -> dict[str, Any]:
         """Export Hasura metadata, optionally saving it to a JSON file.
 
         Raise OSError when writing the output file fails.
@@ -68,7 +69,7 @@ class HasuraMetadataSync:
 
         if output_path:
             output_path = Path(output_path)
-            with open(output_path, "w") as f:
+            with output_path.open("w") as f:
                 json.dump(metadata, f, indent=2)
 
         return metadata
@@ -86,7 +87,7 @@ class HasuraMetadataSync:
         """
         input_path = Path(input_path)
 
-        with open(input_path) as f:
+        with input_path.open() as f:
             metadata = json.load(f)
 
         return self.client.apply_metadata(metadata)
@@ -295,7 +296,7 @@ class HasuraMetadataSync:
         self.client.reload_metadata()
 
 
-def export_metadata(output_path: Optional[str] = None, verbose: bool = True) -> str:
+def export_metadata(output_path: str | None = None, verbose: bool = True) -> str:
     """Export Hasura metadata without instantiating HasuraMetadataSync.
 
     Writes to ``output_path`` when given, otherwise returns the metadata as a
@@ -318,10 +319,9 @@ def export_metadata(output_path: Optional[str] = None, verbose: bool = True) -> 
         if verbose:
             logger.info("✓ Metadata exported to %s", output_path)
         return output_path
-    else:
-        if verbose:
-            logger.info("✓ Metadata exported")
-        return json.dumps(metadata, indent=2)
+    if verbose:
+        logger.info("✓ Metadata exported")
+    return json.dumps(metadata, indent=2)
 
 
 def apply_metadata(input_path: str, verbose: bool = True) -> None:

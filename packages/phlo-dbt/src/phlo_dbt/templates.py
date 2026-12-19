@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from phlo.cli.templates.builtin import MinimalTemplate, _write_pyproject_toml, _write_text
 from phlo.cli.templates.models import ProjectTemplate, TemplateMetadata, TemplateRenderContext
+
 from phlo_dbt.scaffold import write_dbt_scaffold
 
 

@@ -5,8 +5,9 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import Mock
 
-import phlo_iceberg.resource as resource_module
 import pytest
+
+import phlo_iceberg.resource as resource_module
 from phlo_iceberg.resource import (
     IcebergResource,
     _retention_execute_refusal,

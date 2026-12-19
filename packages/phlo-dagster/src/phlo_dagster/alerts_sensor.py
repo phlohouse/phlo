@@ -22,7 +22,6 @@ from typing import Any
 import dagster as dg
 from dagster._core.definitions.asset_checks.asset_check_evaluation import AssetCheckEvaluation
 from dagster._core.event_api import RunShardedEventsCursor
-
 from phlo.alerts import AlertEvent, collect_source_events, notify
 from phlo.logging import get_logger
 

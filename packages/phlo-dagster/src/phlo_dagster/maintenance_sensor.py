@@ -9,51 +9,52 @@ runs through the plan/token/journal contract.
 import re
 import time
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from importlib import import_module
 from typing import Any
 
 import dagster as dg
-
 from phlo.capabilities import (
     MaintenanceExecutor,
-    MaintenanceTableStore,
     MaintenanceOperationResult,
     MaintenanceOperationState,
+    MaintenanceTableStore,
     QueryEngine,
     resolve_capability,
 )
-from phlo.logging import get_logger
 from phlo.config.process import get_process_settings as get_core_process_settings
-from phlo_dagster.settings import get_process_settings
-from phlo.plugins.observatory_settings import (
-    get_operational_settings,
-    operational_environment_target,
-    operational_schedule_slot,
-)
+from phlo.logging import get_logger
 from phlo.operations.journal import (
     OperationJournal,
     OperationJournalError,
     OperationJournalStore,
     execute_maintenance,
 )
+from phlo.plugins.observatory_settings import (
+    get_operational_settings,
+    operational_environment_target,
+    operational_schedule_slot,
+)
 
 from phlo_dagster.iceberg_maintenance_utils import (
     MaintenanceConfig,
-    durable_maintenance_journal as _durable_maintenance_journal,
     finish_maintenance_op,
     list_tables,
     resolve_maintenance_discovery,
     start_maintenance_op,
 )
+from phlo_dagster.iceberg_maintenance_utils import (
+    durable_maintenance_journal as _durable_maintenance_journal,
+)
 from phlo_dagster.maintenance_policy import (
+    ExpireSnapshotsPolicy,
     NamespacePolicy,
     OptimizePolicy,
-    ExpireSnapshotsPolicy,
     TableAction,
     evaluate_table,
     load_policies,
 )
+from phlo_dagster.settings import get_process_settings
 
 logger = get_logger(__name__)
 
@@ -354,8 +355,8 @@ try:
     )
     if isinstance(orphan_candidate, dg.JobDefinition):
         orphan_cleanup_job = orphan_candidate
-except Exception:  # noqa: BLE001 - optional dependency integration
-    pass
+except ImportError:
+    logger.debug("iceberg_maintenance_jobs_unavailable", exc_info=True)
 
 _SENSOR_TARGET_JOBS: list[dg.JobDefinition] = [optimize_tables_job]
 if expire_snapshots_job is not None:
@@ -376,7 +377,7 @@ if orphan_cleanup_job is not None:
 )
 def maintenance_policy_sensor(context: dg.SensorEvaluationContext):
     """Evaluate tables against maintenance policies and yield RunRequests as needed."""
-    cursor_key = context.cursor or datetime.now(timezone.utc).isoformat()
+    cursor_key = context.cursor or datetime.now(UTC).isoformat()
     policy_path = get_core_process_settings().get(
         "PHLO_MAINTENANCE_POLICY_PATH", _DEFAULT_POLICY_PATH
     )
@@ -391,7 +392,7 @@ def maintenance_policy_sensor(context: dg.SensorEvaluationContext):
     env = get_core_process_settings().phlo_observatory_environment
     settings = get_operational_settings() if env else None
     scoped_ref = operational_environment_target(env)[1] if env else None
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     nightly_slot = operational_schedule_slot("Daily at 02:00", now) if settings else None
     orphan_slot = operational_schedule_slot(settings.orphan_cleanup, now) if settings else None
 
@@ -522,7 +523,7 @@ def maintenance_policy_sensor(context: dg.SensorEvaluationContext):
                 ),
             )
 
-    context.update_cursor(datetime.now(timezone.utc).isoformat())
+    context.update_cursor(datetime.now(UTC).isoformat())
 
 
 def get_policy_maintenance_definitions() -> dg.Definitions:

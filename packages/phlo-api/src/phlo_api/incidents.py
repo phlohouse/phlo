@@ -2,27 +2,28 @@
 
 from __future__ import annotations
 
-import base64
 import asyncio
+import base64
 import hashlib
 import json
+from collections.abc import Generator
 from contextlib import asynccontextmanager, contextmanager, suppress
 from datetime import UTC, datetime
-from typing import Annotated, Any, Generator, Literal
+from typing import Annotated, Any, Literal
 from uuid import uuid4
 
 import psycopg2
 from fastapi import APIRouter, Header, HTTPException, Query, Request
-from pydantic import Field, field_validator
-
 from phlo.audit.events import AuditEventType, CanonicalAuditEvent
 from phlo.compliance.signatures.types import SignatureMeaning, SignatureRequest
 from phlo.config.process import get_process_settings
 from phlo.logging import get_logger
+from phlo.run_evidence.redaction import redact_payload
+from pydantic import Field, field_validator
+
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.errors import BackendUnavailableError
 from phlo_api.v1_contract import Environment, WireModel
-from phlo.run_evidence.redaction import redact_payload
 
 logger = get_logger(__name__)
 
@@ -1163,6 +1164,7 @@ def update_incident(
                     detail="Only acknowledged incidents can be resolved.",
                 )
             from phlo.identity.authority import IdentityAuthority
+
             from phlo_api.api import v1_admin_identity
 
             signature_request = SignatureRequest(

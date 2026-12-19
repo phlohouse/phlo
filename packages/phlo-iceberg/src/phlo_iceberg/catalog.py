@@ -32,9 +32,9 @@ from __future__ import annotations
 
 from functools import lru_cache
 
+from phlo.logging import get_logger
 from pyiceberg.catalog import load_catalog
 
-from phlo.logging import get_logger
 from phlo_iceberg.settings import get_settings
 
 logger = get_logger(__name__)
@@ -201,7 +201,7 @@ def create_namespace(namespace: str, ref: str = "main") -> None:
                 namespace=namespace,
                 ref=ref,
             )
-            return None
+            return
 
         logger.warning(
             "iceberg_catalog_create_namespace_failed",
@@ -209,4 +209,4 @@ def create_namespace(namespace: str, ref: str = "main") -> None:
             ref=ref,
             exc_info=True,
         )
-        return None
+        return

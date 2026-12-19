@@ -7,9 +7,9 @@ from types import SimpleNamespace
 
 import dlt
 import pytest
-
 from phlo.exceptions import PhloConfigError
-from phlo_dlt.csv_upload import author_csv_upload, reviewed_rows, register_csv_upload
+
+from phlo_dlt.csv_upload import author_csv_upload, register_csv_upload, reviewed_rows
 from phlo_dlt.decorator import clear_ingestion_assets, get_ingestion_assets
 
 
@@ -135,8 +135,8 @@ def test_candidate_staging_supplies_required_provenance_to_the_real_iceberg_sche
     """The real DLT filesystem stage must align with Iceberg's derived contract."""
     import pyarrow.parquet as pq
     from phlo.logging import get_logger
-    from phlo_iceberg.schema_conversion import pandera_to_iceberg
     from phlo_iceberg.schema_alignment import prepare_arrow_write
+    from phlo_iceberg.schema_conversion import pandera_to_iceberg
 
     root, manifest = artifact
     manifest["table"] = "reviewed_" + hashlib.sha256(str(root).encode()).hexdigest()[:12]

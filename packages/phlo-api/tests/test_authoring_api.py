@@ -10,13 +10,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
-
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-
 from phlo.workflow_validation import WorkflowCheck
-from phlo_api.main import app
 from security_test_support import authenticated_client
+
+from phlo_api.main import app
 
 
 @dataclass(frozen=True)
@@ -256,6 +255,7 @@ def test_authoring_doctor_route_returns_json(monkeypatch) -> None:
 
 def test_authoring_doctor_uses_configured_project_root(monkeypatch, tmp_path) -> None:
     from phlo.cli.commands.doctor import DiagnosticResult, DiagnosticStatus
+
     from phlo_api.api import authoring
 
     service_cwd = tmp_path / "service-cwd"

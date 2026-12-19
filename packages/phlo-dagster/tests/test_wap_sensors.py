@@ -10,37 +10,37 @@ from __future__ import annotations
 
 import json
 from contextlib import nullcontext
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import ANY, MagicMock, patch
 
 import dagster as dg
 import pytest
-
+from phlo.hooks import HookBus
 from phlo.orchestrators.wap.context import WapContext
+from phlo.orchestrators.wap.launch import (
+    _write_launch_manifest as _write_immutable_launch_manifest,
+)
 from phlo.orchestrators.wap.promotion import (
     _all_checks_passed,
     _cleanup_owned_wap_branch,
+    _migrate_launch_hashes,
+    _project_identity_for_run,
     _quality_check_records,
     _quality_evidence,
-    _project_identity_for_run,
-    _migrate_launch_hashes,
     _wap_branch_name,
     write_wap_report,
 )
+from phlo.run_evidence import SQLiteRunEvidenceStore
+from phlo.run_evidence.hooks import CoreRunEvidenceHookProvider
+from phlo.wap_evidence import WapEvidence
+
 from phlo_dagster.wap_sensors import (
     DagsterWapRunStore,
     wap_auto_promotion_sensor,
     wap_branch_cleanup_sensor,
 )
-from phlo.orchestrators.wap.launch import (
-    _write_launch_manifest as _write_immutable_launch_manifest,
-)
-from phlo.wap_evidence import WapEvidence
-from phlo.hooks import HookBus
-from phlo.run_evidence import SQLiteRunEvidenceStore
-from phlo.run_evidence.hooks import CoreRunEvidenceHookProvider
 
 pytestmark = pytest.mark.usefixtures("synthetic_wap_context")
 TEST_CONTEXT = WapContext("test", "main", "phlo_dagster", "a" * 64)
@@ -315,6 +315,7 @@ def test_report_owner_rejects_late_writes_without_erasing_receipts(
 )
 def test_report_write_failure_preserves_existing_evidence(monkeypatch, tmp_path, caplog, damage):
     from pathlib import Path
+
     from phlo.orchestrators.wap.launch import (
         WapLaunch,
     )
@@ -741,7 +742,7 @@ def test_wap_successful_promotion_uses_recorded_check_event_identity(
     context = MagicMock()
     context.instance = instance
     context.cursor = None
-    context.evaluation_time = datetime.now(timezone.utc)
+    context.evaluation_time = datetime.now(UTC)
 
     store = SQLiteRunEvidenceStore(":memory:")
     bus = HookBus()
@@ -797,7 +798,7 @@ def test_wap_successful_promotion_uses_recorded_check_event_identity(
         instance.get_runs.side_effect = lambda *, filters: (
             [pending_run] if filters.run_ids == [dagster_run_id] else []
         )
-        context.cursor = (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat()
+        context.cursor = (datetime.now(UTC) + timedelta(hours=2)).isoformat()
     if checkpoint_failure:
         wap_auto_promotion_sensor._raw_fn(context)
     if checkpoint_failure == "merge_receipt":
@@ -1338,7 +1339,7 @@ def test_wap_merge_failure_preserves_successful_dagster_run_status(
     )
     monkeypatch.setattr("phlo.run_evidence.emit.get_hook_bus", lambda: bus)
     monkeypatch.setattr("phlo.orchestrators.wap.promotion._load_versioned_catalog", lambda: catalog)
-    context = MagicMock(instance=instance, cursor=None, evaluation_time=datetime.now(timezone.utc))
+    context = MagicMock(instance=instance, cursor=None, evaluation_time=datetime.now(UTC))
 
     wap_auto_promotion_sensor._raw_fn(context)
     wap_auto_promotion_sensor._raw_fn(context)
@@ -1397,7 +1398,7 @@ def test_wap_cleanup_uses_authoritative_terminated_run_status(monkeypatch, tmp_p
     branch_name = _wap_branch_name(logical_run_id)
     branch = SimpleNamespace(
         name=branch_name,
-        created_at=datetime.now(timezone.utc) - timedelta(hours=25),
+        created_at=datetime.now(UTC) - timedelta(hours=25),
         hash="branch-hash",
     )
     dagster_run = SimpleNamespace(
@@ -1448,7 +1449,7 @@ def test_wap_cleanup_records_uncorrelated_gap_without_authoritative_status(monke
     branch_name = _wap_branch_name("run-cleanup-unknown")
     branch = SimpleNamespace(
         name=branch_name,
-        created_at=datetime.now(timezone.utc) - timedelta(hours=25),
+        created_at=datetime.now(UTC) - timedelta(hours=25),
         hash="branch-hash",
     )
     instance = MagicMock()
@@ -1482,7 +1483,7 @@ def test_wap_cleanup_records_uncorrelated_gap_without_authoritative_status(monke
 def _cleanup_branch(logical_run_id: str, *, hours_old: int = 25) -> SimpleNamespace:
     return SimpleNamespace(
         name=_wap_branch_name(logical_run_id),
-        created_at=datetime.now(timezone.utc) - timedelta(hours=hours_old),
+        created_at=datetime.now(UTC) - timedelta(hours=hours_old),
         hash="branch-hash",
     )
 
@@ -2044,7 +2045,7 @@ def test_wap_unacknowledged_merge_retains_branch_without_replay(monkeypatch, tmp
     monkeypatch.setattr(
         "phlo.orchestrators.wap.promotion._quality_evidence", lambda *a, **k: ("quality-id", {})
     )
-    context = MagicMock(instance=instance, cursor=None, evaluation_time=datetime.now(timezone.utc))
+    context = MagicMock(instance=instance, cursor=None, evaluation_time=datetime.now(UTC))
 
     wap_auto_promotion_sensor._raw_fn(context)
     wap_auto_promotion_sensor._raw_fn(context)
@@ -2342,7 +2343,7 @@ def test_a_published_run_whose_evidence_never_reconciles_still_settles(monkeypat
 def _age_report(tmp_path, logical_run_id: str, minutes: float) -> None:
     path = tmp_path / ".phlo" / "wap-reports" / f"{logical_run_id}.json"
     report = json.loads(path.read_text())
-    report["created_at"] = (datetime.now(timezone.utc) - timedelta(minutes=minutes)).isoformat()
+    report["created_at"] = (datetime.now(UTC) - timedelta(minutes=minutes)).isoformat()
     path.write_text(json.dumps(report))
 
 
@@ -2498,7 +2499,7 @@ def test_an_abandoned_snapshot_launch_aborts_its_candidates(monkeypatch, tmp_pat
     catalog = MagicMock()
     catalog.abort_candidates.return_value = True
 
-    _settle_abandoned_launches(instance, "snapshot", catalog, None, datetime.now(timezone.utc))
+    _settle_abandoned_launches(instance, "snapshot", catalog, None, datetime.now(UTC))
 
     catalog.abort_candidates.assert_called_once_with(namespace=namespace)
     report = WapEvidence(tmp_path).read_report("logical-snap")

@@ -182,8 +182,9 @@ def test_schema_from_validation_schema_returns_arrow_with_metadata():
 
 def test_append_parquet_targets_resolved_namespace(monkeypatch):
     """Inserts route through the parsed database/table identifiers."""
-    import pandas as pd
     from unittest.mock import MagicMock
+
+    import pandas as pd
 
     resource, client = _recording_resource()
     monkeypatch.setattr(

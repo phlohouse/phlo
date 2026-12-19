@@ -31,9 +31,8 @@ from __future__ import annotations
 
 from copy import copy
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from enum import Enum
-from typing import Optional
+from datetime import UTC, datetime
+from enum import StrEnum
 from threading import RLock
 
 from phlo.logging import get_logger
@@ -41,7 +40,7 @@ from phlo.logging import get_logger
 logger = get_logger(__name__)
 
 
-class AlertSeverity(str, Enum):
+class AlertSeverity(StrEnum):
     """Alert severity levels.
 
     Standard severity levels for Phlo alerts; they drive visual styling,
@@ -88,10 +87,10 @@ class Alert:
     title: str
     message: str
     severity: AlertSeverity = AlertSeverity.ERROR
-    asset_name: Optional[str] = None
-    run_id: Optional[str] = None
-    error_message: Optional[str] = None
-    timestamp: Optional[datetime] = None
+    asset_name: str | None = None
+    run_id: str | None = None
+    error_message: str | None = None
+    timestamp: datetime | None = None
     event_id: str | None = None
 
     def __post_init__(self) -> None:
@@ -104,7 +103,7 @@ class Alert:
 
         """
         if self.timestamp is None:
-            self.timestamp = datetime.now(timezone.utc)
+            self.timestamp = datetime.now(UTC)
 
 
 class AlertDestination:
@@ -202,7 +201,7 @@ class AlertManager:
         logger.info("alert_destination_registered", destination_name=name)
 
     def send(
-        self, alert: Alert, destinations: Optional[list[str]] = None, *, channel: str | None = None
+        self, alert: Alert, destinations: list[str] | None = None, *, channel: str | None = None
     ) -> bool:
         """Send an alert to specified or all registered destinations.
 
@@ -293,7 +292,7 @@ class AlertManager:
 
 
 # Global alert manager instance
-_alert_manager: Optional[AlertManager] = None
+_alert_manager: AlertManager | None = None
 
 
 def get_alert_manager() -> AlertManager:

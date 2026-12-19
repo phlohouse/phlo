@@ -11,6 +11,7 @@ from phlo.capabilities.model_promotion import (
     ModelPromotionInvalid,
     write_promoted,
 )
+
 from phlo_dbt.notebook_models import PROMOTED_DIR, DbtModelPromotion
 from phlo_dbt.plugin import DbtTransformationProvider
 

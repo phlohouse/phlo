@@ -229,9 +229,13 @@ class AccessPolicies(BaseModel):
         """
         for index, entry in enumerate(self.tables):
             for earlier_index, earlier in enumerate(self.tables[:index]):
-                if entry.table != earlier.table:
+                if entry.table.lower() != earlier.table.lower():
                     continue
-                if entry.catalog not in (None, earlier.catalog) and earlier.catalog is not None:
+                if (
+                    entry.catalog is not None
+                    and earlier.catalog is not None
+                    and entry.catalog.lower() != earlier.catalog.lower()
+                ):
                     continue
                 if entry.except_users is not None or earlier.except_users is not None:
                     raise ValueError(

@@ -9,14 +9,13 @@ Wires the Dagster command groups into the CLI plugin registry of phlo.plugins.ba
 
 from __future__ import annotations
 
-
 from phlo.plugins.base import cli_command_plugin_class
+
 from phlo_dagster.cli_backfill import backfill
 from phlo_dagster.cli_dev import dev
 from phlo_dagster.cli_logs import logs
 from phlo_dagster.cli_materialize import materialize
 from phlo_dagster.cli_status import status
-
 
 DagsterCliPlugin = cli_command_plugin_class(
     "DagsterCliPlugin",

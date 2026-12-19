@@ -20,8 +20,8 @@ CHECK_CMD := scripts/run-parallel \
 	"py imports" "uv run --locked python scripts/check_imports.py" \
 	"py format" "uv run --locked ruff format --check ." \
 	"py typecheck" "uv run --locked ty check --error-on-warning $(TY_CHECK_SCOPE)" \
-	"py test" "uv run --locked pytest -m 'not integration'" \
-	"ts lint" "$(NPM_OBSERVATORY) run lint" \
+	"py test" "uv run --locked pytest -m 'not integration' $(PYTEST_PARALLEL_ARGS)" \
+	"ts lint" "$(NPM_OBSERVATORY) run lint -- --max-warnings 0" \
 	"ts format" "$(NPM_OBSERVATORY) run format -- --check ." \
 	"ts typecheck" "$(NPM_OBSERVATORY) run typecheck" \
 	"ts unused" "$(NPM_OBSERVATORY) run knip"
@@ -36,6 +36,7 @@ PYTEST_WORKERS ?= auto
 PYTEST_DIST ?= worksteal
 PYTEST_TIMEOUT ?= 300
 PYTEST_PARALLEL_ARGS := -n $(PYTEST_WORKERS) --dist $(PYTEST_DIST) --timeout=$(PYTEST_TIMEOUT)
+PREK_VERSION ?= 0.5.3
 COVERAGE_DIR ?= test-results/coverage
 COVERAGE_INPUTS_DIR ?= test-results/coverage-inputs
 COVERAGE_SHARD_COUNT ?= 4
@@ -225,7 +226,7 @@ validate-support-manifest:
 	python3 scripts/validate_support_manifest.py
 
 lint-ts:
-	$(NPM_OBSERVATORY) run lint
+	$(NPM_OBSERVATORY) run lint -- --max-warnings 0
 
 format-ts:
 	$(NPM_OBSERVATORY) run format -- --check .
@@ -242,20 +243,28 @@ check:
 	@$(CHECK_CMD)
 
 lint-sql:
-	uv run --locked sqlfluff lint workflows/transforms/dbt
+	@if [ -d workflows/transforms/dbt ]; then \
+		uv run --locked sqlfluff lint workflows/transforms/dbt; \
+	else \
+		echo "No workflows/transforms/dbt directory; skipping sqlfluff."; \
+	fi
 
 fix-sql:
-	uv run --locked sqlfluff fix workflows/transforms/dbt
+	@if [ -d workflows/transforms/dbt ]; then \
+		uv run --locked sqlfluff fix workflows/transforms/dbt; \
+	else \
+		echo "No workflows/transforms/dbt directory; skipping sqlfluff."; \
+	fi
 
 prek-install:
-	uvx prek install
-	uvx prek install-hooks
+	uvx --from prek==$(PREK_VERSION) prek install
+	uvx --from prek==$(PREK_VERSION) prek install-hooks
 
 prek-run:
-	uvx prek run --all-files
+	uvx --from prek==$(PREK_VERSION) prek run --all-files
 
 prek-validate:
-	uvx prek validate-config
+	uvx --from prek==$(PREK_VERSION) prek validate-config
 
 zizmor:
 	uvx --from zizmor==1.31.0 zizmor --no-online-audits --no-progress --min-severity low .github/workflows

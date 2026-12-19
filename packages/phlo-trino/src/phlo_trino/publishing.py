@@ -52,9 +52,7 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import uuid4
 
-from psycopg2 import sql
-from psycopg2.extras import execute_values
-
+from phlo.config.base import BaseConfig
 from phlo.hooks import (
     HookCorrelation,
     LineageEventContext,
@@ -64,13 +62,15 @@ from phlo.hooks import (
     TelemetryEventContext,
     TelemetryEventEmitter,
 )
-from phlo.config.base import BaseConfig
 from phlo.logging import get_logger
 from phlo.references import ref
 from phlo.security.access_policy import AccessPolicies, TableAccessPolicy, parse_access_policies
 from phlo.utils import dedupe_preserve_order
-from phlo_trino._errors import iter_exception_chain
+from psycopg2 import sql
+from psycopg2.extras import execute_values
 from pydantic import Field
+
+from phlo_trino._errors import iter_exception_chain
 
 logger = get_logger(__name__)
 

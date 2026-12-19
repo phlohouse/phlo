@@ -10,14 +10,14 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-
 from phlo.capabilities import AuthPrincipal
 from phlo.compliance.signatures.types import SignatureMeaning, SignatureRecord, SignatureRequest
 from phlo.identity.authority import IdentityAuthority
 from phlo.plugins.observatory_settings import InMemorySettingsService
+from security_test_support import authenticated_client
+
 from phlo_api.api import v1_admin_identity, v1_staging
 from phlo_api.api.v1_branch_workflows import BranchCheck
-from security_test_support import authenticated_client
 
 
 def _git(path: Path, *args: str) -> str:
@@ -264,7 +264,6 @@ def test_configured_promotion_roles_bind_custom_ids_without_changing_refs(
     staging_api, monkeypatch, tmp_path
 ) -> None:
     import yaml
-
     from phlo.config.project import clear_config_cache
 
     client, _ = staging_api

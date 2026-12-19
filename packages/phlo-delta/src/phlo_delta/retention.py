@@ -14,8 +14,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pyarrow as pa
-
 from phlo.exceptions import PhloConfigError
+
 from phlo_delta.settings import get_settings
 from phlo_delta.tables import _load_deltalake, _resolve_table_uri
 
@@ -102,6 +102,8 @@ def expire_history(*, table_name: str, older_than_hours: int, dry_run: bool) -> 
     ``snapshots_expired`` counts the table versions older than the window that
     lose their unique files; the current version is never affected.
     """
+    if older_than_hours < 0:
+        raise PhloConfigError("older_than_hours must be non-negative")
     table = _open(table_name)
     window_start = datetime.now(UTC) - timedelta(hours=older_than_hours)
     current = table.version()

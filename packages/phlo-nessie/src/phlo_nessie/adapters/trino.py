@@ -19,10 +19,9 @@ from __future__ import annotations
 
 import os
 
-from phlo.plugins.object_store import object_store_addressing
-
 from phlo.config.tls import http_scheme
 from phlo.plugins.base import CatalogPlugin, PluginMetadata
+from phlo.plugins.object_store import object_store_addressing
 
 
 def _nessie_iceberg_rest_uri() -> str:

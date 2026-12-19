@@ -13,8 +13,9 @@ Example:
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass, field
-from typing import Any, Iterator
+from typing import Any
 
 import pandas as pd
 
@@ -120,9 +121,8 @@ class MockDLTSource:
 
     def __iter__(self) -> Iterator[dict[str, Any]]:
         """Yield every record from every resource in insertion order."""
-        for resource_name, data in self.resources.items():
-            for record in data:
-                yield record
+        for _resource_name, data in self.resources.items():
+            yield from data
 
     def for_each(self, func: Any) -> None:
         """Call func once per record across all resources (dlt compatibility)."""
@@ -175,8 +175,6 @@ def mock_dlt_source_multi(
 
 class MockDLTError(Exception):
     """Exception for simulating DLT errors."""
-
-    pass
 
 
 def mock_dlt_source_with_error(

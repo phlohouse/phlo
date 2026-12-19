@@ -6,14 +6,14 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
+from phlo.capabilities import LogStoreStatus, MonitoringSourceSpec
+from security_test_support import authenticated_client
 
 from phlo_api.observatory_api import (
     extension_settings,
     extensions,
     settings,
 )
-from phlo.capabilities import LogStoreStatus, MonitoringSourceSpec
-from security_test_support import authenticated_client
 
 
 class _Response:
@@ -38,7 +38,7 @@ class _AsyncClient:
     def __init__(self, **_kwargs: object) -> None:
         pass
 
-    async def __aenter__(self) -> "_AsyncClient":
+    async def __aenter__(self) -> _AsyncClient:
         return self
 
     async def __aexit__(self, *_args: object) -> None:

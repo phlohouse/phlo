@@ -15,7 +15,6 @@ from pathlib import Path
 from typing import Any
 
 import click
-
 from phlo.cli.contract import refuses_json
 from phlo.cli.output import json_envelope
 from phlo.plugins.base import cli_command_plugin_class

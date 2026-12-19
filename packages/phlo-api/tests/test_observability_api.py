@@ -9,13 +9,13 @@ failure) is exercised against a registry of multiple backends.
 from __future__ import annotations
 
 import pytest
-
 from phlo.capabilities import (
     ObservabilityBackendSpec,
     TraceSpan,
     clear_all_capabilities,
     register_capability,
 )
+
 from phlo_api.api import observability
 from phlo_api.errors import BackendUnavailableError
 

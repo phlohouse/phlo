@@ -1,9 +1,10 @@
 """Tests for phlo-iceberg table helpers."""
 
+from datetime import UTC
+
 
 def test_align_backfills_optional_provenance_columns() -> None:
     """Derived writes can omit provenance only when the schema makes it optional."""
-    from datetime import timezone
 
     import pyarrow as pa
 
@@ -14,7 +15,7 @@ def test_align_backfills_optional_provenance_columns() -> None:
             pa.field("id", pa.string(), nullable=False),
             pa.field("_dlt_load_id", pa.string(), nullable=True),
             pa.field("_phlo_row_id", pa.string(), nullable=True),
-            pa.field("_phlo_ingested_at", pa.timestamp("us", tz=timezone.utc), nullable=True),
+            pa.field("_phlo_ingested_at", pa.timestamp("us", tz=UTC), nullable=True),
         ]
     )
     data = pa.table({"id": pa.array(["a"])})

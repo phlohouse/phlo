@@ -8,15 +8,16 @@ classification stays a conscious, reviewer-visible decision (issue #981).
 
 from __future__ import annotations
 
+import contextlib
 import importlib
 import inspect
 import re
 
 import pytest
-from phlo_api.route_table import app_routes, flat_routes
 from fastapi import APIRouter, FastAPI
 
 from phlo_api.main import app
+from phlo_api.route_table import app_routes, flat_routes
 
 _READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
@@ -212,10 +213,8 @@ def _endpoint_dispatch_source(path: str, method: str) -> str:
     parts = [source]
     for candidate in candidates:
         if inspect.isfunction(candidate):
-            try:
+            with contextlib.suppress(OSError, TypeError):
                 parts.append(inspect.getsource(candidate))
-            except (OSError, TypeError):
-                pass
     return "\n".join(parts)
 
 

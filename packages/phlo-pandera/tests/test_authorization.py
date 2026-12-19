@@ -8,19 +8,19 @@ surface-adapter contract checks come from ``phlo_testing.authorization_surface``
 from __future__ import annotations
 
 import pytest
-
 from phlo_testing.authorization_surface import (
     assert_mutation_enforcement_allows_and_denies,
     assert_read_commands_allow_without_enforcement,
     assert_unknown_command_denied,
     reset_surface_adapter_singleton,
 )
+
 from phlo_pandera.authorization import (
     COMMAND_ACTION_MAP,
     COMMAND_RESOURCE_MAP,
     MUTATION_COMMANDS,
-    PanderaSurfaceAdapter,
     READ_COMMANDS,
+    PanderaSurfaceAdapter,
 )
 
 pytestmark = pytest.mark.core_regression
@@ -62,7 +62,7 @@ class TestPanderaSurfaceAdapter:
             "schema.validate",
             "schema.generate",
         }
-        assert READ_COMMANDS == all_pandera - {"schema.generate"}
-        assert MUTATION_COMMANDS == {"schema.generate"}
+        assert all_pandera - {"schema.generate"} == READ_COMMANDS
+        assert {"schema.generate"} == MUTATION_COMMANDS
         assert COMMAND_RESOURCE_MAP["schema.generate"] == "schema"
         assert COMMAND_ACTION_MAP["schema.generate"] == "schema.generate"

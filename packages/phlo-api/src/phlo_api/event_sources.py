@@ -13,7 +13,6 @@ from typing import Any
 from phlo.application.discovery import discover_capabilities
 from phlo.capabilities import RefHealthSource, RunEventSource, get_capability_registry
 
-
 _discovered = False
 
 

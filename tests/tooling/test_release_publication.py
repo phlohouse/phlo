@@ -3,6 +3,7 @@
 import json
 import os
 import shlex
+import shutil
 import subprocess
 import tomllib
 from itertools import pairwise
@@ -10,6 +11,10 @@ from pathlib import Path
 
 import pytest
 import yaml
+
+# The workflow steps run on Linux runners with bash 4+ (``mapfile``); macOS
+# ships bash 3.2, so prefer a newer bash when one is installed.
+BASH = shutil.which("bash", path="/opt/homebrew/bin:/usr/local/bin") or "bash"
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / ".github/workflows"
 
@@ -163,7 +168,7 @@ def test_release_build_hosts_require_amd64_and_both_hosts_for_release(
     step = next(step for step in build["jobs"]["distributions"]["steps"] if step.get("id") == "sha")
     guard = step["run"].split('sha="${REQUESTED_SHA', 1)[0]
     result = subprocess.run(
-        ["bash", "-c", guard],
+        [BASH, "-c", guard],
         env=dict(
             os.environ, HOSTS=hosts, REHEARSAL=rehearsal, UPGRADE_SCOPE="full", QUALIFICATION="auto"
         ),
@@ -191,7 +196,7 @@ def test_release_build_runs_the_full_upgrade_journey_for_release(
     step = next(step for step in build["jobs"]["distributions"]["steps"] if step.get("id") == "sha")
     guard = step["run"].split('sha="${REQUESTED_SHA', 1)[0]
     result = subprocess.run(
-        ["bash", "-c", guard],
+        [BASH, "-c", guard],
         env=dict(
             os.environ,
             HOSTS='["amd64","arm64"]',
@@ -247,7 +252,7 @@ def test_minio_publication_needs_no_phlo_release_or_distributions(tmp_path: Path
     )
     output = tmp_path / "output"
     subprocess.run(
-        ["bash", "-c", step["run"]],
+        [BASH, "-c", step["run"]],
         cwd=source,
         env={**os.environ, "RUNNER_TEMP": str(tmp_path), "GITHUB_OUTPUT": str(output)},
         check=True,
@@ -304,7 +309,7 @@ def test_independent_image_tags_are_never_overwritten(
         ),
     )
     monkeypatch.setenv("IMMUTABLE_TAGS", "true")
-    result = subprocess.run(["bash", "-c", script], cwd=tmp_path, capture_output=True, text=True)
+    result = subprocess.run([BASH, "-c", script], cwd=tmp_path, capture_output=True, text=True)
     assert (result.returncode == 0) is (registry_state == "missing"), result.stderr
     published = tmp_path / "generated-service-images.json"
     assert published.exists() is (registry_state == "missing")
@@ -389,9 +394,7 @@ def test_rescan_verifies_exact_subject_and_workflow_and_rejects_unsigned_images(
     monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
     monkeypatch.setenv("RUNNER_TEMP", str(tmp_path))
     monkeypatch.setenv("VALID_SIGNATURE", str(valid).lower())
-    result = subprocess.run(
-        ["bash", "-c", step["run"]], cwd=tmp_path, capture_output=True, text=True
-    )
+    result = subprocess.run([BASH, "-c", step["run"]], cwd=tmp_path, capture_output=True, text=True)
     assert (result.returncode == 0) is valid, result.stderr
     if valid:
         assert (tmp_path / "verified-subjects").read_text().splitlines() == [
@@ -449,7 +452,7 @@ def test_rehearsal_selection_ignores_main_changes_a_stale_branch_lacks(
     step = next(step for step in select["steps"] if step.get("id") == "select")
     output = tmp_path / "output"
     subprocess.run(
-        ["bash", "-c", step["run"]],
+        [BASH, "-c", step["run"]],
         cwd=tmp_path,
         env=dict(
             os.environ,

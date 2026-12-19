@@ -16,14 +16,14 @@ Example:
 from typing import Any
 
 import psycopg2
-from psycopg2.extensions import ISOLATION_LEVEL_AUTOCOMMIT
-
 from phlo.config.base import BaseConfig
 from phlo.config.network import resolve_host
-from phlo.logging import get_logger
 from phlo.config.secrets import require_secret
-from phlo_hasura.client import HasuraClient
+from phlo.logging import get_logger
+from psycopg2.extensions import ISOLATION_LEVEL_AUTOCOMMIT
 from pydantic import Field
+
+from phlo_hasura.client import HasuraClient
 
 logger = get_logger(__name__)
 

@@ -17,7 +17,7 @@ Example:
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from phlo.hooks import QualityResultEvent
@@ -93,7 +93,7 @@ class OpenMetadataCatalogProvider:
         client.publish_test_result(
             test_case_fqn=test_case_fqn,
             result="Success" if event.passed else "Failed",
-            test_execution_date=datetime.now(timezone.utc),
+            test_execution_date=datetime.now(UTC),
             result_value=str(result_value) if result_value is not None else None,
         )
 

@@ -16,7 +16,7 @@ class DummyResponse:
 
     def raise_for_status(self):
         """Simulate a successful HTTP status response."""
-        return None
+        return
 
     def json(self):
         """Return the configured payload."""

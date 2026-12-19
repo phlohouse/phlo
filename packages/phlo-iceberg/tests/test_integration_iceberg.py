@@ -6,6 +6,7 @@ consolidated into test_iceberg.py or superseded by the contract modules
 (retention, compaction, object inventory, evidence, rollback).
 """
 
+import contextlib
 import os
 import socket
 from pathlib import Path
@@ -27,6 +28,7 @@ def test_history_replay_conflict_and_concurrent_lookup_on_real_services(
     import uuid
 
     from phlo.capabilities.history import HistoryConflictError, HistoryPolicy
+
     from phlo_iceberg.resource import IcebergResource
 
     name = f"test_ns.history_{uuid.uuid4().hex[:8]}"
@@ -101,9 +103,9 @@ def test_history_adoption_on_real_catalog_and_object_store(
 ):
     import uuid
 
+    from phlo.capabilities.history import HistoryConflictError, HistoryPolicy
     from pyiceberg.exceptions import CommitFailedException
 
-    from phlo.capabilities.history import HistoryConflictError, HistoryPolicy
     from phlo_iceberg.history_adoption import adopt_history_table, validate_history_adoption
     from phlo_iceberg.resource import IcebergResource
 
@@ -193,10 +195,11 @@ def iceberg_catalog(request, monkeypatch):
     )
     try:
         from phlo.capabilities import resolve_capability
-        from phlo_iceberg.catalog import get_catalog, reset_catalog_cache
-        from phlo_iceberg.settings import get_settings as get_iceberg_settings
         from phlo_minio.settings import get_settings as get_minio_settings
         from phlo_nessie.settings import get_settings as get_nessie_settings
+
+        from phlo_iceberg.catalog import get_catalog, reset_catalog_cache
+        from phlo_iceberg.settings import get_settings as get_iceberg_settings
 
         object_store = (
             resolve_capability("object_store", "minio") if configured_minio_object_store else None
@@ -243,10 +246,11 @@ def iceberg_catalog(request, monkeypatch):
         pytest.skip(f"Iceberg catalog not available: {e}")
     finally:
         try:
-            from phlo_iceberg.catalog import reset_catalog_cache
-            from phlo_iceberg.settings import get_settings as get_iceberg_settings
             from phlo_minio.settings import get_settings as get_minio_settings
             from phlo_nessie.settings import get_settings as get_nessie_settings
+
+            from phlo_iceberg.catalog import reset_catalog_cache
+            from phlo_iceberg.settings import get_settings as get_iceberg_settings
 
             reset_catalog_cache()
             get_iceberg_settings.cache_clear()
@@ -261,8 +265,9 @@ class TestIcebergIntegrationReal:
 
     def test_create_and_drop_table(self, iceberg_catalog):
         """Test creating and dropping a table."""
-        from phlo_iceberg import ensure_table
         import uuid
+
+        from phlo_iceberg import ensure_table
 
         table_name = f"test_ns.test_table_{uuid.uuid4().hex[:8]}"
 
@@ -280,15 +285,14 @@ class TestIcebergIntegrationReal:
             assert loaded is not None
         finally:
             # Cleanup
-            try:
+            with contextlib.suppress(Exception):
                 iceberg_catalog.drop_table(table_name)
-            except Exception:
-                pass
 
     def test_append_and_read_data(self, iceberg_catalog, tmp_path):
         """Test appending data and reading it back."""
-        from phlo_iceberg import ensure_table, append_to_table
         import uuid
+
+        from phlo_iceberg import append_to_table, ensure_table
 
         table_name = f"test_ns.append_test_{uuid.uuid4().hex[:8]}"
 
@@ -317,7 +321,5 @@ class TestIcebergIntegrationReal:
             assert len(read_df) == 3
             assert set(read_df["value"].tolist()) == {"a", "b", "c"}
         finally:
-            try:
+            with contextlib.suppress(Exception):
                 iceberg_catalog.drop_table(table_name)
-            except Exception:
-                pass

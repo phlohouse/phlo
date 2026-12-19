@@ -36,12 +36,10 @@ content-type = "text/plain"
 text = "RustFS S3-compatible object storage service plugin for Phlo."
 
 [tool.ruff]
+extend = "../../pyproject.toml"
 line-length = 100
 target-version = "py312"
 
-[tool.ruff.lint]
-# Ruff 0.17 widened its default rules; keep the set this package is held to.
-select = ["E4", "E7", "E9", "F"]
 
 [tool.setuptools]
 include-package-data = true

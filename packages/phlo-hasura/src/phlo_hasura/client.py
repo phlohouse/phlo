@@ -26,11 +26,11 @@ from pathlib import Path
 from typing import Any
 
 import requests
-from pydantic import Field
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
 from phlo.config.network import resolve_url
 from phlo.logging import get_logger
+from pydantic import Field
 
 logger = get_logger(__name__)
 

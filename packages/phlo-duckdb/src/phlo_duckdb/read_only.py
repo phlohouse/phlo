@@ -18,13 +18,11 @@ not a schema of the lake, such as the hidden DuckLake catalogue, is refused.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import threading
 import time
 from collections.abc import Callable
 from typing import Any
-
-from sqlglot import exp, parse
-from sqlglot.errors import ParseError
 
 from phlo.capabilities.read_only_query import (
     ReadOnlyCatalogRelations,
@@ -36,6 +34,9 @@ from phlo.capabilities.read_only_query import (
     TableDescription,
 )
 from phlo.config.project import get_default_environment
+from sqlglot import exp, parse
+from sqlglot.errors import ParseError
+
 from phlo_duckdb import access_policies
 from phlo_duckdb.access_policies import AccessPolicyViolation, LakeLayout, apply_access_policies
 from phlo_duckdb.engine import open_connection, quote_literal, table_store_attachment
@@ -232,10 +233,9 @@ class DuckDBReadOnlyQuery:
     @staticmethod
     def _interrupt(holder: dict[str, Any], ready: threading.Event) -> None:
         if ready.wait(timeout=1) and holder.get("conn") is not None:
-            try:
+            # Best effort; the connection closes anyway.
+            with contextlib.suppress(Exception):
                 holder["conn"].interrupt()
-            except Exception:  # noqa: BLE001  # reason: best effort; the connection closes anyway
-                pass
 
     @staticmethod
     def _run(

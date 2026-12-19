@@ -19,16 +19,16 @@ on the capability contracts in phlo.capabilities.
 
 from __future__ import annotations
 
+import time
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-import time
-from typing import TYPE_CHECKING, Any, Iterable
+from typing import TYPE_CHECKING, Any
 
 import clickhouse_connect
 import pandas as pd
 import pyarrow as pa
-
 from phlo.capabilities import CapabilitySupport
 from phlo.capabilities.interfaces import (
     EngineSession,
@@ -38,6 +38,7 @@ from phlo.capabilities.interfaces import (
 )
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
+
 from phlo_clickhouse.settings import get_settings as get_clickhouse_settings
 
 if TYPE_CHECKING:
@@ -82,7 +83,7 @@ class ClickHouseResource(TableStore):
         """Return the ClickHouseSettings instance with configured defaults."""
         return get_clickhouse_settings()
 
-    def get_client(self) -> "Client":
+    def get_client(self) -> Client:
         """Return a connected ClickHouse client built from the resource fields
         or settings defaults.
 
@@ -389,7 +390,6 @@ class ClickHouseResource(TableStore):
         data_path_str = str(data_path)
 
         import pyarrow.parquet as pq
-
         from phlo.helpers import deduplicate_arrow_by_unique_key
 
         arrow_table = pq.read_table(data_path_str)

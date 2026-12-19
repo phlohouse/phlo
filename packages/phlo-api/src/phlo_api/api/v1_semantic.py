@@ -13,8 +13,6 @@ import hashlib
 from typing import Any, Literal
 
 from fastapi import APIRouter, Request
-from pydantic import Field
-
 from phlo.capabilities.read_only_query import (
     ReadOnlyQueryEngine,
     ReadOnlyQueryInvalid,
@@ -32,8 +30,10 @@ from phlo.semantic.compiler import (
 )
 from phlo.semantic.definitions import Entity, SemanticLayer, project_semantic_layer
 from phlo.semantic.errors import SemanticError
-from phlo.semantic.sql import parse_semantic_sql
 from phlo.semantic.run import DEFAULT_ROW_LIMIT, MAX_ROW_LIMIT, SemanticEngine, run_semantic_query
+from phlo.semantic.sql import parse_semantic_sql
+from pydantic import Field
+
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.operation_controls import audit_operation, project_root
 from phlo_api.api.v1 import _target

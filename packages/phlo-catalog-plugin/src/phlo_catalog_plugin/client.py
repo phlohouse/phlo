@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 import httpx
-
 from phlo.config.settings import Settings
 
 from phlo_catalog_plugin.settings import get_catalog_settings

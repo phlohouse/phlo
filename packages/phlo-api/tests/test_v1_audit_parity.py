@@ -7,15 +7,15 @@ from unittest.mock import Mock
 
 import duckdb
 import pytest
-
 from phlo.capabilities import get_capability_registry
+from test_v1_api import client as client
+
 from phlo_api.api import v1_assets
 from phlo_api.api.v1_audit_proposals import (
     AssetAuditProposalRequest,
     evaluate_audit_rules,
     generate_check_file,
 )
-from test_v1_api import client as client
 
 
 def _rules():

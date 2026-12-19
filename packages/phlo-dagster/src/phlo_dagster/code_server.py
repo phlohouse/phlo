@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 import time
 from threading import Event
+from typing import Any, cast
 
 from dagster._cli.code_server import start_command
 from dagster._core.errors import DagsterUserCodeUnreachableError
@@ -68,16 +69,18 @@ class PhloProxyApiServicer(proxy_server.DagsterProxyApiServicer):
                             )
                             self._server_termination_event.set()
                             return
-                if self._shutdown_once_executions_finish_event.is_set():
-                    if self._grpc_server_registry.are_all_servers_shut_down():
-                        self._server_termination_event.set()
-                        self._grpc_server_registry.shutdown_all_processes()
+                if (
+                    self._shutdown_once_executions_finish_event.is_set()
+                    and self._grpc_server_registry.are_all_servers_shut_down()
+                ):
+                    self._server_termination_event.set()
+                    self._grpc_server_registry.shutdown_all_processes()
 
 
 def main() -> None:
     """Run Dagster's unchanged code-server CLI with container lifecycle ownership."""
-    setattr(grpc_client, "client_heartbeat_thread", client_heartbeat_thread)
-    setattr(proxy_server, "DagsterProxyApiServicer", PhloProxyApiServicer)
+    cast(Any, grpc_client).client_heartbeat_thread = client_heartbeat_thread
+    cast(Any, proxy_server).DagsterProxyApiServicer = PhloProxyApiServicer
     # Dagster configures its own stdout handler. Do not let proxy heartbeat or
     # shutdown logs synchronously discover/call application hooks on root.
     logging.getLogger("dagster").propagate = False

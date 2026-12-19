@@ -6,8 +6,8 @@ import base64
 import hashlib
 import re
 from collections.abc import Callable
-from urllib.parse import quote
 from typing import Literal, cast
+from urllib.parse import quote
 
 import httpx
 from pydantic import Field
@@ -104,8 +104,7 @@ async def _json_request(
         return mapped
     if isinstance(value, list):
         return value
-    else:
-        raise GitReviewUnavailable("GitHub returned an invalid response.")
+    raise GitReviewUnavailable("GitHub returned an invalid response.")
 
 
 async def publish_project_draft_pr(

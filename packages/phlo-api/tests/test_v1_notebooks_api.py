@@ -21,8 +21,8 @@ import pytest
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
-
 from phlo.capabilities import AuthPrincipal
+
 from phlo_api import (
     notebook_files,
     notebook_git,
@@ -1130,11 +1130,10 @@ def replace_cell(cell, **changes):
 
 
 def test_picking_an_engine_changes_what_a_schedule_signed_but_old_signatures_hold(tmp_path):
+    import hashlib
     from dataclasses import replace
 
     from phlo_api import notebook_signing
-
-    import hashlib
 
     document = _parse(tmp_path, json.dumps(SAMPLE), "market/trials.ipynb")
     before = notebook_signing.code_digest(document)

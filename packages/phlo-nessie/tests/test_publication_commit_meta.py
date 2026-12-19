@@ -9,8 +9,8 @@ from urllib.parse import unquote, urlparse
 
 import pytest
 import requests
-
 from phlo.capabilities.interfaces import CommitMetadata
+
 from phlo_nessie.resource import (
     PUBLISH_BRANCH_PREFIX,
     PUBLISHED_SOURCE_PROPERTY,

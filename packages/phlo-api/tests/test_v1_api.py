@@ -12,18 +12,21 @@ from typing import Any
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-
-from phlo.capabilities import AuthPrincipal, AuthorizationDecision, Principal
-from phlo.capabilities import EventSourceUnavailable
+from phlo.capabilities import (
+    AuthorizationDecision,
+    AuthPrincipal,
+    EventSourceUnavailable,
+    Principal,
+)
 from phlo_dagster import event_source as dagster_events
 from phlo_nessie import event_source as nessie_events
-from phlo_api.api import v1
-from phlo_api.api import v1_assets
+
+from phlo_api import security_manifest
+from phlo_api.api import v1, v1_assets
 from phlo_api.api.v1_audit_proposals import AssetAuditProposalRequest, generate_check_file
 from phlo_api.api.v1_git_review import AssetAuditDraftPullRequest
 from phlo_api.incidents import IncidentStatsResponse
 from phlo_api.main import app
-from phlo_api import security_manifest
 
 
 def _asset_inventory_response(
@@ -631,7 +634,7 @@ def test_events_emit_real_scoped_changes_and_reject_resume(client):
             v1.ServiceSnapshot(
                 id="trino",
                 status="healthy" if n == 0 else "unhealthy",
-                observed_at=v1.datetime.now(v1.timezone.utc),
+                observed_at=v1.datetime.now(v1.UTC),
                 response_time_seconds=0.1,
             )
         ]
@@ -680,15 +683,13 @@ def test_events_emit_service_down_before_error(client):
     for down_status in ("unhealthy", "unavailable"):
         seen = itertools.count()
 
-        async def service(target):
+        async def service(target, seen=seen, down_status=down_status):
             status = "healthy" if next(seen) == 0 else down_status
             return [
                 v1.ServiceSnapshot(
                     id="nessie",
                     status=status,
-                    observed_at=v1.datetime.now(v1.timezone.utc)
-                    if status != "unavailable"
-                    else None,
+                    observed_at=v1.datetime.now(v1.UTC) if status != "unavailable" else None,
                     response_time_seconds=0.2 if status != "unavailable" else None,
                 )
             ]
@@ -703,7 +704,7 @@ def test_events_emit_service_down_before_error(client):
         ticks = iter((0, 1, 61))
         monkeypatch.setattr(v1, "_service_snapshots", service)
         monkeypatch.setattr(v1, "_runs", runs)
-        monkeypatch.setattr(v1, "monotonic", lambda: next(ticks))
+        monkeypatch.setattr(v1, "monotonic", lambda ticks=ticks: next(ticks))
         monkeypatch.setattr(v1.asyncio, "sleep", immediate)
         response = http.get("/api/v1/events?env=prod")
         assert response.status_code == 200
@@ -1923,6 +1924,7 @@ def test_preview_usage_is_ref_scoped_authorized_paginated_and_fail_closed(
 
 def test_query_usage_requires_asset_and_physical_table_read_after_reassignment(client, monkeypatch):
     from phlo.security.adapters import EnforcementResult
+
     from phlo_api.usage import ObservedQuery, QueryUsagePage
 
     http, decisions, _, _, backend = client
@@ -2060,8 +2062,7 @@ def test_asset_preview_refuses_same_key_from_multiple_locations(client, monkeypa
 def test_materialize_action_pins_location_ref_and_replay_key(client, monkeypatch, tmp_path):
     http, *_ = client
     from phlo_api.api import operation_controls
-    from phlo_api.observatory_api import orchestrator_operations
-    from phlo_api.observatory_api import run_action_contract
+    from phlo_api.observatory_api import orchestrator_operations, run_action_contract
 
     node = {
         "id": "orders-id",
@@ -2784,9 +2785,8 @@ def test_asset_check_history_filters_duplicate_key_runs_by_location(client, monk
 def test_local_check_export_resolves_duplicate_repository_keys_and_scopes_history(
     client, monkeypatch
 ):
-    from types import SimpleNamespace
-
     import hashlib
+    from types import SimpleNamespace
 
     http, *_ = client
     key = ["shared"]

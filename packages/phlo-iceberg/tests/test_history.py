@@ -10,12 +10,12 @@ from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.parquet as pq
+import pytest
+from phlo.capabilities.history import HistoryCommitUnknownError, HistoryConflictError, HistoryPolicy
 from pyiceberg.catalog.memory import InMemoryCatalog
 from pyiceberg.exceptions import CommitFailedException, CommitStateUnknownException
 from pyiceberg.table import DataScan
-import pytest
 
-from phlo.capabilities.history import HistoryCommitUnknownError, HistoryConflictError, HistoryPolicy
 from phlo_iceberg import history, history_adoption, resource, tables
 from phlo_iceberg.history_adoption import adopt_history_table, validate_history_adoption
 from phlo_iceberg.resource import IcebergResource

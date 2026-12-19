@@ -38,24 +38,23 @@ from pathlib import Path
 from typing import Any
 
 import dagster as dg
-
-from phlo_dagster import startup_gc
-
 from phlo.capabilities.interfaces import SnapshotPromotionCatalog, VersionedCatalog
 from phlo.capabilities.registry import get_capability_registry
 from phlo.capabilities.resolver import resolve_capability
 from phlo.config.process import get_process_settings
 from phlo.exceptions import PhloCapabilitySetupError
-from phlo_dagster.framework import assembly
-from phlo_dagster.framework.discovery import discover_user_workflows
+from phlo.logging import get_logger, setup_logging
+
+from phlo_dagster import startup_gc
 from phlo_dagster.asset_diagnostics import merge_definitions_with_duplicate_diagnostics
+from phlo_dagster.framework import assembly
 from phlo_dagster.framework.asset_check_inventory import add_asset_check_inventory
+from phlo_dagster.framework.discovery import discover_user_workflows
 from phlo_dagster.framework.schema_contracts import maybe_refresh_contracts
 from phlo_dagster.incident_sensor import phlo_incident_signal_sensor
 from phlo_dagster.run_end import noting_run_end
-from phlo_dagster.step_threads import step_thread_executor
 from phlo_dagster.settings import get_settings
-from phlo.logging import get_logger, setup_logging
+from phlo_dagster.step_threads import step_thread_executor
 
 logger = get_logger(__name__)
 
@@ -287,6 +286,7 @@ def build_definitions(
         definitions_to_merge.append(dg.Definitions(sensors=[phlo_alerts_sensor]))
     if get_process_settings().phlo_observatory_environment:
         from phlo.plugins.observatory_settings import operational_environment_target
+
         from phlo_dagster.alerting_sensor import email_digest_sensor
         from phlo_dagster.maintenance_sensor import get_policy_maintenance_definitions
 

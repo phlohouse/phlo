@@ -7,8 +7,8 @@ import tarfile
 from pathlib import Path
 
 import pytest
-
 from phlo.exceptions import PhloCapabilitySetupError
+
 from phlo_transform import binary as binary_module
 from phlo_transform.binary import (
     binary_name,

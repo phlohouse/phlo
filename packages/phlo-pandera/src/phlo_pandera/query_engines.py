@@ -24,7 +24,6 @@ from importlib import metadata
 from typing import Any
 
 import pandas as pd
-
 from phlo.capabilities import QueryRows, RuntimeContext, TabularQueryEngine
 from phlo.capabilities.resolver import (
     FAMILY_DEFAULT_CAPABILITIES,

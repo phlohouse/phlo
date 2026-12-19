@@ -16,7 +16,6 @@ from typing import Any
 
 from phlo_dbt.transformer import ensure_compiled
 
-
 SelectorInput = str | Iterable[str] | None
 
 

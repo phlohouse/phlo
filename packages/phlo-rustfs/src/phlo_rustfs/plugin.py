@@ -22,13 +22,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from phlo.config.object_store import ObjectStoreAddressing
 from phlo.capabilities import ConnectEndpointSpec, ObjectStoreSpec, ResourceSpec
+from phlo.config.object_store import ObjectStoreAddressing
+from phlo.config.secrets import require_secret
 from phlo.connect import ConnectContext, ConnectEndpoint
 from phlo.connect.storage import object_store_endpoint
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
-from phlo.config.secrets import require_secret
-
 
 RustfsServicePlugin = service_plugin_class(
     "RustfsServicePlugin",

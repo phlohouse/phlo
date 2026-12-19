@@ -11,9 +11,8 @@ import socket
 from unittest.mock import MagicMock, patch
 
 import pytest
-
-from phlo.config.secrets import MissingSecretError
 import requests
+from phlo.config.secrets import MissingSecretError
 
 from phlo_hasura.client import HasuraClient
 from phlo_hasura.permissions import HasuraPermissionManager, RoleHierarchy
@@ -409,7 +408,7 @@ class TestHasuraPermissionManager:
         }
 
         config_file = tmp_path / "permissions.json"
-        with open(config_file, "w") as f:
+        with config_file.open("w") as f:
             json.dump(config, f)
 
         manager = HasuraPermissionManager(client=HasuraClient(admin_secret="test-secret"))
@@ -548,7 +547,7 @@ class TestHasuraMetadataSync:
     def test_import_metadata(self, mock_apply, sample_metadata, tmp_path):
         """Should import metadata from file."""
         metadata_file = tmp_path / "metadata.json"
-        with open(metadata_file, "w") as f:
+        with metadata_file.open("w") as f:
             json.dump(sample_metadata, f)
 
         mock_apply.return_value = {"message": "success"}

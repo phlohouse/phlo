@@ -15,7 +15,6 @@ import httpx
 import pytest
 from phlo.config_schema import WapConfig
 from phlo.exceptions import PhloConfigError
-from phlo.wap_evidence import WapEvidence
 from phlo.orchestrators.wap.launch import (
     WAP_ATTEMPT_TAG,
     WAP_BRANCH_TAG,
@@ -25,6 +24,8 @@ from phlo.orchestrators.wap.launch import (
     WapLaunchError,
     prepare_wap_launch,
 )
+from phlo.wap_evidence import WapEvidence
+
 from phlo_dagster.wap_launch import (
     submit_wap_launch,
 )

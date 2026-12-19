@@ -10,15 +10,15 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-
 from phlo.plugins.observatory import ObservatoryExtensionPlugin
 from phlo.run_evidence.models import PipelineRun, RunResource
+from security_test_support import authenticated_client
+
 from phlo_api.api import v1_asset_insights, v1_assets, v1_jobs
 from phlo_api.main import app
 from phlo_api.observatory_api import extension_settings, extensions
 from phlo_api.observatory_api.observatory_models import ObservatoryHealth, ObservatoryOperation
 from phlo_api.run_evidence import default_run_evidence_store
-from security_test_support import authenticated_client
 
 LOCATIONS = {"prod": ("prod_loc", "main"), "staging": ("stage_loc", "candidate")}
 
@@ -286,7 +286,7 @@ def test_quality_checks_report_latest_evaluation_from_the_selected_environment(d
         ],
         variables["repositorySelector"],
     )
-    refs = {location: ref for location, ref in LOCATIONS.values()}
+    refs = dict(LOCATIONS.values())
     dagster["handlers"]["V1AssetCheckExecutions"] = lambda variables: {
         "data": {
             "assetCheckExecutions": [

@@ -8,9 +8,10 @@ phlo-alerting without direct dependencies on the manager internals.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from phlo.plugins.observatory_settings import get_operational_settings
+
 from phlo_alerting.manager import Alert, AlertSeverity, get_alert_manager
 
 
@@ -96,7 +97,7 @@ class AlertManagerSink:
             asset_name=asset_name,
             run_id=run_id,
             error_message=error_message,
-            timestamp=datetime.now(timezone.utc),
+            timestamp=datetime.now(UTC),
         )
         self.validate_delivery()
         targets = self._targets()

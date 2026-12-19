@@ -28,7 +28,6 @@ from typing import Any
 from urllib.parse import parse_qs, unquote, urlsplit
 
 import requests
-
 from phlo.capabilities.alerts import AlertDeliveryError, AlertEvent
 
 _TIMEOUT_SECONDS = 15

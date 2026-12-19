@@ -9,6 +9,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from phlo.hooks.events import QualityResultEvent, TelemetryEvent
+
 from phlo_pandera.decorator_helpers import _make_emitters
 
 

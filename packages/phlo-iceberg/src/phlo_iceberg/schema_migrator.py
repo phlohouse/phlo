@@ -50,9 +50,18 @@ Example:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from phlo.capabilities.specs import FieldSpec, NormalizedSchema, SchemaChange, SchemaMigrationPlan
+from phlo.hooks.emitters import SchemaMigrationEventContext, SchemaMigrationEventEmitter
+from phlo.logging import get_logger
+from phlo.schema_migration.planning import (
+    SchemaMigrationInstructions,
+    SchemaPlanningPolicy,
+    classify_schema_change,
+    plan_schema_migration,
+)
 from pyiceberg.types import (
     BinaryType,
     BooleanType,
@@ -68,17 +77,6 @@ from pyiceberg.types import (
     TimestamptzType,
 )
 
-from dataclasses import asdict
-
-from phlo.capabilities.specs import FieldSpec, NormalizedSchema, SchemaChange, SchemaMigrationPlan
-from phlo.hooks.emitters import SchemaMigrationEventContext, SchemaMigrationEventEmitter
-from phlo.logging import get_logger
-from phlo.schema_migration.planning import (
-    SchemaMigrationInstructions,
-    SchemaPlanningPolicy,
-    classify_schema_change,
-    plan_schema_migration,
-)
 from phlo_iceberg.catalog import get_catalog
 from phlo_iceberg.settings import get_settings
 

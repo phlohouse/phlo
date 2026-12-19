@@ -153,15 +153,15 @@ class IsolatedLauncher(Launcher):
                 "The notebook kernel host must start as root to run kernels as separate users."
             )
         (self.root / "kernels").mkdir(parents=True, exist_ok=True)
-        os.chmod(self.root / "kernels", 0o711)
+        (self.root / "kernels").chmod(0o711)
         envs = self.envs_folder()
         envs.mkdir(parents=True, exist_ok=True)
         os.chown(envs, INSTALLER_UID, INSTALLER_UID)
-        os.chmod(envs, 0o755)
+        envs.chmod(0o755)
         home = self.root / "installer"
         home.mkdir(parents=True, exist_ok=True)
         os.chown(home, INSTALLER_UID, INSTALLER_UID)
-        os.chmod(home, 0o700)
+        home.chmod(0o700)
         # Leftovers from a previous run are never adopted.
         for folder in (self.root / "kernels").iterdir():
             shutil.rmtree(folder, ignore_errors=True)
@@ -187,9 +187,9 @@ class IsolatedLauncher(Launcher):
 
     def spawn(self, kernel: Kernel, python: str, connection: Path) -> subprocess.Popen[bytes]:
         os.chown(connection, kernel.uid, kernel.uid)
-        os.chmod(connection, 0o600)
+        connection.chmod(0o600)
         folder = self.kernel_folder(kernel)
-        log = open(self.root / "kernels" / f"{kernel.id}.log", "ab")  # noqa: SIM115  # reason: the child process owns this file
+        log = (self.root / "kernels" / f"{kernel.id}.log").open("ab")  # noqa: SIM115  # reason: the child process owns this file
         try:
             return subprocess.Popen(
                 [python, "-I", "-c", _KERNEL_LAUNCH, str(connection)],
@@ -207,7 +207,7 @@ class IsolatedLauncher(Launcher):
             log.close()
 
     def run_installer(self, command: list[str], env: dict[str, str], log: Path) -> int:
-        with open(log, "ab") as stream:
+        with log.open("ab") as stream:
             done = subprocess.run(
                 command,
                 env=env,
@@ -260,7 +260,7 @@ class SameUserLauncher(Launcher):
 
     def spawn(self, kernel: Kernel, python: str, connection: Path) -> subprocess.Popen[bytes]:
         folder = self.kernel_folder(kernel)
-        log = open(folder / "kernel.log", "ab")  # noqa: SIM115  # reason: the child process owns this file
+        log = (folder / "kernel.log").open("ab")  # noqa: SIM115  # reason: the child process owns this file
         try:
             return subprocess.Popen(
                 [python, "-m", "ipykernel_launcher", "-f", str(connection)],
@@ -275,7 +275,7 @@ class SameUserLauncher(Launcher):
             log.close()
 
     def run_installer(self, command: list[str], env: dict[str, str], log: Path) -> int:
-        with open(log, "ab") as stream:
+        with log.open("ab") as stream:
             return subprocess.run(
                 command,
                 env=env,

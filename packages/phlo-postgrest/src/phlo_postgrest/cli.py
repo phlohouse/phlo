@@ -15,12 +15,10 @@ Example:
 
 """
 
-from typing import Optional
-
 import click
-
 from phlo.cli.output import echo_json, json_option, user_error
 from phlo.logging import get_logger
+
 from phlo_postgrest.hooks import reload_schema
 from phlo_postgrest.setup import setup_postgrest
 from phlo_postgrest.views import generate_views
@@ -44,7 +42,6 @@ def postgrest():
         $ phlo postgrest generate-views --output views.sql
 
     """
-    pass
 
 
 @postgrest.command(name="generate-views")
@@ -76,10 +73,10 @@ def postgrest():
 @json_option
 def generate_postgrest_views(
     output_json: bool,
-    output: Optional[str],
+    output: str | None,
     apply: bool,
     diff: bool,
-    models: Optional[str],
+    models: str | None,
     schema: str,
 ):
     """Generate PostgREST API views from dbt models.

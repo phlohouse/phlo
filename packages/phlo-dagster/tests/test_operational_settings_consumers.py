@@ -7,16 +7,16 @@ from types import SimpleNamespace
 import dagster as dg
 import pyarrow as pa
 import pytest
+from phlo.plugins import observatory_settings as storage
+from phlo_api.observatory_api.settings import get_operational_maintenance_windows
+from phlo_iceberg import resource, tables
 from pyiceberg.catalog.sql import SqlCatalog
 from pyiceberg.partitioning import PartitionField, PartitionSpec
 from pyiceberg.schema import Schema
 from pyiceberg.transforms import IdentityTransform
 from pyiceberg.types import LongType, NestedField
 
-from phlo.plugins import observatory_settings as storage
-from phlo_dagster import alerting_sensor, maintenance_sensor, iceberg_maintenance_utils
-from phlo_iceberg import resource, tables
-from phlo_api.observatory_api.settings import get_operational_maintenance_windows
+from phlo_dagster import alerting_sensor, iceberg_maintenance_utils, maintenance_sensor
 
 
 @pytest.fixture

@@ -13,6 +13,7 @@ from phlo.capabilities import CapabilitySupport, ResourceSpec
 from phlo.capabilities.specs import AccessPolicyEnforcerSpec, QueryEngineSpec, ReadOnlyQuerySpec
 from phlo.plugins.base import PluginMetadata, ResourceProviderPlugin
 from phlo.security.access_policy import AccessPolicySurface
+
 from phlo_duckdb.engine import DuckDBEngine
 
 # Runs in-process, so there is no host or port to publish; no refs either.

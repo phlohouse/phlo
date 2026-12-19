@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 import yaml
-
 from phlo.plugins.compose.service_files import prepare_service_files
 from phlo.plugins.discovery.services import ServiceDiscovery
+
 from phlo_trino.guardrails import (
     generate_service_files,
     parse_guardrails,

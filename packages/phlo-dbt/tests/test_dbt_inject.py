@@ -118,13 +118,13 @@ class TestInjectRowIdsToTable:
     """Tests for single table injection."""
 
     def _inject(self, cursor: _RecordingCursor, context=None, **overrides):
-        kwargs = dict(
-            trino_connection=_FakeTrinoConnection(cursor),
-            catalog="iceberg",
-            schema="silver",
-            table="test_table",
-            context=context,
-        )
+        kwargs = {
+            "trino_connection": _FakeTrinoConnection(cursor),
+            "catalog": "iceberg",
+            "schema": "silver",
+            "table": "test_table",
+            "context": context,
+        }
         kwargs.update(overrides)
         return inject_row_ids_to_table(**kwargs)
 

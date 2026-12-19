@@ -10,10 +10,10 @@ from types import SimpleNamespace
 import pytest
 import yaml
 from click.testing import CliRunner
-
 from phlo.cli.infrastructure.command import CommandError
 from phlo.operations.generated_stack import REWRITES, apply_rewrites, digest, file_digest
 from phlo.plugins.compose.secret_env import wrap_entrypoint
+
 from phlo_minio.cli import minio_group
 
 IMAGE = "ghcr.io/phlohouse/phlo-minio:0.17.6"

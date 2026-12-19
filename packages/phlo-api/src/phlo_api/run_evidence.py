@@ -8,7 +8,6 @@ test seam for routers used without the full application.
 from __future__ import annotations
 
 from fastapi import Request
-
 from phlo.run_evidence.store import (
     PostgresRunEvidenceStore,
     SQLiteRunEvidenceStore,

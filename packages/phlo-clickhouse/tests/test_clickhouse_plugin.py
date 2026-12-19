@@ -4,8 +4,9 @@ Covers service definition metadata, pinned image digests, and CLI guards that
 reject commands without an initialized .phlo directory or authorized SQL.
 """
 
-from click.testing import CliRunner
 from subprocess import CompletedProcess
+
+from click.testing import CliRunner
 
 from phlo_clickhouse.cli import clickhouse_group
 from phlo_clickhouse.plugin import ClickHouseServicePlugin

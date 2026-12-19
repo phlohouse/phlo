@@ -8,6 +8,7 @@ traversals mutated mid-scan, and rejects objects outside the owned prefix.
 from __future__ import annotations
 
 from datetime import UTC, datetime
+
 from phlo_iceberg.resource import inventory_owned_s3_prefix
 
 

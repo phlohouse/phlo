@@ -8,24 +8,25 @@ hold falls back to row dictionaries for the rest of the partition.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta, timezone
-from decimal import Decimal
 import logging
+import uuid
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, timedelta, timezone
+from decimal import Decimal
+from functools import partial
 from pathlib import Path
 from typing import Any
-import uuid
 
 import pandera.pandas as pandera
-from pandera.typing import Series
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
+from pandera.typing import Series
 
 from phlo_dlt import dlt_helpers, partitioned_sql
 from phlo_dlt.partitioned_sql import (
-    PartitionWindow,
     PartitionedSqlConfig,
+    PartitionWindow,
     partitioned_sql_resource,
     run_partitioned_sql,
     run_partitioned_sql_batches,
@@ -120,6 +121,10 @@ def _stage(
     return table.select(names).sort_by("id")
 
 
+def _identity(value: Any) -> Any:
+    return value
+
+
 TYPED_COLUMNS = ["id", "amount", "created", "day", "late", "offset_at", "flag", "raw", "text_at"]
 
 
@@ -129,7 +134,7 @@ def _typed_rows(count: int) -> list[tuple[Any, ...]]:
         (
             index,
             Decimal("1.25") * index,
-            datetime(2024, 1, 1, 10) + timedelta(seconds=index),
+            datetime(2024, 1, 1, 10, tzinfo=UTC).replace(tzinfo=None) + timedelta(seconds=index),
             date(2024, 1, 1),
             None if index < 6 else f"late-{index}",
             datetime(2024, 1, 1, 12, tzinfo=plus_two),
@@ -206,17 +211,16 @@ def test_column_types_are_fixed_by_the_first_values(tmp_path: Path) -> None:
     assert third.schema.field("score").type == pa.float64()
     assert third["score"].to_pylist() == [None]
     assert {batch.schema.field("seen_at").type for batch in batches} == {pa.timestamp("us", "UTC")}
-    utc = timezone.utc
     seen = [value for batch in batches for value in batch["seen_at"].to_pylist()]
-    assert [value.astimezone(utc).replace(tzinfo=None) if value else None for value in seen] == [
-        datetime(2024, 1, 1, 10),
-        datetime(2024, 1, 1, 10),
+    assert [value.astimezone(UTC) if value else None for value in seen] == [
+        datetime(2024, 1, 1, 10, tzinfo=UTC),
+        datetime(2024, 1, 1, 10, tzinfo=UTC),
         None,
-        datetime(2024, 1, 1, 12),
+        datetime(2024, 1, 1, 12, tzinfo=UTC),
         None,
-        datetime(2024, 1, 2, 9, 30),
+        datetime(2024, 1, 2, 9, 30, tzinfo=UTC),
         None,
-        datetime(2024, 1, 3, 8),
+        datetime(2024, 1, 3, 8, tzinfo=UTC),
         None,
     ]
 
@@ -315,7 +319,10 @@ def test_validation_schema_text_columns_reach_the_arrow_batches(
         connection = FakeConnection(rows, columns)
         resource = dlt_helpers.apply_validation_schema_hints(
             partitioned_sql_resource(
-                _config(tmp_path), window=WINDOW, connect=lambda: connection, name="events"
+                _config(tmp_path),
+                window=WINDOW,
+                connect=partial(_identity, connection),
+                name="events",
             ),
             Contract,
         )

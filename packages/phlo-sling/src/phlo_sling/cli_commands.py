@@ -22,13 +22,14 @@ from __future__ import annotations
 
 import json
 import subprocess
+from pathlib import Path
 from typing import Any
 
 import click
-
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import command_failed_error, echo_json, json_option
 from phlo.logging import get_logger
+
 from phlo_sling.authorization import get_adapter as get_sling_adapter
 from phlo_sling.connections import apply_sling_connection_env, target_bulk_options
 from phlo_sling.settings import get_settings
@@ -247,7 +248,7 @@ def _replication_connections(replication: str | None) -> list[str]:
         return []
     import yaml
 
-    with open(replication, encoding="utf-8") as handle:
+    with Path(replication).open(encoding="utf-8") as handle:
         document = yaml.safe_load(handle) or {}
     if not isinstance(document, dict):
         return []

@@ -28,7 +28,6 @@ from phlo.ingest_policies.schema_change import (
     resolve_store_schema_policy,
 )
 
-
 __all__ = [
     "ON_SCHEMA_CHANGE_VALUES",
     "OnSchemaChange",

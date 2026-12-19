@@ -14,9 +14,9 @@ from datetime import UTC, datetime
 from typing import Any
 
 from phlo_api.observatory_api.observatory_models import (
+    ObservatoryResourceRef,
     ObservatoryRun,
     RunStatus,
-    ObservatoryResourceRef,
 )
 
 _DAGSTER_STATUS_MAP: dict[str, RunStatus] = {

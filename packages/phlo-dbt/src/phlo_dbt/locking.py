@@ -16,7 +16,7 @@ from pathlib import Path
 def exclusive_lock(path: Path) -> Generator[None, None, None]:
     """Hold an exclusive lock in a ``.lock`` file beside ``path`` for the block."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path.with_suffix(".lock"), "a+b") as handle:
+    with path.with_suffix(".lock").open("a+b") as handle:
         fd = handle.fileno()
         # fcntl is POSIX-only and msvcrt Windows-only, so import the one this OS has.
         if sys.platform == "win32":

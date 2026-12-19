@@ -191,8 +191,8 @@ def _build_asset_graph(
                 metadata = _optional_dict(edge.get("metadata"))
                 tags = _optional_dict(edge.get("tags"))
             else:
-                source = str(getattr(edge, "source"))
-                target = str(getattr(edge, "target"))
+                source = str(edge.source)
+                target = str(edge.target)
                 metadata = _optional_dict(getattr(edge, "metadata", None))
                 tags = _optional_dict(getattr(edge, "tags", None))
             edge_details.append(

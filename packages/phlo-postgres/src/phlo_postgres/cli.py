@@ -22,10 +22,9 @@ from pathlib import Path
 from subprocess import TimeoutExpired
 
 import click
-
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
+from phlo.cli.commands.services.utils import ensure_compose_project
 from phlo.cli.commands.services.utils import (
-    ensure_compose_project,
     require_container_backend as _require_selected_container_backend,
 )
 from phlo.cli.infrastructure.command import CommandError, run_command
@@ -36,8 +35,9 @@ from phlo.cli.output import (
     empty_file_error,
     exclusive_options_error,
     file_read_error,
+    missing_query_error,
 )
-from phlo.cli.output import missing_query_error
+
 from phlo_postgres.authorization import get_postgres_cli_adapter
 from phlo_postgres.settings import get_settings
 

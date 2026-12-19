@@ -8,10 +8,9 @@ Exposes the phlo_lineage.cli_lineage command group through phlo.plugins.base.
 
 from __future__ import annotations
 
-
 from phlo.plugins.base import cli_command_plugin_class
-from phlo_lineage.cli_lineage import lineage_group
 
+from phlo_lineage.cli_lineage import lineage_group
 
 LineageCliPlugin = cli_command_plugin_class(
     "LineageCliPlugin",

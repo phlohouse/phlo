@@ -8,6 +8,7 @@ catalog.schema.table and nothing else.
 from __future__ import annotations
 
 from phlo.capabilities.interfaces import AccessPolicy
+
 from phlo_trino.governance import TrinoGovernanceBackend
 
 

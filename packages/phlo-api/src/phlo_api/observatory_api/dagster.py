@@ -5,13 +5,11 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import HTTPException
-from pydantic import BaseModel, Field
-
 from phlo.application.discovery import require_capability
 from phlo.capabilities import OrchestratorLauncherProvider
 from phlo.config.env import project_env_value
-from phlo.exceptions import PhloConfigError
 from phlo.config.network import resolve_url
+from phlo.exceptions import PhloConfigError
 from phlo.helpers.partitions import partition_range as _partition_range
 from phlo.logging import get_bound_correlation_context, get_logger
 from phlo.security.mode import requires_http_authorization
@@ -20,6 +18,8 @@ from phlo.security.service_identity import (
     build_service_headers,
     load_service_identity_credentials,
 )
+from pydantic import BaseModel, Field
+
 from phlo_api.api.continuity import durable_operation_journal
 from phlo_api.observatory_api.http_client import backend_client
 

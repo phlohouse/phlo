@@ -9,11 +9,9 @@ imported directly; exposes the command group from phlo_postgres.cli.
 
 from __future__ import annotations
 
-
 from phlo.plugins.base import cli_command_plugin_class
 
 from phlo_postgres.cli import postgres_group
-
 
 PostgresCliPlugin = cli_command_plugin_class(
     "PostgresCliPlugin",

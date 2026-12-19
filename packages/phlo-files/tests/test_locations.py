@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import timezone
+from datetime import UTC
 
 import pytest
-
 from phlo.exceptions import PhloConfigError
+
 from phlo_files.locations import (
     FsspecLocation,
     ImapLocation,
@@ -143,7 +143,7 @@ def test_imap_lists_messages_by_uid_and_reads_without_marking_them_read():
     location._uidvalidity = "11"
     first, second = list(location.list())
     assert (first.path, first.size, first.fingerprint) == ("Reports/11.4.eml", 120, "11.4:120")
-    assert first.modified_at.tzinfo == timezone.utc
+    assert first.modified_at.tzinfo == UTC
     assert first.modified_at.hour == 9
     assert second.path == "Reports/11.7.eml"
     assert location.read(first.path) == b"hello"

@@ -82,7 +82,7 @@ def test_platform_dags_follow_the_project_settings(monkeypatch):
     import phlo.retention
 
     monkeypatch.setattr(phlo.alerts, "alerts_enabled", lambda: False)
-    monkeypatch.setattr(phlo.retention, "collect_policies", lambda: [])
+    monkeypatch.setattr(phlo.retention, "collect_policies", list)
     assert platform.platform_dags([]) == []
     monkeypatch.setattr(phlo.alerts, "alerts_enabled", lambda: True)
     monkeypatch.setattr(phlo.retention, "collect_policies", lambda: ["policy"])

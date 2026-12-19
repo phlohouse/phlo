@@ -25,8 +25,9 @@ from pathlib import Path
 from typing import Any
 
 from phlo.logging import get_logger
-from phlo_dbt.locking import exclusive_lock
 from phlo.runs.capture import log
+
+from phlo_dbt.locking import exclusive_lock
 
 logger = get_logger(__name__)
 
@@ -130,7 +131,7 @@ def record_seed_loads(
             fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".seed-loads-", suffix=".json")
             with os.fdopen(fd, "w", encoding="utf-8") as handle:
                 json.dump(data, handle, indent=2, sort_keys=True)
-            os.replace(tmp, path)
+            Path(tmp).replace(path)
     except OSError:
         # Without a record the next run reloads the seed, which is always safe.
         logger.warning("dbt_seed_loads_not_recorded", path=str(path))

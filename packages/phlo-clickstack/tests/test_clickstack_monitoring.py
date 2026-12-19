@@ -13,7 +13,6 @@ from types import SimpleNamespace
 
 import pytest
 import requests
-
 from phlo.capabilities import (
     LogQuery,
     LogReader,
@@ -21,6 +20,7 @@ from phlo.capabilities import (
     LogStoreUnavailableError,
     MonitoringLinks,
 )
+
 from phlo_clickstack import monitoring
 from phlo_clickstack.monitoring import (
     ClickStackMonitoringSource,

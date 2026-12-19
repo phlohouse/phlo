@@ -8,9 +8,8 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
 
-import pytest
-
 import phlo.telemetry as phlo_observe
+import pytest
 
 
 @pytest.fixture(autouse=True)

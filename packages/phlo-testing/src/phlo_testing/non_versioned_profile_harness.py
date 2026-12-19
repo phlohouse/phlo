@@ -37,7 +37,6 @@ from typing import Any
 
 import duckdb
 import pandas as pd
-
 from phlo.logging import get_logger
 
 

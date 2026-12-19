@@ -89,7 +89,7 @@ class JWKSResponse:
     def json(self) -> dict[str, Any]:
         return self.payload
 
-    def __enter__(self) -> "JWKSResponse":
+    def __enter__(self) -> JWKSResponse:
         return self
 
     def __exit__(self, *_args: object) -> None:

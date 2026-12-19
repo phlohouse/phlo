@@ -11,18 +11,21 @@ from datetime import datetime
 from types import SimpleNamespace
 from typing import Any
 
-import pytest
 import pyarrow as pa
 import pyarrow.parquet as pq
+import pytest
 from pandera.pandas import DataFrameModel, Field
 
 pytest.importorskip("pyiceberg")
 
-from phlo.contracts import Consumer, SLA
 from phlo.capabilities.specs import CheckResult
+from phlo.contracts import SLA, Consumer
 from phlo.logging import get_logger
 from phlo.run_evidence import SQLiteRunEvidenceStore
 from phlo.run_evidence.hooks import CoreRunEvidenceHookProvider
+from pyiceberg.schema import Schema
+from pyiceberg.types import NestedField, StringType
+
 from phlo_dlt.decorator import clear_ingestion_assets, get_ingestion_assets, phlo_ingestion
 from phlo_dlt.dlt_helpers import (
     DltStagingResult,
@@ -31,9 +34,6 @@ from phlo_dlt.dlt_helpers import (
 )
 from phlo_dlt.executor import DltIngester
 from phlo_dlt.registry import TableConfig
-from pyiceberg.schema import Schema
-from pyiceberg.types import NestedField, StringType
-
 
 LOAD_COLUMNS = [
     "_dlt_load_id",
@@ -333,7 +333,7 @@ def test_staged_checks_are_complete_and_emitted_once_before_strict_failure(
 
     def accept_all(frame):
         callback_rows.append(frame["id"].tolist())
-        return None
+        return
 
     def merge(**kwargs):
         for path in kwargs["parquet_paths"]:
@@ -410,7 +410,7 @@ def test_no_data_runs_checks_on_no_rows(monkeypatch, strict) -> None:
 
     def domain(frame):
         seen.append((list(frame.columns), len(frame)))
-        return None
+        return
 
     monkeypatch.setattr(
         "phlo_dlt.decorator._resolve_table_store_capability",
@@ -847,7 +847,6 @@ class TestSchemaAutoGeneration:
         )
         def test_asset(partition_date: str):
             """Placeholder asset function used for decorator registration tests."""
-            pass
 
         # Verify asset was created
         assert test_asset is not None
@@ -875,7 +874,6 @@ class TestSchemaAutoGeneration:
         )
         def test_asset(partition_date: str):
             """Placeholder asset function used for decorator registration tests."""
-            pass
 
         table_schema = test_asset._phlo_table_config.table_schema
         assert isinstance(table_schema, pa.Schema)
@@ -897,7 +895,6 @@ class TestSchemaAutoGeneration:
             )
             def test_asset(partition_date: str):
                 """Placeholder asset function used for decorator registration tests."""
-                pass
 
 
 class TestDecoratorConfiguration:
@@ -919,7 +916,6 @@ class TestDecoratorConfiguration:
         )
         def test_asset(partition_date: str):
             """Placeholder asset function used for decorator registration tests."""
-            pass
 
         # Check asset name includes table name
         spec = get_asset_spec("dlt_custom_table")
@@ -941,7 +937,6 @@ class TestDecoratorConfiguration:
         )
         def test_asset(partition_date: str):
             """Placeholder asset function used for decorator registration tests."""
-            pass
 
         assert get_asset_spec("dlt_test_table").metadata["primary_key"] == ["custom_id"]
 
@@ -961,7 +956,6 @@ class TestDecoratorConfiguration:
         )
         def test_asset(partition_date: str):
             """Placeholder asset function used for decorator registration tests."""
-            pass
 
         # Check asset has correct group
         spec = get_asset_spec("dlt_test_table")
@@ -986,8 +980,6 @@ class TestDecoratorConfiguration:
         )
         def test_asset(partition_date: str):
             """Placeholder asset function used for decorator registration tests."""
-
-            pass
 
         spec = get_asset_spec("dlt_test_table")
         assert spec.metadata["owner"] == "platform-team"
@@ -1023,7 +1015,6 @@ class TestAutomationConfiguration:
         )
         def test_asset(partition_date: str):
             """Placeholder asset function used for decorator registration tests."""
-            pass
 
         # Check automation condition is set
         spec = get_asset_spec("dlt_test_table")
@@ -1046,7 +1037,6 @@ class TestAutomationConfiguration:
         )
         def test_asset(partition_date: str):
             """Placeholder asset function used for decorator registration tests."""
-            pass
 
         # Check no automation condition
         spec = get_asset_spec("dlt_test_table")
@@ -1074,7 +1064,6 @@ class TestFreshnessConfiguration:
         )
         def test_asset(partition_date: str):
             """Placeholder asset function used for decorator registration tests."""
-            pass
 
         # Check freshness policy is set
         spec = get_asset_spec("dlt_test_table")
@@ -1097,7 +1086,6 @@ class TestFreshnessConfiguration:
         )
         def test_asset(partition_date: str):
             """Placeholder asset function used for decorator registration tests."""
-            pass
 
         # Check no freshness policy
         spec = get_asset_spec("dlt_test_table")
@@ -1124,7 +1112,6 @@ class TestRetryConfiguration:
         )
         def test_asset(partition_date: str):
             """Placeholder asset function used for decorator registration tests."""
-            pass
 
         # Check retry policy exists
         spec = get_asset_spec("dlt_test_table")
@@ -1149,7 +1136,6 @@ class TestRetryConfiguration:
         )
         def test_asset(partition_date: str):
             """Placeholder asset function used for decorator registration tests."""
-            pass
 
         # Check retry policy exists
         spec = get_asset_spec("dlt_test_table")
@@ -1180,7 +1166,6 @@ class TestAssetRegistration:
         )
         def test_asset(partition_date: str):
             """Placeholder asset function used for decorator registration tests."""
-            pass
 
         # Check asset was registered
         assets = get_ingestion_assets()
@@ -1203,7 +1188,6 @@ class TestAssetRegistration:
         )
         def test_asset(partition_date: str):
             """Placeholder asset function used for decorator registration tests."""
-            pass
 
         assets = get_ingestion_assets()
 
@@ -1235,7 +1219,6 @@ class TestAssetAttributes:
         )
         def test_asset(partition_date: str):
             """Placeholder asset function used for decorator registration tests."""
-            pass
 
         # Check asset name
         spec = get_asset_spec("dlt_github_events")
@@ -1257,7 +1240,6 @@ class TestAssetAttributes:
         )
         def test_asset(partition_date: str):
             """Custom docstring for this asset."""
-            pass
 
         # Check description
         spec = get_asset_spec("dlt_test_table")
@@ -1279,7 +1261,6 @@ class TestAssetAttributes:
         )
         def test_asset(partition_date: str):
             """Placeholder asset function used for decorator registration tests."""
-            pass
 
         spec = get_asset_spec("dlt_test_table")
         assert "dlt" in spec.kinds
@@ -1301,7 +1282,6 @@ class TestAssetAttributes:
         )
         def test_asset(partition_date: str):
             """Placeholder asset function used for decorator registration tests."""
-            pass
 
         # Check partitions def
         spec = get_asset_spec("dlt_test_table")
@@ -1325,7 +1305,6 @@ class TestAssetAttributes:
         )
         def test_asset(partition_date: str):
             """Placeholder asset function used for decorator registration tests."""
-            pass
 
         spec = get_asset_spec("dlt_test_table")
         assert spec.capability_overrides == {"table_store": "delta"}
@@ -1358,7 +1337,6 @@ class TestComplexSchemas:
         )
         def github_events(partition_date: str):
             """Ingest GitHub user events."""
-            pass
 
         # Check asset configured correctly
         spec = get_asset_spec("dlt_github_user_events")
@@ -1391,7 +1369,6 @@ class TestComplexSchemas:
         )
         def glucose_entries(partition_date: str):
             """Ingest Nightscout glucose entries."""
-            pass
 
         # Check asset configured correctly
         spec = get_asset_spec("dlt_glucose_entries")
@@ -1421,7 +1398,6 @@ class TestEdgeCases:
         )
         def test_asset(partition_date: str):
             """Placeholder asset function used for decorator registration tests."""
-            pass
 
         # Should create asset successfully
         assert test_asset is not None
@@ -1443,7 +1419,6 @@ class TestEdgeCases:
         )
         def test_asset(partition_date: str):
             """Placeholder asset function used for decorator registration tests."""
-            pass
 
         # Should create asset successfully
         assert test_asset is not None
@@ -1465,7 +1440,6 @@ class TestEdgeCases:
         )
         def test_asset(partition_date: str):
             """Placeholder asset function used for decorator registration tests."""
-            pass
 
         spec = get_asset_spec("dlt_test_table")
         assert spec.run is not None
@@ -1489,7 +1463,6 @@ def test_decorator_applies_asset_key_and_description() -> None:
     )
     def test_asset(partition_date: str):
         """Curated orders for the warehouse."""
-        pass
 
     spec = get_asset_spec("custom.orders")
     assert spec.key == "custom.orders"

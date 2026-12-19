@@ -8,15 +8,15 @@ unknown commands deny closed.
 from __future__ import annotations
 
 import pytest
-
 from phlo_testing.authorization_surface import (
     assert_read_commands_allow_without_enforcement,
     assert_unknown_command_denied,
     reset_surface_adapter_singleton,
 )
+
 from phlo_alerting.authorization import (
-    AlertingSurfaceAdapter,
     READ_COMMANDS,
+    AlertingSurfaceAdapter,
 )
 
 pytestmark = pytest.mark.core_regression
@@ -49,4 +49,4 @@ class TestAlertingSurfaceAdapter:
             "alerts.list",
             "alerts.status",
         }
-        assert READ_COMMANDS == all_alerting
+        assert all_alerting == READ_COMMANDS

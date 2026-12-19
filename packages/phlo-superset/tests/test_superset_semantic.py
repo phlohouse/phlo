@@ -7,9 +7,9 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-
 from phlo.semantic import load_semantic_layer
 from phlo.semantic.sinks import SemanticSink, SemanticSinkUnavailable
+
 from phlo_superset.semantic import (
     MARKER,
     METRICS_MARKER,

@@ -80,9 +80,9 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import pandas as pd
-
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.logging import get_logger
+
 from phlo_pandera.checks import QualityCheck, QualityCheckResult
 
 logger = get_logger(__name__)
@@ -1320,11 +1320,10 @@ def _get_context_resource(context: RuntimeContext, name: str) -> Any | None:
         resource = resources.get(name)
         if resource is not None:
             return resource
-    elif resources is not None:
-        if hasattr(resources, name):
-            resource = getattr(resources, name)
-            if resource is not None:
-                return resource
+    elif resources is not None and hasattr(resources, name):
+        resource = getattr(resources, name)
+        if resource is not None:
+            return resource
 
     try:
         # A plain unittest.mock.MagicMock fabricates any attribute, so calling

@@ -7,11 +7,11 @@ import json
 from pathlib import Path
 
 import pytest
-
 from phlo_dagster import event_source as dagster_events
+from test_v1_branch_workflows import branch_api as branch_api
+
 from phlo_api.api import v1_branch_workflows, v1_jobs, v1_wap
 from phlo_api.errors import BackendUnavailableError
-from test_v1_branch_workflows import branch_api as branch_api
 
 
 def _run(logical_id: str, location: str = "prod_loc", **overrides):
@@ -238,6 +238,7 @@ def test_explicit_env_and_read_scope_are_required(wap_api, monkeypatch):
 def test_real_launch_report_writer_is_compatible(wap_api, strict):
     from phlo.orchestrators.wap.context import WapContext
     from phlo.orchestrators.wap.launch import WapLaunch, write_wap_report
+
     from phlo_api.api import v1
 
     client, runs, _, root, _ = wap_api
@@ -417,6 +418,7 @@ def test_overview_counts_verified_v2_wap_target_and_excludes_uncorrelated_runs(
     wap_api, monkeypatch
 ):
     import asyncio
+
     from phlo_api.api import v1
 
     _, rows, _, root, _ = wap_api
@@ -435,6 +437,7 @@ def test_overview_counts_verified_v2_wap_target_and_excludes_uncorrelated_runs(
 
 def test_overview_scan_limit_is_retained_after_foreign_runs_are_excluded(wap_api, monkeypatch):
     import asyncio
+
     from phlo_api.api import v1
 
     _custom_targets(monkeypatch)

@@ -49,7 +49,6 @@ Example:
 from typing import Any
 
 import requests
-
 from phlo.plugins import PluginMetadata, SourceConnectorPlugin
 
 
@@ -149,8 +148,7 @@ class RestAPIPlugin(SourceConnectorPlugin):
 
         payload = response.json()
         records = _extract_records(payload, records_path)
-        for record in records:
-            yield record
+        yield from records
 
     def get_schema(self, config: dict[str, Any]) -> dict[str, str] | None:
         """Return the optional ``schema`` column-to-type mapping from config, or None.

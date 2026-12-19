@@ -20,11 +20,9 @@ from phlo_testing import (
 from phlo_testing import (
     test_asset_execution as run_asset_test,  # Aliased to avoid pytest collection
 )
-from phlo_testing.placeholders import (
-    MockIcebergCatalog as PlaceholderMockIcebergCatalog,
-    mock_iceberg_catalog as placeholder_mock_iceberg_catalog,
-)
 from phlo_testing.mock_iceberg import MockIcebergCatalog as CanonicalMockIcebergCatalog
+from phlo_testing.placeholders import MockIcebergCatalog as PlaceholderMockIcebergCatalog
+from phlo_testing.placeholders import mock_iceberg_catalog as placeholder_mock_iceberg_catalog
 
 # ========== MockIcebergCatalog Tests ==========
 
@@ -387,9 +385,8 @@ class TestLocalTestMode:
     def test_invalid_resource(self):
         """Test getting invalid resource."""
 
-        with local_test_mode() as mode:
-            with pytest.raises(ValueError, match="Unknown resource"):
-                mode.get_resource("invalid")
+        with local_test_mode() as mode, pytest.raises(ValueError, match="Unknown resource"):
+            mode.get_resource("invalid")
 
 
 # ========== FixtureRecorder Tests ==========

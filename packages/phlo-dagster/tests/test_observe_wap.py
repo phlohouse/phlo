@@ -13,10 +13,9 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
 
-import pytest
-
-import phlo.telemetry as phlo_observe
 import phlo.telemetry as dagster_telemetry
+import phlo.telemetry as phlo_observe
+import pytest
 from phlo._correlation import ProjectIdentity
 from phlo.capabilities.interfaces import SnapshotPromotionCatalog, VersionedCatalog
 
@@ -301,7 +300,7 @@ def test_wap_launch_branch_create_failure_records_failure(
 
         def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
             outcomes.append(exc_type)
-            return None
+            return
 
         def set(self, **attrs: Any) -> None:
             pass

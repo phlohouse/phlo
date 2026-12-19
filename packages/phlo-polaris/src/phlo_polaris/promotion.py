@@ -32,13 +32,14 @@ from __future__ import annotations
 import hashlib
 import json
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from phlo.capabilities.interfaces import CandidateSnapshot, IndependentReviewRequired, ReleaseRecord
 from phlo.exceptions import PhloTableError
 from phlo.logging import get_logger
 from phlo.plugins.observatory_settings import get_operational_settings
+
 from phlo_polaris.catalog_backend import current_snapshot_id
 
 logger = get_logger(__name__)
@@ -72,7 +73,7 @@ def run_id_from_namespace(namespace: str) -> str:
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def _pending_promotions(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -306,7 +307,7 @@ class PolarisSnapshotPromotionCatalog:
             return set()
         arrow = table.scan(snapshot_id=self._branch_tip(table, ref)).select(*unique_key).to_arrow()
         columns = [arrow.column(name).to_pylist() for name in unique_key]
-        return set(zip(*columns))
+        return set(zip(*columns, strict=True))
 
     def merge_rows_into_candidate(
         self,

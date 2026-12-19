@@ -11,10 +11,10 @@ unenforced by Trino's threshold-only expire_snapshots.
 from unittest.mock import MagicMock
 
 import pytest
-
 from phlo.capabilities import MaintenanceExecutionError, MaintenanceExecutionPhase
-from phlo_trino.resource import TrinoResource
+
 from phlo_trino.plugin import TrinoResourceProvider
+from phlo_trino.resource import TrinoResource
 
 
 def _resource(ref: str = "main") -> tuple[TrinoResource, MagicMock]:

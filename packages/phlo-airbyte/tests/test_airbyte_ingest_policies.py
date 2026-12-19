@@ -1,8 +1,8 @@
 """Airbyte declares that Phlo never sees its rows, so shared code refuses row policies."""
 
 import pytest
-
 from phlo.exceptions import PhloConfigError
+
 from phlo_airbyte.assets import AIRBYTE_INGESTION_SUPPORT, phlo_airbyte_connection
 
 

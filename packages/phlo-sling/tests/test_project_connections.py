@@ -11,7 +11,6 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 import yaml
-
 from phlo.capabilities import ConnectionTypeSpec
 from phlo.capabilities.connection_types import Connection, ConnectionUnavailable, check_settings
 from phlo.capabilities.export_destinations import (
@@ -22,6 +21,7 @@ from phlo.capabilities.export_destinations import (
 )
 from phlo.capabilities.registry import clear_capabilities, get_capability_registry
 from phlo.exceptions import PhloConfigError
+
 from phlo_sling import cli_commands, export_destination
 from phlo_sling.connections import (
     apply_project_connection_env,
@@ -141,7 +141,7 @@ def test_phlo_yaml_replaces_an_environment_variable_of_the_same_name(project: Pa
 def test_apply_sling_connection_env_adds_declared_connections(
     project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("phlo_sling.connections.resolve_phlo_connections", lambda: {})
+    monkeypatch.setattr("phlo_sling.connections.resolve_phlo_connections", dict)
     environ: dict[str, str] = {}
     applied = apply_sling_connection_env(environ, names=["warehouse"])
     assert set(applied) == {"WAREHOUSE"} == set(environ)

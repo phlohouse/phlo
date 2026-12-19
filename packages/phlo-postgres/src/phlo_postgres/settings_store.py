@@ -13,7 +13,6 @@ from collections.abc import Callable
 from typing import Any
 
 from jsonschema import ValidationError, validate
-
 from phlo.capabilities import SettingsStoreSpec
 from phlo.logging import get_logger
 from phlo.plugins.observatory_settings import (
@@ -22,6 +21,7 @@ from phlo.plugins.observatory_settings import (
     SettingsScope,
     StorageUnavailableError,
 )
+
 from phlo_postgres.settings import get_settings as get_postgres_settings
 
 logger = get_logger(__name__)
@@ -194,7 +194,7 @@ class PostgresSettingsStore:
                         updated_at=updated_at.isoformat() if updated_at else None,
                     )
         except _MutationCallbackFailure as exc:
-            raise exc.error
+            raise exc.error from None
         except Exception as exc:
             if isinstance(exc, StorageUnavailableError):
                 raise

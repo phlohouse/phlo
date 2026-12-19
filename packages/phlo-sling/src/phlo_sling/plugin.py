@@ -30,6 +30,7 @@ from phlo.capabilities.specs import (
     ResourceSpec,
     WorkflowAuthoringSpec,
 )
+from phlo.capabilities.support import IngestionSupport
 from phlo.plugins.base import (
     AssetProviderPlugin,
     IngestionProviderPlugin,
@@ -38,8 +39,6 @@ from phlo.plugins.base import (
     ResourceProviderPlugin,
     WorkflowFinding,
 )
-
-from phlo.capabilities.support import IngestionSupport
 
 from phlo_sling.decorator import clear_sling_assets, get_sling_assets
 from phlo_sling.registry import SLING_INGESTION_SUPPORT

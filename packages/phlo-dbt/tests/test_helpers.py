@@ -6,16 +6,14 @@ extraction, partition variable building, and manifest preparation.
 
 from __future__ import annotations
 
-import time
-
 import os
-
+import time
 from datetime import date
 
 import pytest
 import yaml
-
 from phlo.config.env import use_project_root
+
 from phlo_dbt.helpers import (
     DbtManifestTable,
     build_partition_vars,

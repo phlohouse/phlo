@@ -12,22 +12,23 @@ from pathlib import Path
 from subprocess import TimeoutExpired
 
 import click
-
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.commands.services import utils as services_utils
 from phlo.cli.commands.services.utils import ensure_compose_project
-from phlo.cli.output import echo_json, json_option
 from phlo.cli.infrastructure.command import CommandError, run_command
 from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import (
+    echo_json,
     empty_file_error,
     exclusive_options_error,
     file_read_error,
+    json_option,
     missing_query_error,
 )
 from phlo.cli.sql import is_mutating_sql
 from phlo.logging import get_logger
+
 from phlo_clickstack.authorization import get_adapter as get_clickstack_adapter
 
 logger = get_logger(__name__)

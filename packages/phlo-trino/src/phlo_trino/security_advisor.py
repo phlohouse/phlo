@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from phlo.config.query_auth import query_auth_enabled
 from phlo.security.advisor import (
     AdvisorCheck,
     AdvisorContext,
@@ -16,7 +17,6 @@ from phlo.security.advisor import (
     ok,
 )
 
-from phlo.config.query_auth import query_auth_enabled
 from phlo_trino.guardrails import parse_guardrails
 from phlo_trino.query_audit import parse_audit_log
 

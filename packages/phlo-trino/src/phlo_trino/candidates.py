@@ -11,9 +11,10 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from pydantic import TypeAdapter, ValidationError
 from phlo.config_schema import EnvironmentId
+from pydantic import TypeAdapter, ValidationError
 from trino.dbapi import connect
+
 from phlo_trino.settings import get_settings
 
 _ID = re.compile(r"^[a-f0-9]{32}$")

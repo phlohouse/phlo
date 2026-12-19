@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import pytest
-
 from phlo.security.backend_readiness import BackendReadinessResult, BackendReadinessState
+
 from phlo_nessie import security_readiness
 from phlo_nessie.security_readiness import NessieReadinessProvider
 

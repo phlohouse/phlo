@@ -9,15 +9,16 @@ import hashlib
 import json
 import re
 import struct
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
-from typing import Any, Generator, Literal
+from typing import Any, Literal
 
 import psycopg2
 from fastapi import APIRouter, HTTPException, Request
+from phlo.config.process import get_process_settings as get_core_process_settings
 from pydantic import AwareDatetime
 
-from phlo.config.process import get_process_settings as get_core_process_settings
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.v1 import _targets
 from phlo_api.errors import BackendUnavailableError

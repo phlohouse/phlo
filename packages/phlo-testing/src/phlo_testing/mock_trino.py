@@ -15,8 +15,9 @@ Example:
 from __future__ import annotations
 
 import re
+from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Any, Generator, Literal, Optional
+from typing import Any, Literal
 
 import duckdb
 import pandas as pd
@@ -44,7 +45,7 @@ class MockCursor:
         self._description = None
         self._row_index = 0
 
-    def execute(self, query: str, params: Optional[tuple] = None) -> "MockCursor":
+    def execute(self, query: str, params: tuple | None = None) -> MockCursor:
         """Translate, run, and return self for chaining; wraps any failure in RuntimeError."""
         try:
             query = self._translate_query(query)
@@ -81,7 +82,7 @@ class MockCursor:
         self._row_index = len(rows)
         return rows
 
-    def fetchone(self) -> Optional[tuple]:
+    def fetchone(self) -> tuple | None:
         """Return the next row as a tuple, or None when exhausted."""
         if self._result is None:
             return None
@@ -108,7 +109,7 @@ class MockCursor:
         return self._result.df()
 
     @property
-    def description(self) -> Optional[list]:
+    def description(self) -> list | None:
         """Return column descriptors from the last query."""
         return self._description
 
@@ -140,7 +141,7 @@ class MockConnection:
         port: int = 8080,
         user: str = "user",
         catalog: str = "memory",
-        schema: Optional[str] = None,
+        schema: str | None = None,
     ) -> None:
         """Open an in-memory DuckDB connection; all parameters exist for compatibility."""
         self._db = duckdb.connect(":memory:")
@@ -160,18 +161,16 @@ class MockConnection:
 
     def commit(self) -> None:
         """Commit transaction (no-op in mock)."""
-        pass
 
     def rollback(self) -> None:
         """Rollback transaction (no-op in mock)."""
-        pass
 
     def close(self) -> None:
         """Close connection."""
         if self._db:
             self._db.close()
 
-    def __enter__(self) -> "MockConnection":
+    def __enter__(self) -> MockConnection:
         """Return self so the connection can be used as a context manager."""
         return self
 
@@ -200,7 +199,7 @@ class MockTrinoResource:
         port: int = 8080,
         user: str = "dagster",
         catalog: str = "memory",
-        trino_schema: Optional[str] = None,
+        trino_schema: str | None = None,
     ) -> None:
         """Initialize the mock resource; connection parameters exist for compatibility."""
         self.host = host
@@ -213,8 +212,8 @@ class MockTrinoResource:
 
     def get_connection(
         self,
-        schema: Optional[str] = None,
-        branch: Optional[Literal["main", "dev"]] = None,
+        schema: str | None = None,
+        branch: Literal["main", "dev"] | None = None,
     ) -> MockConnection:
         """Return a MockConnection using the given or default schema; branch is ignored."""
         return MockConnection(
@@ -228,8 +227,8 @@ class MockTrinoResource:
     @contextmanager
     def connection(
         self,
-        schema: Optional[str] = None,
-        branch: Optional[Literal["main", "dev"]] = None,
+        schema: str | None = None,
+        branch: Literal["main", "dev"] | None = None,
     ) -> Generator[MockConnection, None, None]:
         """Yield a MockConnection and close it afterwards; branch is ignored."""
         conn = self.get_connection(schema=schema, branch=branch)
@@ -240,8 +239,8 @@ class MockTrinoResource:
 
     def cursor(
         self,
-        schema: Optional[str] = None,
-        branch: Optional[Literal["main", "dev"]] = None,
+        schema: str | None = None,
+        branch: Literal["main", "dev"] | None = None,
     ) -> MockCursor:
         """Return a MockCursor over the resource's DuckDB connection; branch is ignored."""
         return MockCursor(self._db)
@@ -249,8 +248,8 @@ class MockTrinoResource:
     def execute(
         self,
         query: str,
-        schema: Optional[str] = None,
-        branch: Optional[Literal["main", "dev"]] = None,
+        schema: str | None = None,
+        branch: Literal["main", "dev"] | None = None,
     ) -> list[tuple]:
         """Run the query and return all result rows as tuples; branch is ignored."""
         cursor = self.cursor(schema=schema, branch=branch)
@@ -261,8 +260,8 @@ class MockTrinoResource:
         self,
         query: str,
         schema_class: type[Any],
-        schema: Optional[str] = None,
-        branch: Optional[Literal["main", "dev"]] = None,
+        schema: str | None = None,
+        branch: Literal["main", "dev"] | None = None,
     ) -> pd.DataFrame:
         """Execute the query and coerce result types from a Pandera schema class.
 
@@ -303,11 +302,11 @@ class MockTrinoResource:
         _validate_identifier(table_name.replace(".", "_"), "table name")
         self._db.register(table_name.replace(".", "_"), df)
 
-    def get_table(self, table_name: str) -> Optional[pd.DataFrame]:
+    def get_table(self, table_name: str) -> pd.DataFrame | None:
         """Return the loaded test table, or None when it was never registered."""
         return self._tables.get(table_name)
 
-    def list_tables(self, schema: Optional[str] = None) -> list[str]:
+    def list_tables(self, schema: str | None = None) -> list[str]:
         """Return the names of all loaded test tables; schema is ignored."""
         return list(self._tables.keys())
 
@@ -316,7 +315,7 @@ class MockTrinoResource:
         if self._db:
             self._db.close()
 
-    def __enter__(self) -> "MockTrinoResource":
+    def __enter__(self) -> MockTrinoResource:
         """Return self so the resource can be used as a context manager."""
         return self
 

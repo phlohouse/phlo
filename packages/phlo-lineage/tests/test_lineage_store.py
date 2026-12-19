@@ -12,7 +12,7 @@ from __future__ import annotations
 import socket
 from collections import deque
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -357,7 +357,7 @@ class TestRecordRow:
         )
         assert driver.connections[0].commits == 1
 
-        written_at = datetime(2026, 5, 1, 12, 30, 45)
+        written_at = datetime(2026, 5, 1, 12, 30, 45, tzinfo=UTC)
         # Serve the row back exactly as the database stores it, independent of
         # the values the INSERT bound.
         driver.script_fetchone(
@@ -378,7 +378,7 @@ class TestRecordRow:
             "table_name": "silver.stg_orders",
             "source_type": "dbt",
             "parent_row_ids": ["01KC7SKJE0SRC"],
-            "created_at": "2026-05-01T12:30:45",
+            "created_at": "2026-05-01T12:30:45+00:00",
             "metadata": {"run_id": "rt-1"},
         }
         assert driver.statements[-1].params == ("01KC7SKJE0RT",)
@@ -631,7 +631,7 @@ class TestRowQueries:
                 "gold.fct_orders",
                 "dbt",
                 ["01KC7SKJE0U1", "01KC7SKJE0U2"],
-                datetime(2026, 5, 1, 8, 15),
+                datetime(2026, 5, 1, 8, 15, tzinfo=UTC),
                 {"job": "nightly"},
             )
         )
@@ -641,7 +641,7 @@ class TestRowQueries:
             "table_name": "gold.fct_orders",
             "source_type": "dbt",
             "parent_row_ids": ["01KC7SKJE0U1", "01KC7SKJE0U2"],
-            "created_at": "2026-05-01T08:15:00",
+            "created_at": "2026-05-01T08:15:00+00:00",
             "metadata": {"job": "nightly"},
         }
         assert driver.statements[-1].params == ("01KC7SKJE0F1",)
@@ -666,7 +666,7 @@ class TestRowQueries:
                     "bronze.raw_events",
                     "dlt",
                     None,
-                    datetime(2026, 4, 30, 22, 0),
+                    datetime(2026, 4, 30, 22, 0, tzinfo=UTC),
                     None,
                 ),
                 (
@@ -674,7 +674,7 @@ class TestRowQueries:
                     "silver.stg_events",
                     "dbt",
                     ["01KC7SKJE0GP"],
-                    datetime(2026, 5, 1, 1, 0),
+                    datetime(2026, 5, 1, 1, 0, tzinfo=UTC),
                     {"layer": "silver"},
                 ),
             ]
@@ -689,7 +689,7 @@ class TestRowQueries:
                 "table_name": "bronze.raw_events",
                 "source_type": "dlt",
                 "parent_row_ids": [],
-                "created_at": "2026-04-30T22:00:00",
+                "created_at": "2026-04-30T22:00:00+00:00",
                 "metadata": None,
             },
             {
@@ -697,7 +697,7 @@ class TestRowQueries:
                 "table_name": "silver.stg_events",
                 "source_type": "dbt",
                 "parent_row_ids": ["01KC7SKJE0GP"],
-                "created_at": "2026-05-01T01:00:00",
+                "created_at": "2026-05-01T01:00:00+00:00",
                 "metadata": {"layer": "silver"},
             },
         ]
@@ -710,7 +710,7 @@ class TestRowQueries:
                     "gold.dashboard",
                     "publish",
                     ["01KC7SKJE0ME"],
-                    datetime(2026, 5, 2, 6, 0),
+                    datetime(2026, 5, 2, 6, 0, tzinfo=UTC),
                     {"viewer": "ops"},
                 ),
                 ("01KC7SKJE0C2", "gold.alerts", "publish", ["01KC7SKJE0ME"], None, None),
@@ -724,7 +724,7 @@ class TestRowQueries:
             "01KC7SKJE0C1",
             "01KC7SKJE0C2",
         ]
-        assert descendants[0]["created_at"] == "2026-05-02T06:00:00"
+        assert descendants[0]["created_at"] == "2026-05-02T06:00:00+00:00"
         assert descendants[1]["parent_row_ids"] == ["01KC7SKJE0ME"]
 
     def test_get_table_rows_binds_table_and_limit(self, ready_store, driver):
@@ -735,7 +735,7 @@ class TestRowQueries:
                     "silver.stg_orders",
                     "dbt",
                     None,
-                    datetime(2026, 5, 3, 10, 0),
+                    datetime(2026, 5, 3, 10, 0, tzinfo=UTC),
                     {"wave": "9"},
                 ),
             ]
@@ -750,7 +750,7 @@ class TestRowQueries:
                 "table_name": "silver.stg_orders",
                 "source_type": "dbt",
                 "parent_row_ids": [],
-                "created_at": "2026-05-03T10:00:00",
+                "created_at": "2026-05-03T10:00:00+00:00",
                 "metadata": {"wave": "9"},
             }
         ]
@@ -765,7 +765,7 @@ class TestRowQueries:
                     "Raw orders",
                     {"owner": "ops"},
                     {"tier": "1"},
-                    datetime(2026, 5, 1, 9, 0),
+                    datetime(2026, 5, 1, 9, 0, tzinfo=UTC),
                     None,
                 ),
             ]
@@ -779,7 +779,7 @@ class TestRowQueries:
                 "description": "Raw orders",
                 "metadata": {"owner": "ops"},
                 "tags": {"tier": "1"},
-                "created_at": "2026-05-01T09:00:00",
+                "created_at": "2026-05-01T09:00:00+00:00",
                 "updated_at": None,
             }
         ]
@@ -793,7 +793,7 @@ class TestRowQueries:
                     None,
                     None,
                     None,
-                    datetime(2026, 5, 2, 9, 0),
+                    datetime(2026, 5, 2, 9, 0, tzinfo=UTC),
                 ),
             ]
         )
@@ -805,7 +805,7 @@ class TestRowQueries:
                 "metadata": None,
                 "tags": None,
                 "created_at": None,
-                "updated_at": "2026-05-02T09:00:00",
+                "updated_at": "2026-05-02T09:00:00+00:00",
             }
         ]
 

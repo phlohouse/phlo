@@ -29,8 +29,8 @@ See Also:
 from __future__ import annotations
 
 import requests
-
 from phlo.logging import get_logger
+
 from phlo_alerting.manager import Alert, AlertDestination, AlertSeverity
 
 logger = get_logger(__name__)
@@ -151,7 +151,7 @@ class PagerDutyAlertDestination(AlertDestination):
         # Generate dedup key for alert grouping
         dedup_key = f"phlo-{alert.asset_name or 'unknown'}-{alert.run_id or 'unknown'}"
 
-        payload = {
+        return {
             "routing_key": self.integration_key,
             "event_action": "trigger",
             "dedup_key": dedup_key,
@@ -163,5 +163,3 @@ class PagerDutyAlertDestination(AlertDestination):
                 "custom_details": custom_details,
             },
         }
-
-        return payload

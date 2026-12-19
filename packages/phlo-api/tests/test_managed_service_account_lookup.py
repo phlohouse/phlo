@@ -6,9 +6,9 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
+from phlo.plugins.observatory_settings import StorageUnavailableError
 from starlette.requests import Request
 
-from phlo.plugins.observatory_settings import StorageUnavailableError
 from phlo_api.api import authentication
 
 

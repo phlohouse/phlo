@@ -7,6 +7,7 @@ import asyncio
 import pytest
 from phlo.capabilities import EventSourceInvalid, RunEventSource
 from phlo.capabilities.registry import iter_provider_capabilities
+
 from phlo_dagster import event_source
 
 

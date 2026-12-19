@@ -13,8 +13,6 @@ Example:
 from __future__ import annotations
 
 import os
-
-from phlo.plugins.object_store import object_store_addressing, object_store_clients
 from functools import lru_cache
 from typing import Any
 
@@ -22,6 +20,8 @@ from phlo.config.env import load_project_env
 from phlo.config.network import resolve_url
 from phlo.config.secrets import require_secret
 from phlo.logging import get_logger
+from phlo.plugins.object_store import object_store_addressing, object_store_clients
+
 from phlo_nessie.settings import get_settings
 
 logger = get_logger(__name__)

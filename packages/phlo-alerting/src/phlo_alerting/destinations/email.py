@@ -34,9 +34,9 @@ from __future__ import annotations
 import smtplib
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from typing import Optional
 
 from phlo.logging import get_logger
+
 from phlo_alerting.manager import Alert, AlertDestination, AlertSeverity
 
 logger = get_logger(__name__)
@@ -63,9 +63,9 @@ class EmailAlertDestination(AlertDestination):
         self,
         smtp_host: str,
         smtp_port: int = 587,
-        smtp_user: Optional[str] = None,
-        smtp_password: Optional[str] = None,
-        recipients: Optional[list[str]] = None,
+        smtp_user: str | None = None,
+        smtp_password: str | None = None,
+        recipients: list[str] | None = None,
     ):
         """Initialize email destination.
         Creates an EmailAlertDestination instance with SMTP configuration.
@@ -240,14 +240,14 @@ Message:
                         </tr>
             """
 
-        html += """
+        html += f"""
                     </table>
 
                     <div style="margin: 15px 0;">
                         <h3>Message</h3>
-                        <p>{}</p>
+                        <p>{alert.message}</p>
                     </div>
-        """.format(alert.message)
+        """
 
         if alert.error_message:
             html += f"""

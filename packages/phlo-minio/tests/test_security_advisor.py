@@ -12,7 +12,7 @@ from phlo_minio.security_advisor import MinioSecurityAdvisor
 
 def _context(services, env=None, ports=None) -> AdvisorContext:
     return AdvisorContext(
-        project_root=Path("."),
+        project_root=Path(),
         phlo_dir=Path(".phlo"),
         services=frozenset(services),
         compose={},

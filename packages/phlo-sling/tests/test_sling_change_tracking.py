@@ -9,12 +9,12 @@ from typing import Any
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
-
 from phlo.capabilities.change_merge import ChangeMergePolicy
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo_ducklake.resource import DuckLakeResource
 from phlo_ducklake.settings import DuckLakeSettings
+
 from phlo_sling.decorator import clear_sling_assets, get_sling_assets, phlo_sling_replication
 
 

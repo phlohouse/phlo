@@ -1,12 +1,12 @@
 """Verify conversion of data contracts into Pandera checks: null checks from
 non-nullable fields, uniqueness, freshness, accepted values, and custom SQL."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 from pandera.pandas import Field
-
 from phlo.contracts import SLA
+
 from phlo_pandera.checks import FreshnessCheck, NullCheck, UniqueCheck
 from phlo_pandera.checks_extra import CustomSQLCheck
 from phlo_pandera.helpers import (
@@ -45,7 +45,7 @@ def test_unique_key_check_supports_single_and_composite_keys() -> None:
 
 
 def test_freshness_check_from_sla_uses_freshness_hours() -> None:
-    reference_time = datetime(2026, 5, 16, 12, 0, 0)
+    reference_time = datetime(2026, 5, 16, 12, 0, 0, tzinfo=UTC)
     check = freshness_check_from_sla(
         SLA(freshness_hours=6),
         "updated_at",
@@ -60,12 +60,12 @@ def test_freshness_check_from_sla_uses_freshness_hours() -> None:
 
 
 def test_explicit_sla_cannot_be_silently_overridden() -> None:
-    reference = datetime(2025, 1, 15, 12, tzinfo=timezone.utc)
+    reference = datetime(2025, 1, 15, 12, tzinfo=UTC)
     sla = SLA(2, freshness_column="event_time", freshness_reference_time=reference)
     with pytest.raises(ValueError, match="timestamp_column conflicts"):
         freshness_check_from_sla(sla, "_phlo_ingested_at")
     with pytest.raises(ValueError, match="reference_time conflicts"):
-        freshness_check_from_sla(sla, reference_time=datetime.now(timezone.utc))
+        freshness_check_from_sla(sla, reference_time=datetime.now(UTC))
 
 
 def test_accepted_values_check_builds_custom_sql_check() -> None:

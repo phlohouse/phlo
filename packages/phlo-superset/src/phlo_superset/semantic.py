@@ -25,8 +25,8 @@ from typing import Any
 
 import requests
 import sqlglot
-from phlo.semantic.definitions import SemanticLayer
 from phlo.semantic.compiler import SemanticDataset, build_dataset
+from phlo.semantic.definitions import SemanticLayer
 from phlo.semantic.sinks import SemanticPublishReport, SemanticSinkUnavailable
 
 from phlo_superset.settings import get_settings

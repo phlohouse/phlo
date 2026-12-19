@@ -2,7 +2,7 @@
 
 import json
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -12,12 +12,13 @@ from phlo.capabilities.resolver import ResolutionResult
 from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, CheckResult, RunSpec
 from phlo.capabilities.support import CapabilitySupport
 from phlo.config.project import load_project_model, load_wap_config
-from phlo.wap_evidence import WapEvidence
-
-from phlo_dagster import adapter
+from phlo.exceptions import PhloConfigError
 from phlo.orchestrators.wap import context as wap_context
 from phlo.orchestrators.wap import launch as wap_launch
 from phlo.orchestrators.wap import promotion as wap_sensors
+from phlo.wap_evidence import WapEvidence
+
+from phlo_dagster import adapter
 from phlo_dagster import wap_sensors as dagster_wap_sensors
 
 
@@ -45,9 +46,7 @@ class Catalog:
 
     def list_branches(self):
         return [
-            SimpleNamespace(
-                name=name, hash=value, created_at=datetime.now(timezone.utc) - timedelta(days=2)
-            )
+            SimpleNamespace(name=name, hash=value, created_at=datetime.now(UTC) - timedelta(days=2))
             for name, value in self.refs.items()
         ]
 
@@ -255,7 +254,7 @@ def test_drift_and_tampering_block_execution_promotion_and_retention(environment
         payload = json.loads(path.read_text())
         payload["context"]["target_ref"] = "main"
         path.write_text(json.dumps(payload))
-    with pytest.raises(Exception):
+    with pytest.raises((PhloConfigError, ValueError)):
         wap_launch.verify_wap_execution(run)
     context = sensor_context([run])
     dagster_wap_sensors.wap_auto_promotion_sensor._raw_fn(context)

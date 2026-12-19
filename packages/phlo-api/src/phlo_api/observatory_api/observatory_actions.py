@@ -8,8 +8,8 @@ skipped, so callers render outcomes from the result alone.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import logging
+from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from phlo.capabilities.resolver import resolve_capability

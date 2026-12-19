@@ -11,21 +11,21 @@ context, no unauthenticated Traefik route).
 from __future__ import annotations
 
 import os
-from importlib.resources import files
-from pathlib import Path
 import shutil
 import subprocess
 import tomllib
+from importlib.resources import files
+from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
 from packaging.requirements import Requirement
-from starlette.requests import Request
-
 from phlo.capabilities import AuthenticationProviderSpec, clear_all_capabilities
 from phlo.capabilities.registry import register_capability
 from phlo.infrastructure.config import clear_config_cache
+from starlette.requests import Request
+
 from phlo_api.api.authentication import (
     create_request_context,
     get_authentication_provider,
@@ -44,7 +44,7 @@ def _write_phlo_config(tmp_path: Path, content: str) -> None:
 
 def _load_packaged_definition(name: str) -> dict[str, Any]:
     definition_path = files("phlo_api") / name
-    with open(definition_path) as f:
+    with definition_path.open() as f:
         return yaml.safe_load(f)
 
 
@@ -222,7 +222,6 @@ def test_direct_bearer_authorization_takes_precedence_over_forwarded_token() -> 
 
 def test_oidc_jwks_outage_returns_service_unavailable(monkeypatch) -> None:
     from fastapi import HTTPException
-
     from phlo.security.oidc_identity import OIDCVerificationUnavailable
 
     class UnavailableProvider:

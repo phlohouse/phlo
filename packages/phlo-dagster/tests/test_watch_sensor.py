@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import dagster as dg
 import pytest
-from phlo_dagster import adapter
-
 from phlo.capabilities.specs import AssetSpec, PartitionSpec, RunSpec, WatchSpec
+
+from phlo_dagster import adapter
 
 
 def _definitions(watch: WatchSpec | None, content_partitions=None, **run_options):

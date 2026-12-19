@@ -14,8 +14,6 @@ from typing import Any, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
-from pydantic import Field
-
 from phlo.capabilities.read_only_query import (
     ReadOnlyCatalog,
     ReadOnlyExplain,
@@ -28,19 +26,21 @@ from phlo.capabilities.read_only_query import (
 )
 from phlo.capabilities.resolver import resolve_read_only_query
 from phlo.config.process import get_process_settings
+from pydantic import Field
+
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.operation_controls import audit_operation, project_root, replay_or_execute
 from phlo_api.api.v1 import _target
 from phlo_api.api.v1_query_sql import bound_workspace_query
 from phlo_api.api.v1_semantic import rewrite_query_sql
-from phlo_api.observatory_api.observatory_durable_state import load_collection, mutate_collection
-from phlo_api.observatory_api.observatory_metadata import safe_metadata
 from phlo_api.errors import (
     BackendUnavailableError,
     BadInputError,
     NotFoundError,
     UnprocessableInputError,
 )
+from phlo_api.observatory_api.observatory_durable_state import load_collection, mutate_collection
+from phlo_api.observatory_api.observatory_metadata import safe_metadata
 from phlo_api.settings import get_deployment_settings
 from phlo_api.v1_contract import Environment, WireModel
 

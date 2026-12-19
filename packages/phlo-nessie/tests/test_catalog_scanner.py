@@ -8,7 +8,6 @@ that the configured capability name is honoured.
 from __future__ import annotations
 
 import phlo_nessie.catalog_scanner as catalog_scanner_module
-
 from phlo_nessie.catalog_scanner import NessieTableScanner
 
 

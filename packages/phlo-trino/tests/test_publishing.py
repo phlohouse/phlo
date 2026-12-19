@@ -9,32 +9,32 @@ resolution, and correlation propagation onto publish and lineage events.
 from __future__ import annotations
 
 import pytest
-
 from phlo.hooks.events import LineageEvent, PublishEvent, TelemetryEvent
+
 import phlo_trino.publishing as publishing
 from phlo_trino.publishing import (
     _describe_trino_table,
     _is_retryable_introspection_error,
-    _trino_table_ref_candidates,
     _resolve_publish_target,
+    _trino_table_ref_candidates,
 )
 
 
 class _FakeCursor:
     """Test cursor double that replays canned Trino responses."""
 
-    def __init__(self, trino: "_FakeTrino") -> None:
+    def __init__(self, trino: _FakeTrino) -> None:
         """Initialize the fake cursor with its parent client."""
         self._trino = trino
         self._rows: list[tuple[object, ...]] = []
 
-    def __enter__(self) -> "_FakeCursor":
+    def __enter__(self) -> _FakeCursor:
         """Return this cursor instance for context-manager usage."""
         return self
 
     def __exit__(self, exc_type, exc, tb) -> None:  # noqa: ANN001
         """Close the context manager; arguments are ignored."""
-        return None
+        return
 
     def execute(self, query: str) -> None:
         """Record and resolve a fake query, raising when the response is an exception."""
@@ -240,7 +240,7 @@ def test_publish_marts_emits_correlation(monkeypatch) -> None:
             return None
 
         def execute(self, query: str) -> None:
-            if query.startswith("DESCRIBE ") or query.startswith("SHOW COLUMNS FROM "):
+            if query.startswith(("DESCRIBE ", "SHOW COLUMNS FROM ")):
                 self._rows = [
                     ("order_id", "bigint"),
                     ("status", "varchar"),
@@ -435,13 +435,13 @@ def test_publication_keeps_serving_rows_until_atomic_replacement(tmp_path, monke
     monkeypatch.setattr(publishing, "execute_values", insert)
     postgres = Postgres()
     try:
-        kwargs = dict(
-            context=SimpleNamespace(),
-            trino=Trino(),
-            postgres=postgres,
-            tables_to_publish={"orders": "silver.orders"},
-            data_source="orders",
-        )
+        kwargs = {
+            "context": SimpleNamespace(),
+            "trino": Trino(),
+            "postgres": postgres,
+            "tables_to_publish": {"orders": "silver.orders"},
+            "data_source": "orders",
+        }
         if failure not in {None, "empty"}:
             with pytest.raises(RuntimeError, match=f"{failure} failed"):
                 publishing.publish_marts_to_postgres(**kwargs)

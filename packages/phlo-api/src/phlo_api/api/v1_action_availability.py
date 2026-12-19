@@ -14,8 +14,8 @@ from typing import Any
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, HTTPException, Query, Request
-
 from phlo.exceptions import PhloCapabilitySetupError
+
 from phlo_api.api.operation_controls import project_root, require_scope
 from phlo_api.api.v1 import _target
 from phlo_api.api.v1_branch_workflows import _check_job_names, _require_branch_actions

@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from phlo.security.advisor import AdvisorContext, AdvisorState
-
 import pytest
+from phlo.security.advisor import AdvisorContext, AdvisorState
 
 from phlo_postgres.plugin import PostgresResourceProvider
 from phlo_postgres.security_advisor import PostgresSecurityAdvisor
@@ -14,7 +13,7 @@ from phlo_postgres.security_advisor import PostgresSecurityAdvisor
 
 def _context(services, env=None, ports=None) -> AdvisorContext:
     return AdvisorContext(
-        project_root=Path("."),
+        project_root=Path(),
         phlo_dir=Path(".phlo"),
         services=frozenset(services),
         compose={},

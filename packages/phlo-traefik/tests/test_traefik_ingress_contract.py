@@ -14,8 +14,8 @@ from importlib import resources
 
 import pytest
 import yaml
-
 from phlo.plugins.discovery.services import ServiceDiscovery
+
 from phlo_traefik import settings
 
 

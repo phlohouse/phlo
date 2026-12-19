@@ -48,6 +48,7 @@ from decimal import Decimal
 from typing import Any, get_args, get_origin, get_type_hints
 
 from pandera.pandas import DataFrameModel
+from phlo.logging import get_logger
 from pyiceberg.schema import Schema
 from pyiceberg.types import (
     BinaryType,
@@ -59,8 +60,6 @@ from pyiceberg.types import (
     StringType,
     TimestamptzType,
 )
-
-from phlo.logging import get_logger
 
 logger = get_logger(__name__)
 

@@ -14,12 +14,12 @@ from typing import Any, cast
 from unittest.mock import MagicMock, patch
 
 import pytest
-
 from phlo.capabilities import (
     MaintenanceExecutor,
     MaintenanceOperationResult,
     MaintenanceOperationState,
 )
+
 from phlo_dagster.maintenance_policy import (
     ExpireSnapshotsPolicy,
     NamespacePolicy,
@@ -212,6 +212,7 @@ def test_load_optimize_query_engine_uses_capability(monkeypatch) -> None:
 def test_load_optimize_table_store_uses_registered_capability(monkeypatch) -> None:
     """Dagster resolves the maintenance table store through core capabilities."""
     from phlo.capabilities import MaintenanceTableStore
+
     from phlo_dagster import maintenance_sensor
 
     class StructuralTableStore:
@@ -286,6 +287,7 @@ def test_optimize_table_files_dry_run_does_not_require_executor(monkeypatch) -> 
 def test_optimize_table_files_fallback_uses_operation_result_schema(monkeypatch) -> None:
     """Rejected tables retain the stable operation result contract."""
     from phlo.capabilities import MaintenanceOperationResult, MaintenanceOperationState
+
     from phlo_dagster import maintenance_sensor
 
     context = MagicMock()
@@ -362,6 +364,7 @@ def test_optimize_table_files_execute_shares_plan_token_journal_contract(
 ) -> None:
     """A non-dry-run scheduled compaction plans, claims, and completes in the journal."""
     from phlo.operations.journal import InMemoryOperationJournalStore
+
     from phlo_dagster import maintenance_sensor
 
     context = MagicMock()
@@ -438,6 +441,7 @@ def test_optimize_table_files_execute_replays_journaled_result(monkeypatch) -> N
         OperationJournal,
         OperationJournalState,
     )
+
     from phlo_dagster import maintenance_sensor
 
     context = MagicMock()
@@ -472,6 +476,7 @@ def test_optimize_table_files_execute_replays_journaled_result(monkeypatch) -> N
 def test_optimize_table_files_execute_journals_failed_result(monkeypatch) -> None:
     """A rejected execution records FAILED in the journal, not success."""
     from phlo.operations.journal import InMemoryOperationJournalStore
+
     from phlo_dagster import maintenance_sensor
 
     context = MagicMock()

@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-import pytest
-
 import phlo.telemetry as phlo_observe
+import pytest
 
 from phlo_dlt import telemetry as dlt_telemetry
 

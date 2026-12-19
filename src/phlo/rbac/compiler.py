@@ -259,11 +259,16 @@ class GovernanceCompiler(ABC):
         )
 
     def _ensure_supported_policy_effect(self, policy: PolicyRule) -> None:
-        """Fail loudly when the canonical model uses unsupported effects."""
+        """Fail loudly when the canonical model uses unsupported effects or ABAC constraints."""
         if policy.effect != PolicyEffect.ALLOW:
             raise ValueError(
                 f"Backend {self.backend_name!r} does not support canonical "
                 f"{policy.effect.value!r} policies. Policy: {policy.policy_id}"
+            )
+        if policy.principal_attributes or policy.resource_attributes:
+            raise ValueError(
+                f"Backend {self.backend_name!r} cannot enforce attribute-scoped policy "
+                f"{policy.policy_id!r} as an unconditional grant."
             )
 
 

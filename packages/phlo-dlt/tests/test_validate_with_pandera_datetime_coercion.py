@@ -8,9 +8,9 @@ from types import SimpleNamespace
 import pandas as pd
 from pandera.pandas import DataFrameModel
 from pandera.typing import Series  # type: ignore[possibly-missing-import]
-from phlo_dlt.dlt_helpers import validate_with_pandera
-
 from phlo.logging import get_logger
+
+from phlo_dlt.dlt_helpers import validate_with_pandera
 
 
 class ExampleSchema(DataFrameModel):
