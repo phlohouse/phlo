@@ -15,7 +15,6 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `version` | option | `--version` | `boolean` | false | `false` | flag |
-| `quiet` | option | `--quiet` | `boolean` | false | `false` | flag |
 | `no_color` | option | `--no-color` | `boolean` | false | `false` | flag |
 | `json` | option | `--json` | `boolean` | false | `false` | flag |
 | `non_interactive` | option | `--non-interactive` | `boolean` | false | `false` | flag |

@@ -19,6 +19,8 @@ from click.testing import CliRunner
 
 from phlo.cli.contract import (
     CANCELLED_EXIT_CODE,
+    GLOBAL_OPTION_NAMES,
+    GLOBAL_OPTIONS_POINTER,
     PhloCommand,
     PhloGroup,
     passes_options_through,
@@ -264,6 +266,56 @@ def test_no_option_prompts_while_parsing() -> None:
         if isinstance(param, click.Option) and param.prompt
     ]
     assert prompting == []
+
+
+def test_every_command_takes_the_global_options() -> None:
+    """``--no-color`` and ``--non-interactive`` work after any command, not only before it."""
+    missing = [
+        f"{' '.join(path) or 'phlo'} {name}"
+        for path, command in COMMANDS
+        if not _passes_through(command)
+        for name in GLOBAL_OPTION_NAMES
+        if not any(name in param.opts for param in command.params)
+    ]
+    assert missing == []
+
+
+def test_non_interactive_after_the_command_turns_prompts_off() -> None:
+    seen: list[bool] = []
+
+    @click.command("drop")
+    def drop() -> None:
+        seen.append(bool(click.get_current_context().meta.get("phlo_non_interactive")))
+
+    group = PhloGroup("demo")
+    group.add_command(drop)
+    result = CliRunner().invoke(group, ["drop", "--non-interactive"])
+    assert result.exit_code == 0, result.output
+    assert seen == [True]
+
+
+def test_no_color_after_the_command_turns_colour_off(monkeypatch) -> None:
+    seen: list[bool | None] = []
+
+    @click.command("paint")
+    @click.pass_context
+    def paint(ctx: click.Context) -> None:
+        seen.append(ctx.color)
+
+    group = PhloGroup("demo")
+    group.add_command(paint)
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    result = CliRunner().invoke(group, ["paint", "--no-color"], color=True)
+    assert result.exit_code == 0, result.output
+    assert seen == [False]
+
+
+def test_help_points_to_root_for_global_options() -> None:
+    root = CliRunner().invoke(cli, ["--help"])
+    assert "Global Options:\n" in root.output
+    leaf = CliRunner().invoke(cli, ["services", "list", "--help"])
+    assert leaf.output.rstrip().endswith(GLOBAL_OPTIONS_POINTER)
+    assert "--non-interactive" not in leaf.output
 
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]

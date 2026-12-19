@@ -31,23 +31,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Reduce non-essential CLI output.",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "quiet",
-          "nargs": 1,
-          "options": [
-            "--quiet"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Disable colorized terminal output.",
+          "help": "Disable colored terminal output.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,

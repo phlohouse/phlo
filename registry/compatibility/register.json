@@ -369,6 +369,15 @@
       "replacement": "phlo branch delete --yes (skips the new confirmation; --force never changed anything)",
       "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so destructive commands ask first and take --yes, with no aliases.",
       "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo --quiet",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "none: the option never changed any output",
+      "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so options that do nothing are removed with no aliases.",
+      "without_deprecation": true
     }
   ]
 }

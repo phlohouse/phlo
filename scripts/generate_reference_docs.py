@@ -81,6 +81,7 @@ def cli_docs(root: Path) -> tuple[dict[str, object], str]:
         import click
 
         from phlo.cli.commands.commands import describe_commands
+        from phlo.cli.contract import GlobalOption
         from phlo.cli.main import cli
     except Exception as exc:
         raise RuntimeError(f"Cannot load the CLI contract: {exc}") from exc
@@ -105,7 +106,10 @@ def cli_docs(root: Path) -> tuple[dict[str, object], str]:
         command["package"] = owners[command["command"]]
         concrete_command = concrete[command["command"]]
         context = click.Context(concrete_command)
-        for parameter, actual in zip(command["parameters"], concrete_command.params, strict=True):
+        described = [
+            param for param in concrete_command.params if not isinstance(param, GlobalOption)
+        ]
+        for parameter, actual in zip(command["parameters"], described, strict=True):
             parameter.update(
                 default=safe(_parameter_default(actual, context)), envvar=safe(actual.envvar)
             )
