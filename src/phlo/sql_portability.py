@@ -273,11 +273,24 @@ def _hook_sql(value: str) -> list[str]:
     try:
         parsed = ast.literal_eval(value)
     except (ValueError, SyntaxError):
-        return []
-    if isinstance(parsed, str):
-        return [parsed]
-    if isinstance(parsed, (list, tuple)):
-        return [item for item in parsed if isinstance(item, str)]
+        # Jinja spells the constants in lower case; only the check reads this copy.
+        jinja = {"true": "True", "false": "False", "none": "None"}
+        python = re.sub(r"\b(true|false|none)\b", lambda m: jinja[m.group(1)], value)
+        try:
+            parsed = ast.literal_eval(python)
+        except (ValueError, SyntaxError):
+            return []
+    return _hook_entries(parsed)
+
+
+def _hook_entries(value: Any) -> list[str]:
+    """Hook SQL from a string, a ``{"sql": ...}`` entry, or a list of either."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, (list, tuple)):
+        return [statement for item in value for statement in _hook_entries(item)]
+    if isinstance(value, dict) and isinstance(value.get("sql"), str):
+        return [value["sql"]]
     return []
 
 
@@ -731,6 +744,8 @@ def port_sql(
     if not check_sql(body_only, read=read, write=write, source=source, known=known):
         # Only a config differs: change it in place and keep the SQL as written.
         if not configs:
+            if not ported:
+                return PortResult(None, issues)  # nothing to add: the issue needs a hand edit
             return PortResult(ported[0] + "\n" + sql, hooks)
         text = sql
         for before, after in zip(configs, ported, strict=True):

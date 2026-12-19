@@ -914,13 +914,14 @@ def _separate_models(
         if candidate and candidate.lower() not in taken and not taken.intersection(built(candidate))
     )
     properties = _property_settings(project, config)
+    lands = f"custom schema {choice}, so it builds in {' or '.join(built(choice))}"
     seeds: list[_Resource] = []
     for resource in clashes:
         relative = resource.path.relative_to(project).as_posix()
         if resource.kind == "models":
             _give_model_schema(resource.path, choice)
             report.edits.append(
-                f"{relative}: builds in schema {choice}, because it would otherwise write over "
+                f"{relative}: gets {lands}, because it would otherwise write over "
                 f"the source table {resource.relation} in {model_schema}"
             )
         elif resource.name in properties["seeds"]:
@@ -932,8 +933,8 @@ def _separate_models(
                     "add `config: {schema: ...}` to it and adopt again"
                 )
             report.edits.append(
-                f"{path.relative_to(project).as_posix()}: seed {resource.name} builds in schema "
-                f"{choice}, because it would otherwise write over the source table "
+                f"{path.relative_to(project).as_posix()}: seed {resource.name} gets {lands}, "
+                "because it would otherwise write over the source table "
                 f"{resource.relation} in {model_schema}"
             )
         else:
@@ -942,7 +943,7 @@ def _separate_models(
         path = _give_seed_schemas(project, seeds, choice)
         report.edits.append(
             f"{path.relative_to(project).as_posix()}: seeds "
-            f"{', '.join(seed.name for seed in seeds)} build in schema {choice}, because they "
+            f"{', '.join(seed.name for seed in seeds)} get {lands}, because they "
             f"would otherwise write over the source tables in {model_schema}"
         )
 

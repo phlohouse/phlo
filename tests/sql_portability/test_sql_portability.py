@@ -225,3 +225,23 @@ def test_whitespace_control_delimiters_are_jinja_too() -> None:
         "{{- config(alias='y') -}}\nselect 1", read="snowflake", write="trino", inherited=inherited
     )
     assert result.sql == "{{- config(alias='y', incremental_strategy='merge') -}}\nselect 1"
+
+
+def test_an_inherited_unsupported_strategy_without_config_is_left_for_a_hand_edit() -> None:
+    inherited = {
+        "materialized": "incremental",
+        "unique_key": True,
+        "incremental_strategy": "insert_overwrite",
+    }
+    result = port_sql("select 1 as id", read="snowflake", write="trino", inherited=inherited)
+    assert result.sql is None
+    assert "does not exist on Trino" in result.issues[0].reason
+
+
+def test_hooks_written_as_sql_entries_in_config_are_checked() -> None:
+    sql = (
+        "{{ config(pre_hook=[{'sql': \"alter session set timezone = 'UTC'\", "
+        "'transaction': true}]) }}\nselect 1"
+    )
+    issues = check_sql(sql, read="snowflake", write="trino", source="m.sql")
+    assert [issue.source for issue in issues] == ["m.sql (pre_hook)"]

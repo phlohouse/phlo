@@ -231,7 +231,10 @@ def test_models_named_like_source_tables_get_their_own_schema(tmp_path: Path) ->
     assert "schema=" not in staging
     assert "# the Snowflake database" not in project  # its line went with +database
     assert project.startswith("# A small dbt project written for Snowflake")
-    assert any("customers.sql: builds in schema marts" in edit for edit in report.edits)
+    assert any(
+        "customers.sql: gets custom schema marts, so it builds in raw_marts" in edit
+        for edit in report.edits
+    )
 
 
 def test_models_in_another_schema_than_the_sources_are_left_alone(tmp_path: Path) -> None:
@@ -272,7 +275,7 @@ def test_a_folder_schema_already_keeps_a_model_apart(tmp_path: Path) -> None:
     destination, report = _adopt_copy(source, tmp_path)
     customers = (destination / "models" / "marts" / "customers.sql").read_text(encoding="utf-8")
     assert "config(schema=" not in customers
-    assert not any("builds in schema" in edit for edit in report.edits)
+    assert not any("gets custom schema" in edit for edit in report.edits)
 
 
 def test_a_model_config_or_properties_schema_keeps_a_model_apart(tmp_path: Path) -> None:
@@ -280,7 +283,7 @@ def test_a_model_config_or_properties_schema_keeps_a_model_apart(tmp_path: Path)
     model = source / "models" / "marts" / "customers.sql"
     model.write_text("{{ config(schema='mart') }}\n" + model.read_text(encoding="utf-8"))
     _, report = _adopt_copy(source, tmp_path)
-    assert not any("builds in schema" in edit for edit in report.edits)
+    assert not any("gets custom schema" in edit for edit in report.edits)
 
     source = _shop_copy(tmp_path / "again")
     properties = source / "models" / "marts" / "schema.yml"
@@ -290,7 +293,7 @@ def test_a_model_config_or_properties_schema_keeps_a_model_apart(tmp_path: Path)
             entry.setdefault("config", {})["schema"] = "mart"
     properties.write_text(yaml.safe_dump(document), encoding="utf-8")
     _, report = _adopt_copy(source, tmp_path / "again")
-    assert not any("builds in schema" in edit for edit in report.edits)
+    assert not any("gets custom schema" in edit for edit in report.edits)
 
 
 def test_seeds_named_like_source_tables_get_a_properties_file(tmp_path: Path) -> None:
@@ -301,7 +304,10 @@ def test_seeds_named_like_source_tables_get_a_properties_file(tmp_path: Path) ->
         (destination / "seeds" / "_phlo_adopt_seeds.yml").read_text(encoding="utf-8")
     )
     assert written["seeds"] == [{"name": "orders", "config": {"schema": "marts"}}]
-    assert any("seeds orders build in schema marts" in edit for edit in report.edits)
+    assert any(
+        "seeds orders get custom schema marts, so it builds in raw_marts" in edit
+        for edit in report.edits
+    )
 
 
 @pytest.mark.parametrize(
@@ -495,7 +501,10 @@ def test_a_seed_with_properties_gets_its_schema_there(tmp_path: Path) -> None:
     seed = yaml.safe_load(text)["seeds"][0]
     assert seed["config"] == {"schema": "marts"} and seed["columns"] == [{"name": "id"}]
     assert not (destination / "seeds" / "_phlo_adopt_seeds.yml").exists()
-    assert any("seed orders builds in schema marts" in edit for edit in report.edits)
+    assert any(
+        "seed orders gets custom schema marts, so it builds in raw_marts" in edit
+        for edit in report.edits
+    )
 
 
 def test_an_alias_in_properties_is_the_relation_checked(tmp_path: Path) -> None:
