@@ -345,7 +345,8 @@ class TestBackfillDateGeneration:
         assert "must be on or before --end-date" in result.output
 
 
-def test_wap_backfill_creates_branch_before_each_partition(monkeypatch):
+@pytest.mark.parametrize("output_json", [False, True])
+def test_wap_backfill_creates_branch_before_each_partition(monkeypatch, capsys, output_json):
     from phlo_dagster.cli_backfill import _run_wap_backfill
 
     launched: list[dict[str, object]] = []
@@ -381,7 +382,15 @@ def test_wap_backfill_creates_branch_before_each_partition(monkeypatch):
             repository_name="phlo_dagster",
         ),
         access_token="token",
+        output_json=output_json,
     )
+    printed = capsys.readouterr()
+    if output_json:
+        # The result document is the whole output: no progress lines on either stream.
+        assert printed.err == ""
+        assert json.loads(printed.out)["data"]["asset_name"] == "dlt_events"
+    else:
+        assert "2024-01-01" in printed.out
     assert [call["partition_key"] for call in launched] == ["2024-01-01", "2024-01-02"]
     assert all(
         call["tags"] == {"phlo/wap_branch": "branch", "phlo/ref": "branch"} for call in launched

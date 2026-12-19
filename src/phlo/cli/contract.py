@@ -51,9 +51,26 @@ def disable_color(ctx: click.Context) -> None:
         current = current.parent
 
 
+def color_disabled() -> bool:
+    """Whether this invocation runs without colour (``--no-color`` or ``NO_COLOR``)."""
+    ctx = click.get_current_context(silent=True)
+    return bool(os.environ.get("NO_COLOR")) or (ctx is not None and ctx.color is False)
+
+
 def _set_no_color(ctx: click.Context, param: click.Parameter, value: bool) -> None:
     if value:
         disable_color(ctx)
+
+
+def _chain_no_color(option: click.Parameter) -> None:
+    """Make a command's own ``--no-color`` turn colour off everywhere too."""
+    own = option.callback
+
+    def callback(ctx: click.Context, param: click.Parameter, value: Any) -> Any:
+        _set_no_color(ctx, param, value)
+        return own(ctx, param, value) if own is not None else value
+
+    option.callback = callback
 
 
 class GlobalOption(click.Option):
@@ -70,6 +87,9 @@ def _add_global_options(command: click.Command) -> None:
         return
     _GLOBAL_OPTION_COMMANDS.add(command)
     taken = {name for param in command.params for name in (*param.opts, *param.secondary_opts)}
+    for param in command.params:
+        if "--no-color" in param.opts and not isinstance(param, GlobalOption):
+            _chain_no_color(param)
     for name in GLOBAL_OPTION_NAMES:
         if name not in taken:
             command.params.append(

@@ -453,3 +453,38 @@ def test_adding_a_service_applies_its_settings_to_running_services(
 
     # Compose recreates only the services whose configuration changed.
     assert commands[-1] == ["compose", "up", "-d", "--no-deps", "dagster", "dagster-daemon"]
+
+
+def test_services_remove_names_dependents_and_needs_yes_without_a_terminal(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    """Removing a service names what depends on it, and changes nothing until approved."""
+    prometheus = _service("prometheus")
+    grafana = _service("grafana", depends_on=["prometheus"])
+    services = {prometheus.name: prometheus, grafana.name: grafana}
+
+    class Discovery(FakeDiscovery):
+        def discover(self) -> dict[str, ServiceDefinition]:
+            return services
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".phlo").mkdir()
+    config_file = tmp_path / "phlo.yaml"
+    original = yaml.dump({"services": {"enabled": ["prometheus", "grafana"], "disabled": []}})
+    config_file.write_text(original)
+
+    from phlo.cli.commands.services import remove as remove_module
+
+    regenerated: list[dict] = []
+    monkeypatch.setattr(remove_module, "ServiceDiscovery", Discovery)
+    monkeypatch.setattr(
+        remove_module, "_regenerate_compose", lambda _d, config, _p: regenerated.append(config)
+    )
+
+    refused = CliRunner().invoke(remove_module.remove_cmd, ["prometheus", "--keep-running"])
+
+    assert refused.exit_code == 2, refused.output
+    assert "This removes prometheus, grafana from phlo.yaml" in refused.stderr
+    assert config_file.read_text() == original
+    assert regenerated == []

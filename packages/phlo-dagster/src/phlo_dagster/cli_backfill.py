@@ -493,7 +493,7 @@ def _run_wap_backfill(
     snapshot. Consequently, partitions targeting one branch cannot safely
     overlap, even when the caller requested multiple workers.
     """
-    console = Console(stderr=True) if output_json else globals()["console"]
+    console = Console(stderr=True, quiet=True) if output_json else globals()["console"]
     completed = completed_partitions or []
     remaining = [date for date in partition_dates if date not in completed]
     successful: list[str] = []

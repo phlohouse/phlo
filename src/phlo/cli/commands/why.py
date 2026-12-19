@@ -14,6 +14,7 @@ import sys
 
 import click
 
+from phlo.cli.contract import color_disabled
 from phlo.cli.output import user_error
 
 
@@ -54,6 +55,7 @@ def why_cmd(subject: str, output_json: bool, no_color: bool) -> None:
     if output_json:
         click.echo(json.dumps(answer.to_dict(), default=str))
         return
-    style = click.style if not no_color and sys.stdout.isatty() else plain
+    colored = not (no_color or color_disabled()) and sys.stdout.isatty()
+    style = click.style if colored else plain
     for line in render_answer(answer, style=style):
         click.echo(line)

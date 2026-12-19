@@ -305,6 +305,7 @@ def test_no_color_after_the_command_turns_colour_off(monkeypatch) -> None:
     group = PhloGroup("demo")
     group.add_command(paint)
     monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.delenv("CLICOLOR", raising=False)
     result = CliRunner().invoke(group, ["paint", "--no-color"], color=True)
     assert result.exit_code == 0, result.output
     assert seen == [False]
@@ -386,6 +387,41 @@ DESTRUCTIVE = [
 def test_destructive_commands_ask_first_and_take_yes(path: tuple[str, ...]) -> None:
     command = dict(COMMANDS)[path]
     assert any("--yes" in getattr(param, "opts", []) for param in command.params), path
+
+
+def test_secrets_recipients_remove_needs_yes_without_a_terminal(monkeypatch, tmp_path) -> None:
+    from phlo.config import project_secrets as store
+
+    removed: list[str] = []
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".phlo").mkdir()
+    monkeypatch.setattr(store, "remove_recipient", lambda _dir, key: removed.append(key))
+    refused = CliRunner().invoke(cli, ["secrets", "recipients", "remove", "age1abc"])
+    assert refused.exit_code == 2, refused.output
+    assert "whoever holds only that key" in refused.stderr
+    assert removed == []
+    approved = CliRunner().invoke(cli, ["secrets", "recipients", "remove", "age1abc", "--yes"])
+    assert approved.exit_code == 0, approved.output
+    assert removed == ["age1abc"]
+
+
+def test_a_commands_own_no_color_also_turns_click_colour_off(monkeypatch) -> None:
+    seen: list[bool | None] = []
+
+    @click.command("paint")
+    @click.option("--no-color", is_flag=True)
+    @click.pass_context
+    def paint(ctx: click.Context, no_color: bool) -> None:
+        seen.append(ctx.color)
+
+    group = PhloGroup("demo")
+    group.add_command(paint)
+    # --no-color writes NO_COLOR for child tools; keep it out of later tests.
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.delenv("CLICOLOR", raising=False)
+    result = CliRunner().invoke(group, ["paint", "--no-color"], color=True)
+    assert result.exit_code == 0, result.output
+    assert seen == [False]
 
 
 def test_wap_discard_asks_before_recording(monkeypatch, tmp_path) -> None:
