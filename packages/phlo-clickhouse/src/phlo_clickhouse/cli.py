@@ -24,6 +24,7 @@ from subprocess import TimeoutExpired
 import click
 
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
+from phlo.cli.output import echo_json, json_option
 from phlo.cli.commands.services.utils import (
     ensure_compose_project,
     require_container_backend as _require_selected_container_backend,
@@ -131,7 +132,9 @@ def clickhouse_group() -> None:
     type=int,
     help="Query execution timeout in seconds.",
 )
+@json_option
 def clickhouse_query(
+    output_json: bool,
     query: str | None,
     query_file: Path | None,
     output_format: str,
@@ -192,12 +195,15 @@ def clickhouse_query(
     except TimeoutExpired as exc:
         raise click.ClickException(f"Query timed out after {timeout_seconds} seconds.") from exc
 
-    if result.stdout:
+    if output_json:
+        echo_json({"format": output_format, "output": result.stdout})
+    elif result.stdout:
         click.echo(result.stdout, nl=False)
 
 
 @clickhouse_group.command(name="status")
-def clickhouse_status() -> None:
+@json_option
+def clickhouse_status(output_json: bool) -> None:
     """Show ClickHouse service status: version, uptime, and current database.
 
     Raises: click.ClickException when the container backend is unavailable or
@@ -246,5 +252,14 @@ def clickhouse_status() -> None:
     except TimeoutExpired as exc:
         raise click.ClickException("Status check timed out.") from exc
 
-    if result.stdout:
+    if output_json:
+        version, uptime, database = (result.stdout.strip().split("\t") + ["", "", ""])[:3]
+        echo_json(
+            {
+                "version": version,
+                "uptime_seconds": int(uptime) if uptime.isdigit() else None,
+                "current_database": database,
+            }
+        )
+    elif result.stdout:
         click.echo(result.stdout, nl=False)

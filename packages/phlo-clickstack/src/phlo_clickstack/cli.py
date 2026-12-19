@@ -16,6 +16,7 @@ import click
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.commands.services import utils as services_utils
 from phlo.cli.commands.services.utils import ensure_compose_project
+from phlo.cli.output import echo_json, json_option
 from phlo.cli.infrastructure.command import CommandError, run_command
 from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.utils import get_project_name
@@ -83,7 +84,9 @@ def clickstack_group() -> None:
 @click.option("--file", "query_file", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option("--format", "output_format", default="TabSeparatedRaw", show_default=True)
 @click.option("--timeout", "timeout_seconds", default=30, show_default=True, type=int)
+@json_option
 def clickstack_query(
+    output_json: bool,
     query: str | None,
     query_file: Path | None,
     output_format: str,
@@ -132,5 +135,7 @@ def clickstack_query(
     except TimeoutExpired as exc:
         raise click.ClickException(f"Query timed out after {timeout_seconds} seconds.") from exc
 
-    if result.stdout:
+    if output_json:
+        echo_json({"format": output_format, "output": result.stdout})
+    elif result.stdout:
         click.echo(result.stdout, nl=False)
