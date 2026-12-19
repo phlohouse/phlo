@@ -15,7 +15,7 @@ from typing import Any
 import click
 
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
-from phlo.cli.output import json_envelope
+from phlo.cli.output import json_envelope, user_error
 from phlo.config.process import get_process_settings
 from phlo.sql_portability import (
     PortabilityIssue,
@@ -342,8 +342,10 @@ def portability_cmd(
         if compiled:
             selected = [project / "target" / "compiled"]
             if not selected[0].exists():
-                raise click.ClickException(
-                    f"{selected[0]} does not exist; run `phlo dbt compile` first."
+                raise user_error(
+                    f"{selected[0]} does not exist; compile the dbt project first.",
+                    run="phlo dbt compile",
+                    reason_code="compiled_sql_missing",
                 )
         else:
             try:

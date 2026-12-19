@@ -15,6 +15,10 @@ from phlo_dagster import startup_gc
 @pytest.fixture(autouse=True)
 def _collector_restored() -> Iterator[None]:
     was_enabled = gc.isenabled()
+    # An earlier test in this worker may have loaded definitions, which freezes
+    # the loaded objects; start each test from an empty permanent generation.
+    startup_gc._paused = False
+    gc.unfreeze()
     yield
     startup_gc._paused = False
     gc.unfreeze()
