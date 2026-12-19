@@ -34,6 +34,14 @@ from phlo.cli.main import cli
 from phlo.schema_migration.planning import SchemaMigrationInstructions
 
 
+def _envelope(result):
+    """The JSON document a run printed: the result on stdout, or the error on stderr.
+
+    A failure's error document is the last line of stderr.
+    """
+    return json.loads(result.stdout or result.stderr.strip().splitlines()[-1])
+
+
 def test_schema_migrate_history_renders_timestamp_ms(monkeypatch) -> None:
     """Renders snapshot timestamp when migrator returns timestamp_ms keys."""
 
@@ -1143,7 +1151,7 @@ def test_apply_json_preview_and_confirmation(monkeypatch, options, expected_exit
         ["apply", "warehouse.customers", "--json", *options],
     )
     assert result.exit_code == expected_exit, result.output
-    payload = json.loads(result.stdout)
+    payload = _envelope(result)
     assert bool(calls) is applied
     if expected_exit == 0:
         assert payload["data"]["applied"] is applied
@@ -1165,7 +1173,7 @@ def test_apply_json_backend_failure_is_not_success(monkeypatch):
         schema_migrate_commands.schema_migrate_group, ["apply", "warehouse.customers", "--json"]
     )
     assert result.exit_code == 1
-    assert json.loads(result.stdout)["errors"]
+    assert _envelope(result)["errors"]
     assert "applied successfully" not in result.stdout
 
 

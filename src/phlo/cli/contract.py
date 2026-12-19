@@ -398,7 +398,13 @@ class _InvocationBoundary(click.Command):
         content, error, exit_code = execution
         payload, exit_code = self._build_json_payload(args, content, error, exit_code)
         payload["exit_code"] = exit_code
-        click.echo(json.dumps(payload, indent=2, sort_keys=True))
+        if exit_code and payload.get("data") is None:
+            # A failure with no result: stdout stays empty and the error
+            # document is the one line on stderr. Results that carry per-item
+            # failures (data set) stay on stdout.
+            click.echo(json.dumps(payload, sort_keys=True), err=True)
+        else:
+            click.echo(json.dumps(payload, indent=2, sort_keys=True))
         if standalone_mode:
             raise SystemExit(exit_code)
         if exit_code:

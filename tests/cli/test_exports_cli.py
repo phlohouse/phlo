@@ -130,7 +130,7 @@ def test_json_from_the_orchestrator_container_is_the_commands_result(monkeypatch
     child_result = '{"data": {"name": "acme"}, "errors": [], "warnings": [], "status": "success"}\n'
     calls: list[list[str]] = []
 
-    def run(command, check, stdout, text):
+    def run(command, check, stdout, stderr, text):
         calls.append(command)
         return subprocess.CompletedProcess(command, 0, stdout=child_result)
 

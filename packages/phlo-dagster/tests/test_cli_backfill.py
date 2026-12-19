@@ -36,6 +36,14 @@ from phlo_dagster.cli_backfill import (
 pytestmark = pytest.mark.usefixtures("synthetic_wap_context")
 
 
+def _envelope(result):
+    """The JSON document a run printed: the result on stdout, or the error on stderr.
+
+    A failure's error document is the last line of stderr.
+    """
+    return json.loads(result.stdout or result.stderr.strip().splitlines()[-1])
+
+
 @pytest.fixture(autouse=True)
 def _isolated_checkpoint(monkeypatch, tmp_path):
     """Each test owns its checkpoint lock: the default is relative to a cwd that
@@ -276,7 +284,7 @@ def test_wap_token_required_before_readiness(monkeypatch):
     result = CliRunner().invoke(backfill, ["asset", "--partitions", "2024-01-01", "--json"])
     assert result.exit_code == 1
     assert "ACCESS_TOKEN is required" in result.output
-    assert json.loads(result.stdout)["reason_code"] != "backfill_incomplete"
+    assert _envelope(result)["reason_code"] != "backfill_incomplete"
 
 
 def test_wap_text_preview_is_bounded_without_execution(monkeypatch):

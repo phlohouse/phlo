@@ -25,6 +25,11 @@ from phlo.cli.main import cli
 from phlo.cli.output import confirm_action, is_interactive, prompt_value
 
 
+def _envelope(result):
+    """The JSON document a run printed: the result on stdout, or the error on stderr."""
+    return json.loads(result.stdout or result.stderr)
+
+
 def _command_paths() -> list[tuple[tuple[str, ...], click.Command]]:
     cli.materialize_commands()
     found: list[tuple[tuple[str, ...], click.Command]] = []
@@ -235,7 +240,8 @@ def test_secrets_rotate_json_still_needs_yes(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(secret_rotation, "rotate", lambda *a, **k: rotated.append(a))
     result = CliRunner().invoke(cli, ["secrets", "rotate", "--json"])
     assert result.exit_code == 2, result.output
-    assert '"confirmation_required"' in result.stdout
+    assert '"confirmation_required"' in result.stderr
+    assert result.stdout == ""
     assert rotated == []
 
 
