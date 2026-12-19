@@ -13,7 +13,7 @@ import sys
 from collections.abc import Iterable
 from importlib.metadata import version
 from pathlib import Path
-from typing import cast
+from typing import NoReturn, cast
 
 import click
 
@@ -25,7 +25,7 @@ from phlo.cli.commands.doctor import doctor_cmd
 from phlo.cli.commands.support import support_group
 from phlo.cli.contract import HELP_OPTION_NAMES, disable_color
 from phlo.cli.lazy import LazyPhloGroup
-from phlo.cli.output import json_envelope, user_error
+from phlo.cli.output import echo_json, json_envelope, json_option, user_error
 from phlo.cli.templates.models import TemplateRenderContext
 from phlo.cli.templates.registry import get_template, missing_required_packages
 from phlo.cli.templates.registry import list_templates as get_project_templates
@@ -246,18 +246,51 @@ cli.load_plugins_for = _load_cli_plugin_commands_for
 cli.plugin_help = _plugin_help
 
 
+def _missing_test_file(test_file: str, output_json: bool) -> NoReturn:
+    logger.warning("test_file_not_found", test_file=test_file)
+    available = sorted(f.name for f in Path("tests").glob("test_*.py"))
+    if output_json:
+        raise user_error(
+            f"Test file not found: {test_file}",
+            details=[f"Available: {', '.join(available)}"],
+            reason_code="test_file_not_found",
+        )
+    click.echo(f"Error: Test file not found: {test_file}", err=True)
+    click.echo("\nAvailable test files:", err=True)
+    for name in available:
+        click.echo(f"  - {name}", err=True)
+    sys.exit(1)
+
+
+def _run_tests_json(command: list[str], *, allow_empty: bool) -> None:
+    """Run pytest, report the outcome as a result, and exit with its status."""
+    completed = subprocess.run(command, check=False, capture_output=True, text=True)
+    ok = completed.returncode == 0 or (completed.returncode == 5 and allow_empty)
+    echo_json(
+        {
+            "command": command,
+            "exit_code": completed.returncode,
+            "passed": ok,
+            "output": completed.stdout,
+        }
+    )
+    sys.exit(0 if ok else completed.returncode)
+
+
 @cli.command()
 @click.argument("asset_name", required=False)
 @click.option("--local", is_flag=True, help="Run tests locally without Docker")
 @click.option("--coverage", is_flag=True, help="Generate coverage report")
 @click.option("-v", "--verbose", is_flag=True, help="Verbose output")
 @click.option("-m", "--marker", help="Run tests with specific pytest marker")
+@json_option
 def test(
     asset_name: str | None,
     local: bool,
     coverage: bool,
     verbose: bool,
     marker: str | None,
+    output_json: bool,
 ):
     """
     Run tests for Phlo workflows.
@@ -269,7 +302,8 @@ def test(
         phlo test --coverage               # Generate coverage report
         phlo test -m integration           # Run integration tests only
     """
-    click.echo("Running Phlo tests...\n")
+    say = (lambda *args, **kwargs: None) if output_json else click.echo
+    say("Running Phlo tests...\n")
 
     # Build pytest command
     pytest_args = ["pytest"]
@@ -280,12 +314,7 @@ def test(
         if Path(test_file).exists():
             pytest_args = ["pytest", test_file]
         else:
-            logger.warning("test_file_not_found", test_file=test_file)
-            click.echo(f"Error: Test file not found: {test_file}", err=True)
-            click.echo("\nAvailable test files:", err=True)
-            for f in Path("tests").glob("test_*.py"):
-                click.echo(f"  - {f.name}", err=True)
-            sys.exit(1)
+            _missing_test_file(test_file, output_json)
 
     if marker and local:
         pytest_args.extend(["-m", f"({marker}) and not integration"])
@@ -296,7 +325,7 @@ def test(
 
     if local:
         os.environ["PHLO_TEST_LOCAL"] = "1"
-        click.echo("Local test mode enabled (PHLO_TEST_LOCAL=1)\n")
+        say("Local test mode enabled (PHLO_TEST_LOCAL=1)\n")
 
     if verbose:
         pytest_args.append("-v")
@@ -310,6 +339,8 @@ def test(
 
     # Run pytest
     try:
+        if output_json:
+            _run_tests_json(command, allow_empty=asset_name is None)
         result = subprocess.run(command, check=False)
         if result.returncode == 5 and asset_name is None:
             click.echo("\nNo tests were collected. Add tests under tests/ to enable this gate.")
