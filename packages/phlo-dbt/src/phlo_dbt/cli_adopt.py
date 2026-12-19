@@ -167,6 +167,27 @@ def _print_report(report: AdoptReport, root: Path) -> None:
     )
 
 
+def _will_run(destination: Path, root: Path) -> bool:
+    """Whether phlo's dbt settings pick up a project at ``destination`` once it exists.
+
+    Called only when no other dbt project is under workflows/: the configured
+    project directories, the default folder, or discovery under workflows/.
+    """
+    from phlo_dbt.settings import get_settings
+
+    settings = get_settings()
+    target = destination.resolve()
+    configured = [path.strip() for path in settings.dbt_project_dirs.split(",") if path.strip()]
+    if configured:
+        return any((root / path).resolve() == target for path in configured)
+    configured_dir = (root / settings.dbt_project_dir).resolve()
+    if target == configured_dir:
+        return True
+    if settings.dbt_project_dir != DEFAULT_DBT_PROJECT_DIR.as_posix() or configured_dir.exists():
+        return False
+    return (root / "workflows").resolve() in target.parents
+
+
 def _shown_path(path: Path, root: Path) -> str:
     """Show a path relative to the lakehouse root when it is inside it, else absolute."""
     resolved = path.resolve()
@@ -260,6 +281,12 @@ def adopt_cmd(
         report.notes.append(
             "This lakehouse has another dbt project; phlo runs only the first it finds "
             f"unless DBT_PROJECT_DIRS={listed} is set."
+        )
+    elif not _will_run(destination, root):
+        report.notes.append(
+            "phlo will not find a dbt project there on its own; set "
+            f"DBT_PROJECT_DIR={_shown_path(destination, root)} (in phlo.yaml env: or the "
+            "environment), or adopt into workflows/transforms/dbt."
         )
     if output_json:
         click.echo(json_envelope(data=report.to_dict()))

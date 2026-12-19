@@ -199,3 +199,16 @@ def test_an_empty_config_call_gets_a_valid_strategy() -> None:
         "{{ config() }}\nselect 1", read="snowflake", write="trino", inherited=inherited
     )
     assert result.sql == "{{ config(incremental_strategy='merge') }}\nselect 1"
+
+
+def test_strategy_advice_names_only_strategies_the_target_has() -> None:
+    sql = "{{ config(materialized='incremental', unique_key='id') }}\nselect 1 as id"
+    [issue] = check_sql(sql, read="clickhouse", write="trino")
+    assert "Trino has no legacy" in issue.reason and "merge" in issue.reason
+    explicit = (
+        "{{ config(materialized='incremental', unique_key='id', "
+        "incremental_strategy='legacy') }}\nselect 1 as id"
+    )
+    [issue] = check_sql(explicit, read="clickhouse", write="trino")
+    assert "does not exist on Trino" in issue.reason
+    assert port_sql(explicit, read="clickhouse", write="trino").issues == [issue]

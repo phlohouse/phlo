@@ -431,16 +431,39 @@ def _config_issues(
     properties files); the file's own ``config()`` calls win over them.
     """
     settings = {**inherited, **incremental_settings(config_calls(sql))}
+    supported = _INCREMENTAL_STRATEGIES.get(write, set())
+    strategy = settings.get("incremental_strategy")
+    if (
+        settings.get("materialized") == "incremental"
+        and strategy not in (None, "<expr>")
+        and supported
+        and strategy not in supported
+    ):
+        return [
+            PortabilityIssue(
+                source,
+                1,
+                f"incremental_strategy='{strategy}' does not exist on {display_name(write)}; "
+                "choose one of " + ", ".join(sorted(supported)),
+            )
+        ]
     before = _needs_strategy(settings, read, write)
     if before is None:
         return []
+    after = _DEFAULT_INCREMENTAL[write]
+    advice = (
+        f"set incremental_strategy='{before}'"
+        if before in supported
+        else f"{display_name(write)} has no {before}; choose one of "
+        + ", ".join(sorted(supported))
+        + " by hand"
+    )
     return [
         PortabilityIssue(
             source,
             1,
             f"incremental model with unique_key and no incremental_strategy: "
-            f"{display_name(read)} uses {before} but {display_name(write)} uses "
-            f"{_DEFAULT_INCREMENTAL[write]}; set incremental_strategy='{before}'",
+            f"{display_name(read)} uses {before} but {display_name(write)} uses {after}; " + advice,
         )
     ]
 
@@ -710,7 +733,7 @@ def port_sql(
         text = sql
         for before, after in zip(configs, ported, strict=True):
             text = text.replace(before, after, 1)
-        return PortResult(text if text != sql else None, hooks)
+        return PortResult(text, hooks) if text != sql else PortResult(None, issues)
     if _JINJA_TAG.search(sql):
         return PortResult(
             None,

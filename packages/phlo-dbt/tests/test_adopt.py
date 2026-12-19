@@ -640,3 +640,41 @@ def test_cli_portability_reports_hooks_in_config_and_yaml(
     sources = [issue["source"] for issue in json.loads(result.output)["data"]["issues"]["trino"]]
     assert any(source.endswith("order_statuses.sql (post_hook)") for source in sources)
     assert "dbt_project.yml (on-run-start)" in sources
+
+
+def test_a_failed_adoption_leaves_nothing_behind(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*args: object, **kwargs: object) -> None:
+        raise AdoptError("seed properties could not be edited")
+
+    monkeypatch.setattr(adopt_module, "_separate_models", broken)
+    destination = tmp_path / "workflows" / "transforms" / "dbt"
+    with pytest.raises(AdoptError):
+        adopt_project(FIXTURE, destination, read="snowflake", write="trino", model_schema="raw")
+    assert not destination.exists()
+    assert list(destination.parent.iterdir()) == []
+    monkeypatch.undo()
+    adopt_project(FIXTURE, destination, read="snowflake", write="trino", model_schema="raw")
+    assert (destination / "dbt_project.yml").is_file()
+
+
+def test_yaml_with_jinja_is_reported_not_skipped(tmp_path: Path) -> None:
+    source = _shop_copy(tmp_path)
+    (source / "models" / "marts" / "jinja.yml").write_text(
+        "version: 2\nmodels:\n{% if target.type == 'snowflake' %}\n  - name: customers\n"
+        "{% endif %}\n",
+        encoding="utf-8",
+    )
+    _, report = _adopt_copy(source, tmp_path)
+    assert any("models/marts/jinja.yml is not plain YAML" in note for note in report.notes)
+
+
+def test_cli_notes_a_destination_phlo_will_not_find(lakehouse: Path) -> None:
+    result = CliRunner().invoke(
+        cli_adopt.adopt_cmd,
+        [str(FIXTURE), "--into", "analytics/dbt", "--to", "trino", "--json"],
+    )
+    assert result.exit_code == 0, result.output
+    notes = json.loads(result.output)["data"]["notes"]
+    assert any("DBT_PROJECT_DIR=analytics/dbt" in note for note in notes)

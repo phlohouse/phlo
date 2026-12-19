@@ -972,15 +972,17 @@ def adopt_project(
             "or move the existing project first"
         )
     report = AdoptReport(source, destination, read, write, dry_run=dry_run)
-    # A dry run works on a scratch copy, so the report is the one a real run gives.
-    if dry_run:
-        import tempfile
+    # Work on a scratch copy: a dry run throws it away, so its report is the one a
+    # real run gives; a real run moves it into place only once every step worked,
+    # so a failed adoption leaves nothing behind to block a retry.
+    import tempfile
 
+    if dry_run:
         scratch = Path(tempfile.mkdtemp(prefix="phlo-dbt-adopt-"))
-        working = scratch / "project"
     else:
-        scratch = None
-        working = destination
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        scratch = Path(tempfile.mkdtemp(prefix=".phlo-dbt-adopt-", dir=destination.parent))
+    working = scratch / "project"
     try:
         report.files = _copy_project(source, working)
         _adapt(
@@ -999,9 +1001,12 @@ def adopt_project(
                 model_schemas=[model_schema] if isinstance(model_schema, str) else model_schema,
                 preferred=profile_schema,
             )
+        if not dry_run:
+            if destination.exists():
+                destination.rmdir()  # checked empty above
+            working.rename(destination)
     finally:
-        if scratch is not None:
-            shutil.rmtree(scratch, ignore_errors=True)
+        shutil.rmtree(scratch, ignore_errors=True)
     return report
 
 
@@ -1029,7 +1034,12 @@ def _adapt(
         try:
             document = yaml.safe_load(path.read_text(encoding="utf-8"))
         except (OSError, yaml.YAMLError):
-            document = None
+            # Often Jinja in YAML ({% if target.type == ... %}); nothing in it was changed.
+            report.notes.append(
+                f"{_relative(path, project)} is not plain YAML (Jinja blocks?), so its warehouse "
+                "databases, schemas and hooks were not checked or changed; edit it by hand"
+            )
+            continue
         report.notes.extend(_yaml_config_notes(document, _relative(path, project), write))
         report.hand_port.extend(
             _hook_issues(document, read=read, write=write, source=_relative(path, project))
