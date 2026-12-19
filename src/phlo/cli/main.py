@@ -141,10 +141,6 @@ _BUILTIN_COMMANDS = {
         "phlo.cli.commands.secrets:secrets_group",
         "Read and change the project's secrets, wherever the project keeps them.",
     ),
-    "schema-migrate": (
-        "phlo.cli.commands.schema_migrate:schema_migrate_group",
-        "Schema migration between quality schemas and storage tables.",
-    ),
     "contracts": (
         "phlo.cli.commands.schema_registry_cli:contracts",
         "Schema registry and data contract management.",

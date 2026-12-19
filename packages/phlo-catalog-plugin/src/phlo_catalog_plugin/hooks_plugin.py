@@ -317,7 +317,7 @@ def _ingestion_events(event: IngestionEvent, ctx: _Translation) -> list[dict[str
             engine=_engine_from_producer(event.producer),
             store=store_name,
             # Run context (such as the branch) goes on the run signal, so
-            # the asset's own fields match what `phlo catalogue sync` sends.
+            # the asset's own fields match what `phlo catalog sync` sends.
             metadata={
                 "group_name": event.group_name,
                 "asset_key": event.asset_key or None,

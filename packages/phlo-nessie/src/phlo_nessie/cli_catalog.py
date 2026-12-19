@@ -8,13 +8,13 @@ Commands include listing tables, describing table metadata, and viewing table
 snapshot history across Nessie branches.
 
 Example:
-    $ phlo catalog tables --ref main
-    $ phlo catalog describe raw.customers --ref dev
-    $ phlo catalog history raw.customers --limit 5
+    $ phlo tables list --ref main
+    $ phlo tables inspect raw.customers --ref dev
+    $ phlo tables history raw.customers --limit 5
 
 Commands:
-    tables: List all Iceberg tables in the catalog.
-    describe: Show detailed table metadata including schema and properties.
+    list: List all Iceberg tables in the catalog.
+    inspect: Show detailed table metadata including schema and properties.
     history: Show table snapshot history with operation details.
 
 """
@@ -77,12 +77,12 @@ def _get_iceberg_catalog(ref: str = "main"):
     return load_pyiceberg_catalog(ref=ref)
 
 
-@click.group()
+@click.group("tables")
 def catalog():
-    """Manage the lakehouse catalog (Nessie-backed)."""
+    """List and inspect the lakehouse's Iceberg tables (Nessie-backed)."""
 
 
-@catalog.command()
+@catalog.command("list")
 @click.option("--namespace", default=None, help="Filter by namespace (e.g., raw, bronze)")
 @click.option("--ref", default="main", help="Nessie branch/tag reference")
 @click.option("--format", "output_format", type=click.Choice(["table", "json"]), default="table")
@@ -177,7 +177,7 @@ def tables(namespace: Optional[str], ref: str, output_format: str) -> None:
         ) from e
 
 
-@catalog.command()
+@catalog.command("inspect")
 @click.argument("table_name")
 @click.option("--ref", default="main", help="Nessie branch/tag reference")
 def describe(table_name: str, ref: str) -> None:
@@ -204,7 +204,7 @@ def describe(table_name: str, ref: str) -> None:
                     "Table": table_name,
                     "Reference": ref,
                 },
-                run=f"phlo catalog tables --ref {ref}",
+                run=f"phlo tables list --ref {ref}",
             ) from e
 
         schema = table.schema()
@@ -305,7 +305,7 @@ def history(table_name: str, limit: int, ref: str, output_format: str) -> None:
                     "Table": table_name,
                     "Reference": ref,
                 },
-                run=f"phlo catalog tables --ref {ref}",
+                run=f"phlo tables list --ref {ref}",
             ) from exc
 
         snapshots = []

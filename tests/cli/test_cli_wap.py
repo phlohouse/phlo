@@ -1,4 +1,4 @@
-"""CLI tests for `phlo wap pending|approve|reject` against real WAP reports."""
+"""CLI tests for `phlo wap list|approve|reject` against real WAP reports."""
 
 from __future__ import annotations
 
@@ -41,12 +41,12 @@ def project(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
 
 
 def test_pending_lists_held_runs(project: Path) -> None:
-    result = CliRunner().invoke(wap_group, ["pending"])
+    result = CliRunner().invoke(wap_group, ["list"])
     assert result.exit_code == 0, result.output
     assert "run-1" in result.output
     assert "candidate:   abc123" in result.output
     assert "asset:dlt_orders" in result.output
-    data = json.loads(CliRunner().invoke(wap_group, ["pending", "--json"]).output)
+    data = json.loads(CliRunner().invoke(wap_group, ["list", "--json"]).output)
     assert [item["run_id"] for item in data["data"]["items"]] == ["run-1"]
 
 

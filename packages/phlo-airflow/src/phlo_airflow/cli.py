@@ -251,7 +251,7 @@ def _report_outcome(selection: str, outcome: dict[str, Any]) -> None:
     if outcome.get("message"):
         click.echo(f"  {outcome['message']}", err=True)
     step = (
-        "phlo wap pending"
+        "phlo wap list"
         if str(outcome["reason_code"]).startswith("approval")
         else f"see .phlo/wap-reports/{outcome.get('logical_run_id')}.json"
     )

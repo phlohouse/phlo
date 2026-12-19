@@ -491,3 +491,12 @@ def migrate_tables_cmd(
             click.echo(f"{copied} table(s) copied, {failed} failed. Row counts match where copied.")
     if not report.ok:
         sys.exit(1)
+
+
+def _add_schema_migrations() -> None:
+    from phlo.cli.commands.schema_migrate import schema_migrate_group
+
+    migrate_group.add_command(schema_migrate_group)
+
+
+_add_schema_migrations()

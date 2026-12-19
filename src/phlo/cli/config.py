@@ -46,7 +46,7 @@ def config():
     """Manage infrastructure configuration."""
 
 
-@config.command("show", cls=PhloCommand)
+@config.command("inspect", cls=PhloCommand)
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
 @click.option(
     "--format",
@@ -59,8 +59,8 @@ def show(format: str, output_json: bool = False):
 
     \b
     Examples:
-      phlo config show
-      phlo config show --format json
+      phlo config inspect
+      phlo config inspect --format json
     """
     try:
         infra_config = load_infrastructure_config()

@@ -24,7 +24,6 @@ ROOT_SECTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
         (
             "dev",
             "workflow",
-            "validate-workflow",
             "materialize",
             "backfill",
             "wap",
@@ -40,13 +39,11 @@ ROOT_SECTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
         (
             "duckdb",
             "trino",
-            "catalog",
+            "tables",
             "branch",
-            "catalogue",
+            "catalog",
             "lineage",
             "schema",
-            "validate-schema",
-            "schema-migrate",
             "contracts",
             "dataset",
             "semantic",

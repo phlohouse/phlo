@@ -74,7 +74,7 @@ The command rejects a changed table, an expired plan (`plan_expired`: plan again
 ## Verify the result
 
 ```bash
-phlo catalog history <schema.table>
+phlo tables history <schema.table>
 phlo operations maintenance inventory
 ```
 

@@ -27,6 +27,7 @@ from phlo.cli.output import user_error
 from phlo.logging import get_logger
 from phlo_pandera.cli_schema_codegen import generate as codegen_generate
 from phlo_pandera.cli_schema_utils import classify_schema_change, discover_pandera_schemas
+from phlo_pandera.cli_validate import validate_schema
 
 console = Console()
 logger = get_logger(__name__)
@@ -119,7 +120,7 @@ def list(domain: Optional[str], format: str):
         raise user_error("could not list schemas", run="phlo schema list --help") from e
 
 
-@schema.command()
+@schema.command("inspect")
 @click.argument("schema_name")
 @click.option(
     "--iceberg",
@@ -133,8 +134,8 @@ def show(schema_name: str, iceberg: bool):
 
     Example:
         ```bash
-        phlo schema show OrderSchema
-        phlo schema show OrderSchema --iceberg
+        phlo schema inspect OrderSchema
+        phlo schema inspect OrderSchema --iceberg
         ```
 
     """
@@ -178,7 +179,7 @@ def show(schema_name: str, iceberg: bool):
 
         if iceberg:
             console.print("\n[bold]Iceberg Schema Equivalent:[/bold]")
-            console.print("[dim]# Convert with: phlo schema show --iceberg[/dim]\n")
+            console.print("[dim]# Convert with: phlo schema inspect --iceberg[/dim]\n")
 
             # Show example conversion
             iceberg_equiv = _pandera_to_iceberg_example(schema_cls)
@@ -295,87 +296,6 @@ def _load_current_schema(schema_cls: type, schema_name: str) -> dict[str, str]:
     return {name: str(type_) for name, type_ in schema_cls.__annotations__.items()}
 
 
-@schema.command()
-@click.argument("schema_path")
-def validate(schema_path: str):
-    """Validate a schema file's syntax and common integration issues.
-
-    Prints validation results; exits with code 1 on failure.
-
-    Example:
-        ```bash
-        phlo schema validate workflows/schemas/orders.py
-        phlo schema validate workflows/schemas/custom.py
-        ```
-
-    """
-    try:
-        path = Path(schema_path)
-
-        if not path.exists():
-            console.print(f"[red]File not found: {schema_path}[/red]")
-            sys.exit(1)
-
-        # Read and validate schema file
-        with open(path) as f:
-            content = f.read()
-
-        # Check for basic requirements
-        checks = {
-            "Has imports": "import" in content.lower(),
-            "Has class definition": "class " in content,
-            "Has docstring": '"""' in content or "'''" in content,
-            "Valid Python": True,
-        }
-
-        # Try to compile
-        try:
-            compile(content, path, "exec")
-        except SyntaxError as e:
-            logger.warning(
-                "schema_validate_syntax_error",
-                schema_path=str(path),
-                line=e.lineno,
-                offset=e.offset,
-                error=str(e),
-            )
-            checks["Valid Python"] = False
-            console.print("[red]Syntax error[/red]")
-
-        # Show results
-        table = Table(title=f"Schema Validation: {schema_path}")
-        table.add_column("Check", style="cyan")
-        table.add_column("Status", justify="center")
-
-        for check_name, passed in checks.items():
-            status = "[green]✓[/green]" if passed else "[red]✗[/red]"
-            table.add_row(check_name, status)
-
-        console.print(table)
-
-        # Summary
-        passed_count = sum(1 for v in checks.values() if v)
-        total_count = len(checks)
-
-        if passed_count == total_count:
-            console.print(f"\n[green]All checks passed ({passed_count}/{total_count})[/green]")
-        else:
-            console.print(f"\n[yellow]Some checks failed ({passed_count}/{total_count})[/yellow]")
-            sys.exit(1)
-
-    except Exception as e:
-        logger.exception(
-            "schema_validate_failed",
-            schema_path=schema_path,
-            error=str(e),
-        )
-        raise user_error(
-            "could not validate schema",
-            details={"File": schema_path},
-            run="phlo schema validate --help",
-        ) from e
-
-
 def _load_old_schema(schema_cls: type, schema_name: str, old_ref: str) -> dict[str, str]:
     """Load a previous schema definition from a file path or git ref.
 
@@ -490,3 +410,6 @@ def _map_python_to_iceberg_type(python_type: str) -> str:
 
 
 schema.add_command(codegen_generate)
+
+
+schema.add_command(validate_schema)

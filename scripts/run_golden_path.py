@@ -1351,7 +1351,7 @@ def _check_lineage_show(run: GoldenPathRun) -> None:
     try:
         # Try to show lineage for the posts table
         result = run.phlo(
-            ["lineage", "show", "raw.posts"], timeout=60, check=False, stream_output=False
+            ["lineage", "inspect", "raw.posts"], timeout=60, check=False, stream_output=False
         )
         output = result.stdout.lower()
         if result.returncode == 0:
@@ -1363,7 +1363,7 @@ def _check_lineage_show(run: GoldenPathRun) -> None:
         else:
             log_warning(f"Lineage show error: {result.stdout.strip()[:200]}")
     except Exception as e:
-        log_warning(f"Could not test lineage show: {e}")
+        log_warning(f"Could not test lineage inspect: {e}")
 
 
 def _summarize_lineage_export(export_path: Path) -> None:

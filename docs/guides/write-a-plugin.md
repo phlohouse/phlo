@@ -180,12 +180,12 @@ message. Bundled PostgreSQL, Nessie, MinIO and RustFS use the same keys.
 ```bash
 uv pip install -e .
 phlo plugin list --type services
-phlo plugin info mydb
+phlo plugin inspect mydb
 phlo plugin check
 phlo services list
 ```
 
-`plugin list` shows the discovered entry point, `plugin info` shows metadata, `plugin check` runs plugin diagnostics, and `services list` includes the service when its plugin loaded successfully.
+`plugin list` shows the discovered entry point, `plugin inspect` shows metadata, `plugin check` runs plugin diagnostics, and `services list` includes the service when its plugin loaded successfully.
 
 ## 5. Use a project-local scaffold
 

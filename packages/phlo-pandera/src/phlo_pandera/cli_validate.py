@@ -19,19 +19,19 @@ console = Console()
 logger = get_logger(__name__)
 
 
-@click.command()
+@click.command("validate")
 @click.argument("schema_file", type=click.Path(dir_okay=False))
 @click.option(
-    "--check-constraints",
-    is_flag=True,
+    "--check-constraints/--no-check-constraints",
     default=True,
-    help="Check that constraints are defined (default: True)",
+    show_default=True,
+    help="Check that constraints are defined.",
 )
 @click.option(
-    "--check-descriptions",
-    is_flag=True,
+    "--check-descriptions/--no-check-descriptions",
     default=True,
-    help="Check that fields have descriptions (default: True)",
+    show_default=True,
+    help="Check that fields have descriptions.",
 )
 def validate_schema(
     schema_file: str,
@@ -46,10 +46,10 @@ def validate_schema(
     Example:
         ```bash
         # Validate a schema
-        phlo validate-schema workflows/schemas/weather.py
+        phlo schema validate workflows/schemas/weather.py
 
         # Validate without checking descriptions
-        phlo validate-schema workflows/schemas/weather.py --no-check-descriptions
+        phlo schema validate workflows/schemas/weather.py --no-check-descriptions
         ```
 
     """
@@ -139,19 +139,21 @@ def _project_import_root(file_path: Path) -> Path:
 
 def _find_pandera_schemas(module: Any) -> List[Any]:
     """Find all Pandera DataFrameModel subclasses in a module."""
-    import pandera as pa
-
-    dataframe_model = getattr(pa, "DataFrameModel", None)
-    if dataframe_model is None:
-        return []
+    # pandera.DataFrameModel is a deprecated alias class, not the base that
+    # pandera.pandas models (and PhloSchema) subclass.
+    from pandera.pandas import DataFrameModel as dataframe_model
 
     schemas = []
     for name in dir(module):
         obj = getattr(module, name)
-        if isinstance(obj, type) and issubclass(obj, dataframe_model):
-            # Exclude the base DataFrameModel itself
-            if obj is not dataframe_model:
-                schemas.append(obj)
+        # Only the schemas this file defines, not bases it imports (PhloSchema).
+        if (
+            isinstance(obj, type)
+            and issubclass(obj, dataframe_model)
+            and obj is not dataframe_model
+            and obj.__module__ == module.__name__
+        ):
+            schemas.append(obj)
 
     return schemas
 
@@ -232,65 +234,3 @@ def _validate_single_schema(
         )
         console.print("  [red]✗ Could not validate schema[/red]\n")
         return False
-
-
-@click.command()
-@click.argument("asset_file", type=click.Path())
-@click.option(
-    "--fix",
-    is_flag=True,
-    default=False,
-    help="Has no effect; nothing is changed automatically.",
-)
-def validate_workflow(asset_file: str, fix: bool):
-    """Check ingestion workflow files.
-
-    Each file is checked by the ingestion provider that defines it (DLT, Sling,
-    files or any installed provider); exits 0 when valid and 1 when issues are
-    found.
-
-    Example:
-        ```bash
-        phlo validate-workflow workflows/ingestion/weather/observations.py
-        phlo validate-workflow workflows/ingestion/  # Validate directory
-        ```
-
-    """
-    from phlo.workflow_validation import check_workflow_file
-
-    console.print("\n[bold blue]🔍 Validating Workflow[/bold blue]\n")
-
-    path = Path(asset_file)
-    if not path.exists():
-        raise click.ClickException(
-            f"Workflow file not found: {path}\nRerun: phlo validate-workflow {path}"
-        )
-
-    files = (
-        sorted(f for f in path.rglob("*.py") if not f.name.startswith("__"))
-        if path.is_dir()
-        else [path]
-    )
-    if not files:
-        console.print(f"[yellow]⚠ No Python files found in {asset_file}[/yellow]")
-        return
-
-    all_valid = True
-    for file in files:
-        check = check_workflow_file(file)
-        console.print(f"[bold cyan]{file.name}[/bold cyan]")
-        if check.providers:
-            console.print(f"  [dim]Providers: {', '.join(check.providers)}[/dim]")
-        for finding in check.errors:
-            console.print(f"    [red]✗ {finding.text()}[/red]")
-        for finding in check.warnings:
-            console.print(f"    [yellow]⚠ {finding.text()}[/yellow]")
-        if not check.findings:
-            console.print("    [green]✓ No issues found[/green]")
-        all_valid = all_valid and check.valid
-
-    if all_valid:
-        console.print(f"\n[bold green]✓ All {len(files)} file(s) are valid![/bold green]")
-        sys.exit(0)
-    console.print("\n[bold yellow]⚠ Issues found (see above)[/bold yellow]")
-    sys.exit(1)

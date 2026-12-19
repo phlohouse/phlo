@@ -40,15 +40,13 @@ _HELP = {
     },
     "phlo_pandera.cli_plugin:PanderaCliPlugin": {
         "schema": "Manage Pandera schemas and schema validation.",
-        "validate-schema": "Check a Pandera schema file.",
-        "validate-workflow": "Check ingestion workflow files.",
     },
     "phlo_minio.cli_plugin:MinioCliPlugin": {
         "minio": "Run MinIO client (mc) commands inside the project service container."
     },
     "phlo_hasura.cli_plugin:HasuraCliPlugin": {"hasura": "Hasura GraphQL metadata management CLI."},
     "phlo_nessie.cli_plugin:NessieCliPlugin": {
-        "catalog": "Manage the lakehouse catalog (Nessie-backed).",
+        "tables": "List and inspect the lakehouse's Iceberg tables (Nessie-backed).",
         "branch": "Manage Nessie branches for data versioning.",
     },
     "phlo_dagster.cli_plugin:DagsterCliPlugin": {
@@ -85,7 +83,7 @@ _HELP = {
         "clickstack": "Query and inspect the ClickStack service."
     },
     "phlo_catalog_plugin.cli_plugin:CatalogCliPlugin": {
-        "catalogue": "Manage and synchronize the Phlo data catalogue."
+        "catalog": "Manage and synchronize the Phlo data catalogue."
     },
 }
 

@@ -743,7 +743,7 @@ class Scenarios:
         stack.restart(*ALL_SERVICES)
         if classify(stack.observe(APPROVED_TABLE, partition), 0, partition, rows) != "unchanged":
             raise CrashRecoveryError("a run held for approval published to main")
-        pending = json.loads(stack.phlo(["wap", "pending", "--json"]).stdout)["data"]["items"]
+        pending = json.loads(stack.phlo(["wap", "list", "--json"]).stdout)["data"]["items"]
         mine = [item for item in pending if item["run_id"] == logical]
         if not mine or mine[0]["candidate"] != candidate:
             raise CrashRecoveryError(f"approval hold not intact after a full restart: {pending!r}")

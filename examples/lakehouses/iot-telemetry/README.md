@@ -163,7 +163,7 @@ Inspect results:
 
 ```bash
 uv run phlo trino --execute 'SELECT count(*), count(DISTINCT message_id) FROM iceberg.raw.telemetry_readings'
-uv run phlo catalog tables
+uv run phlo tables list
 ```
 
 Bounded parallel backfills reuse the same WAP path per partition:

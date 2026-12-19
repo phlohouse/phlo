@@ -26,12 +26,12 @@ def test_config_show_supports_yaml_and_json(monkeypatch) -> None:
 
     runner = CliRunner()
 
-    yaml_result = runner.invoke(config_group, ["show"])
+    yaml_result = runner.invoke(config_group, ["inspect"])
     assert yaml_result.exit_code == 0
     assert "Effective Infrastructure Configuration" in yaml_result.output
     assert "dagster-webserver" in yaml_result.output
 
-    json_result = runner.invoke(config_group, ["show", "--format", "json"])
+    json_result = runner.invoke(config_group, ["inspect", "--format", "json"])
     assert json_result.exit_code == 0
     assert '"dagster-webserver"' in json_result.output
 
@@ -77,7 +77,7 @@ def test_config_commands_report_malformed_yaml_without_traceback(tmp_path, monke
 
     runner = CliRunner()
 
-    for command in (["show"], ["validate"], ["upgrade"]):
+    for command in (["inspect"], ["validate"], ["upgrade"]):
         result = runner.invoke(config_group, command)
 
         assert result.exit_code == 1
@@ -188,8 +188,8 @@ def test_config_json_validation_reports_defaults_and_failures(tmp_path, monkeypa
 def test_config_show_json_envelope_preserves_raw_format(monkeypatch):
     monkeypatch.setattr("phlo.cli.config.load_infrastructure_config", InfrastructureConfig)
     runner = CliRunner()
-    structured = json.loads(runner.invoke(config_group, ["show", "--json"]).stdout)
-    raw = json.loads(runner.invoke(config_group, ["show", "--format", "json"]).stdout)
+    structured = json.loads(runner.invoke(config_group, ["inspect", "--json"]).stdout)
+    raw = json.loads(runner.invoke(config_group, ["inspect", "--format", "json"]).stdout)
     assert structured["data"] == raw
 
 
@@ -222,7 +222,7 @@ def test_public_config_preserves_canonical_overrides_and_metadata(tmp_path, monk
     valid = runner.invoke(cli, ["config", "validate", "--json"])
     assert valid.exit_code == 0, valid.output
     assert json.loads(valid.stdout)["data"]["valid"] is True
-    shown = runner.invoke(cli, ["config", "show", "--json"])
+    shown = runner.invoke(cli, ["config", "inspect", "--json"])
     assert shown.exit_code == 0, shown.output
     effective = json.loads(shown.stdout)["data"]["infrastructure"]["services"]
     assert effective["dagster"]["service_name"] == "dagster"

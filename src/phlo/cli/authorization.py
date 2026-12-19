@@ -109,7 +109,7 @@ READ_COMMANDS: frozenset[str] = frozenset(
         "services.logs",
         "services.ports",
         "plugin.list",
-        "plugin.info",
+        "plugin.inspect",
         "plugin.search",
         "plugin.check",
         "authz.validate",
@@ -133,7 +133,7 @@ READ_COMMANDS: frozenset[str] = frozenset(
         "secrets.get",
         "secrets.export",
         "secrets.exec",
-        "wap.pending",
+        "wap.list",
     }
 )
 

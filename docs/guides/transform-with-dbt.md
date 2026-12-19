@@ -133,7 +133,7 @@ The run compiles the model, executes it through Trino, and evaluates the `not_nu
 Confirm the target relation exists and query it with an explicit Trino catalog:
 
 ```bash
-phlo catalog tables
+phlo tables list
 phlo trino --catalog iceberg
 ```
 

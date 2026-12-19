@@ -17,10 +17,8 @@ READ_COMMANDS: frozenset[str] = frozenset(
     [
         "schema.diff",
         "schema.list",
-        "schema.show",
+        "schema.inspect",
         "schema.validate",
-        "validate-schema",
-        "validate-workflow",
     ]
 )
 COMMAND_RESOURCE_MAP: dict[str, str] = {"schema.generate": "schema"}

@@ -38,7 +38,7 @@ def _actor() -> str:
     return f"local:{getpass.getuser()}"
 
 
-@wap_group.command("pending", cls=PhloCommand)
+@wap_group.command("list", cls=PhloCommand)
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
 def pending_cmd(output_json: bool = False) -> None:
     """List runs waiting for a person to approve or reject them."""
@@ -91,7 +91,7 @@ def _decide(
 
 _candidate_option = click.option(
     "--candidate",
-    help="Candidate you reviewed (from `phlo wap pending`); refused if the run has changed since.",
+    help="Candidate you reviewed (from `phlo wap list`); refused if the run has changed since.",
 )
 _json_option = click.option(
     "--json", "output_json", is_flag=True, help="Emit a structured command result."
