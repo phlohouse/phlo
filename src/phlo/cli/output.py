@@ -42,6 +42,17 @@ def json_envelope(
     )
 
 
+#: The ``--json`` option of a command that builds its own structured result.
+json_option = click.option(
+    "--json", "output_json", is_flag=True, help="Return a structured result."
+)
+
+
+def echo_json(data: Any, *, warnings: Sequence[str] | None = None) -> None:
+    """Print a command's structured result (the shared envelope's ``data``)."""
+    click.echo(json_envelope(data=data, warnings=warnings))
+
+
 def user_error(
     summary: str,
     *,

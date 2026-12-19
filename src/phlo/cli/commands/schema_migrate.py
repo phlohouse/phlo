@@ -33,7 +33,7 @@ from phlo.capabilities.resolver import (
 from phlo.capabilities.specs import SchemaMigrationPlan, SchemaMigrationSpec
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
-from phlo.cli.output import confirm_action, json_envelope
+from phlo.cli.output import confirm_action, echo_json, json_envelope, json_option, user_error
 from phlo.logging import get_logger
 from phlo.schema_migration import artifacts
 from phlo.schema_migration.instructions import (
@@ -719,12 +719,14 @@ def history(table_name: str, limit: int, fmt: str) -> None:
     help="Contract output path (default: .phlo/contracts/<table>.json)",
 )
 @click.option("--force", is_flag=True, help="Overwrite existing output file")
+@json_option
 @require_mutation_authorization("schema_migrate.export_contract")
 def export_contract(
     table_name: str,
     schema_class: str | None,
     output_path: Path | None,
     force: bool,
+    output_json: bool,
 ) -> None:
     """Export a Phlo contract snapshot for a table."""
     try:
@@ -735,9 +737,14 @@ def export_contract(
             force=force,
         )
     except FileExistsError as exc:
+        if output_json:
+            raise user_error(str(exc), reason_code="file_exists") from exc
         console.print(f"[red]{exc}[/red]")
         sys.exit(1)
 
+    if output_json:
+        echo_json({"table": table_name, "contract": str(destination)})
+        return
     console.print(f"[green]Exported contract:[/green] {destination}")
 
 
@@ -758,12 +765,14 @@ def export_contract(
     help="YAML output path (default: .phlo/migrations/<table>.yaml)",
 )
 @click.option("--force", is_flag=True, help="Overwrite existing output file")
+@json_option
 @require_mutation_authorization("schema_migrate.scaffold_yaml")
 def scaffold_yaml(
     table_name: str,
     contract_path: Path | None,
     output_path: Path | None,
     force: bool,
+    output_json: bool,
 ) -> None:
     """Generate migration scaffold YAML from a Phlo contract."""
     try:
@@ -782,9 +791,14 @@ def scaffold_yaml(
         FileExistsError,
         Exception,
     ) as exc:
+        if output_json:
+            raise user_error(str(exc), reason_code="scaffold_failed") from exc
         console.print(f"[red]{exc}[/red]")
         sys.exit(1)
 
+    if output_json:
+        echo_json({"table": table_name, "scaffold": str(destination)})
+        return
     console.print(f"[green]Generated migration scaffold:[/green] {destination}")
 
 
@@ -803,8 +817,11 @@ def scaffold_yaml(
     help="Maximum number of contract additions to scaffold",
 )
 @click.option("--force", is_flag=True, help="Overwrite existing output files")
+@json_option
 @require_mutation_authorization("schema_migrate.scaffold_yaml_recent")
-def scaffold_yaml_recent(since_hours: int, limit: int | None, force: bool) -> None:
+def scaffold_yaml_recent(
+    since_hours: int, limit: int | None, force: bool, output_json: bool
+) -> None:
     """Generate migration scaffold YAML files for recent .phlo/contracts additions."""
     if since_hours < 0:
         console.print("[red]--since-hours must be >= 0[/red]")
@@ -818,11 +835,15 @@ def scaffold_yaml_recent(since_hours: int, limit: int | None, force: bool) -> No
         limit=limit,
     )
     if not contract_paths:
+        if output_json:
+            echo_json({"scaffolds": [], "errors": []})
+            return
         console.print("[yellow]No recent contracts found in .phlo/contracts[/yellow]")
         return
 
     generated_count = 0
     errors: list[str] = []
+    scaffolds: list[dict[str, str]] = []
     for contract_path in contract_paths:
         try:
             destination = artifacts.scaffold_contract(
@@ -831,9 +852,12 @@ def scaffold_yaml_recent(since_hours: int, limit: int | None, force: bool) -> No
                 force=force,
             )
             generated_count += 1
-            console.print(
-                f"[green]Generated migration scaffold:[/green] {destination} (from {contract_path})"
-            )
+            scaffolds.append({"scaffold": str(destination), "contract": str(contract_path)})
+            if not output_json:
+                console.print(
+                    f"[green]Generated migration scaffold:[/green] {destination} "
+                    f"(from {contract_path})"
+                )
         except (
             FileNotFoundError,
             ValueError,
@@ -844,7 +868,12 @@ def scaffold_yaml_recent(since_hours: int, limit: int | None, force: bool) -> No
         ) as exc:
             message = f"{contract_path}: {exc}"
             errors.append(message)
-            console.print(f"[yellow]Skipping contract due to error:[/yellow] {message}")
+            if not output_json:
+                console.print(f"[yellow]Skipping contract due to error:[/yellow] {message}")
+
+    if output_json:
+        echo_json({"scaffolds": scaffolds, "errors": errors})
+        sys.exit(1 if errors else 0)
 
     console.print(f"[green]Generated {generated_count} migration scaffolds.[/green]")
     if errors:

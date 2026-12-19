@@ -13,6 +13,7 @@ from pathlib import Path
 
 import click
 
+from phlo.cli.output import echo_json, json_option
 from phlo.compliance.evidence.pack import (
     EvidenceKeyError,
     create_evidence_pack,
@@ -79,6 +80,7 @@ def compliance_group():
     type=click.Path(exists=True, dir_okay=False, path_type=Path),
     help="Path to JSON file containing system manifest.",
 )
+@json_option
 def export_evidence(
     output: Path,
     created_by: str,
@@ -87,6 +89,7 @@ def export_evidence(
     audit_records: Path | None,
     signatures: Path | None,
     manifest: Path | None,
+    output_json: bool,
 ):
     """Export a compliance evidence pack.
 
@@ -160,6 +163,17 @@ def export_evidence(
         output.parent.mkdir(parents=True, exist_ok=True)
         pack.write_zip(output)
 
+        if output_json:
+            echo_json(
+                {
+                    "path": str(output),
+                    "pack_id": pack.manifest.pack_id,
+                    "created_at": str(pack.manifest.created_at),
+                    "records": pack.manifest.record_count,
+                    "files": pack.manifest.file_count,
+                }
+            )
+            sys.exit(0)
         click.echo(f"Evidence pack created: {output}")
         click.echo(f"  Pack ID: {pack.manifest.pack_id}")
         click.echo(f"  Created: {pack.manifest.created_at}")
@@ -179,7 +193,8 @@ def export_evidence(
 
 @compliance_group.command(name="verify-evidence")
 @click.argument("zip_path", type=click.Path(exists=True, path_type=Path))
-def verify_evidence(zip_path: Path):
+@json_option
+def verify_evidence(zip_path: Path, output_json: bool):
     """Verify the integrity of an evidence pack.
 
     Checks that the evidence pack has not been tampered with by
@@ -199,6 +214,10 @@ def verify_evidence(zip_path: Path):
     """
     try:
         result = verify_evidence_pack(zip_path)
+
+        if output_json:
+            echo_json({"path": str(zip_path), **result})
+            sys.exit(0 if result.get("valid") else 1)
 
         if result.get("valid"):
             click.echo(f"Evidence pack is valid: {zip_path}")

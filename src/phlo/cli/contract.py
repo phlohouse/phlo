@@ -561,20 +561,16 @@ class _InvocationBoundary(click.Command):
                 return json.loads(
                     json_envelope(data={"output": content}, warnings=warnings)
                 ), exit_code
+            # A command that reported its failure on stderr and exited: that line is the error.
+            reported = list(warnings[-1:]) if exit_code and warnings else []
+            warnings = list(warnings[: len(warnings) - len(reported)])
             if generic:
-                return json.loads(
-                    json_envelope(
-                        errors=[content or "Command failed"],
-                        warnings=warnings,
-                        reason_code="operation_failed",
-                    )
-                ), exit_code
+                reported = reported or [content or "Command failed"]
             payload = json.loads(
                 json_envelope(
                     warnings=warnings,
-                    errors=[
-                        "Command failed" if exit_code else "Command did not produce a JSON result"
-                    ],
+                    errors=reported
+                    or ["Command failed" if exit_code else "Command did not produce a JSON result"],
                     reason_code="operation_failed" if exit_code else "invalid_json_output",
                 )
             )
