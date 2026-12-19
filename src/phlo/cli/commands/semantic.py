@@ -22,7 +22,7 @@ from typing import Any
 import click
 
 from phlo.cli.contract import PhloCommand, PhloGroup
-from phlo.cli.output import json_envelope
+from phlo.cli.output import echo_forwarded_json, json_envelope
 
 
 @click.group("semantic", cls=PhloGroup)
@@ -232,9 +232,15 @@ def _run_in_service(argv: list[str]) -> int | None:
         *with_secret_env(["phlo", "semantic", "query", "--local", *argv]),
     ]
     try:
-        return subprocess.run(command, check=False).returncode
+        if "--json" not in argv:
+            return subprocess.run(command, check=False).returncode
+        # Relay the child's result through this process, so its JSON document
+        # is this command's result rather than bytes written past it.
+        completed = subprocess.run(command, check=False, capture_output=True, text=True)
     except FileNotFoundError:
         return None
+    echo_forwarded_json(completed.stdout or "", completed.stderr or "")
+    return completed.returncode
 
 
 @semantic_group.command("query", cls=PhloCommand)

@@ -542,3 +542,42 @@ def test_upgrade_relaunch_relays_a_failed_child_error_document(monkeypatch, caps
     # The child's error document becomes this command's result, for the JSON boundary.
     assert json.loads(printed.out)["reason_code"] == "child_failed"
     assert printed.err == ""
+
+
+@pytest.mark.parametrize("child_code", [0, 1])
+def test_semantic_query_relays_its_service_childs_json_result(monkeypatch, child_code) -> None:
+    import subprocess
+
+    from phlo.cli.commands import semantic as semantic_cli
+
+    success = (
+        '{"data": {"rows": []}, "errors": [], "exit_code": 0, "next_steps": [], '
+        '"reason_code": null, "schema_version": 1, "status": "success", "warnings": []}'
+    )
+
+    def run(command, check, capture_output, text):
+        assert capture_output
+        if child_code:
+            return subprocess.CompletedProcess(command, 1, stdout="", stderr=_CHILD_ERROR + "\n")
+        return subprocess.CompletedProcess(command, 0, stdout=success + "\n", stderr="")
+
+    monkeypatch.setattr(semantic_cli.subprocess, "run", run)
+    monkeypatch.setattr("phlo.cli.commands.services.utils.ensure_phlo_dir", lambda: Path())
+    monkeypatch.setattr(semantic_cli, "_query_client_service", lambda _dir: "dagster")
+    monkeypatch.setattr(
+        "phlo.cli.infrastructure.compose.compose_base_cmd", lambda **_: ["docker", "compose"]
+    )
+    monkeypatch.setattr("phlo.cli.infrastructure.utils.get_project_name", lambda: "p")
+    monkeypatch.setattr("phlo.cli.infrastructure.compose.host_identity_exec_args", lambda s: [])
+    monkeypatch.setattr("phlo.plugins.compose.secret_env.with_secret_env", lambda child: child)
+
+    result = CliRunner().invoke(cli, ["semantic", "query", "--metric", "revenue", "--json"])
+
+    assert result.exit_code == child_code, result.output
+    if child_code:
+        assert result.stdout == ""
+        lines = result.stderr.strip().splitlines()
+        assert len(lines) == 1, result.stderr
+        assert json.loads(lines[0])["reason_code"] == "child_failed"
+    else:
+        assert json.loads(result.stdout)["data"] == {"rows": []}

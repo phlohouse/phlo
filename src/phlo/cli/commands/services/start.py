@@ -590,7 +590,7 @@ def _expand_requested_services(
         raise user_error(
             f"phlo.yaml enables {', '.join(uninstalled)}, which no installed package "
             "provides any more. Remove it, or install the package that provides it.",
-            run=" && ".join(f"phlo services remove {name}" for name in uninstalled),
+            run=" && ".join(f"phlo services remove {name} --yes" for name in uninstalled),
             reason_code="service_not_installed",
         )
     if unknown_services:
