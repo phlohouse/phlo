@@ -19,7 +19,7 @@ import click
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
-from phlo.cli.output import json_envelope
+from phlo.cli.output import echo_forwarded_json, json_envelope
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 
@@ -89,11 +89,19 @@ def _run_in_service(dry_run: bool, output_json: bool) -> int | None:
     try:
         # Echo the child's output through this process, so a --json result is
         # this command's result rather than bytes written past it.
-        completed = subprocess.run(command, check=False, stdout=subprocess.PIPE, text=True)
+        completed = subprocess.run(
+            command,
+            check=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE if output_json else None,
+            text=True,
+        )
     except FileNotFoundError:
         click.echo("Error: docker command not found", err=True)
         return 1
-    if completed.stdout:
+    if output_json:
+        echo_forwarded_json(completed.stdout or "", completed.stderr or "")
+    elif completed.stdout:
         click.echo(completed.stdout, nl=False)
     return completed.returncode
 

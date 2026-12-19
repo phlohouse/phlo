@@ -484,3 +484,61 @@ def test_only_an_unavailable_settings_store_says_start_the_stack() -> None:
 
     assert _is_settings_store_unavailable(StorageUnavailableError("down"))
     assert not _is_settings_store_unavailable(StorageCorruptionError("bad value"))
+
+
+_CHILD_ERROR = (
+    '{"data": null, "errors": ["boom"], "exit_code": 1, "next_steps": [], '
+    '"reason_code": "child_failed", "schema_version": 1, "status": "error", "warnings": []}'
+)
+
+
+def test_retention_relays_a_failed_child_error_document(monkeypatch) -> None:
+    import subprocess
+    from types import SimpleNamespace
+
+    def run(command, check, stdout, stderr, text):
+        assert stderr == subprocess.PIPE
+        return subprocess.CompletedProcess(command, 1, stdout="", stderr=_CHILD_ERROR + "\n")
+
+    monkeypatch.setattr("phlo.cli.commands.retention.subprocess.run", run)
+    monkeypatch.setattr("phlo.cli.commands.services.utils.ensure_phlo_dir", lambda: Path())
+    monkeypatch.setattr(
+        "phlo.cli.infrastructure.compose.compose_base_cmd", lambda **_: ["docker", "compose"]
+    )
+    monkeypatch.setattr("phlo.cli.infrastructure.utils.get_project_name", lambda: "p")
+    monkeypatch.setattr("phlo.cli.infrastructure.compose.host_identity_exec_args", lambda s: [])
+    monkeypatch.setattr(
+        "phlo.orchestrators.selection.get_active_orchestrator",
+        lambda: SimpleNamespace(exec_service_name=lambda: "dagster"),
+    )
+    monkeypatch.setattr("phlo.plugins.compose.secret_env.with_secret_env", lambda child: child)
+
+    result = CliRunner().invoke(cli, ["retention", "run", "--json"])
+
+    assert result.exit_code == 1, result.output
+    assert result.stdout == ""
+    lines = result.stderr.strip().splitlines()
+    assert len(lines) == 1, result.stderr
+    assert json.loads(lines[0])["reason_code"] == "child_failed"
+
+
+def test_upgrade_relaunch_relays_a_failed_child_error_document(monkeypatch, capsys) -> None:
+    import subprocess
+    import sys
+
+    from phlo.cli.commands import upgrade as upgrade_cli
+
+    def run(argv, env, capture_output, text):
+        assert capture_output
+        return subprocess.CompletedProcess(argv, 1, stdout="", stderr=_CHILD_ERROR + "\n")
+
+    monkeypatch.setattr(upgrade_cli.subprocess, "run", run)
+    monkeypatch.setattr(sys, "argv", ["phlo", "upgrade", "plan", "--json"])
+    with click.Context(click.Command("phlo")), pytest.raises(SystemExit) as stopped:
+        upgrade_cli._relaunch({"phlo": "9.9.9"})
+
+    assert stopped.value.code == 1
+    printed = capsys.readouterr()
+    # The child's error document becomes this command's result, for the JSON boundary.
+    assert json.loads(printed.out)["reason_code"] == "child_failed"
+    assert printed.err == ""
