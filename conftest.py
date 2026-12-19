@@ -110,6 +110,18 @@ def pytest_collection_modifyitems(items):
 
 
 @pytest.fixture(autouse=True)
+def restore_color_environment():
+    """``--no-color`` writes NO_COLOR for child tools; keep it inside the test that passed it."""
+    saved = {name: os.environ.get(name) for name in ("NO_COLOR", "CLICOLOR")}
+    yield
+    for name, value in saved.items():
+        if value is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = value
+
+
+@pytest.fixture(autouse=True)
 def reset_discovery_caches():
     """Keep mocked entry points and manifest inputs isolated between tests."""
     discovery = sys.modules.get("phlo.plugins.discovery")

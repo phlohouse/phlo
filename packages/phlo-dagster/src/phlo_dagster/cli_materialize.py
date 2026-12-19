@@ -46,6 +46,7 @@ import asyncio
 import json
 import re
 import subprocess
+import tempfile
 import sys
 import time
 import uuid
@@ -68,6 +69,7 @@ from phlo.cli.partitions import parse_partitions
 from phlo_dagster.tagged_materialize import CANCELLED_EXIT_CODE
 from phlo.cli.output import (
     command_failed_error,
+    echo_forwarded_json,
     json_envelope,
     service_unavailable_error,
     user_error,
@@ -1005,10 +1007,14 @@ def _run_forwarded(cmd: list[str], command: list[str]) -> None:
     else:
         # The JSON contract reads this command's output, not the child's
         # file descriptor, so the child's result is echoed through it.
-        result = run_linked(cmd, stdout=subprocess.PIPE, text=True)
+        # stderr goes to a file: run_linked can pipe only one stream, and a
+        # failed child's error document is its last stderr line.
+        with tempfile.TemporaryFile(mode="w+") as stderr:
+            result = run_linked(cmd, stdout=subprocess.PIPE, stderr=stderr, text=True)
+            stderr.seek(0)
+            errors = stderr.read()
         returncode = result.returncode
-        if result.stdout:
-            click.echo(result.stdout.rstrip("\n"))
+        echo_forwarded_json(result.stdout or "", errors)
     if returncode:
         raise click.exceptions.Exit(returncode)
 

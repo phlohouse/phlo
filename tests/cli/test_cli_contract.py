@@ -14,6 +14,14 @@ from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import json_envelope, user_error
 
 
+def _envelope(result):
+    """The JSON document a run printed: the result on stdout, or the error on stderr.
+
+    A failure's error document is the last line of stderr.
+    """
+    return json.loads(result.stdout or result.stderr.strip().splitlines()[-1])
+
+
 def test_machine_parse_error_is_one_json_document():
     @click.command(cls=PhloCommand)
     @click.option("--json", "output_json", is_flag=True)
@@ -22,7 +30,7 @@ def test_machine_parse_error_is_one_json_document():
         raise AssertionError("Must not execute on invalid input")
 
     result = CliRunner().invoke(command, ["--count", "bad", "--json"])
-    payload = json.loads(result.stdout)
+    payload = _envelope(result)
     assert result.exit_code == payload["exit_code"] == 2
     assert payload["reason_code"] == "invalid_arguments"
     assert payload["status"] == "error"
@@ -36,7 +44,7 @@ def test_malformed_machine_flag_is_one_json_error_document():
         raise AssertionError("Must not execute on invalid input")
 
     result = CliRunner().invoke(command, ["--json=true"])
-    payload = json.loads(result.stdout)
+    payload = _envelope(result)
     assert result.exit_code == payload["exit_code"] == 2
     assert payload["reason_code"] == "invalid_arguments"
 
@@ -50,7 +58,7 @@ def test_machine_failure_carries_same_recovery_as_human():
     runner = CliRunner()
     human = runner.invoke(command, [])
     machine = runner.invoke(command, ["--json"])
-    payload = json.loads(machine.stdout)
+    payload = _envelope(machine)
     assert human.exit_code == machine.exit_code == 1
     assert "phlo init" in human.stderr
     assert payload["reason_code"] == "project_missing"
@@ -90,7 +98,7 @@ def test_global_json_refuses_unsupported_command_before_mutation():
 
     result = CliRunner().invoke(root, ["--json", "mutate"])
     assert result.exit_code == 1
-    assert json.loads(result.stdout)["reason_code"] == "json_not_supported"
+    assert _envelope(result)["reason_code"] == "json_not_supported"
 
 
 def test_native_passthrough_json_flag_is_not_phlo_output():
@@ -154,7 +162,7 @@ def test_internal_exception_does_not_expose_secret_details():
 
     result = CliRunner().invoke(command, ["--json"])
     assert "very-secret" not in result.output
-    assert json.loads(result.stdout)["reason_code"] == "internal_error"
+    assert _envelope(result)["reason_code"] == "internal_error"
 
 
 def test_no_json_or_noninteractive_policy_leaks_between_invocations():
@@ -206,7 +214,7 @@ def test_authorization_reason_survives_machine_boundary(monkeypatch):
         raise AssertionError("Denied commands must not run")
 
     result = CliRunner().invoke(command, ["--json"])
-    payload = json.loads(result.stdout)
+    payload = _envelope(result)
     assert result.exit_code == 1
     assert payload["reason_code"] == "forbidden"
     assert "Access denied" in payload["errors"][0]
@@ -221,4 +229,4 @@ def test_variadic_command_path_json_still_uses_boundary():
 
     result = CliRunner().invoke(command, ["services", "oops", "--json"])
     assert result.exit_code == 2
-    assert json.loads(result.stdout)["reason_code"] == "invalid_arguments"
+    assert _envelope(result)["reason_code"] == "invalid_arguments"

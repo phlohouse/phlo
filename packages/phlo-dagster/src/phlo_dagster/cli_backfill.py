@@ -59,7 +59,7 @@ from phlo.cli.infrastructure.container_backend import (
     select_project_container_backend,
 )
 from phlo.cli.infrastructure.utils import get_project_name
-from phlo.cli.output import json_envelope, service_unavailable_error
+from phlo.cli.output import json_envelope, service_unavailable_error, user_error
 from phlo.config_schema import WapConfig
 from phlo.infrastructure import load_wap_config
 from phlo.logging import get_logger
@@ -219,8 +219,8 @@ def backfill(
     partition builds every selected asset (under WAP, published as one commit).
     """
     asset_name = _backfill_target(asset_name, select)
-    console = Console(stderr=True) if output_json else globals()["console"]
-    console.print("\n[bold blue]📦 Asset Backfill[/bold blue]\n")
+    # With --json the result document is the whole output: no banner or progress.
+    console = Console(stderr=True, quiet=True) if output_json else globals()["console"]
     logger.info(
         "dagster_backfill_command_started",
         asset_name=asset_name,
@@ -240,9 +240,14 @@ def backfill(
     # Validate parallel value
     if parallel < 1:
         logger.error("dagster_backfill_parallel_invalid", parallel=parallel)
-        raise click.ClickException("Error: Parallel must be >= 1")
+        raise click.BadParameter("must be 1 or more", param_hint="--parallel")
+
+    wap_config = load_wap_config()
+    if environment is not None and not wap_config.enabled:
+        raise click.UsageError("--environment requires WAP to be enabled.")
 
     # Display backfill plan
+    console.print("\n[bold blue]📦 Asset Backfill[/bold blue]\n")
     console.print(f"[cyan]Asset:[/cyan] {asset_name}")
     console.print(f"[cyan]Total partitions:[/cyan] {len(partition_dates)}")
     console.print(f"[cyan]Parallel workers:[/cyan] {parallel}")
@@ -250,10 +255,6 @@ def backfill(
     if completed_partitions:
         console.print(f"[yellow]Already completed:[/yellow] {len(completed_partitions)}")
         console.print(f"[yellow]Remaining:[/yellow] {len(partition_dates)}")
-
-    wap_config = load_wap_config()
-    if environment is not None and not wap_config.enabled:
-        raise click.UsageError("--environment requires WAP to be enabled.")
     saved_context = None
     if wap_config.enabled:
         from phlo.orchestrators.wap.context import select_wap_target
@@ -374,7 +375,10 @@ def _plan_backfill(
                 "dagster_backfill_resume_state_missing",
                 state_file=str(BACKFILL_STATE_FILE),
             )
-            raise click.ClickException("Error: No backfill state found. Cannot resume.")
+            raise user_error(
+                "No backfill state found, so there is nothing to resume.",
+                reason_code="backfill_state_missing",
+            )
         try:
             state = _load_backfill_state()
             asset_name = state.get("asset_name")
@@ -388,7 +392,10 @@ def _plan_backfill(
                 error=str(e),
                 exc_info=True,
             )
-            raise click.ClickException("Error: Could not read backfill state.")
+            raise user_error(
+                f"Could not read the backfill state in {BACKFILL_STATE_FILE}.",
+                reason_code="backfill_state_unreadable",
+            )
     else:
         if partitions:
             partition_dates = [p.strip() for p in partitions.split(",")]
@@ -397,17 +404,24 @@ def _plan_backfill(
             partition_dates = _generate_partition_dates(start_date, end_date)
         else:
             logger.error("dagster_backfill_partitions_missing")
-            raise click.ClickException(
-                "Error: Must specify either --start-date/--end-date or --partitions"
+            raise user_error(
+                "Pass either --start-date and --end-date, or --partitions.",
+                reason_code="missing_input",
+                exit_code=2,
             )
         if not asset_name:
             logger.error("dagster_backfill_asset_name_missing")
-            raise click.ClickException("Error: Asset name is required")
+            raise user_error(
+                "Pass the asset to backfill.", reason_code="missing_input", exit_code=2
+            )
         completed_partitions = []
         in_flight_wap = {}
     if not asset_name:
         logger.error("dagster_backfill_asset_name_missing")
-        raise click.ClickException("Error: Asset name is required")
+        raise user_error(
+            f"The backfill state in {BACKFILL_STATE_FILE} names no asset, so it cannot resume.",
+            reason_code="backfill_state_unreadable",
+        )
     return str(asset_name), partition_dates, completed_partitions, in_flight_wap
 
 
@@ -479,7 +493,7 @@ def _run_wap_backfill(
     snapshot. Consequently, partitions targeting one branch cannot safely
     overlap, even when the caller requested multiple workers.
     """
-    console = Console(stderr=True) if output_json else globals()["console"]
+    console = Console(stderr=True, quiet=True) if output_json else globals()["console"]
     completed = completed_partitions or []
     remaining = [date for date in partition_dates if date not in completed]
     successful: list[str] = []
@@ -787,9 +801,10 @@ def _wait_for_wap_lifecycle(
                 f"WAP publication needs reconciliation for logical run {logical_run_id}: {reason}"
             )
         _sleep(poll_seconds)
-    raise click.ClickException(
-        f"Timed out waiting for WAP lifecycle of logical run {logical_run_id}; "
-        "run phlo backfill --resume to retry the partition."
+    raise user_error(
+        f"Timed out waiting for WAP lifecycle of logical run {logical_run_id}.",
+        run="phlo backfill --resume",
+        reason_code="wap_lifecycle_timeout",
     )
 
 
@@ -807,7 +822,7 @@ def _generate_partition_dates(start_date: str, end_date: str) -> list[str]:
             start_date=start_date,
             end_date=end_date,
         )
-        raise click.ClickException("Error: Invalid date format. Use YYYY-MM-DD")
+        raise click.BadParameter("use YYYY-MM-DD", param_hint="--start-date/--end-date")
 
     if start > end:
         logger.error(
@@ -815,7 +830,7 @@ def _generate_partition_dates(start_date: str, end_date: str) -> list[str]:
             start_date=start_date,
             end_date=end_date,
         )
-        raise click.ClickException("Error: Start date must be before end date")
+        raise click.BadParameter("must be on or before --end-date", param_hint="--start-date")
 
     dates = []
     current = start
@@ -839,7 +854,7 @@ def _validate_partition_dates(dates: list[str]) -> None:
                 "dagster_backfill_partition_date_invalid",
                 partition_date=date,
             )
-            raise click.ClickException(f"Error: Invalid partition date: {date}. Use YYYY-MM-DD")
+            raise click.BadParameter(f"{date} is not a YYYY-MM-DD date", param_hint="--partitions")
 
 
 def _run_backfill(

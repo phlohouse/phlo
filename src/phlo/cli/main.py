@@ -23,7 +23,7 @@ from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.commands import commands_cmd
 from phlo.cli.commands.doctor import doctor_cmd
 from phlo.cli.commands.support import support_group
-from phlo.cli.contract import HELP_OPTION_NAMES
+from phlo.cli.contract import HELP_OPTION_NAMES, disable_color
 from phlo.cli.lazy import LazyPhloGroup
 from phlo.cli.output import json_envelope, user_error
 from phlo.cli.templates.models import TemplateRenderContext
@@ -37,9 +37,9 @@ logger = get_logger(__name__, service="phlo-cli")
 
 @click.group(cls=LazyPhloGroup, context_settings={"help_option_names": list(HELP_OPTION_NAMES)})
 @click.version_option(version=version("phlo"), prog_name="phlo")
-@click.option("--quiet", is_flag=True, help="Reduce non-essential CLI output.")
-@click.option("--no-color", is_flag=True, help="Disable colorized terminal output.")
-def cli(quiet: bool, no_color: bool) -> None:
+@click.option("--no-color", is_flag=True, help="Disable colored terminal output.")
+@click.pass_context
+def cli(ctx: click.Context, no_color: bool) -> None:
     """
     Phlo - Modern Data Lakehouse Framework
 
@@ -47,11 +47,8 @@ def cli(quiet: bool, no_color: bool) -> None:
 
     Documentation: https://github.com/phlohouse/phlo
     """
-    if quiet:
-        os.environ["PHLO_QUIET"] = "1"
-    if no_color:
-        os.environ["NO_COLOR"] = "1"
-        os.environ["CLICOLOR"] = "0"
+    if no_color or os.environ.get("NO_COLOR"):
+        disable_color(ctx)
     setup_logging()
 
 

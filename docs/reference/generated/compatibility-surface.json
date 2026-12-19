@@ -25,21 +25,6 @@
           "is_flag": true,
           "kind": "option",
           "multiple": false,
-          "name": "quiet",
-          "nargs": 1,
-          "options": [
-            "--quiet"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
           "name": "no_color",
           "nargs": 1,
           "options": [
@@ -1572,10 +1557,11 @@
           "is_flag": true,
           "kind": "option",
           "multiple": false,
-          "name": "force",
+          "name": "yes",
           "nargs": 1,
           "options": [
-            "--force"
+            "--yes",
+            "-y"
           ],
           "required": false,
           "secondary_options": [],
@@ -7160,6 +7146,22 @@
           "options": [],
           "required": true,
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "yes",
+          "nargs": 1,
+          "options": [
+            "--yes",
+            "-y"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -7315,6 +7317,22 @@
           "options": [],
           "required": true,
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "yes",
+          "nargs": 1,
+          "options": [
+            "--yes",
+            "-y"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -8774,6 +8792,22 @@
           "nargs": 1,
           "options": [
             "--keep-running"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "yes",
+          "nargs": 1,
+          "options": [
+            "--yes",
+            "-y"
           ],
           "required": false,
           "secondary_options": [],
@@ -10923,6 +10957,22 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "yes",
+          "nargs": 1,
+          "options": [
+            "--yes",
+            "-y"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         },
         {
           "default": false,

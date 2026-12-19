@@ -18,6 +18,8 @@ from phlo.cli.commands.services.logs import logs_cmd
 
 def test_services_logs_accepts_multiple_services_and_log_options(monkeypatch) -> None:
     captured: list[list[str]] = []
+    # NO_COLOR would add --no-color to the compose command.
+    monkeypatch.delenv("NO_COLOR", raising=False)
 
     monkeypatch.setattr(
         "phlo.cli.commands.services.logs.require_container_backend",

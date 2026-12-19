@@ -14,6 +14,7 @@ import click
 
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import (
+    user_error,
     empty_file_error,
     exclusive_options_error,
     file_read_error,
@@ -119,8 +120,10 @@ def duckdb_portability(paths: tuple[Path, ...]) -> None:
     targets = list(paths)
     if not targets:
         if not DEFAULT_COMPILED.exists():
-            raise click.ClickException(
-                f"{DEFAULT_COMPILED} does not exist; run `phlo dbt compile` or pass SQL paths."
+            raise user_error(
+                f"{DEFAULT_COMPILED} does not exist; compile the dbt project or pass SQL paths.",
+                run="phlo dbt compile",
+                reason_code="compiled_sql_missing",
             )
         targets = [DEFAULT_COMPILED]
     checked, issues = check_paths(targets)

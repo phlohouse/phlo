@@ -9,6 +9,14 @@ from click.testing import CliRunner
 from phlo_dagster import cli_backfill, cli_materialize, cli_status
 
 
+def _envelope(result):
+    """The JSON document a run printed: the result on stdout, or the error on stderr.
+
+    A failure's error document is the last line of stderr.
+    """
+    return json.loads(result.stdout or result.stderr.strip().splitlines()[-1])
+
+
 @pytest.fixture(autouse=True)
 def _isolated_wap_queue(monkeypatch, tmp_path):
     """WAP launches queue in the project's .phlo: keep each test's out of the checkout."""
@@ -131,7 +139,7 @@ def test_backfill_json_validation_error(monkeypatch):
         cli_backfill.backfill, ["orders", "--partitions", "not-a-date", "--json"]
     )
     assert result.exit_code != 0
-    assert json.loads(result.stdout)["status"] == "error"
+    assert _envelope(result)["status"] == "error"
 
 
 @pytest.mark.parametrize(
@@ -178,7 +186,7 @@ def test_materialize_wap_without_durable_binding_is_not_submitted(
     monkeypatch.setattr(cli_materialize, "wait_for_dagster_http", _ready)
     result = CliRunner().invoke(cli_materialize.materialize, ["orders", "--json"])
     assert result.exit_code != 0
-    payload = json.loads(result.stdout)
+    payload = _envelope(result)
     assert payload["status"] == status
     assert error in str(payload["errors"])
     if run_id:

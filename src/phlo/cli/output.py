@@ -262,3 +262,27 @@ def service_unavailable_error(
         details=[f"Make sure the {service} service is running."],
         run=run,
     )
+
+
+def echo_forwarded_json(stdout: str, stderr: str) -> None:
+    """Relay a forwarded ``phlo ... --json`` run as this command's own output.
+
+    A failed child writes nothing to stdout and its error document as the last
+    line of stderr; that document becomes this command's result so the JSON
+    boundary reports it once. Other stderr lines pass through unchanged.
+    """
+    lines = stderr.splitlines()
+    document = None
+    if not stdout.strip() and lines:
+        try:
+            candidate = json.loads(lines[-1])
+        except ValueError:
+            candidate = None
+        if isinstance(candidate, dict) and "errors" in candidate:
+            document = lines.pop()
+    for line in lines:
+        click.echo(line, err=True)
+    if document is not None:
+        click.echo(document)
+    elif stdout:
+        click.echo(stdout, nl=False)

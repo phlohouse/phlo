@@ -26,6 +26,7 @@ from click.core import ParameterSource
 
 from phlo.cli.commands.services.common import parse_service_args, run_compose
 from phlo.cli.commands.services.utils import ensure_compose_project, require_container_backend
+from phlo.cli.contract import color_disabled
 from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.logging import get_logger
@@ -138,6 +139,7 @@ def logs_cmd(
         phlo logs --runs
         phlo logs --all trino
     """
+    no_color = no_color or color_disabled()
     if run_ref or list_runs_flag:
         if raw_output or services or service_options:
             raise click.UsageError("--run and --runs show runs, not services; drop the others.")

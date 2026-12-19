@@ -109,7 +109,7 @@ def test_services_add_and_remove_keep_phlo_yaml_comments(
     assert "pgweb stays off until the team needs it" in text
     assert "set by ops" in text
 
-    removed = runner.invoke(remove_module.remove_cmd, ["pgweb", "--keep-running"])
+    removed = runner.invoke(remove_module.remove_cmd, ["pgweb", "--keep-running", "--yes"])
     assert removed.exit_code == 0, removed.output
     text = (tmp_path / "phlo.yaml").read_text(encoding="utf-8")
     assert "pgweb" in yaml.safe_load(text)["services"]["disabled"]

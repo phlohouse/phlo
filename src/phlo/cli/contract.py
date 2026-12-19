@@ -14,6 +14,7 @@ import functools
 import io
 import json
 import logging
+import os
 import sys
 from collections.abc import Sequence
 from contextlib import redirect_stdout
@@ -25,12 +26,99 @@ import click
 from phlo.cli.output import json_envelope, user_error
 
 _CONFIGURED_COMMANDS: WeakSet[click.Command] = WeakSet()
+_GLOBAL_OPTION_COMMANDS: WeakSet[click.Command] = WeakSet()
 
 #: Every command accepts both spellings; child contexts inherit them from the root.
 HELP_OPTION_NAMES = ("-h", "--help")
 
 #: Exit code for an invocation the user cancelled (Ctrl+C, or No at a prompt).
 CANCELLED_EXIT_CODE = 130
+
+#: Options every command takes wherever they appear, listed once in root help.
+GLOBAL_OPTION_NAMES = ("--no-color", "--non-interactive")
+
+#: The line every help page but the root's ends its options with.
+GLOBAL_OPTIONS_POINTER = "Global Options: See `phlo --help`"
+
+
+def disable_color(ctx: click.Context) -> None:
+    """Turn colour off for this invocation and for the tools it runs."""
+    os.environ["NO_COLOR"] = "1"
+    os.environ["CLICOLOR"] = "0"
+    current: click.Context | None = ctx
+    while current is not None:
+        current.color = False
+        current = current.parent
+
+
+def color_disabled() -> bool:
+    """Whether this invocation runs without colour (``--no-color`` or ``NO_COLOR``)."""
+    ctx = click.get_current_context(silent=True)
+    return bool(os.environ.get("NO_COLOR")) or (ctx is not None and ctx.color is False)
+
+
+def _set_no_color(ctx: click.Context, param: click.Parameter, value: bool) -> None:
+    if value:
+        disable_color(ctx)
+
+
+def _chain_no_color(option: click.Parameter) -> None:
+    """Make a command's own ``--no-color`` turn colour off everywhere too."""
+    own = option.callback
+
+    def callback(ctx: click.Context, param: click.Parameter, value: Any) -> Any:
+        _set_no_color(ctx, param, value)
+        return own(ctx, param, value) if own is not None else value
+
+    option.callback = callback
+
+
+class GlobalOption(click.Option):
+    """A global option a command takes implicitly; described once, at the root."""
+
+
+def _add_global_options(command: click.Command) -> None:
+    """Let ``command`` take the global options too, unless it hands options on.
+
+    The options are hidden from its own help, which points to root help
+    instead. A command that already has one of these options keeps its own.
+    """
+    if passes_options_through(command) or command in _GLOBAL_OPTION_COMMANDS:
+        return
+    _GLOBAL_OPTION_COMMANDS.add(command)
+    taken = {name for param in command.params for name in (*param.opts, *param.secondary_opts)}
+    for param in command.params:
+        if "--no-color" in param.opts and not isinstance(param, GlobalOption):
+            _chain_no_color(param)
+    for name in GLOBAL_OPTION_NAMES:
+        if name not in taken:
+            command.params.append(
+                GlobalOption(
+                    [name],
+                    is_flag=True,
+                    expose_value=False,
+                    hidden=True,
+                    callback=_set_no_color if name == "--no-color" else _set_mode,
+                )
+            )
+    original = command.format_options
+
+    @functools.wraps(original)
+    def format_options(ctx: click.Context, formatter: click.HelpFormatter) -> None:
+        if ctx.parent is not None:
+            original(ctx, formatter)
+            formatter.write_paragraph()
+            formatter.write_text(GLOBAL_OPTIONS_POINTER)
+            return
+        # Every root option works with any command, so root help names them so.
+        rows = [row for param in command.get_params(ctx) if (row := param.get_help_record(ctx))]
+        if rows:
+            with formatter.section("Global Options"):
+                formatter.write_dl(rows)
+        if isinstance(command, click.Group):
+            command.format_commands(ctx, formatter)
+
+    cast(Any, command).format_options = format_options
 
 
 def _without_markdown_fences(text: str) -> str:
@@ -248,6 +336,7 @@ def _configure(command: click.Command) -> None:
             _configure(child)
     if isinstance(command, (PhloCommand, PhloGroup)) or command in _CONFIGURED_COMMANDS:
         return
+    _add_global_options(command)
     original = command.invoke
     target = cast(Any, command)
     _set_help_names(command)
@@ -398,7 +487,13 @@ class _InvocationBoundary(click.Command):
         content, error, exit_code = execution
         payload, exit_code = self._build_json_payload(args, content, error, exit_code)
         payload["exit_code"] = exit_code
-        click.echo(json.dumps(payload, indent=2, sort_keys=True))
+        if exit_code and not payload.get("data"):
+            # A failure with no result: stdout stays empty and the error
+            # document is the one line on stderr. Results that carry per-item
+            # failures (data set) stay on stdout.
+            click.echo(json.dumps(payload, sort_keys=True), err=True)
+        else:
+            click.echo(json.dumps(payload, indent=2, sort_keys=True))
         if standalone_mode:
             raise SystemExit(exit_code)
         if exit_code:
@@ -408,6 +503,10 @@ class _InvocationBoundary(click.Command):
 
 class PhloCommand(_InvocationBoundary):
     """A command with structured failures when its --json option is selected."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        _add_global_options(self)
 
     def invoke(self, ctx: click.Context) -> Any:
         _prepare_command(ctx, self)
@@ -443,6 +542,7 @@ class PhloGroup(_InvocationBoundary, click.Group):
                 ),
             ]
         )
+        _add_global_options(self)
 
     def add_command(self, cmd: click.Command, name: str | None = None) -> None:
         _configure(cmd)

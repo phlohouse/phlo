@@ -14,7 +14,7 @@ import json
 import os
 import re
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -164,9 +164,18 @@ class WapDiscards:
 
 
 def request_discard(
-    project_root: Path, logical_run_id: str, *, actor: str, reason: str | None = None
+    project_root: Path,
+    logical_run_id: str,
+    *,
+    actor: str,
+    reason: str | None = None,
+    approve: Callable[[], None] | None = None,
 ) -> dict[str, Any]:
-    """Ask for an ended, unpublished run's staging data to be deleted now."""
+    """Ask for an ended, unpublished run's staging data to be deleted now.
+
+    ``approve`` runs once the run is known to be discardable and before the
+    request is recorded, so a caller can ask a person first (it raises to stop).
+    """
     from phlo.wap_evidence import WapEvidence
 
     try:
@@ -176,4 +185,6 @@ def request_discard(
     refusal = discard_refusal(report)
     if refusal is not None:
         raise DiscardError(f"Cannot discard {logical_run_id}: {refusal}")
+    if approve is not None:
+        approve()
     return WapDiscards(project_root).record(logical_run_id, actor=actor, reason=reason)

@@ -31,23 +31,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Reduce non-essential CLI output.",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "quiet",
-          "nargs": 1,
-          "options": [
-            "--quiet"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Disable colorized terminal output.",
+          "help": "Disable colored terminal output.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -1926,12 +1910,12 @@
     },
     {
       "capabilities": {
-        "confirmation_flag": false,
+        "confirmation_flag": true,
         "dry_run": false,
         "json": false
       },
       "command": "phlo branch delete",
-      "description": "Delete a branch.",
+      "description": "Delete a branch, and every commit only it holds.",
       "kind": "command",
       "package": "phlo-nessie",
       "parameters": [
@@ -1948,14 +1932,15 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Force delete non-empty branch",
+          "help": "Do not ask for confirmation.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
-          "name": "force",
+          "name": "yes",
           "nargs": 1,
           "options": [
-            "--force"
+            "--yes",
+            "-y"
           ],
           "required": false,
           "secondary_options": [],
@@ -10507,7 +10492,7 @@
     },
     {
       "capabilities": {
-        "confirmation_flag": false,
+        "confirmation_flag": true,
         "dry_run": false,
         "json": false
       },
@@ -10525,6 +10510,23 @@
           "options": [],
           "required": true,
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Do not ask for confirmation.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "yes",
+          "nargs": 1,
+          "options": [
+            "--yes",
+            "-y"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -10696,7 +10698,7 @@
     },
     {
       "capabilities": {
-        "confirmation_flag": false,
+        "confirmation_flag": true,
         "dry_run": false,
         "json": false
       },
@@ -10714,6 +10716,23 @@
           "options": [],
           "required": true,
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Do not ask for confirmation.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "yes",
+          "nargs": 1,
+          "options": [
+            "--yes",
+            "-y"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -12346,12 +12365,12 @@
     },
     {
       "capabilities": {
-        "confirmation_flag": false,
+        "confirmation_flag": true,
         "dry_run": false,
         "json": false
       },
       "command": "phlo services remove",
-      "description": "Remove a service from the project.",
+      "description": "Remove a service, and the services that depend on it, from the project.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -12376,6 +12395,23 @@
           "nargs": 1,
           "options": [
             "--keep-running"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Do not ask for confirmation.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "yes",
+          "nargs": 1,
+          "options": [
+            "--yes",
+            "-y"
           ],
           "required": false,
           "secondary_options": [],
@@ -15076,7 +15112,7 @@
     },
     {
       "capabilities": {
-        "confirmation_flag": false,
+        "confirmation_flag": true,
         "dry_run": false,
         "json": true
       },
@@ -15110,6 +15146,23 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Do not ask for confirmation.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "yes",
+          "nargs": 1,
+          "options": [
+            "--yes",
+            "-y"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         },
         {
           "default": false,

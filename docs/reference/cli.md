@@ -15,7 +15,6 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `version` | option | `--version` | `boolean` | false | `false` | flag |
-| `quiet` | option | `--quiet` | `boolean` | false | `false` | flag |
 | `no_color` | option | `--no-color` | `boolean` | false | `false` | flag |
 | `json` | option | `--json` | `boolean` | false | `false` | flag |
 | `non_interactive` | option | `--non-interactive` | `boolean` | false | `false` | flag |
@@ -443,14 +442,14 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 ## `phlo branch delete`
 
-Delete a branch.
+Delete a branch, and every commit only it holds.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=true`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `branch_name` | argument | none | `text` | true | `Sentinel.UNSET` | none |
-| `force` | option | `--force` | `boolean` | false | `false` | flag |
+| `yes` | option | `--yes` `-y` | `boolean` | false | `false` | flag |
 
 ## `phlo branch diff`
 
@@ -2252,11 +2251,12 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 Stop an age key decrypting new versions of the secrets.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=true`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `recipient` | argument | none | `text` | true | `Sentinel.UNSET` | none |
+| `yes` | option | `--yes` `-y` | `boolean` | false | `false` | flag |
 
 ## `phlo secrets rotate`
 
@@ -2298,11 +2298,12 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 Remove a secret.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=true`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `name` | argument | none | `text` | true | `Sentinel.UNSET` | none |
+| `yes` | option | `--yes` `-y` | `boolean` | false | `false` | flag |
 
 ## `phlo secrets use`
 
@@ -2537,14 +2538,15 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 ## `phlo services remove`
 
-Remove a service from the project.
+Remove a service, and the services that depend on it, from the project.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=true`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `service_name` | argument | none | `text` | true | `Sentinel.UNSET` | none |
 | `keep_running` | option | `--keep-running` | `boolean` | false | `false` | flag |
+| `yes` | option | `--yes` `-y` | `boolean` | false | `false` | flag |
 
 ## `phlo services reset`
 
@@ -3034,12 +3036,13 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 Delete an ended, unpublished run's staging branch now, not at retention.
 
-Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=true`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `run_id` | argument | none | `text` | true | `Sentinel.UNSET` | none |
 | `reason` | option | `--reason` | `text` | false | `Sentinel.UNSET` | none |
+| `yes` | option | `--yes` `-y` | `boolean` | false | `false` | flag |
 | `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo wap list`

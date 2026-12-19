@@ -64,7 +64,7 @@ from phlo.cli.infrastructure.container_backend import (
     select_project_container_backend,
 )
 from phlo.cli.infrastructure.utils import get_project_name
-from phlo.cli.output import missing_compose_file_error
+from phlo.cli.output import missing_compose_file_error, user_error
 from phlo.config.layout import env_defaults_path, env_secrets_path
 from phlo.config.project_secrets import (
     is_managed,
@@ -281,10 +281,12 @@ def _wait_for_services_ready(
                 timeout_seconds=timeout_seconds,
                 services=rendered,
             )
-            raise click.ClickException(
+            raise user_error(
                 f"services did not become ready within {timeout_seconds:g}s: {rendered}. "
-                "Containers were left running for inspection. Run `phlo services list` and "
-                "`phlo services logs <service>` for details."
+                "Containers were left running for inspection; "
+                "`phlo services logs <service>` shows why a service is not ready.",
+                run="phlo services list",
+                reason_code="services_not_ready",
             )
         observed = _project_service_statuses(backend, project_name, deadline=deadline)
         if observed is None or (not observed and latest and _readiness_monotonic() >= deadline):
@@ -326,10 +328,12 @@ def _wait_for_services_ready(
                 timeout_seconds=timeout_seconds,
                 services=rendered,
             )
-            raise click.ClickException(
+            raise user_error(
                 f"services did not become ready within {timeout_seconds:g}s: {rendered}. "
-                "Containers were left running for inspection. Run `phlo services list` and "
-                "`phlo services logs <service>` for details."
+                "Containers were left running for inspection; "
+                "`phlo services logs <service>` shows why a service is not ready.",
+                run="phlo services list",
+                reason_code="services_not_ready",
             )
         _readiness_sleep(poll_seconds)
 
@@ -583,17 +587,19 @@ def _expand_requested_services(
         # A package stopped shipping the service, or was uninstalled, while
         # phlo.yaml still enables it: say so instead of suggesting a regenerate
         # that cannot bring it back.
-        raise click.ClickException(
+        raise user_error(
             f"phlo.yaml enables {', '.join(uninstalled)}, which no installed package "
-            "provides any more. Remove it with "
-            + " and ".join(f"`phlo services remove {name}`" for name in uninstalled)
-            + ", or install the package that provides it."
+            "provides any more. Remove it, or install the package that provides it.",
+            run=" && ".join(f"phlo services remove {name} --yes" for name in uninstalled),
+            reason_code="service_not_installed",
         )
     if unknown_services:
-        raise click.ClickException(
+        raise user_error(
             f"Unknown service name(s): {', '.join(unknown_services)}. "
-            "Not present in generated Compose; check your service selection and run "
-            "`phlo services init --force` to regenerate it."
+            "Not present in generated Compose; check your service selection and "
+            "regenerate it.",
+            run="phlo services init --force",
+            reason_code="unknown_service",
         )
 
     # Rendered dependencies already name the providers bound to each role.

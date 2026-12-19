@@ -8,7 +8,9 @@ exit 2 and names the option to pass instead. Cancelling exits 130.
 
 from __future__ import annotations
 
+import ast
 import json
+import re
 from pathlib import Path
 
 import click
@@ -17,12 +19,19 @@ from click.testing import CliRunner
 
 from phlo.cli.contract import (
     CANCELLED_EXIT_CODE,
+    GLOBAL_OPTION_NAMES,
+    GLOBAL_OPTIONS_POINTER,
     PhloCommand,
     PhloGroup,
     passes_options_through,
 )
 from phlo.cli.main import cli
 from phlo.cli.output import confirm_action, is_interactive, prompt_value
+
+
+def _envelope(result):
+    """The JSON document a run printed: the result on stdout, or the error on stderr."""
+    return json.loads(result.stdout or result.stderr)
 
 
 def _command_paths() -> list[tuple[tuple[str, ...], click.Command]]:
@@ -235,7 +244,8 @@ def test_secrets_rotate_json_still_needs_yes(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(secret_rotation, "rotate", lambda *a, **k: rotated.append(a))
     result = CliRunner().invoke(cli, ["secrets", "rotate", "--json"])
     assert result.exit_code == 2, result.output
-    assert '"confirmation_required"' in result.stdout
+    assert '"confirmation_required"' in result.stderr
+    assert result.stdout == ""
     assert rotated == []
 
 
@@ -258,6 +268,97 @@ def test_no_option_prompts_while_parsing() -> None:
     assert prompting == []
 
 
+def test_every_command_takes_the_global_options() -> None:
+    """``--no-color`` and ``--non-interactive`` work after any command, not only before it."""
+    missing = [
+        f"{' '.join(path) or 'phlo'} {name}"
+        for path, command in COMMANDS
+        if not _passes_through(command)
+        for name in GLOBAL_OPTION_NAMES
+        if not any(name in param.opts for param in command.params)
+    ]
+    assert missing == []
+
+
+def test_non_interactive_after_the_command_turns_prompts_off() -> None:
+    seen: list[bool] = []
+
+    @click.command("drop")
+    def drop() -> None:
+        seen.append(bool(click.get_current_context().meta.get("phlo_non_interactive")))
+
+    group = PhloGroup("demo")
+    group.add_command(drop)
+    result = CliRunner().invoke(group, ["drop", "--non-interactive"])
+    assert result.exit_code == 0, result.output
+    assert seen == [True]
+
+
+def test_no_color_after_the_command_turns_colour_off(monkeypatch) -> None:
+    seen: list[bool | None] = []
+
+    @click.command("paint")
+    @click.pass_context
+    def paint(ctx: click.Context) -> None:
+        seen.append(ctx.color)
+
+    group = PhloGroup("demo")
+    group.add_command(paint)
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.delenv("CLICOLOR", raising=False)
+    result = CliRunner().invoke(group, ["paint", "--no-color"], color=True)
+    assert result.exit_code == 0, result.output
+    assert seen == [False]
+
+
+def test_help_points_to_root_for_global_options() -> None:
+    root = CliRunner().invoke(cli, ["--help"])
+    assert "Global Options:\n" in root.output
+    leaf = CliRunner().invoke(cli, ["services", "list", "--help"])
+    assert leaf.output.rstrip().endswith(GLOBAL_OPTIONS_POINTER)
+    assert "--non-interactive" not in leaf.output
+
+
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+_RECOVERY_COMMAND = re.compile(r"`phlo [^`]+`|Run:? `?phlo |run `?phlo ")
+
+
+def _raw_click_errors() -> list[tuple[str, str]]:
+    """Return every ``click.ClickException(...)`` written in phlo's source, with its text."""
+    roots = [_REPO_ROOT / "src" / "phlo", *sorted((_REPO_ROOT / "packages").glob("*/src"))]
+    found = []
+    for root in roots:
+        for path in sorted(root.rglob("*.py")):
+            source = path.read_text(encoding="utf-8")
+            if "ClickException(" not in source:
+                continue
+            for node in ast.walk(ast.parse(source)):
+                if (
+                    isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Attribute)
+                    and node.func.attr == "ClickException"
+                ):
+                    where = f"{path.relative_to(_REPO_ROOT)}:{node.lineno}"
+                    found.append((where, ast.get_source_segment(source, node) or ""))
+    return found
+
+
+def test_errors_that_name_a_recovery_command_carry_it() -> None:
+    """A recovery command in the prose belongs in ``user_error(run=...)``.
+
+    That puts it in the ``Run:`` line people read and in ``next_steps`` for
+    ``--json`` callers; a raw ClickException gives agents nothing to run.
+    """
+    raw = [where for where, text in _raw_click_errors() if _RECOVERY_COMMAND.search(text)]
+    assert raw == []
+
+
+def test_error_text_does_not_repeat_click_prefix() -> None:
+    """Click already prints ``Error: `` before the message."""
+    doubled = [where for where, text in _raw_click_errors() if re.search(r'f?"Error: ', text)]
+    assert doubled == []
+
+
 @pytest.mark.parametrize("extra", [[], ["--json"]])
 def test_workflow_create_names_missing_options_without_a_terminal(
     tmp_path, monkeypatch, extra: list[str]
@@ -267,6 +368,82 @@ def test_workflow_create_names_missing_options_without_a_terminal(
     assert result.exit_code == 2, result.output
     assert "--domain and --unique-key" in result.stderr + result.output
     assert not (tmp_path / "workflows").exists()
+
+
+DESTRUCTIVE = [
+    ("secrets", "unset"),
+    ("secrets", "recipients", "remove"),
+    ("secrets", "rotate"),
+    ("branch", "delete"),
+    ("services", "remove"),
+    ("services", "reset"),
+    ("services", "stop"),
+    ("wap", "discard"),
+    ("migrate", "schema", "apply"),
+]
+
+
+@pytest.mark.parametrize("path", DESTRUCTIVE, ids=[" ".join(p) for p in DESTRUCTIVE])
+def test_destructive_commands_ask_first_and_take_yes(path: tuple[str, ...]) -> None:
+    command = dict(COMMANDS)[path]
+    assert any("--yes" in getattr(param, "opts", []) for param in command.params), path
+
+
+def test_secrets_recipients_remove_needs_yes_without_a_terminal(monkeypatch, tmp_path) -> None:
+    from phlo.config import project_secrets as store
+
+    removed: list[str] = []
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".phlo").mkdir()
+    monkeypatch.setattr(store, "remove_recipient", lambda _dir, key: removed.append(key))
+    refused = CliRunner().invoke(cli, ["secrets", "recipients", "remove", "age1abc"])
+    assert refused.exit_code == 2, refused.output
+    assert "whoever holds only that key" in refused.stderr
+    assert removed == []
+    approved = CliRunner().invoke(cli, ["secrets", "recipients", "remove", "age1abc", "--yes"])
+    assert approved.exit_code == 0, approved.output
+    assert removed == ["age1abc"]
+
+
+def test_a_commands_own_no_color_also_turns_click_colour_off(monkeypatch) -> None:
+    seen: list[bool | None] = []
+
+    @click.command("paint")
+    @click.option("--no-color", is_flag=True)
+    @click.pass_context
+    def paint(ctx: click.Context, no_color: bool) -> None:
+        seen.append(ctx.color)
+
+    group = PhloGroup("demo")
+    group.add_command(paint)
+    # --no-color writes NO_COLOR for child tools; keep it out of later tests.
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.delenv("CLICOLOR", raising=False)
+    result = CliRunner().invoke(group, ["paint", "--no-color"], color=True)
+    assert result.exit_code == 0, result.output
+    assert seen == [False]
+
+
+def test_wap_discard_asks_before_recording(monkeypatch, tmp_path) -> None:
+    import phlo.wap_discard as wap_discard
+
+    recorded: list[str] = []
+
+    def fake_request(_root, run_id, *, actor, reason=None, approve=None):
+        if approve is not None:
+            approve()
+        recorded.append(run_id)
+        return {"run_id": run_id, "actor": actor}
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(wap_discard, "request_discard", fake_request)
+    refused = CliRunner().invoke(cli, ["wap", "discard", "run-1"])
+    assert refused.exit_code == 2, refused.output
+    assert "cannot be undone" in refused.stderr
+    assert recorded == []
+    approved = CliRunner().invoke(cli, ["wap", "discard", "run-1", "--yes"])
+    assert approved.exit_code == 0, approved.output
+    assert recorded == ["run-1"]
 
 
 def test_stopping_with_volumes_asks_first(tmp_path, monkeypatch) -> None:
@@ -307,3 +484,109 @@ def test_only_an_unavailable_settings_store_says_start_the_stack() -> None:
 
     assert _is_settings_store_unavailable(StorageUnavailableError("down"))
     assert not _is_settings_store_unavailable(StorageCorruptionError("bad value"))
+
+
+_CHILD_ERROR = (
+    '{"data": null, "errors": ["boom"], "exit_code": 1, "next_steps": [], '
+    '"reason_code": "child_failed", "schema_version": 1, "status": "error", "warnings": []}'
+)
+
+
+def test_retention_relays_a_failed_child_error_document(monkeypatch) -> None:
+    import subprocess
+    from types import SimpleNamespace
+
+    def run(command, check, stdout, stderr, text):
+        assert stderr == subprocess.PIPE
+        return subprocess.CompletedProcess(command, 1, stdout="", stderr=_CHILD_ERROR + "\n")
+
+    monkeypatch.setattr("phlo.cli.commands.retention.subprocess.run", run)
+    monkeypatch.setattr("phlo.cli.commands.services.utils.ensure_phlo_dir", lambda: Path())
+    monkeypatch.setattr(
+        "phlo.cli.infrastructure.compose.compose_base_cmd", lambda **_: ["docker", "compose"]
+    )
+    monkeypatch.setattr("phlo.cli.infrastructure.utils.get_project_name", lambda: "p")
+    monkeypatch.setattr("phlo.cli.infrastructure.compose.host_identity_exec_args", lambda s: [])
+    monkeypatch.setattr(
+        "phlo.orchestrators.selection.get_active_orchestrator",
+        lambda: SimpleNamespace(exec_service_name=lambda: "dagster"),
+    )
+    monkeypatch.setattr("phlo.plugins.compose.secret_env.with_secret_env", lambda child: child)
+
+    result = CliRunner().invoke(cli, ["retention", "run", "--json"])
+
+    assert result.exit_code == 1, result.output
+    assert result.stdout == ""
+    lines = result.stderr.strip().splitlines()
+    assert len(lines) == 1, result.stderr
+    assert json.loads(lines[0])["reason_code"] == "child_failed"
+
+
+def test_upgrade_relaunch_relays_a_failed_child_error_document(monkeypatch, capsys) -> None:
+    import subprocess
+    import sys
+
+    from phlo.cli.commands import upgrade as upgrade_cli
+
+    def run(argv, env, capture_output, text):
+        assert capture_output
+        return subprocess.CompletedProcess(argv, 1, stdout="", stderr=_CHILD_ERROR + "\n")
+
+    monkeypatch.setattr(upgrade_cli.subprocess, "run", run)
+    monkeypatch.setattr(sys, "argv", ["phlo", "upgrade", "plan", "--json"])
+    with click.Context(click.Command("phlo")), pytest.raises(SystemExit) as stopped:
+        upgrade_cli._relaunch({"phlo": "9.9.9"})
+
+    assert stopped.value.code == 1
+    printed = capsys.readouterr()
+    # The child's error document becomes this command's result, for the JSON boundary.
+    assert json.loads(printed.out)["reason_code"] == "child_failed"
+    assert printed.err == ""
+
+
+@pytest.mark.parametrize("child_code", [0, 1])
+def test_semantic_query_relays_its_service_childs_json_result(monkeypatch, child_code) -> None:
+    import subprocess
+
+    from phlo.cli.commands import semantic as semantic_cli
+
+    success = (
+        '{"data": {"rows": []}, "errors": [], "exit_code": 0, "next_steps": [], '
+        '"reason_code": null, "schema_version": 1, "status": "success", "warnings": []}'
+    )
+
+    def run(command, check, capture_output, text):
+        assert capture_output
+        if child_code:
+            return subprocess.CompletedProcess(command, 1, stdout="", stderr=_CHILD_ERROR + "\n")
+        return subprocess.CompletedProcess(command, 0, stdout=success + "\n", stderr="")
+
+    monkeypatch.setattr(semantic_cli.subprocess, "run", run)
+    monkeypatch.setattr("phlo.cli.commands.services.utils.ensure_phlo_dir", lambda: Path())
+    monkeypatch.setattr(semantic_cli, "_query_client_service", lambda _dir: "dagster")
+    monkeypatch.setattr(
+        "phlo.cli.infrastructure.compose.compose_base_cmd", lambda **_: ["docker", "compose"]
+    )
+    monkeypatch.setattr("phlo.cli.infrastructure.utils.get_project_name", lambda: "p")
+    monkeypatch.setattr("phlo.cli.infrastructure.compose.host_identity_exec_args", lambda s: [])
+    monkeypatch.setattr("phlo.plugins.compose.secret_env.with_secret_env", lambda child: child)
+
+    result = CliRunner().invoke(cli, ["semantic", "query", "--metric", "revenue", "--json"])
+
+    assert result.exit_code == child_code, result.output
+    if child_code:
+        assert result.stdout == ""
+        lines = result.stderr.strip().splitlines()
+        assert len(lines) == 1, result.stderr
+        assert json.loads(lines[0])["reason_code"] == "child_failed"
+    else:
+        assert json.loads(result.stdout)["data"] == {"rows": []}
+
+
+def test_forwarded_error_document_survives_whitespace_on_stdout(capsys) -> None:
+    from phlo.cli.output import echo_forwarded_json
+
+    echo_forwarded_json("\n", "a warning\n" + _CHILD_ERROR + "\n")
+    printed = capsys.readouterr()
+    assert json.loads(printed.out)["reason_code"] == "child_failed"
+    assert printed.err == "a warning\n"

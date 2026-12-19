@@ -668,7 +668,7 @@ def test_logs_with_nothing_else_shows_now_and_unusual(tmp_path: Path, monkeypatc
     assert "failed: ContractError: contract failed" in shown.output
     assert "phlo logs --follow" in shown.output
     wider = CliRunner().invoke(logs_cmd, ["--since", "2d", "--json"])
-    body = json.loads(wider.output)
+    body = json.loads(wider.stdout)  # the answer is stdout; stderr may carry logs
     assert body["window_seconds"] == 2 * 86400
     assert [item["kind"] for item in body["unusual"]] == ["failed"]
 

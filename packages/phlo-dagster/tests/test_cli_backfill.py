@@ -36,6 +36,14 @@ from phlo_dagster.cli_backfill import (
 pytestmark = pytest.mark.usefixtures("synthetic_wap_context")
 
 
+def _envelope(result):
+    """The JSON document a run printed: the result on stdout, or the error on stderr.
+
+    A failure's error document is the last line of stderr.
+    """
+    return json.loads(result.stdout or result.stderr.strip().splitlines()[-1])
+
+
 @pytest.fixture(autouse=True)
 def _isolated_checkpoint(monkeypatch, tmp_path):
     """Each test owns its checkpoint lock: the default is relative to a cwd that
@@ -204,7 +212,7 @@ def test_resume_empty_and_dry_run(monkeypatch, tmp_path, output_json, enabled):
 
 
 @pytest.mark.parametrize(
-    "contents,message", [("invalid", "Could not read"), ("{}", "Asset name is required")]
+    "contents,message", [("invalid", "Could not read"), ("{}", "names no asset")]
 )
 def test_resume_invalid_state_precedes_parallel_validation(
     monkeypatch, tmp_path, contents, message
@@ -256,7 +264,12 @@ def test_wap_failure_envelope_and_readiness_order(monkeypatch, tmp_path, saved, 
     assert result.exit_code == 1
     assert order == ["ready", "discover", "execute"]
     if output_json:
-        payload = json.loads(result.stdout)
+        # Partial progress is a result (stdout); a failure with none is the error line.
+        if saved:
+            payload = json.loads(result.stdout)
+        else:
+            assert result.stdout == ""
+            payload = json.loads(result.stderr.strip().splitlines()[-1])
         assert payload["status"] == ("partial" if saved else "error")
         assert payload["data"] == (saved or {})
         assert payload["errors"] == ["promotion failed"]
@@ -276,7 +289,7 @@ def test_wap_token_required_before_readiness(monkeypatch):
     result = CliRunner().invoke(backfill, ["asset", "--partitions", "2024-01-01", "--json"])
     assert result.exit_code == 1
     assert "ACCESS_TOKEN is required" in result.output
-    assert json.loads(result.stdout)["reason_code"] != "backfill_incomplete"
+    assert _envelope(result)["reason_code"] != "backfill_incomplete"
 
 
 def test_wap_text_preview_is_bounded_without_execution(monkeypatch):
@@ -328,11 +341,12 @@ class TestBackfillDateGeneration:
             backfill,
             ["test_asset", "--start-date", "2024-01-05", "--end-date", "2024-01-01"],
         )
-        assert result.exit_code == 1
-        assert "Start date must be before end date" in result.output
+        assert result.exit_code == 2
+        assert "must be on or before --end-date" in result.output
 
 
-def test_wap_backfill_creates_branch_before_each_partition(monkeypatch):
+@pytest.mark.parametrize("output_json", [False, True])
+def test_wap_backfill_creates_branch_before_each_partition(monkeypatch, capsys, output_json):
     from phlo_dagster.cli_backfill import _run_wap_backfill
 
     launched: list[dict[str, object]] = []
@@ -368,7 +382,15 @@ def test_wap_backfill_creates_branch_before_each_partition(monkeypatch):
             repository_name="phlo_dagster",
         ),
         access_token="token",
+        output_json=output_json,
     )
+    printed = capsys.readouterr()
+    if output_json:
+        # The result document is the whole output: no progress lines on either stream.
+        assert printed.err == ""
+        assert json.loads(printed.out)["data"]["asset_name"] == "dlt_events"
+    else:
+        assert "2024-01-01" in printed.out
     assert [call["partition_key"] for call in launched] == ["2024-01-01", "2024-01-02"]
     assert all(
         call["tags"] == {"phlo/wap_branch": "branch", "phlo/ref": "branch"} for call in launched
@@ -866,8 +888,8 @@ class TestBackfillValidation:
                 "2024-01-01,01-01-2024",  # Invalid format
             ],
         )
-        assert result.exit_code == 1
-        assert "Invalid partition date" in result.output
+        assert result.exit_code == 2
+        assert "01-01-2024 is not a YYYY-MM-DD date" in result.output
 
     def test_whitespace_handling(self):
         """Handle whitespace in date strings."""
@@ -896,15 +918,15 @@ class TestBackfillCLI:
             backfill,
             ["--start-date", "2024-01-01", "--end-date", "2024-01-05"],
         )
-        assert result.exit_code == 1
-        assert "Asset name is required" in result.output
+        assert result.exit_code == 2
+        assert "Pass the asset to backfill" in result.output
 
     def test_missing_date_arguments(self):
         """Require date range or explicit partitions."""
         runner = CliRunner()
         result = runner.invoke(backfill, ["test_asset"])
-        assert result.exit_code == 1
-        assert "Must specify either --start-date/--end-date or --partitions" in result.output
+        assert result.exit_code == 2
+        assert "Pass either --start-date and --end-date, or --partitions" in result.output
 
     @patch("phlo_dagster.cli_backfill.find_dagster_container", return_value="mock-container")
     @patch("phlo_dagster.cli_backfill.get_project_name", return_value="mock-project")
@@ -1008,8 +1030,8 @@ class TestBackfillCLI:
                 "--dry-run",
             ],
         )
-        assert result.exit_code == 1
-        assert "Parallel must be >= 1" in result.output
+        assert result.exit_code == 2
+        assert "must be 1 or more" in result.output
 
     @patch("phlo_dagster.cli_backfill.find_dagster_container", return_value="mock-container")
     @patch("phlo_dagster.cli_backfill.get_project_name", return_value="mock-project")

@@ -350,7 +350,11 @@ def test_secrets_cli_round_trip(key_file, phlo_dir, monkeypatch):
         secrets_group, ["exec", "--", sys.executable, "-c", _PRINT_ENV], catch_exceptions=False
     )
     assert executed.exit_code == 0
-    assert runner.invoke(secrets_group, ["unset", "API_TOKEN"]).exit_code == 0
+    refused = runner.invoke(secrets_group, ["unset", "API_TOKEN"])
+    assert refused.exit_code == 2, refused.output
+    assert "cannot be recovered" in refused.stderr
+    assert runner.invoke(secrets_group, ["get", "API_TOKEN"]).output == "tok\n"
+    assert runner.invoke(secrets_group, ["unset", "API_TOKEN", "--yes"]).exit_code == 0
     missing = runner.invoke(secrets_group, ["get", "API_TOKEN"])
     assert missing.exit_code != 0
     assert runner.invoke(secrets_group, ["recipients"]).output.endswith("(this machine)\n")

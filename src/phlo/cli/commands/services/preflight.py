@@ -27,7 +27,7 @@ from phlo.cli.infrastructure.command import run_command
 from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.secure_files import write_sensitive_file
 from phlo.cli.infrastructure.utils import get_project_name
-from phlo.cli.output import json_envelope
+from phlo.cli.output import json_envelope, user_error
 from phlo.config.process import get_process_settings
 from phlo.config.project import get_default_environment, get_environment_targets, load_project_model
 from phlo.config.project_secrets import project_env_layers
@@ -658,16 +658,21 @@ def wait_observatory_development(
     if state is None:
         # The check itself did not run: say why instead of claiming a migration.
         detail = (getattr(result, "stderr", "") or getattr(result, "stdout", "") or "").strip()
-        raise click.ClickException(
+        raise user_error(
             "Could not check the metadata database schema from the phlo-api container"
-            + (f": {detail.splitlines()[-1]}" if detail else ".")
-            + " Run `phlo services logs phlo-api` to see why the API cannot run it."
+            + (f": {detail.splitlines()[-1]}" if detail else "."),
+            run="phlo services logs phlo-api",
+            reason_code="schema_check_failed",
         )
     # Additive steps ("pending") are applied by each store when it first
     # connects; only a step that needs writers stopped blocks the stack.
     if not (result.returncode in (0, 1) and state in {"current", "pending"}):
-        raise click.ClickException(
-            "The metadata database schema needs a migration with writers stopped for this release. Run `phlo migrate database status` to see what is pending, then `phlo migrate database apply`, which backs up and stops writers first. No migration was applied."
+        raise user_error(
+            "The metadata database schema needs a migration with writers stopped for this "
+            "release. No migration was applied.",
+            details=["`phlo migrate database apply` backs up and stops writers first."],
+            run="phlo migrate database status",
+            reason_code="schema_migration_required",
         )
     deadline = monotonic() + timeout
     click.echo("Waiting for authenticated Observatory dashboard capabilities...")
@@ -736,8 +741,15 @@ def wait_observatory_development(
             except (httpx.HTTPError, ValueError, KeyError, TypeError, RuntimeError):
                 pass
             sleep(2)
-    raise click.ClickException(
-        "Observatory is not ready. Run services logs and services preflight --observatory-dev. Check actual target mapping and /api/v1/readiness. A metadata schema step that needs writers stopped is applied by `phlo migrate database apply`; startup never applies one. Services and data have been preserved."
+    raise user_error(
+        "Observatory is not ready. Services and data have been preserved.",
+        details=[
+            "Check the target mapping and /api/v1/readiness, and `phlo services logs`.",
+            "A metadata schema step that needs writers stopped is applied by "
+            "`phlo migrate database apply`; startup never applies one.",
+        ],
+        run="phlo services preflight --observatory-dev",
+        reason_code="observatory_not_ready",
     )
 
 

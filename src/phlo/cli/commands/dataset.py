@@ -45,7 +45,7 @@ import click
 from phlo.cli.authorization import CliPrincipalResolver
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
-from phlo.cli.output import json_envelope
+from phlo.cli.output import json_envelope, user_error
 from phlo.config.process import get_process_settings
 from phlo.dataset.migration import (
     LegacyOverlayError,
@@ -415,9 +415,10 @@ def _confirmed_plan(source: Path, plan_path: Path, digest: str) -> MigrationPlan
             f"Digest confirmation failed: --digest {digest!r} does not match the plan's digest."
         )
     if document.get("plan_digest") != fresh.plan_digest():
-        raise click.ClickException(
-            "Digest confirmation failed: the source file changed since the plan was made. "
-            "Re-run `phlo dataset migrate-overlay plan`."
+        raise user_error(
+            "Digest confirmation failed: the source file changed since the plan was made.",
+            run="phlo dataset migrate-overlay plan",
+            reason_code="plan_stale",
         )
     return fresh
 

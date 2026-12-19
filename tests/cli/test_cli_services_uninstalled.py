@@ -57,7 +57,7 @@ def test_start_names_the_enabled_service_no_package_provides(
 
     assert result.exit_code != 0
     assert "phlo.yaml enables airbyte, which no installed package provides" in result.output
-    assert "`phlo services remove airbyte`" in result.output
+    assert "Run: phlo services remove airbyte --yes" in result.output
 
 
 def test_remove_forgets_the_enabled_service_no_package_provides(
@@ -72,8 +72,10 @@ def test_remove_forgets_the_enabled_service_no_package_provides(
         remove_module, "_regenerate_compose", lambda _d, config, _p: regenerated.append(config)
     )
 
-    result = CliRunner().invoke(remove_module.remove_cmd, ["airbyte", "--keep-running"])
-
+    refused = CliRunner().invoke(remove_module.remove_cmd, ["airbyte", "--keep-running"])
+    assert refused.exit_code == 2, refused.output
+    assert regenerated == []
+    result = CliRunner().invoke(remove_module.remove_cmd, ["airbyte", "--keep-running", "--yes"])
     assert result.exit_code == 0, result.output
     assert "Removed 'airbyte' from phlo.yaml" in result.output
     services = yaml.safe_load(config_file.read_text())["services"]

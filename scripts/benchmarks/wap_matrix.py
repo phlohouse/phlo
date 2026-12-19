@@ -1217,7 +1217,7 @@ class Scenarios:
         )
         if held.get("status") == "promoted":
             raise MatrixError(f"{older} published over a newer run of the same table")
-        self.lake.phlo(["wap", "discard", older, "--reason", "matrix"], timeout=120)
+        self.lake.phlo(["wap", "discard", older, "--reason", "matrix", "--yes"], timeout=120)
         discarded = self.lake.wait_for_status(
             older,
             lambda report: report.get("cleanup_state") == "cleanup_complete",
@@ -1237,7 +1237,7 @@ class Scenarios:
             timeout=300,
             what=f"{logical} to be rejected",
         )
-        self.lake.phlo(["wap", "discard", logical, "--reason", "matrix"], timeout=120)
+        self.lake.phlo(["wap", "discard", logical, "--reason", "matrix", "--yes"], timeout=120)
         self.lake.wait_for_status(
             logical,
             lambda report: report.get("cleanup_state") == "cleanup_complete",

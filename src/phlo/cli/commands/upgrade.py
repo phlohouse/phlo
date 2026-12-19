@@ -17,7 +17,7 @@ import click
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
-from phlo.cli.output import json_envelope
+from phlo.cli.output import echo_forwarded_json, json_envelope
 
 _RELAUNCHED = "--relaunched"
 
@@ -54,8 +54,8 @@ def _relaunch(packages: dict[str, str]) -> None:
         if "--json" in args:
             # The JSON result must pass through this command's own output, which
             # the CLI contract reads, not straight to the terminal.
-            result = subprocess.run(argv, env=env, stdout=subprocess.PIPE, text=True)
-            click.echo(result.stdout, nl=False)
+            result = subprocess.run(argv, env=env, capture_output=True, text=True)
+            echo_forwarded_json(result.stdout or "", result.stderr or "")
             code = result.returncode
         else:
             code = subprocess.call(argv, env=env)

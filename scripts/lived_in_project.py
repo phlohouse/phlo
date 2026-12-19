@@ -294,7 +294,7 @@ def regenerate(lane: Lane, edited: Path | None, policies: Path | None) -> None:
     steps: list[tuple[str, ...]] = [
         ("services", "init"),
         ("services", "add", ROUND_TRIP_SERVICE, "--no-start"),
-        ("services", "remove", ROUND_TRIP_SERVICE, "--keep-running"),
+        ("services", "remove", ROUND_TRIP_SERVICE, "--keep-running", "--yes"),
         ("services", "init", "--force", "--secure", "--profile", "api"),
         ("upgrade", "plan"),
     ]

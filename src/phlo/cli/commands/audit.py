@@ -21,7 +21,7 @@ from typing import Any
 
 import click
 
-from phlo.cli.output import json_envelope
+from phlo.cli.output import json_envelope, user_error
 
 
 @click.group(name="audit")
@@ -181,9 +181,11 @@ def queries_cmd(
         raise click.BadParameter("must be greater than 0", param_hint="--limit")
     threshold = _parse_since(since) if since else None
     if not _query_audit_dir().is_dir():
-        raise click.ClickException(
-            "No query audit log here. Add `trino: {audit_log: true}` to phlo.yaml, run "
-            "`phlo services init` and restart the services to start recording queries."
+        raise user_error(
+            "No query audit log here. Add `trino: {audit_log: true}` to phlo.yaml, "
+            "regenerate the stack and restart the services to start recording queries.",
+            run="phlo services init",
+            reason_code="audit_log_missing",
         )
     records = _read_query_records(threshold)
     if user:

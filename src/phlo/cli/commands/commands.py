@@ -11,7 +11,7 @@ from typing import Any
 
 import click
 
-from phlo.cli.contract import PhloCommand
+from phlo.cli.contract import GlobalOption, PhloCommand
 from phlo.cli.output import json_envelope
 
 
@@ -19,6 +19,8 @@ def _describe(command: click.Command, path: list[str]) -> dict[str, Any]:
     parameters = []
     flags: set[str] = set()
     for param in command.params:
+        if isinstance(param, GlobalOption):
+            continue  # listed with the root command, which owns it
         options = list(param.opts) if isinstance(param, click.Option) else []
         flags.update(options)
         item: dict[str, Any] = {

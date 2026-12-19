@@ -23,7 +23,7 @@ from phlo.cli.commands.services.utils import (
 from phlo.cli.infrastructure.command import run_command
 from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.utils import get_project_name
-from phlo.cli.output import missing_phlo_project_error, user_error
+from phlo.cli.output import confirm_action, missing_phlo_project_error, user_error
 from phlo.config.yaml_blocks import render_changes
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDiscovery
@@ -54,15 +54,18 @@ def _dependent_closure(
 @click.command("remove")
 @click.argument("service_name")
 @click.option("--keep-running", is_flag=True, help="Don't stop the service")
+@click.option("--yes", "-y", is_flag=True, help="Do not ask for confirmation.")
 @require_mutation_authorization("services.remove")
-def remove_cmd(service_name: str, keep_running: bool):
-    """Remove a service from the project.
+def remove_cmd(service_name: str, keep_running: bool, yes: bool):
+    """Remove a service, and the services that depend on it, from the project.
 
-    This removes the service from your configuration.
+    Says which services go and asks first. Their data volumes are kept, so
+    `phlo services add` brings them back.
 
     Examples:
         phlo services remove prometheus
         phlo services remove grafana --keep-running
+        phlo services remove prometheus --yes
     """
     phlo_dir = get_phlo_dir()
     config_file = Path.cwd() / PHLO_CONFIG_FILE
@@ -100,7 +103,7 @@ def remove_cmd(service_name: str, keep_running: bool):
     all_services = discovery.discover()
 
     if service_name not in all_services and _forget_uninstalled_service(
-        config, config_file, service_name, discovery, phlo_dir
+        config, config_file, service_name, discovery, phlo_dir, yes=yes
     ):
         return
 
@@ -117,6 +120,21 @@ def remove_cmd(service_name: str, keep_running: bool):
         )
 
     service = all_services[service_name]
+
+    # Removing a service also removes anything that depends on it, directly
+    # or transitively; those services cannot run once their dependency is gone.
+    dependent_names = _dependent_closure(all_services, service.name)
+    going = ", ".join([service_name, *dependent_names])
+    stopping = "" if keep_running else f" and stops {service_name}"
+    click.echo(
+        f"This removes {going} from phlo.yaml{stopping}. Data volumes are kept.",
+        err=True,
+    )
+    confirm_action(
+        "Remove these services?" if dependent_names else f"Remove {service_name}?",
+        yes=yes,
+        abort=True,
+    )
 
     # Stop the service first if running
     if not keep_running:
@@ -164,9 +182,6 @@ def remove_cmd(service_name: str, keep_running: bool):
     enabled, disabled = normalize_services_enabled_disabled_config(config)
     canonical_service_name = service.name
 
-    # Removing a service also removes anything that depends on it, directly
-    # or transitively; those services cannot run once their dependency is gone.
-    dependent_names = _dependent_closure(all_services, canonical_service_name)
     names_to_disable = [canonical_service_name, *dependent_names]
 
     # Remove from enabled if present; add to disabled.
@@ -204,6 +219,8 @@ def _forget_uninstalled_service(
     service_name: str,
     discovery: ServiceDiscovery,
     phlo_dir: Path,
+    *,
+    yes: bool,
 ) -> bool:
     """Drop a service phlo.yaml enables but no installed package provides any more.
 
@@ -215,6 +232,11 @@ def _forget_uninstalled_service(
     enabled, disabled = normalize_services_enabled_disabled_config(config)
     if service_name not in enabled:
         return False
+    click.echo(
+        f"This removes {service_name} from phlo.yaml; no installed package provides it any more.",
+        err=True,
+    )
+    confirm_action(f"Remove {service_name}?", yes=yes, abort=True)
     config["services"]["enabled"] = [name for name in enabled if name != service_name]
     config["services"]["disabled"] = [name for name in disabled if name != service_name]
     normalize_services_enabled_disabled_config(config)

@@ -18,6 +18,14 @@ from phlo.cli.main import cli
 from phlo.config_schema import InfrastructureConfig, ServiceConfig
 
 
+def _envelope(result):
+    """The JSON document a run printed: the result on stdout, or the error on stderr.
+
+    A failure's error document is the last line of stderr.
+    """
+    return json.loads(result.stdout or result.stderr.strip().splitlines()[-1])
+
+
 def test_config_show_supports_yaml_and_json(monkeypatch) -> None:
     infra = InfrastructureConfig(
         services={"dagster": ServiceConfig(service_name="dagster-webserver")}
@@ -172,17 +180,17 @@ def test_config_json_validation_reports_defaults_and_failures(tmp_path, monkeypa
     runner = CliRunner()
     missing = runner.invoke(config_group, ["validate", "--json"])
     assert missing.exit_code == 1
-    assert json.loads(missing.stdout)["errors"]
+    assert _envelope(missing)["errors"]
     (tmp_path / "phlo.yaml").write_text("name: demo\n")
     valid = runner.invoke(config_group, ["validate", "--json"])
     assert valid.exit_code == 0, valid.output
-    payload = json.loads(valid.stdout)
+    payload = _envelope(valid)
     assert payload["data"]["valid"] is True
     assert payload["warnings"]
     (tmp_path / "phlo.yaml").write_text("name: [unterminated\n")
     invalid = runner.invoke(config_group, ["validate", "--json"])
     assert invalid.exit_code == 1
-    assert json.loads(invalid.stdout)["errors"]
+    assert _envelope(invalid)["errors"]
 
 
 def test_config_show_json_envelope_preserves_raw_format(monkeypatch):
@@ -265,5 +273,5 @@ def test_public_config_validate_rejects_invalid_canonical_files(
     )
     result = CliRunner().invoke(cli, ["config", "validate", "--json"])
     assert result.exit_code == 1, result.output
-    assert json.loads(result.stdout)["errors"]
-    assert "files" in result.stdout
+    assert _envelope(result)["errors"]
+    assert "files" in result.stderr

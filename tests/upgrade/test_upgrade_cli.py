@@ -75,9 +75,9 @@ def test_a_relaunched_json_result_is_the_command_result(monkeypatch, tmp_path) -
         {"data": {"token": "abc"}, "errors": [], "warnings": [], "status": "planned"}
     )
 
-    def run(argv, env, stdout, text):
+    def run(argv, env, capture_output, text):
         assert "--relaunched" in argv
-        return subprocess.CompletedProcess(argv, 0, stdout=child + "\n")
+        return subprocess.CompletedProcess(argv, 0, stdout=child + "\n", stderr="")
 
     monkeypatch.setattr(engine, "plan_upgrade", plan)
     monkeypatch.setattr(upgrade_cli.subprocess, "run", run)
