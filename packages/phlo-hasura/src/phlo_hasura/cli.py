@@ -24,7 +24,7 @@ Example:
 import click
 from phlo.logging import get_logger
 
-from phlo.cli.output import user_error
+from phlo.cli.output import echo_json, json_option, user_error
 from phlo_hasura.client import HasuraClient
 from phlo_hasura.permissions import HasuraPermissionManager
 from phlo_hasura.sync import HasuraMetadataSync
@@ -78,7 +78,8 @@ def hasura() -> None:
     is_flag=True,
     help="Verbose output",
 )
-def track(schema: str, exclude: tuple, verbose: bool) -> None:
+@json_option
+def track(schema: str, exclude: tuple, verbose: bool, output_json: bool) -> None:
     """Auto-discover and track tables in Hasura, optionally excluding specific
     tables, and print a summary of tracked tables.
 
@@ -100,6 +101,9 @@ def track(schema: str, exclude: tuple, verbose: bool) -> None:
         tracked = sum(1 for v in results.values() if v)
         total = len(results)
 
+        if output_json:
+            echo_json({"schema": schema, "tracked": tracked, "total": total, "tables": results})
+            return
         if verbose:
             click.echo()
         click.echo(f"Tracked {tracked}/{total} tables")
@@ -124,7 +128,8 @@ def track(schema: str, exclude: tuple, verbose: bool) -> None:
     is_flag=True,
     help="Verbose output",
 )
-def relationships(schema: str, verbose: bool) -> None:
+@json_option
+def relationships(schema: str, verbose: bool, output_json: bool) -> None:
     """Analyze foreign key constraints in the schema and create object
     relationships (many-to-one) in Hasura metadata.
 
@@ -140,6 +145,11 @@ def relationships(schema: str, verbose: bool) -> None:
         successful = sum(1 for v in results.values() if v)
         total = len(results)
 
+        if output_json:
+            echo_json(
+                {"schema": schema, "created": successful, "total": total, "relationships": results}
+            )
+            return
         if verbose:
             click.echo()
         click.echo(f"Created {successful}/{total} relationships")
@@ -164,7 +174,8 @@ def relationships(schema: str, verbose: bool) -> None:
     is_flag=True,
     help="Verbose output",
 )
-def permissions(schema: str, verbose: bool) -> None:
+@json_option
+def permissions(schema: str, verbose: bool, output_json: bool) -> None:
     """Create default SELECT permissions for standard roles (anon, analyst,
     admin) on all tracked tables in the schema.
 
@@ -180,6 +191,11 @@ def permissions(schema: str, verbose: bool) -> None:
         successful = sum(1 for v in results.values() if v)
         total = len(results)
 
+        if output_json:
+            echo_json(
+                {"schema": schema, "created": successful, "total": total, "permissions": results}
+            )
+            return
         if verbose:
             click.echo()
         click.echo(f"Created {successful}/{total} permissions")
@@ -204,7 +220,8 @@ def permissions(schema: str, verbose: bool) -> None:
     is_flag=True,
     help="Verbose output",
 )
-def auto_setup(schema: str, verbose: bool) -> None:
+@json_option
+def auto_setup(schema: str, verbose: bool, output_json: bool) -> None:
     """Run track, relationships, and permissions in sequence — one-command
     setup for a new schema.
 
@@ -215,6 +232,8 @@ def auto_setup(schema: str, verbose: bool) -> None:
     """
     try:
         auto_track(schema, verbose=verbose)
+        if output_json:
+            echo_json({"schema": schema, "configured": True})
     except Exception as e:
         _log_error_and_raise(
             e,
@@ -230,7 +249,8 @@ def auto_setup(schema: str, verbose: bool) -> None:
     required=True,
     help="Output file path for metadata",
 )
-def export(output: str) -> None:
+@json_option
+def export(output: str, output_json: bool) -> None:
     """Export the complete Hasura metadata (tracked tables, relationships,
     permissions) to a JSON file.
 
@@ -241,6 +261,9 @@ def export(output: str) -> None:
     try:
         syncer = HasuraMetadataSync()
         syncer.export_metadata(output)
+        if output_json:
+            echo_json({"exported_to": output})
+            return
         click.echo(f"Metadata exported to {output}")
     except Exception as e:
         _log_error_and_raise(e, {"output_path": output}, "could not export Hasura metadata")
@@ -253,7 +276,8 @@ def export(output: str) -> None:
     required=True,
     help="Input metadata file",
 )
-def apply_meta(input: str) -> None:
+@json_option
+def apply_meta(input: str, output_json: bool) -> None:
     """Apply Hasura metadata from a previously exported JSON file, replacing
     the current metadata.
 
@@ -264,13 +288,17 @@ def apply_meta(input: str) -> None:
     try:
         syncer = HasuraMetadataSync()
         syncer.import_metadata(input)
+        if output_json:
+            echo_json({"applied_from": input})
+            return
         click.echo(f"Metadata applied from {input}")
     except Exception as e:
         _log_error_and_raise(e, {"input_path": input}, "could not apply Hasura metadata")
 
 
 @hasura.command()
-def status() -> None:
+@json_option
+def status(output_json: bool) -> None:
     """Show a summary of all tracked tables organized by schema, reflecting
     the current Hasura metadata.
 
@@ -281,6 +309,10 @@ def status() -> None:
     try:
         client = HasuraClient()
         tracked = client.get_tracked_tables()
+
+        if output_json:
+            echo_json({"tracked": {name: sorted(tables) for name, tables in tracked.items()}})
+            return
 
         click.echo("Tracked tables by schema:")
         click.echo()
@@ -302,7 +334,8 @@ def status() -> None:
     required=True,
     help="Permission config file (JSON/YAML)",
 )
-def sync_permissions(config: str) -> None:
+@json_option
+def sync_permissions(config: str, output_json: bool) -> None:
     """Apply permission configurations from a YAML or JSON config file that
     defines tables, roles, and their SELECT/INSERT/UPDATE/DELETE grants.
 
@@ -313,7 +346,10 @@ def sync_permissions(config: str) -> None:
     try:
         manager = HasuraPermissionManager()
         config_dict = manager.load_config(config)
-        manager.sync_permissions(config_dict, verbose=True)
+        manager.sync_permissions(config_dict, verbose=not output_json)
+        if output_json:
+            echo_json({"synced_from": config})
+            return
         click.echo("Permissions synced")
     except Exception as e:
         _log_error_and_raise(

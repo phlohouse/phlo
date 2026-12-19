@@ -27,7 +27,7 @@ from typing import Any
 import click
 
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
-from phlo.cli.output import command_failed_error
+from phlo.cli.output import command_failed_error, echo_json, json_option
 from phlo.logging import get_logger
 from phlo_sling.authorization import get_adapter as get_sling_adapter
 from phlo_sling.connections import apply_sling_connection_env, target_bulk_options
@@ -57,6 +57,7 @@ def sling_group() -> None:
     default=None,
     help="Replication mode. Defaults to SLING_DEFAULT_MODE when omitted.",
 )
+@json_option
 def run_command(
     replication: str | None,
     source: str | None,
@@ -64,6 +65,7 @@ def run_command(
     stream: str | None,
     target_object: str | None,
     mode: str | None,
+    output_json: bool,
 ) -> None:
     """Run a Sling replication.
 
@@ -86,6 +88,8 @@ def run_command(
         click.echo(f"Running replication from {replication}")
         repl = Replication(file_path=replication)
         repl.run()
+        if output_json:
+            echo_json({"replication": replication})
     elif source and stream:
         if not target:
             raise click.UsageError("Provide --target for ad-hoc runs.")
@@ -103,19 +107,34 @@ def run_command(
             arguments["tgt_options"] = bulk
         config = Sling(**arguments)
         config.run()
+        if output_json:
+            echo_json(
+                {
+                    "source": source,
+                    "stream": stream,
+                    "target": target,
+                    "object": resolved_target_object,
+                    "mode": resolved_mode,
+                }
+            )
     else:
         raise click.UsageError("Provide --replication YAML or --source/--stream.")
 
 
 @sling_group.command("connections")
 @click.option("--auto/--no-auto", default=True, help="Include auto-discovered connections.")
-def conns_command(auto: bool) -> None:
+@json_option
+def conns_command(auto: bool, output_json: bool) -> None:
     """List available Sling connections.
 
     Shows auto-discovered connections from Phlo capability metadata and any
     connections from explicit env.yaml files. This helps verify that Phlo
     packages are properly configured and connections are available.
     """
+    if output_json:
+        echo_json(_connections_result(auto))
+        return
+
     if auto:
         from phlo_sling.connections import resolve_phlo_connections
 
@@ -144,6 +163,33 @@ def conns_command(auto: bool) -> None:
     except Exception as exc:
         logger.warning("sling_native_connections_list_failed", error=str(exc), exc_info=True)
         click.echo("  Native Sling connections unavailable. Run: sling conns list")
+
+
+def _connections_result(auto: bool) -> dict[str, Any]:
+    from phlo_sling.connections import project_connection_names, resolve_phlo_connections
+
+    discovered = (
+        {
+            name: {
+                "type": config.get("type", "unknown"),
+                "host": config.get("host") or config.get("endpoint", ""),
+            }
+            for name, config in resolve_phlo_connections().items()
+        }
+        if auto
+        else {}
+    )
+    native: str | None
+    try:
+        native = _run_sling_cli_command(["conns", "list"]).stdout
+    except Exception as exc:
+        logger.warning("sling_native_connections_list_failed", error=str(exc), exc_info=True)
+        native = None
+    return {
+        "discovered": discovered,
+        "declared": sorted(project_connection_names()) if auto else [],
+        "native": native,
+    }
 
 
 @sling_group.command("discover")

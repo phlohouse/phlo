@@ -36,6 +36,7 @@ import yaml
 
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.infrastructure.utils import get_project_name
+from phlo.cli.output import echo_json, json_option
 from phlo.config.yaml_blocks import render_changes
 from phlo.logging import get_logger
 from phlo_dbt.authorization import get_dbt_adapter
@@ -255,6 +256,7 @@ def publishing():
     is_flag=True,
     help="Print YAML to stdout instead of writing output file",
 )
+@json_option
 def scaffold_cmd(
     manifest: Path | None,
     output: Path,
@@ -265,6 +267,7 @@ def scaffold_cmd(
     group: str,
     asset_name: str | None,
     dry_run: bool,
+    output_json: bool,
 ):
     """Scaffold `publishing.yaml` from a dbt manifest.
 
@@ -336,6 +339,16 @@ def scaffold_cmd(
             selected_model_count=len(selected_model_names),
             output_mode="stdout",
         )
+        if output_json:
+            echo_json(
+                {
+                    "source": resolved_source_key,
+                    "models": selected_model_names,
+                    "written": False,
+                    "yaml": rendered,
+                }
+            )
+            return
         click.echo(rendered)
         return
 
@@ -346,4 +359,14 @@ def scaffold_cmd(
         selected_model_count=len(selected_model_names),
         output_path=str(output),
     )
+    if output_json:
+        echo_json(
+            {
+                "source": resolved_source_key,
+                "models": selected_model_names,
+                "written": True,
+                "file": str(output),
+            }
+        )
+        return
     click.echo(f"Wrote {output}")
