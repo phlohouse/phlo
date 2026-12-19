@@ -14,7 +14,7 @@ from pathlib import Path
 import click
 
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
-from phlo.cli.output import user_error
+from phlo.cli.output import echo_json, json_option, user_error
 from phlo.config.env import resolve_project_root
 from phlo.config.transformation import (
     KNOWN_PROVIDERS,
@@ -112,7 +112,10 @@ def transform_group() -> None:
 )
 @click.option("--version", "legacy_version", default=None, hidden=True)
 @click.option("--force", is_flag=True, help="Replace an already installed binary.")
-def install_cmd(release: str | None, legacy_version: str | None, force: bool) -> None:
+@json_option
+def install_cmd(
+    output_json: bool, release: str | None, legacy_version: str | None, force: bool
+) -> None:
     """Install the engine into .phlo/bin: the pinned revision, built with cargo."""
     enforce_surface_mutation_authorization("transform.install", get_transform_adapter)
     settings = _settings()
@@ -122,6 +125,9 @@ def install_cmd(release: str | None, legacy_version: str | None, force: bool) ->
     else:
         binary = install_from_source(_project_root(), settings, force=force)
     reported = binary_version(binary, settings)
+    if output_json:
+        echo_json({"binary": str(binary), "version": reported or None})
+        return
     click.echo(f"Installed {binary}")
     if reported:
         click.echo(reported)
@@ -357,14 +363,18 @@ def translate_cmd(
 @transform_group.command("use")
 @click.argument("provider", required=False)
 @click.option("--unset", is_flag=True, help="Clear the project choice.")
-def use_cmd(provider: str | None, unset: bool) -> None:
+@json_option
+def use_cmd(output_json: bool, provider: str | None, unset: bool) -> None:
     """Select the transformation provider that owns the asset graph."""
     enforce_surface_mutation_authorization("transform.use", get_transform_adapter)
     if unset == bool(provider):
         raise user_error("choose one provider or pass --unset", run="phlo transform use dbt")
     if unset:
         set_active_transformation_provider(None)
-        click.echo("Transformation provider follows install defaults.")
+        if output_json:
+            echo_json({"provider": None})
+        else:
+            click.echo("Transformation provider follows install defaults.")
         return
 
     from phlo.plugins.discovery import discover_plugins, get_global_registry
@@ -381,6 +391,9 @@ def use_cmd(provider: str | None, unset: bool) -> None:
             ],
         )
     path = set_active_transformation_provider(canonical, _project_root())
+    if output_json:
+        echo_json({"provider": canonical, "written": str(path)})
+        return
     click.echo(f"Active transformation provider: {canonical}")
     click.echo(f"Wrote {path}")
     click.echo(
