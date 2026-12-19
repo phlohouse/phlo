@@ -19,7 +19,7 @@ import click
 from rich.console import Console
 
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
-from phlo.cli.output import user_error
+from phlo.cli.output import echo_json, json_option, user_error
 from phlo.logging import get_logger
 from phlo_openmetadata.authorization import get_openmetadata_adapter
 from phlo_openmetadata.capabilities import resolve_catalog_scanner
@@ -66,7 +66,8 @@ def openmetadata():
 
 
 @openmetadata.command()
-def health() -> None:
+@json_option
+def health(output_json: bool) -> None:
     """Check OpenMetadata connectivity using configured credentials; exits 1
     when the server is unreachable.
     """
@@ -85,6 +86,9 @@ def health() -> None:
     )
     logger.debug("openmetadata_health_check_started")
     ok = client.health_check()
+    if output_json:
+        echo_json({"reachable": bool(ok), "uri": cfg.openmetadata_uri()})
+        sys.exit(0 if ok else 1)
     if ok:
         logger.info("openmetadata_health_check_succeeded")
         console.print("[green]OpenMetadata is reachable[/green]")
@@ -99,16 +103,20 @@ def health() -> None:
 @click.option("--exclude-namespace", multiple=True, help="Skip these namespaces (repeatable)")
 @click.option("--dbt/--no-dbt", default=True, help="Also sync dbt models (if manifest exists)")
 @click.option("--dbt-schema", default=None, help="Limit dbt sync to a schema (e.g., bronze)")
+@json_option
 def sync(
     include_namespace: tuple[str, ...],
     exclude_namespace: tuple[str, ...],
     dbt: bool,
     dbt_schema: str | None,
+    output_json: bool,
 ) -> None:
     """Sync Nessie catalog tables (and optionally dbt docs) into OpenMetadata;
     exits 1 when sync fails or OpenMetadata is unreachable.
     """
     enforce_surface_mutation_authorization("openmetadata.sync", get_openmetadata_adapter)
+    say = (lambda *args, **kwargs: None) if output_json else console.print
+    result: dict[str, object] = {"nessie": None, "dbt": None}
     logger.info(
         "openmetadata_sync_started",
         include_namespaces=list(include_namespace),
@@ -156,7 +164,8 @@ def sync(
         exclude_namespaces=list(exclude_namespace) or None,
     )
     logger.info("openmetadata_nessie_sync_completed", stats=nessie_stats)
-    console.print(f"[green]Nessie sync[/green]: {nessie_stats}")
+    result["nessie"] = nessie_stats
+    say(f"[green]Nessie sync[/green]: {nessie_stats}")
 
     if dbt:
         try:
@@ -173,14 +182,18 @@ def sync(
                     partial = parser.sync_to_openmetadata(client, schema_name=schema_name)
                     dbt_stats["created"] += partial.get("created", 0)
                     dbt_stats["failed"] += partial.get("failed", 0)
-            console.print(f"[green]dbt sync[/green]: {dbt_stats}")
+            result["dbt"] = dbt_stats
+            say(f"[green]dbt sync[/green]: {dbt_stats}")
             logger.info("openmetadata_dbt_sync_completed", stats=dbt_stats)
         except FileNotFoundError:
             logger.warning("openmetadata_dbt_manifest_missing")
-            console.print("[yellow]dbt manifest not found; skipping dbt sync[/yellow]")
+            say("[yellow]dbt manifest not found; skipping dbt sync[/yellow]")
         except json.JSONDecodeError as e:
             logger.error("openmetadata_dbt_manifest_invalid_json", error=str(e))
             raise user_error(
                 "could not parse dbt manifest",
                 run="dbt docs generate",
             ) from e
+
+    if output_json:
+        echo_json(result)
