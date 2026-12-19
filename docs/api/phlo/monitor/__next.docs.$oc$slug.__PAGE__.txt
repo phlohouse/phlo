@@ -1,0 +1,34 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/2betvkhv4l4qs.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+14:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+15:I[97367,["$4","$5"],"OutletBoundary"]
+16:"$Sreact.suspense"
+19:"ViewportBoundary"
+1a:I[97367,["$4","$5"],"$19"]
+1b:"MetadataBoundary"
+1c:I[97367,["$4","$5"],"$1b"]
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":2,"url":"#submodules","title":"Submodules"}],"children":["$","$L12",null,{"children":[["$","p",null,{"children":[["$","$L13",null,{"href":"/docs","children":"Documentation"}]," / ",["$","$L13",null,{"href":"/docs/api","children":"API"}]," / ",["$","$L13",null,{"href":"/docs/api/phlo","children":"phlo"}]," / monitor"]}],"\n",["$","p",null,{"children":[["$","code",null,{"children":"phlo monitor"}],": a live terminal view of a lakehouse."]}],"\n",["$","p",null,{"children":"It shows what each service uses of the machine, every asset with its\nfreshness, the pipelines with their schedules and recent runs, and each run\nas phlo recorded it, with the events that matter as they happen."}],"\n",["$","p",null,{"children":"Each part reads one source and says plainly when that source cannot answer:\nthe container runtime for services, phlo-api for assets and pipelines, and\nthe local run journal for runs. Nothing falls back to a guess."}],"\n",["$","$L14",null,{"as":"h2","id":"submodules","children":"Submodules"}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":[["$","$L13",null,{"href":"feed","children":"feed"}]," — The feed behind ",["$","code",null,{"children":"phlo monitor"}],"'s screen."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"lakehouse","children":"lakehouse"}]," — Assets, pipelines and runs, read from phlo-api."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"runs","children":"runs"}]," — Runs, read from the project's run journal."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"services","children":"services"}]," — The project's services, sampled from the container runtime."]}],"\n",["$","li",null,{"children":[["$","$L13",null,{"href":"text","children":"text"}]," — Times as the monitor's feed reads and writes them."]}],"\n"]}]]}]}],[["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}],["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]],["$","$L15",null,{"children":["$","$16",null,{"name":"Next.MetadataOutlet","children":"$@17"}]}]]}],"p":"$@18","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"api/phlo/monitor","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L1a",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L1c",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$16",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@1d","v":null,"s":"$a"}},"u":"$@1e","b":"jt04uK03mHJTrQsw4342E"}
+17:null
+1e:true
+a:300
+a:C
+8:"$undefined"
+1d:"$undefined"
+18:"$undefined"

@@ -1,0 +1,48 @@
+3:"$Sreact.fragment"
+4:"/phlo/_next/static/chunks/2betvkhv4l4qs.js"
+5:"/phlo/_next/static/chunks/32sgyrrasyf_f.js"
+6:I[39756,["$4","$5"],"default"]
+7:I[37457,["$4","$5"],"default"]
+c:"/phlo/_next/static/chunks/3-cy-y2gqgtph.js"
+d:"/phlo/_next/static/chunks/0vgjjhe4brh7h.js"
+e:"/phlo/_next/static/chunks/38x0rn2hvpf0n.js"
+f:"/phlo/_next/static/chunks/3-5iga_4t-0f5.js"
+10:"/phlo/_next/static/chunks/3r2smux09gaip.js"
+11:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsPage"]
+12:I[98330,["$4","$5","$c","$d","$e","$f","$10"],"DocsBody"]
+13:I[94157,["$4","$5","$c","$d","$e","$f","$10"],"Heading"]
+14:I[47873,["$4","$5","$c","$d","$e","$f","$10"],"default"]
+24:"ViewportBoundary"
+25:I[97367,["$4","$5"],"$24"]
+26:"MetadataBoundary"
+27:I[97367,["$4","$5"],"$26"]
+28:"$Sreact.suspense"
+9:X
+9:C
+a:X
+b:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$3","c",{"children":[["$","$L11",null,{"toc":[{"depth":1,"url":"#adr-0128-rebase-wap-runs-onto-a-moved-target","title":"ADR 0128: Rebase WAP Runs onto a Moved Target"},{"depth":2,"url":"#status","title":"Status"},{"depth":2,"url":"#context","title":"Context"},{"depth":2,"url":"#decision","title":"Decision"},{"depth":2,"url":"#consequences","title":"Consequences"}],"children":["$","$L12",null,{"children":[["$","$L13",null,{"as":"h1","id":"adr-0128-rebase-wap-runs-onto-a-moved-target","children":"ADR 0128: Rebase WAP Runs onto a Moved Target"}],"\n",["$","$L13",null,{"as":"h2","id":"status","children":"Status"}],"\n",["$","p",null,{"children":"Accepted (2026-12-17)."}],"\n",["$","ul",null,{"children":["\n",["$","li",null,{"children":"Decision owner: Phlo project maintainers"}],"\n",["$","li",null,{"children":["Amends the publication rule in ",["$","$L14",null,{"href":"../../concepts/write-audit-publish.md","children":"Write-Audit-Publish"}]," that target movement always blocks publication."]}],"\n"]}],"\n",["$","$L13",null,{"as":"h2","id":"context","children":"Context"}],"\n",["$","p",null,{"children":["A branch-based WAP run stages on a branch of its target as it was at launch and publishes by a strict fast-forward of the target to the audited branch. If anything else published to the target in between, the run was held as ",["$","code",null,{"children":"target_hash_drift"}]," and had to be launched again."]}],"\n",["$","p",null,{"children":"That was rare while people launched runs by hand. Scheduled and watched runs now launch under WAP on Dagster and Airflow, so two runs are often staged at once: two schedules at the same minute, a schedule and a file watch, a person and a schedule. The second one to finish was always held, even when the two runs wrote different tables, so a lakehouse with a few schedules kept piling up held runs."}],"\n",["$","$L13",null,{"as":"h2","id":"decision","children":"Decision"}],"\n",["$","ol",null,{"children":["\n",["$","li",null,{"children":[["$","strong",null,{"children":"A run whose target moved is rebased when that is safe."}]," At promotion, if the target is no longer where the run launched from, the catalogue replays the run's branch on top of the target's current head and the run is published from there, still as a strict fast-forward."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Only different tables are combined."}]," The catalogue refuses the replay when the run and the target changed the same content key since launch (Nessie's merge conflict). The run then stays held as ",["$","code",null,{"children":"target_hash_drift"}]," and the report records ",["$","code",null,{"children":"rebase_refused_on"}],". What a run audited is therefore exactly what it publishes for its own tables."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Capability, not engine."}]," A catalogue offers ",["$","code",null,{"children":"rebase_branch(name, onto=, expected_hash=, onto_hash=)"}],"; Nessie implements it with a scratch branch at the target head, a merge of the run's branch and a compare-and-swap of the run's branch to the result, whose first parent is the target head. Catalogues without it keep the old rule."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Strict modes keep the old rule."}]," Runs launched with ",["$","code",null,{"children":"require_candidate_bound_checks"}]," bind their audits to the candidate hash, so they are never rebased. Approval still has to match the candidate that was approved before any rebase."]}],"\n",["$","li",null,{"children":[["$","strong",null,{"children":"Runs of the same assets launch one after another."}]," A schedule tick, watched change, ","$L15"," or backfill partition whose assets an earlier run is still writing (launched, running or waiting for promotion), or an earlier queued launch of them, waits in the project's launch queue (","$L16",", ","$L17",") and prepares its launch only once that run has settled, so it stages on the target the earlier run published. On Dagster the tick returns and the ","$L18"," sensor starts it; on Airflow the batch's ","$L19"," task waits, bounded by the batch's run timeout. A trigger that fires while a launch of the same assets and partition is still waiting joins that launch instead of queueing another, since the waiting launch reads its sources when it starts; a schedule faster than its runs keeps one launch waiting, not a growing backlog. A blocked run (an approval hold, failed checks) counts as settled so it does not stop the schedule; a run left unsettled for six hours, or past an Airflow batch deadline, no longer holds anything. A launch a person asked for (","$L1a",", each ","$L1b"," partition) waits in line in the command, says what it waits for, gives up after its ","$L1c"," (an hour by default) without launching, and is never joined by a trigger."]}],"\n","$L1d","\n"]}],"\n","$L1e","\n","$L1f"]}]}],["$L20","$L21"],"$L22"]}],"p":"$@23","v":null,"s":"$a"}}]]
+2:[["children",{"s":{"n":"slug","t":"oc","k":"architecture/decisions/0128-rebase-wap-runs-onto-a-moved-target","s":[]},"h":64,"d":{"r":["$","$3","c",{"children":[null,["$","$L6",null,{"parallelRouterKey":"children","template":["$","$L7",null,{}]}]]}],"p":"$@8","v":"$9","s":"$a"},"c":"$Qb"}]]
+1:[["children",{"s":"docs","h":32,"c":"$Q2"}]]
+0:{"t":{"t":{"s":"","h":80,"c":"$Q1"},"h":{"r":["$","$3","h",{"children":[null,["$","$L25",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L27",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$28",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Phlo"}],["$","meta","1",{"name":"description","content":"Generated documentation site"}]]}]}],null]}],null]}],"p":"$@29","v":null,"s":"$a"}},"u":"$@2a","b":"jt04uK03mHJTrQsw4342E"}
+2b:I[97367,["$4","$5"],"OutletBoundary"]
+15:["$","code",null,{"children":"phlo materialize"}]
+16:["$","code",null,{"children":".phlo/wap-queue"}]
+17:["$","code",null,{"children":"phlo.orchestrators.wap.serial"}]
+18:["$","code",null,{"children":"phlo_wap_queued_launches"}]
+19:["$","code",null,{"children":"start_batch"}]
+1a:["$","code",null,{"children":"phlo materialize"}]
+1b:["$","code",null,{"children":"phlo backfill"}]
+1c:["$","code",null,{"children":"--timeout"}]
+1d:["$","li",null,{"children":[["$","strong",null,{"children":"The report says what happened."}]," The publication intent records each rebase (",["$","code",null,{"children":"from"}],", ",["$","code",null,{"children":"to"}],", ",["$","code",null,{"children":"launched_on"}],", ",["$","code",null,{"children":"onto"}],") under ",["$","code",null,{"children":"rebases"}],"; the launch identity fields stay unchanged."]}]
+1e:["$","$L13",null,{"as":"h2","id":"consequences","children":"Consequences"}]
+1f:["$","ul",null,{"children":["\n",["$","li",null,{"children":"Overlapping scheduled, watched and manual runs that write different tables all publish, each as its own commit."}],"\n",["$","li",null,{"children":"Scheduled and watched runs that write the same table publish in turn instead of blocking each other; a tick launches later than its time while the run before it is open, but still builds the partition its tick named."}],"\n",["$","li",null,{"children":["A person's ",["$","code",null,{"children":"phlo materialize"}]," of a table a schedule is still writing waits for that run instead of being held; it returns later than before."]}],"\n",["$","li",null,{"children":"A held approval run can still block when it is approved after a later run of its table published; relaunch it to audit against the newer data."}],"\n",["$","li",null,{"children":"A rebased run's tables can be downstream of tables the other run changed: its audits ran against the upstream data as it was at launch. That matches publishing the two runs one after the other in launch order."}],"\n"]}]
+20:["$","script","script-0",{"src":"/phlo/_next/static/chunks/3-5iga_4t-0f5.js","async":true}]
+21:["$","script","script-1",{"src":"/phlo/_next/static/chunks/3r2smux09gaip.js","async":true}]
+22:["$","$L2b",null,{"children":["$","$28",null,{"name":"Next.MetadataOutlet","children":"$@2c"}]}]
+2a:true
+a:300
+2c:null
+a:C
+8:"$undefined"
+29:"$undefined"
+23:"$undefined"

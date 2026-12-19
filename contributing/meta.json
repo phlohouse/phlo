@@ -1,0 +1,10 @@
+{
+  "title": "Contributing",
+  "pages": [
+    "engineering-map",
+    "verification-matrix",
+    "quality-performance",
+    "orchestration-performance",
+    "ci"
+  ]
+}
