@@ -7,18 +7,18 @@ requires = [
 
 [project]
 dependencies = [
-    "phlo>=0.20.0,<0.21",
+    "phlo>=0.21.0,<0.22",
     "pandas>=2.0.0",
     "psycopg2-binary>=2.9.11",
     "sqlglot>=30.2.1,<31",
     "trino>=0.336.0",
 ]
 description = "Trino service plugin for Phlo"
-name = "phlo-trino"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
+name = "phlo-trino"
 requires-python = ">=3.12"
-version = "0.19.0"
+version = "0.20.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
@@ -55,8 +55,12 @@ line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
-# Ruff 0.17 widened its default rules; keep the set this package is held to.
-select = ["E4", "E7", "E9", "F"]
+select = [
+    "E4",
+    "E7",
+    "E9",
+    "F",
+]
 
 [tool.setuptools]
 include-package-data = true

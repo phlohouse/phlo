@@ -6,13 +6,13 @@ requires = [
 ]
 
 [project]
-dependencies = ["phlo>=0.20.0,<0.21"]
+dependencies = ["phlo>=0.21.0,<0.22"]
 description = "SQL transformation capability provider for Phlo, backed by the Phlo Transform engine"
-name = "phlo-transform"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
+name = "phlo-transform"
 requires-python = ">=3.12"
-version = "0.3.0"
+version = "0.4.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
@@ -20,9 +20,6 @@ name = "Phlo Team"
 
 [project.entry-points."phlo.image_builds"]
 transform = "phlo_transform.image_build:image_build"
-
-[project.entry-points."phlo.project_state"]
-transform = "phlo_transform.image_build:state_paths"
 
 [project.entry-points."phlo.plugins.assets"]
 transform = "phlo_transform.plugin:TransformAssetProvider"
@@ -32,6 +29,9 @@ transform = "phlo_transform.cli_plugin:TransformCliPlugin"
 
 [project.entry-points."phlo.plugins.transformation_providers"]
 transform = "phlo_transform.plugin:TransformProvider"
+
+[project.entry-points."phlo.project_state"]
+transform = "phlo_transform.image_build:state_paths"
 
 [project.optional-dependencies]
 dev = [
@@ -48,8 +48,12 @@ line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
-# Ruff 0.17 widened its default rules; keep the set this package is held to.
-select = ["E4", "E7", "E9", "F"]
+select = [
+    "E4",
+    "E7",
+    "E9",
+    "F",
+]
 
 [tool.setuptools.package-dir]
 "" = "src"
