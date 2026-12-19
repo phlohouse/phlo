@@ -328,7 +328,15 @@ def verify(path, backend, environment, output_json):
             not item["in_sync"] or item["missing"] or item["extra"] or item["mismatched"]
             for item in report.values()
         )
-        sys.exit(1 if drift else 0)
+        if drift:
+            drifted = sorted(
+                name
+                for name, item in report.items()
+                if not item["in_sync"] or item["missing"] or item["extra"] or item["mismatched"]
+            )
+            click.echo(f"Drift found in: {', '.join(drifted)}", err=True)
+            sys.exit(1)
+        sys.exit(0)
 
     has_drift = False
 

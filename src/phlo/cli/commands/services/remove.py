@@ -151,6 +151,7 @@ def remove_cmd(service_name: str, keep_running: bool, yes: bool, output_json: bo
     )
 
     # Stop the service first if running
+    stopped = False
     if not keep_running:
         project_name = get_project_name()
 
@@ -170,7 +171,9 @@ def remove_cmd(service_name: str, keep_running: bool, yes: bool, output_json: bo
             )
             cmd.extend(["stop", service_name])
             result = run_command(cmd, check=False, capture_output=False)
+            stopped = result.returncode == 0
             if result.returncode != 0:
+                click.echo(f"Warning: Could not stop {service_name}.", err=True)
                 logger.warning(
                     "services_remove_stop_failed",
                     project_name=project_name,
@@ -230,7 +233,7 @@ def remove_cmd(service_name: str, keep_running: bool, yes: bool, output_json: bo
         f"Service '{service_name}' removed.",
         output_json=output_json,
         removed=names_to_disable,
-        stopped=not keep_running,
+        stopped=stopped,
     )
 
 

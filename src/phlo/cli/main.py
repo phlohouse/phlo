@@ -272,10 +272,15 @@ def _run_tests_json(command: list[str], *, allow_empty: bool) -> None:
             "exit_code": completed.returncode,
             "passed": ok,
             "output": completed.stdout,
+            "stderr": completed.stderr,
         }
     )
     if not ok:
-        click.echo(f"Tests failed (pytest exit code {completed.returncode})", err=True)
+        detail = (completed.stderr.strip().splitlines() or [""])[-1]
+        click.echo(
+            detail or f"Tests failed (pytest exit code {completed.returncode})",
+            err=True,
+        )
     sys.exit(0 if ok else completed.returncode)
 
 
