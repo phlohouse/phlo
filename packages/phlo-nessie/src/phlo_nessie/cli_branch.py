@@ -33,7 +33,7 @@ from rich.console import Console
 from rich.table import Table
 
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
-from phlo.cli.output import confirm_action, service_unavailable_error, user_error
+from phlo.cli.output import confirm_action, echo_json, service_unavailable_error, user_error
 from phlo.logging import get_logger
 from phlo_nessie.authorization import get_nessie_cli_adapter
 from phlo_nessie.settings import get_settings as get_nessie_settings
@@ -444,16 +444,23 @@ def _authorize_merge(source_branch: str, dry_run: bool, no_delete_source: bool) 
             )
 
 
-def _delete_merged_source(client, source_branch: str, target_branch: str, source_hash: str) -> None:
-    """Attempt source cleanup without turning a successful merge into a failure."""
+def _delete_merged_source(
+    client, source_branch: str, target_branch: str, source_hash: str, quiet: bool = False
+) -> bool:
+    """Attempt source cleanup without turning a successful merge into a failure.
+
+    Returns whether the source branch was deleted; ``quiet`` suppresses the console report.
+    """
     try:
         client.delete_branch(branch=source_branch, hash_=source_hash)
-        console.print(f"[green]✓ Deleted source branch: {source_branch}[/green]")
+        if not quiet:
+            console.print(f"[green]✓ Deleted source branch: {source_branch}[/green]")
         logger.info(
             "nessie_branch_merge_source_deleted",
             source_branch=source_branch,
             target_branch=target_branch,
         )
+        return True
     except Exception as e:
         logger.warning(
             "nessie_branch_merge_source_delete_failed",
@@ -462,7 +469,11 @@ def _delete_merged_source(client, source_branch: str, target_branch: str, source
             error=str(e),
             exc_info=True,
         )
-        console.print(f"[yellow]Warning: Could not delete source branch {source_branch}[/yellow]")
+        if not quiet:
+            console.print(
+                f"[yellow]Warning: Could not delete source branch {source_branch}[/yellow]"
+            )
+        return False
 
 
 @branch.command()
@@ -478,7 +489,14 @@ def _delete_merged_source(client, source_branch: str, target_branch: str, source
     is_flag=True,
     help="Keep source branch after merge",
 )
-def merge(source_branch: str, target_branch: str, dry_run: bool, no_delete_source: bool):
+@click.option("--json", "output_json", is_flag=True, help="Return a structured result.")
+def merge(
+    source_branch: str,
+    target_branch: str,
+    dry_run: bool,
+    no_delete_source: bool,
+    output_json: bool = False,
+):
     """Merge source branch into target branch.
 
     Detects conflicts and shows merge preview in dry-run mode.
@@ -558,6 +576,18 @@ def merge(source_branch: str, target_branch: str, dry_run: bool, no_delete_sourc
                 source_hash=source_hash[:8],
                 target_hash=target_hash[:8],
             )
+            if output_json:
+                echo_json(
+                    {
+                        "source": source_branch,
+                        "target": target_branch,
+                        "source_hash": source_hash[:8],
+                        "target_hash": target_hash[:8],
+                        "dry_run": True,
+                        "merged": False,
+                    }
+                )
+                return
             console.print(f"\n[bold]Dry-run: Merge {source_branch} into {target_branch}[/bold]")
             console.print(f"Source hash: {source_hash[:8]}")
             console.print(f"Target hash: {target_hash[:8]}")
@@ -571,15 +601,29 @@ def merge(source_branch: str, target_branch: str, dry_run: bool, no_delete_sourc
                 from_hash=source_hash,
                 old_hash=target_hash,
             )
-            console.print(f"[green]✓ Merged {source_branch} into {target_branch}[/green]")
+            if not output_json:
+                console.print(f"[green]✓ Merged {source_branch} into {target_branch}[/green]")
             logger.info(
                 "nessie_branch_merge_succeeded",
                 source_branch=source_branch,
                 target_branch=target_branch,
             )
 
+            deleted = False
             if not no_delete_source:
-                _delete_merged_source(client, source_branch, target_branch, source_hash)
+                deleted = _delete_merged_source(
+                    client, source_branch, target_branch, source_hash, quiet=output_json
+                )
+            if output_json:
+                echo_json(
+                    {
+                        "source": source_branch,
+                        "target": target_branch,
+                        "dry_run": False,
+                        "merged": True,
+                        "source_deleted": deleted,
+                    }
+                )
 
         except click.ClickException:
             raise

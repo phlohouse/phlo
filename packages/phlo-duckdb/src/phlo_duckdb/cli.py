@@ -14,6 +14,8 @@ import click
 
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import (
+    echo_json,
+    json_option,
     user_error,
     empty_file_error,
     exclusive_options_error,
@@ -119,7 +121,8 @@ def duckdb_tables(output_json: bool) -> None:
 
 @duckdb_group.command(name="portability")
 @click.argument("paths", nargs=-1, type=click.Path(exists=True, path_type=Path))
-def duckdb_portability(paths: tuple[Path, ...]) -> None:
+@json_option
+def duckdb_portability(output_json: bool, paths: tuple[Path, ...]) -> None:
     """Check SQL files run unchanged on Trino (default: compiled dbt models).
 
     Run `phlo dbt compile` first so dbt's Jinja is rendered.
@@ -136,6 +139,25 @@ def duckdb_portability(paths: tuple[Path, ...]) -> None:
             )
         targets = [DEFAULT_COMPILED]
     checked, issues = check_paths(targets)
+    if output_json:
+        echo_json(
+            {
+                "checked": checked,
+                "portable": not issues,
+                "issues": [
+                    {
+                        "source": str(issue.source),
+                        "statement": issue.statement,
+                        "reason": issue.reason,
+                        "trino_form": issue.target_reading or None,
+                    }
+                    for issue in issues
+                ],
+            }
+        )
+        if issues:
+            raise SystemExit(1)
+        return
     for issue in issues:
         click.echo(f"{issue.source}: statement {issue.statement}: {issue.reason}")
         if issue.target_reading:
