@@ -281,32 +281,27 @@ def test_verify_drift(runner, monkeypatch, tmp_path):
     assert "grant_reader_select" in result.output
 
 
-def test_verify_json_drift_names_the_drifted_backends(runner, monkeypatch, tmp_path):
+def test_verify_json_names_every_drifted_backend_with_a_backend_error(
+    runner, monkeypatch, tmp_path
+):
+    import json
+
+    from phlo.cli.main import cli
+
     ctrl = _FakeController()
     ctrl.verify_return = {
         "postgres": VerifyResult(backend="postgres", in_sync=True),
+        "minio": VerifyResult(backend="minio", in_sync=False, error="inspection timed out"),
         "trino": VerifyResult(backend="trino", in_sync=False, missing=(_ARTIFACT,)),
     }
     _patch(monkeypatch, controller=ctrl)
 
-    result = runner.invoke(authz_group, ["verify", "--path", str(tmp_path), "--json"])
+    result = runner.invoke(cli, ["authz", "verify", "--path", str(tmp_path), "--json"])
 
     assert result.exit_code == 1
-    assert "Drift found in: trino" in result.stderr
-
-
-def test_verify_json_backend_error_is_reported(runner, monkeypatch, tmp_path):
-    ctrl = _FakeController()
-    ctrl.verify_return = {
-        "minio": VerifyResult(backend="minio", in_sync=False, error="inspection timed out"),
-    }
-    _patch(monkeypatch, controller=ctrl)
-
-    result = runner.invoke(authz_group, ["verify", "--path", str(tmp_path), "--json"])
-
-    assert result.exit_code == 1
-    assert "inspection timed out" in result.stdout
-    assert "Drift found in: minio" in result.stderr
+    errors = json.loads(result.stdout)["errors"]
+    assert "Drift found in: minio, trino" in errors
+    assert "minio: inspection timed out" in errors
 
 
 def test_verify_backend_error_is_drift(runner, monkeypatch, tmp_path):

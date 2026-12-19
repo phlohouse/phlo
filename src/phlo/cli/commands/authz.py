@@ -272,6 +272,29 @@ def sync(path, backend, environment, dry_run, output_json):
     sys.exit(0)
 
 
+def _verify_result(results: dict) -> dict:
+    """The structured verification result; ``errors`` names the backends that drifted."""
+    report = {
+        name: {
+            "in_sync": item.in_sync,
+            "error": item.error,
+            "missing": [a.name for a in item.missing or []],
+            "extra": [a.name for a in item.extra or []],
+            "mismatched": [a.name for a in item.mismatched or []],
+        }
+        for name, item in results.items()
+    }
+    drifted = sorted(
+        name
+        for name, item in report.items()
+        if not item["in_sync"] or item["missing"] or item["extra"] or item["mismatched"]
+    )
+    result: dict = {"backends": report}
+    if drifted:
+        result["errors"] = [f"Drift found in: {', '.join(drifted)}"]
+    return result
+
+
 @authz_group.command()
 @click.option(
     "--path",
@@ -313,30 +336,9 @@ def verify(path, backend, environment, output_json):
         _failed("No verification results — nothing was verified.", output_json)
 
     if output_json:
-        report = {
-            name: {
-                "in_sync": item.in_sync,
-                "error": item.error,
-                "missing": [a.name for a in item.missing or []],
-                "extra": [a.name for a in item.extra or []],
-                "mismatched": [a.name for a in item.mismatched or []],
-            }
-            for name, item in results.items()
-        }
-        echo_json({"backends": report})
-        drift = any(
-            not item["in_sync"] or item["missing"] or item["extra"] or item["mismatched"]
-            for item in report.values()
-        )
-        if drift:
-            drifted = sorted(
-                name
-                for name, item in report.items()
-                if not item["in_sync"] or item["missing"] or item["extra"] or item["mismatched"]
-            )
-            click.echo(f"Drift found in: {', '.join(drifted)}", err=True)
-            sys.exit(1)
-        sys.exit(0)
+        result = _verify_result(results)
+        echo_json(result)
+        sys.exit(1 if result.get("errors") else 0)
 
     has_drift = False
 
