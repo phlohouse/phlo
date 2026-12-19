@@ -150,7 +150,7 @@ def test_services_stop_profile_with_volumes_uses_down(monkeypatch, tmp_path) -> 
         lambda *args, **kwargs: None,
     )
 
-    result = CliRunner().invoke(stop_cmd, ["--profile", "api", "--volumes"])
+    result = CliRunner().invoke(stop_cmd, ["--profile", "api", "--volumes", "--yes"])
 
     assert result.exit_code == 0, result.output
     assert calls

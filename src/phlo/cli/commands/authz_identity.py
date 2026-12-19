@@ -14,19 +14,31 @@ from uuid import uuid4
 import click
 import httpx
 
+from phlo.cli.output import confirm_action, prompt_value
+
 
 @click.group("identity")
 @click.option(
-    "--api-url", required=True, help="Trusted deployment API URL, not a data environment."
+    "--api-url",
+    help="Trusted deployment API URL, not a data environment (required).",
 )
 @click.option("--token", envvar="PHLO_AUTHZ_TOKEN", hidden=True)
 @click.pass_context
-def identity_group(ctx: click.Context, api_url: str, token: str | None) -> None:
+def identity_group(ctx: click.Context, api_url: str | None, token: str | None) -> None:
     """Inspect roles and assign members using an existing administrator session.
 
     Supply its access token via PHLO_AUTHZ_TOKEN. First administrators must use
     the deployment's existing authorized bootstrap, not this command.
     """
+    # Checked when a subcommand connects, so `identity <command> --help` works
+    # without an API URL or token.
+    ctx.obj = {"api_url": api_url, "token": token}
+
+
+def _connection(ctx: click.Context) -> tuple[str, str]:
+    api_url, token = ctx.obj["api_url"], ctx.obj["token"]
+    if not api_url:
+        raise click.UsageError("Missing option '--api-url'.", ctx=ctx.parent)
     url = urlsplit(api_url)
     loopback = url.hostname == "localhost"
     with suppress(ValueError):
@@ -46,14 +58,15 @@ def identity_group(ctx: click.Context, api_url: str, token: str | None) -> None:
         raise click.ClickException(
             "Set PHLO_AUTHZ_TOKEN to an existing authenticated access token."
         )
-    ctx.obj = {"api_url": api_url.rstrip("/") + "/", "token": token}
+    return api_url.rstrip("/") + "/", token
 
 
 @contextmanager
 def _client(ctx: click.Context) -> Generator[httpx.Client, None, None]:
+    api_url, token = _connection(ctx)
     with httpx.Client(
-        base_url=ctx.obj["api_url"],
-        headers={"Authorization": f"Bearer {ctx.obj['token']}"},
+        base_url=api_url,
+        headers={"Authorization": f"Bearer {token}"},
         timeout=30,
         follow_redirects=False,
     ) as client:
@@ -176,8 +189,10 @@ def assign(
                 raise click.UsageError("--yes requires an explicit complete --role set.")
             click.echo("Supported roles: " + ", ".join(sorted(supported)))
             role_names = tuple(
-                click.prompt(
+                prompt_value(
                     "Complete role set (comma separated)",
+                    how="--role",
+                    action=f"assign roles to {subject}",
                     default=",".join(current["roles"]) if current else "viewer",
                 ).split(",")
             )
@@ -211,12 +226,13 @@ def assign(
                 indent=2,
             )
         )
-        if not yes:
-            click.confirm("Sign and apply this complete assignment?", abort=True)
+        confirm_action("Sign and apply this complete assignment?", yes=yes, abort=True)
         if not justification:
             if yes:
                 raise click.UsageError("--yes requires --justification.")
-            justification = click.prompt("Justification")
+            justification = prompt_value(
+                "Justification", how="--justification", action=f"assign roles to {subject}"
+            )
         if not justification.strip():
             raise click.UsageError("A non-empty justification is required.")
         digest = hashlib.sha256(

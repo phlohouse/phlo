@@ -19,7 +19,7 @@ import click
 from phlo.application.discovery import discover_capabilities
 from phlo.capabilities.interfaces import WorkflowValidator
 from phlo.capabilities.resolver import resolve_capability
-from phlo.cli.output import json_envelope, user_error
+from phlo.cli.output import json_envelope, prompt_missing, user_error
 from phlo.logging import get_logger
 from phlo.workflow_authoring import WorkflowCreateResult, create_workflow_with_provider
 from phlo.workflow_validation import (
@@ -135,12 +135,11 @@ def _create_workflow(
     show_default=True,
     help="Type of workflow to create (ingestion only)",
 )
-@click.option("--domain", prompt="Domain name", help="Domain name (e.g., weather, stripe, github)")
-@click.option("--table", prompt="Table name", help="Table name for ingestion")
+@click.option("--domain", help="Domain name (e.g., weather, stripe, github); asked if missing")
+@click.option("--table", help="Table name for ingestion; asked if missing")
 @click.option(
     "--unique-key",
-    prompt="Unique key field",
-    help="Field name for deduplication (e.g., id, _id)",
+    help="Field name for deduplication (e.g., id, _id); asked if missing",
 )
 @click.option(
     "--cron",
@@ -170,9 +169,9 @@ def _create_workflow(
 @click.option("--json", "output_json", is_flag=True, help="Emit machine-readable JSON.")
 def create_workflow_cmd(
     workflow_type: str,
-    domain: str,
-    table: str,
-    unique_key: str,
+    domain: str | None,
+    table: str | None,
+    unique_key: str | None,
     cron: str,
     api_base_url: str,
     fields: tuple[str, ...],
@@ -181,6 +180,14 @@ def create_workflow_cmd(
     output_json: bool,
 ) -> None:
     """Create a workflow scaffold."""
+    domain, table, unique_key = prompt_missing(
+        "create a workflow",
+        [
+            (domain, "Domain name", "--domain"),
+            (table, "Table name", "--table"),
+            (unique_key, "Unique key field", "--unique-key"),
+        ],
+    )
     logger.info(
         "workflow_create_started",
         workflow_type=workflow_type,

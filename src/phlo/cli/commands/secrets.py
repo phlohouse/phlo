@@ -17,7 +17,7 @@ import click
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
-from phlo.cli.output import json_envelope
+from phlo.cli.output import confirm_action, json_envelope, prompt_value
 from phlo.config import age_keys
 from phlo.config import project_secrets as store
 
@@ -201,7 +201,13 @@ def secrets_set(name: str, value: str | None, from_stdin: bool) -> None:
     if from_stdin:
         value = sys.stdin.read().rstrip("\r\n")
     elif value is None:
-        value = click.prompt(name, hide_input=True, confirmation_prompt=True)
+        value = prompt_value(
+            name,
+            how="VALUE or --stdin",
+            action=f"set {name}",
+            hide_input=True,
+            confirmation_prompt=True,
+        )
     phlo_dir = _phlo_dir()
     path = _guard(lambda: store.update_project_secrets(phlo_dir, {name: value}))
     click.echo(f"Set {name} in {_relative(path)}. {_APPLY_HINT}")
@@ -467,8 +473,7 @@ def secrets_rotate(
     if dry_run:
         click.echo("Dry run: nothing changed.")
         return
-    if not yes and not output_json:
-        click.confirm("Rotate these credentials now?", abort=True)
+    confirm_action("Rotate these credentials now?", yes=yes, abort=True)
     try:
         result = rotation.rotate(root, plan, after_restart=_post_start_hooks(root), report=report)
     except rotation.RotationError as exc:

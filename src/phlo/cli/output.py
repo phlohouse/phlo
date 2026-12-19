@@ -8,6 +8,7 @@ user-facing text only; internal diagnostics go to structured logs instead.
 from __future__ import annotations
 
 import json
+import os
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -48,6 +49,7 @@ def user_error(
     run: str | None = None,
     details: Mapping[str, Any] | Sequence[str] | None = None,
     reason_code: str = "operation_failed",
+    exit_code: int = 1,
 ) -> click.ClickException:
     """Build a concise, recoverable CLI error.
 
@@ -69,7 +71,8 @@ def user_error(
     if run:
         lines.extend(["", f"Run: {run}"])
 
-    return PhloError("\n".join(lines), reason_code=reason_code, run=run)
+    error_class = MissingInputError if exit_code == MISSING_INPUT_EXIT_CODE else PhloError
+    return error_class("\n".join(lines), reason_code=reason_code, run=run)
 
 
 class PhloError(click.ClickException):
@@ -81,20 +84,107 @@ class PhloError(click.ClickException):
         self.next_steps = [{"command": run, "when": "Resolve this error"}] if run else []
 
 
-def confirm_action(message: str, *, yes: bool = False, non_interactive: bool = False) -> bool:
-    """Never wait for approval when stdin is a pipe or machine output is requested."""
+#: Exit code for input a non-interactive run must pass explicitly (a usage error).
+MISSING_INPUT_EXIT_CODE = 2
+
+
+class MissingInputError(PhloError):
+    """Input or approval a non-interactive run must pass as an option (exit 2)."""
+
+    exit_code = MISSING_INPUT_EXIT_CODE
+
+
+def _in_ci() -> bool:
+    value = os.environ.get("CI", "").strip().lower()
+    return value not in {"", "0", "false", "no"}
+
+
+def is_interactive() -> bool:
+    """Whether this run may prompt: the one place that decides it.
+
+    Never with --json or --non-interactive, in CI, or without a terminal on
+    stdin. Commands call this (or the helpers below) rather than checking
+    ``isatty`` or ``CI`` themselves.
+    """
+    ctx = click.get_current_context(silent=True)
+    if ctx is not None and (ctx.meta.get("phlo_json") or ctx.meta.get("phlo_non_interactive")):
+        return False
+    if _in_ci():
+        return False
+    return sys.stdin.isatty()
+
+
+def prompt_value(
+    label: str,
+    *,
+    how: str,
+    action: str,
+    hide_input: bool = False,
+    confirmation_prompt: bool = False,
+    default: str | None = None,
+) -> str:
+    """Prompt for a value, or fail naming the option that supplies it.
+
+    ``how`` is the non-interactive equivalent, such as ``VALUE or --stdin``;
+    ``action`` names what was being done, as in ``Can't set NAME without ...``.
+    """
+    if not is_interactive():
+        raise user_error(
+            f"Can't {action} without {how} in non-interactive mode.",
+            details=[f"Pass {how}, or run this in a terminal to be asked."],
+            reason_code="missing_input",
+            exit_code=MISSING_INPUT_EXIT_CODE,
+        )
+    return click.prompt(
+        label,
+        hide_input=hide_input,
+        confirmation_prompt=confirmation_prompt,
+        default=default,
+    )
+
+
+def prompt_missing(action: str, fields: Sequence[tuple[str | None, str, str]]) -> list[str]:
+    """Fill in missing option values by asking, or fail naming every missing option.
+
+    Each field is ``(value, label, option)``, such as ``(domain, "Domain name", "--domain")``.
+    Values already given are returned unchanged; without a terminal the command
+    fails with exit code 2 and names all the options still needed.
+    """
+    missing = [option for value, _, option in fields if not value]
+    if missing and not is_interactive():
+        how = missing[0] if len(missing) == 1 else ", ".join(missing[:-1]) + " and " + missing[-1]
+        raise user_error(
+            f"Can't {action} without {how} in non-interactive mode.",
+            details=[f"Pass {how}, or run this in a terminal to be asked."],
+            reason_code="missing_input",
+            exit_code=MISSING_INPUT_EXIT_CODE,
+        )
+    return [value if value else str(click.prompt(label)) for value, label, _ in fields]
+
+
+def confirm_action(
+    message: str,
+    *,
+    yes: bool = False,
+    non_interactive: bool = False,
+    abort: bool = False,
+) -> bool:
+    """Ask before a destructive step; without a terminal, require --yes instead.
+
+    Never waits for an answer with --json, --non-interactive, in CI or when
+    stdin is not a terminal: it fails with exit code 2 and says to pass --yes.
+    With ``abort=True`` a No answer cancels the command (exit 130).
+    """
     if yes:
         return True
-    ctx = click.get_current_context(silent=True)
-    machine = bool(ctx and ctx.meta.get("phlo_json"))
-    unattended = non_interactive or bool(ctx and ctx.meta.get("phlo_non_interactive"))
-    if machine or unattended or not sys.stdin.isatty():
+    if non_interactive or not is_interactive():
         raise user_error(
             "Confirmation required",
-            details=["Review the dry-run preview, then pass --yes to approve this action."],
+            details=["Review what it will change, then pass --yes to approve it."],
             reason_code="confirmation_required",
+            exit_code=MISSING_INPUT_EXIT_CODE,
         )
-    return click.confirm(message, default=False)
+    return click.confirm(message, default=False, abort=abort)
 
 
 def missing_phlo_project_error() -> click.ClickException:

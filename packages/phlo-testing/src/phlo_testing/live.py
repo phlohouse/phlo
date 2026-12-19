@@ -173,7 +173,7 @@ class LiveProject:
 
     def stop(self) -> None:
         """Stop every service and delete the project's volumes."""
-        self.phlo("services", "stop", "--volumes", timeout=COMMAND_TIMEOUT, check=False)
+        self.phlo("services", "stop", "--volumes", "--yes", timeout=COMMAND_TIMEOUT, check=False)
         self._started = False
 
     def host_port(self, service: str, container_port: int | None = None) -> int:

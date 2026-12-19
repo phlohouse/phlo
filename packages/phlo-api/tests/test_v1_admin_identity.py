@@ -398,6 +398,8 @@ def test_cli_guided_assignment_preserves_multiple_roles_and_rejects_stale_change
     client = _client(monkeypatch, authority)
     monkeypatch.setattr(v1_admin_identity, "get_authorization_backend", lambda: None)
     monkeypatch.setattr(authz_identity, "_client", lambda _ctx: client)
+    # The guided flow prompts only at a terminal; answer it as one would.
+    monkeypatch.setattr("phlo.cli.output.is_interactive", lambda: True)
     runner = CliRunner()
     prefix = ["--api-url", "https://api.example"]
     env = {"PHLO_AUTHZ_TOKEN": "test-session-not-a-login-proof"}

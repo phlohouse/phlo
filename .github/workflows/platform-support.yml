@@ -170,7 +170,7 @@ jobs:
         run: |
           if [ -d "$HOME/colima-smoke" ]; then
             cd "$HOME/colima-smoke"
-            uv --project "$GITHUB_WORKSPACE" run --locked phlo services stop --volumes || true
+            uv --project "$GITHUB_WORKSPACE" run --locked phlo services stop --volumes --yes || true
           fi
 
   macos-native:

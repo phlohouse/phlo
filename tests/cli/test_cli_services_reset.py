@@ -137,12 +137,10 @@ def test_reset_interactive_decline_is_nonzero(monkeypatch, tmp_path):
     from phlo.cli import output
 
     volume, calls = _reset_fixture(monkeypatch, tmp_path)
-    from click.testing import _NamedTextIOWrapper
-
-    monkeypatch.setattr(_NamedTextIOWrapper, "isatty", lambda _: True)
+    monkeypatch.setattr(output, "is_interactive", lambda: True)
     monkeypatch.setattr(output.click, "confirm", lambda *args, **kwargs: False)
     result = CliRunner().invoke(reset_cmd)
-    assert result.exit_code == 1
+    assert result.exit_code == 130
     assert "Cancelled. No services or files changed." in result.output
     assert not calls
     assert (volume / "data").exists()

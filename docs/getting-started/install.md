@@ -82,7 +82,7 @@ infrastructure:
 Inside a project, stop the stack and delete its volumes:
 
 ```bash
-phlo services stop --volumes
+phlo services stop --volumes --yes
 ```
 
 Then delete the project directory and the virtual environment.

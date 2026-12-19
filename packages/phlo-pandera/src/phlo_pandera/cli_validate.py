@@ -38,9 +38,10 @@ def validate_schema(
     check_constraints: bool,
     check_descriptions: bool,
 ):
-    """Validate a Pandera schema file for valid DataFrameModel syntax, field
-    descriptions, constraints, and type annotations; exits 0 when valid and 1
-    when issues are found.
+    """Check a Pandera schema file.
+
+    Checks DataFrameModel syntax, field descriptions, constraints, and type
+    annotations; exits 0 when valid and 1 when issues are found.
 
     Example:
         ```bash
@@ -64,7 +65,7 @@ def validate_schema(
     schema_module = _load_module_from_file(schema_path)
     if schema_module is None:
         console.print("[red]✗ Failed to load schema file[/red]")
-        raise click.Abort()
+        sys.exit(1)
 
     # Find Pandera DataFrameModel classes
     schema_classes = _find_pandera_schemas(schema_module)
@@ -242,9 +243,11 @@ def _validate_single_schema(
     help="Has no effect; nothing is changed automatically.",
 )
 def validate_workflow(asset_file: str, fix: bool):
-    """Validate ingestion workflow files with the ingestion provider that defines
-    them (DLT, Sling, files or any installed provider); exits 0 when valid and
-    1 when issues are found.
+    """Check ingestion workflow files.
+
+    Each file is checked by the ingestion provider that defines it (DLT, Sling,
+    files or any installed provider); exits 0 when valid and 1 when issues are
+    found.
 
     Example:
         ```bash

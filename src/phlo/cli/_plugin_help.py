@@ -14,7 +14,7 @@ from phlo.plugins.discovery._plugin_loading import is_plugin_allowed
 # Key by entry-point target, not its alias: an unrelated extension may reuse a name.
 _HELP = {
     "phlo_openmetadata.cli_plugin:OpenMetadataCliPlugin": {
-        "openmetadata": "Manage OpenMetadata integration (optional): check health and sync catalog tables and dbt documentation."
+        "openmetadata": "Check and sync the optional OpenMetadata integration."
     },
     "phlo_postgrest.cli_plugin:PostgrestCliPlugin": {
         "postgrest": "PostgREST API management commands."
@@ -38,8 +38,8 @@ _HELP = {
     },
     "phlo_pandera.cli_plugin:PanderaCliPlugin": {
         "schema": "Manage Pandera schemas and schema validation.",
-        "validate-schema": "Validate a Pandera schema file for valid DataFrameModel syntax, field descriptions, constraints, and type annotations; exits 0 when valid and 1 when issues are found.",
-        "validate-workflow": "Validate ingestion workflow files with the ingestion provider that defines them (DLT, Sling, files or any installed provider); exits 0 when valid and 1 when issues are found.",
+        "validate-schema": "Check a Pandera schema file.",
+        "validate-workflow": "Check ingestion workflow files.",
     },
     "phlo_minio.cli_plugin:MinioCliPlugin": {
         "minio": "Run MinIO client (mc) commands inside the project service container."
@@ -51,7 +51,7 @@ _HELP = {
     },
     "phlo_dagster.cli_plugin:DagsterCliPlugin": {
         "dev": "Start the Dagster development server for your workflows.",
-        "status": "Show current state of assets, jobs, and services: asset materialization status and freshness, service health (Dagster, Trino, MinIO, Nessie), with color-coded indicators.",
+        "status": "Show the state of assets, jobs and services.",
         "backfill": "Run asset materialization across a date range with parallel execution.",
         "materialize": "Materialize Dagster assets via the configured container backend.",
     },
