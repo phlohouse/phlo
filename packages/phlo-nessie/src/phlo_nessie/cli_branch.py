@@ -477,6 +477,58 @@ def _delete_merged_source(
         return False
 
 
+def _merge_hashes(client, source_branch: str, target_branch: str) -> tuple[str, str]:
+    """Resolve both branches to their head hashes, or fail saying which is missing."""
+    source_ref = None
+    target_ref = None
+
+    for ref in _list_references(client):
+        if ref.name == source_branch:
+            source_ref = ref
+        if ref.name == target_branch:
+            target_ref = ref
+
+    if not source_ref:
+        logger.warning(
+            "nessie_branch_merge_source_not_found",
+            source_branch=source_branch,
+            target_branch=target_branch,
+        )
+        raise user_error(
+            "source branch not found",
+            details={"Branch": source_branch},
+            run="phlo branch list",
+        )
+    assert source_ref is not None
+
+    if not target_ref:
+        logger.warning(
+            "nessie_branch_merge_target_not_found",
+            source_branch=source_branch,
+            target_branch=target_branch,
+        )
+        raise user_error(
+            "target branch not found",
+            details={"Branch": target_branch},
+            run="phlo branch list",
+        )
+    assert target_ref is not None
+
+    source_hash = _ref_hash(source_ref)
+    target_hash = _ref_hash(target_ref)
+    if not source_hash or not target_hash:
+        raise user_error(
+            "branch hash unavailable",
+            details={
+                "Source": source_branch,
+                "Target": target_branch,
+            },
+            run="phlo branch list",
+        )
+
+    return source_hash, target_hash
+
+
 @branch.command()
 @click.argument("source_branch")
 @click.argument("target_branch", required=False, default="main")
@@ -522,52 +574,7 @@ def merge(
     try:
         client = get_nessie_client()
 
-        source_ref = None
-        target_ref = None
-
-        for ref in _list_references(client):
-            if ref.name == source_branch:
-                source_ref = ref
-            if ref.name == target_branch:
-                target_ref = ref
-
-        if not source_ref:
-            logger.warning(
-                "nessie_branch_merge_source_not_found",
-                source_branch=source_branch,
-                target_branch=target_branch,
-            )
-            raise user_error(
-                "source branch not found",
-                details={"Branch": source_branch},
-                run="phlo branch list",
-            )
-        assert source_ref is not None
-
-        if not target_ref:
-            logger.warning(
-                "nessie_branch_merge_target_not_found",
-                source_branch=source_branch,
-                target_branch=target_branch,
-            )
-            raise user_error(
-                "target branch not found",
-                details={"Branch": target_branch},
-                run="phlo branch list",
-            )
-        assert target_ref is not None
-
-        source_hash = _ref_hash(source_ref)
-        target_hash = _ref_hash(target_ref)
-        if not source_hash or not target_hash:
-            raise user_error(
-                "branch hash unavailable",
-                details={
-                    "Source": source_branch,
-                    "Target": target_branch,
-                },
-                run="phlo branch list",
-            )
+        source_hash, target_hash = _merge_hashes(client, source_branch, target_branch)
 
         if dry_run:
             logger.info(

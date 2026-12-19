@@ -180,6 +180,25 @@ def _find_pandera_schemas(module: Any) -> List[Any]:
     return schemas
 
 
+def _field_warnings(
+    schema: Any, check_constraints: bool, check_descriptions: bool
+) -> List[Tuple[str, str]]:
+    """Warn about fields without a description, and numeric fields without constraints."""
+    warnings: List[Tuple[str, str]] = []
+    for field_name, field in schema.columns.items():
+        if check_descriptions and not (field.description and field.description.strip()):
+            warnings.append((field_name, "Missing description"))
+        # Only numeric types benefit from constraints enough to warn about them.
+        if (
+            check_constraints
+            and not field.checks
+            and hasattr(field, "dtype")
+            and str(field.dtype) in ["int64", "float64"]
+        ):
+            warnings.append((field_name, "No constraints defined (consider adding ge/le/gt/lt)"))
+    return warnings
+
+
 def _validate_single_schema(
     schema_class: Any,
     check_constraints: bool,
@@ -202,27 +221,7 @@ def _validate_single_schema(
         # Convert to schema object
         schema = schema_class.to_schema()
 
-        # Check each field
-        for field_name, field in schema.columns.items():
-            # Check for description
-            if check_descriptions:
-                if not field.description or field.description.strip() == "":
-                    warnings.append((field_name, "Missing description"))
-
-            # Check for constraints
-            if check_constraints:
-                if not field.checks:
-                    # Only warn for numeric types that might benefit from constraints
-                    if hasattr(field, "dtype") and str(field.dtype) in [
-                        "int64",
-                        "float64",
-                    ]:
-                        warnings.append(
-                            (
-                                field_name,
-                                "No constraints defined (consider adding ge/le/gt/lt)",
-                            )
-                        )
+        warnings.extend(_field_warnings(schema, check_constraints, check_descriptions))
 
         if results is not None:
             results.append(
