@@ -28,7 +28,7 @@ from phlo.cli.commands.services.utils import (
 from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.container_backend import select_project_container_backend
 from phlo.cli.infrastructure.utils import get_project_name
-from phlo.cli.output import confirm_action
+from phlo.cli.output import confirm_action, json_option, report
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDiscovery
 
@@ -80,6 +80,7 @@ def _remaining_project_containers(project_name: str, backend_name: str | None) -
     default=None,
     help="Container backend for this command.",
 )
+@json_option
 @require_mutation_authorization("services.stop")
 def stop_cmd(
     volumes: bool,
@@ -88,6 +89,7 @@ def stop_cmd(
     profile: tuple[str, ...],
     service: tuple[str, ...],
     backend_name: str | None,
+    output_json: bool,
 ):
     """Stop Phlo infrastructure services.
 
@@ -135,11 +137,11 @@ def stop_cmd(
     # If --native was explicitly requested, skip Docker unless --volumes, --profile, or --service also given.
     if stop_native and not volumes and not profile and not service:
         logger.info("services_stop_native_only_completed", project_name=get_project_name())
-        click.echo("Stopped native services.")
+        report("Stopped native services.", output_json=output_json, native=True)
         return
 
     _stop_compose_services(
-        volumes, profile, service, backend_name, project_root, lifecycle_request_id
+        volumes, profile, service, backend_name, project_root, lifecycle_request_id, output_json
     )
 
 
@@ -191,6 +193,7 @@ def _stop_compose_services(
     backend_name: str | None,
     project_root: Path,
     lifecycle_request_id: str,
+    output_json: bool = False,
 ) -> None:
     require_container_backend(backend_name)
     phlo_dir = ensure_compose_project()
@@ -298,9 +301,21 @@ def _stop_compose_services(
                 metadata={"native": False},
             )
         if services_list:
-            click.echo(f"Stopped services: {', '.join(services_list)}")
+            report(
+                f"Stopped services: {', '.join(services_list)}",
+                output_json=output_json,
+                project=project_name,
+                stopped=services_list,
+                volumes_deleted=volumes,
+            )
         else:
-            click.echo(f"{project_name} infrastructure stopped.")
+            report(
+                f"{project_name} infrastructure stopped.",
+                output_json=output_json,
+                project=project_name,
+                stopped=docker_targets,
+                volumes_deleted=volumes,
+            )
     else:
         logger.error(
             "services_stop_failed",

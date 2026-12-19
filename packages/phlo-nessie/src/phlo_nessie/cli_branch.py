@@ -33,12 +33,13 @@ from rich.console import Console
 from rich.table import Table
 
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
-from phlo.cli.output import confirm_action, service_unavailable_error, user_error
+from phlo.cli.output import confirm_action, echo_json, service_unavailable_error, user_error
 from phlo.logging import get_logger
 from phlo_nessie.authorization import get_nessie_cli_adapter
 from phlo_nessie.settings import get_settings as get_nessie_settings
 
 console = Console()
+err_console = Console(stderr=True)
 logger = get_logger(__name__)
 
 
@@ -444,16 +445,23 @@ def _authorize_merge(source_branch: str, dry_run: bool, no_delete_source: bool) 
             )
 
 
-def _delete_merged_source(client, source_branch: str, target_branch: str, source_hash: str) -> None:
-    """Attempt source cleanup without turning a successful merge into a failure."""
+def _delete_merged_source(
+    client, source_branch: str, target_branch: str, source_hash: str, quiet: bool = False
+) -> bool:
+    """Attempt source cleanup without turning a successful merge into a failure.
+
+    Returns whether the source branch was deleted; ``quiet`` suppresses the console report.
+    """
     try:
         client.delete_branch(branch=source_branch, hash_=source_hash)
-        console.print(f"[green]✓ Deleted source branch: {source_branch}[/green]")
+        if not quiet:
+            console.print(f"[green]✓ Deleted source branch: {source_branch}[/green]")
         logger.info(
             "nessie_branch_merge_source_deleted",
             source_branch=source_branch,
             target_branch=target_branch,
         )
+        return True
     except Exception as e:
         logger.warning(
             "nessie_branch_merge_source_delete_failed",
@@ -462,7 +470,63 @@ def _delete_merged_source(client, source_branch: str, target_branch: str, source
             error=str(e),
             exc_info=True,
         )
-        console.print(f"[yellow]Warning: Could not delete source branch {source_branch}[/yellow]")
+        if not quiet:
+            console.print(
+                f"[yellow]Warning: Could not delete source branch {source_branch}[/yellow]"
+            )
+        return False
+
+
+def _merge_hashes(client, source_branch: str, target_branch: str) -> tuple[str, str]:
+    """Resolve both branches to their head hashes, or fail saying which is missing."""
+    source_ref = None
+    target_ref = None
+
+    for ref in _list_references(client):
+        if ref.name == source_branch:
+            source_ref = ref
+        if ref.name == target_branch:
+            target_ref = ref
+
+    if not source_ref:
+        logger.warning(
+            "nessie_branch_merge_source_not_found",
+            source_branch=source_branch,
+            target_branch=target_branch,
+        )
+        raise user_error(
+            "source branch not found",
+            details={"Branch": source_branch},
+            run="phlo branch list",
+        )
+    assert source_ref is not None
+
+    if not target_ref:
+        logger.warning(
+            "nessie_branch_merge_target_not_found",
+            source_branch=source_branch,
+            target_branch=target_branch,
+        )
+        raise user_error(
+            "target branch not found",
+            details={"Branch": target_branch},
+            run="phlo branch list",
+        )
+    assert target_ref is not None
+
+    source_hash = _ref_hash(source_ref)
+    target_hash = _ref_hash(target_ref)
+    if not source_hash or not target_hash:
+        raise user_error(
+            "branch hash unavailable",
+            details={
+                "Source": source_branch,
+                "Target": target_branch,
+            },
+            run="phlo branch list",
+        )
+
+    return source_hash, target_hash
 
 
 @branch.command()
@@ -478,7 +542,14 @@ def _delete_merged_source(client, source_branch: str, target_branch: str, source
     is_flag=True,
     help="Keep source branch after merge",
 )
-def merge(source_branch: str, target_branch: str, dry_run: bool, no_delete_source: bool):
+@click.option("--json", "output_json", is_flag=True, help="Return a structured result.")
+def merge(
+    source_branch: str,
+    target_branch: str,
+    dry_run: bool,
+    no_delete_source: bool,
+    output_json: bool = False,
+):
     """Merge source branch into target branch.
 
     Detects conflicts and shows merge preview in dry-run mode.
@@ -503,52 +574,7 @@ def merge(source_branch: str, target_branch: str, dry_run: bool, no_delete_sourc
     try:
         client = get_nessie_client()
 
-        source_ref = None
-        target_ref = None
-
-        for ref in _list_references(client):
-            if ref.name == source_branch:
-                source_ref = ref
-            if ref.name == target_branch:
-                target_ref = ref
-
-        if not source_ref:
-            logger.warning(
-                "nessie_branch_merge_source_not_found",
-                source_branch=source_branch,
-                target_branch=target_branch,
-            )
-            raise user_error(
-                "source branch not found",
-                details={"Branch": source_branch},
-                run="phlo branch list",
-            )
-        assert source_ref is not None
-
-        if not target_ref:
-            logger.warning(
-                "nessie_branch_merge_target_not_found",
-                source_branch=source_branch,
-                target_branch=target_branch,
-            )
-            raise user_error(
-                "target branch not found",
-                details={"Branch": target_branch},
-                run="phlo branch list",
-            )
-        assert target_ref is not None
-
-        source_hash = _ref_hash(source_ref)
-        target_hash = _ref_hash(target_ref)
-        if not source_hash or not target_hash:
-            raise user_error(
-                "branch hash unavailable",
-                details={
-                    "Source": source_branch,
-                    "Target": target_branch,
-                },
-                run="phlo branch list",
-            )
+        source_hash, target_hash = _merge_hashes(client, source_branch, target_branch)
 
         if dry_run:
             logger.info(
@@ -558,6 +584,18 @@ def merge(source_branch: str, target_branch: str, dry_run: bool, no_delete_sourc
                 source_hash=source_hash[:8],
                 target_hash=target_hash[:8],
             )
+            if output_json:
+                echo_json(
+                    {
+                        "source": source_branch,
+                        "target": target_branch,
+                        "source_hash": source_hash[:8],
+                        "target_hash": target_hash[:8],
+                        "dry_run": True,
+                        "merged": False,
+                    }
+                )
+                return
             console.print(f"\n[bold]Dry-run: Merge {source_branch} into {target_branch}[/bold]")
             console.print(f"Source hash: {source_hash[:8]}")
             console.print(f"Target hash: {target_hash[:8]}")
@@ -571,15 +609,29 @@ def merge(source_branch: str, target_branch: str, dry_run: bool, no_delete_sourc
                 from_hash=source_hash,
                 old_hash=target_hash,
             )
-            console.print(f"[green]✓ Merged {source_branch} into {target_branch}[/green]")
+            if not output_json:
+                console.print(f"[green]✓ Merged {source_branch} into {target_branch}[/green]")
             logger.info(
                 "nessie_branch_merge_succeeded",
                 source_branch=source_branch,
                 target_branch=target_branch,
             )
 
+            deleted = False
             if not no_delete_source:
-                _delete_merged_source(client, source_branch, target_branch, source_hash)
+                deleted = _delete_merged_source(
+                    client, source_branch, target_branch, source_hash, quiet=output_json
+                )
+            if output_json:
+                echo_json(
+                    {
+                        "source": source_branch,
+                        "target": target_branch,
+                        "dry_run": False,
+                        "merged": True,
+                        "source_deleted": deleted,
+                    }
+                )
 
         except click.ClickException:
             raise
@@ -704,7 +756,7 @@ def _fetch_branch_differences(
             target_branch=target_branch,
             exc_info=True,
         )
-        console.print("[yellow]Diff not supported by this Nessie version[/yellow]")
+        err_console.print("[yellow]Diff not supported by this Nessie version[/yellow]")
         return None
 
 
@@ -750,10 +802,17 @@ def diff(source_branch: str, target_branch: str, format: str):
     try:
         _require_branches(get_nessie_client(), source_branch, target_branch)
 
-        console.print(f"\n[bold]Differences: {source_branch} -> {target_branch}[/bold]")
+        if format != "json":
+            console.print(f"\n[bold]Differences: {source_branch} -> {target_branch}[/bold]")
 
         differences = _fetch_branch_differences(source_branch, target_branch)
         if differences is None:
+            if format == "json":
+                raise user_error(
+                    "diff is not supported by this Nessie version",
+                    reason_code="diff_unsupported",
+                    run="phlo branch list",
+                )
             return
         _render_differences(differences, format)
         logger.info(

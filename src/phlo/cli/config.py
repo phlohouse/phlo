@@ -17,7 +17,7 @@ from rich.syntax import Syntax
 from rich.table import Table
 
 from phlo.cli.contract import PhloCommand, PhloGroup
-from phlo.cli.output import json_envelope, user_error
+from phlo.cli.output import echo_json, json_envelope, json_option, user_error
 from phlo.config.yaml_blocks import render_changes
 from phlo.config_schema import InfrastructureConfig, ProjectConfig
 from phlo.infrastructure.config import (
@@ -184,7 +184,8 @@ def validate(output_json: bool = False):
     is_flag=True,
     help="Print the ordered upgrade plan without applying it",
 )
-def upgrade(force: bool, plan_only: bool):
+@json_option
+def upgrade(force: bool, plan_only: bool, output_json: bool):
     """Add the default infrastructure section to phlo.yaml.
 
     This writes optional defaults. Rewrites between phlo.yaml formats (removed
@@ -202,9 +203,12 @@ def upgrade(force: bool, plan_only: bool):
     # --- detect ---
     if not config_path.exists():
         logger.warning("config_upgrade_file_missing", path=str(config_path))
-        error_console.print("[red]Error: No phlo.yaml found in current directory[/red]")
-        error_console.print("Run [cyan]phlo services init[/cyan] to create a new project")
-        sys.exit(1)
+        raise user_error(
+            "No phlo.yaml found in current directory",
+            missing=config_path,
+            run="phlo services init",
+            reason_code="project_missing",
+        )
 
     project_config = _load_phlo_yaml(config_path)
 
@@ -216,11 +220,15 @@ def upgrade(force: bool, plan_only: bool):
             "action": "replace" if has_infra and force else ("skip" if has_infra else "add"),
         }
     ]
-    console.print("[bold]Upgrade plan[/bold]")
-    for step in steps:
-        console.print(f"  {step['step']}: {step['action']}")
+    if not output_json:
+        console.print("[bold]Upgrade plan[/bold]")
+        for step in steps:
+            console.print(f"  {step['step']}: {step['action']}")
 
     if plan_only:
+        if output_json:
+            echo_json({"steps": steps, "applied": False})
+            return
         console.print("Plan only; no changes applied.")
         return
 
@@ -228,6 +236,12 @@ def upgrade(force: bool, plan_only: bool):
         logger.warning(
             "config_upgrade_skipped", path=str(config_path), reason="infrastructure_exists"
         )
+        if output_json:
+            raise user_error(
+                "Infrastructure section already exists in phlo.yaml",
+                details=["Pass --force to overwrite it."],
+                reason_code="infrastructure_exists",
+            )
         console.print("[yellow]Infrastructure section already exists in phlo.yaml[/yellow]")
         error_console.print("Use --force to overwrite")
         sys.exit(1)
@@ -256,6 +270,11 @@ def upgrade(force: bool, plan_only: bool):
         error_console.print(f"[red]Upgrade validation failed; phlo.yaml unchanged: {exc}[/red]")
         sys.exit(1)
     candidate_path.replace(config_path)
+
+    if output_json:
+        clear_config_cache()
+        echo_json({"steps": steps, "applied": True, "file": str(config_path)})
+        return
 
     console.print(f"[green]✓ Updated {config_path}[/green]")
     console.print("Added infrastructure section\n")

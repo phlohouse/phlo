@@ -13,7 +13,7 @@ import click
 from rich.console import Console
 from rich.table import Table
 
-from phlo.cli.output import user_error
+from phlo.cli.output import echo_json, json_option, user_error
 from phlo.logging import get_logger
 
 console = Console()
@@ -34,7 +34,9 @@ logger = get_logger(__name__)
     show_default=True,
     help="Check that fields have descriptions.",
 )
+@json_option
 def validate_schema(
+    output_json: bool,
     schema_file: str,
     check_constraints: bool,
     check_descriptions: bool,
@@ -62,32 +64,51 @@ def validate_schema(
             reason_code="schema_file_missing",
         )
 
-    console.print(f"\n[bold blue]🔍 Validating Schema[/bold blue]: {schema_file}\n")
+    if not output_json:
+        console.print(f"\n[bold blue]🔍 Validating Schema[/bold blue]: {schema_file}\n")
 
     # Load the module
     schema_module = _load_module_from_file(schema_path)
     if schema_module is None:
-        console.print("[red]✗ Failed to load schema file[/red]")
-        sys.exit(1)
+        raise user_error(
+            f"Failed to load schema file {schema_path}",
+            run="phlo schema validate --help",
+            reason_code="schema_file_unloadable",
+        )
 
     # Find Pandera DataFrameModel classes
     schema_classes = _find_pandera_schemas(schema_module)
 
     if not schema_classes:
-        console.print("[yellow]⚠ No Pandera DataFrameModel classes found[/yellow]")
-        sys.exit(1)
+        raise user_error(
+            f"No Pandera DataFrameModel classes found in {schema_path}",
+            run="phlo schema validate --help",
+            reason_code="no_schemas_found",
+        )
 
-    console.print(f"[green]✓[/green] Found {len(schema_classes)} schema(s)\n")
+    if not output_json:
+        console.print(f"[green]✓[/green] Found {len(schema_classes)} schema(s)\n")
 
     # Validate each schema
     all_valid = True
+    results: List[dict[str, Any]] = []
     for schema_class in schema_classes:
         is_valid = _validate_single_schema(
             schema_class,
             check_constraints=check_constraints,
             check_descriptions=check_descriptions,
+            quiet=output_json,
+            results=results,
         )
         all_valid = all_valid and is_valid
+
+    if output_json:
+        echo_json({"file": str(schema_path), "valid": all_valid, "schemas": results})
+        if not all_valid:
+            bad = [r["schema"] for r in results if r.get("error") or r.get("issues")]
+            click.echo(f"Schema issues found in: {', '.join(bad) or schema_path}", err=True)
+            sys.exit(1)
+        return
 
     # Summary
     if all_valid:
@@ -161,13 +182,39 @@ def _find_pandera_schemas(module: Any) -> List[Any]:
     return schemas
 
 
+def _field_warnings(
+    schema: Any, check_constraints: bool, check_descriptions: bool
+) -> List[Tuple[str, str]]:
+    """Warn about fields without a description, and numeric fields without constraints."""
+    warnings: List[Tuple[str, str]] = []
+    for field_name, field in schema.columns.items():
+        if check_descriptions and not (field.description and field.description.strip()):
+            warnings.append((field_name, "Missing description"))
+        # Only numeric types benefit from constraints enough to warn about them.
+        if (
+            check_constraints
+            and not field.checks
+            and hasattr(field, "dtype")
+            and str(field.dtype) in ["int64", "float64"]
+        ):
+            warnings.append((field_name, "No constraints defined (consider adding ge/le/gt/lt)"))
+    return warnings
+
+
 def _validate_single_schema(
     schema_class: Any,
     check_constraints: bool,
     check_descriptions: bool,
+    quiet: bool = False,
+    results: List[dict[str, Any]] | None = None,
 ) -> bool:
-    """Validate one Pandera schema class; returns True when no issues are found."""
-    console.print(f"[bold cyan]{schema_class.__name__}[/bold cyan]")
+    """Validate one Pandera schema class; returns True when no issues are found.
+
+    ``quiet`` suppresses the console report; ``results`` collects one structured
+    entry per schema for ``--json``.
+    """
+    if not quiet:
+        console.print(f"[bold cyan]{schema_class.__name__}[/bold cyan]")
 
     issues: List[Tuple[str, str]] = []
     warnings: List[Tuple[str, str]] = []
@@ -176,27 +223,19 @@ def _validate_single_schema(
         # Convert to schema object
         schema = schema_class.to_schema()
 
-        # Check each field
-        for field_name, field in schema.columns.items():
-            # Check for description
-            if check_descriptions:
-                if not field.description or field.description.strip() == "":
-                    warnings.append((field_name, "Missing description"))
+        warnings.extend(_field_warnings(schema, check_constraints, check_descriptions))
 
-            # Check for constraints
-            if check_constraints:
-                if not field.checks:
-                    # Only warn for numeric types that might benefit from constraints
-                    if hasattr(field, "dtype") and str(field.dtype) in [
-                        "int64",
-                        "float64",
-                    ]:
-                        warnings.append(
-                            (
-                                field_name,
-                                "No constraints defined (consider adding ge/le/gt/lt)",
-                            )
-                        )
+        if results is not None:
+            results.append(
+                {
+                    "schema": schema_class.__name__,
+                    "fields": len(schema.columns),
+                    "issues": [{"field": f, "message": m} for f, m in issues],
+                    "warnings": [{"field": f, "message": m} for f, m in warnings],
+                }
+            )
+        if quiet:
+            return len(issues) == 0
 
         # Display results in table
         if issues or warnings:
@@ -235,5 +274,13 @@ def _validate_single_schema(
             schema_name=getattr(schema_class, "__name__", type(schema_class).__name__),
             error=str(e),
         )
-        console.print("  [red]✗ Could not validate schema[/red]\n")
+        if results is not None:
+            results.append(
+                {
+                    "schema": getattr(schema_class, "__name__", type(schema_class).__name__),
+                    "error": str(e),
+                }
+            )
+        if not quiet:
+            console.print("  [red]✗ Could not validate schema[/red]\n")
         return False

@@ -18,6 +18,7 @@ from rich.table import Table
 from phlo.capabilities.schema import CLASSIFICATION_ORDER
 from phlo.cli.authorization import get_cli_adapter
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
+from phlo.cli.output import echo_json, json_option, user_error
 from phlo.logging import get_logger
 from phlo.schema_migration.planning import plan_schema_migration
 from phlo.schema_registry import (
@@ -36,11 +37,14 @@ def _require_registry_db_url() -> str:
     if db_url:
         return db_url
 
-    console.print("[red]No registry database URL configured.[/red]")
-    console.print(
-        "Set PHLO_REGISTRY_DB_URL, PHLO_LINEAGE_DB_URL, or DAGSTER_PG_DB_CONNECTION_STRING."
+    raise user_error(
+        "No registry database URL configured",
+        details=[
+            "Set PHLO_REGISTRY_DB_URL, PHLO_LINEAGE_DB_URL, or DAGSTER_PG_DB_CONNECTION_STRING."
+        ],
+        run="phlo services status postgres",
+        reason_code="registry_db_missing",
     )
-    raise SystemExit(1)
 
 
 @click.group("contracts")
@@ -58,7 +62,10 @@ def contracts() -> None:
 )
 @click.option("--run-id", default=None, help="Pipeline run ID")
 @click.option("--source", default="cli", help="Snapshot source label")
-def snapshot(table: str, schema_file: str, run_id: str | None, source: str) -> None:
+@json_option
+def snapshot(
+    table: str, schema_file: str, run_id: str | None, source: str, output_json: bool
+) -> None:
     """Snapshot a schema from a JSON file into the registry."""
     enforce_surface_mutation_authorization("contracts.snapshot", get_cli_adapter, resource_id=table)
     db_url = _require_registry_db_url()
@@ -74,6 +81,9 @@ def snapshot(table: str, schema_file: str, run_id: str | None, source: str) -> N
         snapshot_id = registry.snapshot_schema(table, schema, run_id=run_id, source=source)
     except Exception as exc:
         raise click.ClickException(f"Failed to snapshot schema: {exc}") from exc
+    if output_json:
+        echo_json({"table": table, "snapshot_id": snapshot_id})
+        return
     console.print(f"[green]Snapshot:[/green] {snapshot_id}")
 
 
@@ -85,7 +95,8 @@ def snapshot(table: str, schema_file: str, run_id: str | None, source: str) -> N
     default="breaking",
     help="Exit non-zero when worst classification meets or exceeds this level",
 )
-def check(table: str, fail_on: str) -> None:
+@json_option
+def check(table: str, fail_on: str, output_json: bool) -> None:
     """Check schema compatibility for a table against its previous snapshot.
 
     Exits with status 1 when the change classification ranks at or beyond
@@ -97,6 +108,9 @@ def check(table: str, fail_on: str) -> None:
     try:
         snapshots = registry.get_latest_snapshots(table, limit=2)
         if len(snapshots) < 2:
+            if output_json:
+                echo_json({"table": table, "compared": False, "snapshots": len(snapshots)})
+                return
             console.print(
                 f"[yellow]Fewer than 2 snapshots for {table}; nothing to compare.[/yellow]"
             )
@@ -107,6 +121,36 @@ def check(table: str, fail_on: str) -> None:
         plan = plan_schema_migration(table_name=table, current=previous, desired=current)
     except Exception as exc:
         raise click.ClickException(f"Failed to check schema compatibility: {exc}") from exc
+
+    fail_on_idx = CLASSIFICATION_ORDER.index(fail_on)
+    actual_idx = CLASSIFICATION_ORDER.index(plan.classification)
+    if output_json:
+        echo_json(
+            {
+                "table": plan.table_name,
+                "compared": True,
+                "classification": plan.classification,
+                "requires_approval": bool(plan.requires_approval),
+                "changes": [
+                    {
+                        "field": change.field_name,
+                        "change": change.change_type,
+                        "old": change.old_value,
+                        "new": change.new_value,
+                        "classification": change.classification,
+                    }
+                    for change in plan.changes
+                ],
+            }
+        )
+        if actual_idx >= fail_on_idx:
+            click.echo(
+                f"Schema change is {plan.classification}; --fail-on {fail_on} blocks it "
+                f"({len(plan.changes)} change(s))",
+                err=True,
+            )
+            sys.exit(1)
+        return
 
     classification_colors = {"safe": "green", "warning": "yellow", "breaking": "red"}
     color = classification_colors.get(plan.classification, "white")
@@ -136,7 +180,5 @@ def check(table: str, fail_on: str) -> None:
     else:
         console.print("[green]No changes detected.[/green]")
 
-    fail_on_idx = CLASSIFICATION_ORDER.index(fail_on)
-    actual_idx = CLASSIFICATION_ORDER.index(plan.classification)
     if actual_idx >= fail_on_idx:
         sys.exit(1)

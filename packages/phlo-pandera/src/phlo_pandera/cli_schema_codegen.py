@@ -14,6 +14,7 @@ from typing import Any, Callable
 import click
 
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
+from phlo.cli.output import echo_json, json_option
 from phlo.logging import get_logger
 from phlo_pandera.authorization import get_pandera_adapter
 
@@ -363,22 +364,21 @@ def _write_schema_module(
     schema_class: str,
     update: bool,
     overwrite: bool,
-    console: Any,
-) -> None:
+) -> str:
     """Write a new module, overwrite it, or update one class in place.
+
+    Returns the action taken: ``Wrote``, ``Overwrote`` or ``Updated``.
 
     Raises: click.ClickException when the file exists and neither mode is set.
     """
     _ensure_parent_dir(output_path)
     if not output_path.exists():
         output_path.write_text(module_code)
-        console.print(f"[green]Wrote[/green] {output_path}")
-        return
+        return "Wrote"
 
     if overwrite:
         output_path.write_text(module_code)
-        console.print(f"[green]Overwrote[/green] {output_path}")
-        return
+        return "Overwrote"
 
     if not update:
         raise click.ClickException(
@@ -397,7 +397,7 @@ def _write_schema_module(
 
     updated = _update_or_insert_class(existing, schema_class, class_block)
     output_path.write_text(updated)
-    console.print(f"[green]Updated[/green] {output_path}")
+    return "Updated"
 
 
 @click.command("generate")
@@ -448,6 +448,7 @@ def _write_schema_module(
     is_flag=True,
     help="Overwrite the entire output module if it exists (destructive).",
 )
+@json_option
 def generate(
     from_ref: str,
     dry_run: bool,
@@ -459,6 +460,7 @@ def generate(
     out_path: str | None,
     update: bool,
     overwrite: bool,
+    output_json: bool,
 ):
     """Generate Pandera schemas from a bounded DLT inference sample.
 
@@ -514,10 +516,17 @@ def generate(
     )
 
     if dry_run:
-        click.echo(module_code)
+        if output_json:
+            echo_json({"class": schema_class, "written": None, "code": module_code})
+        else:
+            click.echo(module_code)
         return
 
     if overwrite and update:
         raise click.ClickException("Use only one of --update or --overwrite.")
 
-    _write_schema_module(output_path, module_code, schema_class, update, overwrite, console)
+    action = _write_schema_module(output_path, module_code, schema_class, update, overwrite)
+    if output_json:
+        echo_json({"class": schema_class, "action": action.lower(), "written": str(output_path)})
+    else:
+        console.print(f"[green]{action}[/green] {output_path}")

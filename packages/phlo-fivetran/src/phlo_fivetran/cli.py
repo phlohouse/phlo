@@ -15,7 +15,7 @@ from typing import Any
 import click
 
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
-from phlo.cli.output import user_error
+from phlo.cli.output import echo_json, json_option, user_error
 from phlo.exceptions import PhloConfigError
 
 from phlo_fivetran.authorization import get_adapter
@@ -95,7 +95,8 @@ def connections_command(group_id: str | None, as_json: bool) -> None:
     "source_name",
     help="Print a dbt sources block that links these tables to the asset fivetran_<name>.",
 )
-def tables_command(connection_id: str, source_name: str | None) -> None:
+@json_option
+def tables_command(connection_id: str, source_name: str | None, output_json: bool) -> None:
     """Print the destination tables a connection lands, as schema.table."""
     if source_name is not None and not NAME_PATTERN.match(source_name):
         raise user_error("--dbt-source must be lower case letters, digits and underscores")
@@ -104,6 +105,15 @@ def tables_command(connection_id: str, source_name: str | None) -> None:
         tables = client.enabled_tables(connection_id)
     except _FAILURES as exc:
         raise _fail(f"read the tables of {connection_id}", exc) from exc
+    if output_json:
+        echo_json(
+            {
+                "connection": connection_id,
+                "tables": tables,
+                **({"dbt_sources": _dbt_sources(source_name, tables)} if source_name else {}),
+            }
+        )
+        return
     if source_name is None:
         for table in tables:
             click.echo(table)
@@ -130,13 +140,30 @@ def _dbt_sources(name: str, tables: list[str]) -> str:
 
 @fivetran_group.command("status")
 @click.argument("connection_id")
-def status_command(connection_id: str) -> None:
+@json_option
+def status_command(connection_id: str, output_json: bool) -> None:
     """Show a connection's setup, sync state and last sync times."""
     client = _client()
     try:
         connection = client.get_connection(connection_id)
     except _FAILURES as exc:
         raise _fail(f"read Fivetran connection {connection_id}", exc) from exc
+    if output_json:
+        echo_json(
+            {
+                "connection": connection.id,
+                "service": connection.service,
+                "setup_state": connection.setup_state,
+                "sync_state": connection.sync_state,
+                "paused": bool(connection.paused),
+                "schedule": connection.schedule_type,
+                "succeeded_at": connection.succeeded_at,
+                "failed_at": connection.failed_at,
+                "problems": list(connection.problems()),
+                "dashboard_url": connection.dashboard_url,
+            }
+        )
+        return
     click.echo(f"Connection:  {connection.id} ({connection.service})")
     click.echo(f"Setup:       {connection.setup_state}")
     click.echo(f"Sync state:  {connection.sync_state}{' (paused)' if connection.paused else ''}")
@@ -159,7 +186,8 @@ def status_command(connection_id: str) -> None:
     show_default=True,
     help="Seconds to wait for the sync to finish.",
 )
-def sync_command(connection_id: str, force: bool, timeout_seconds: int) -> None:
+@json_option
+def sync_command(connection_id: str, force: bool, timeout_seconds: int, output_json: bool) -> None:
     """Start a sync, wait for it to finish, and report how it went.
 
     This does not record a materialization; use ``phlo materialize`` on the
@@ -171,6 +199,16 @@ def sync_command(connection_id: str, force: bool, timeout_seconds: int) -> None:
         evidence = client.sync(connection_id, timeout_seconds=timeout_seconds, force=force)
     except _FAILURES as exc:
         raise _fail(f"sync {connection_id}", exc) from exc
+    if output_json:
+        echo_json(
+            {
+                "connection": connection_id,
+                "succeeded_at": evidence.connection.succeeded_at,
+                "elapsed_seconds": evidence.elapsed_seconds,
+                "joined_running_sync": bool(evidence.joined_running_sync),
+            }
+        )
+        return
     joined = " (joined a sync already running)" if evidence.joined_running_sync else ""
     click.echo(
         f"Sync of {connection_id} succeeded at {evidence.connection.succeeded_at} "

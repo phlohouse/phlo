@@ -23,7 +23,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 Check your Airbyte, list its connections, or run one sync.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -138,7 +138,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 Review and sign a member's complete role set, preserving identity metadata.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=true`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=true`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -153,7 +153,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=true`
 
 List installation-wide managed assignments and current versions.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 Parameters: none.
 
@@ -161,7 +161,7 @@ Parameters: none.
 
 Evaluate your session for a resource identity with no resource attributes.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -174,7 +174,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 List supported assignments and candidate policy rules, not guaranteed grants.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 Parameters: none.
 
@@ -182,19 +182,20 @@ Parameters: none.
 
 Create a sync plan without applying changes.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `path` | option | `--path` | `directory` | false | `none` | none |
 | `backend` | option | `--backend` | `text` | false | `Sentinel.UNSET` | multiple |
 | `environment` | option | `--environment` | `text` | false | `development` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo authz revert`
 
 Revert previously applied policy changes.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -202,12 +203,13 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `path` | option | `--path` | `directory` | false | `none` | none |
 | `backend` | option | `--backend` | `text` | false | `Sentinel.UNSET` | multiple |
 | `environment` | option | `--environment` | `text` | false | `development` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo authz sync`
 
 Synchronize RBAC policies to backend-native enforcement.
 
-Capabilities: `json=false`, `dry_run=true`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=true`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -215,28 +217,31 @@ Capabilities: `json=false`, `dry_run=true`, `confirmation_flag=false`
 | `backend` | option | `--backend` | `text` | false | `Sentinel.UNSET` | multiple |
 | `environment` | option | `--environment` | `text` | false | `development` | none |
 | `dry_run` | option | `--dry-run` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo authz validate`
 
 Validate RBAC configuration files.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `path` | option | `--path` | `directory` | false | `none` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo authz verify`
 
 Verify backend state matches desired RBAC state.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `path` | option | `--path` | `directory` | false | `none` | none |
 | `backend` | option | `--backend` | `text` | false | `Sentinel.UNSET` | multiple |
 | `environment` | option | `--environment` | `text` | false | `development` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo backfill`
 
@@ -485,7 +490,7 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 Merge source branch into target branch.
 
-Capabilities: `json=false`, `dry_run=true`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=true`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -493,6 +498,7 @@ Capabilities: `json=false`, `dry_run=true`, `confirmation_flag=false`
 | `target_branch` | argument | none | `text` | false | `main` | none |
 | `dry_run` | option | `--dry-run` | `boolean` | false | `false` | flag |
 | `no_delete_source` | option | `--no-delete-source` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo catalog`
 
@@ -506,30 +512,32 @@ Parameters: none.
 
 Export human-owned catalogue metadata (descriptions, owners, tags, terms) as YAML.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `url` | option | `--url` | `text` | false | `none` | none |
 | `token` | option | `--token` | `text` | false | `none` | none |
 | `output` | option | `-o` `--output` | `path` | false | `none` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo catalog status`
 
 Check phlo-catalog health.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `url` | option | `--url` | `text` | false | `none` | none |
 | `token` | option | `--token` | `text` | false | `none` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo catalog sync`
 
 Push every table the active table store lists to phlo-catalog (idempotent).
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -538,6 +546,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `project` | option | `--project` | `text` | false | `none` | none |
 | `ref` | option | `--ref` | `text` | false | `none` | none |
 | `prune` | option | `--prune` `--no-prune` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo clickhouse`
 
@@ -551,7 +560,7 @@ Parameters: none.
 
 Execute a SQL query against the running ClickHouse service via clickhouse-client inside the container backend, printing results to stdout.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -559,14 +568,17 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `query_file` | option | `--file` | `file` | false | `Sentinel.UNSET` | none |
 | `output_format` | option | `--format` | `text` | false | `TabSeparatedRaw` | none |
 | `timeout_seconds` | option | `--timeout` | `integer` | false | `30` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo clickhouse status`
 
 Show ClickHouse service status: version, uptime, and current database.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
-Parameters: none.
+| Name | Kind | Options | Type | Required | Default | Other |
+| --- | --- | --- | --- | --- | --- | --- |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo clickstack`
 
@@ -580,7 +592,7 @@ Parameters: none.
 
 Execute a ClickHouse query against the running ClickStack service.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -588,6 +600,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `query_file` | option | `--file` | `file` | false | `Sentinel.UNSET` | none |
 | `output_format` | option | `--format` | `text` | false | `TabSeparatedRaw` | none |
 | `timeout_seconds` | option | `--timeout` | `integer` | false | `30` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo commands`
 
@@ -612,7 +625,7 @@ Parameters: none.
 
 Export a compliance evidence pack.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -623,16 +636,18 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `audit_records` | option | `--audit-records` | `file` | false | `Sentinel.UNSET` | none |
 | `signatures` | option | `--signatures` | `file` | false | `Sentinel.UNSET` | none |
 | `manifest` | option | `--manifest` | `file` | false | `Sentinel.UNSET` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo compliance verify-evidence`
 
 Verify the integrity of an evidence pack.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `zip_path` | argument | none | `path` | true | `Sentinel.UNSET` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo config`
 
@@ -659,12 +674,13 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 Add the default infrastructure section to phlo.yaml.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `force` | option | `--force` | `boolean` | false | `false` | flag |
 | `plan_only` | option | `--plan-only` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo config validate`
 
@@ -736,18 +752,19 @@ Parameters: none.
 
 Check schema compatibility for a table against its previous snapshot.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `table` | option | `--table` | `text` | true | `Sentinel.UNSET` | none |
 | `fail_on` | option | `--fail-on` | `choice` | false | `breaking` | choices: breaking, warning |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo contracts snapshot`
 
 Snapshot a schema from a JSON file into the registry.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -755,6 +772,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `schema_file` | option | `--schema-file` | `file` | true | `Sentinel.UNSET` | none |
 | `run_id` | option | `--run-id` | `text` | false | `none` | none |
 | `source` | option | `--source` | `text` | false | `cli` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo dataset`
 
@@ -887,12 +905,13 @@ Capabilities: `json=true`, `dry_run=true`, `confirmation_flag=false`
 
 Compile dbt models in the local project.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `target` | option | `--target` | `text` | false | `dev` | none |
 | `local` | option | `--local` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo dbt portability`
 
@@ -920,7 +939,7 @@ Parameters: none.
 
 Scaffold `publishing.yaml` from a dbt manifest.
 
-Capabilities: `json=false`, `dry_run=true`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=true`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -933,30 +952,33 @@ Capabilities: `json=false`, `dry_run=true`, `confirmation_flag=false`
 | `group` | option | `--group` | `text` | false | `publishing` | none |
 | `asset_name` | option | `--asset-name` | `text` | false | `none` | none |
 | `dry_run` | option | `--dry-run` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo dbt run`
 
 Run dbt models in the local project.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `target` | option | `--target` | `text` | false | `dev` | none |
 | `select_exprs` | option | `--select` | `text` | false | `Sentinel.UNSET` | multiple |
 | `local` | option | `--local` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo dbt test`
 
 Run dbt tests in the local project.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `target` | option | `--target` | `text` | false | `dev` | none |
 | `select_exprs` | option | `--select` | `text` | false | `Sentinel.UNSET` | multiple |
 | `local` | option | `--local` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo dev`
 
@@ -995,11 +1017,12 @@ Parameters: none.
 
 Check SQL files run unchanged on Trino (default: compiled dbt models).
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `paths` | argument | none | `path` | false | `Sentinel.UNSET` | nargs=-1 |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo duckdb query`
 
@@ -1036,13 +1059,14 @@ Parameters: none.
 
 Export the generated environment configuration.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `include_secrets` | option | `--include-secrets` | `boolean` | false | `false` | flag |
 | `output` | option | `--output` | `file` | false | `Sentinel.UNSET` | none |
 | `_format` | option | `--format` | `choice` | false | `dotenv` | choices: dotenv |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo exports`
 
@@ -1113,34 +1137,37 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 Show a connection's setup, sync state and last sync times.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `connection_id` | argument | none | `text` | true | `Sentinel.UNSET` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo fivetran sync`
 
 Start a sync, wait for it to finish, and report how it went.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `connection_id` | argument | none | `text` | true | `Sentinel.UNSET` | none |
 | `force` | option | `--force` | `boolean` | false | `false` | flag |
 | `timeout_seconds` | option | `--timeout` | `integer range` | false | `10800` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo fivetran tables`
 
 Print the destination tables a connection lands, as schema.table.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `connection_id` | argument | none | `text` | true | `Sentinel.UNSET` | none |
 | `source_name` | option | `--dbt-source` | `text` | false | `Sentinel.UNSET` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo governance`
 
@@ -1184,90 +1211,99 @@ Parameters: none.
 
 Apply Hasura metadata from a previously exported JSON file, replacing the current metadata.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `input` | option | `--input` | `path` | true | `Sentinel.UNSET` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo hasura auto-setup`
 
 Run track, relationships, and permissions in sequence — one-command setup for a new schema.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `schema` | option | `--schema` | `text` | false | `api` | none |
 | `verbose` | option | `-v` `--verbose` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo hasura export`
 
 Export the complete Hasura metadata (tracked tables, relationships, permissions) to a JSON file.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `output` | option | `--output` | `path` | true | `Sentinel.UNSET` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo hasura permissions`
 
 Create default SELECT permissions for standard roles (anon, analyst, admin) on all tracked tables in the schema.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `schema` | option | `--schema` | `text` | false | `api` | none |
 | `verbose` | option | `-v` `--verbose` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo hasura relationships`
 
 Analyze foreign key constraints in the schema and create object relationships (many-to-one) in Hasura metadata.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `schema` | option | `--schema` | `text` | false | `api` | none |
 | `verbose` | option | `-v` `--verbose` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo hasura status`
 
 Show a summary of all tracked tables organized by schema, reflecting the current Hasura metadata.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
-Parameters: none.
+| Name | Kind | Options | Type | Required | Default | Other |
+| --- | --- | --- | --- | --- | --- | --- |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo hasura sync-permissions`
 
 Apply permission configurations from a YAML or JSON config file that defines tables, roles, and their SELECT/INSERT/UPDATE/DELETE grants.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `config` | option | `--config` | `path` | true | `Sentinel.UNSET` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo hasura track`
 
 Auto-discover and track tables in Hasura, optionally excluding specific tables, and print a summary of tracked tables.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `schema` | option | `--schema` | `text` | false | `api` | none |
 | `exclude` | option | `--exclude` | `text` | false | `Sentinel.UNSET` | multiple |
 | `verbose` | option | `-v` `--verbose` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo help`
 
 Show help for phlo or one of its commands, like `phlo COMMAND --help`.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1296,7 +1332,7 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 Interact with the Kafka broker (status, topics).
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1322,45 +1358,49 @@ Parameters: none.
 
 Show downstream column lineage for an asset.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `asset` | argument | none | `text` | true | `Sentinel.UNSET` | none |
 | `column` | option | `--column` | `text` | false | `none` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo lineage column import-dbt`
 
 Import column lineage from a dbt manifest.json file.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `manifest` | option | `--manifest` | `file` | true | `Sentinel.UNSET` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo lineage column upstream`
 
 Show upstream column lineage for an asset.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `asset` | argument | none | `text` | true | `Sentinel.UNSET` | none |
 | `column` | option | `--column` | `text` | false | `none` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo lineage export`
 
 Export lineage to external visualization formats.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `asset_name` | argument | none | `text` | true | `Sentinel.UNSET` | none |
 | `format` | option | `--format` | `choice` | false | `dot` | choices: dot, mermaid, json |
 | `output` | option | `--output` | `Path` | true | `Sentinel.UNSET` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo lineage impact`
 
@@ -1605,7 +1645,7 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 Migrate May 2026 decorator APIs.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1613,16 +1653,18 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `check` | option | `--check` | `boolean` | false | `false` | flag |
 | `write` | option | `--write` | `boolean` | false | `false` | flag |
 | `show_diff` | option | `--diff` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo migrate list`
 
 List available migration spec files.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `directory` | option | `--directory` | `directory` | false | `none` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo migrate run`
 
@@ -1682,7 +1724,7 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 Export a Phlo contract snapshot for a table.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1690,6 +1732,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `schema_class` | option | `--schema-class` | `text` | false | `none` | none |
 | `output_path` | option | `--output` | `file` | false | `none` | none |
 | `force` | option | `--force` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo migrate schema history`
 
@@ -1721,7 +1764,7 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 Generate migration scaffold YAML from a Phlo contract.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1729,18 +1772,20 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `contract_path` | option | `--from-contract` | `file` | false | `none` | none |
 | `output_path` | option | `--output` | `file` | false | `none` | none |
 | `force` | option | `--force` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo migrate schema scaffold-yaml-recent`
 
 Generate migration scaffold YAML files for recent .phlo/contracts additions.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `since_hours` | option | `--since-hours` | `integer` | false | `24` | none |
 | `limit` | option | `--limit` | `integer` | false | `none` | none |
 | `force` | option | `--force` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo migrate status`
 
@@ -1773,11 +1818,12 @@ Capabilities: `json=true`, `dry_run=true`, `confirmation_flag=false`
 
 Validate a migration spec without executing.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `spec_file` | argument | none | `file` | true | `Sentinel.UNSET` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo minio`
 
@@ -1814,15 +1860,17 @@ Parameters: none.
 
 Check OpenMetadata connectivity using configured credentials; exits 1 when the server is unreachable.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
-Parameters: none.
+| Name | Kind | Options | Type | Required | Default | Other |
+| --- | --- | --- | --- | --- | --- | --- |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo openmetadata sync`
 
 Sync Nessie catalog tables (and optionally dbt docs) into OpenMetadata; exits 1 when sync fails or OpenMetadata is unreachable.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -1830,6 +1878,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `exclude_namespace` | option | `--exclude-namespace` | `text` | false | `Sentinel.UNSET` | multiple |
 | `dbt` | option | `--dbt` `--no-dbt` | `boolean` | false | `true` | flag |
 | `dbt_schema` | option | `--dbt-schema` | `text` | false | `none` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo operations`
 
@@ -1995,7 +2044,7 @@ Capabilities: `json=true`, `dry_run=true`, `confirmation_flag=false`
 
 Manage the Polaris catalog service (status, bootstrap, migration).
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -2023,7 +2072,7 @@ Parameters: none.
 
 Generate PostgREST API views from dbt models.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -2032,20 +2081,23 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `diff` | option | `--diff` | `boolean` | false | `false` | flag |
 | `models` | option | `--models` | `text` | false | `Sentinel.UNSET` | none |
 | `schema` | option | `--schema` | `text` | false | `api` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo postgrest reload-schema`
 
 Reload PostgREST's schema cache after migrations or table creation.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
-Parameters: none.
+| Name | Kind | Options | Type | Required | Default | Other |
+| --- | --- | --- | --- | --- | --- | --- |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo postgrest setup-auth`
 
 Set up PostgREST authentication infrastructure.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -2056,6 +2108,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `password` | option | `--password` | `text` | false | `Sentinel.UNSET` | none |
 | `force` | option | `--force` | `boolean` | false | `false` | flag |
 | `quiet` | option | `-q` `--quiet` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo restore`
 
@@ -2120,7 +2173,7 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 Generate Pandera schemas from a bounded DLT inference sample.
 
-Capabilities: `json=false`, `dry_run=true`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=true`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -2134,17 +2187,19 @@ Capabilities: `json=false`, `dry_run=true`, `confirmation_flag=false`
 | `out_path` | option | `--out` | `text` | false | `none` | none |
 | `update` | option | `--update` | `boolean` | false | `false` | flag |
 | `overwrite` | option | `--overwrite` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo schema inspect`
 
 Show a schema's fields, types, constraints, and descriptions.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `schema_name` | argument | none | `text` | true | `Sentinel.UNSET` | none |
 | `iceberg` | option | `--iceberg` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo schema list`
 
@@ -2161,13 +2216,14 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 Check a Pandera schema file.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `schema_file` | argument | none | `file` | true | `Sentinel.UNSET` | none |
 | `check_constraints` | option | `--check-constraints` `--no-check-constraints` | `boolean` | false | `true` | flag |
 | `check_descriptions` | option | `--check-descriptions` `--no-check-descriptions` | `boolean` | false | `true` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo secrets`
 
@@ -2184,19 +2240,22 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 Turn encryption off: write the secrets to .phlo/secrets/.env (mode 0600).
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
-Parameters: none.
+| Name | Kind | Options | Type | Required | Default | Other |
+| --- | --- | --- | --- | --- | --- | --- |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo secrets encrypt`
 
 Encrypt the project's plaintext secrets and delete the plaintext file.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `recipients` | option | `--recipient` | `text` | false | `Sentinel.UNSET` | multiple |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo secrets exec`
 
@@ -2212,19 +2271,22 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 Print every secret as NAME=value lines, for scripts and migrations.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
-Parameters: none.
+| Name | Kind | Options | Type | Required | Default | Other |
+| --- | --- | --- | --- | --- | --- | --- |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo secrets get`
 
 Print one secret's value, for example to sign in to a service.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `name` | argument | none | `text` | true | `Sentinel.UNSET` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo secrets list`
 
@@ -2251,22 +2313,24 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 Let another age key (a teammate's or a server's age1... key) decrypt the secrets.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `recipient` | argument | none | `text` | true | `Sentinel.UNSET` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo secrets recipients remove`
 
 Stop an age key decrypting new versions of the secrets.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=true`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=true`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `recipient` | argument | none | `text` | true | `Sentinel.UNSET` | none |
 | `yes` | option | `--yes` `-y` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo secrets rotate`
 
@@ -2286,13 +2350,14 @@ Capabilities: `json=true`, `dry_run=true`, `confirmation_flag=true`
 
 Set a secret.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `name` | argument | none | `text` | true | `Sentinel.UNSET` | none |
 | `value` | argument | none | `text` | false | `Sentinel.UNSET` | none |
 | `from_stdin` | option | `--stdin` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo secrets status`
 
@@ -2308,23 +2373,25 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 Remove a secret.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=true`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=true`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `name` | argument | none | `text` | true | `Sentinel.UNSET` | none |
 | `yes` | option | `--yes` `-y` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo secrets use`
 
 Move the project's secrets into PROVIDER, or back into the project with `file`.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `provider` | argument | none | `text` | true | `Sentinel.UNSET` | none |
 | `options` | option | `--set` | `text` | false | `Sentinel.UNSET` | multiple |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo semantic`
 
@@ -2421,7 +2488,7 @@ Parameters: none.
 
 Add optional services or profiles to the rendered project stack.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -2429,6 +2496,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `profiles` | option | `--profile` | `text` | false | `Sentinel.UNSET` | multiple |
 | `services` | option | `--service` | `text` | false | `Sentinel.UNSET` | multiple |
 | `no_start` | option | `--no-start` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo services exec`
 
@@ -2448,7 +2516,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
 Initialize Phlo infrastructure in .phlo/ directory.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -2470,6 +2538,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `secure` | option | `--secure` | `boolean` | false | `false` | flag |
 | `encrypt_secrets` | option | `--encrypt-secrets` | `boolean` | false | `false` | flag |
 | `profiles` | option | `--profile` | `text` | false | `Sentinel.UNSET` | multiple |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo services list`
 
@@ -2513,12 +2582,13 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 Move personal files aside and make existing .phlo configuration shareable.
 
-Capabilities: `json=false`, `dry_run=true`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=true`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `dry_run` | option | `--dry-run` | `boolean` | false | `false` | flag |
 | `includes` | option | `--include` | `text` | false | `Sentinel.UNSET` | multiple |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo services ports`
 
@@ -2550,13 +2620,14 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 Remove a service, and the services that depend on it, from the project.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=true`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=true`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `service_name` | argument | none | `text` | true | `Sentinel.UNSET` | none |
 | `keep_running` | option | `--keep-running` | `boolean` | false | `false` | flag |
 | `yes` | option | `--yes` `-y` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo services reset`
 
@@ -2577,7 +2648,7 @@ Capabilities: `json=true`, `dry_run=true`, `confirmation_flag=true`
 
 Restart Phlo infrastructure services.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -2586,12 +2657,13 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `service` | option | `--service` | `text` | false | `Sentinel.UNSET` | multiple |
 | `dev` | option | `--dev` | `boolean` | false | `false` | flag |
 | `backend_name` | option | `--backend` | `choice` | false | `none` | choices: docker, podman, auto |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo services start`
 
 Start Phlo infrastructure services.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -2605,6 +2677,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `allow_unready_production` | option | `--allow-unready-production` | `boolean` | false | `false` | flag |
 | `allow_compose_layers` | option | `--allow-compose-layers` | `boolean` | false | `false` | flag |
 | `ready_timeout` | option | `--ready-timeout` | `float range` | false | `none` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo services status`
 
@@ -2622,7 +2695,7 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 Stop Phlo infrastructure services.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=true`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=true`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -2632,12 +2705,13 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=true`
 | `profile` | option | `--profile` | `text` | false | `Sentinel.UNSET` | multiple |
 | `service` | option | `--service` | `text` | false | `Sentinel.UNSET` | multiple |
 | `backend_name` | option | `--backend` | `choice` | false | `none` | choices: docker, podman, auto |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo services upgrade`
 
 Reconcile installed templates, preserving secrets, volumes and personal overrides.
 
-Capabilities: `json=false`, `dry_run=true`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=true`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -2654,6 +2728,7 @@ Capabilities: `json=false`, `dry_run=true`, `confirmation_flag=false`
 | `allow_insecure` | option | `--allow-insecure` | `boolean` | false | `false` | flag |
 | `read_older_config_format` | option | `--read-older-config-format` | `boolean` | false | `false` | flag |
 | `major_by_upgrade` | option | `--major-by-upgrade` `--postgres-major-by-upgrade` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo sling`
 
@@ -2667,11 +2742,12 @@ Parameters: none.
 
 List available Sling connections.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `auto` | option | `--auto` `--no-auto` | `boolean` | false | `true` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo sling discover`
 
@@ -2689,7 +2765,7 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 Run a Sling replication.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -2699,6 +2775,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `stream` | option | `--stream` | `text` | false | `Sentinel.UNSET` | none |
 | `target_object` | option | `--object` | `text` | false | `Sentinel.UNSET` | none |
 | `mode` | option | `--mode` | `text` | false | `none` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo status`
 
@@ -2781,7 +2858,7 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 Run tests for Phlo workflows.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -2790,6 +2867,7 @@ Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 | `coverage` | option | `--coverage` | `boolean` | false | `false` | flag |
 | `verbose` | option | `-v` `--verbose` | `boolean` | false | `false` | flag |
 | `marker` | option | `-m` `--marker` | `text` | false | `Sentinel.UNSET` | none |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo transform`
 
@@ -2834,13 +2912,14 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 Install the engine into .phlo/bin: the pinned revision, built with cargo.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `release` | option | `--release` | `text` | false | `none` | none |
 | `legacy_version` | option | `--version` | `text` | false | `none` | none |
 | `force` | option | `--force` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo transform lineage`
 
@@ -2944,12 +3023,13 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 Select the transformation provider that owns the asset graph.
 
-Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
+Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 | Name | Kind | Options | Type | Required | Default | Other |
 | --- | --- | --- | --- | --- | --- | --- |
 | `provider` | argument | none | `text` | false | `Sentinel.UNSET` | none |
 | `unset` | option | `--unset` | `boolean` | false | `false` | flag |
+| `output_json` | option | `--json` | `boolean` | false | `false` | flag |
 
 ## `phlo trino`
 

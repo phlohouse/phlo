@@ -50,7 +50,8 @@ from phlo.cli.commands.services.utils import (
     warn_unlisted_query_readers,
 )
 from phlo.cli.infrastructure.secure_files import write_sensitive_file
-from phlo.cli.output import user_error
+from phlo.cli.infrastructure.utils import get_project_name
+from phlo.cli.output import json_option, json_result, user_error
 from phlo.config import age_keys
 from phlo.config.layout import SHARED_LAYOUT_MARKER, env_defaults_path, env_secrets_path
 from phlo.config.project import get_enabled_disabled_service_names
@@ -357,6 +358,15 @@ def _echo_rendered_services(
     multiple=True,
     help="Enable optional profile services (e.g., --profile observability --profile api)",
 )
+@json_option
+@json_result(
+    lambda **options: {
+        "initialized": ".phlo",
+        "project": options["project_name"] or get_project_name(),
+        "profiles": list(options["profiles"]),
+        "production": options["production"],
+    }
+)
 @require_mutation_authorization("services.init")
 def init_cmd(
     force: bool,
@@ -425,9 +435,11 @@ def init_cmd(
         and not shared_layout
         and not _is_uninitialized_phlo_dir(phlo_dir)
     ):
-        click.echo(f"Directory {phlo_dir} already exists.", err=True)
-        click.echo("Use --force to overwrite.", err=True)
-        sys.exit(1)
+        raise user_error(
+            f"Directory {phlo_dir} already exists",
+            run="phlo services init --force",
+            reason_code="project_exists",
+        )
 
     dev, phlo_src_path = _resolve_dev_mode(
         dev,

@@ -28,7 +28,7 @@ from phlo.cli.commands.services.utils import (
 )
 from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.utils import get_project_name
-from phlo.cli.output import user_error
+from phlo.cli.output import echo_json, json_option, user_error
 from phlo.config.yaml_blocks import render_changes
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDiscovery
@@ -164,12 +164,14 @@ def _explain_external_services(names: list[str], all_services: dict) -> None:
     help="Render explicit service(s) (e.g., --service phlo-api --service observatory)",
 )
 @click.option("--no-start", is_flag=True, help="Don't start newly-added services after rendering")
+@json_option
 @require_mutation_authorization("services.add")
 def add_cmd(
     service_name: str | None,
     profiles: tuple[str, ...],
     services: tuple[str, ...],
     no_start: bool,
+    output_json: bool,
 ) -> None:
     """Add optional services or profiles to the rendered project stack.
 
@@ -179,6 +181,18 @@ def add_cmd(
         phlo services add observability
         phlo services add --service phlo-api --service observatory --no-start
     """
+    result = _add_services(service_name, profiles, services, no_start)
+    if output_json:
+        echo_json(result)
+
+
+def _add_services(
+    service_name: str | None,
+    profiles: tuple[str, ...],
+    services: tuple[str, ...],
+    no_start: bool,
+) -> dict[str, object]:
+    """Add the services or profiles; return what changed."""
     phlo_dir = get_phlo_dir()
     config_file = Path.cwd() / PHLO_CONFIG_FILE
     logger.info(
@@ -233,6 +247,13 @@ def add_cmd(
     if not services_to_enable:
         raise click.ClickException("Nothing to add.")
 
+    result: dict[str, object] = {
+        "profiles": list(normalized_profiles),
+        "services": explicit_services,
+        "enabled": services_to_enable,
+        "installed_packages": installed_packages,
+        "started": False,
+    }
     _update_config_enabled_services(config, services_to_enable=services_to_enable)
 
     # Only the changed keys' lines are rewritten, so phlo.yaml keeps its comments.
@@ -256,12 +277,12 @@ def add_cmd(
     _explain_external_services(explicit_services, all_services)
 
     if no_start:
-        return
+        return result
 
     click.echo("")
     services_to_start = _configured_services(phlo_dir, all_services, services_to_enable)
     if not services_to_start:
-        return
+        return result
 
     click.echo("Starting newly-added services...")
     if _start_services(
@@ -270,6 +291,7 @@ def add_cmd(
         profile_names=normalized_profiles,
         service_names=services_to_start,
     ):
+        result["started"] = True
         click.echo("Services added and started.")
         _refresh_running_services(
             phlo_dir=phlo_dir, project_name=get_project_name(), started=services_to_start
@@ -280,6 +302,7 @@ def add_cmd(
         click.echo(
             "Services added but not started; run phlo services start once the error is fixed."
         )
+    return result
 
 
 def _configured_services(phlo_dir: Path, all_services: dict, service_names: list[str]) -> list[str]:

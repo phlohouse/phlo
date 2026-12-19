@@ -19,11 +19,20 @@ import click
 from phlo.application.discovery import discover_capabilities
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.authz_identity import identity_group
+from phlo.cli.output import echo_json, json_option, user_error
 from phlo.logging import get_logger
 from phlo.rbac.config import RBACConfigLoader
 from phlo.rbac.sync import SyncController
 
 logger = get_logger(__name__)
+
+
+def _failed(message: str, output_json: bool) -> None:
+    """Report a failure: a structured error with --json, the plain message otherwise."""
+    if output_json:
+        raise user_error(message, reason_code="authz_failed")
+    click.echo(message, err=True)
+    sys.exit(1)
 
 
 def _ensure_capabilities_discovered() -> None:
@@ -57,7 +66,8 @@ authz_group.add_command(identity_group)
     default=None,
     help="Path to .phlo directory containing RBAC config.",
 )
-def validate(path):
+@json_option
+def validate(path, output_json):
     """Validate RBAC configuration files.
 
     Checks that roles.yaml and policies.yaml are valid and consistent.
@@ -72,6 +82,10 @@ def validate(path):
 
     loader = RBACConfigLoader(base_path=path)
     is_valid, errors = loader.validate()
+
+    if output_json:
+        echo_json({"valid": is_valid, "errors": list(errors)})
+        sys.exit(0 if is_valid else 1)
 
     if is_valid:
         click.echo("Validation passed.")
@@ -100,7 +114,8 @@ def validate(path):
     default="development",
     help="Environment name (development, staging, production).",
 )
-def plan(path, backend, environment):
+@json_option
+def plan(path, backend, environment, output_json):
     """Create a sync plan without applying changes.
 
     This shows what changes would be made to each backend without actually
@@ -117,8 +132,29 @@ def plan(path, backend, environment):
     try:
         plans = controller.plan(backends=backends, environment=environment)
     except Exception as e:
-        click.echo(f"Planning failed: {e}", err=True)
-        sys.exit(1)
+        _failed(f"Planning failed: {e}", output_json)
+
+    if output_json:
+        echo_json(
+            {
+                "backends": {
+                    name: {
+                        "version_hash": item.version_hash,
+                        "changes": [
+                            {
+                                "type": str(change.change_type),
+                                "artifact": change.artifact.name,
+                                "statement": change.artifact.statement,
+                            }
+                            for change in item.changes
+                        ],
+                        "errors": list(item.errors or []),
+                    }
+                    for name, item in plans.items()
+                }
+            }
+        )
+        sys.exit(0)
 
     if not plans:
         click.echo("No plans generated.")
@@ -165,10 +201,11 @@ def plan(path, backend, environment):
     is_flag=True,
     help="Plan changes without applying them.",
 )
+@json_option
 # Dry-run applies nothing, so it is exempt from mutation authorization;
 # only a real sync requires it.
 @require_mutation_authorization("authz.sync", when=lambda params: not params.get("dry_run"))
-def sync(path, backend, environment, dry_run):
+def sync(path, backend, environment, dry_run, output_json):
     """Synchronize RBAC policies to backend-native enforcement.
 
     This compiles canonical RBAC policies into backend-specific artifacts
@@ -189,8 +226,25 @@ def sync(path, backend, environment, dry_run):
             dry_run=dry_run,
         )
     except Exception as e:
-        click.echo(f"Sync failed: {e}", err=True)
-        sys.exit(1)
+        _failed(f"Sync failed: {e}", output_json)
+
+    if output_json:
+        echo_json(
+            {
+                "dry_run": bool(dry_run),
+                "backends": {
+                    name: {
+                        "version_hash": item.version_hash,
+                        "success": item.success,
+                        "applied": item.applied_count,
+                        "failed": item.failed_count,
+                        "errors": list(item.errors or []),
+                    }
+                    for name, item in results.items()
+                },
+            }
+        )
+        sys.exit(0 if all(item.success for item in results.values()) else 1)
 
     if not results:
         click.echo("No sync results.")
@@ -235,7 +289,8 @@ def sync(path, backend, environment, dry_run):
     default="development",
     help="Environment name (development, staging, production).",
 )
-def verify(path, backend, environment):
+@json_option
+def verify(path, backend, environment, output_json):
     """Verify backend state matches desired RBAC state.
 
     Compares the current state of each backend against the desired state
@@ -252,12 +307,28 @@ def verify(path, backend, environment):
     try:
         results = controller.verify(backends=backends, environment=environment)
     except Exception as e:
-        click.echo(f"Verification failed: {e}", err=True)
-        sys.exit(1)
+        _failed(f"Verification failed: {e}", output_json)
 
     if not results:
-        click.echo("No verification results — nothing was verified.", err=True)
-        sys.exit(1)
+        _failed("No verification results — nothing was verified.", output_json)
+
+    if output_json:
+        report = {
+            name: {
+                "in_sync": item.in_sync,
+                "error": item.error,
+                "missing": [a.name for a in item.missing or []],
+                "extra": [a.name for a in item.extra or []],
+                "mismatched": [a.name for a in item.mismatched or []],
+            }
+            for name, item in results.items()
+        }
+        echo_json({"backends": report})
+        drift = any(
+            not item["in_sync"] or item["missing"] or item["extra"] or item["mismatched"]
+            for item in report.values()
+        )
+        sys.exit(1 if drift else 0)
 
     has_drift = False
 
@@ -312,8 +383,9 @@ def verify(path, backend, environment):
     default="development",
     help="Environment name (development, staging, production).",
 )
+@json_option
 @require_mutation_authorization("authz.revert")
-def revert(path, revert_ids, backend, environment):
+def revert(path, revert_ids, backend, environment, output_json):
     """Revert previously applied policy changes.
 
     Takes one or more revert IDs from a previous sync operation and
@@ -334,8 +406,18 @@ def revert(path, revert_ids, backend, environment):
             environment=environment,
         )
     except Exception as e:
-        click.echo(f"Revert failed: {e}", err=True)
-        sys.exit(1)
+        _failed(f"Revert failed: {e}", output_json)
+
+    if output_json:
+        echo_json(
+            {
+                "backends": {
+                    name: {"reverted": len(ids), "errors": list(errors)}
+                    for name, (ids, errors) in results.items()
+                }
+            }
+        )
+        sys.exit(1 if any(errors for _, errors in results.values()) else 0)
 
     has_failures = False
 

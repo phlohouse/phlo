@@ -59,7 +59,7 @@ from rich.table import Table
 from rich.text import Text
 
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
-from phlo.cli.output import user_error
+from phlo.cli.output import echo_json, json_option, user_error
 from phlo_lineage import get_lineage_graph
 from phlo_lineage.authorization import get_lineage_adapter
 
@@ -272,7 +272,8 @@ def show_lineage(asset_name: str, direction: str, depth: Optional[int], output_j
     required=True,
     help="Output file path",
 )
-def export_lineage(asset_name: str, format: str, output: Path) -> None:
+@json_option
+def export_lineage(output_json: bool, asset_name: str, format: str, output: Path) -> None:
     """Export lineage to external visualization formats.
 
     Generates lineage diagrams suitable for external tools: dot renders via
@@ -313,8 +314,11 @@ def export_lineage(asset_name: str, format: str, output: Path) -> None:
     graph = get_lineage_graph()
 
     if not graph.assets:
-        console.print("[red]✗[/red] Lineage graph is empty")
-        return
+        raise user_error(
+            "Lineage graph is empty",
+            run="phlo lineage status",
+            reason_code="lineage_empty",
+        )
 
     # Export based on format
     if format == "dot":
@@ -324,12 +328,15 @@ def export_lineage(asset_name: str, format: str, output: Path) -> None:
     elif format == "json":
         content = graph.to_json()
     else:
-        console.print(f"[red]✗[/red] Unknown format: {format}")
-        return
+        raise user_error(f"Unknown format: {format}", run="phlo lineage export --help")
 
     # Write to file
     with open(output, "w") as f:
         f.write(content)
+
+    if output_json:
+        echo_json({"asset": asset_name, "format": format, "written": str(output)})
+        return
 
     console.print(f"[green]✓[/green] Lineage exported to {output}")
 
@@ -533,6 +540,17 @@ def column_group():
     pass
 
 
+def _require_lineage_db(connection_string: str | None) -> str:
+    """Return the lineage database URL, or fail with how to configure one."""
+    if not connection_string:
+        raise user_error(
+            "No lineage database configured",
+            run="phlo services status postgres",
+            reason_code="lineage_db_missing",
+        )
+    return connection_string
+
+
 @column_group.command(name="import-dbt")
 @click.option(
     "--manifest",
@@ -540,7 +558,8 @@ def column_group():
     required=True,
     help="Path to dbt manifest.json",
 )
-def import_dbt(manifest: Path) -> None:
+@json_option
+def import_dbt(output_json: bool, manifest: Path) -> None:
     """Import column lineage from a dbt manifest.json file.
 
     Extracts column-level lineage from dbt's compiled manifest (the
@@ -577,23 +596,27 @@ def import_dbt(manifest: Path) -> None:
     mappings = extract_column_lineage(manifest_data)
 
     if not mappings:
-        console.print("[yellow]⚠[/yellow]  No column lineage mappings found in manifest")
+        if output_json:
+            echo_json({"imported": 0})
+        else:
+            console.print("[yellow]⚠[/yellow]  No column lineage mappings found in manifest")
         return
 
-    connection_string = resolve_lineage_db_url_with_postgres_fallback()
-    if not connection_string:
-        console.print("[red]✗[/red]  No lineage database configured")
-        return
+    connection_string = _require_lineage_db(resolve_lineage_db_url_with_postgres_fallback())
 
     store = LineageStore(connection_string)
     count = store.record_column_lineage(mappings)
+    if output_json:
+        echo_json({"imported": count})
+        return
     console.print(f"[green]✓[/green]  Imported {count} column lineage mapping(s)")
 
 
 @column_group.command(name="upstream")
 @click.argument("asset")
 @click.option("--column", default=None, help="Filter to a specific column")
-def column_upstream(asset: str, column: str | None) -> None:
+@json_option
+def column_upstream(output_json: bool, asset: str, column: str | None) -> None:
     """Show upstream column lineage for an asset.
 
     Queries the lineage database for columns that feed into the specified
@@ -620,10 +643,7 @@ def column_upstream(asset: str, column: str | None) -> None:
     """
     from phlo_lineage.store import LineageStore, resolve_lineage_db_url_with_postgres_fallback
 
-    connection_string = resolve_lineage_db_url_with_postgres_fallback()
-    if not connection_string:
-        console.print("[red]✗[/red]  No lineage database configured")
-        return
+    connection_string = _require_lineage_db(resolve_lineage_db_url_with_postgres_fallback())
 
     store = LineageStore(connection_string)
     try:
@@ -634,6 +654,23 @@ def column_upstream(asset: str, column: str | None) -> None:
             details=["Check that the lineage database is running and reachable."],
             run="phlo services status postgres",
         ) from exc
+
+    if output_json:
+        echo_json(
+            {
+                "asset": asset,
+                "upstream": [
+                    {
+                        "source_asset": r.source_asset,
+                        "source_column": r.source_column,
+                        "target_column": r.target_column,
+                        "source_type": r.source_type,
+                    }
+                    for r in results
+                ],
+            }
+        )
+        return
 
     if not results:
         console.print("[yellow]⚠[/yellow]  No upstream column lineage found")
@@ -654,7 +691,8 @@ def column_upstream(asset: str, column: str | None) -> None:
 @column_group.command(name="downstream")
 @click.argument("asset")
 @click.option("--column", default=None, help="Filter to a specific column")
-def column_downstream(asset: str, column: str | None) -> None:
+@json_option
+def column_downstream(output_json: bool, asset: str, column: str | None) -> None:
     """Show downstream column lineage for an asset.
 
     Queries the lineage database for columns derived from the specified
@@ -681,10 +719,7 @@ def column_downstream(asset: str, column: str | None) -> None:
     """
     from phlo_lineage.store import LineageStore, resolve_lineage_db_url_with_postgres_fallback
 
-    connection_string = resolve_lineage_db_url_with_postgres_fallback()
-    if not connection_string:
-        console.print("[red]✗[/red]  No lineage database configured")
-        return
+    connection_string = _require_lineage_db(resolve_lineage_db_url_with_postgres_fallback())
 
     store = LineageStore(connection_string)
     try:
@@ -695,6 +730,23 @@ def column_downstream(asset: str, column: str | None) -> None:
             details=["Check that the lineage database is running and reachable."],
             run="phlo services status postgres",
         ) from exc
+
+    if output_json:
+        echo_json(
+            {
+                "asset": asset,
+                "downstream": [
+                    {
+                        "target_asset": r.target_asset,
+                        "target_column": r.target_column,
+                        "source_column": r.source_column,
+                        "source_type": r.source_type,
+                    }
+                    for r in results
+                ],
+            }
+        )
+        return
 
     if not results:
         console.print("[yellow]⚠[/yellow]  No downstream column lineage found")

@@ -17,7 +17,14 @@ import click
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
-from phlo.cli.output import confirm_action, json_envelope, prompt_value, user_error
+from phlo.cli.output import (
+    confirm_action,
+    echo_json,
+    json_envelope,
+    json_option,
+    prompt_value,
+    user_error,
+)
 from phlo.config import age_keys
 from phlo.config import project_secrets as store
 
@@ -136,23 +143,31 @@ def secrets_list(output_json: bool) -> None:
 
 @secrets_group.command("get", cls=PhloCommand)
 @click.argument("name")
-def secrets_get(name: str) -> None:
+@json_option
+def secrets_get(name: str, output_json: bool) -> None:
     """Print one secret's value, for example to sign in to a service."""
     phlo_dir = _phlo_dir()
     values = _guard(lambda: store.read_project_secrets(phlo_dir))
     if name not in values:
         raise click.ClickException(f"{name} is not one of this project's secrets.")
+    if output_json:
+        echo_json({"name": name, "value": values[name]})
+        return
     click.echo(values[name])
 
 
 @secrets_group.command("export", cls=PhloCommand)
-def secrets_export() -> None:
+@json_option
+def secrets_export(output_json: bool) -> None:
     """Print every secret as NAME=value lines, for scripts and migrations.
 
     The output is plaintext: pipe it to where it is needed rather than into a file.
     """
     phlo_dir = _phlo_dir()
     values = _guard(lambda: store.read_project_secrets(phlo_dir))
+    if output_json:
+        echo_json({"secrets": dict(sorted(values.items()))})
+        return
     click.echo(_guard(lambda: store.render_dotenv(values)), nl=False)
 
 
@@ -191,8 +206,9 @@ def secrets_exec(command: tuple[str, ...]) -> None:
 @click.argument("name")
 @click.argument("value", required=False)
 @click.option("--stdin", "from_stdin", is_flag=True, help="Read the value from standard input.")
+@json_option
 @require_mutation_authorization("secrets.set", resource_id=lambda ctx: ctx.params.get("name"))
-def secrets_set(name: str, value: str | None, from_stdin: bool) -> None:
+def secrets_set(name: str, value: str | None, from_stdin: bool, output_json: bool) -> None:
     """Set a secret. Without VALUE or --stdin, prompt for it without echoing.
 
     A value given on the command line can end up in shell history; prefer the
@@ -212,14 +228,18 @@ def secrets_set(name: str, value: str | None, from_stdin: bool) -> None:
         )
     phlo_dir = _phlo_dir()
     path = _guard(lambda: store.update_project_secrets(phlo_dir, {name: value}))
+    if output_json:
+        echo_json({"set": name, "file": _relative(path)})
+        return
     click.echo(f"Set {name} in {_relative(path)}. {_APPLY_HINT}")
 
 
 @secrets_group.command("unset", cls=PhloCommand)
 @click.argument("name")
 @click.option("--yes", "-y", is_flag=True, help="Do not ask for confirmation.")
+@json_option
 @require_mutation_authorization("secrets.unset", resource_id=lambda ctx: ctx.params.get("name"))
-def secrets_unset(name: str, yes: bool) -> None:
+def secrets_unset(name: str, yes: bool, output_json: bool) -> None:
     """Remove a secret. Its value is gone afterwards; asks first."""
     phlo_dir = _phlo_dir()
     if name not in _guard(lambda: store.read_project_secrets(phlo_dir)):
@@ -227,6 +247,9 @@ def secrets_unset(name: str, yes: bool) -> None:
     click.echo(f"This deletes {name}'s value. It cannot be recovered.", err=True)
     confirm_action(f"Remove {name}?", yes=yes, abort=True)
     path = _guard(lambda: store.update_project_secrets(phlo_dir, {name: None}))
+    if output_json:
+        echo_json({"removed": name, "file": _relative(path)})
+        return
     click.echo(f"Removed {name} from {_relative(path)}. {_APPLY_HINT}")
 
 
@@ -255,8 +278,9 @@ def _compose_reads_plaintext_file(phlo_dir: Path) -> bool:
     help="An age public key (age1...) that may decrypt; repeat for several. "
     "Default: this machine's key, created if missing.",
 )
+@json_option
 @require_mutation_authorization("secrets.encrypt")
-def secrets_encrypt(recipients: tuple[str, ...]) -> None:
+def secrets_encrypt(recipients: tuple[str, ...], output_json: bool) -> None:
     """Encrypt the project's plaintext secrets and delete the plaintext file."""
     phlo_dir = _phlo_dir()
     if _compose_reads_plaintext_file(phlo_dir):
@@ -271,6 +295,14 @@ def secrets_encrypt(recipients: tuple[str, ...]) -> None:
     if not recipients:
         _, created = age_keys.ensure_identity()
     path = _guard(lambda: store.encrypt_project_secrets(phlo_dir, recipients))
+    if output_json:
+        echo_json(
+            {
+                "encrypted": _relative(path),
+                "created_age_key": str(created) if created is not None else None,
+            }
+        )
+        return
     click.echo(f"Encrypted the project's secrets into {_relative(path)} (safe to commit).")
     if created is not None:
         click.echo(
@@ -281,11 +313,15 @@ def secrets_encrypt(recipients: tuple[str, ...]) -> None:
 
 
 @secrets_group.command("decrypt", cls=PhloCommand)
+@json_option
 @require_mutation_authorization("secrets.decrypt")
-def secrets_decrypt() -> None:
+def secrets_decrypt(output_json: bool) -> None:
     """Turn encryption off: write the secrets to .phlo/secrets/.env (mode 0600)."""
     phlo_dir = _phlo_dir()
     path = _guard(lambda: store.decrypt_project_secrets(phlo_dir))
+    if output_json:
+        echo_json({"decrypted_to": _relative(path)})
+        return
     click.echo(f"Wrote the project's secrets unencrypted to {_relative(path)} (ignored by Git).")
 
 
@@ -315,8 +351,9 @@ def _parse_options(options: tuple[str, ...]) -> dict[str, object]:
     "several (for OpenBao: address=https://bao:8200, mount=secret, path=phlo/NAME). "
     "Default: the settings already in phlo.yaml.",
 )
+@json_option
 @require_mutation_authorization("secrets.use")
-def secrets_use(provider: str, options: tuple[str, ...]) -> None:
+def secrets_use(provider: str, options: tuple[str, ...], output_json: bool) -> None:
     """Move the project's secrets into PROVIDER, or back into the project with `file`.
 
     PROVIDER is an installed secret backend, such as `openbao`. phlo copies the
@@ -330,6 +367,9 @@ def secrets_use(provider: str, options: tuple[str, ...]) -> None:
         if options:
             raise click.BadParameter("`file` takes no settings", param_hint="--set")
         path = _guard(lambda: store.move_to_project(phlo_dir))
+        if output_json:
+            echo_json({"provider": provider, "file": _relative(path)})
+            return
         click.echo(
             f"Moved the project's secrets into {_relative(path)} (ignored by Git) and removed "
             "`secrets:` from phlo.yaml. The secret manager still holds its copy."
@@ -350,6 +390,9 @@ def secrets_use(provider: str, options: tuple[str, ...]) -> None:
             reason_code="compose_outdated",
         )
     moved = _guard(lambda: store.move_to_provider(phlo_dir, provider, settings))
+    if output_json:
+        echo_json({"provider": provider, "location": _guard(moved.describe)})
+        return
     click.echo(f"Moved the project's secrets into {_guard(moved.describe)}.")
     click.echo("Recorded it in phlo.yaml (`secrets:`); the project holds no secrets files now.")
     click.echo(_APPLY_HINT)
@@ -363,25 +406,36 @@ def recipients_group(ctx: click.Context) -> None:
         return
     phlo_dir = _phlo_dir()
     local = _local_recipients()
-    for recipient in _guard(lambda: store.project_recipients(phlo_dir)):
+    recipients = _guard(lambda: store.project_recipients(phlo_dir))
+    if ctx.meta.get("phlo_json"):
+        echo_json(
+            {"recipients": [{"key": item, "this_machine": item in local} for item in recipients]}
+        )
+        return
+    for recipient in recipients:
         click.echo(f"{recipient}{' (this machine)' if recipient in local else ''}")
 
 
 @recipients_group.command("add", cls=PhloCommand)
 @click.argument("recipient")
+@json_option
 @require_mutation_authorization("secrets.recipients.add")
-def recipients_add(recipient: str) -> None:
+def recipients_add(recipient: str, output_json: bool) -> None:
     """Let another age key (a teammate's or a server's age1... key) decrypt the secrets."""
     phlo_dir = _phlo_dir()
     _guard(lambda: store.add_recipient(phlo_dir, recipient))
+    if output_json:
+        echo_json({"added": recipient.strip()})
+        return
     click.echo(f"{recipient.strip()} can now decrypt the project's secrets.")
 
 
 @recipients_group.command("remove", cls=PhloCommand)
 @click.argument("recipient")
 @click.option("--yes", "-y", is_flag=True, help="Do not ask for confirmation.")
+@json_option
 @require_mutation_authorization("secrets.recipients.remove")
-def recipients_remove(recipient: str, yes: bool) -> None:
+def recipients_remove(recipient: str, yes: bool, output_json: bool) -> None:
     """Stop an age key decrypting new versions of the secrets.
 
     The secrets are re-encrypted under a new data key. The removed key could
@@ -396,6 +450,9 @@ def recipients_remove(recipient: str, yes: bool) -> None:
     )
     confirm_action("Remove this recipient?", yes=yes, abort=True)
     _guard(lambda: store.remove_recipient(phlo_dir, recipient))
+    if output_json:
+        echo_json({"removed": recipient.strip(), "rotate_credentials": True})
+        return
     click.echo(
         f"{recipient.strip()} can no longer decrypt new versions of the secrets. "
         "It may hold an older copy: rotate the credentials with `phlo secrets rotate`."

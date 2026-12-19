@@ -33,6 +33,7 @@ from phlo.cli.commands.services.utils import (
     normalize_services_enabled_disabled_config,
 )
 from phlo.cli.infrastructure.secure_files import write_sensitive_file
+from phlo.cli.output import echo_json, json_option
 from phlo.config.layout import SHARED_LAYOUT_MARKER, project_env_paths
 from phlo.config.project import as_current_format, read_older_format_in_memory
 from phlo.config.project_secrets import encrypted_secrets_path, project_env_layers
@@ -874,6 +875,44 @@ def _write_upgrade(
         raise
 
 
+def _report_applied(reviewed, backup, plan_path: Path, output_json: bool) -> None:
+    """Say what applying a reviewed plan changed."""
+    repairs = bool(reviewed.api_runtime_ownership)
+    if output_json:
+        echo_json(
+            {
+                "applied": True,
+                "plan_file": str(plan_path),
+                "ownership_repairs": repairs,
+                "backup": str(backup),
+            }
+        )
+        return
+    click.echo(
+        f"Applied {'files and reviewed ownership repairs' if repairs else 'files only'}. "
+        f"Private originals and recovery plan: {backup}"
+    )
+
+
+def _report_plan(current, output: Path | None, output_json: bool) -> None:
+    """Print the plan for review; its candidate content stays in the private review file."""
+    # Full candidate content belongs only in the private review file;
+    # project replacements can contain literals that must not hit logs.
+    plan = current.model_dump(mode="json", exclude={"candidate_files"})
+    if output_json:
+        echo_json(
+            {
+                "applied": False,
+                "plan": plan,
+                "token": current.token(),
+                "plan_file": str(output) if output else None,
+            }
+        )
+        return
+    click.echo(current.model_dump_json(indent=2, exclude={"candidate_files"}))
+    click.echo(f"Plan token: {current.token()}")
+
+
 @click.command("upgrade")
 @click.option("--dry-run", is_flag=True, help="Compare only; this is also the default.")
 @click.option(
@@ -938,6 +977,7 @@ def _write_upgrade(
     hidden=True,
     help="Internal: `phlo upgrade` moves services' data to a new major version itself.",
 )
+@json_option
 @require_mutation_authorization(
     "services.upgrade", when=lambda kwargs: kwargs.get("plan_path") is not None
 )
@@ -955,6 +995,7 @@ def upgrade_cmd(
     allow_insecure: bool,
     read_older_config_format: bool = False,
     major_by_upgrade: bool = False,
+    output_json: bool = False,
 ) -> None:
     """Reconcile installed templates, preserving secrets, volumes and personal overrides.
 
@@ -997,18 +1038,13 @@ def upgrade_cmd(
                     allow_insecure=allow_insecure,
                     publish_all_interfaces=publish_all_interfaces,
                 )
-                click.echo(
-                    f"Applied {'files and reviewed ownership repairs' if reviewed.api_runtime_ownership else 'files only'}. Private originals and recovery plan: {backup}"
-                )
+                _report_applied(reviewed, backup, plan_path, output_json)
             else:
                 if output:
                     write_sensitive_file(
                         output, current.model_dump_json(indent=2), allow_insecure=allow_insecure
                     )
-                # Full candidate content belongs only in the private review file;
-                # project replacements can contain literals that must not hit logs.
-                click.echo(current.model_dump_json(indent=2, exclude={"candidate_files"}))
-                click.echo(f"Plan token: {current.token()}")
+                _report_plan(current, output, output_json)
         except ValidationError as exc:
             raise click.ClickException(
                 "Invalid upgrade plan; inspect the private plan file"

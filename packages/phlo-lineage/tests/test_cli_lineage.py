@@ -63,3 +63,116 @@ def test_column_lineage_reports_database_failure(monkeypatch, direction: str) ->
     assert "Check that the lineage database is running and reachable." in result.output
     assert "Run: phlo services status postgres" in result.output
     assert "Traceback" not in result.output
+
+
+def _row(**fields):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(source_type="dbt_heuristic", **fields)
+
+
+@pytest.mark.parametrize("direction", ["upstream", "downstream"])
+def test_column_lineage_json_lists_the_mappings(monkeypatch, direction: str) -> None:
+    import json
+
+    row = _row(
+        source_asset="raw.orders",
+        source_column="id",
+        target_asset="stg.orders",
+        target_column="order_id",
+    )
+
+    class Store:
+        def __init__(self, _connection_string: str) -> None:
+            pass
+
+        def get_upstream_columns(self, *_args, **_kwargs):
+            return [row]
+
+        get_downstream_columns = get_upstream_columns
+
+    monkeypatch.setattr(
+        "phlo_lineage.store.resolve_lineage_db_url_with_postgres_fallback",
+        lambda: "postgresql://lineage",
+    )
+    monkeypatch.setattr("phlo_lineage.store.LineageStore", Store)
+
+    result = CliRunner().invoke(lineage_group, ["column", direction, "stg.orders", "--json"])
+
+    assert result.exit_code == 0, result.output
+    document = json.loads(result.output)["data"]
+    assert document["asset"] == "stg.orders"
+    assert document[direction][0]["target_column"] == "order_id"
+
+
+@pytest.mark.parametrize("direction", ["upstream", "downstream"])
+def test_column_lineage_without_a_database_is_an_error(monkeypatch, direction: str) -> None:
+    monkeypatch.setattr(
+        "phlo_lineage.store.resolve_lineage_db_url_with_postgres_fallback", lambda: None
+    )
+
+    result = CliRunner().invoke(lineage_group, ["column", direction, "stg.orders"])
+
+    assert result.exit_code == 1
+    assert "No lineage database configured" in result.output
+
+
+def test_export_json_reports_the_written_file(monkeypatch, tmp_path) -> None:
+    import json
+
+    graph = LineageGraph()
+    graph.add_edge("raw.orders", "stg_orders")
+    monkeypatch.setattr("phlo_lineage.cli_lineage.get_lineage_graph", lambda: graph)
+    target = tmp_path / "lineage.dot"
+
+    result = CliRunner().invoke(
+        lineage_group, ["export", "stg_orders", "--output", str(target), "--json"]
+    )
+
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["data"]["written"] == str(target)
+    assert target.exists()
+
+
+def test_export_of_an_empty_graph_is_an_error(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr("phlo_lineage.cli_lineage.get_lineage_graph", lambda: LineageGraph())
+
+    result = CliRunner().invoke(
+        lineage_group, ["export", "x", "--output", str(tmp_path / "out.dot")]
+    )
+
+    assert result.exit_code == 1
+    assert "Lineage graph is empty" in result.output
+
+
+def test_import_dbt_json_reports_the_count(monkeypatch, tmp_path) -> None:
+    import json
+
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text("{}")
+
+    class Store:
+        def __init__(self, _connection_string: str) -> None:
+            pass
+
+        def record_column_lineage(self, mappings):
+            return len(mappings)
+
+    monkeypatch.setattr(
+        "phlo_lineage.cli_lineage.enforce_surface_mutation_authorization", lambda *a, **k: None
+    )
+    monkeypatch.setattr(
+        "phlo_lineage.dbt_column_lineage.extract_column_lineage", lambda _data: [object(), object()]
+    )
+    monkeypatch.setattr(
+        "phlo_lineage.store.resolve_lineage_db_url_with_postgres_fallback",
+        lambda: "postgresql://lineage",
+    )
+    monkeypatch.setattr("phlo_lineage.store.LineageStore", Store)
+
+    result = CliRunner().invoke(
+        lineage_group, ["column", "import-dbt", "--manifest", str(manifest), "--json"]
+    )
+
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["data"] == {"imported": 2}

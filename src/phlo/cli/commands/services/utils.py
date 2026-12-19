@@ -241,15 +241,19 @@ def require_container_backend(backend_name: str | None = None) -> None:
     try:
         available, fix = backend.check_available()
     except subprocess.TimeoutExpired:
-        click.echo(f"Error: {backend.name} availability check timed out.", err=True)
-        sys.exit(1)
+        raise user_error(
+            f"{backend.name} availability check timed out",
+            reason_code="container_backend_unavailable",
+            run="phlo doctor",
+        ) from None
     if available:
         return
-    click.echo(f"Error: {backend.name} backend is not available.", err=True)
-    if fix:
-        click.echo("", err=True)
-        click.echo(fix, err=True)
-    sys.exit(1)
+    raise user_error(
+        f"{backend.name} backend is not available",
+        details=[fix] if fix else None,
+        reason_code="container_backend_unavailable",
+        run="phlo doctor",
+    )
 
 
 def resolve_phlo_package_dir(path: Path) -> Path | None:

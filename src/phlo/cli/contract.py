@@ -310,7 +310,7 @@ def _requests_json(command: click.Command, args: Sequence[str]) -> bool:
             return _requests_json(child, tokens[index + 1 :])
         if arg_index < len(positional):
             argument = positional[arg_index]
-            if argument.type == click.UNPROCESSED:
+            if argument.type == click.UNPROCESSED and passes_options_through(command):
                 return False
             if argument.nargs == -1:
                 index += 1
@@ -443,6 +443,69 @@ def _redirected(out: Any, err: Any) -> Generator[tuple[Any, Any]]:
             os.close(fd)
 
 
+def _errors_in(data: Any, label: str = "", depth: int = 0) -> list[str]:
+    """The failure messages a result carries in ``error`` or ``errors`` fields, nested or not.
+
+    A message found under a named part of the result (a backend, a schema) is
+    prefixed with that name.
+    """
+    if not isinstance(data, dict) or depth > 3:
+        return []
+    prefix = f"{label}: " if label else ""
+    found: list[str] = []
+    error = data.get("error")
+    if isinstance(error, str) and error:
+        found.append(prefix + error)
+    errors = data.get("errors")
+    if isinstance(errors, list):
+        found.extend(
+            prefix
+            + (item if isinstance(item, str) else json.dumps(item, sort_keys=True, default=str))
+            for item in errors
+            if item
+        )
+    for key, value in data.items():
+        if key in {"error", "errors"}:
+            continue
+        if isinstance(value, dict):
+            found.extend(_errors_in(value, str(key), depth + 1))
+        elif isinstance(value, list):
+            for item in value:
+                name = (
+                    str(item.get("schema") or item.get("name") or key)
+                    if isinstance(item, dict)
+                    else str(key)
+                )
+                found.extend(_errors_in(item, name, depth + 1))
+    return found
+
+
+def _split_trailing_json(content: str) -> tuple[str, list[str]]:
+    """Split a run's output into what a wrapped tool printed and the result it ended with.
+
+    A command that runs ``docker compose`` prints that tool's output before its
+    own result. The result is the JSON document at the end; the lines before it
+    are chatter, returned to be reported as warnings. Output that is not
+    ``text`` followed by a JSON document comes back unchanged.
+    """
+    try:
+        json.loads(content)
+    except ValueError:
+        pass
+    else:
+        return content, []
+    for match in re.finditer(r"^[{\[]", content, re.MULTILINE):
+        try:
+            json.loads(content[match.start() :])
+        except ValueError:
+            continue
+        before = content[: match.start()]
+        return content[match.start() :], [
+            line.strip() for line in before.splitlines() if line.strip()
+        ]
+    return content, []
+
+
 def _read_captured(handle: Any) -> str:
     handle.seek(0)
     return _ANSI.sub("", handle.read().decode("utf-8", errors="replace"))
@@ -475,6 +538,9 @@ class _InvocationBoundary(click.Command):
             ctx.exit(CANCELLED_EXIT_CODE)
 
     def _execute_json(self, args, prog_name, complete_var, extra):
+        from phlo.config.project_secrets import ProjectSecretsError
+        from phlo.exceptions import PhloError
+
         error = None
         exit_code = 0
         run: dict[str, Any] = {"generic": None}
@@ -509,6 +575,10 @@ class _InvocationBoundary(click.Command):
                     exit_code = CANCELLED_EXIT_CODE
                 except SystemExit as exc:
                     exit_code = exc.code if isinstance(exc.code, int) else 1
+                except (PhloError, ProjectSecretsError) as exc:
+                    # Says what is wrong and what to do, as it does without --json.
+                    error = user_error(str(exc), reason_code=type(exc).__name__)
+                    exit_code = 1
                 except Exception as exc:
                     logging.getLogger(__name__).error(
                         "cli_unexpected_failure", extra={"error_type": type(exc).__name__}
@@ -548,6 +618,8 @@ class _InvocationBoundary(click.Command):
                 )
             ), exit_code
 
+        content, preamble = _split_trailing_json(content)
+        warnings = [*warnings, *preamble]
         try:
             data = json.loads(content)
         except ValueError:
@@ -561,20 +633,19 @@ class _InvocationBoundary(click.Command):
                 return json.loads(
                     json_envelope(data={"output": content}, warnings=warnings)
                 ), exit_code
+            # A command that reported its failure on stderr and exited: that line is the error.
+            reported = list(warnings[-1:]) if exit_code and warnings else []
+            warnings = list(warnings[: len(warnings) - len(reported)])
             if generic:
-                return json.loads(
-                    json_envelope(
-                        errors=[content or "Command failed"],
-                        warnings=warnings,
-                        reason_code="operation_failed",
-                    )
-                ), exit_code
+                reported = reported or [content or "Command failed"]
+            elif exit_code and not reported and content.strip():
+                # A native command that printed its failure instead of raising one.
+                reported = [content.strip().splitlines()[-1].strip()]
             payload = json.loads(
                 json_envelope(
                     warnings=warnings,
-                    errors=[
-                        "Command failed" if exit_code else "Command did not produce a JSON result"
-                    ],
+                    errors=reported
+                    or ["Command failed" if exit_code else "Command did not produce a JSON result"],
                     reason_code="operation_failed" if exit_code else "invalid_json_output",
                 )
             )
@@ -595,6 +666,17 @@ class _InvocationBoundary(click.Command):
             )
         if exit_code and payload["status"] == "success":
             payload["status"] = "error"
+        if exit_code and not payload["errors"]:
+            # A native result followed by a failing exit: the result's own error text,
+            # else the last thing the command said on stderr, else how it ended.
+            reasons = _errors_in(payload["data"])
+            if reasons:
+                payload["errors"] = reasons
+            elif payload["warnings"]:
+                payload["errors"] = [payload["warnings"][-1]]
+                payload["warnings"] = payload["warnings"][:-1]
+            else:
+                payload["errors"] = [f"Command exited with code {exit_code}"]
         if payload["status"] in {"error", "partial", "cancelled"} or payload["errors"]:
             exit_code = exit_code or 1
         if exit_code and not payload.get("reason_code"):

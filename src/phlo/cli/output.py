@@ -7,10 +7,11 @@ user-facing text only; internal diagnostics go to structured logs instead.
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +41,47 @@ def json_envelope(
         indent=2,
         sort_keys=True,
     )
+
+
+#: The ``--json`` option of a command that builds its own structured result.
+json_option = click.option(
+    "--json", "output_json", is_flag=True, help="Return a structured result."
+)
+
+
+def echo_json(data: Any, *, warnings: Sequence[str] | None = None) -> None:
+    """Print a command's structured result (the shared envelope's ``data``)."""
+    click.echo(json_envelope(data=data, warnings=warnings))
+
+
+def json_result(build: Callable[..., Any]) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    """Give a command that streams a tool's output a ``--json`` result, printed when it succeeds.
+
+    ``build`` receives the command's options (without ``output_json``) and returns
+    the result. Put this under ``@json_option`` and above the command's other
+    decorators. What the command prints meanwhile is reported as warnings.
+    """
+
+    def decorate(function: Callable[..., Any]) -> Callable[..., Any]:
+        @functools.wraps(function)
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            output_json = bool(kwargs.pop("output_json", False))
+            outcome = function(*args, **kwargs)
+            if output_json:
+                echo_json(build(**kwargs))
+            return outcome
+
+        return wrapper
+
+    return decorate
+
+
+def report(text: str, *, output_json: bool, **data: Any) -> None:
+    """Say what a command did: the sentence for a person, a result with the facts for ``--json``."""
+    if output_json:
+        echo_json({"message": text, **data})
+    else:
+        click.echo(text)
 
 
 def user_error(

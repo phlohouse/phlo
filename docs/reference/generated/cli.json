@@ -82,7 +82,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo airbyte",
       "description": "Check your Airbyte, list its connections, or run one sync.",
@@ -530,7 +530,7 @@
       "capabilities": {
         "confirmation_flag": true,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo authz identity assign",
       "description": "Review and sign a member's complete role set, preserving identity metadata.",
@@ -633,7 +633,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo authz identity members",
       "description": "List installation-wide managed assignments and current versions.",
@@ -645,7 +645,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo authz identity permissions",
       "description": "Evaluate your session for a resource identity with no resource attributes.",
@@ -704,7 +704,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo authz identity roles",
       "description": "List supported assignments and candidate policy rules, not guaranteed grants.",
@@ -716,7 +716,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo authz plan",
       "description": "Create a sync plan without applying changes.",
@@ -770,6 +770,22 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -777,7 +793,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo authz revert",
       "description": "Revert previously applied policy changes.",
@@ -841,6 +857,22 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -848,7 +880,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": true,
-        "json": false
+        "json": true
       },
       "command": "phlo authz sync",
       "description": "Synchronize RBAC policies to backend-native enforcement.",
@@ -918,6 +950,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -925,7 +973,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo authz validate",
       "description": "Validate RBAC configuration files.",
@@ -947,6 +995,22 @@
           "required": false,
           "secondary_options": [],
           "type": "directory"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -954,7 +1018,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo authz verify",
       "description": "Verify backend state matches desired RBAC state.",
@@ -1008,6 +1072,22 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -2128,7 +2208,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": true,
-        "json": false
+        "json": true
       },
       "command": "phlo branch merge",
       "description": "Merge source branch into target branch.",
@@ -2186,6 +2266,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -2205,7 +2301,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo catalog export-yaml",
       "description": "Export human-owned catalogue metadata (descriptions, owners, tags, terms) as YAML.",
@@ -2260,6 +2356,22 @@
           "required": false,
           "secondary_options": [],
           "type": "path"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -2267,7 +2379,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo catalog status",
       "description": "Check phlo-catalog health.",
@@ -2305,6 +2417,22 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -2312,7 +2440,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo catalog sync",
       "description": "Push every table the active table store lists to phlo-catalog (idempotent).",
@@ -2400,6 +2528,22 @@
             "--no-prune"
           ],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -2419,7 +2563,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo clickhouse query",
       "description": "Execute a SQL query against the running ClickHouse service via clickhouse-client inside the container backend, printing results to stdout.",
@@ -2483,6 +2627,22 @@
           "required": false,
           "secondary_options": [],
           "type": "integer"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -2490,13 +2650,30 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo clickhouse status",
       "description": "Show ClickHouse service status: version, uptime, and current database.",
       "kind": "command",
       "package": "phlo-clickhouse",
-      "parameters": []
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
     },
     {
       "capabilities": {
@@ -2514,7 +2691,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo clickstack query",
       "description": "Execute a ClickHouse query against the running ClickStack service.",
@@ -2578,6 +2755,22 @@
           "required": false,
           "secondary_options": [],
           "type": "integer"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -2636,7 +2829,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo compliance export-evidence",
       "description": "Export a compliance evidence pack.",
@@ -2756,6 +2949,22 @@
           "required": false,
           "secondary_options": [],
           "type": "file"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -2763,7 +2972,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo compliance verify-evidence",
       "description": "Verify the integrity of an evidence pack.",
@@ -2779,6 +2988,22 @@
           "options": [],
           "required": true,
           "type": "path"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -2860,7 +3085,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo config upgrade",
       "description": "Add the default infrastructure section to phlo.yaml.",
@@ -2894,6 +3119,22 @@
           "nargs": 1,
           "options": [
             "--plan-only"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
@@ -3186,7 +3427,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo contracts check",
       "description": "Check schema compatibility for a table against its previous snapshot.",
@@ -3228,6 +3469,22 @@
           "required": false,
           "secondary_options": [],
           "type": "choice"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -3235,7 +3492,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo contracts snapshot",
       "description": "Snapshot a schema from a JSON file into the registry.",
@@ -3305,6 +3562,22 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -4053,7 +4326,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo dbt compile",
       "description": "Compile dbt models in the local project.",
@@ -4087,6 +4360,22 @@
           "nargs": 1,
           "options": [
             "--local"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
@@ -4197,7 +4486,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": true,
-        "json": false
+        "json": true
       },
       "command": "phlo dbt publishing scaffold",
       "description": "Scaffold `publishing.yaml` from a dbt manifest.",
@@ -4351,6 +4640,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -4358,7 +4663,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo dbt run",
       "description": "Run dbt models in the local project.",
@@ -4412,6 +4717,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -4419,7 +4740,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo dbt test",
       "description": "Run dbt tests in the local project.",
@@ -4469,6 +4790,22 @@
           "nargs": 1,
           "options": [
             "--local"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
@@ -4630,7 +4967,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo duckdb portability",
       "description": "Check SQL files run unchanged on Trino (default: compiled dbt models).",
@@ -4646,6 +4983,22 @@
           "options": [],
           "required": false,
           "type": "path"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -4769,7 +5122,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo env export",
       "description": "Export the generated environment configuration.",
@@ -4826,6 +5179,22 @@
           "required": false,
           "secondary_options": [],
           "type": "choice"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -5090,7 +5459,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo fivetran status",
       "description": "Show a connection's setup, sync state and last sync times.",
@@ -5106,6 +5475,22 @@
           "options": [],
           "required": true,
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -5113,7 +5498,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo fivetran sync",
       "description": "Start a sync, wait for it to finish, and report how it went.",
@@ -5161,6 +5546,22 @@
           "required": false,
           "secondary_options": [],
           "type": "integer range"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -5168,7 +5569,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo fivetran tables",
       "description": "Print the destination tables a connection lands, as schema.table.",
@@ -5200,6 +5601,22 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -5321,7 +5738,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo hasura apply",
       "description": "Apply Hasura metadata from a previously exported JSON file, replacing the current metadata.",
@@ -5343,6 +5760,22 @@
           "required": true,
           "secondary_options": [],
           "type": "path"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -5350,7 +5783,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo hasura auto-setup",
       "description": "Run track, relationships, and permissions in sequence — one-command setup for a new schema.",
@@ -5389,6 +5822,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -5396,7 +5845,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo hasura export",
       "description": "Export the complete Hasura metadata (tracked tables, relationships, permissions) to a JSON file.",
@@ -5418,6 +5867,22 @@
           "required": true,
           "secondary_options": [],
           "type": "path"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -5425,7 +5890,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo hasura permissions",
       "description": "Create default SELECT permissions for standard roles (anon, analyst, admin) on all tracked tables in the schema.",
@@ -5464,6 +5929,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -5471,7 +5952,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo hasura relationships",
       "description": "Analyze foreign key constraints in the schema and create object relationships (many-to-one) in Hasura metadata.",
@@ -5510,6 +5991,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -5517,19 +6014,36 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo hasura status",
       "description": "Show a summary of all tracked tables organized by schema, reflecting the current Hasura metadata.",
       "kind": "command",
       "package": "phlo-hasura",
-      "parameters": []
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
     },
     {
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo hasura sync-permissions",
       "description": "Apply permission configurations from a YAML or JSON config file that defines tables, roles, and their SELECT/INSERT/UPDATE/DELETE grants.",
@@ -5551,6 +6065,22 @@
           "required": true,
           "secondary_options": [],
           "type": "path"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -5558,7 +6088,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo hasura track",
       "description": "Auto-discover and track tables in Hasura, optionally excluding specific tables, and print a summary of tracked tables.",
@@ -5613,6 +6143,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -5620,7 +6166,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo help",
       "description": "Show help for phlo or one of its commands, like `phlo COMMAND --help`.",
@@ -5822,7 +6368,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo kafka",
       "description": "Interact with the Kafka broker (status, topics).",
@@ -5869,7 +6415,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo lineage column downstream",
       "description": "Show downstream column lineage for an asset.",
@@ -5901,6 +6447,22 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -5908,7 +6470,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo lineage column import-dbt",
       "description": "Import column lineage from a dbt manifest.json file.",
@@ -5930,6 +6492,22 @@
           "required": true,
           "secondary_options": [],
           "type": "file"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -5937,7 +6515,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo lineage column upstream",
       "description": "Show upstream column lineage for an asset.",
@@ -5969,6 +6547,22 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -5976,7 +6570,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo lineage export",
       "description": "Export lineage to external visualization formats.",
@@ -6029,6 +6623,22 @@
           "required": true,
           "secondary_options": [],
           "type": "Path"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -7302,7 +7912,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo migrate decorators-2026-05",
       "description": "Migrate May 2026 decorator APIs.",
@@ -7366,6 +7976,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -7373,7 +7999,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo migrate list",
       "description": "List available migration spec files.",
@@ -7395,6 +8021,22 @@
           "required": false,
           "secondary_options": [],
           "type": "directory"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -7724,7 +8366,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo migrate schema export-contract",
       "description": "Export a Phlo contract snapshot for a table.",
@@ -7784,6 +8426,22 @@
           "nargs": 1,
           "options": [
             "--force"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
@@ -7937,7 +8595,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo migrate schema scaffold-yaml",
       "description": "Generate migration scaffold YAML from a Phlo contract.",
@@ -8001,6 +8659,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -8008,7 +8682,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo migrate schema scaffold-yaml-recent",
       "description": "Generate migration scaffold YAML files for recent .phlo/contracts additions.",
@@ -8058,6 +8732,22 @@
           "nargs": 1,
           "options": [
             "--force"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
@@ -8239,7 +8929,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo migrate validate",
       "description": "Validate a migration spec without executing.",
@@ -8255,6 +8945,22 @@
           "options": [],
           "required": true,
           "type": "file"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -8379,19 +9085,36 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo openmetadata health",
       "description": "Check OpenMetadata connectivity using configured credentials; exits 1 when the server is unreachable.",
       "kind": "command",
       "package": "phlo-openmetadata",
-      "parameters": []
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
     },
     {
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo openmetadata sync",
       "description": "Sync Nessie catalog tables (and optionally dbt docs) into OpenMetadata; exits 1 when sync fails or OpenMetadata is unreachable.",
@@ -8463,6 +9186,22 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -9403,7 +10142,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo polaris",
       "description": "Manage the Polaris catalog service (status, bootstrap, migration).",
@@ -9461,7 +10200,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo postgrest generate-views",
       "description": "Generate PostgREST API views from dbt models.",
@@ -9547,6 +10286,22 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -9554,19 +10309,36 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo postgrest reload-schema",
       "description": "Reload PostgREST's schema cache after migrations or table creation.",
       "kind": "command",
       "package": "phlo-postgrest",
-      "parameters": []
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
     },
     {
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo postgrest setup-auth",
       "description": "Set up PostgREST authentication infrastructure.",
@@ -9681,6 +10453,22 @@
           "options": [
             "-q",
             "--quiet"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
@@ -9984,7 +10772,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": true,
-        "json": false
+        "json": true
       },
       "command": "phlo schema generate",
       "description": "Generate Pandera schemas from a bounded DLT inference sample.",
@@ -10150,6 +10938,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -10157,7 +10961,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo schema inspect",
       "description": "Show a schema's fields, types, constraints, and descriptions.",
@@ -10185,6 +10989,22 @@
           "nargs": 1,
           "options": [
             "--iceberg"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
@@ -10241,7 +11061,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo schema validate",
       "description": "Check a Pandera schema file.",
@@ -10292,6 +11112,22 @@
           "secondary_options": [
             "--no-check-descriptions"
           ],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
           "type": "boolean"
         }
       ]
@@ -10345,19 +11181,36 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo secrets decrypt",
       "description": "Turn encryption off: write the secrets to .phlo/secrets/.env (mode 0600).",
       "kind": "command",
       "package": "phlo",
-      "parameters": []
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
     },
     {
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo secrets encrypt",
       "description": "Encrypt the project's plaintext secrets and delete the plaintext file.",
@@ -10379,6 +11232,22 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -10409,19 +11278,36 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo secrets export",
       "description": "Print every secret as NAME=value lines, for scripts and migrations.",
       "kind": "command",
       "package": "phlo",
-      "parameters": []
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
     },
     {
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo secrets get",
       "description": "Print one secret's value, for example to sign in to a service.",
@@ -10437,6 +11323,22 @@
           "options": [],
           "required": true,
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -10518,7 +11420,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo secrets recipients add",
       "description": "Let another age key (a teammate's or a server's age1... key) decrypt the secrets.",
@@ -10534,6 +11436,22 @@
           "options": [],
           "required": true,
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -10541,7 +11459,7 @@
       "capabilities": {
         "confirmation_flag": true,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo secrets recipients remove",
       "description": "Stop an age key decrypting new versions of the secrets.",
@@ -10570,6 +11488,22 @@
           "options": [
             "--yes",
             "-y"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
@@ -10669,7 +11603,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo secrets set",
       "description": "Set a secret.",
@@ -10711,6 +11645,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -10747,7 +11697,7 @@
       "capabilities": {
         "confirmation_flag": true,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo secrets unset",
       "description": "Remove a secret.",
@@ -10780,6 +11730,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -10787,7 +11753,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo secrets use",
       "description": "Move the project's secrets into PROVIDER, or back into the project with `file`.",
@@ -10819,6 +11785,22 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -11386,7 +12368,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo services add",
       "description": "Add optional services or profiles to the rendered project stack.",
@@ -11446,6 +12428,22 @@
           "nargs": 1,
           "options": [
             "--no-start"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
@@ -11545,7 +12543,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo services init",
       "description": "Initialize Phlo infrastructure in .phlo/ directory.",
@@ -11841,6 +12839,22 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -12210,7 +13224,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": true,
-        "json": false
+        "json": true
       },
       "command": "phlo services migrate",
       "description": "Move personal files aside and make existing .phlo configuration shareable.",
@@ -12248,6 +13262,22 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -12414,7 +13444,7 @@
       "capabilities": {
         "confirmation_flag": true,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo services remove",
       "description": "Remove a service, and the services that depend on it, from the project.",
@@ -12459,6 +13489,22 @@
           "options": [
             "--yes",
             "-y"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
@@ -12585,7 +13631,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo services restart",
       "description": "Restart Phlo infrastructure services.",
@@ -12676,6 +13722,22 @@
           "required": false,
           "secondary_options": [],
           "type": "choice"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -12683,7 +13745,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo services start",
       "description": "Start Phlo infrastructure services.",
@@ -12857,6 +13919,22 @@
           "required": false,
           "secondary_options": [],
           "type": "float range"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -12930,7 +14008,7 @@
       "capabilities": {
         "confirmation_flag": true,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo services stop",
       "description": "Stop Phlo infrastructure services.",
@@ -13038,6 +14116,22 @@
           "required": false,
           "secondary_options": [],
           "type": "choice"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -13045,7 +14139,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": true,
-        "json": false
+        "json": true
       },
       "command": "phlo services upgrade",
       "description": "Reconcile installed templates, preserving secrets, volumes and personal overrides.",
@@ -13262,6 +14356,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -13281,7 +14391,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo sling connections",
       "description": "List available Sling connections.",
@@ -13304,6 +14414,22 @@
           "secondary_options": [
             "--no-auto"
           ],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
           "type": "boolean"
         }
       ]
@@ -13367,7 +14493,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo sling run",
       "description": "Run a Sling replication.",
@@ -13472,6 +14598,22 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -13812,7 +14954,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo test",
       "description": "Run tests for Phlo workflows.",
@@ -13894,6 +15036,22 @@
           "required": false,
           "secondary_options": [],
           "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -14010,7 +15168,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo transform install",
       "description": "Install the engine into .phlo/bin: the pinned revision, built with cargo.",
@@ -14060,6 +15218,22 @@
           "nargs": 1,
           "options": [
             "--force"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
           ],
           "required": false,
           "secondary_options": [],
@@ -14726,7 +15900,7 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
-        "json": false
+        "json": true
       },
       "command": "phlo transform use",
       "description": "Select the transformation provider that owns the asset graph.",
@@ -14754,6 +15928,22 @@
           "nargs": 1,
           "options": [
             "--unset"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
           ],
           "required": false,
           "secondary_options": [],

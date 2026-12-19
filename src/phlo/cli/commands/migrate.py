@@ -22,6 +22,7 @@ from rich.console import Console
 from rich.table import Table
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
+from phlo.cli.output import echo_json, json_option
 from phlo.codemods.decorators_2026_05 import migrate_decorators_2026_05_source
 from phlo.migrations.executor import (
     MigrationExecutionError,
@@ -52,11 +53,14 @@ def migrate_group() -> None:
 @click.option("--check", is_flag=True, help="Fail if decorators 2026-05 migrations are needed.")
 @click.option("--write", is_flag=True, help="Rewrite files in place.")
 @click.option("--diff", "show_diff", is_flag=True, help="Print unified diffs for pending changes.")
+@json_option
 @require_mutation_authorization(
     "migrate.decorators_2026_05",
     when=lambda params: bool(params.get("write")),
 )
-def decorators_2026_05(path: Path, check: bool, write: bool, show_diff: bool) -> None:
+def decorators_2026_05(
+    path: Path, check: bool, write: bool, show_diff: bool, output_json: bool
+) -> None:
     """Migrate May 2026 decorator APIs.
 
     Without --write this only reports pending changes. --check exits with
@@ -77,6 +81,38 @@ def decorators_2026_05(path: Path, check: bool, write: bool, show_diff: bool) ->
         changed.append((file_path, source, migrated.code))
         if write:
             file_path.write_text(migrated.code, encoding="utf-8")
+
+    if output_json:
+        echo_json(
+            {
+                "needed": len(changed),
+                "written": bool(write),
+                "files": [
+                    {
+                        "path": str(file_path),
+                        **(
+                            {
+                                "diff": "".join(
+                                    unified_diff(
+                                        before.splitlines(keepends=True),
+                                        after.splitlines(keepends=True),
+                                        fromfile=f"{file_path} (before)",
+                                        tofile=f"{file_path} (after)",
+                                    )
+                                )
+                            }
+                            if show_diff
+                            else {}
+                        ),
+                    }
+                    for file_path, before, after in changed
+                ],
+            }
+        )
+        if check and changed and not write:
+            click.echo(f"{len(changed)} file(s) need the 2026-05 decorator migration", err=True)
+            sys.exit(1)
+        return
 
     if show_diff:
         for file_path, before, after in changed:
@@ -123,16 +159,23 @@ def _iter_python_files(path: Path) -> list[Path]:
 
 @migrate_group.command("validate")
 @click.argument("spec_file", type=click.Path(path_type=Path, dir_okay=False))
-def validate(spec_file: Path) -> None:
+@json_option
+def validate(spec_file: Path, output_json: bool) -> None:
     """Validate a migration spec without executing."""
     try:
         spec = load_migration_spec(spec_file)
     except MigrationSpecError as exc:
+        if output_json:
+            echo_json({"spec": str(spec_file), "valid": False, "errors": [str(exc)]})
+            sys.exit(1)
         console.print(f"[red]{exc}[/red]")
         sys.exit(1)
 
     executor = MigrationExecutor()
     errors = executor.validate(spec, dry_run_override=True)
+    if output_json:
+        echo_json({"spec": str(spec_file), "valid": not errors, "errors": list(errors)})
+        sys.exit(1 if errors else 0)
     if errors:
         console.print("[red]Validation failed:[/red]")
         for error in errors:
@@ -180,7 +223,8 @@ def run(spec_file: Path, dry_run: bool, fmt: str) -> None:
     default=None,
     help="Directory to scan (defaults: migrations/, workflows/migrations/)",
 )
-def list_specs(directory: Path | None) -> None:
+@json_option
+def list_specs(directory: Path | None, output_json: bool) -> None:
     """List available migration spec files."""
     candidates = [directory] if directory else [Path("migrations"), Path("workflows/migrations")]
     files: list[Path] = []
@@ -192,6 +236,9 @@ def list_specs(directory: Path | None) -> None:
         files.extend(sorted(root.glob("*.yml")))
 
     deduped = sorted(set(files))
+    if output_json:
+        echo_json({"specs": [str(path) for path in deduped]})
+        return
     if not deduped:
         console.print("[yellow]No migration specs found.[/yellow]")
         return

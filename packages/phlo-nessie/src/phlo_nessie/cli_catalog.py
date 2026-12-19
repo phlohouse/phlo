@@ -32,6 +32,7 @@ from phlo.cli.output import user_error
 from phlo.logging import get_logger
 
 console = Console()
+err_console = Console(stderr=True)
 logger = get_logger(__name__)
 
 
@@ -127,7 +128,7 @@ def tables(namespace: Optional[str], ref: str, output_format: str) -> None:
                     error=str(e),
                     exc_info=True,
                 )
-                console.print(f"[yellow]Warning: Could not list tables in {ns_name}[/yellow]")
+                err_console.print(f"[yellow]Warning: Could not list tables in {ns_name}[/yellow]")
 
         if not all_tables:
             logger.info(

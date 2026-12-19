@@ -8,6 +8,7 @@ from typing import Any
 
 import click
 from phlo.capabilities import resolve_capability
+from phlo.cli.output import echo_json, json_option
 
 from phlo_catalog_plugin.asset_facts import AssetFacts, column_masks, registered_asset_facts
 from phlo_catalog_plugin.client import CatalogClient, catalog_base_url, catalog_ingest_token
@@ -126,11 +127,15 @@ def catalog_group() -> None:
 @catalog_group.command("status")
 @click.option("--url", default=None, help="Override PHLO_CATALOG_URL.")
 @click.option("--token", default=None, help="Override PHLO_CATALOG_INGEST_TOKEN.")
-def catalog_status(url: str | None, token: str | None) -> None:
+@json_option
+def catalog_status(output_json: bool, url: str | None, token: str | None) -> None:
     """Check phlo-catalog health."""
     client = _client_from_options(url, token)
     health = client.healthz()
-    click.echo(json.dumps(health, indent=2))
+    if output_json:
+        echo_json(health)
+    else:
+        click.echo(json.dumps(health, indent=2))
 
 
 @catalog_group.command("sync")
@@ -139,8 +144,14 @@ def catalog_status(url: str | None, token: str | None) -> None:
 @click.option("--project", default=None, help="Project name used in phlo:<project>:... URNs.")
 @click.option("--ref", default=None, help="Table-store branch/ref to inspect (defaults to main).")
 @click.option("--prune/--no-prune", default=False, help="Soft-delete missing phlo:* assets.")
+@json_option
 def catalog_sync(
-    url: str | None, token: str | None, project: str | None, ref: str | None, prune: bool
+    output_json: bool,
+    url: str | None,
+    token: str | None,
+    project: str | None,
+    ref: str | None,
+    prune: bool,
 ) -> None:
     """Push every table the active table store lists to phlo-catalog (idempotent).
 
@@ -152,7 +163,10 @@ def catalog_sync(
     assets = _discover_table_store_assets(project=project, ref=ref, facts=facts)
     lineage = _declared_lineage(facts, {asset["urn"] for asset in assets}, project)
     result = client.sync(assets=assets, lineage=lineage, prune_missing=prune)
-    click.echo(json.dumps(result, indent=2))
+    if output_json:
+        echo_json(result)
+    else:
+        click.echo(json.dumps(result, indent=2))
     if result.get("errors"):
         raise SystemExit(1)
 
@@ -163,13 +177,21 @@ def catalog_sync(
 @click.option(
     "-o", "--output", type=click.Path(path_type=Path), default=None, help="Output file path."
 )
-def catalog_export_yaml(url: str | None, token: str | None, output: Path | None) -> None:
+@json_option
+def catalog_export_yaml(
+    output_json: bool, url: str | None, token: str | None, output: Path | None
+) -> None:
     """Export human-owned catalogue metadata (descriptions, owners, tags, terms) as YAML."""
     client = _client_from_options(url, token)
     yaml_text = client.export_yaml()
     if output is not None:
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(yaml_text, encoding="utf-8")
-        click.echo(f"Wrote catalogue metadata YAML to {output}")
+        if output_json:
+            echo_json({"written": str(output)})
+        else:
+            click.echo(f"Wrote catalogue metadata YAML to {output}")
+    elif output_json:
+        echo_json({"yaml": yaml_text})
     else:
         click.echo(yaml_text, nl=False)

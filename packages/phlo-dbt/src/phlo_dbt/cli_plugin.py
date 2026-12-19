@@ -32,7 +32,7 @@ from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorizati
 from phlo.cli.commands.services.utils import ensure_phlo_dir
 from phlo.cli.infrastructure.compose import compose_base_cmd, host_identity_exec_args
 from phlo.cli.infrastructure.utils import get_project_name
-from phlo.cli.output import user_error
+from phlo.cli.output import echo_json, json_option, user_error
 from phlo.logging import get_logger
 from phlo.plugins.compose.secret_env import with_secret_env
 from phlo.plugins.base import cli_command_plugin_class
@@ -281,12 +281,40 @@ def _run_dbt(
     select_expr: str | None = None,
     *,
     local: bool,
+    output_json: bool = False,
 ) -> None:
-    """Run a dbt subcommand locally or inside the orchestrator container."""
-    if _should_run_in_container(local):
-        _run_dbt_in_container(subcommand=subcommand, target=target, select_expr=select_expr)
-        return
-    _run_dbt_local(subcommand, target, select_expr)
+    """Run a dbt subcommand locally or inside the orchestrator container.
+
+    With ``output_json`` the outcome is the result: dbt's own output is reported as
+    warnings, and the exit status is dbt's.
+    """
+    try:
+        if _should_run_in_container(local):
+            _run_dbt_in_container(subcommand=subcommand, target=target, select_expr=select_expr)
+        else:
+            _run_dbt_local(subcommand, target, select_expr)
+    except SystemExit as exc:
+        if not output_json:
+            raise
+        code = exc.code if isinstance(exc.code, int) else (0 if exc.code is None else 1)
+        echo_json(
+            {
+                "command": f"dbt {subcommand}",
+                "target": target,
+                "select": select_expr,
+                "exit_code": code,
+            }
+        )
+        raise
+    if output_json:
+        echo_json(
+            {
+                "command": f"dbt {subcommand}",
+                "target": target,
+                "select": select_expr,
+                "exit_code": 0,
+            }
+        )
 
 
 @click.group("dbt")
@@ -299,9 +327,10 @@ def dbt_group() -> None:
 @click.option(
     "--local", is_flag=True, help="Run dbt on the host instead of in the orchestrator container."
 )
-def compile_cmd(target: str, local: bool) -> None:
+@json_option
+def compile_cmd(target: str, local: bool, output_json: bool) -> None:
     """Compile dbt models in the local project."""
-    _run_dbt("compile", target, local=local)
+    _run_dbt("compile", target, local=local, output_json=output_json)
 
 
 @dbt_group.command("run")
@@ -310,10 +339,11 @@ def compile_cmd(target: str, local: bool) -> None:
 @click.option(
     "--local", is_flag=True, help="Run dbt on the host instead of in the orchestrator container."
 )
-def run_cmd(target: str, select_exprs: tuple[str, ...], local: bool) -> None:
+@json_option
+def run_cmd(target: str, select_exprs: tuple[str, ...], local: bool, output_json: bool) -> None:
     """Run dbt models in the local project."""
     enforce_surface_mutation_authorization("dbt.run", get_dbt_adapter)
-    _run_dbt("run", target, " ".join(select_exprs) or None, local=local)
+    _run_dbt("run", target, " ".join(select_exprs) or None, local=local, output_json=output_json)
 
 
 @dbt_group.command("test")
@@ -322,9 +352,10 @@ def run_cmd(target: str, select_exprs: tuple[str, ...], local: bool) -> None:
 @click.option(
     "--local", is_flag=True, help="Run dbt on the host instead of in the orchestrator container."
 )
-def test_cmd(target: str, select_exprs: tuple[str, ...], local: bool) -> None:
+@json_option
+def test_cmd(target: str, select_exprs: tuple[str, ...], local: bool, output_json: bool) -> None:
     """Run dbt tests in the local project."""
-    _run_dbt("test", target, " ".join(select_exprs) or None, local=local)
+    _run_dbt("test", target, " ".join(select_exprs) or None, local=local, output_json=output_json)
 
 
 dbt_group.add_command(publishing)

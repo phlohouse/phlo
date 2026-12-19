@@ -19,7 +19,7 @@ from typing import Optional
 
 import click
 
-from phlo.cli.output import user_error
+from phlo.cli.output import echo_json, json_option, user_error
 from phlo.logging import get_logger
 from phlo_postgrest.hooks import reload_schema
 from phlo_postgrest.setup import setup_postgrest
@@ -73,7 +73,9 @@ def postgrest():
     default="api",
     help="API schema name (default: api)",
 )
+@json_option
 def generate_postgrest_views(
+    output_json: bool,
     output: Optional[str],
     apply: bool,
     diff: bool,
@@ -111,10 +113,19 @@ def generate_postgrest_views(
             diff=diff,
             models=models,
             api_schema=schema,
-            verbose=True,
+            verbose=not output_json,
         )
 
-        if not apply and not output:
+        if output_json:
+            echo_json(
+                {
+                    "applied": apply,
+                    "output": output,
+                    "schema": schema,
+                    "sql": result if not apply and not output else None,
+                }
+            )
+        elif not apply and not output:
             click.echo(result)
         logger.info(
             "postgrest_generate_views_completed", applied=apply, output_written=bool(output)
@@ -137,7 +148,8 @@ def generate_postgrest_views(
 @click.option("--password", help="PostgreSQL password")
 @click.option("--force", is_flag=True, help="Force re-setup even if already exists")
 @click.option("-q", "--quiet", is_flag=True, help="Suppress output")
-def setup_postgrest_cmd(host, port, database, user, password, force, quiet):
+@json_option
+def setup_postgrest_cmd(output_json, host, port, database, user, password, force, quiet):
     """Set up PostgREST authentication infrastructure.
 
     Configures the PostgreSQL database with JWT authentication functions,
@@ -174,9 +186,11 @@ def setup_postgrest_cmd(host, port, database, user, password, force, quiet):
             user=user,
             password=password,
             force=force,
-            verbose=not quiet,
+            verbose=not (quiet or output_json),
         )
         logger.info("postgrest_setup_completed", force=force)
+        if output_json:
+            echo_json({"configured": True, "force": force})
     except Exception as e:
         logger.exception("postgrest_setup_failed", error=str(e))
         raise user_error(
@@ -186,7 +200,8 @@ def setup_postgrest_cmd(host, port, database, user, password, force, quiet):
 
 
 @postgrest.command(name="reload-schema")
-def reload_postgrest_schema_cmd():
+@json_option
+def reload_postgrest_schema_cmd(output_json):
     """Reload PostgREST's schema cache after migrations or table creation."""
     logger.info("postgrest_reload_schema_started")
     try:
@@ -197,5 +212,8 @@ def reload_postgrest_schema_cmd():
             "could not reload PostgREST schema cache",
             run="phlo services status",
         ) from e
-    click.echo("PostgREST schema cache reload requested.")
+    if output_json:
+        echo_json({"reload_requested": True})
+    else:
+        click.echo("PostgREST schema cache reload requested.")
     logger.info("postgrest_reload_schema_completed")

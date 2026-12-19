@@ -11,7 +11,7 @@ import yaml
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services.utils import ensure_phlo_dir
-from phlo.cli.output import missing_compose_file_error
+from phlo.cli.output import echo_json, json_option, missing_compose_file_error
 from phlo.plugins.compose.artifacts import (
     render_shared_gitignore,
     shared_artifact_files,
@@ -98,8 +98,9 @@ def _rewrite_compose(content: str, *, shared: bool = True) -> str:
     multiple=True,
     help="Additional shared Dockerfile/config path relative to .phlo (repeatable).",
 )
+@json_option
 @require_mutation_authorization("services.migrate", when=lambda kwargs: not kwargs.get("dry_run"))
-def migrate_cmd(dry_run: bool, includes: tuple[str, ...]) -> None:
+def migrate_cmd(dry_run: bool, includes: tuple[str, ...], output_json: bool = False) -> None:
     """Move personal files aside and make existing .phlo configuration shareable.
 
     Shared files remain in .phlo. Secrets and overrides remain ignored. Review
@@ -122,11 +123,15 @@ def migrate_cmd(dry_run: bool, includes: tuple[str, ...]) -> None:
     moves = _migration_moves(state, project)
     shared = _migration_shared_files(state, project, compose, moves, includes)
     writes = _migration_writes(state, project, rewritten, host_compose, moves, shared)
-    _report_migration(state, project, moves, shared, writes)
+    if output_json:
+        _echo_migration_json(state, project, moves, shared, writes, applied=not dry_run)
+    else:
+        _report_migration(state, project, moves, shared, writes)
     if dry_run:
         return
     _apply_migration(moves, writes, project / "phlo-runtime")
-    click.echo("Migrated. Review and commit shared .phlo files and .gitignore.")
+    if not output_json:
+        click.echo("Migrated. Review and commit shared .phlo files and .gitignore.")
 
 
 def _migration_moves(state: Path, project: Path) -> list[tuple[Path, Path]]:
@@ -249,6 +254,28 @@ def _migration_writes(
             )
         writes[host_path] = host_bytes
     return writes
+
+
+def _echo_migration_json(
+    state: Path,
+    project: Path,
+    moves: list[tuple[Path, Path]],
+    shared: set[str],
+    writes: dict[Path, bytes],
+    *,
+    applied: bool,
+) -> None:
+    echo_json(
+        {
+            "applied": applied,
+            "moves": [
+                {"from": str(s.relative_to(project)), "to": str(t.relative_to(project))}
+                for s, t in moves
+            ],
+            "shared": [f".phlo/{relative}" for relative in sorted(shared)],
+            "writes": [str(path.relative_to(project)) for path in sorted(writes)],
+        }
+    )
 
 
 def _report_migration(

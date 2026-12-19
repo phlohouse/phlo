@@ -12,6 +12,7 @@ from typing import Any
 import click
 import yaml
 
+from phlo.cli.output import echo_json, json_option
 from phlo.config.project_secrets import read_project_secrets
 from phlo.infrastructure.container_backend import project_container_host_identity
 from phlo.logging import get_logger
@@ -48,7 +49,8 @@ def env() -> None:
     default="dotenv",
     help="Output format (dotenv only for now).",
 )
-def export_env(include_secrets: bool, output: Path | None, _format: str) -> None:
+@json_option
+def export_env(include_secrets: bool, output: Path | None, _format: str, output_json: bool) -> None:
     """Export the generated environment configuration.
 
     Examples:
@@ -96,7 +98,19 @@ def export_env(include_secrets: bool, output: Path | None, _format: str) -> None
     if output:
         output.write_text(content)
         logger.info("env_export_succeeded", output_file=str(output))
+        if output_json:
+            echo_json({"written": str(output), "include_secrets": include_secrets})
+            return
         click.echo(f"Wrote: {output}")
+    elif output_json:
+        logger.info("env_export_succeeded", output_file=None)
+        variables = {}
+        for line in content.splitlines():
+            stripped = line.strip()
+            if stripped and not stripped.startswith("#") and "=" in stripped:
+                key, _, value = stripped.partition("=")
+                variables[key.strip()] = value.strip()
+        echo_json({"include_secrets": include_secrets, "variables": variables})
     else:
         logger.info("env_export_succeeded", output_file=None)
         click.echo(content)
