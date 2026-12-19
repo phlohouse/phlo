@@ -2041,6 +2041,8 @@ def run_operations(
             f"operations {' '.join(args[:2])} returned no JSON envelope: "
             f"{result.stdout!r} {result.stderr!r}"
         ) from exc
+    if isinstance(payload, dict) and {"schema_version", "data"} <= payload.keys():
+        payload = payload["data"] or {}
     if isinstance(payload, dict) and payload.get("accepted") is False:
         raise CandidateError(f"operations {' '.join(args[:2])} was not accepted: {payload!r}")
     return dict(payload)
@@ -2111,7 +2113,7 @@ def run_plan_first_maintenance(config: RunConfig) -> dict[str, object]:
     )
     environment = ops_environment(config, authorized=True)
     inventory = run_operations(
-        config, "maintenance", "inventory", "--format", "json", environment=environment
+        config, "maintenance", "inventory", "--json", environment=environment
     )
     tables = inventory.get("tables")
     if not isinstance(tables, list) or not tables:
@@ -2126,8 +2128,7 @@ def run_plan_first_maintenance(config: RunConfig) -> dict[str, object]:
         "raw.events",
         "--ref",
         "main",
-        "--format",
-        "json",
+        "--json",
         environment=environment,
     )
     plan_path = config.project_dir / ".phlo" / "maintenance-plan.json"
@@ -2140,8 +2141,7 @@ def run_plan_first_maintenance(config: RunConfig) -> dict[str, object]:
         str(plan_path),
         "--confirmation-token",
         str(plan.get("plan_token", "")),
-        "--format",
-        "json",
+        "--json",
         environment=environment,
     )
     return {"inventory_tables": len(tables), "operation": "snapshot_expiry", "apply": applied}

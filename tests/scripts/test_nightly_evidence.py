@@ -134,7 +134,12 @@ def test_journaled_maintenance_requires_accepted_and_succeeded_journal(
         json.dumps({"action": "x", "state": journal_state, "target": "t"}), encoding="utf-8"
     )
     plan = {"plan_token": "tok", "before_revision": 1}
-    outputs = iter([json.dumps(plan), json.dumps(apply)])
+    outputs = iter(
+        [
+            json.dumps({"data": plan, "schema_version": 1}),
+            json.dumps({"data": apply, "schema_version": 1}),
+        ]
+    )
     monkeypatch.setattr(nightly_evidence, "phlo", lambda *a, **k: next(outputs))
 
     with pytest.raises(nightly_evidence.StepError, match=expected_error):
@@ -149,7 +154,12 @@ def test_journaled_maintenance_happy_path(monkeypatch, tmp_path, project):
     )
     plan = {"plan_token": "tok", "before_revision": 1}
     apply = {"accepted": True, "status": "noop"}
-    outputs = iter([json.dumps(plan), json.dumps(apply)])
+    outputs = iter(
+        [
+            json.dumps({"data": plan, "schema_version": 1}),
+            json.dumps({"data": apply, "schema_version": 1}),
+        ]
+    )
     monkeypatch.setattr(nightly_evidence, "phlo", lambda *a, **k: next(outputs))
 
     result = nightly_evidence.journaled_maintenance(project, journal_dir)
