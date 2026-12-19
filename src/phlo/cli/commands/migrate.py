@@ -110,6 +110,7 @@ def decorators_2026_05(
             }
         )
         if check and changed and not write:
+            click.echo(f"{len(changed)} file(s) need the 2026-05 decorator migration", err=True)
             sys.exit(1)
         return
 

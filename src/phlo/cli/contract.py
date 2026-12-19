@@ -443,21 +443,40 @@ def _redirected(out: Any, err: Any) -> Generator[tuple[Any, Any]]:
             os.close(fd)
 
 
-def _errors_in(data: Any) -> list[str]:
-    """The failure messages a result carries in its ``error`` or ``errors`` field."""
-    if not isinstance(data, dict):
+def _errors_in(data: Any, label: str = "", depth: int = 0) -> list[str]:
+    """The failure messages a result carries in ``error`` or ``errors`` fields, nested or not.
+
+    A message found under a named part of the result (a backend, a schema) is
+    prefixed with that name.
+    """
+    if not isinstance(data, dict) or depth > 3:
         return []
+    prefix = f"{label}: " if label else ""
     found: list[str] = []
     error = data.get("error")
     if isinstance(error, str) and error:
-        found.append(error)
+        found.append(prefix + error)
     errors = data.get("errors")
     if isinstance(errors, list):
         found.extend(
-            item if isinstance(item, str) else json.dumps(item, sort_keys=True, default=str)
+            prefix
+            + (item if isinstance(item, str) else json.dumps(item, sort_keys=True, default=str))
             for item in errors
             if item
         )
+    for key, value in data.items():
+        if key in {"error", "errors"}:
+            continue
+        if isinstance(value, dict):
+            found.extend(_errors_in(value, str(key), depth + 1))
+        elif isinstance(value, list):
+            for item in value:
+                name = (
+                    str(item.get("schema") or item.get("name") or key)
+                    if isinstance(item, dict)
+                    else str(key)
+                )
+                found.extend(_errors_in(item, name, depth + 1))
     return found
 
 

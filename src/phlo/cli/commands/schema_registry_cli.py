@@ -144,6 +144,11 @@ def check(table: str, fail_on: str, output_json: bool) -> None:
             }
         )
         if actual_idx >= fail_on_idx:
+            click.echo(
+                f"Schema change is {plan.classification}; --fail-on {fail_on} blocks it "
+                f"({len(plan.changes)} change(s))",
+                err=True,
+            )
             sys.exit(1)
         return
 

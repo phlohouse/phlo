@@ -204,3 +204,14 @@ def test_a_failing_result_that_lists_its_errors_reports_them() -> None:
 
     document = json.loads(result.stdout)
     assert document["errors"] == ["table a failed", '{"table": "b"}']
+
+
+def test_nested_failure_text_is_found_with_the_name_of_its_part() -> None:
+    from phlo.cli.contract import _errors_in
+
+    data = {
+        "backends": {"hasura": {"errors": ["role missing"]}},
+        "schemas": [{"schema": "Orders", "error": "bad column"}, {"schema": "Ok"}],
+    }
+
+    assert _errors_in(data) == ["hasura: role missing", "Orders: bad column"]
