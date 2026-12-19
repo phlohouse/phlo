@@ -45,6 +45,14 @@ def _log_error_and_raise(exception: Exception, log_context: dict, error_msg: str
     ) from exception
 
 
+def _fail_if_partial(what: str, results: dict) -> None:
+    """Exit 1 when any item failed, so a partial run is not reported as a success."""
+    failed = sum(1 for ok in results.values() if not ok)
+    if failed:
+        click.echo(f"{failed} of {len(results)} {what} could not be configured", err=True)
+        raise SystemExit(1)
+
+
 def _echo_item_results(summary: dict, results: dict) -> None:
     """Print per-item outcomes; exit 1 naming how many failed so a partial run is not a success."""
     flat = {
@@ -117,10 +125,11 @@ def track(schema: str, exclude: tuple, verbose: bool, output_json: bool) -> None
 
         if output_json:
             echo_json({"schema": schema, "tracked": tracked, "total": total, "tables": results})
-            return
-        if verbose:
-            click.echo()
-        click.echo(f"Tracked {tracked}/{total} tables")
+        else:
+            if verbose:
+                click.echo()
+            click.echo(f"Tracked {tracked}/{total} tables")
+        _fail_if_partial("tables", results)
 
     except Exception as e:
         _log_error_and_raise(
@@ -163,10 +172,11 @@ def relationships(schema: str, verbose: bool, output_json: bool) -> None:
             echo_json(
                 {"schema": schema, "created": successful, "total": total, "relationships": results}
             )
-            return
-        if verbose:
-            click.echo()
-        click.echo(f"Created {successful}/{total} relationships")
+        else:
+            if verbose:
+                click.echo()
+            click.echo(f"Created {successful}/{total} relationships")
+        _fail_if_partial("relationships", results)
 
     except Exception as e:
         _log_error_and_raise(
@@ -209,10 +219,11 @@ def permissions(schema: str, verbose: bool, output_json: bool) -> None:
             echo_json(
                 {"schema": schema, "created": successful, "total": total, "permissions": results}
             )
-            return
-        if verbose:
-            click.echo()
-        click.echo(f"Created {successful}/{total} permissions")
+        else:
+            if verbose:
+                click.echo()
+            click.echo(f"Created {successful}/{total} permissions")
+        _fail_if_partial("permissions", results)
 
     except Exception as e:
         _log_error_and_raise(

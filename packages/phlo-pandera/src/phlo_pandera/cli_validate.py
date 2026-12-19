@@ -105,6 +105,8 @@ def validate_schema(
     if output_json:
         echo_json({"file": str(schema_path), "valid": all_valid, "schemas": results})
         if not all_valid:
+            bad = [r["schema"] for r in results if r.get("error") or r.get("issues")]
+            click.echo(f"Schema issues found in: {', '.join(bad) or schema_path}", err=True)
             sys.exit(1)
         return
 

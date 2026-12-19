@@ -443,6 +443,24 @@ def _redirected(out: Any, err: Any) -> Generator[tuple[Any, Any]]:
             os.close(fd)
 
 
+def _errors_in(data: Any) -> list[str]:
+    """The failure messages a result carries in its ``error`` or ``errors`` field."""
+    if not isinstance(data, dict):
+        return []
+    found: list[str] = []
+    error = data.get("error")
+    if isinstance(error, str) and error:
+        found.append(error)
+    errors = data.get("errors")
+    if isinstance(errors, list):
+        found.extend(
+            item if isinstance(item, str) else json.dumps(item, sort_keys=True, default=str)
+            for item in errors
+            if item
+        )
+    return found
+
+
 def _split_trailing_json(content: str) -> tuple[str, list[str]]:
     """Split a run's output into what a wrapped tool printed and the result it ended with.
 
@@ -630,9 +648,12 @@ class _InvocationBoundary(click.Command):
         if exit_code and payload["status"] == "success":
             payload["status"] = "error"
         if exit_code and not payload["errors"]:
-            # A native result followed by a failing exit: the last thing the command
-            # said on stderr is the reason, else say how it ended.
-            if payload["warnings"]:
+            # A native result followed by a failing exit: the result's own error text,
+            # else the last thing the command said on stderr, else how it ended.
+            reasons = _errors_in(payload["data"])
+            if reasons:
+                payload["errors"] = reasons
+            elif payload["warnings"]:
                 payload["errors"] = [payload["warnings"][-1]]
                 payload["warnings"] = payload["warnings"][:-1]
             else:

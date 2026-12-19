@@ -181,3 +181,26 @@ def test_hasura_partial_failures_are_listed(capsys) -> None:
     data = json.loads(capsys.readouterr().out)["data"]
     assert data["configured"] is False
     assert data["failed"] == ["tables:users"]
+
+
+def test_a_failing_result_that_lists_its_errors_reports_them() -> None:
+    import click
+
+    from phlo.cli.contract import PhloCommand, PhloGroup
+    from phlo.cli.output import echo_json, json_option
+
+    @click.command(cls=PhloCommand)
+    @json_option
+    def syncing(output_json: bool) -> None:
+        echo_json({"errors": ["table a failed", {"table": "b"}]})
+        raise SystemExit(1)
+
+    @click.group(cls=PhloGroup)
+    def root() -> None: ...
+
+    root.add_command(syncing)
+
+    result = CliRunner().invoke(root, ["syncing", "--json"])
+
+    document = json.loads(result.stdout)
+    assert document["errors"] == ["table a failed", '{"table": "b"}']

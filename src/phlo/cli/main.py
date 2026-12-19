@@ -274,6 +274,8 @@ def _run_tests_json(command: list[str], *, allow_empty: bool) -> None:
             "output": completed.stdout,
         }
     )
+    if not ok:
+        click.echo(f"Tests failed (pytest exit code {completed.returncode})", err=True)
     sys.exit(0 if ok else completed.returncode)
 
 

@@ -156,6 +156,10 @@ def duckdb_portability(output_json: bool, paths: tuple[Path, ...]) -> None:
             }
         )
         if issues:
+            click.echo(
+                f"{len(issues)} statement(s) in {checked} file(s) would not run unchanged on Trino.",
+                err=True,
+            )
             raise SystemExit(1)
         return
     for issue in issues:

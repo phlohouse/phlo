@@ -203,3 +203,9 @@ def sync(
 
     if output_json:
         echo_json(result)
+    failed = sum(
+        int(stats.get("failed", 0)) for stats in result.values() if isinstance(stats, dict)
+    )
+    if failed:
+        click.echo(f"{failed} item(s) could not be synced to OpenMetadata", err=True)
+        raise SystemExit(1)

@@ -217,7 +217,10 @@ def verify_evidence(zip_path: Path, output_json: bool):
 
         if output_json:
             echo_json({"path": str(zip_path), **result})
-            sys.exit(0 if result.get("valid") else 1)
+            if not result.get("valid"):
+                click.echo(f"Evidence pack did not verify: {zip_path}", err=True)
+                sys.exit(1)
+            sys.exit(0)
 
         if result.get("valid"):
             click.echo(f"Evidence pack is valid: {zip_path}")
