@@ -350,7 +350,7 @@
           "options": [
             "--api-url"
           ],
-          "required": true,
+          "required": false,
           "secondary_options": [],
           "type": "text"
         },
@@ -3905,6 +3905,22 @@
           ],
           "required": false,
           "secondary_options": [],
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "command": "phlo help",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "path",
+          "nargs": -1,
+          "options": [],
+          "required": false,
           "type": "text"
         }
       ]
@@ -9321,6 +9337,21 @@
           "is_flag": true,
           "kind": "option",
           "multiple": false,
+          "name": "yes",
+          "nargs": 1,
+          "options": [
+            "--yes"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
           "name": "stop_native",
           "nargs": 1,
           "options": [
@@ -11282,7 +11313,7 @@
     }
   ],
   "counts": {
-    "cli_commands": 210,
+    "cli_commands": 211,
     "entry_point_groups": 14,
     "entry_points": 66,
     "hook_event_types": 11,

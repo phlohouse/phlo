@@ -33,7 +33,7 @@ from phlo.capabilities.resolver import (
 from phlo.capabilities.specs import SchemaMigrationPlan, SchemaMigrationSpec
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
-from phlo.cli.output import confirm_action, json_envelope, user_error
+from phlo.cli.output import confirm_action, json_envelope
 from phlo.logging import get_logger
 from phlo.schema_migration import artifacts
 from phlo.schema_migration.instructions import (
@@ -628,10 +628,14 @@ def apply(
             console.print("\n[yellow]Dry run — no changes applied.[/yellow]")
         return
 
-    if migration_plan.requires_approval and not confirm_action(
-        "Apply breaking changes?", yes=yes, non_interactive=non_interactive or output_json
-    ):
-        raise user_error("Migration cancelled.", reason_code="cancelled")
+    if migration_plan.requires_approval:
+        # No at the prompt cancels (exit 130); without a terminal --yes is required.
+        confirm_action(
+            "Apply breaking changes?",
+            yes=yes,
+            non_interactive=non_interactive or output_json,
+            abort=True,
+        )
 
     try:
         result = migrator.apply_plan(plan=migration_plan, approved=True)

@@ -23,6 +23,7 @@ from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.commands import commands_cmd
 from phlo.cli.commands.doctor import doctor_cmd
 from phlo.cli.commands.support import support_group
+from phlo.cli.contract import HELP_OPTION_NAMES
 from phlo.cli.lazy import LazyPhloGroup
 from phlo.cli.output import json_envelope, user_error
 from phlo.cli.templates.models import TemplateRenderContext
@@ -34,7 +35,7 @@ from phlo.plugins.discovery._plugin_loading import discover_plugins
 logger = get_logger(__name__, service="phlo-cli")
 
 
-@click.group(cls=LazyPhloGroup)
+@click.group(cls=LazyPhloGroup, context_settings={"help_option_names": list(HELP_OPTION_NAMES)})
 @click.version_option(version=version("phlo"), prog_name="phlo")
 @click.option("--quiet", is_flag=True, help="Reduce non-essential CLI output.")
 @click.option("--no-color", is_flag=True, help="Disable colorized terminal output.")
@@ -54,6 +55,31 @@ def cli(quiet: bool, no_color: bool) -> None:
     setup_logging()
 
 
+@click.command("help")
+@click.argument("path", nargs=-1)
+@click.pass_context
+def help_cmd(ctx: click.Context, path: tuple[str, ...]) -> None:
+    """Show help for phlo or one of its commands, like `phlo COMMAND --help`.
+
+    Examples:
+        phlo help
+        phlo help services start
+    """
+    context = ctx.find_root()
+    command = context.command
+    for index, name in enumerate(path):
+        found = command.get_command(context, name) if isinstance(command, click.Group) else None
+        if found is None:
+            parent = " ".join(("phlo", *path[:index]))
+            raise click.UsageError(
+                f"Unknown command {name} for {parent}.\n\nSee its commands:\n    {parent} --help"
+            )
+        context = click.Context(found, info_name=name, parent=context)
+        command = found
+    click.echo(context.get_help())
+
+
+cli.add_command(help_cmd)
 cli.add_command(commands_cmd)
 cli.add_command(doctor_cmd)
 cli.add_command(support_group)
@@ -700,6 +726,17 @@ def _create_project_structure(
     return selected_template
 
 
+def _is_settings_store_unavailable(exc: BaseException) -> bool:
+    # Matched by name: importing the settings module costs every command ~0.4 s.
+    # Only the exact class: a subclass such as StorageCorruptionError (malformed
+    # stored settings) is not fixed by starting the stack.
+    cls = type(exc)
+    return (
+        cls.__name__ == "StorageUnavailableError"
+        and cls.__module__ == "phlo.plugins.observatory_settings"
+    )
+
+
 def main():
     """Main entry point for CLI."""
     from phlo.cli.launcher_link import stop_with_launcher
@@ -719,6 +756,17 @@ def main():
         # A phlo error already says what is wrong and what to do (for example
         # WAP enabled on a catalogue without branches): show that, not a traceback.
         click.echo(f"Error: {exc}", err=True)
+        sys.exit(1)
+    except Exception as exc:
+        if not _is_settings_store_unavailable(exc):
+            raise
+        # Settings live in the stack's Postgres; outside a running stack a
+        # command that needs them stops here (fail closed) and says why.
+        click.echo(
+            "Error: Can't read Phlo's settings: the settings store is unavailable.\n\n"
+            "Start the stack, then run the command again:\n    phlo services start",
+            err=True,
+        )
         sys.exit(1)
 
 

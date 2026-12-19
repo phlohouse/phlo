@@ -26,6 +26,128 @@ from phlo.cli.output import json_envelope, user_error
 
 _CONFIGURED_COMMANDS: WeakSet[click.Command] = WeakSet()
 
+#: Every command accepts both spellings; child contexts inherit them from the root.
+HELP_OPTION_NAMES = ("-h", "--help")
+
+#: Exit code for an invocation the user cancelled (Ctrl+C, or No at a prompt).
+CANCELLED_EXIT_CODE = 130
+
+
+def _without_markdown_fences(text: str) -> str:
+    """Print Markdown code fences in docstrings as plain indented examples.
+
+    Inside a fence, a ``# comment`` line labels the commands below it, so it
+    loses its ``#`` and reads as the example's label.
+    """
+    lines: list[str] = []
+    fenced = False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            fenced = not fenced
+            continue
+        if fenced and stripped.startswith("# "):
+            line = line[: len(line) - len(line.lstrip())] + stripped[2:]
+        lines.append(line)
+    return "\n".join(lines)
+
+
+def passes_options_through(command: click.Command) -> bool:
+    """Whether a command hands its options to a wrapped tool (psql, mc, trino, exec)."""
+    # Commands that only take UNPROCESSED subcommand arguments (kafka, airbyte,
+    # polaris) still reject unknown options and treat -h as their own help.
+    return bool(command.context_settings.get("ignore_unknown_options"))
+
+
+def _set_help_names(command: click.Command) -> None:
+    # Wrapped tools own `-h` (`phlo postgres -h HOST` is psql's host), so they
+    # answer only to --help; every other command also takes -h.
+    names = ["--help"] if passes_options_through(command) else list(HELP_OPTION_NAMES)
+    command.context_settings.setdefault("help_option_names", names)
+
+
+def _keep_indented_blocks(text: str) -> str:
+    """Mark indented paragraphs (examples, command listings) so Click keeps their lines.
+
+    Click rewraps every help paragraph, which runs example commands together on
+    one line. A paragraph with an indented line is a block of commands or rows,
+    so it is printed as written.
+    """
+    text = _without_markdown_fences(text)
+    paragraphs = text.split("\n\n")
+    kept = []
+    for paragraph in paragraphs:
+        lines = paragraph.splitlines()
+        if (
+            lines
+            and lines[0].strip() != "\b"
+            and any(line.startswith((" ", "\t")) and line.strip() for line in lines)
+        ):
+            paragraph = "\b\n" + paragraph
+        kept.append(paragraph)
+    return "\n\n".join(kept)
+
+
+def _format_help_text(command: click.Command, original: Any) -> Any:
+    @functools.wraps(original)
+    def format_help_text(ctx: click.Context, formatter: click.HelpFormatter) -> None:
+        saved = command.help
+        if saved:
+            command.help = _keep_indented_blocks(saved)
+        try:
+            original(ctx, formatter)
+        finally:
+            command.help = saved
+
+    return format_help_text
+
+
+def format_command_rows(
+    formatter: click.HelpFormatter, rows: Sequence[tuple[str, str]], heading: str = "Commands"
+) -> None:
+    """Write command rows with whole first sentences; long ones wrap, never end in '...'."""
+    if rows:
+        with formatter.section(heading):
+            formatter.write_dl(list(rows))
+
+
+def short_help(command: click.Command) -> str:
+    """A command's one-line summary, never cut short with an ellipsis."""
+    return command.get_short_help_str(limit=10_000)
+
+
+def _format_commands(group: click.Group) -> Any:
+    def format_commands(ctx: click.Context, formatter: click.HelpFormatter) -> None:
+        rows = []
+        for name in group.list_commands(ctx):
+            command = group.get_command(ctx, name)
+            if command is None or command.hidden:
+                continue
+            rows.append((name, short_help(command)))
+        format_command_rows(formatter, rows)
+
+    return format_commands
+
+
+def _parse_group_args(group: click.Group, original: Any) -> Any:
+    @functools.wraps(original)
+    def parse_args(ctx: click.Context, args: list[str]) -> list[str]:
+        # A group run without a subcommand shows its help and succeeds; Click
+        # would print the same help but exit 2 as if it were a usage error.
+        # Options alone, such as `phlo --json`, still name no subcommand.
+        if group.no_args_is_help and not ctx.resilient_parsing:
+            if not args:
+                click.echo(ctx.get_help(), color=ctx.color)
+                ctx.exit(0)
+            rest = original(ctx, args)
+            if not ctx._protected_args and not group.invoke_without_command and not group.chain:
+                click.echo(ctx.get_help(), color=ctx.color)
+                ctx.exit(0)
+            return rest
+        return original(ctx, args)
+
+    return parse_args
+
 
 def _json_option(command: click.Command) -> click.Option | None:
     return next(
@@ -57,7 +179,9 @@ def _requests_json(command: click.Command, args: Sequence[str]) -> bool:
             return False
         name = token.split("=", 1)[0]
         option = options.get(name)
-        if token == "--help" or (option is not None and option.is_eager):
+        if token in command.context_settings.get("help_option_names", HELP_OPTION_NAMES) or (
+            option is not None and option.is_eager
+        ):
             # Eager exits must not resolve trailing command names or providers.
             remaining = tokens[index:]
             if "--" in remaining:
@@ -125,6 +249,13 @@ def _configure(command: click.Command) -> None:
     if isinstance(command, (PhloCommand, PhloGroup)) or command in _CONFIGURED_COMMANDS:
         return
     original = command.invoke
+    target = cast(Any, command)
+    _set_help_names(command)
+    target.format_help_text = _format_help_text(command, command.format_help_text)
+    if isinstance(command, click.Group):
+        if type(command).format_commands is click.Group.format_commands:
+            target.format_commands = _format_commands(command)
+        target.parse_args = _parse_group_args(command, command.parse_args)
 
     @functools.wraps(original)
     def invoke(ctx: click.Context) -> Any:
@@ -139,6 +270,21 @@ def _configure(command: click.Command) -> None:
 
 class _InvocationBoundary(click.Command):
     """Own machine serialization once, at the outermost invoked command."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        _set_help_names(self)
+
+    def invoke(self, ctx: click.Context) -> Any:
+        try:
+            return super().invoke(ctx)
+        except (click.Abort, KeyboardInterrupt, EOFError):
+            # Cancelling is not a failure: say so plainly and exit 130 like other
+            # programs stopped by Ctrl+C. Machine output reports it in its envelope.
+            if ctx.meta.get("phlo_json") or ctx.parent is not None:
+                raise
+            click.echo("Cancelled.", err=True)
+            ctx.exit(CANCELLED_EXIT_CODE)
 
     def _execute_json(self, args, prog_name, complete_var, extra):
         stdout = io.StringIO()
@@ -165,8 +311,8 @@ class _InvocationBoundary(click.Command):
             error = exc
             exit_code = exc.exit_code
         except (click.Abort, KeyboardInterrupt, EOFError):
-            error = user_error("Operation cancelled", reason_code="cancelled")
-            exit_code = 1
+            error = user_error("Cancelled. Nothing more was changed.", reason_code="cancelled")
+            exit_code = CANCELLED_EXIT_CODE
         except SystemExit as exc:
             exit_code = exc.code if isinstance(exc.code, int) else 1
         except Exception as exc:
@@ -202,7 +348,9 @@ class _InvocationBoundary(click.Command):
         try:
             data = json.loads(content)
         except ValueError:
-            if "--help" in args or "--version" in args:
+            # Help asked for, or shown by a group run without a subcommand.
+            shown_help = exit_code == 0 and content.startswith("Usage:")
+            if shown_help or any(token in args for token in (*HELP_OPTION_NAMES, "--version")):
                 return json.loads(json_envelope(data={"help": content})), exit_code
             payload = json.loads(
                 json_envelope(
@@ -265,6 +413,9 @@ class PhloCommand(_InvocationBoundary):
         _prepare_command(ctx, self)
         return super().invoke(ctx)
 
+    def format_help_text(self, ctx: click.Context, formatter: click.HelpFormatter) -> None:
+        _format_help_text(self, super().format_help_text)(ctx, formatter)
+
 
 class PhloGroup(_InvocationBoundary, click.Group):
     """A group with inherited output/interaction policy for installed commands."""
@@ -296,6 +447,15 @@ class PhloGroup(_InvocationBoundary, click.Group):
     def add_command(self, cmd: click.Command, name: str | None = None) -> None:
         _configure(cmd)
         super().add_command(cmd, name)
+
+    def format_help_text(self, ctx: click.Context, formatter: click.HelpFormatter) -> None:
+        _format_help_text(self, super().format_help_text)(ctx, formatter)
+
+    def format_commands(self, ctx: click.Context, formatter: click.HelpFormatter) -> None:
+        _format_commands(self)(ctx, formatter)
+
+    def parse_args(self, ctx: click.Context, args: list[str]) -> list[str]:
+        return _parse_group_args(self, super().parse_args)(ctx, args)
 
     def get_command(self, ctx: click.Context, cmd_name: str) -> click.Command | None:
         command = super().get_command(ctx, cmd_name)

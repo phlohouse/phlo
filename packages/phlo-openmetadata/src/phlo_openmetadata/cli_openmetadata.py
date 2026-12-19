@@ -59,8 +59,9 @@ def _resolve_service_type() -> str:
 
 @click.group()
 def openmetadata():
-    """Manage OpenMetadata integration (optional): check health and sync
-    catalog tables and dbt documentation.
+    """Check and sync the optional OpenMetadata integration.
+
+    Checks its health and syncs catalog tables and dbt documentation.
     """
 
 

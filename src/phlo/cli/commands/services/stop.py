@@ -28,6 +28,7 @@ from phlo.cli.commands.services.utils import (
 from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.container_backend import select_project_container_backend
 from phlo.cli.infrastructure.utils import get_project_name
+from phlo.cli.output import confirm_action
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDiscovery
 
@@ -45,7 +46,17 @@ def _remaining_project_containers(project_name: str, backend_name: str | None) -
 
 
 @click.command("stop", help="Stop Phlo infrastructure services.")
-@click.option("-v", "--volumes", is_flag=True, help="Remove volumes (deletes data)")
+@click.option(
+    "-v",
+    "--volumes",
+    is_flag=True,
+    help="Also delete the services' data volumes. This cannot be undone; asks first.",
+)
+@click.option(
+    "--yes",
+    is_flag=True,
+    help="Delete volumes without asking (required with --volumes when not in a terminal).",
+)
 @click.option(
     "--native",
     "stop_native",
@@ -72,6 +83,7 @@ def _remaining_project_containers(project_name: str, backend_name: str | None) -
 @require_mutation_authorization("services.stop")
 def stop_cmd(
     volumes: bool,
+    yes: bool,
     stop_native: bool,
     profile: tuple[str, ...],
     service: tuple[str, ...],
@@ -81,12 +93,33 @@ def stop_cmd(
 
     Examples:
         phlo services stop
-        phlo services stop --volumes
+        phlo services stop --volumes --yes
         phlo services stop --profile observability
         phlo services stop --service postgres
         phlo services stop --service postgres,minio
     """
     project_root = Path.cwd()
+    if volumes:
+        if parse_service_args(service):
+            # Compose only deletes volumes when it takes the whole project down.
+            raise click.UsageError(
+                "Can't use --volumes with --service: it deletes every service's data.\n\n"
+                "Reset only these services' data:\n"
+                f"    phlo services reset --service {','.join(parse_service_args(service))}"
+            )
+        # Compose takes the whole project down: default services stop too, and
+        # every volume the project declares is deleted, whatever the profile.
+        scope = (
+            f"the default services and the {', '.join(profile)} profile services"
+            if profile
+            else "every service"
+        )
+        click.echo(
+            f"This stops {scope} and deletes all of the project's data volumes, "
+            "including the default services' data. This cannot be undone.",
+            err=True,
+        )
+        confirm_action("Delete the data volumes?", yes=yes, abort=True)
     lifecycle_request_id = uuid4().hex
     logger.info(
         "services_stop_requested",
@@ -221,7 +254,6 @@ def _stop_compose_services(
         cmd.extend(["down", "--remove-orphans"])
         if volumes:
             cmd.append("-v")
-            click.echo("Warning: Removing volumes will delete all data.")
     logger.info(
         "services_stop_docker_started",
         project_name=project_name,
