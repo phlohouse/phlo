@@ -7,18 +7,18 @@ requires = [
 
 [project]
 dependencies = [
-    "phlo>=0.20.0,<0.21",
+    "phlo>=0.21.0,<0.22",
     "duckdb>=1.4.0,<3",
     "pandas>=2.0.0",
     "pyarrow>=14.0.0",
     "sqlglot>=30.2.1,<31",
 ]
 description = "DuckDB query-engine plugin for Phlo: queries run in-process on the table store"
-name = "phlo-duckdb"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
+name = "phlo-duckdb"
 requires-python = ">=3.12"
-version = "0.2.0"
+version = "0.3.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
@@ -46,8 +46,12 @@ line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
-# Ruff 0.17 widened its default rules; keep the set this package is held to.
-select = ["E4", "E7", "E9", "F"]
+select = [
+    "E4",
+    "E7",
+    "E9",
+    "F",
+]
 
 [tool.setuptools.package-dir]
 "" = "src"

@@ -6,13 +6,16 @@ requires = [
 ]
 
 [project]
-dependencies = ["phlo>=0.20.0,<0.21", "s3fs>=2026.6.0"]
+dependencies = [
+    "phlo>=0.21.0,<0.22",
+    "s3fs>=2026.6.0",
+]
 description = "Amazon S3 (or an S3-compatible service) as a Phlo project's object store"
-name = "phlo-s3"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
+name = "phlo-s3"
 requires-python = ">=3.12"
-version = "0.1.0"
+version = "0.2.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
@@ -33,8 +36,12 @@ line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
-# Ruff 0.17 widened its default rules; keep the set this package is held to.
-select = ["E4", "E7", "E9", "F"]
+select = [
+    "E4",
+    "E7",
+    "E9",
+    "F",
+]
 
 [tool.setuptools]
 include-package-data = true

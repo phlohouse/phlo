@@ -1,5 +1,820 @@
 ## [Unreleased]
 
+## [phlo 0.21.0 + 53 packages] - 2026-12-19
+
+### Added
+- phlo: deliver export sets to named destinations ([#1505](https://github.com/phlohouse/phlo/issues/1505))
+- phlo: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo: add phlo connect for BI tools, SQL clients and engines ([#1508](https://github.com/phlohouse/phlo/issues/1508))
+- phlo: keep tables in a Google Cloud Storage bucket ([#1509](https://github.com/phlohouse/phlo/issues/1509))
+- phlo: keep tables in an Azure storage container (phlo-azure) ([#1510](https://github.com/phlohouse/phlo/issues/1510))
+- phlo: phlo connect recipes for Cloud Storage and Azure buckets ([#1511](https://github.com/phlohouse/phlo/issues/1511))
+- phlo: let packages extend service images instead of naming them in core Dockerfiles ([#1532](https://github.com/phlohouse/phlo/issues/1532))
+- phlo: add services init --secure and warn on open access where hardening is expected ([#1548](https://github.com/phlohouse/phlo/issues/1548))
+- phlo: let access_policies limit users to allow-listed tables ([#1550](https://github.com/phlohouse/phlo/issues/1550))
+- phlo: let phlo.yaml declare query users that are not services ([#1549](https://github.com/phlohouse/phlo/issues/1549))
+- phlo: record who published a run and what ran on its commit ([#1573](https://github.com/phlohouse/phlo/issues/1573))
+- phlo: let people sign in to Trino through the identity provider ([#1575](https://github.com/phlohouse/phlo/issues/1575))
+- phlo: full refresh, daily partitions and engine-reported adapters ([#1579](https://github.com/phlohouse/phlo/issues/1579))
+- phlo: run phlo on Apache Airflow as a second orchestrator ([#1578](https://github.com/phlohouse/phlo/issues/1578))
+- phlo: Snowflake as a query engine and phlo-transform target ([#1580](https://github.com/phlohouse/phlo/issues/1580))
+- phlo: write-audit-publish and approve= on Airflow ([#1581](https://github.com/phlohouse/phlo/issues/1581))
+- phlo: run the Observatory on Airflow through an orchestrator read model ([#1585](https://github.com/phlohouse/phlo/issues/1585))
+- phlo: make phlo-transform part of the blessed core ([#1584](https://github.com/phlohouse/phlo/issues/1584))
+- phlo: launch a WAP run for an asset selection ([#1591](https://github.com/phlohouse/phlo/issues/1591))
+- phlo: keep cron and watch running with WAP enabled ([#1592](https://github.com/phlohouse/phlo/issues/1592))
+- phlo: let phlo materialize wait for a WAP run to be published ([#1593](https://github.com/phlohouse/phlo/issues/1593))
+- phlo: keep cron and watch running with WAP and wait for publication ([#1594](https://github.com/phlohouse/phlo/issues/1594))
+- phlo: add phlo monitor, a live terminal view of the lakehouse ([#1609](https://github.com/phlohouse/phlo/issues/1609))
+- phlo: connect to an Airbyte you run instead of bundling one ([#1607](https://github.com/phlohouse/phlo/issues/1607))
+- phlo: keep the lake's data in an S3-compatible bucket ([#1618](https://github.com/phlohouse/phlo/issues/1618))
+- phlo: run agent review and maintenance in GitHub Actions with opencode ([#1616](https://github.com/phlohouse/phlo/issues/1616))
+- phlo: add DUCKLAKE_METADATA_SCHEMA for Postgres catalogues ([#1626](https://github.com/phlohouse/phlo/issues/1626))
+- phlo: squash dbt build snapshots and label writes with their logical date ([#1627](https://github.com/phlohouse/phlo/issues/1627))
+- phlo: change_tracking policy for full-refetch sources ([#1628](https://github.com/phlohouse/phlo/issues/1628))
+- phlo: overview first, one key scheme, readings a second old ([#1629](https://github.com/phlohouse/phlo/issues/1629))
+- phlo: warehouses as Sling, dlt and export connections ([#1631](https://github.com/phlohouse/phlo/issues/1631))
+- phlo: one name per concept across the CLI ([#1633](https://github.com/phlohouse/phlo/issues/1633))
+- phlo: adopt existing dbt projects and check SQL portability across engines ([#1630](https://github.com/phlohouse/phlo/issues/1630))
+- phlo: confirm destructive commands, JSON errors on stderr, global options anywhere ([#1634](https://github.com/phlohouse/phlo/issues/1634))
+- phlo: every command takes --json, with stdout-only answers ([#1635](https://github.com/phlohouse/phlo/issues/1635))
+- phlo: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-airbyte: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo-airbyte: connect to an Airbyte you run instead of bundling one ([#1607](https://github.com/phlohouse/phlo/issues/1607))
+- phlo-airbyte: change_tracking policy for full-refetch sources ([#1628](https://github.com/phlohouse/phlo/issues/1628))
+- phlo-airflow: run phlo on Apache Airflow as a second orchestrator ([#1578](https://github.com/phlohouse/phlo/issues/1578))
+- phlo-airflow: write-audit-publish and approve= on Airflow ([#1581](https://github.com/phlohouse/phlo/issues/1581))
+- phlo-airflow: run the Observatory on Airflow through an orchestrator read model ([#1585](https://github.com/phlohouse/phlo/issues/1585))
+- phlo-airflow: keep cron and watch running with WAP and wait for publication ([#1594](https://github.com/phlohouse/phlo/issues/1594))
+- phlo-airflow: squash dbt build snapshots and label writes with their logical date ([#1627](https://github.com/phlohouse/phlo/issues/1627))
+- phlo-airflow: one name per concept across the CLI ([#1633](https://github.com/phlohouse/phlo/issues/1633))
+- phlo-alerting: every command takes --json, with stdout-only answers ([#1635](https://github.com/phlohouse/phlo/issues/1635))
+- phlo-api: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo-api: add phlo connect for BI tools, SQL clients and engines ([#1508](https://github.com/phlohouse/phlo/issues/1508))
+- phlo-api: keep tables in a Google Cloud Storage bucket ([#1509](https://github.com/phlohouse/phlo/issues/1509))
+- phlo-api: keep tables in an Azure storage container (phlo-azure) ([#1510](https://github.com/phlohouse/phlo/issues/1510))
+- phlo-api: let packages extend service images instead of naming them in core Dockerfiles ([#1532](https://github.com/phlohouse/phlo/issues/1532))
+- phlo-api: let access_policies limit users to allow-listed tables ([#1550](https://github.com/phlohouse/phlo/issues/1550))
+- phlo-api: record who published a run and what ran on its commit ([#1573](https://github.com/phlohouse/phlo/issues/1573))
+- phlo-api: run phlo on Apache Airflow as a second orchestrator ([#1578](https://github.com/phlohouse/phlo/issues/1578))
+- phlo-api: Snowflake as a query engine and phlo-transform target ([#1580](https://github.com/phlohouse/phlo/issues/1580))
+- phlo-api: write-audit-publish and approve= on Airflow ([#1581](https://github.com/phlohouse/phlo/issues/1581))
+- phlo-api: run the Observatory on Airflow through an orchestrator read model ([#1585](https://github.com/phlohouse/phlo/issues/1585))
+- phlo-api: make phlo-transform part of the blessed core ([#1584](https://github.com/phlohouse/phlo/issues/1584))
+- phlo-api: add phlo monitor, a live terminal view of the lakehouse ([#1609](https://github.com/phlohouse/phlo/issues/1609))
+- phlo-api: one name per concept across the CLI ([#1633](https://github.com/phlohouse/phlo/issues/1633))
+- phlo-azure: keep tables in an Azure storage container (phlo-azure) ([#1510](https://github.com/phlohouse/phlo/issues/1510))
+- phlo-azure: phlo connect recipes for Cloud Storage and Azure buckets ([#1511](https://github.com/phlohouse/phlo/issues/1511))
+- phlo-bigquery: warehouses as Sling, dlt and export connections ([#1631](https://github.com/phlohouse/phlo/issues/1631))
+- phlo-catalog-plugin: one name per concept across the CLI ([#1633](https://github.com/phlohouse/phlo/issues/1633))
+- phlo-catalog-plugin: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-clickhouse: deliver export sets to named destinations ([#1505](https://github.com/phlohouse/phlo/issues/1505))
+- phlo-clickhouse: full refresh, daily partitions and engine-reported adapters ([#1579](https://github.com/phlohouse/phlo/issues/1579))
+- phlo-clickhouse: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-clickstack: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-core-plugins: deliver export sets to named destinations ([#1505](https://github.com/phlohouse/phlo/issues/1505))
+- phlo-dagster: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo-dagster: keep tables in a Google Cloud Storage bucket ([#1509](https://github.com/phlohouse/phlo/issues/1509))
+- phlo-dagster: let packages extend service images instead of naming them in core Dockerfiles ([#1532](https://github.com/phlohouse/phlo/issues/1532))
+- phlo-dagster: record who published a run and what ran on its commit ([#1573](https://github.com/phlohouse/phlo/issues/1573))
+- phlo-dagster: run phlo on Apache Airflow as a second orchestrator ([#1578](https://github.com/phlohouse/phlo/issues/1578))
+- phlo-dagster: write-audit-publish and approve= on Airflow ([#1581](https://github.com/phlohouse/phlo/issues/1581))
+- phlo-dagster: run the Observatory on Airflow through an orchestrator read model ([#1585](https://github.com/phlohouse/phlo/issues/1585))
+- phlo-dagster: make phlo-transform part of the blessed core ([#1584](https://github.com/phlohouse/phlo/issues/1584))
+- phlo-dagster: launch a WAP run for an asset selection ([#1591](https://github.com/phlohouse/phlo/issues/1591))
+- phlo-dagster: keep cron and watch running with WAP enabled ([#1592](https://github.com/phlohouse/phlo/issues/1592))
+- phlo-dagster: let phlo materialize wait for a WAP run to be published ([#1593](https://github.com/phlohouse/phlo/issues/1593))
+- phlo-dagster: keep cron and watch running with WAP and wait for publication ([#1594](https://github.com/phlohouse/phlo/issues/1594))
+- phlo-dagster: add phlo monitor, a live terminal view of the lakehouse ([#1609](https://github.com/phlohouse/phlo/issues/1609))
+- phlo-dagster: squash dbt build snapshots and label writes with their logical date ([#1627](https://github.com/phlohouse/phlo/issues/1627))
+- phlo-dagster: overview first, one key scheme, readings a second old ([#1629](https://github.com/phlohouse/phlo/issues/1629))
+- phlo-dagster: one name per concept across the CLI ([#1633](https://github.com/phlohouse/phlo/issues/1633))
+- phlo-dagster: confirm destructive commands, JSON errors on stderr, global options anywhere ([#1634](https://github.com/phlohouse/phlo/issues/1634))
+- phlo-dagster: every command takes --json, with stdout-only answers ([#1635](https://github.com/phlohouse/phlo/issues/1635))
+- phlo-databricks: warehouses as Sling, dlt and export connections ([#1631](https://github.com/phlohouse/phlo/issues/1631))
+- phlo-dbt: run phlo on Apache Airflow as a second orchestrator ([#1578](https://github.com/phlohouse/phlo/issues/1578))
+- phlo-dbt: make phlo-transform part of the blessed core ([#1584](https://github.com/phlohouse/phlo/issues/1584))
+- phlo-dbt: add DUCKLAKE_METADATA_SCHEMA for Postgres catalogues ([#1626](https://github.com/phlohouse/phlo/issues/1626))
+- phlo-dbt: squash dbt build snapshots and label writes with their logical date ([#1627](https://github.com/phlohouse/phlo/issues/1627))
+- phlo-dbt: adopt existing dbt projects and check SQL portability across engines ([#1630](https://github.com/phlohouse/phlo/issues/1630))
+- phlo-dbt: confirm destructive commands, JSON errors on stderr, global options anywhere ([#1634](https://github.com/phlohouse/phlo/issues/1634))
+- phlo-dbt: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-delta: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo-delta: keep tables in a Google Cloud Storage bucket ([#1509](https://github.com/phlohouse/phlo/issues/1509))
+- phlo-dlt: change_tracking policy for full-refetch sources ([#1628](https://github.com/phlohouse/phlo/issues/1628))
+- phlo-dlt: adopt existing dbt projects and check SQL portability across engines ([#1630](https://github.com/phlohouse/phlo/issues/1630))
+- phlo-duckdb: keep tables in a Google Cloud Storage bucket ([#1509](https://github.com/phlohouse/phlo/issues/1509))
+- phlo-duckdb: keep tables in an Azure storage container (phlo-azure) ([#1510](https://github.com/phlohouse/phlo/issues/1510))
+- phlo-duckdb: let access_policies limit users to allow-listed tables ([#1550](https://github.com/phlohouse/phlo/issues/1550))
+- phlo-duckdb: keep the lake's data in an S3-compatible bucket ([#1618](https://github.com/phlohouse/phlo/issues/1618))
+- phlo-duckdb: add DUCKLAKE_METADATA_SCHEMA for Postgres catalogues ([#1626](https://github.com/phlohouse/phlo/issues/1626))
+- phlo-duckdb: adopt existing dbt projects and check SQL portability across engines ([#1630](https://github.com/phlohouse/phlo/issues/1630))
+- phlo-duckdb: confirm destructive commands, JSON errors on stderr, global options anywhere ([#1634](https://github.com/phlohouse/phlo/issues/1634))
+- phlo-duckdb: every command takes --json, with stdout-only answers ([#1635](https://github.com/phlohouse/phlo/issues/1635))
+- phlo-duckdb: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-ducklake: add phlo connect for BI tools, SQL clients and engines ([#1508](https://github.com/phlohouse/phlo/issues/1508))
+- phlo-ducklake: make phlo-transform part of the blessed core ([#1584](https://github.com/phlohouse/phlo/issues/1584))
+- phlo-ducklake: keep the lake's data in an S3-compatible bucket ([#1618](https://github.com/phlohouse/phlo/issues/1618))
+- phlo-ducklake: add DUCKLAKE_METADATA_SCHEMA for Postgres catalogues ([#1626](https://github.com/phlohouse/phlo/issues/1626))
+- phlo-ducklake: squash dbt build snapshots and label writes with their logical date ([#1627](https://github.com/phlohouse/phlo/issues/1627))
+- phlo-ducklake: change_tracking policy for full-refetch sources ([#1628](https://github.com/phlohouse/phlo/issues/1628))
+- phlo-ducklake: adopt existing dbt projects and check SQL portability across engines ([#1630](https://github.com/phlohouse/phlo/issues/1630))
+- phlo-fivetran: change_tracking policy for full-refetch sources ([#1628](https://github.com/phlohouse/phlo/issues/1628))
+- phlo-fivetran: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-gcs: keep tables in a Google Cloud Storage bucket ([#1509](https://github.com/phlohouse/phlo/issues/1509))
+- phlo-gcs: phlo connect recipes for Cloud Storage and Azure buckets ([#1511](https://github.com/phlohouse/phlo/issues/1511))
+- phlo-hasura: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-iceberg: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo-iceberg: keep tables in a Google Cloud Storage bucket ([#1509](https://github.com/phlohouse/phlo/issues/1509))
+- phlo-iceberg: keep tables in an Azure storage container (phlo-azure) ([#1510](https://github.com/phlohouse/phlo/issues/1510))
+- phlo-iceberg: run the Observatory on Airflow through an orchestrator read model ([#1585](https://github.com/phlohouse/phlo/issues/1585))
+- phlo-lineage: one name per concept across the CLI ([#1633](https://github.com/phlohouse/phlo/issues/1633))
+- phlo-lineage: every command takes --json, with stdout-only answers ([#1635](https://github.com/phlohouse/phlo/issues/1635))
+- phlo-lineage: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-mcp: every command takes --json, with stdout-only answers ([#1635](https://github.com/phlohouse/phlo/issues/1635))
+- phlo-minio: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo-minio: add phlo connect for BI tools, SQL clients and engines ([#1508](https://github.com/phlohouse/phlo/issues/1508))
+- phlo-minio: add services init --secure and warn on open access where hardening is expected ([#1548](https://github.com/phlohouse/phlo/issues/1548))
+- phlo-monitor: add phlo monitor, a live terminal view of the lakehouse ([#1609](https://github.com/phlohouse/phlo/issues/1609))
+- phlo-monitor: overview first, one key scheme, readings a second old ([#1629](https://github.com/phlohouse/phlo/issues/1629))
+- phlo-monitor: every command takes --json, with stdout-only answers ([#1635](https://github.com/phlohouse/phlo/issues/1635))
+- phlo-nessie: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo-nessie: add phlo connect for BI tools, SQL clients and engines ([#1508](https://github.com/phlohouse/phlo/issues/1508))
+- phlo-nessie: keep tables in a Google Cloud Storage bucket ([#1509](https://github.com/phlohouse/phlo/issues/1509))
+- phlo-nessie: keep tables in an Azure storage container (phlo-azure) ([#1510](https://github.com/phlohouse/phlo/issues/1510))
+- phlo-nessie: phlo connect recipes for Cloud Storage and Azure buckets ([#1511](https://github.com/phlohouse/phlo/issues/1511))
+- phlo-nessie: add services init --secure and warn on open access where hardening is expected ([#1548](https://github.com/phlohouse/phlo/issues/1548))
+- phlo-nessie: record who published a run and what ran on its commit ([#1573](https://github.com/phlohouse/phlo/issues/1573))
+- phlo-nessie: one name per concept across the CLI ([#1633](https://github.com/phlohouse/phlo/issues/1633))
+- phlo-nessie: confirm destructive commands, JSON errors on stderr, global options anywhere ([#1634](https://github.com/phlohouse/phlo/issues/1634))
+- phlo-nessie: every command takes --json, with stdout-only answers ([#1635](https://github.com/phlohouse/phlo/issues/1635))
+- phlo-nessie: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-observatory: add phlo connect for BI tools, SQL clients and engines ([#1508](https://github.com/phlohouse/phlo/issues/1508))
+- phlo-observatory: let access_policies limit users to allow-listed tables ([#1550](https://github.com/phlohouse/phlo/issues/1550))
+- phlo-observatory: run phlo on Apache Airflow as a second orchestrator ([#1578](https://github.com/phlohouse/phlo/issues/1578))
+- phlo-observatory: run the Observatory on Airflow through an orchestrator read model ([#1585](https://github.com/phlohouse/phlo/issues/1585))
+- phlo-openmetadata: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-otel: run phlo on Apache Airflow as a second orchestrator ([#1578](https://github.com/phlohouse/phlo/issues/1578))
+- phlo-pandera: one name per concept across the CLI ([#1633](https://github.com/phlohouse/phlo/issues/1633))
+- phlo-pandera: confirm destructive commands, JSON errors on stderr, global options anywhere ([#1634](https://github.com/phlohouse/phlo/issues/1634))
+- phlo-pandera: every command takes --json, with stdout-only answers ([#1635](https://github.com/phlohouse/phlo/issues/1635))
+- phlo-pandera: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-polaris: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo-polaris: add phlo connect for BI tools, SQL clients and engines ([#1508](https://github.com/phlohouse/phlo/issues/1508))
+- phlo-postgres: deliver export sets to named destinations ([#1505](https://github.com/phlohouse/phlo/issues/1505))
+- phlo-postgres: add services init --secure and warn on open access where hardening is expected ([#1548](https://github.com/phlohouse/phlo/issues/1548))
+- phlo-postgrest: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-rustfs: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo-rustfs: add phlo connect for BI tools, SQL clients and engines ([#1508](https://github.com/phlohouse/phlo/issues/1508))
+- phlo-s3: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo-s3: add phlo connect for BI tools, SQL clients and engines ([#1508](https://github.com/phlohouse/phlo/issues/1508))
+- phlo-sling: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo-sling: change_tracking policy for full-refetch sources ([#1628](https://github.com/phlohouse/phlo/issues/1628))
+- phlo-sling: warehouses as Sling, dlt and export connections ([#1631](https://github.com/phlohouse/phlo/issues/1631))
+- phlo-sling: one name per concept across the CLI ([#1633](https://github.com/phlohouse/phlo/issues/1633))
+- phlo-sling: every command takes --json, with stdout-only answers ([#1635](https://github.com/phlohouse/phlo/issues/1635))
+- phlo-sling: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-snowflake: Snowflake as a query engine and phlo-transform target ([#1580](https://github.com/phlohouse/phlo/issues/1580))
+- phlo-snowflake: warehouses as Sling, dlt and export connections ([#1631](https://github.com/phlohouse/phlo/issues/1631))
+- phlo-testing: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo-testing: keep tables in an Azure storage container (phlo-azure) ([#1510](https://github.com/phlohouse/phlo/issues/1510))
+- phlo-testing: warehouses as Sling, dlt and export connections ([#1631](https://github.com/phlohouse/phlo/issues/1631))
+- phlo-transform: let packages extend service images instead of naming them in core Dockerfiles ([#1532](https://github.com/phlohouse/phlo/issues/1532))
+- phlo-transform: full refresh, daily partitions and engine-reported adapters ([#1579](https://github.com/phlohouse/phlo/issues/1579))
+- phlo-transform: make phlo-transform part of the blessed core ([#1584](https://github.com/phlohouse/phlo/issues/1584))
+- phlo-transform: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-trino: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo-trino: add phlo connect for BI tools, SQL clients and engines ([#1508](https://github.com/phlohouse/phlo/issues/1508))
+- phlo-trino: keep tables in a Google Cloud Storage bucket ([#1509](https://github.com/phlohouse/phlo/issues/1509))
+- phlo-trino: keep tables in an Azure storage container (phlo-azure) ([#1510](https://github.com/phlohouse/phlo/issues/1510))
+- phlo-trino: add services init --secure and warn on open access where hardening is expected ([#1548](https://github.com/phlohouse/phlo/issues/1548))
+- phlo-trino: let access_policies limit users to allow-listed tables ([#1550](https://github.com/phlohouse/phlo/issues/1550))
+- phlo-trino: let people sign in to Trino through the identity provider ([#1575](https://github.com/phlohouse/phlo/issues/1575))
+
+### Changed
+- phlo: parse unchanged environment and dotenv inputs once ([#1495](https://github.com/phlohouse/phlo/issues/1495))
+- phlo: probe starting services every second ([#1496](https://github.com/phlohouse/phlo/issues/1496))
+- phlo: load only hook plugins when the first event is routed ([#1498](https://github.com/phlohouse/phlo/issues/1498))
+- phlo: look up the upload source once per availability page ([#1500](https://github.com/phlohouse/phlo/issues/1500))
+- phlo: drop events below the level before processing them ([#1502](https://github.com/phlohouse/phlo/issues/1502))
+- phlo: ship compiled bytecode in the API and Dagster images ([#1503](https://github.com/phlohouse/phlo/issues/1503))
+- phlo: fork step workers from a warm server and run one-step runs in-process ([#1512](https://github.com/phlohouse/phlo/issues/1512))
+- phlo: reuse one event-log database connection per process ([#1513](https://github.com/phlohouse/phlo/issues/1513))
+- phlo: install dev-mode extra packages in one uv call ([#1514](https://github.com/phlohouse/phlo/issues/1514))
+- phlo: fix the start hook's dbt profile and drop its wait, empty deps and restart ([#1516](https://github.com/phlohouse/phlo/issues/1516))
+- phlo: discover native schemas once per refresh, skipping dbt output ([#1517](https://github.com/phlohouse/phlo/issues/1517))
+- phlo: keep Dagster out of the host CLI ([#1518](https://github.com/phlohouse/phlo/issues/1518))
+- phlo: pause garbage collection while a materialize loads definitions ([#1519](https://github.com/phlohouse/phlo/issues/1519))
+- phlo: check for the asset event tags table once per process ([#1520](https://github.com/phlohouse/phlo/issues/1520))
+- phlo: pause garbage collection in step workers until definitions load ([#1521](https://github.com/phlohouse/phlo/issues/1521))
+- phlo: start the code server and UI while the catalog and query engine start ([#1522](https://github.com/phlohouse/phlo/issues/1522))
+- phlo: run a run's steps on threads over a few warm processes ([#1528](https://github.com/phlohouse/phlo/issues/1528))
+- phlo: stage partitioned SQL batches as Arrow tables ([#1530](https://github.com/phlohouse/phlo/issues/1530))
+- phlo-api: probe starting services every second ([#1496](https://github.com/phlohouse/phlo/issues/1496))
+- phlo-api: look up the upload source once per availability page ([#1500](https://github.com/phlohouse/phlo/issues/1500))
+- phlo-api: ship compiled bytecode in the API and Dagster images ([#1503](https://github.com/phlohouse/phlo/issues/1503))
+- phlo-catalog-plugin: look up the upload source once per availability page ([#1500](https://github.com/phlohouse/phlo/issues/1500))
+- phlo-dagster: ship compiled bytecode in the API and Dagster images ([#1503](https://github.com/phlohouse/phlo/issues/1503))
+- phlo-dagster: fork step workers from a warm server and run one-step runs in-process ([#1512](https://github.com/phlohouse/phlo/issues/1512))
+- phlo-dagster: reuse one event-log database connection per process ([#1513](https://github.com/phlohouse/phlo/issues/1513))
+- phlo-dagster: install dev-mode extra packages in one uv call ([#1514](https://github.com/phlohouse/phlo/issues/1514))
+- phlo-dagster: keep Dagster out of the host CLI ([#1518](https://github.com/phlohouse/phlo/issues/1518))
+- phlo-dagster: pause garbage collection while a materialize loads definitions ([#1519](https://github.com/phlohouse/phlo/issues/1519))
+- phlo-dagster: check for the asset event tags table once per process ([#1520](https://github.com/phlohouse/phlo/issues/1520))
+- phlo-dagster: pause garbage collection in step workers until definitions load ([#1521](https://github.com/phlohouse/phlo/issues/1521))
+- phlo-dagster: start the code server and UI while the catalog and query engine start ([#1522](https://github.com/phlohouse/phlo/issues/1522))
+- phlo-dagster: run a run's steps on threads over a few warm processes ([#1528](https://github.com/phlohouse/phlo/issues/1528))
+- phlo-dbt: fix the start hook's dbt profile and drop its wait, empty deps and restart ([#1516](https://github.com/phlohouse/phlo/issues/1516))
+- phlo-dbt: run a run's steps on threads over a few warm processes ([#1528](https://github.com/phlohouse/phlo/issues/1528))
+- phlo-dlt: run a run's steps on threads over a few warm processes ([#1528](https://github.com/phlohouse/phlo/issues/1528))
+- phlo-dlt: stage partitioned SQL batches as Arrow tables ([#1530](https://github.com/phlohouse/phlo/issues/1530))
+- phlo-iceberg: run a run's steps on threads over a few warm processes ([#1528](https://github.com/phlohouse/phlo/issues/1528))
+- phlo-pandera: discover native schemas once per refresh, skipping dbt output ([#1517](https://github.com/phlohouse/phlo/issues/1517))
+- phlo-trino: start the code server and UI while the catalog and query engine start ([#1522](https://github.com/phlohouse/phlo/issues/1522))
+
+### Fixed
+- phlo: remove the --iceberg-schema option due in 0.21.0 ([#1499](https://github.com/phlohouse/phlo/issues/1499))
+- phlo: wait for just-published state instead of failing the release ([#1504](https://github.com/phlohouse/phlo/issues/1504))
+- phlo: upgrade acceptance from a release that already binds its environments ([#1506](https://github.com/phlohouse/phlo/issues/1506))
+- phlo: give a slow Observatory home page the time left before the start deadline ([#1515](https://github.com/phlohouse/phlo/issues/1515))
+- phlo: start every default service when the Observatory is enabled ([#1523](https://github.com/phlohouse/phlo/issues/1523))
+- phlo: deliver a step worker's queued run-journal events before it exits ([#1525](https://github.com/phlohouse/phlo/issues/1525))
+- phlo: keep pyarrow converting aware datetimes to UTC after pandera loads ([#1531](https://github.com/phlohouse/phlo/issues/1531))
+- phlo: make the API's provider extras and notebook models generic ([#1533](https://github.com/phlohouse/phlo/issues/1533))
+- phlo: ship Trino's tls files in the phlo-trino wheel ([#1543](https://github.com/phlohouse/phlo/issues/1543))
+- phlo: keep project-added targets when regenerating the dbt profile ([#1545](https://github.com/phlohouse/phlo/issues/1545))
+- phlo: run CLI commands in the Dagster services as the host user ([#1546](https://github.com/phlohouse/phlo/issues/1546))
+- phlo: link the published docs from security hints and errors ([#1544](https://github.com/phlohouse/phlo/issues/1544))
+- phlo: warn and keep a copy before regeneration replaces hand edits ([#1547](https://github.com/phlohouse/phlo/issues/1547))
+- phlo: apply access_policies when publishing marts out of the lakehouse ([#1554](https://github.com/phlohouse/phlo/issues/1554))
+- phlo: keep metrics made in Superset when publishing the semantic layer ([#1553](https://github.com/phlohouse/phlo/issues/1553))
+- phlo: ship Airbyte's sibling service definitions in the phlo-airbyte wheel ([#1552](https://github.com/phlohouse/phlo/issues/1552))
+- phlo: verify the stack's CA from Polaris, phlo-catalog and Airbyte, and keep Airbyte's tables in public ([#1558](https://github.com/phlohouse/phlo/issues/1558))
+- phlo: keep the comments in phlo.yaml when commands change it ([#1556](https://github.com/phlohouse/phlo/issues/1556))
+- phlo: let file exports read protected tables with access_policies applied ([#1557](https://github.com/phlohouse/phlo/issues/1557))
+- phlo: keep Trino's catalog directory owned by the host user ([#1560](https://github.com/phlohouse/phlo/issues/1560))
+- phlo: stop telling TLS projects their Trino files are stale ([#1559](https://github.com/phlohouse/phlo/issues/1559))
+- phlo: keep the user's edits to policies.yaml when granting dev rights ([#1561](https://github.com/phlohouse/phlo/issues/1561))
+- phlo: keep comments in dbt profiles.yml when phlo writes its target ([#1562](https://github.com/phlohouse/phlo/issues/1562))
+- phlo: block only on advisories with a fixed release for the locked version ([#1564](https://github.com/phlohouse/phlo/issues/1564))
+- phlo: leave out default services that need a disabled one ([#1565](https://github.com/phlohouse/phlo/issues/1565))
+- phlo: keep the Windows case switch on cached environment reads ([#1567](https://github.com/phlohouse/phlo/issues/1567))
+- phlo: image 0.17.6 with fixed compress, yamlutils, busybox and OpenSSL ([#1566](https://github.com/phlohouse/phlo/issues/1566))
+- phlo: build image 0.17.6 with Go 1.26.12 and x/net v0.64.0 ([#1568](https://github.com/phlohouse/phlo/issues/1568))
+- phlo: apply regenerated access rules without a restart ([#1572](https://github.com/phlohouse/phlo/issues/1572))
+- phlo: say when a re-init keeps a Compose file that phlo.yaml changes ([#1576](https://github.com/phlohouse/phlo/issues/1576))
+- phlo: launch WAP materialization from the host inside the stack ([#1574](https://github.com/phlohouse/phlo/issues/1574))
+- phlo: migrate-image keeps the generated secret_env entrypoint ([#1577](https://github.com/phlohouse/phlo/issues/1577))
+- phlo: finish crashed WAP publications onto an earlier publication commit ([#1582](https://github.com/phlohouse/phlo/issues/1582))
+- phlo: make promoted runs reconcile their run evidence complete ([#1586](https://github.com/phlohouse/phlo/issues/1586))
+- phlo: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo: stop volume archives filling the engine's log and disk ([#1597](https://github.com/phlohouse/phlo/issues/1597))
+- phlo: let an allow-list hold a user at no access ([#1598](https://github.com/phlohouse/phlo/issues/1598))
+- phlo: stop overlapping scheduled and watched runs blocking each other ([#1602](https://github.com/phlohouse/phlo/issues/1602))
+- phlo: add load columns to an explicit table_schema and accept empty partitions ([#1604](https://github.com/phlohouse/phlo/issues/1604))
+- phlo: give WAP run catalogs the TLS object store endpoint ([#1605](https://github.com/phlohouse/phlo/issues/1605))
+- phlo: let manual materialize and backfill wait for an open run of their assets ([#1606](https://github.com/phlohouse/phlo/issues/1606))
+- phlo: run unpartitioned and partitioned assets as one WAP run ([#1603](https://github.com/phlohouse/phlo/issues/1603))
+- phlo: keep run steps in the journal when the observer is slow or the run is short ([#1608](https://github.com/phlohouse/phlo/issues/1608))
+- phlo: build dbt views in WAP runs and close out failed runs ([#1611](https://github.com/phlohouse/phlo/issues/1611))
+- phlo: bump the minor version for breaking changes below 1.0 ([#1612](https://github.com/phlohouse/phlo/issues/1612))
+- phlo: point views published by a run at the target catalog ([#1617](https://github.com/phlohouse/phlo/issues/1617))
+- phlo: list [#1607](https://github.com/phlohouse/phlo/issues/1607) as a plain feature in the release notes ([#1615](https://github.com/phlohouse/phlo/issues/1615))
+- phlo: make Write-Audit-Publish correct end to end and test it nightly ([#1620](https://github.com/phlohouse/phlo/issues/1620))
+- phlo: accept the OpenCode client id as a variable or secret ([#1621](https://github.com/phlohouse/phlo/issues/1621))
+- phlo: recover from interrupted, dead and unprepared launches ([#1625](https://github.com/phlohouse/phlo/issues/1625))
+- phlo: help, prompts, exit codes and side effects follow CLI guidelines ([#1632](https://github.com/phlohouse/phlo/issues/1632))
+- phlo: failing --json results keep the real outcome for remove, test and authz verify ([#1637](https://github.com/phlohouse/phlo/issues/1637))
+- phlo-airbyte: ship Airbyte's sibling service definitions in the phlo-airbyte wheel ([#1552](https://github.com/phlohouse/phlo/issues/1552))
+- phlo-airbyte: verify the stack's CA from Polaris, phlo-catalog and Airbyte, and keep Airbyte's tables in public ([#1558](https://github.com/phlohouse/phlo/issues/1558))
+- phlo-airbyte: give WAP run catalogs the TLS object store endpoint ([#1605](https://github.com/phlohouse/phlo/issues/1605))
+- phlo-airflow: make promoted runs reconcile their run evidence complete ([#1586](https://github.com/phlohouse/phlo/issues/1586))
+- phlo-airflow: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-airflow: stop overlapping scheduled and watched runs blocking each other ([#1602](https://github.com/phlohouse/phlo/issues/1602))
+- phlo-airflow: give WAP run catalogs the TLS object store endpoint ([#1605](https://github.com/phlohouse/phlo/issues/1605))
+- phlo-airflow: let manual materialize and backfill wait for an open run of their assets ([#1606](https://github.com/phlohouse/phlo/issues/1606))
+- phlo-airflow: run unpartitioned and partitioned assets as one WAP run ([#1603](https://github.com/phlohouse/phlo/issues/1603))
+- phlo-airflow: keep run steps in the journal when the observer is slow or the run is short ([#1608](https://github.com/phlohouse/phlo/issues/1608))
+- phlo-airflow: build dbt views in WAP runs and close out failed runs ([#1611](https://github.com/phlohouse/phlo/issues/1611))
+- phlo-airflow: make Write-Audit-Publish correct end to end and test it nightly ([#1620](https://github.com/phlohouse/phlo/issues/1620))
+- phlo-airflow: recover from interrupted, dead and unprepared launches ([#1625](https://github.com/phlohouse/phlo/issues/1625))
+- phlo-api: make the API's provider extras and notebook models generic ([#1533](https://github.com/phlohouse/phlo/issues/1533))
+- phlo-api: image 0.17.6 with fixed compress, yamlutils, busybox and OpenSSL ([#1566](https://github.com/phlohouse/phlo/issues/1566))
+- phlo-api: make promoted runs reconcile their run evidence complete ([#1586](https://github.com/phlohouse/phlo/issues/1586))
+- phlo-api: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-api: recover from interrupted, dead and unprepared launches ([#1625](https://github.com/phlohouse/phlo/issues/1625))
+- phlo-api: help, prompts, exit codes and side effects follow CLI guidelines ([#1632](https://github.com/phlohouse/phlo/issues/1632))
+- phlo-catalog-plugin: verify the stack's CA from Polaris, phlo-catalog and Airbyte, and keep Airbyte's tables in public ([#1558](https://github.com/phlohouse/phlo/issues/1558))
+- phlo-dagster: run CLI commands in the Dagster services as the host user ([#1546](https://github.com/phlohouse/phlo/issues/1546))
+- phlo-dagster: launch WAP materialization from the host inside the stack ([#1574](https://github.com/phlohouse/phlo/issues/1574))
+- phlo-dagster: finish crashed WAP publications onto an earlier publication commit ([#1582](https://github.com/phlohouse/phlo/issues/1582))
+- phlo-dagster: make promoted runs reconcile their run evidence complete ([#1586](https://github.com/phlohouse/phlo/issues/1586))
+- phlo-dagster: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-dagster: stop overlapping scheduled and watched runs blocking each other ([#1602](https://github.com/phlohouse/phlo/issues/1602))
+- phlo-dagster: give WAP run catalogs the TLS object store endpoint ([#1605](https://github.com/phlohouse/phlo/issues/1605))
+- phlo-dagster: let manual materialize and backfill wait for an open run of their assets ([#1606](https://github.com/phlohouse/phlo/issues/1606))
+- phlo-dagster: run unpartitioned and partitioned assets as one WAP run ([#1603](https://github.com/phlohouse/phlo/issues/1603))
+- phlo-dagster: keep run steps in the journal when the observer is slow or the run is short ([#1608](https://github.com/phlohouse/phlo/issues/1608))
+- phlo-dagster: build dbt views in WAP runs and close out failed runs ([#1611](https://github.com/phlohouse/phlo/issues/1611))
+- phlo-dagster: point views published by a run at the target catalog ([#1617](https://github.com/phlohouse/phlo/issues/1617))
+- phlo-dagster: make Write-Audit-Publish correct end to end and test it nightly ([#1620](https://github.com/phlohouse/phlo/issues/1620))
+- phlo-dagster: accept the OpenCode client id as a variable or secret ([#1621](https://github.com/phlohouse/phlo/issues/1621))
+- phlo-dagster: recover from interrupted, dead and unprepared launches ([#1625](https://github.com/phlohouse/phlo/issues/1625))
+- phlo-dagster: help, prompts, exit codes and side effects follow CLI guidelines ([#1632](https://github.com/phlohouse/phlo/issues/1632))
+- phlo-dbt: remove the --iceberg-schema option due in 0.21.0 ([#1499](https://github.com/phlohouse/phlo/issues/1499))
+- phlo-dbt: make the API's provider extras and notebook models generic ([#1533](https://github.com/phlohouse/phlo/issues/1533))
+- phlo-dbt: keep project-added targets when regenerating the dbt profile ([#1545](https://github.com/phlohouse/phlo/issues/1545))
+- phlo-dbt: run CLI commands in the Dagster services as the host user ([#1546](https://github.com/phlohouse/phlo/issues/1546))
+- phlo-dbt: keep the comments in phlo.yaml when commands change it ([#1556](https://github.com/phlohouse/phlo/issues/1556))
+- phlo-dbt: keep comments in dbt profiles.yml when phlo writes its target ([#1562](https://github.com/phlohouse/phlo/issues/1562))
+- phlo-dbt: make promoted runs reconcile their run evidence complete ([#1586](https://github.com/phlohouse/phlo/issues/1586))
+- phlo-dbt: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-dbt: make Write-Audit-Publish correct end to end and test it nightly ([#1620](https://github.com/phlohouse/phlo/issues/1620))
+- phlo-delta: image 0.17.6 with fixed compress, yamlutils, busybox and OpenSSL ([#1566](https://github.com/phlohouse/phlo/issues/1566))
+- phlo-dlt: link the published docs from security hints and errors ([#1544](https://github.com/phlohouse/phlo/issues/1544))
+- phlo-dlt: make promoted runs reconcile their run evidence complete ([#1586](https://github.com/phlohouse/phlo/issues/1586))
+- phlo-dlt: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-dlt: add load columns to an explicit table_schema and accept empty partitions ([#1604](https://github.com/phlohouse/phlo/issues/1604))
+- phlo-dlt: make Write-Audit-Publish correct end to end and test it nightly ([#1620](https://github.com/phlohouse/phlo/issues/1620))
+- phlo-dlt: help, prompts, exit codes and side effects follow CLI guidelines ([#1632](https://github.com/phlohouse/phlo/issues/1632))
+- phlo-duckdb: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-ducklake: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-files: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-grafana: verify the stack's CA from Polaris, phlo-catalog and Airbyte, and keep Airbyte's tables in public ([#1558](https://github.com/phlohouse/phlo/issues/1558))
+- phlo-hasura: verify the stack's CA from Polaris, phlo-catalog and Airbyte, and keep Airbyte's tables in public ([#1558](https://github.com/phlohouse/phlo/issues/1558))
+- phlo-iceberg: make promoted runs reconcile their run evidence complete ([#1586](https://github.com/phlohouse/phlo/issues/1586))
+- phlo-iceberg: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-mcp: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-minio: keep the Windows case switch on cached environment reads ([#1567](https://github.com/phlohouse/phlo/issues/1567))
+- phlo-minio: image 0.17.6 with fixed compress, yamlutils, busybox and OpenSSL ([#1566](https://github.com/phlohouse/phlo/issues/1566))
+- phlo-minio: build image 0.17.6 with Go 1.26.12 and x/net v0.64.0 ([#1568](https://github.com/phlohouse/phlo/issues/1568))
+- phlo-minio: migrate-image keeps the generated secret_env entrypoint ([#1577](https://github.com/phlohouse/phlo/issues/1577))
+- phlo-minio: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-nessie: make promoted runs reconcile their run evidence complete ([#1586](https://github.com/phlohouse/phlo/issues/1586))
+- phlo-nessie: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-nessie: stop overlapping scheduled and watched runs blocking each other ([#1602](https://github.com/phlohouse/phlo/issues/1602))
+- phlo-nessie: give WAP run catalogs the TLS object store endpoint ([#1605](https://github.com/phlohouse/phlo/issues/1605))
+- phlo-nessie: build dbt views in WAP runs and close out failed runs ([#1611](https://github.com/phlohouse/phlo/issues/1611))
+- phlo-nessie: make Write-Audit-Publish correct end to end and test it nightly ([#1620](https://github.com/phlohouse/phlo/issues/1620))
+- phlo-observatory: make the API's provider extras and notebook models generic ([#1533](https://github.com/phlohouse/phlo/issues/1533))
+- phlo-observatory: block only on advisories with a fixed release for the locked version ([#1564](https://github.com/phlohouse/phlo/issues/1564))
+- phlo-observatory: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-observatory: recover from interrupted, dead and unprepared launches ([#1625](https://github.com/phlohouse/phlo/issues/1625))
+- phlo-observe-plugin: verify the stack's CA from Polaris, phlo-catalog and Airbyte, and keep Airbyte's tables in public ([#1558](https://github.com/phlohouse/phlo/issues/1558))
+- phlo-openmetadata: help, prompts, exit codes and side effects follow CLI guidelines ([#1632](https://github.com/phlohouse/phlo/issues/1632))
+- phlo-pandera: make promoted runs reconcile their run evidence complete ([#1586](https://github.com/phlohouse/phlo/issues/1586))
+- phlo-pandera: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-pandera: help, prompts, exit codes and side effects follow CLI guidelines ([#1632](https://github.com/phlohouse/phlo/issues/1632))
+- phlo-pgweb: verify the stack's CA from Polaris, phlo-catalog and Airbyte, and keep Airbyte's tables in public ([#1558](https://github.com/phlohouse/phlo/issues/1558))
+- phlo-polaris: verify the stack's CA from Polaris, phlo-catalog and Airbyte, and keep Airbyte's tables in public ([#1558](https://github.com/phlohouse/phlo/issues/1558))
+- phlo-polaris: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-polaris: give WAP run catalogs the TLS object store endpoint ([#1605](https://github.com/phlohouse/phlo/issues/1605))
+- phlo-postgres: verify the stack's CA from Polaris, phlo-catalog and Airbyte, and keep Airbyte's tables in public ([#1558](https://github.com/phlohouse/phlo/issues/1558))
+- phlo-postgres: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-postgrest: verify the stack's CA from Polaris, phlo-catalog and Airbyte, and keep Airbyte's tables in public ([#1558](https://github.com/phlohouse/phlo/issues/1558))
+- phlo-sling: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-superset: keep metrics made in Superset when publishing the semantic layer ([#1553](https://github.com/phlohouse/phlo/issues/1553))
+- phlo-testing: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-testing: help, prompts, exit codes and side effects follow CLI guidelines ([#1632](https://github.com/phlohouse/phlo/issues/1632))
+- phlo-transform: make promoted runs reconcile their run evidence complete ([#1586](https://github.com/phlohouse/phlo/issues/1586))
+- phlo-transform: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-transform: make Write-Audit-Publish correct end to end and test it nightly ([#1620](https://github.com/phlohouse/phlo/issues/1620))
+- phlo-trino: ship Trino's tls files in the phlo-trino wheel ([#1543](https://github.com/phlohouse/phlo/issues/1543))
+- phlo-trino: warn and keep a copy before regeneration replaces hand edits ([#1547](https://github.com/phlohouse/phlo/issues/1547))
+- phlo-trino: apply access_policies when publishing marts out of the lakehouse ([#1554](https://github.com/phlohouse/phlo/issues/1554))
+- phlo-trino: keep Trino's catalog directory owned by the host user ([#1560](https://github.com/phlohouse/phlo/issues/1560))
+- phlo-trino: apply regenerated access rules without a restart ([#1572](https://github.com/phlohouse/phlo/issues/1572))
+- phlo-trino: finish crashed WAP publications onto an earlier publication commit ([#1582](https://github.com/phlohouse/phlo/issues/1582))
+- phlo-trino: let an allow-list hold a user at no access ([#1598](https://github.com/phlohouse/phlo/issues/1598))
+- phlo-trino: give WAP run catalogs the TLS object store endpoint ([#1605](https://github.com/phlohouse/phlo/issues/1605))
+- phlo-trino: build dbt views in WAP runs and close out failed runs ([#1611](https://github.com/phlohouse/phlo/issues/1611))
+- phlo-trino: point views published by a run at the target catalog ([#1617](https://github.com/phlohouse/phlo/issues/1617))
+
+### Contributors
+Thanks to our contributors for this release:
+- @iamgp (420 commits)
+
+---
+Full Changelog: https://github.com/phlohouse/phlo/compare/v0.20.0...v0.21.0
+
+### Release notes
+
+#### Added
+- phlo: `access_policies` entries with `tables` limit a user to allow-listed tables (`schema.table` or `schema.*`); every other table, including ones created later, is closed to that user (#1535)
+- phlo-trino: enforces table allow-lists on the main server, keeping masks and row filters on the allowed tables
+- phlo-observatory: the Access tab lists the allow-listed users who can and cannot read a table
+- repo: agent review, issue triage, `@phlo-agent` requests and weekly
+  maintenance run in GitHub Actions with opencode (`agent-review.yml`,
+  `agent-maintenance.yml`); skills in `.agents/skills/`, GitHub writes in
+  `scripts/agent_github.py`
+- phlo-airflow: run a project's assets, checks and schedules on Apache Airflow 3.4 instead of Dagster (preview). Each asset becomes a DAG with its checks, cron schedule, retries, partitions and lineage; `watch=`, freshness alerts and retention get their own DAGs.
+- phlo: `phlo init --orchestrator airflow` starts a project on Airflow (the stack's extra without Dagster, plus `airflow`).
+- phlo: `phlo materialize` and `phlo status` come from the active orchestrator; on Airflow they start and await the selected DAG runs and print a failed run's cause.
+- phlo-airflow: `cron` and `watch` keep running with WAP enabled. Each cron becomes a `phlo_wap_cron_<hash>` DAG and each watch DAG starts a WAP batch: the DAG prepares the launch, runs the assets' DAGs in order and records the runs, so each trigger publishes as one commit with `schedule:<name>` or `sensor:<name>` as its author. A repeated trigger never launches twice.
+- phlo-airflow: `phlo materialize --wait` waits until a WAP batch is published and reports the commit hash, or exits non-zero with the reason.
+- phlo-airflow: Write-Audit-Publish and `approve=` on Airflow. `phlo materialize` stages the selection on one staging ref, tasks verify the sealed launch before writing, and the `phlo_platform_wap` DAG publishes a batch once every run succeeded and its blocking checks passed (holding `approve=` assets for `phlo wap approve`); `phlo_platform_wap_cleanup` removes old staging refs.
+- phlo-azure: Azure Storage (Data Lake Storage Gen2 or Blob Storage) as the project's object store (new package, `phlo[azure]`); `phlo init --object-store abfss://container@account.dfs.core.windows.net/prefix`
+- phlo: `abfss://` object store locations; Trino and Nessie read an Azure container with the account's shared key
+- phlo: `phlo backup create` checks free space at the target before stopping anything and refuses when the lakehouse does not fit (`--skip-space-check` starts anyway), and removes helper containers and unfinished sets an interrupted backup left behind.
+- phlo: `-h` works everywhere `--help` does, and `phlo help [COMMAND...]` prints the same help
+- phlo: root help groups commands by job and never cuts a summary short with `...`
+- phlo: every command takes `--json`, before or after the command. A command with a structured result prints it; any other returns what it printed as `data.output`, child processes included. Commands that stream or are interactive (`dev`, `monitor`, `mcp serve`) refuse it with `json_not_supported` before running
+- phlo: with `--json`, nothing is written to stderr on success (what a command wrote there becomes `warnings`), and a failure is one error line on stderr with an empty stdout
+- phlo: `--json` results for `alerts test|list|status`, `tables inspect`, `branch create|delete`, `lineage inspect|impact|status` and `duckdb tables`
+- phlo: `--json` now gives its own structured result on about 90 more commands (secrets, services, config, env, test, authz, compliance, contracts, migrate, schema, lineage, branch merge, catalog, transform, dbt, hasura, fivetran, sling, openmetadata, postgrest, clickhouse, clickstack, duckdb), where it used to return the printed text as `data.output`
+- phlo: a command that prints a tool's output and then a result (`services start`, `dbt run`) is read as that result, with the tool's output reported as `warnings`
+- phlo: `object_store:` block in `phlo.yaml` keeps tables in a bucket outside the stack and replaces MinIO everywhere; `phlo init --object-store URL --region R`; `phlo doctor` checks the bucket
+- phlo-s3: Amazon S3 and S3-compatible services as the project's object store (new package, `phlo[s3]`)
+- phlo connect: engine recipes (DuckDB, PyIceberg, Spark, Databricks, Snowflake) for tables in a Google Cloud Storage bucket or an Azure storage container; phlo-gcs and phlo-azure register their stores as connect endpoints
+- phlo-dbt: `phlo dbt adopt` moves an existing dbt project (Snowflake, BigQuery, Databricks, Postgres) into the lakehouse: copies it without credentials or build output, re-points sources and model configs at the lakehouse, ports its SQL to the lakehouse engine and lists what needs a hand rewrite
+- phlo-dbt: `phlo dbt portability` checks a dbt project's SQL (or compiled SQL) against the lakehouse engine or any `--to` engines
+- phlo: engine-neutral SQL portability check and safe rewrites (`phlo.sql_portability`); query engines may list their function names (`sql_function_names`), and DuckDB does
+- phlo: `@phlo.export(deliver_to=[...])` delivers each published set to named destinations in `phlo.yaml` (`exports.destinations`), with credentials from project secrets, chosen by URL through a new `export_destination` capability family (ADR 0119)
+- phlo: `phlo exports destinations`, `phlo exports test` and `phlo exports deliver` check, probe and resend deliveries
+- phlo-core-plugins: `file://`, S3-compatible `s3://` and `sftp://` export destinations (host key checked, files renamed into place, manifest last)
+- phlo-postgres: `postgresql://` export destination that loads CSV and Parquet outputs into tables in one transaction
+- phlo-clickhouse: `clickhouse://` export destination that loads CSV and Parquet outputs and swaps tables atomically
+- phlo-dbt, phlo-ducklake: a successful dbt build on a DuckLake now expires the half-built snapshots it committed between the lake's state before the build and its state after it (one per statement, so about one per model), and deletes the files only they referenced. Snapshots another writer committed during the build, any snapshot with a commit message, and the build's final state are kept; when two builds overlap, or a build fails, nothing is expired (builds are recorded in a `phlo_build_runs` table in the catalogue database). Failing to take the marker never fails the build. The store declares the new `BuildSnapshotStore` capability, so dbt names no store; `DBT_KEEP_BUILD_SNAPSHOTS=true` keeps every snapshot.
+- phlo-ducklake: every table write (create, append, merge, overwrite, delete, rollback, import, retention delete) is committed with the asset, logical partition and run it belongs to (DuckLake `commit_extra_info`, author `phlo`), from the new `phlo.capabilities.write_scope` that the Dagster and Airflow adapters set for each asset run and run group. `list_snapshots` reports them, and the lake's `main.snapshot_for_date(d[, table_name])` macro returns the newest snapshot written for a partition on or before `d`, so time travel (`AT (VERSION => ...)`) follows the logical date of backfilled data.
+- phlo-dlt, phlo-sling, phlo-ducklake: `change_tracking` ingestion argument. A merge compares a content hash (`_phlo_row_hash`, every source column except the key, load metadata and `hash_exclude`) and writes only new or changed rows; a run with no changes commits nothing. `soft_delete` marks keys a full refetch no longer returns with `_phlo_deleted_at` (optionally scoped by parent columns), and `current_view` keeps a `<namespace>_current.<table>` view of live rows. Runs report `rows_inserted`, `rows_updated`, `rows_unchanged` and `rows_deleted`. Table stores declare it through `TableStoreSupport.merge_policies` and `ChangeMergeTableStore`; DuckLake supports all of it, and other stores refuse it before the source is read.
+- phlo-ducklake: `DUCKLAKE_METADATA_SCHEMA` keeps DuckLake's own `ducklake_*` tables in their own schema of a Postgres (or DuckDB) catalogue, so a hosted Postgres such as Supabase does not serve them over its REST API. The ATTACH Phlo runs, the dbt profile it generates and the `phlo connect` DuckDB recipe all pass it, and table history, partition and snapshot reads find the tables there.
+- phlo-ducklake: keep the lake's Parquet data in an S3-compatible bucket (AWS S3, Cloudflare R2, MinIO, RustFS, Tigris). `DUCKLAKE_DATA_PATH=s3://...` with `DUCKLAKE_S3_*` settings or the project's `S3_*` secrets; every DuckDB connection (writes, maintenance, the DuckDB engine, `setup_statements`) registers them as a temporary secret scoped to the data path. A project with an S3 `object_store` block keeps the lake's data there by default. A bucket path without credentials is refused; the AWS credential chain is opt-in (`DUCKLAKE_S3_CREDENTIAL_CHAIN`). `phlo connect` recipes create the same secret (#1614)
+- phlo-gcs: Google Cloud Storage as the project's object store (new package, `phlo[gcs]`); `phlo init --object-store gs://bucket/prefix`
+- phlo: optional `{{role.key?}}` placeholders in service manifests, `ObjectStoreClients` and `ListableObjectStore` provider protocols, and fsspec filesystems on DuckDB engine attachments, so stores that do not speak S3 plug in without changes to Nessie, Trino, Iceberg, Delta or DuckDB
+- ci: a nightly lived-in project lane (`scripts/lived_in_project.py`) installs
+  phlo and every package from wheels, runs a hardened (`--secure`) stack as the
+  host user, edits phlo.yaml, the dbt profile, the access policies and a
+  generated file by hand, then re-runs `services init`, `add`, `remove`,
+  `init --force` and `upgrade plan`. It fails if anything the user wrote is
+  lost, any project path changes owner, a generated secret leaks into
+  container configuration or logs, or the hardening is not really on
+- phlo-dagster: runs published through Write-Audit-Publish land on a Nessie commit that records who triggered them (`commitMeta.authors`: the signed-in user, the host user of `phlo materialize`, the schedule or sensor) and what ran (`commitMeta.properties`: run ID, job, asset selection, phlo and code version, approver). The target still moves by strict fast-forward, onto a merge commit whose content is exactly the audited source (#1571)
+- phlo-nessie: `NessieResource.merge_branch(commit_meta=...)` records authors and properties; `published_source_hash` maps a publication commit back to its source
+- phlo-api: signed branch merges record the person who merged, their signature, reviewer and incident on the merge commit
+- phlo: an `orchestrator_read_model` capability lets the Observatory read and drive any orchestrator; phlo-airflow implements it over Airflow's REST API, so assets, jobs, runs, schedules, partitions, check history, run logs, launch, backfill, retry, cancel and schedule on/off work on Airflow projects
+- phlo-api: an `airflow` extra, selected automatically when the stack runs Airflow
+- phlo: add `phlo connect` and the Observatory Connect page: values, steps and snippets for Power BI, Tableau, Looker, Metabase, DBeaver, JDBC, Python, DuckDB, PyIceberg, Spark, Databricks and Snowflake, from `connect_endpoint` and `connect_client` capabilities
+- phlo-trino: add an opt-in read-only `phlo-reader` query identity (`phlo connect --reader on`)
+- phlo-nessie: add an opt-in read-only Iceberg REST catalogue for engines outside the stack (`phlo connect --catalog on`)
+- phlo-s3: offer the project's bucket to engines outside the stack; Snowflake reaches an AWS bucket through an IAM role
+- phlo: add `phlo monitor`, a live terminal view of the lakehouse: services with CPU, memory, network and disk, assets and their freshness, pipelines with their runs and schedules, and the run journal, with events as they happen. Restart a service, materialize an asset, launch a pipeline, pause or resume its schedule, and cancel or retry a run, each after a confirmation that says what will happen. The screen ships for Linux, macOS and Windows in the new phlo-monitor package.
+- phlo-transform runs emit `transform.start`/`transform.end` (with built relations) and `lineage.edges` events, like dbt, and contribute `phlo-transform.transform` run evidence
+- Packages can name state they keep inside the project with a `phlo.project_state` entry point; `phlo services init` records it as the `phlo.backup.state` label and `phlo backup` keeps it
+- The Observatory workflow wizard offers a Phlo Transform model as a transform stage; wizard contributions can supply their own `scaffold`
+- phlo-transform: full refresh of any transform asset (the `phlo/full_refresh_asset` run tag, `phlo transform run --full-refresh`) rebuilds the model from scratch instead of being refused
+- phlo-transform: `@incremental partition=<column>` models with one date column are daily-partitioned assets whose runs rebuild only that day (`--partition-key`)
+- phlo-transform: models build into ClickHouse when it is the project's query engine; ClickHouse now describes its session (`SessionQueryEngine`)
+- phlo: `EngineSession.options` carries a dialect's other connection settings by name, so a tool opens any engine without knowing it
+- phlo: `query_auth.users` in `phlo.yaml` adds query users that are not services (people, BI tools, downstream consumers), each with `read` or `write` access and its own generated password secret (`QUERY_USER_<USER>_PASSWORD` unless named). They sign in like service identities, the engine declares their passwords so `phlo services init` and `phlo services start` generate them, and `phlo secrets rotate` rotates them (#1534).
+- repo: add a dev container (`.devcontainer/`) with Python, uv, Node.js and
+  Docker; local check evidence now goes in the ignored `.artifacts/` folder
+- phlo: `phlo services init --secure` turns on the hardened set in one go: internal TLS, query sign-in, and the `phlo.yaml` settings each installed service declares in a new `hardening:` block (MinIO encryption at rest, the Trino query audit log). Settings the project already has are kept. Off by default (#1536).
+- phlo-snowflake: new preview package that makes a Snowflake account the project's query engine through the Snowflake SQL API, with a programmatic access token or key-pair authentication; phlo-transform builds models in it (`phlo[snowflake]`)
+- Opt-in sign-in to Trino through the stack's identity provider:
+  `query_auth.identity_provider` in phlo.yaml lets people use the Trino web UI
+  and CLI with OAuth 2.0 and lets tools send the provider's tokens (JWT).
+  Access is granted to the people listed under `identity_provider.people`;
+  service identities and `query_auth.users` keep their passwords. Off by
+  default.
+- phlo-dagster: with WAP enabled, `phlo materialize --select` and the new `phlo backfill --select` launch a whole asset selection (groups, tags, `+asset`, lists) as one Dagster run on one `pipeline-run-*` branch, published as one commit. The selection is resolved against the launching Dagster endpoint before the branch is created and sealed in the launch manifest; workers and promotion refuse a run whose assets differ.
+- Nightly WAP matrix (`.github/workflows/wap-matrix.yml`, `scripts/benchmarks/wap_matrix.py`): every Write-Audit-Publish path (manual, mixed dlt/dbt/seed/export selections, incremental dbt, failing checks, retries, approval, overlapping runs, cron, watch, backfill) on a fresh lakehouse, on Dagster, Airflow and Dagster with TLS.
+- phlo-dagster: `phlo materialize --wait [--timeout SECONDS]` under WAP returns only once the run is published, blocked or failed, exits zero only when it was published, and reports the publication commit hash (or the failure reason code, such as `asset_checks_failed` or `approval_required`) in its output and `--json`. `phlo backfill --timeout` bounds each partition's wait.
+- `phlo wap discard RUN_ID` deletes an ended, unpublished WAP run's staging branch and query catalog on the promotion sensor's next tick, instead of waiting for retention.
+- phlo-dagster: `cron` and `watch` keep running with WAP enabled. Each cron (per partitioning) becomes a `phlo_wap_cron_<hash>` schedule and each watch sensor launches through WAP: the trigger prepares and submits the WAP launch itself, runs the assets as one WAP run and records `schedule:<name>` or `sensor:<name>` as the publication's author. A retried tick or repeated change never launches twice.
+- phlo: `connections:` in `phlo.yaml` names warehouses and other outside databases once, with credentials from project secrets; `phlo connections list` checks them and `phlo connections test` connects (ADR 0134)
+- phlo-snowflake: Snowflake as a `connections:` type, signed in with a programmatic access token, a key pair or a password
+- phlo-bigquery: new package; BigQuery as a `connections:` type, signed in with a service account key or, when asked, the environment's Google credentials
+- phlo-databricks: new package; a Databricks SQL warehouse as a `connections:` type, signed in with a personal access token or a service principal
+- phlo-sling: `source_conn`, `target_conn` and `phlo sling run` take a `connections:` name; `connection://<name>/<schema>` export destinations load outputs into warehouse tables
+- phlo-testing: warehouse emulators (fakesnow, goccy's BigQuery emulator, a DuckDB-backed Databricks SQL warehouse) served under the vendors' host names, and a shared live round trip
+
+#### Changed
+- phlo-duckdb: refuses table allow-lists, since DuckDB has no users to limit
+- phlo-airbyte: phlo no longer runs Airbyte. Airbyte runs only on Kubernetes, so
+  the Airbyte containers `phlo services add airbyte` added never ran a sync (ADR
+  0129). Connections now sync in an Airbyte you run with `abctl` (or Helm) or in
+  Airbyte Cloud, through Airbyte's public API: set `AIRBYTE_API_URL` and the
+  `AIRBYTE_CLIENT_ID` / `AIRBYTE_CLIENT_SECRET` project secrets (see
+  docs/guides/sync-airbyte-connections.md). Projects that enabled the old
+  services: `phlo services stop`, then `phlo services remove airbyte`.
+- phlo: a service.yaml can name the `orchestrator` it belongs to; such a service is a default only while that orchestrator is active, so installing a second orchestrator's package adds none of its services to the stack.
+- phlo: a service declares `host_identity` in its service.yaml to run as the host user; core no longer names Dagster's services for that, for restarts after `phlo services add`, or for the dbt compile hook.
+- phlo: run rules shared by orchestrators (isolated-write checks, approval refusal, retry classification, run groups, partition keys, workflow loading) moved from phlo-dagster into `phlo.orchestrators`.
+- phlo-api: FastAPI 0.142 or later (Airflow 3.4 needs it); the route table reads lazily included routers.
+- phlo: WAP launch, verification, promotion and cleanup moved from phlo-dagster to `phlo.orchestrators.wap`; orchestrators supply a `WapRunStore`.
+- phlo: the WAP evidence profile requires the terminal evidence of the orchestrator that ran the batch (`dagster.terminal` or `airflow.terminal`), not always Dagster's.
+- phlo: commands that delete something you can't get back now say what goes and ask first, and take `--yes` to skip the question: `phlo secrets unset`, `phlo secrets recipients remove`, `phlo branch delete`, `phlo services remove` and `phlo wap discard`. Without a terminal, in CI or with `--json` they exit 2 unless `--yes` is passed
+- phlo: `phlo branch delete --force` is replaced by `--yes`; `--force` never changed anything
+- phlo: `phlo services remove` names the dependent services it also removes before it removes them
+- phlo: errors that point to a fix now end with a `Run:` line, and `--json` callers get the same command in `next_steps`
+- phlo: `phlo backfill` reports a missing asset or date range, a bad date or `--parallel 0` as a usage error (exit 2), and no longer prints "Error: Error:"
+- phlo: `--no-color` and `--non-interactive` work after any command (`phlo services list --no-color`), not only right after `phlo`. Root help lists them under Global Options; every other help page points there
+- phlo: `--no-color` (and the `NO_COLOR` environment variable) now turn off colour in phlo's own output too, not only in Rich tables
+- phlo: `phlo services stop --volumes` now shows what it deletes and asks first; scripts pass `--yes`. With `--service` it is refused, because Compose only deletes volumes for the whole project (use `phlo services reset --service`); with `--profile` it says that the default services and all of the project's volumes go too
+- phlo: a run without a terminal, with `--non-interactive` or `--json`, or in CI (`CI` set) never prompts; a missing value or confirmation fails with exit code 2 and names the option to pass (`secrets set`, `secrets rotate` with or without `--json`, `authz identity assign`, `services reset`, `migrate schema apply`, `workflow create`)
+- phlo: cancelling (Ctrl+C, or No at a confirmation, including `services reset` and `migrate schema apply`) prints `Cancelled.` and exits 130 instead of `Aborted!` and 1
+- phlo: a command group run without a subcommand, including with only options such as `phlo --json services`, shows its help and exits 0, like `phlo services` always did
+- phlo: with `--json`, a failed command now writes nothing to stdout and its error document as one line on stderr, so stdout only ever holds a successful answer. Results that carry data alongside a failure (doctor, preflight, bulk checks) stay on stdout
+- phlo: `--format json` is gone from `branch list|diff`, `tables list|history`, `schema list|diff`, `migrate run|status`, `migrate schema diff|plan|history`, `sling discover`, `duckdb query`, `config inspect` and `operations maintenance`; use `--json`. `operations maintenance apply --plan` accepts the saved result of `plan --json`
+- phlo: CLI commands now use one name per concept, with no aliases for the old names: `phlo catalog tables|describe|history` is `phlo tables list|inspect|history`, and `phlo catalogue` (the phlo-catalog data catalogue) is `phlo catalog`
+- phlo: `phlo schema-migrate` is `phlo migrate schema`, beside the other migrations
+- phlo: commands that show one item's details use `inspect`: `phlo config inspect`, `phlo dataset inspect`, `phlo schema inspect`, `phlo lineage inspect` and `phlo plugin inspect` (were `show` or `info`)
+- phlo: `phlo wap pending` is `phlo wap list`, and `phlo sling conns` is `phlo sling connections`
+- phlo: `phlo validate-schema` is now `phlo schema validate`, which loads the schema and checks its fields; turn checks off with `--no-check-constraints` or `--no-check-descriptions` (those flags did nothing before)
+- phlo: `phlo validate-workflow` is gone; `phlo workflow check` checks the same things and now also accepts a folder
+- phlo-nessie, phlo-trino, phlo-dagster, phlo-polaris, phlo-airbyte, phlo-iceberg, phlo-delta: object store location, region and addressing come from the `object_store` role instead of MinIO's fixed `s3://lake`, `us-east-1` and path-style values
+- phlo, phlo-pandera: the contract refresh before each `phlo materialize` discovers the project's native quality schemas once per refresh, not once per table, and the discovery no longer walks a dbt project's `target`, `logs` and `dbt_packages` folders. In a medium lakehouse a 50-model dbt group run went from 21.6 to 19.5 seconds.
+- phlo-dagster: the generated `dagster.yaml` uses `phlo_dagster.pooled_storage.PooledPostgresStorage`, Dagster's Postgres storage with the same configuration whose event log keeps one connection per process instead of opening a new connection for every event a run writes. A 50-model dbt run writes about 150 events; in a medium lakehouse the dbt group fell from 22 s to 19 s and 25 small ingestion assets from 48 s to 45 s. Run and schedule storage still connect per query, so many concurrent runs stay within Postgres's connection limit
+- `phlo services start` starts Dagster's code server and webserver while Nessie and Trino start, instead of after both are healthy. Loading definitions and serving the UI touch neither; the Dagster daemon, which runs schedules, sensors and queued runs, still waits for them, and `phlo services start` still waits for every service before it reports success. In a medium lakehouse (25 dlt assets, 50 dbt models) the Dagster UI was healthy at 36 s instead of 47 s, and the whole start finished in about 71 s instead of 78 s.
+- phlo-dagster: on Linux, a run's step worker processes now fork from a server that has already imported Dagster, dlt, pyiceberg, pandas and pyarrow, instead of starting a new Python each time, and a run with a single step (one asset, or one dbt group of many models) runs it in the run's own process. In a medium lakehouse (25 small ingestion assets, 50 dbt models) materializing the 25 assets fell from 72 s to 44 s and the dbt group from 27 s to 19 s. A `start_method` in a run's executor config and `PHLO_FORCE_MULTIPROCESS_EXECUTOR` keep Dagster's own behaviour
+- phlo-dbt: the start hook no longer waits 5 seconds first, runs `dbt deps` only when the project declares packages, and no longer restarts the Dagster webserver and daemon (Dagster's code server holds the definitions, so the restart only delayed start).
+- phlo-dagster: in dev mode the Dagster containers install their local extra packages (`PHLO_DEV_EXTRA_PACKAGES`) in one `uv pip install` instead of one per package, falling back to one at a time if the batch fails. With the default 14 packages this cuts each container's install from about 17 s to 5 s; `phlo services start` on a dev stack fell from 121 s to 109 s
+- phlo-dagster: dev mode no longer rebuilds a local package that is already installed editable from the same folder and whose `pyproject.toml` has not changed (uv rebuilds every requested editable package, about a second each). A declared local package installed by that step is not installed a second time.
+- Dagster's event log no longer opens a second database connection for every materialization to check that its asset event tags table exists. The pooled event log storage remembers a table once it has found it, and forgets them all when the schema is upgraded. Storing the events of a 50-model dbt group went from 2.1 s to 1.35 s.
+- phlo-api: the Observatory action-availability page looks up the installed upload source once per request instead of once per CSV action (each lookup rediscovered every capability provider), about 2x faster on its own
+- phlo-catalog-plugin: the catalogue hook ignores events it never turns into catalogue events (log records among them) before it resolves its client, so API requests and runs stop building settings for every log line
+- phlo: the first log event or hook event in a process now loads only hook plugins (`phlo.plugins.hooks`) instead of every installed plugin family, which cost about 1.8 s per process; CLI commands with `PHLO_LOG_EXPORT_LEVEL=INFO` drop from about 2.5 s to 0.5 s. Hook providers in other plugin families still receive events once their family is loaded
+- phlo: every service with a healthcheck is probed every second while it starts (`start_interval`), so services that wait on it start as soon as it is ready instead of up to 30 s later; `phlo services start` on a default stack goes from about 70 s to about 53 s
+- phlo: settings read the process environment and `.phlo` dotenv files once per change instead of on every construction, so API requests, definitions loads and CLI commands stop re-parsing unchanged inputs (Observatory API requests 2-4.5x faster); values still follow any environment or file change at once
+- phlo: `phlo services init` chooses the Phlo API's provider extras from phlo-api's published extras and what the project selects, installs and runs, instead of lists in the CLI. `PHLO_API_EXTRAS` is now always written for stacks with the API (ADR 0122).
+- phlo-api: development containers map extras to workspace packages from phlo-api's own optional dependencies instead of a hand-kept list.
+- phlo-api: promoting a notebook cell uses the project's transformation provider (`TransformationProviderPlugin.get_model_promotion`). phlo-dbt provides dbt models; the API mounts the provider's folder through `PHLO_NOTEBOOK_MODELS_DIR` rather than always mounting a dbt folder, and Observatory names the provider. phlo-api gains a `dbt` extra.
+- `phlo materialize`, `phlo backfill` and `phlo logs` no longer import Dagster on the host. The `phlo_dagster` package now loads its public names on first use, and the default partition key is worked out without building Dagster's partition definition. A `phlo materialize` spends about 0.7 s less before it reaches the container (2.1 s to 1.45 s on a 4 vCPU machine).
+- phlo: packages extend service images through one generic contract. Images that accept additions declare `build.extension_point` (Dagster and the Phlo API offer `phlo-runtime`) and mark where contributed build stages and runtime steps go; packages register an `ImageBuildContribution` under the `phlo.image_builds` entry point, used only when the project needs it. An extended image is built locally; a contributor that fails stops `phlo services init` (ADR 0121).
+- phlo-transform: the engine build stage, `PHLO_TRANSFORM_*` build arguments and approved-binary option now come from the phlo-transform package, so lakehouses that do not use it no longer get them in their Dagster and API Dockerfiles or Compose file. The approved prebuilt engine now also reaches the Dagster image.
+- phlo-api: the API mounts one `.phlo/editors` directory for editors that packages add to Observatory, instead of a phlo-transform directory; phlo-transform keeps its drafts in `.phlo/editors/transform` (drafts in the old `.phlo/transform-editor` are not carried over).
+- phlo-api: the image no longer keeps a list of package extras in its Dockerfile; after installing, the build log names any `PHLO_API_EXTRAS` entry the installed phlo-api does not publish (until now these were dropped silently).
+- phlo: structured log events below the configured level are dropped before redaction, timestamps and context merging run on them; most debug and info events in a process never pass the level, so API requests and CLI commands stop paying for them
+- phlo-airflow: Apache Airflow moved to the `phlo-airflow[runtime]` extra; `phlo[airflow]` still installs it
+- phlo: orchestrator adapters declare the services that keep each run's `phlo/ref` tag (`run_ref_tag_services`), which turns Observatory actions on for Airflow stacks
+- all packages: every phlo-* package is now licensed AGPL-3.0-or-later, like phlo itself, and ships a copy of the licence in its wheel. Earlier releases of the packages said MIT (phlo-catalog-plugin: Apache-2.0) because their metadata was never updated when phlo moved to the AGPL; those releases keep their licence. phlo-monitor and phlo-observatory also carry the MIT notices of the third-party code they bundle (`AGPL-3.0-or-later AND MIT`).
+- phlo-monitor: `phlo monitor` opens on an overview of what matters now: runs in progress with what they are doing, what needs attention (failed runs with their error, stale assets, services that are down), every service's health on a line or two, recent runs and activity. Runs, Assets, Pipelines and Services are plain tables on tabs 2 to 5, in an order that stays put.
+- phlo-monitor: the overview keeps the graphs: CPU, memory, network and disk totals with a dotted line of the last minutes, a strip of the day's runs, and thin bars of each service's share of CPU and memory. The Services tab charts the selected service's CPU and memory over time.
+- phlo-monitor: the same keys work on every tab: `enter` opens (a run's steps with why it failed, a service's live output, an asset's or pipeline's details), `r` runs it again (materialize, launch, retry or restart), `c` cancels a running run, `p` pauses or resumes a schedule. Every key is lower case, and the key line shows only the keys that work on the selected row.
+- phlo-monitor: service numbers are at most a second old. The feed keeps the runtime's `stats` running instead of asking for a two second reading every two seconds, and the screen shows readings as they arrive instead of counting and gliding to them.
+- phlo-transform is part of blessed core next to dbt (dbt stays the `phlo init` default), covered by the release gates and the transform-stack golden path, which now also builds a daily-partitioned model and restores a backup (ADR 0126)
+- The WAP run-evidence profile fills its transform stage from the project's transformation provider, and only the root contributions and their dependencies add requirements, so an installed but unused engine no longer demands evidence
+- phlo-transform: the adapters and features phlo uses come from the installed engine's own report (`phlo-transform capabilities --json`), not a hard-coded list; an engine too old to report them is refused with reinstall guidance
+- phlo-transform: the Dagster and API images copy the pinned engine from its published image (`ghcr.io/phlohouse/phlo-transform-engine`, by commit and digest) instead of compiling Rust, so a transform lakehouse's first start no longer spends 15 to 20 minutes building the engine; `PHLO_TRANSFORM_REF` still compiles another commit
+- phlo-api, phlo-dagster: the images ship compiled bytecode for their Python packages. Both run as a non-root user (the host user on Linux) that cannot write `__pycache__` into site-packages, so every API worker and every Dagster run, step and sensor process used to compile every module it imported: importing the API went from about 8.9 s to 4.7 s and Dagster's core libraries from about 5.6 s to 2.3 s per process. The images are about 260 MB larger
+- phlo: `phlo doctor --security` reports security options left off (Trino and Nessie sign-in, plain-HTTP Trino, internal TLS, Postgres TLS, MinIO encryption and audit logging, the Trino query audit log, web UI sign-in, HTTP authorization, plaintext secrets) as warnings when the project is regulated or `PHLO_ENVIRONMENT` is not a development one, not only when ports are exposed. A developer's loopback stack still reports them as info. Providers use the new `AdvisorContext.severity_for_gap()`.
+- phlo-dlt: `partitioned_sql_resource` hands each fetched batch to DLT as an Arrow table typed the way DLT types rows, instead of one Python dict per row. DLT normalizes Arrow without a per-row pass: a 250k-row Postgres partition's extract fell from 8.4 s to 1.0 s and its whole run from 12 s to 4.8 s. Column hints (including text columns from the validation schema) are honoured; a batch Arrow cannot hold as DLT would (nested values, mixed types) goes to DLT as rows, and so does the rest of the partition. `run_partitioned_sql_batches` and `column_hints` are exported
+- `phlo materialize` turns Python's cyclic garbage collector off while the run process loads Dagster and the project's definitions, then freezes what it loaded and turns the collector back on before the run executes. Loading allocates millions of long-lived objects, and the collector walked them about 700 times for nothing. In a medium lakehouse (25 dlt assets, 50 dbt models) a one-asset materialize went from 9.9 s to 8.7 s and the 50-model dbt group from 20.5 s to 17.0 s.
+- phlo-dagster: a run's steps now run on threads instead of one worker process per step, so the definitions load once per process rather than once per step. On Linux, when many steps are ready at once they are split into batches over the run's process and up to one warm worker process per CPU. macOS hosts, which ran every step one at a time, now run them on threads of the run's process. On the scale envelope at 0.25 (fresh lakehouse, 4 vCPU), 25 small ingestion assets fell from 28.8 s to 13.1 s and the Python CPU the whole pipeline used from 70 s to about 31 s. `PHLO_FORCE_IN_PROCESS_EXECUTOR` and `PHLO_FORCE_MULTIPROCESS_EXECUTOR` keep the old behaviours
+- phlo-dbt: generated dbt profiles use 8 threads instead of 2 (`DBT_QUERY_THREADS`); dbt's threads mostly wait on the query engine
+- phlo-dlt: staged rows get their `_phlo_row_id` ULIDs from one vectorised call instead of a Python object per row (250k rows: 0.7 s to 0.08 s)
+- phlo-iceberg: a merge skips its per-key delete when the table's file bounds show no file can hold an incoming key, as on a first load or a new day's keys (a 250k-row merge into a new partition: 6 s to 2.2 s)
+- phlo: capability discovery is reused while the installed plugins, environment and project configuration are unchanged, so the steps of one run share one discovery
+- phlo: the WAP report records `evidence_completeness`, `missing_evidence` and the composed `evidence_profile` after promotion; the release golden path requires a promoted run to be complete.
+- phlo-dagster: the `dagster.terminal` contribution is proven by the terminal event, not a lineage stage.
+- phlo: the WAP transform requirement follows the engine a run used (dbt or phlo-transform) rather than the project's selected transformation provider (ADR 0125 replaces ADR 0126's transform slot).
+- phlo-dagster: a WAP launch can mix unpartitioned assets with assets that share one partitioning, as Dagster runs them without WAP. `phlo materialize --select`, `phlo backfill --select`, WAP cron schedules and watch sensors run seeds, daily marts and exports as one run published as one commit; the partitioned assets build the partition and the rest are rebuilt whole (in each partition's run for a backfill). Only two different partitionings in one selection are refused. Assets on one cron no longer split into a WAP schedule per partitioning.
+- WAP runs whose target moved after launch are rebased onto the target and published when they changed different tables, instead of being held as `target_hash_drift`. Overlapping scheduled, watched and manual runs now all publish (ADR 0128). Nessie offers this as `rebase_branch`.
+- WAP runs of the same assets no longer block each other: a schedule tick, watched change, `phlo materialize` or backfill partition whose assets an earlier run is still writing waits in a launch queue and launches once that run settles, and later ticks join the launch already waiting (Dagster's `phlo_wap_queued_launches` sensor; Airflow's `start_batch` waits).
+- A fresh process no longer rebuilds capability providers on its second discovery, which made held runs fail with `wap_launch_context_invalid` ("WAP process catalog does not match launch context").
+- phlo: `phlo services init --force` and `phlo services add`/`remove` no longer drop hand edits to generated files without a word. They list each edited file and the lines that changed, name the `phlo.yaml` setting that controls a line when the service declares one (service definitions gain `file_settings`; Trino declares its guardrails, TLS and sign-in lines), point at a file override otherwise, and keep the edited copy in `.phlo/replaced-edits/<time>/` (#1538).
+- Step workers for phlo's definitions now start with Python's garbage collector paused, as the `phlo materialize` run process already does. The forkserver pauses it before preloading Dagster, dlt and pandas, and each worker resumes it once its definitions are loaded. Workers for any other code location collect as usual. In a medium lakehouse, materializing 25 small dlt assets went from 43.8 s to 38.5 s.
+
+#### Removed
+- phlo-airbyte: the `airbyte`, `airbyte-temporal`, `airbyte-manifest` and
+  `airbyte-bootloader` services, the `airbyte` runtime resource, and the
+  `AIRBYTE_HOST`, `AIRBYTE_PORT`, `AIRBYTE_SYNC_TIMEOUT_SECONDS` settings (a
+  connection's `max_runtime_seconds` bounds its sync).
+- phlo: `phlo --quiet`, which never changed any output
+- phlo: `TransformationProviderPlugin.get_image_build_args` and the service manifest `build.local_args` key; use an `ImageBuildContribution` instead.
+- repo: remove the Amp project plugin (`.amp/`), the Cloudflare GitHub writer
+  (`apps/phlo-github-writer`), the Amp workspace scripts (`.agents/setup`,
+  `.agents/resume`) and their CI lane
+- phlo-dbt: `phlo dbt publishing scaffold --iceberg-schema`, deprecated in 0.20.0; use `--physical-schema`
+
+#### Fixed
+- repo: the agent workflows accept the OpenCode client ID as a repository
+  variable or secret named `OPENCODE_CLIENT_ID`; a client ID saved as a secret
+  was ignored, so every run skipped itself
+- repo: agent review comments no longer repeat the hidden review marker when
+  the model copies it from its previous comment
+- phlo services: `phlo services start` names services that `phlo.yaml` enables
+  but no installed package provides any more, and `phlo services remove` can
+  remove such a name.
+- phlo-airbyte: `phlo airbyte` commands exit non-zero with the reason when
+  Airbyte is unreachable or refuses them, instead of crashing.
+- phlo-airbyte: the wheel now ships the `airbyte-temporal`, `airbyte-manifest` and `airbyte-bootloader` service definitions, so an install from PyPI can start Airbyte
+- phlo: `phlo logs` gives runs whose ids share their start (Airflow's `manual__<time>`) distinct short ids.
+- phlo: discovery fails when a provider the project uses cannot set up (for example a dbt project whose manifest cannot be built) instead of quietly leaving its assets out.
+- phlo-dbt: dbt runs from the interpreter's environment, so a scheduler started without its virtual environment on PATH still finds it; a failed parse is logged with dbt's output.
+- phlo-observatory: Vite 8.4 (fixes a critical advisory in 8.3.5).
+- phlo-api: moving the unversioned routes to /api/v1 no longer empties the routers it unmounts them from, so a router included in another app (or a test) keeps its routes.
+- phlo: the Dagster console-level sweep no longer fails a run when a live object resolves its class lazily (Airflow's operators import cloudpickle that way).
+- phlo-airflow: a WAP batch that started no run is failed instead of published.
+- phlo: run reconciliation no longer fails on catalog changes stored with a publisher's outcome (`promoted`, `rejected_quality`, `skipped_quality_evidence_unavailable`); they read as the merge result, so promoted WAP runs finish.
+- phlo: a WAP run that merged and cleaned up but was not yet reconciled is retried instead of staying `promotion_pending`.
+- phlo: importing Pandera set `PYARROW_IGNORE_TIMEZONE=1` for the whole process, so pyarrow stored timezone-aware datetimes built from Python values at their local wall-clock time as UTC (12:00+02:00 became 12:00 UTC instead of 10:00 UTC). This affected `phlo migrate tables` copies from sources that return non-UTC timestamps, Kafka and Polaris rows built with `Table.from_pylist`, and user code doing the same. Importing phlo now clears the switch, before or after Pandera, unless PySpark (which needs it) is installed
+- phlo-duckdb: with TLS on, DuckDB could not reach Nessie's Iceberg catalogue over HTTPS (it ignores SSL_CERT_FILE); it now trusts the stack's CA bundle
+- phlo: `phlo backup create` no longer writes every volume archive a second time into the container engine's log. The helper containers streamed whole volumes on stdout and Docker's default `json-file` log driver stored that stream again at about four times its size, which could fill the disk (on WSL 2, the Windows system drive) and crash the machine. Helpers now run with `--log-driver none`.
+- phlo: running any phlo command, even `--help` or `--version`, outside a project no longer creates `.phlo/logs` in the current folder; inside a project the log file is created on the first record
+- phlo: `phlo authz identity <command> --help` works without `--api-url`
+- phlo: help examples keep one command per line, and Markdown code fences no longer show in help
+- phlo: commands that need the settings store say to start the stack instead of printing a traceback (`phlo trino` outside a running stack)
+- phlo: a command that needs a credential the project never generated now says how to set it and exits 1, instead of printing a traceback (or "Unexpected command failure" with `--json`)
+- phlo: `services remove --json` reports `stopped` from what happened and warns when the service could not be stopped, instead of always saying it stopped
+- phlo: `test --json` keeps pytest's stderr in the result, and its last line is the error when pytest fails
+- phlo: `authz verify --json` names the drifted backends in `errors`
+- phlo: `lineage export` and `lineage column` commands now exit 1 with a recovery step when the lineage graph is empty or no lineage database is configured, as their help already said
+- phlo: `schema validate` reports a file it cannot load, or one with no schemas, as an error with a recovery step
+- phlo: `phlo schema validate` found no schemas in files that use `pandera.pandas` models such as `PhloSchema`, and listed imported base classes as schemas
+- phlo: `phlo workflow create` says why it failed when it can't choose an authoring provider (pass `--provider`), instead of only "could not create workflow"
+- phlo: services declared inline in `phlo.yaml` now start with a plain `phlo services start` when the local Observatory is set up, and `phlo services ports` lists them
+- phlo: a published port without a host port (`127.0.0.1::4566`) no longer stops `phlo services start`
+- phlo-nessie: the read-only catalogue warned about `NESSIE_READER_S3_ENDPOINT` when `connect.host` is set even though a bucket outside the stack (the `object_store` block) is reached at its own address; a store inside the stack still gets the warning
+- phlo: `phlo connect --reader/--catalog`, `phlo services add/remove` and backup restore regenerated the stack without the project's inline services (`type: inline` in phlo.yaml), so the next start failed with "service has neither an image nor a build context"
+- Trino's healthcheck now also waits for Trino to finish starting. Trino reports `ACTIVE` while it is still loading its catalogs, and a query sent then fails with "Trino server is still initializing". Until now the Dagster services happened to start only after Trino and hid this; `phlo upgrade` checking table counts right after a start could hit it.
+- phlo-dbt: a dbt project whose model would write over a table one of its sources reads is refused at load instead of replacing the ingested rows
+- phlo-duckdb: `phlo duckdb portability` now reports DuckDB date casts of timestamp text, which Trino rejects at run time
+- phlo-dlt: an ingestion asset that returns a plain list of rows, a DataFrame or an Arrow table without a pyarrow table schema no longer fails with "Resource name is missing"
+- phlo-ducklake: ingestion runs (plain and change-tracking merges) that start together on a new lake no longer fail with "database is locked" or a DuckLake commit conflict, and a failed commit reports its own error instead of "cannot rollback - no transaction is active"
+- phlo-dbt: regenerating `profiles.yml` now replaces only phlo's own target output and default target. Targets and profiles a project adds, such as one for another warehouse, are kept, and a profile phlo did not write that is not valid YAML is refused rather than overwritten (#1541).
+- phlo-dbt: the dbt compile that runs after `phlo services start` failed in every project, because the hook wrote the dbt profile on the host (with the host's published Trino port) for a compile that runs inside the Dagster container. The changed profile also made the first dbt run after each start parse the whole project again. The hook now leaves the container's profile alone.
+- phlo: a relative `@phlo.export` destination is relative to the project folder, not to the process's working directory, so the orchestrator and the CLI find the same published sets
+- phlo: `phlo retention run --json` printed a second, failed result when it ran inside the orchestrator container; the container's result is now the command's result
+- security: the daily dependency scan no longer blocks on an advisory whose
+  only fix is a git commit or an older release line (orjson PYSEC-2026-4406
+  has no fixed release for 3.10.6 to 3.13.0); it is reported as a notice until
+  a fixed release exists for the locked version
+- ci: Renovate updates npm lockfiles with npm 11, as the Observatory image
+  build does; npm 12 refused the Tailwind WebAssembly package's bundled
+  dependencies, so the weekly update PR carried stale lockfiles
+- services: disabling a service also leaves out the default and profile
+  services that depend on it. Disabling `minio` for RustFS kept `minio-setup`,
+  whose dependency brought MinIO back into the stack
+- tests: the DuckDB-reads-Iceberg integration test also works when `MINIO_ROOT_PASSWORD` is set but empty; it sets the credential on the catalog's settings instead of through the environment
+- tests: the DuckDB-reads-Iceberg integration test gives the catalog the local MinIO credentials instead of failing on a missing secret before it can skip on an unreachable Nessie
+- phlo-dlt: a source whose records hold lists of objects no longer mixes dlt's child-table rows into the parent table. The run is refused with the field names and how to keep them (a JSON column hint or `max_table_nesting=0`).
+- phlo-ducklake: reading a fresh project's lake before its first write (for example a staged Sling load's schema probe) no longer fails on the missing catalogue file.
+- phlo-dbt: `phlo dbt run`/`compile` and the services compile hook run dbt in the orchestrator container through `python -m phlo_dbt.exec_env`, which resolves the profile there and sets the variables it refers to before starting dbt. Before, a profile with `env_var()` credentials (a bucket data path's keys, or a password-bearing catalogue) failed in the container with "Env var required but not provided".
+- phlo, phlo-dbt: `phlo dbt`, the dbt deps/compile hook, `phlo exports`, `phlo semantic query`, `phlo retention` and `phlo services exec` now run commands in the Dagster services as the host user those services run as, not root. Root-owned files they left in dbt `target/`, `/tmp/phlo`, `data/` and `.phlo/` made the next `phlo materialize` fail with permission errors (#1542). `phlo services exec --user root` still runs as root when needed. The dbt hook also uses the project's container backend instead of always calling `docker`. The Dagster entrypoint also hands back what its root bootstrap leaves in the project (the editable install's `*.egg-info`, uv's cache under `.phlo`), and `phlo services start` creates missing bind-mount directories such as `.phlo/nessie` as the host user instead of letting the container engine create them as root.
+- File exports (`@phlo.export`) had no way to honour `access_policies`: a writer read tables with its own query, so masked columns and filtered rows left the stack in the files it delivered. `ExportContext.select(table, columns)` now returns SQL with every column mask and the row filter of the table's policy applied, whichever users the policy names, since the files' readers are nobody phlo knows. The export guide shows it; a writer's own query still reads raw data.
+- phlo-iceberg: PyIceberg configuration for AWS virtual-hosted requests was refused because path-style access was required
+- phlo-trino: catalogues rendered with TLS pointed at `https://minio:9000` whatever the object store
+- phlo-delta: a warehouse outside S3 or local disk was handed to Sling as a local file connection
+- phlo-api: building the API image with an extra the installed phlo-api does not publish fails again, so a selected provider is never silently left out. Development stacks (`phlo services init --dev`) pass `PHLO_DEV_MODE=true` to the build, where the workspace installs such extras at start.
+- phlo: `phlo upgrade` creates the writable directories a service binds before running that service's migration container, so a release that adds a bind (such as `.phlo/editors`) no longer fails the upgrade and rolls back.
+- phlo-dlt: an explicit `table_schema` on `@phlo_ingestion` gets the load columns every row carries (`_dlt_*`, and `_phlo_*` with `add_metadata_columns`), so the first load no longer fails with "Unexpected columns"; `schema_policy="drop_extra"` keeps the schema as written (#1599)
+- phlo-dlt: a partitioned ingestion whose source returns no rows for the day is an empty `no_data` load instead of a failed run; `quality_checks` still run on an empty frame, and `allow_empty=False` (or `True` for unpartitioned sources) chooses otherwise (#1600)
+- phlo-dbt: writing phlo's dbt target no longer re-dumps `profiles.yml`; only
+  the changed lines are rewritten, so comments in the file are kept, and a
+  profile the user took over (no generated-file line) is not marked as
+  generated again
+- `phlo services add`, `phlo services remove`, `phlo services init` (`--secure`, `--tls`, `--query-auth`, `--profile`), `phlo services upgrade` and `phlo config upgrade` no longer drop the comments in `phlo.yaml`. They rewrote the whole file from its parsed values, so every comment `phlo init` wrote, and every note the user added, was lost on the first change. Only the lines of keys whose values change are rewritten now, nested keys included; the result is checked to load as the intended settings.
+- `phlo dbt publishing scaffold` keeps the comments of an existing publishing file the same way.
+- phlo: `phlo services init`, `services add` and `phlo upgrade` no longer rewrite
+  `.phlo/authorization/policies.yaml` when they grant the local development
+  identity new rights; the grants are appended and the user's comments and
+  layout are kept
+- `phlo minio migrate-image` no longer refuses a generated stack's MinIO as a
+  custom entrypoint: the secret_env wrapper around the image's own `minio`
+  entrypoint is kept. Upgrading a 0.20.0 project to the MinIO 0.17.6 image
+  stopped at this step.
+- A WAP publication interrupted by a crash now finishes when main still sits on
+  an earlier run's publication commit; it was left "merge outcome unknown".
+- The Trino preview entrypoint no longer uses GNU-only `head -n -1`, which
+  failed on macOS hosts.
+- phlo-api: committing notebooks to git from Observatory (`PHLO_NOTEBOOK_GIT_COMMIT=1` in `phlo.yaml` `env:`) works in the generated stack. The API image now includes git, `phlo services init` binds the project's `.git` writable into the API (only when opted in; the rest of the project stays read-only), git trusts the mounted project, and the signed-in person is the committer when the repository names none.
+- phlo-api: a stale materialization estimate, a run or schedule in the wrong state, or an orchestrator refusal no longer blocks later actions on the same asset, run or schedule
+- phlo-api, Observatory: orchestrator-neutral wording where text said Dagster on any orchestrator
+- phlo: `phlo services start` no longer gives up on a working Observatory whose home page takes more than 10 s to render (as it did in a lakehouse with about 125 assets): each readiness attempt may now use the time left before the start deadline instead of a fixed 10 s
+- With the Observatory enabled, `phlo services start` named only the onboarding services (Observatory, Dagster, Nessie) to Compose, which then started just those and what they depend on. A default service that none of them depends on, such as Superset, was rendered but never started, though a start without the Observatory starts it. The start now also names every rendered service without a Compose profile, so both starts bring up the same services.
+- phlo-trino: serve the stack certificate to clients that send no TLS server name, so JDBC and ODBC drivers can verify Trino
+- phlo: recreate services when a rotated secret reaches them only through a Compose config, so `phlo secrets rotate` of query passwords takes effect
+- phlo-api: install the stack's object store package (MinIO, RustFS or S3) so the API can describe it
+- phlo-observatory: show the detail pane on narrow screens on the Metrics semantic layer page
+- phlo-dagster: cancelling a `phlo materialize` run stops it. Nothing delivered the cancel to the process running it, so it ran on to the end; the run is now interrupted, ended after 10 seconds if a step does not return, and recorded as cancelled, and `phlo materialize` says it was cancelled.
+- phlo: confirming a materialization in `phlo monitor` after another run wrote to the branch shows the refreshed plan to confirm again, instead of an error. Other refusals, such as the same work already in progress, are shown as phlo-api words them.
+- phlo-monitor: when runs, phlo-api or services cannot be read, the overview and title say so instead of reading as all good.
+- phlo: a table receipt in the run journal no longer lists that table's asset as one of the run's assets.
+- phlo: logs from a retried step are filed under the retry's run instead of the parent run.
+- phlo-dagster: a failed `phlo materialize` shows the error itself instead of the orchestrator's traceback, and names a partition the asset does not have.
+- phlo: a CPU spike event needs the CPU to stay high for three readings, so a single busy sample no longer raises one.
+- phlo-api: a job whose owner is stored as JSON `null` no longer lists the owner "null".
+- phlo-dagster: cancelling a run stops it. Steps run on threads now get the interrupt at once, and a step stuck in a call that does not return is failed as interrupted after 10 seconds, so the run ends as cancelled instead of staying "canceling" until the step finished.
+- phlo-dagster: a cancelled run is recorded as cancelled in the run journal, not as failed; `phlo logs`, `phlo why` and `phlo monitor` say "cancelled", and a run that recorded no finished step says where it ended.
+- phlo-dagster: jobs made with `define_asset_job` and schedules made with `build_schedule_from_partitioned_job` in workflow files are loaded; they were silently ignored.
+- phlo: `phlo monitor` shows a service line that went quiet as one event, instead of a new one every time its "last seen" age changes.
+- `phlo backup` on the DuckLake stack now includes the lake's catalogue and data files (`.phlo/ducklake`); before, a backup held no table data
+- `phlo restore` no longer leaves phlo-transform's state newer than the restored tables, which made the engine skip models as up to date
+- phlo-dbt: services that start together on one project (Dagster code server, phlo-api) no longer run `dbt parse` at once; one parses while the others wait and reuse its manifest, so startup no longer fails intermittently with `manifest_unavailable`
+- pgweb, PostgREST, Hasura, Grafana, the postgres exporter and phlo-observer now reach PostgreSQL with `sslmode=verify-full` against the stack's CA when internal TLS is on; before, they connected in plain text (pgweb with `sslmode=disable`). A service's `tls` block can now override its file-delivered credentials (`secret_env`), such as a connection URL.
+- `phlo doctor --security` no longer reports Postgres TLS as fine while services still reach it without verifying the CA: `postgres.tls` names them.
+- PostgREST and Hasura serve published marts to anonymous callers; they now declare `sign_in`, so `phlo services init --auth` puts them behind the sign-in gateway like the other web UIs.
+- `auth.web_ui_without_sign_in` is now judged from each service's own `sign_in` ports rather than a fixed list of service names, and reports a service whose port the gateway does not front even when oauth2-proxy is in the stack. Superset, which has its own login, is no longer reported.
+- phlo-trino: publishing marts to Postgres or another publish target no longer copies tables protected by `access_policies` raw; the copy has the masks and row filter applied, as for every reader of the preview server. `apply_access_policies=False` publishes the raw table on purpose
+- phlo: `phlo doctor --security` fix hints link the published "Secure the stack" guide instead of a `docs/` path a PyPI install does not contain (#1539).
+- phlo: every `PhloError` now links its section of the published troubleshooting guide. The old `docs.phlo.dev` links did not resolve.
+- `phlo services init` on an existing project no longer says it created
+  `.phlo/docker-compose.yml` when it kept the shared file. When phlo.yaml (or a
+  newer phlo) now generates a different one, it says so and names
+  `phlo services init --force` (or `phlo upgrade plan`). The guide for
+  `query_auth.users` now says `--force`.
+- Release publishing waits for PyPI provenance and a newly created GitHub release to become readable, instead of failing a release that did publish
+- Polaris and its bootstrap, phlo-catalog, and Airbyte (server, bootloader and Temporal) now reach PostgreSQL with `sslmode=verify-full` against the stack's CA when internal TLS is on, instead of in plain text. A test now fails for any packaged service that depends on Postgres without a `tls` block.
+- Airbyte: its database migrations failed with `type "public.actor_type" does not exist` once the database had a schema named after the database user (phlo creates `phlo`), because they ran in that schema. Airbyte's JDBC URLs now pin `currentSchema=public`.
+- phlo: an observer that is slow or cannot be reached no longer holds back the run journal and the terminal view. Remote observe drains now deliver on their own thread (failed critical events are still spooled and replayed), so `phlo logs --run` and `phlo materialize` show a run's steps and its cause instead of "No steps were recorded for this run"
+- phlo-dagster: a run's own events reach the run journal before its result is written, so a short run's steps no longer depend on the process's exit flush (they were lost when it did not finish)
+- phlo: `phlo services add` applies the new service's settings to running services (adding the observer or the catalogue now reaches Dagster and phlo-api straight away instead of after the next `phlo services start`)
+- phlo-airflow: a development stack puts only the installed packages' mounted sources on the Airflow path, so packages the project does not use no longer load their plugins and warn in every task's run tree
+- phlo-dlt: date, decimal and other object-typed validation schema columns were forced to text when staging rows, so the load failed against the table the contract created (`string -> date32`)
+- phlo-dlt: staged files from one load that mixed Arrow and row items could not be combined (`_dlt_load_id` dictionary vs string)
+- `phlo logs --run` lost the end of a step (its write, checks and outcome) when the step ran in a worker process and the machine was busy. Worker processes end without running `atexit` handlers, so run-journal events still queued for delivery were dropped; on Python 3.12, a worker that exited right after its last event lost all of them. Workers now deliver queued events before they exit.
+- A run's journal-only records (such as its outcome) were dropped in a process that had not logged anything before them. The journal now sets telemetry up on first use.
+- phlo-superset: publishing the semantic layer no longer deletes metrics people added in Superset to a published dataset; phlo now updates or removes only the metrics it wrote
+- phlo-iceberg: pyiceberg's shared worker pool could deadlock when several tables committed at once in one process; nested pool work now runs in the submitting worker
+- phlo: a failed `phlo services start --build` in a project with TLS on no longer
+  says Trino's generated files are stale and should be refreshed with
+  `phlo services init --force`; the check now compares with the files the
+  project's settings generate (TLS variants, backup overlays, generated content)
+- trino: access rules from `access_policies` and `query_auth` take effect
+  without a restart. Both Trino servers re-read them every 10 seconds
+  (`security.refresh-period`), and the read-only preview server rebuilds its
+  merged rules when `phlo services init` rewrites them, so editing
+  `access_policies` and running `phlo services init` revokes access within
+  seconds without interrupting running queries or pipelines
+- trino: with `access_policies` set and no `query_auth`, Trino refused
+  `CREATE CATALOG` and `DROP CATALOG`, so finished WAP runs could not drop their
+  branch catalog and stayed "cleanup pending". The generated rules now keep
+  catalogs as open as a project without `access_policies`
+- phlo-trino: starting Trino no longer makes `.phlo/trino/catalog` owned by
+  Trino's container user (uid 1000) on the host. Trino joins the directory's
+  group to write dynamic catalogs, and a directory an earlier release took over
+  is given back to the user who generated it
+- phlo-trino: the wheel now ships the `tls/` folder, so `phlo services init --tls` and `--query-auth` work from a PyPI install (#1537). A test now checks that every `source:` file in every package's service definitions, overlays included, is matched by that package's package data.
+- phlo: a service file missing from an installed package now stops `phlo services init` with the package and file named, instead of being skipped with a log line.
+- Release checks: the Observatory upgrade acceptance now upgrades from a release whose own init already binds its environments (0.20.0 on), instead of stopping at a reconciliation guard meant for older releases
+- phlo-dagster: a WAP `phlo materialize` of an unpartitioned asset no longer sends the default partition to Dagster.
+- phlo-dbt: dbt sources that name the lakehouse catalog (`database: iceberg`) read the WAP run's branch instead of the published target; WAP runs always load the seeds they select.
+- phlo: exports built in a WAP run become current and are delivered only once the run is published; `phlo.helpers.io` readers read the run's ref.
+- phlo: the first scheduled or watched runs on a new lakehouse no longer block each other with `target_hash_drift` (the empty target gets a first commit before branching).
+- phlo: a step retried inside a WAP run no longer fails evidence recording, and its run no longer stays `promotion_pending` (`'retrying' is not a valid RunStatus`); reconciliation that keeps failing settles after five ticks.
+- phlo-dagster: a watch or cron launch and the queued-launch sensor can no longer launch the same run twice; the queued-launch sensor no longer crashes on a waiting `phlo materialize`; failed, cancelled and aborted runs report `dagster_run_failed`, `dagster_run_canceled` and `dagster_run_aborted`.
+- phlo-dlt: an unpartitioned source function no longer needs a `partition_date` argument.
+- phlo-airflow: a group DAG (a dbt project) builds only the selected assets, and a WAP task refuses assets its launch did not seal.
+- phlo-transform: WAP runs say why models failed; `phlo materialize` under WAP no longer needs the transform engine on the host.
+- phlo: phlo errors are shown without a traceback; WAP on a catalog without branches names the catalog and the fix.
+- phlo: inside a container, a service name that does not resolve (the service is restarting) is no longer rewritten to `localhost`; a code server or daemon started while Trino restarted kept pointing at itself, and WAP refused every promotion as configuration drift.
+- phlo: promoted WAP runs can now reconcile complete. Stages are recorded under the provider that reported them (`evidence_provider` on hook events and observations) instead of all under `hook`, and the WAP profile is composed per run from the orchestrator, the publishing catalogue and the providers the run's assets declare (`phlo/evidence.<provider>` tags) or its evidence shows (ADR 0125).
+- phlo-iceberg: snapshots are recorded as `publish` evidence of the run that wrote them (`evidence_scope`).
+- phlo-dbt: transform and lineage evidence carries the logical run and project, and dbt's manifest and run results are recorded as artifacts of dbt's transform stage.
+- phlo-transform: transform and lineage evidence is recorded under its `transform` provider, its models declare `phlo/evidence.transform`, and the engine's run report is recorded as the transform stage's artifact, so a WAP run that built phlo-transform models can reconcile complete.
+- phlo: a run report shows a table write once when the ingestion provider and the table store both record it (same table, ref and snapshot); records that disagree stay separate.
+- phlo: a WAP run blocked for launch context drift now names the setting that changed (for example `backend_id`).
+- phlo-dlt: Pandera results from a staged contract are recorded as quality results of the run.
+- phlo: Ctrl-C on a `phlo materialize` (Dagster or Airflow) waiting in line for an earlier Write-Audit-Publish run now stops the launch inside the stack too; before, it printed "Aborted" and the run still launched and published
+- phlo: a launcher that dies while waiting in line no longer blocks later runs of its assets for up to six hours; its place in line lapses within a minute
+- phlo: a WAP launch whose launcher died after preparing its branch but before submitting settles as `launch_rejected` (`launch_abandoned`) after ten minutes, its empty branch is deleted, and it can be discarded
+- phlo-dagster: a run started or re-executed from the Dagster UI under WAP fails once, without three retries, and says it was not started by phlo
+- phlo-api: under WAP, the Observatory's Materialize and Backfill buttons queue WAP launches that Dagster's queued-launch sensor, or Airflow's new `phlo_wap_requests` DAG, prepares and starts; before, they started runs that WAP refused
+- phlo: `phlo wap discard` accepts runs held because the same table moved on (`target_hash_drift`) and launches that never started
+- phlo: rejecting and then discarding a run no longer flips it back to pending and blocks its assets for six hours
+- phlo-airflow: a `phlo materialize` that stopped before starting every planned DAG run (interrupted, or a run failed or timed out without `--keep-going`) no longer publishes the part that ran
+- phlo-airflow: a new `phlo_wap_request_sweep` DAG starts Observatory WAP requests whose start was lost, instead of leaving them to hold their assets for six hours
+- phlo-dagster: partitioned WAP runs carry the run configuration Dagster derives for their partition; before, they launched with none
+- phlo-dagster: `phlo materialize <asset>` with `wap.enabled` failed from the host in a fresh project ("WAP query engine and catalog have different backend endpoints"): the host reaches Nessie on its published port while Trino reaches it inside the stack. The host CLI now runs the launch in the Dagster container, as `phlo materialize` without WAP already does, and passes on who ran it
+- phlo-dagster: a WAP launch inside the stack addressed Dagster on its published port (`DAGSTER_PORT`) instead of the port it listens on (3000)
+- phlo-dagster: a WAP backfill stops waiting as soon as a partition's run is failed, cancelled or rejected instead of waiting until its timeout.
+- phlo: the WAP launch manifest seals the partition key and which assets build it. The worker and promotion refuse a run of another partition, and each asset step refuses a partition other than the one sealed for it.
+- phlo-dagster: a WAP selection with partitioned assets and `--no-default-partition` is refused before a branch is created instead of launching without a partition.
+- phlo-dagster: watch sensors build the latest partition of partitioned `with_assets` instead of requesting a run without a partition.
+- phlo: a plugin cleanup failure during a registry clear is logged after the clear, so the log line can no longer re-enter the clear through the hook bus's first discovery.
+- phlo: views published by a WAP run (dbt or phlo-transform `materialized='view'`) no longer break once the run's Trino catalog is dropped. After the merge, promotion points each published view at the target's catalog, and the run's report lists them in `views_rebound`.
+- phlo-dagster, phlo-airflow: with TLS on, every orchestrator container gets the object store's TLS `S3_ENDPOINT`, so WAP runs no longer fail with `ICEBERG_INVALID_METADATA` when dbt reads the lake (#1601)
+- phlo-trino, phlo-nessie, phlo-polaris: run and generated Trino catalogs take `s3.endpoint` from Trino's own `S3_ENDPOINT`, as the main `iceberg` catalog does, so they can't drift from it
+- phlo-airbyte: with TLS on, Airbyte reaches MinIO over HTTPS and trusts the stack CA through the JVM truststore
+- WAP runs no longer fail on dbt (and phlo-transform) models materialised as views. A run's Trino catalog is now the main Iceberg REST catalog pointed at the run's branch (`iceberg.rest-catalog.prefix`), instead of Trino's `nessie` catalog type, which cannot create views (issue 1610).
+- A WAP run that fails, is cancelled, fails its checks or is rejected drops its Trino query catalog when it ends; its branch is still kept for audit until retention cleans it up.
+- `phlo logs --runs` no longer lists entries that stay "running" forever: ids that only correlate events (WAP batches and logical runs, sensor ticks, Airflow's housekeeping DAG runs) are not listed as runs.
+- A failed or cancelled WAP run on Airflow is reported as `airflow_run_failed` / `airflow_run_cancelled`, not `dagster_run_...`.
+- phlo: extra CA certificates in `.phlo/certs/*.crt` now join the TLS trust bundle and Java truststore every service uses, so the API trusts a corporate proxy's CA like the Dagster containers do
+- phlo-sling: `phlo sling run` now carries a connection's `use_bulk: false` into writes, as replications already did, so a warehouse without stage rights no longer fails on the bulk load
+- phlo-sling: Sling's first-use binary download notice goes to stderr, so it no longer breaks `--json` output such as `phlo exports deliver --json`
+- config: with pydantic-settings 2.16 or later on Windows, settings read a
+  second time in the same environment missed every case-sensitive variable
+  (such as `PHLO_PROJECT_PATH`), so API audit records from other processes
+  were written under the working directory instead of the project
+- secrets: `services init` keeps the committed `.phlo/secrets.sops.env` byte
+  for byte when it gathers the same secrets in another order, as it does on
+  Windows; it re-encrypted the file and changed the shared layout
+
+#### Security
+- phlo: an access_policies allow-list may have `tables: []`, holding its users at no table access, so revoking a user's last table no longer drops them back to read access on every table; `phlo services init` and `phlo doctor --security` warn about query_auth read users that no allow-list names while others are limited
+- observatory, github-writer: semver 6.3.2 and 7.8.6 (GHSA-rfgr-cjwv-66j6,
+  ReDoS in range parsing)
+- phlo-duckdb, phlo-ducklake: a Postgres or MySQL DuckLake catalogue whose connection string carries a password no longer writes that password into the project's generated dbt `profiles.yml`. The attach path reaches dbt as an `env_var()` reference, like the bucket keys already did (`EngineAttachment.path_is_secret`).
+- minio: image `0.17.6` also builds with Go 1.26.12 and `golang.org/x/net`
+  v0.64.0 (CVE-2026-97044, CVE-2026-97047, CVE-2026-97048, CVE-2026-97049,
+  CVE-2026-97053), found by the publisher's scan before anything was pushed
+- minio: image `0.17.6` moves `klauspost/compress` to v1.20.2
+  (CVE-2026-116591) and `go-openapi/swag/yamlutils` to v0.27.1
+  (CVE-2026-85280), and rebuilds on an Alpine base with busybox 1.37.0-r32
+  and OpenSSL 3.5.10 (CVE-2026-140044, CVE-2026-107494, CVE-2026-124709)
+
 ## [phlo 0.20.0 + 45 packages] - 2026-12-11
 
 ### Added

@@ -4,16 +4,16 @@ requires = ["hatchling"]
 
 [project]
 dependencies = [
-    "phlo>=0.20.0,<0.21",
+    "phlo>=0.21.0,<0.22",
     "phlo-observatory>=0.1.0",
 ]
 description = "Example Observatory extension plugin"
-name = "phlo-observatory-example"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
+name = "phlo-observatory-example"
 readme = "README.md"
 requires-python = ">=3.12"
-version = "0.17.0"
+version = "0.17.1"
 
 [[project.authors]]
 email = "team@phlo.dev"
@@ -34,5 +34,9 @@ line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
-# Ruff 0.17 widened its default rules; keep the set this package is held to.
-select = ["E4", "E7", "E9", "F"]
+select = [
+    "E4",
+    "E7",
+    "E9",
+    "F",
+]

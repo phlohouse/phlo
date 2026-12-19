@@ -1,4 +1,0 @@
-### Changed
-- WAP runs whose target moved after launch are rebased onto the target and published when they changed different tables, instead of being held as `target_hash_drift`. Overlapping scheduled, watched and manual runs now all publish (ADR 0128). Nessie offers this as `rebase_branch`.
-- WAP runs of the same assets no longer block each other: a schedule tick, watched change, `phlo materialize` or backfill partition whose assets an earlier run is still writing waits in a launch queue and launches once that run settles, and later ticks join the launch already waiting (Dagster's `phlo_wap_queued_launches` sensor; Airflow's `start_batch` waits).
-- A fresh process no longer rebuilds capability providers on its second discovery, which made held runs fail with `wap_launch_context_invalid` ("WAP process catalog does not match launch context").
