@@ -219,8 +219,8 @@ def backfill(
     partition builds every selected asset (under WAP, published as one commit).
     """
     asset_name = _backfill_target(asset_name, select)
-    console = Console(stderr=True) if output_json else globals()["console"]
-    console.print("\n[bold blue]📦 Asset Backfill[/bold blue]\n")
+    # With --json the result document is the whole output: no banner or progress.
+    console = Console(stderr=True, quiet=True) if output_json else globals()["console"]
     logger.info(
         "dagster_backfill_command_started",
         asset_name=asset_name,
@@ -243,6 +243,7 @@ def backfill(
         raise click.BadParameter("must be 1 or more", param_hint="--parallel")
 
     # Display backfill plan
+    console.print("\n[bold blue]📦 Asset Backfill[/bold blue]\n")
     console.print(f"[cyan]Asset:[/cyan] {asset_name}")
     console.print(f"[cyan]Total partitions:[/cyan] {len(partition_dates)}")
     console.print(f"[cyan]Parallel workers:[/cyan] {parallel}")
