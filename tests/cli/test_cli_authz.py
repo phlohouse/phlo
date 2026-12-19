@@ -281,6 +281,29 @@ def test_verify_drift(runner, monkeypatch, tmp_path):
     assert "grant_reader_select" in result.output
 
 
+def test_verify_json_names_every_drifted_backend_with_a_backend_error(
+    runner, monkeypatch, tmp_path
+):
+    import json
+
+    from phlo.cli.main import cli
+
+    ctrl = _FakeController()
+    ctrl.verify_return = {
+        "postgres": VerifyResult(backend="postgres", in_sync=True),
+        "minio": VerifyResult(backend="minio", in_sync=False, error="inspection timed out"),
+        "trino": VerifyResult(backend="trino", in_sync=False, missing=(_ARTIFACT,)),
+    }
+    _patch(monkeypatch, controller=ctrl)
+
+    result = runner.invoke(cli, ["authz", "verify", "--path", str(tmp_path), "--json"])
+
+    assert result.exit_code == 1
+    errors = json.loads(result.stdout)["errors"]
+    assert "Drift found in: minio, trino" in errors
+    assert "minio: inspection timed out" in errors
+
+
 def test_verify_backend_error_is_drift(runner, monkeypatch, tmp_path):
     """A backend that fails verification cannot read as converged."""
     ctrl = _FakeController()

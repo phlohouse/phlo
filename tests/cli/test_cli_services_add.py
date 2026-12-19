@@ -488,3 +488,41 @@ def test_services_remove_names_dependents_and_needs_yes_without_a_terminal(
     assert "This removes prometheus, grafana from phlo.yaml" in refused.stderr
     assert config_file.read_text() == original
     assert regenerated == []
+
+
+def test_services_remove_json_reports_a_failed_stop(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path,
+) -> None:
+    """``stopped`` is what happened, not what was asked for."""
+    import json
+
+    prometheus = _service("prometheus")
+
+    class Discovery(FakeDiscovery):
+        def discover(self) -> dict[str, ServiceDefinition]:
+            return {prometheus.name: prometheus}
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".phlo").mkdir()
+    (tmp_path / "phlo.yaml").write_text(
+        yaml.dump({"services": {"enabled": ["prometheus"], "disabled": []}})
+    )
+
+    from phlo.cli.commands.services import remove as remove_module
+
+    monkeypatch.setattr(remove_module, "ServiceDiscovery", Discovery)
+    monkeypatch.setattr(remove_module, "_regenerate_compose", lambda *_args: None)
+    monkeypatch.setattr(remove_module, "compose_base_cmd", lambda **_kwargs: ["compose"])
+    monkeypatch.setattr(
+        remove_module,
+        "run_command",
+        lambda cmd, **_kwargs: subprocess.CompletedProcess(cmd, 1, "", ""),
+    )
+    monkeypatch.setattr(remove_module, "get_project_name", lambda: "lake")
+
+    result = CliRunner().invoke(remove_module.remove_cmd, ["prometheus", "--yes", "--json"])
+
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.stdout)["data"]["stopped"] is False
+    assert "Could not stop prometheus" in result.stderr
