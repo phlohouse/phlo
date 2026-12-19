@@ -126,8 +126,8 @@ def duckdb_portability(paths: tuple[Path, ...]) -> None:
     checked, issues = check_paths(targets)
     for issue in issues:
         click.echo(f"{issue.source}: statement {issue.statement}: {issue.reason}")
-        if issue.trino_reading:
-            click.echo(f"    Trino form: {issue.trino_reading}")
+        if issue.target_reading:
+            click.echo(f"    Trino form: {issue.target_reading}")
     if issues:
         raise click.ClickException(
             f"{len(issues)} statement(s) in {checked} file(s) would not run unchanged on Trino."

@@ -37,7 +37,12 @@ from phlo.capabilities.change_merge import (
 )
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
-from phlo_ducklake.connection import lake_attachment, lake_connection, quote_identifier
+from phlo_ducklake.connection import (
+    lake_attachment,
+    lake_connection,
+    quote_identifier,
+    retry_transient,
+)
 from phlo_ducklake.schema import (
     SCHEMA_POLICIES,
     SchemaPolicy,
@@ -174,6 +179,18 @@ class DuckLakeResource:
             )
         name = self._name(table_name)
         partitions = _partition_sql(partition_spec)
+        # Runs starting together may race to create the schema; the loser retries.
+        return retry_transient(
+            lambda: self._ensure_table_once(name, schema, partitions, schema_policy)
+        )
+
+    def _ensure_table_once(
+        self,
+        name: TableName,
+        schema: pa.Schema,
+        partitions: Sequence[str],
+        schema_policy: SchemaPolicy,
+    ) -> pa.Schema:
         with self.connect() as conn:
             existing = self._table_schema(conn, name)
             if existing is not None:
@@ -203,6 +220,12 @@ class DuckLakeResource:
     # -- Writes ------------------------------------------------------------
 
     def _write(
+        self, mode: Literal["append", "merge", "overwrite"], **kwargs: Any
+    ) -> dict[str, int]:
+        """Write in one snapshot, retried when a concurrent writer held the catalogue."""
+        return retry_transient(lambda: self._write_once(mode, **kwargs))
+
+    def _write_once(
         self,
         mode: Literal["append", "merge", "overwrite"],
         *,
@@ -266,7 +289,7 @@ class DuckLakeResource:
                 _label_commit(conn, self.catalog_name, name, mode)
                 conn.execute("COMMIT")
             except Exception:
-                conn.execute("ROLLBACK")
+                _rollback(conn)
                 raise
         result = {"rows_inserted": len(incoming), "rows_deleted": rows_deleted}
         logger.info(f"ducklake_{mode}_completed", table_name=str(name), **result)
@@ -331,8 +354,34 @@ class DuckLakeResource:
         whether a row changed. With ``policy.soft_delete`` the batch is the
         full set of live rows (per ``delete_scope`` values when set): other
         live keys get ``_phlo_deleted_at``, and a key that returns is live
-        again. Nothing is committed when no row changed.
+        again. Nothing is committed when no row changed. Retried when a
+        concurrent writer held the catalogue.
         """
+        return retry_transient(
+            lambda: self._change_merge_once(
+                table_name=table_name,
+                data_path=data_path,
+                unique_key=unique_key,
+                policy=policy,
+                override_ref=override_ref,
+                deduplication_method=deduplication_method,
+                deduplication_order_by=deduplication_order_by,
+                schema_policy=schema_policy,
+            )
+        )
+
+    def _change_merge_once(
+        self,
+        *,
+        table_name: str,
+        data_path: str | Path,
+        unique_key: str,
+        policy: ChangeMergePolicy,
+        override_ref: str | None = None,
+        deduplication_method: str | None = None,
+        deduplication_order_by: str | None = None,
+        schema_policy: SchemaPolicy = "strict",
+    ) -> dict[str, int]:
         check_ref(override_ref)
         name = self._name(table_name)
         incoming = _deduplicate(
@@ -494,7 +543,7 @@ class DuckLakeResource:
                     # Nothing changed: no snapshot, and no store columns added for nothing.
                     conn.execute("ROLLBACK")
             except Exception:
-                conn.execute("ROLLBACK")
+                _rollback(conn)
                 raise
         result = {
             "rows_inserted": inserted,
@@ -1249,8 +1298,20 @@ def _labelled_transaction(
         _label_commit(conn, catalog, name, operation)
         conn.execute("COMMIT")
     except BaseException:
-        conn.execute("ROLLBACK")
+        _rollback(conn)
         raise
+
+
+def _rollback(conn: Any) -> None:
+    """Roll back after a failure without hiding it.
+
+    A failed COMMIT (a DuckLake commit conflict, for example) has already ended
+    the transaction, and a second ROLLBACK error would replace the real cause.
+    """
+    try:
+        conn.execute("ROLLBACK")
+    except Exception as exc:  # noqa: BLE001  # reason: the original error is re-raised by the caller
+        logger.debug("ducklake_rollback_skipped", error=str(exc))
 
 
 SNAPSHOT_MACRO = "snapshot_for_date"

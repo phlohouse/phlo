@@ -58,6 +58,8 @@ class TestMutationCommandMaps:
             "dbt.test",
             "dbt.run",
             "dbt.publishing.scaffold",
+            "dbt.adopt",
+            "dbt.portability",
         }
         classified = READ_COMMANDS | MUTATION_COMMANDS
         assert classified == all_dbt
