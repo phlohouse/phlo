@@ -57,7 +57,7 @@ def test_start_names_the_enabled_service_no_package_provides(
 
     assert result.exit_code != 0
     assert "phlo.yaml enables airbyte, which no installed package provides" in result.output
-    assert "`phlo services remove airbyte`" in result.output
+    assert "Run: phlo services remove airbyte" in result.output
 
 
 def test_remove_forgets_the_enabled_service_no_package_provides(

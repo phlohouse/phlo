@@ -191,7 +191,11 @@ def add_cmd(
 
     if not phlo_dir.exists():
         logger.error("services_add_missing_phlo_dir", phlo_dir=str(phlo_dir))
-        raise click.ClickException(".phlo directory not found. Run 'phlo services init' first.")
+        raise user_error(
+            ".phlo directory not found.",
+            run="phlo services init",
+            reason_code="project_not_initialised",
+        )
 
     config = _load_project_config(config_file)
     discovery = ServiceDiscovery()
@@ -388,8 +392,9 @@ def _install_service_packages(names: list[str]) -> bool:
     except PluginInstallError as exc:
         raise click.ClickException(str(exc)) from exc
     if target == "project-env":
-        raise click.ClickException(
-            f"Added {', '.join(packages)} to the project. Run `uv run phlo services add "
-            f"{' '.join(names)}` to render it."
+        raise user_error(
+            f"Added {', '.join(packages)} to the project; run the command again to render it.",
+            run=f"uv run phlo services add {' '.join(names)}",
+            reason_code="rerun_required",
         )
     return True

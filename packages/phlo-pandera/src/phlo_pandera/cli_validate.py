@@ -13,6 +13,7 @@ import click
 from rich.console import Console
 from rich.table import Table
 
+from phlo.cli.output import user_error
 from phlo.logging import get_logger
 
 console = Console()
@@ -55,8 +56,10 @@ def validate_schema(
     """
     schema_path = Path(schema_file)
     if not schema_path.exists():
-        raise click.ClickException(
-            f"Schema file not found: {schema_path}\n\nRun: phlo workflow create"
+        raise user_error(
+            f"Schema file not found: {schema_path}",
+            run="phlo workflow create",
+            reason_code="schema_file_missing",
         )
 
     console.print(f"\n[bold blue]🔍 Validating Schema[/bold blue]: {schema_file}\n")

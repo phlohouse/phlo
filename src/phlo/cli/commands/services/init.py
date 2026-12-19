@@ -204,11 +204,13 @@ def _validate_production_credentials(
         logger.warning("production_default_credentials_allowed", variables=sorted(set(invalid)))
         click.echo(f"Warning: {message}", err=True)
         return True
-    raise click.ClickException(
+    raise user_error(
         "Production passwords must be non-empty, non-default, and independent: "
-        f"{variables}. Replace them with `phlo secrets set NAME` (or remove them with "
-        "`phlo secrets unset NAME` to have independent secrets generated), or pass "
-        "--allow-default-credentials to accept them."
+        f"{variables}. Replace each one (or remove it with `phlo secrets unset NAME` "
+        "to have an independent secret generated), or pass "
+        "--allow-default-credentials to accept them.",
+        run="phlo secrets set NAME",
+        reason_code="default_credentials",
     )
 
 
@@ -735,8 +737,10 @@ def _write_initial_secrets(
         click.echo(f"Stored the generated credentials in {provider.describe()}")
         return plaintext_file
     if encrypt and not shared_layout:
-        raise click.ClickException(
-            "--encrypt-secrets needs the shared .phlo layout; run `phlo services migrate` first."
+        raise user_error(
+            "--encrypt-secrets needs the shared .phlo layout; move the project to it first.",
+            run="phlo services migrate",
+            reason_code="layout_outdated",
         )
     if form == "plaintext" or (form == "absent" and not encrypt):
         write_sensitive_file(plaintext_file, content, allow_insecure=allow_insecure)
@@ -967,10 +971,12 @@ def _require_project_folder(config_file: Path) -> None:
     )
     if not other:
         return
-    raise click.ClickException(
+    raise user_error(
         f"{project_root} has no {PHLO_CONFIG_FILE} but isn't empty, so it doesn't look like a "
-        "phlo project. Run `phlo init` here first (add --force if you want the project "
-        "files alongside what is already in the folder), then run `phlo services init`."
+        "phlo project. Create the project here first (add --force if you want the project "
+        "files alongside what is already in the folder), then run `phlo services init`.",
+        run="phlo init",
+        reason_code="project_not_initialised",
     )
 
 

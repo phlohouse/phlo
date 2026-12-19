@@ -2203,7 +2203,7 @@ def test_services_init_refuses_a_non_empty_folder_without_a_project(
 
     assert result.exit_code == 1
     assert "doesn't look like a phlo project" in result.output
-    assert "Run `phlo init` here first" in result.output
+    assert "Run: phlo init" in result.output
     assert "Traceback" not in result.output
     assert not (tmp_path / "phlo.yaml").exists()
     assert not (tmp_path / ".phlo").exists()

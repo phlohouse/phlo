@@ -8,7 +8,9 @@ exit 2 and names the option to pass instead. Cancelling exits 130.
 
 from __future__ import annotations
 
+import ast
 import json
+import re
 from pathlib import Path
 
 import click
@@ -262,6 +264,46 @@ def test_no_option_prompts_while_parsing() -> None:
         if isinstance(param, click.Option) and param.prompt
     ]
     assert prompting == []
+
+
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+_RECOVERY_COMMAND = re.compile(r"`phlo [^`]+`|Run:? `?phlo |run `?phlo ")
+
+
+def _raw_click_errors() -> list[tuple[str, str]]:
+    """Return every ``click.ClickException(...)`` written in phlo's source, with its text."""
+    roots = [_REPO_ROOT / "src" / "phlo", *sorted((_REPO_ROOT / "packages").glob("*/src"))]
+    found = []
+    for root in roots:
+        for path in sorted(root.rglob("*.py")):
+            source = path.read_text(encoding="utf-8")
+            if "ClickException(" not in source:
+                continue
+            for node in ast.walk(ast.parse(source)):
+                if (
+                    isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Attribute)
+                    and node.func.attr == "ClickException"
+                ):
+                    where = f"{path.relative_to(_REPO_ROOT)}:{node.lineno}"
+                    found.append((where, ast.get_source_segment(source, node) or ""))
+    return found
+
+
+def test_errors_that_name_a_recovery_command_carry_it() -> None:
+    """A recovery command in the prose belongs in ``user_error(run=...)``.
+
+    That puts it in the ``Run:`` line people read and in ``next_steps`` for
+    ``--json`` callers; a raw ClickException gives agents nothing to run.
+    """
+    raw = [where for where, text in _raw_click_errors() if _RECOVERY_COMMAND.search(text)]
+    assert raw == []
+
+
+def test_error_text_does_not_repeat_click_prefix() -> None:
+    """Click already prints ``Error: `` before the message."""
+    doubled = [where for where, text in _raw_click_errors() if re.search(r'f?"Error: ', text)]
+    assert doubled == []
 
 
 @pytest.mark.parametrize("extra", [[], ["--json"]])

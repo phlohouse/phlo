@@ -212,7 +212,7 @@ def test_resume_empty_and_dry_run(monkeypatch, tmp_path, output_json, enabled):
 
 
 @pytest.mark.parametrize(
-    "contents,message", [("invalid", "Could not read"), ("{}", "Asset name is required")]
+    "contents,message", [("invalid", "Could not read"), ("{}", "names no asset")]
 )
 def test_resume_invalid_state_precedes_parallel_validation(
     monkeypatch, tmp_path, contents, message
@@ -336,8 +336,8 @@ class TestBackfillDateGeneration:
             backfill,
             ["test_asset", "--start-date", "2024-01-05", "--end-date", "2024-01-01"],
         )
-        assert result.exit_code == 1
-        assert "Start date must be before end date" in result.output
+        assert result.exit_code == 2
+        assert "must be on or before --end-date" in result.output
 
 
 def test_wap_backfill_creates_branch_before_each_partition(monkeypatch):
@@ -874,8 +874,8 @@ class TestBackfillValidation:
                 "2024-01-01,01-01-2024",  # Invalid format
             ],
         )
-        assert result.exit_code == 1
-        assert "Invalid partition date" in result.output
+        assert result.exit_code == 2
+        assert "01-01-2024 is not a YYYY-MM-DD date" in result.output
 
     def test_whitespace_handling(self):
         """Handle whitespace in date strings."""
@@ -904,15 +904,15 @@ class TestBackfillCLI:
             backfill,
             ["--start-date", "2024-01-01", "--end-date", "2024-01-05"],
         )
-        assert result.exit_code == 1
-        assert "Asset name is required" in result.output
+        assert result.exit_code == 2
+        assert "Pass the asset to backfill" in result.output
 
     def test_missing_date_arguments(self):
         """Require date range or explicit partitions."""
         runner = CliRunner()
         result = runner.invoke(backfill, ["test_asset"])
-        assert result.exit_code == 1
-        assert "Must specify either --start-date/--end-date or --partitions" in result.output
+        assert result.exit_code == 2
+        assert "Pass either --start-date and --end-date, or --partitions" in result.output
 
     @patch("phlo_dagster.cli_backfill.find_dagster_container", return_value="mock-container")
     @patch("phlo_dagster.cli_backfill.get_project_name", return_value="mock-project")
@@ -1016,8 +1016,8 @@ class TestBackfillCLI:
                 "--dry-run",
             ],
         )
-        assert result.exit_code == 1
-        assert "Parallel must be >= 1" in result.output
+        assert result.exit_code == 2
+        assert "must be 1 or more" in result.output
 
     @patch("phlo_dagster.cli_backfill.find_dagster_container", return_value="mock-container")
     @patch("phlo_dagster.cli_backfill.get_project_name", return_value="mock-project")
