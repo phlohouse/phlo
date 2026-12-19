@@ -23,7 +23,7 @@ from rich.console import Console
 from rich.syntax import Syntax
 from rich.table import Table
 
-from phlo.cli.output import user_error
+from phlo.cli.output import echo_json, json_option, user_error
 from phlo.logging import get_logger
 from phlo_pandera.cli_schema_codegen import generate as codegen_generate
 from phlo_pandera.cli_schema_utils import classify_schema_change, discover_pandera_schemas
@@ -124,7 +124,8 @@ def list(domain: Optional[str], format: str):
     is_flag=True,
     help="Show Iceberg schema equivalent",
 )
-def show(schema_name: str, iceberg: bool):
+@json_option
+def show(output_json: bool, schema_name: str, iceberg: bool):
     """Show a schema's fields, types, constraints, and descriptions.
 
     With --iceberg, prints the equivalent Iceberg schema instead.
@@ -147,6 +148,26 @@ def show(schema_name: str, iceberg: bool):
             sys.exit(1)
 
         schema_cls = schemas[schema_name]
+
+        if output_json:
+            echo_json(
+                {
+                    "name": schema_name,
+                    "module": schema_cls.__module__,
+                    "fields": [
+                        {
+                            "name": field_name,
+                            "type": str(field_type),
+                            "required": not (
+                                "Optional" in str(field_type) or "None" in str(field_type)
+                            ),
+                        }
+                        for field_name, field_type in schema_cls.__annotations__.items()
+                    ],
+                    "iceberg": _pandera_to_iceberg_example(schema_cls) if iceberg else None,
+                }
+            )
+            return
 
         # Show basic info
         console.print(f"\n[bold blue]{schema_name}[/bold blue]")
