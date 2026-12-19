@@ -425,7 +425,9 @@ def _redirected(out: Any, err: Any) -> Generator[tuple[Any, Any]]:
     try:
         os.dup2(out.fileno(), 1)
         os.dup2(err.fileno(), 2)
+        # reason: the streams must outlive this block (loggers keep them), so no `with`
         sys.stdout = open(1, "w", encoding="utf-8", closefd=False, buffering=1)  # noqa: SIM115
+        # reason: same as stdout above
         sys.stderr = open(2, "w", encoding="utf-8", closefd=False, buffering=1)  # noqa: SIM115
         yield out, err
     finally:
