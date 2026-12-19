@@ -215,12 +215,15 @@ def secrets_set(name: str, value: str | None, from_stdin: bool) -> None:
 
 @secrets_group.command("unset", cls=PhloCommand)
 @click.argument("name")
+@click.option("--yes", "-y", is_flag=True, help="Do not ask for confirmation.")
 @require_mutation_authorization("secrets.unset", resource_id=lambda ctx: ctx.params.get("name"))
-def secrets_unset(name: str) -> None:
-    """Remove a secret."""
+def secrets_unset(name: str, yes: bool) -> None:
+    """Remove a secret. Its value is gone afterwards; asks first."""
     phlo_dir = _phlo_dir()
     if name not in _guard(lambda: store.read_project_secrets(phlo_dir)):
         raise click.ClickException(f"{name} is not one of this project's secrets.")
+    click.echo(f"This deletes {name}'s value. It cannot be recovered.", err=True)
+    confirm_action(f"Remove {name}?", yes=yes, abort=True)
     path = _guard(lambda: store.update_project_secrets(phlo_dir, {name: None}))
     click.echo(f"Removed {name} from {_relative(path)}. {_APPLY_HINT}")
 
@@ -370,14 +373,22 @@ def recipients_add(recipient: str) -> None:
 
 @recipients_group.command("remove", cls=PhloCommand)
 @click.argument("recipient")
+@click.option("--yes", "-y", is_flag=True, help="Do not ask for confirmation.")
 @require_mutation_authorization("secrets.recipients.remove")
-def recipients_remove(recipient: str) -> None:
+def recipients_remove(recipient: str, yes: bool) -> None:
     """Stop an age key decrypting new versions of the secrets.
 
     The secrets are re-encrypted under a new data key. The removed key could
     have kept an older copy, so rotate the credentials too (`phlo secrets rotate`).
+    Asks first: whoever holds only that key loses access.
     """
     phlo_dir = _phlo_dir()
+    click.echo(
+        f"This re-encrypts the secrets without {recipient.strip()}: "
+        "whoever holds only that key can no longer decrypt them.",
+        err=True,
+    )
+    confirm_action("Remove this recipient?", yes=yes, abort=True)
     _guard(lambda: store.remove_recipient(phlo_dir, recipient))
     click.echo(
         f"{recipient.strip()} can no longer decrypt new versions of the secrets. "

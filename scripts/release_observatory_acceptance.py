@@ -1671,7 +1671,9 @@ def run_one(
         # An operator replaces it with a provider-owned server. Removing it must
         # leave an honest disabled state, never fake success rows.
         golden.run(
-            golden.command(str(config.operator_bin), "services", "remove", "trino-preview"),
+            golden.command(
+                str(config.operator_bin), "services", "remove", "trino-preview", "--yes"
+            ),
             cwd=config.project_dir,
         )
         start(config)

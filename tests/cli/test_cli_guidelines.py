@@ -269,6 +269,47 @@ def test_workflow_create_names_missing_options_without_a_terminal(
     assert not (tmp_path / "workflows").exists()
 
 
+DESTRUCTIVE = [
+    ("secrets", "unset"),
+    ("secrets", "recipients", "remove"),
+    ("secrets", "rotate"),
+    ("branch", "delete"),
+    ("services", "remove"),
+    ("services", "reset"),
+    ("services", "stop"),
+    ("wap", "discard"),
+    ("migrate", "schema", "apply"),
+]
+
+
+@pytest.mark.parametrize("path", DESTRUCTIVE, ids=[" ".join(p) for p in DESTRUCTIVE])
+def test_destructive_commands_ask_first_and_take_yes(path: tuple[str, ...]) -> None:
+    command = dict(COMMANDS)[path]
+    assert any("--yes" in getattr(param, "opts", []) for param in command.params), path
+
+
+def test_wap_discard_asks_before_recording(monkeypatch, tmp_path) -> None:
+    import phlo.wap_discard as wap_discard
+
+    recorded: list[str] = []
+
+    def fake_request(_root, run_id, *, actor, reason=None, approve=None):
+        if approve is not None:
+            approve()
+        recorded.append(run_id)
+        return {"run_id": run_id, "actor": actor}
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(wap_discard, "request_discard", fake_request)
+    refused = CliRunner().invoke(cli, ["wap", "discard", "run-1"])
+    assert refused.exit_code == 2, refused.output
+    assert "cannot be undone" in refused.stderr
+    assert recorded == []
+    approved = CliRunner().invoke(cli, ["wap", "discard", "run-1", "--yes"])
+    assert approved.exit_code == 0, approved.output
+    assert recorded == ["run-1"]
+
+
 def test_stopping_with_volumes_asks_first(tmp_path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
     runner = CliRunner()

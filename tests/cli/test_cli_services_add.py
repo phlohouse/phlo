@@ -67,7 +67,9 @@ def test_services_add_clears_disabled_after_remove_and_reenables_install_selecti
     monkeypatch.setattr(add_module, "_regenerate_compose", fake_regenerate_compose)
 
     runner = CliRunner()
-    remove_result = runner.invoke(remove_module.remove_cmd, ["prometheus", "--keep-running"])
+    remove_result = runner.invoke(
+        remove_module.remove_cmd, ["prometheus", "--keep-running", "--yes"]
+    )
     assert remove_result.exit_code == 0
 
     after_remove = yaml.safe_load(config_file.read_text())

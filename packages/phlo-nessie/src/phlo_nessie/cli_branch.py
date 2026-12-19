@@ -17,7 +17,7 @@ Example:
 Commands:
     list: List all branches with optional tag inclusion.
     create: Create a new branch from an existing reference.
-    delete: Delete a branch with optional force flag.
+    delete: Delete a branch after confirmation (--yes to skip).
     merge: Merge source branch into target branch.
     diff: Show differences between two branches.
 
@@ -33,7 +33,7 @@ from rich.console import Console
 from rich.table import Table
 
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
-from phlo.cli.output import service_unavailable_error, user_error
+from phlo.cli.output import confirm_action, service_unavailable_error, user_error
 from phlo.logging import get_logger
 from phlo_nessie.authorization import get_nessie_cli_adapter
 from phlo_nessie.settings import get_settings as get_nessie_settings
@@ -333,26 +333,19 @@ def create(branch_name: str, from_ref: str):
 
 @branch.command()
 @click.argument("branch_name")
-@click.option(
-    "--force",
-    is_flag=True,
-    help="Force delete non-empty branch",
-)
-def delete(branch_name: str, force: bool):
-    """Delete a branch.
-
-    Prevents accidental deletion of non-empty branches unless --force is used.
+@click.option("--yes", "-y", is_flag=True, help="Do not ask for confirmation.")
+def delete(branch_name: str, yes: bool):
+    """Delete a branch, and every commit only it holds. Asks first.
 
     Examples:
         phlo branch delete feature/old-branch
-        phlo branch delete feature/failed --force
+        phlo branch delete feature/failed --yes
 
     """
     enforce_surface_mutation_authorization("branch.delete", get_nessie_cli_adapter)
     logger.info(
         "nessie_branch_delete_requested",
         branch_name=branch_name,
-        force=force,
     )
     try:
         if branch_name == get_nessie_settings().nessie_default_ref:
@@ -393,13 +386,19 @@ def delete(branch_name: str, force: bool):
                     details={"Branch": branch_name},
                     run="phlo branch list",
                 )
+            click.echo(
+                f"This deletes branch {branch_name} at commit {branch_hash[:12]}. "
+                "Changes made only on it are lost.",
+                err=True,
+            )
+            confirm_action(f"Delete branch {branch_name}?", yes=yes, abort=True)
             client.delete_branch(branch=branch_name, hash_=branch_hash)
             console.print(f"[green]✓ Deleted branch: {branch_name}[/green]")
             logger.info(
                 "nessie_branch_delete_succeeded",
                 branch_name=branch_name,
             )
-        except click.ClickException:
+        except (click.ClickException, click.Abort):
             raise
         except Exception as e:
             logger.error(
@@ -414,13 +413,12 @@ def delete(branch_name: str, force: bool):
                 run="phlo branch list",
             ) from e
 
-    except click.ClickException:
+    except (click.ClickException, click.Abort):
         raise
     except Exception as e:
         logger.error(
             "nessie_branch_delete_terminated",
             branch_name=branch_name,
-            force=force,
             error=str(e),
             exc_info=True,
         )

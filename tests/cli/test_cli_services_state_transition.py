@@ -118,7 +118,9 @@ def test_services_state_transition_remove_add_list_start_flow(
 
     runner = CliRunner()
 
-    remove_result = runner.invoke(remove_module.remove_cmd, [prometheus.name, "--keep-running"])
+    remove_result = runner.invoke(
+        remove_module.remove_cmd, [prometheus.name, "--keep-running", "--yes"]
+    )
     assert remove_result.exit_code == 0
     after_remove = _load_project_config(config_file)
     assert after_remove["services"]["enabled"] == []

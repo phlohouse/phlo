@@ -18,7 +18,7 @@ import click
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
-from phlo.cli.output import json_envelope
+from phlo.cli.output import confirm_action, json_envelope
 from phlo.config.env import resolve_project_root
 from phlo.wap_approval import ApprovalError, Decision, decide, pending_approvals
 
@@ -125,9 +125,12 @@ def reject_cmd(run_id: str, candidate: str | None, reason: str, output_json: boo
 @wap_group.command("discard", cls=PhloCommand)
 @click.argument("run_id")
 @click.option("--reason", help="Why the staging data can go; kept with the run's evidence.")
+@click.option("--yes", "-y", is_flag=True, help="Do not ask for confirmation.")
 @_json_option
 @require_mutation_authorization("wap.discard")
-def discard_cmd(run_id: str, reason: str | None, output_json: bool = False) -> None:
+def discard_cmd(
+    run_id: str, reason: str | None, yes: bool = False, output_json: bool = False
+) -> None:
     """Delete an ended, unpublished run's staging branch now, not at retention.
 
     For runs that failed, were cancelled, never started, failed their checks,
@@ -138,8 +141,19 @@ def discard_cmd(run_id: str, reason: str | None, output_json: bool = False) -> N
     """
     from phlo.wap_discard import DiscardError, request_discard
 
+    def approve() -> None:
+        if not output_json:
+            click.echo(
+                f"This deletes run {run_id}'s staging branch and the data on it. "
+                "It cannot be undone.",
+                err=True,
+            )
+        confirm_action(f"Discard {run_id}'s staging data?", yes=yes, abort=True)
+
     try:
-        request = request_discard(resolve_project_root(), run_id, actor=_actor(), reason=reason)
+        request = request_discard(
+            resolve_project_root(), run_id, actor=_actor(), reason=reason, approve=approve
+        )
     except DiscardError as exc:
         if output_json:
             click.echo(json_envelope(status="error", errors=[str(exc)]))
