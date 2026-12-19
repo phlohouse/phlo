@@ -1,4 +1,4 @@
-"""Tests for the ``phlo validate-workflow`` command.
+"""Tests for ``phlo workflow check`` with any ingestion provider and on directories.
 
 The command delegates to phlo's shared workflow validation, so it works for
 any installed ingestion provider; the providers' own checks are tested in
@@ -9,19 +9,17 @@ from __future__ import annotations
 
 import sys
 import types
-
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from click.testing import CliRunner
 import pytest
+from click.testing import CliRunner
 
 from phlo import workflow_validation
 from phlo.capabilities.specs import AssetSpec, RunSpec
+from phlo.cli.commands.workflow import check_workflow_cmd
 from phlo.plugins.base import IngestionProviderPlugin, PluginMetadata
-
-from phlo_pandera.cli_validate import validate_workflow
 
 _REGISTERED: list[AssetSpec] = []
 
@@ -70,48 +68,98 @@ def _write(path: Path, body: str) -> Path:
     return path
 
 
-def test_validate_workflow_missing_file_prints_rerun_hint() -> None:
-    result = CliRunner().invoke(validate_workflow, ["workflows/ingestion/missing.py"])
+def test_check_missing_file_points_to_create() -> None:
+    result = CliRunner().invoke(check_workflow_cmd, ["workflows/ingestion/missing.py"])
 
     assert result.exit_code != 0
-    assert "phlo validate-workflow workflows/ingestion/missing.py" in result.output
+    assert "phlo workflow create" in result.output
 
 
-def test_validate_workflow_accepts_any_providers_workflow(monkeypatch, tmp_path) -> None:
+def test_check_accepts_any_providers_workflow(monkeypatch, tmp_path) -> None:
     _use_stand_in(monkeypatch)
     path = _write(
         tmp_path / "workflows" / "ingestion" / "shop" / "orders.py",
         '@register("orders", cron="0 2 * * *")\ndef orders():\n    pass',
     )
 
-    result = CliRunner().invoke(validate_workflow, [str(path)])
+    result = CliRunner().invoke(check_workflow_cmd, [str(path)])
 
     assert result.exit_code == 0, result.output
-    assert "Providers: standin" in result.output
+    assert "(standin)" in result.output
 
 
-def test_validate_workflow_reports_errors(monkeypatch, tmp_path) -> None:
+def test_check_reports_errors(monkeypatch, tmp_path) -> None:
     _use_stand_in(monkeypatch)
     path = _write(
         tmp_path / "workflows" / "ingestion" / "shop" / "orders.py",
         '@register("orders", cron="0 99 * * *")\ndef orders():\n    pass',
     )
 
-    result = CliRunner().invoke(validate_workflow, [str(path)])
+    result = CliRunner().invoke(check_workflow_cmd, [str(path)])
 
     assert result.exit_code == 1
     assert "hour field" in result.output
 
 
-def test_validate_workflow_directory(monkeypatch, tmp_path) -> None:
+def test_check_directory(monkeypatch, tmp_path) -> None:
     _use_stand_in(monkeypatch)
     folder = tmp_path / "workflows" / "ingestion" / "shop"
     _write(folder / "orders.py", '@register("orders")\ndef orders():\n    pass')
     _write(folder / "notes.py", "VALUE = 1")
     (folder / "__init__.py").write_text("", encoding="utf-8")
 
-    result = CliRunner().invoke(validate_workflow, [str(folder)])
+    result = CliRunner().invoke(check_workflow_cmd, [str(folder)])
 
     assert result.exit_code == 1
-    assert "orders.py" in result.output
+    assert "Workflow valid:" in result.output and "orders.py" in result.output
+    assert "Workflow not valid:" in result.output and "notes.py" in result.output
     assert "defines no ingestion workflow" in result.output
+    assert "__init__" not in result.output
+
+
+def test_check_directory_json_reports_every_file(monkeypatch, tmp_path) -> None:
+    import json
+
+    _use_stand_in(monkeypatch)
+    folder = tmp_path / "workflows" / "ingestion" / "shop"
+    _write(folder / "orders.py", '@register("orders")\ndef orders():\n    pass')
+
+    result = CliRunner().invoke(check_workflow_cmd, [str(folder), "--json"])
+
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    assert payload["data"]["valid"] is True
+    assert [Path(f["workflow_path"]).name for f in payload["data"]["files"]] == ["orders.py"]
+
+
+def test_check_directory_validates_inferred_schemas_and_keeps_json_clean(
+    monkeypatch, tmp_path
+) -> None:
+    import json
+
+    from phlo.cli.commands import workflow as workflow_commands
+
+    _use_stand_in(monkeypatch)
+    folder = tmp_path / "workflows" / "ingestion" / "shop"
+    _write(folder / "orders.py", 'print("noise")\n@register("orders")\ndef orders():\n    pass')
+    schema = tmp_path / "workflows" / "schemas" / "shop.py"
+    schema.parent.mkdir(parents=True)
+    schema.write_text("BROKEN = True\n", encoding="utf-8")
+    checked: list[str] = []
+
+    def failing_schema(path: str) -> None:
+        checked.append(path)
+        print("validator noise")
+        raise RuntimeError("no fields")
+
+    monkeypatch.setattr(workflow_commands, "_validate_schema_file", failing_schema)
+
+    result = CliRunner().invoke(check_workflow_cmd, [str(folder), "--json"])
+
+    assert result.exit_code == 1, result.output
+    payload = json.loads(result.output)
+    [entry] = payload["data"]["files"]
+    assert entry["valid"] is False
+    assert entry["schema_path"] == str(schema)
+    assert any("no fields" in error for error in entry["errors"])
+    assert checked == [str(schema)]

@@ -198,7 +198,7 @@ uv run phlo doctor
 
 uv run phlo materialize product_dimension --partition 2025-01-01
 uv run phlo materialize sales_facts --partition 2025-01-01
-uv run phlo catalog tables
+uv run phlo tables list
 ```
 
 See the [example README](../README.md) for the full ingestion order, backfill,

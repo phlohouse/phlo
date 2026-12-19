@@ -444,9 +444,9 @@ def _refresh_contracts(*, selection: str | None, force: bool) -> int:
     return refreshed_count
 
 
-@click.group("schema-migrate", cls=PhloGroup)
+@click.group("schema", cls=PhloGroup)
 def schema_migrate_group() -> None:
-    """Schema migration between quality schemas and storage tables."""
+    """Migrate a storage table to match its quality schema."""
 
 
 @schema_migrate_group.command()
@@ -476,9 +476,9 @@ def diff(
     """Show pending schema changes between quality schema and storage table.
 
     Examples:
-        phlo schema-migrate diff warehouse.customers
-        phlo schema-migrate diff warehouse.customers --schema-class CustomerSchema
-        phlo schema-migrate diff warehouse.customers --format json
+        phlo migrate schema diff warehouse.customers
+        phlo migrate schema diff warehouse.customers --schema-class CustomerSchema
+        phlo migrate schema diff warehouse.customers --format json
     """
     _, migration_plan = _build_migration_plan(
         table_name=table_name,
@@ -525,7 +525,7 @@ def plan(
     """Generate a migration plan for a table.
 
     Examples:
-        phlo schema-migrate plan warehouse.customers
+        phlo migrate schema plan warehouse.customers
     """
     _, migration_plan = _build_migration_plan(
         table_name=table_name,
@@ -594,9 +594,9 @@ def apply(
     confirmation (or --yes to skip the prompt).
 
     Examples:
-        phlo schema-migrate apply warehouse.customers
-        phlo schema-migrate apply warehouse.customers --yes
-        phlo schema-migrate apply warehouse.customers --dry-run
+        phlo migrate schema apply warehouse.customers
+        phlo migrate schema apply warehouse.customers --yes
+        phlo migrate schema apply warehouse.customers --dry-run
     """
     migrator, migration_plan = _build_migration_plan(
         table_name=table_name,
@@ -662,9 +662,9 @@ def history(table_name: str, limit: int, fmt: str) -> None:
     """Show schema version history for a table.
 
     Examples:
-        phlo schema-migrate history warehouse.customers
-        phlo schema-migrate history warehouse.customers --limit 5
-        phlo schema-migrate history warehouse.customers --format json
+        phlo migrate schema history warehouse.customers
+        phlo migrate schema history warehouse.customers --limit 5
+        phlo migrate schema history warehouse.customers --format json
     """
     migrator = _resolve_migrator().provider
 

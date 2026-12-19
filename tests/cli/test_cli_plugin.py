@@ -213,7 +213,7 @@ def test_plugin_list_accepts_provider_and_cli_type_aliases(setup_registry):
 
 def test_plugin_info_resolves_phlo_distribution_alias(setup_registry):
     """Info resolves common package-style names such as phlo-trino."""
-    result = CliRunner().invoke(plugin_group, ["info", "phlo-dummy-source", "--json"])
+    result = CliRunner().invoke(plugin_group, ["inspect", "phlo-dummy-source", "--json"])
 
     assert result.exit_code == 0
     data = json.loads(result.output)["data"]
@@ -1413,7 +1413,7 @@ def test_plugin_check_json_invalid_is_nonzero(monkeypatch, setup_registry):
 
 
 def test_plugin_info_json_missing_is_structured(setup_registry):
-    result = CliRunner().invoke(plugin_group, ["info", "nonexistent-plugin", "--json"])
+    result = CliRunner().invoke(plugin_group, ["inspect", "nonexistent-plugin", "--json"])
     assert result.exit_code == 1
     payload = json.loads(result.output)
     assert payload["reason_code"] == "plugin_not_found"

@@ -124,7 +124,7 @@ Inspect results:
 ```bash
 uv run phlo trino --execute 'SELECT count(*) FROM iceberg.raw.customer_dimension WHERE current_flag'
 uv run phlo trino --execute "SELECT count(*) FROM iceberg.raw.consent_safe_product WHERE is_exposed"
-uv run phlo catalog tables
+uv run phlo tables list
 ```
 
 Applying the update set and re-running the commerce replications demonstrates

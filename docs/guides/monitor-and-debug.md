@@ -240,10 +240,10 @@ Naming a service, or passing any of the options below except `--since` and `--fo
 Use metadata commands to establish whether the failure occurred before or after a table commit:
 
 ```bash
-phlo lineage show dlt_events
+phlo lineage inspect dlt_events
 phlo metrics summary
-phlo catalog tables
-phlo catalog history raw.events
+phlo tables list
+phlo tables history raw.events
 ```
 
 Lineage shows upstream and downstream assets, metrics summarises platform measurements, and catalog history proves whether a successful snapshot was committed.
@@ -281,7 +281,7 @@ The UI is exposed on port `3001` when the package's default mapping is used. `ph
 | Service unhealthy | `phlo services status` and service logs. | Restart the named service, then inspect its dependency and port mapping. |
 | Partition rejected | Materialisation output and partition format. | Use `--partition YYYY-MM-DD` and confirm the asset declares compatible partitions. |
 | Validation failure | Dagster asset checks and validation log. | Correct the source rows or schema constraint before retrying. |
-| Catalog not found | `phlo catalog tables` and Nessie/Trino logs. | Start the catalog services and use `phlo trino --catalog iceberg`. |
+| Catalog not found | `phlo tables list` and Nessie/Trino logs. | Start the catalog services and use `phlo trino --catalog iceberg`. |
 
 ## Verify
 

@@ -21,6 +21,10 @@ class WorkflowAuthoringError(RuntimeError):
     """Raised when a workflow authoring provider cannot complete a request."""
 
 
+class WorkflowProviderChoiceError(WorkflowAuthoringError):
+    """Raised when no single authoring provider can be chosen; the message says how to pick one."""
+
+
 @dataclass(frozen=True)
 class WorkflowCreateResult:
     """Normalized result returned by workflow authoring providers."""
@@ -92,15 +96,15 @@ def _resolve_workflow_authoring(provider: str | None) -> Any:
 
     available = list_capabilities("workflow_authoring")
     if provider:
-        raise WorkflowAuthoringError(
+        raise WorkflowProviderChoiceError(
             f"Workflow authoring provider {provider!r} is not available. "
             f"Available providers: {', '.join(available) or 'none'}."
         )
     if not available:
-        raise WorkflowAuthoringError(
+        raise WorkflowProviderChoiceError(
             'No workflow authoring provider is available. Install an ingestion provider such as "phlo-dlt" or "phlo-sling".'
         )
-    raise WorkflowAuthoringError(
+    raise WorkflowProviderChoiceError(
         "Multiple workflow authoring providers are available. "
         f"Choose one with --provider or configure phlo_default_capabilities.workflow_authoring. "
         f"Available providers: {', '.join(available)}."

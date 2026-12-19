@@ -86,11 +86,11 @@ phlo test dlt_events
 Validate schema syntax and workflow structure before using an integration test:
 
 ```bash
-phlo validate-schema workflows/schemas/csv.py
-phlo validate-workflow workflows/ingestion/csv/events.py
+phlo schema validate workflows/schemas/csv.py
+phlo workflow check workflows/ingestion/csv/events.py
 ```
 
-The schema gate reports syntax and integration issues. The workflow gate imports the file, finds the assets it defines with any installed ingestion provider (DLT, Sling, files or a third-party package), checks their cron expressions, and runs that provider's own checks, without requiring a full materialisation. `phlo workflow check` runs the same check.
+`phlo schema validate` loads the schema file and checks each schema's fields, constraints and descriptions. `phlo workflow check` imports the workflow file, finds the assets it defines with any installed ingestion provider (DLT, Sling, files or a third-party package), checks their cron expressions, runs that provider's own checks, and then validates the schema it infers from the workflow's domain, without requiring a full materialisation. Pass a folder, such as `workflows/ingestion/`, to check every workflow in it.
 
 ## Verify
 

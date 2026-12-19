@@ -19,7 +19,7 @@ READ_COMMANDS: frozenset[str] = frozenset(
         "lineage.column.upstream",
         "lineage.export",
         "lineage.impact",
-        "lineage.show",
+        "lineage.inspect",
         "lineage.status",
     ]
 )

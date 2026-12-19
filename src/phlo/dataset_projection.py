@@ -371,7 +371,7 @@ class DatasetAuthority:
         """Return the canonical Dataset projection.
 
         This dict is the single source every surface serializes: CLI
-        ``phlo dataset show --json`` emits it verbatim, the Observatory
+        ``phlo dataset inspect --json`` emits it verbatim, the Observatory
         Dataset Profile embeds it as ``canonical``, and Governance rows
         render its controls and readiness. Field order is stable and the
         readiness reasons keep the evaluator's deterministic order.

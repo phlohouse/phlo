@@ -52,7 +52,7 @@ uv run ruff check .
 ```bash
 docker compose up -d commerce-postgres
 uv run python scripts/seed_postgres.py --stage base
-uv run phlo validate-workflow workflows/sources/commerce_postgres/__init__.py
+uv run phlo workflow check workflows/sources/commerce_postgres/__init__.py
 ```
 
 Start the platform and replicate:

@@ -20,7 +20,6 @@ def test_authoring_commands_remain_discoverable() -> None:
     assert result.exit_code == 0
     assert "workflow" in result.output
     assert "schema" in result.output
-    assert "validate-workflow" in result.output
     assert "materialize" in result.output
     assert "status" in result.output
 
@@ -327,7 +326,7 @@ def test_workflow_create_prints_runnable_next_steps(monkeypatch, tmp_path) -> No
     assert "phlo materialize dlt_observations" in result.output
     assert "Inspect status: phlo status" in result.output
     assert "phlo schema validate workflows/schemas/weather.py" not in result.output
-    assert "phlo validate-workflow workflows/ingestion/weather/observations.py" not in result.output
+    assert "phlo workflow check workflows/ingestion/weather/observations.py" not in result.output
     assert "phlo status --select" not in result.output
     assert "phlo test weather" not in result.output
     assert "phlo services restart dagster" not in result.output
@@ -578,3 +577,20 @@ def test_init_with_absolute_path_uses_directory_name_for_project_metadata(tmp_pa
     assert (project_dir / "data" / ".gitkeep").exists()
     assert (project_dir / "plugins" / ".gitkeep").exists()
     assert "capabilities:" in (project_dir / "phlo.yaml").read_text()
+
+
+def test_workflow_create_says_which_provider_to_choose(monkeypatch, tmp_path) -> None:
+    """A provider choice error names its own fix instead of a bare failure."""
+    from phlo.workflow_authoring import WorkflowProviderChoiceError
+
+    def ambiguous(**_kwargs):
+        raise WorkflowProviderChoiceError("Multiple workflow authoring providers are available.")
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("phlo.cli.commands.workflow.create_workflow_with_provider", ambiguous)
+    result = CliRunner().invoke(
+        cli, ["workflow", "create", "--domain", "w", "--table", "t", "--unique-key", "id"]
+    )
+
+    assert result.exit_code == 1
+    assert "Multiple workflow authoring providers are available." in result.output + result.stderr

@@ -116,8 +116,8 @@ uv run phlo materialize dlt_users --partition 2025-01-15
 Verify both the table contract and the run:
 
 ```bash
-uv run phlo catalog describe raw.users
-uv run phlo catalog history raw.users
+uv run phlo tables inspect raw.users
+uv run phlo tables history raw.users
 uv run phlo status --assets
 ```
 

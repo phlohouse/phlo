@@ -93,7 +93,7 @@ Inspect results:
 ```bash
 uv run python scripts/inspect_branches.py --older-than-minutes 60
 uv run phlo trino --execute 'SELECT count(*), count(DISTINCT batch_id) FROM iceberg.raw.sensor_batches'
-uv run phlo catalog tables
+uv run phlo tables list
 ```
 
 ## Expected results

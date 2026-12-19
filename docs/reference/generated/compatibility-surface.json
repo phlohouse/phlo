@@ -1725,162 +1725,6 @@
       ]
     },
     {
-      "command": "phlo catalog",
-      "package": "phlo-nessie",
-      "parameters": []
-    },
-    {
-      "command": "phlo catalog describe",
-      "package": "phlo-nessie",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "table_name",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "text"
-        },
-        {
-          "default": "main",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "ref",
-          "nargs": 1,
-          "options": [
-            "--ref"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        }
-      ]
-    },
-    {
-      "command": "phlo catalog history",
-      "package": "phlo-nessie",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "table_name",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "text"
-        },
-        {
-          "default": 10,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "limit",
-          "nargs": 1,
-          "options": [
-            "--limit"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "integer"
-        },
-        {
-          "default": "main",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "ref",
-          "nargs": 1,
-          "options": [
-            "--ref"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "choices": [
-            "table",
-            "json"
-          ],
-          "default": "table",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_format",
-          "nargs": 1,
-          "options": [
-            "--format"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        }
-      ]
-    },
-    {
-      "command": "phlo catalog tables",
-      "package": "phlo-nessie",
-      "parameters": [
-        {
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "namespace",
-          "nargs": 1,
-          "options": [
-            "--namespace"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": "main",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "ref",
-          "nargs": 1,
-          "options": [
-            "--ref"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "choices": [
-            "table",
-            "json"
-          ],
-          "default": "table",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_format",
-          "nargs": 1,
-          "options": [
-            "--format"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        }
-      ]
-    },
-    {
       "command": "phlo commands",
       "package": "phlo",
       "parameters": [
@@ -2082,7 +1926,7 @@
       ]
     },
     {
-      "command": "phlo config show",
+      "command": "phlo config inspect",
       "package": "phlo",
       "parameters": [
         {
@@ -2528,6 +2372,71 @@
       ]
     },
     {
+      "command": "phlo dataset inspect",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "dataset_id",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "action",
+          "nargs": 1,
+          "options": [
+            "--action"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "choices": [
+            "durable",
+            "memory"
+          ],
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "store_mode",
+          "nargs": 1,
+          "options": [
+            "--store-mode"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
       "command": "phlo dataset list",
       "package": "phlo",
       "parameters": [
@@ -2806,71 +2715,6 @@
           "required": false,
           "secondary_options": [],
           "type": "file"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "command": "phlo dataset show",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "dataset_id",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "text"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "action",
-          "nargs": 1,
-          "options": [
-            "--action"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "choices": [
-            "durable",
-            "memory"
-          ],
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "store_mode",
-          "nargs": 1,
-          "options": [
-            "--store-mode"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
         },
         {
           "default": false,
@@ -4740,6 +4584,546 @@
       ]
     },
     {
+      "command": "phlo migrate schema",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "non_interactive",
+          "nargs": 1,
+          "options": [
+            "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo migrate schema apply",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "table_name",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "schema_class",
+          "nargs": 1,
+          "options": [
+            "--schema-class"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "migration_file",
+          "nargs": 1,
+          "options": [
+            "--migration-file"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "file"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": true,
+          "name": "rename",
+          "nargs": 1,
+          "options": [
+            "--rename"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "non_interactive",
+          "nargs": 1,
+          "options": [
+            "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "yes",
+          "nargs": 1,
+          "options": [
+            "--yes"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "dry_run",
+          "nargs": 1,
+          "options": [
+            "--dry-run"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo migrate schema diff",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "table_name",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "schema_class",
+          "nargs": 1,
+          "options": [
+            "--schema-class"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "migration_file",
+          "nargs": 1,
+          "options": [
+            "--migration-file"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "file"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": true,
+          "name": "rename",
+          "nargs": 1,
+          "options": [
+            "--rename"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "choices": [
+            "table",
+            "json"
+          ],
+          "default": "table",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "fmt",
+          "nargs": 1,
+          "options": [
+            "--format"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        }
+      ]
+    },
+    {
+      "command": "phlo migrate schema export-contract",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "table_name",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "schema_class",
+          "nargs": 1,
+          "options": [
+            "--schema-class"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_path",
+          "nargs": 1,
+          "options": [
+            "--output"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "file"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "force",
+          "nargs": 1,
+          "options": [
+            "--force"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo migrate schema history",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "table_name",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": 10,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "limit",
+          "nargs": 1,
+          "options": [
+            "--limit"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "integer"
+        },
+        {
+          "choices": [
+            "table",
+            "json"
+          ],
+          "default": "table",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "fmt",
+          "nargs": 1,
+          "options": [
+            "--format"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        }
+      ]
+    },
+    {
+      "command": "phlo migrate schema plan",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "table_name",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "schema_class",
+          "nargs": 1,
+          "options": [
+            "--schema-class"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "migration_file",
+          "nargs": 1,
+          "options": [
+            "--migration-file"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "file"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": true,
+          "name": "rename",
+          "nargs": 1,
+          "options": [
+            "--rename"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "choices": [
+            "table",
+            "json"
+          ],
+          "default": "table",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "fmt",
+          "nargs": 1,
+          "options": [
+            "--format"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        }
+      ]
+    },
+    {
+      "command": "phlo migrate schema scaffold-yaml",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "table_name",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "contract_path",
+          "nargs": 1,
+          "options": [
+            "--from-contract"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "file"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_path",
+          "nargs": 1,
+          "options": [
+            "--output"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "file"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "force",
+          "nargs": 1,
+          "options": [
+            "--force"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo migrate schema scaffold-yaml-recent",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": 24,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "since_hours",
+          "nargs": 1,
+          "options": [
+            "--since-hours"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "integer"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "limit",
+          "nargs": 1,
+          "options": [
+            "--limit"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "integer"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "force",
+          "nargs": 1,
+          "options": [
+            "--force"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
       "command": "phlo migrate status",
       "package": "phlo",
       "parameters": [
@@ -5532,7 +5916,7 @@
       ]
     },
     {
-      "command": "phlo plugin info",
+      "command": "phlo plugin inspect",
       "package": "phlo",
       "parameters": [
         {
@@ -6274,6 +6658,37 @@
       ]
     },
     {
+      "command": "phlo schema inspect",
+      "package": "phlo-pandera",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "schema_name",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "iceberg",
+          "nargs": 1,
+          "options": [
+            "--iceberg"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
       "command": "phlo schema list",
       "package": "phlo-pandera",
       "parameters": [
@@ -6314,37 +6729,6 @@
       ]
     },
     {
-      "command": "phlo schema show",
-      "package": "phlo-pandera",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "schema_name",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "text"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "iceberg",
-          "nargs": 1,
-          "options": [
-            "--iceberg"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
       "command": "phlo schema validate",
       "package": "phlo-pandera",
       "parameters": [
@@ -6352,550 +6736,44 @@
           "default": "Sentinel.UNSET",
           "envvar": null,
           "kind": "argument",
-          "name": "schema_path",
+          "name": "schema_file",
           "nargs": 1,
           "options": [],
           "required": true,
-          "type": "text"
-        }
-      ]
-    },
-    {
-      "command": "phlo schema-migrate",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "non_interactive",
-          "nargs": 1,
-          "options": [
-            "--non-interactive"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "command": "phlo schema-migrate apply",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "table_name",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "text"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "schema_class",
-          "nargs": 1,
-          "options": [
-            "--schema-class"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "migration_file",
-          "nargs": 1,
-          "options": [
-            "--migration-file"
-          ],
-          "required": false,
-          "secondary_options": [],
           "type": "file"
         },
         {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": true,
-          "name": "rename",
-          "nargs": 1,
-          "options": [
-            "--rename"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": false,
+          "default": true,
           "envvar": null,
           "is_flag": true,
           "kind": "option",
           "multiple": false,
-          "name": "output_json",
+          "name": "check_constraints",
           "nargs": 1,
           "options": [
-            "--json"
+            "--check-constraints"
           ],
           "required": false,
-          "secondary_options": [],
+          "secondary_options": [
+            "--no-check-constraints"
+          ],
           "type": "boolean"
         },
         {
-          "default": false,
+          "default": true,
           "envvar": null,
           "is_flag": true,
           "kind": "option",
           "multiple": false,
-          "name": "non_interactive",
+          "name": "check_descriptions",
           "nargs": 1,
           "options": [
-            "--non-interactive"
+            "--check-descriptions"
           ],
           "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "yes",
-          "nargs": 1,
-          "options": [
-            "--yes"
+          "secondary_options": [
+            "--no-check-descriptions"
           ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "dry_run",
-          "nargs": 1,
-          "options": [
-            "--dry-run"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "command": "phlo schema-migrate diff",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "table_name",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "text"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "schema_class",
-          "nargs": 1,
-          "options": [
-            "--schema-class"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "migration_file",
-          "nargs": 1,
-          "options": [
-            "--migration-file"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "file"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": true,
-          "name": "rename",
-          "nargs": 1,
-          "options": [
-            "--rename"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "choices": [
-            "table",
-            "json"
-          ],
-          "default": "table",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "fmt",
-          "nargs": 1,
-          "options": [
-            "--format"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        }
-      ]
-    },
-    {
-      "command": "phlo schema-migrate export-contract",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "table_name",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "text"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "schema_class",
-          "nargs": 1,
-          "options": [
-            "--schema-class"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_path",
-          "nargs": 1,
-          "options": [
-            "--output"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "file"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "force",
-          "nargs": 1,
-          "options": [
-            "--force"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "command": "phlo schema-migrate history",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "table_name",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "text"
-        },
-        {
-          "default": 10,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "limit",
-          "nargs": 1,
-          "options": [
-            "--limit"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "integer"
-        },
-        {
-          "choices": [
-            "table",
-            "json"
-          ],
-          "default": "table",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "fmt",
-          "nargs": 1,
-          "options": [
-            "--format"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        }
-      ]
-    },
-    {
-      "command": "phlo schema-migrate plan",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "table_name",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "text"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "schema_class",
-          "nargs": 1,
-          "options": [
-            "--schema-class"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "migration_file",
-          "nargs": 1,
-          "options": [
-            "--migration-file"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "file"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": true,
-          "name": "rename",
-          "nargs": 1,
-          "options": [
-            "--rename"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "choices": [
-            "table",
-            "json"
-          ],
-          "default": "table",
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "fmt",
-          "nargs": 1,
-          "options": [
-            "--format"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        }
-      ]
-    },
-    {
-      "command": "phlo schema-migrate scaffold-yaml",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "table_name",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "text"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "contract_path",
-          "nargs": 1,
-          "options": [
-            "--from-contract"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "file"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_path",
-          "nargs": 1,
-          "options": [
-            "--output"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "file"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "force",
-          "nargs": 1,
-          "options": [
-            "--force"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "command": "phlo schema-migrate scaffold-yaml-recent",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": 24,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "since_hours",
-          "nargs": 1,
-          "options": [
-            "--since-hours"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "integer"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "limit",
-          "nargs": 1,
-          "options": [
-            "--limit"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "integer"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "force",
-          "nargs": 1,
-          "options": [
-            "--force"
-          ],
-          "required": false,
-          "secondary_options": [],
           "type": "boolean"
         }
       ]
@@ -9528,6 +9406,162 @@
       ]
     },
     {
+      "command": "phlo tables",
+      "package": "phlo-nessie",
+      "parameters": []
+    },
+    {
+      "command": "phlo tables history",
+      "package": "phlo-nessie",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "table_name",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": 10,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "limit",
+          "nargs": 1,
+          "options": [
+            "--limit"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "integer"
+        },
+        {
+          "default": "main",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "ref",
+          "nargs": 1,
+          "options": [
+            "--ref"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "choices": [
+            "table",
+            "json"
+          ],
+          "default": "table",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_format",
+          "nargs": 1,
+          "options": [
+            "--format"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        }
+      ]
+    },
+    {
+      "command": "phlo tables inspect",
+      "package": "phlo-nessie",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "table_name",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": "main",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "ref",
+          "nargs": 1,
+          "options": [
+            "--ref"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "command": "phlo tables list",
+      "package": "phlo-nessie",
+      "parameters": [
+        {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "namespace",
+          "nargs": 1,
+          "options": [
+            "--namespace"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "main",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "ref",
+          "nargs": 1,
+          "options": [
+            "--ref"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "choices": [
+            "table",
+            "json"
+          ],
+          "default": "table",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_format",
+          "nargs": 1,
+          "options": [
+            "--format"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        }
+      ]
+    },
+    {
       "command": "phlo test",
       "package": "phlo",
       "parameters": [
@@ -10568,83 +10602,6 @@
       ]
     },
     {
-      "command": "phlo validate-schema",
-      "package": "phlo-pandera",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "schema_file",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "file"
-        },
-        {
-          "default": true,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "check_constraints",
-          "nargs": 1,
-          "options": [
-            "--check-constraints"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": true,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "check_descriptions",
-          "nargs": 1,
-          "options": [
-            "--check-descriptions"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "command": "phlo validate-workflow",
-      "package": "phlo-pandera",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "asset_file",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "path"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "fix",
-          "nargs": 1,
-          "options": [
-            "--fix"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
       "command": "phlo wap",
       "package": "phlo",
       "parameters": [
@@ -10788,7 +10745,7 @@
       ]
     },
     {
-      "command": "phlo wap pending",
+      "command": "phlo wap list",
       "package": "phlo",
       "parameters": [
         {
@@ -10932,7 +10889,7 @@
           "nargs": 1,
           "options": [],
           "required": true,
-          "type": "file"
+          "type": "path"
         },
         {
           "default": false,
@@ -11116,7 +11073,7 @@
     }
   ],
   "counts": {
-    "cli_commands": 209,
+    "cli_commands": 207,
     "entry_point_groups": 14,
     "entry_points": 66,
     "hook_event_types": 11,

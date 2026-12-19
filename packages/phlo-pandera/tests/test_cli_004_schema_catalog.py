@@ -3,7 +3,7 @@ Tests for spec 004: Schema & Catalog Management CLI commands.
 
 Tests cover:
 - phlo schema commands (list, show, diff, validate)
-- phlo catalog commands (tables, describe, history)
+- phlo tables commands (list, inspect, history)
 - phlo branch commands (list, create, delete, merge, diff)
 """
 
@@ -60,9 +60,9 @@ class TestSchemaCommands:
         assert "RawGlucoseEntries" in data
 
     def test_schema_show(self):
-        """Test phlo schema show command."""
+        """Test phlo schema inspect command."""
         runner = CliRunner()
-        result = runner.invoke(cli, ["schema", "show", "RawGlucoseEntries"], env=SCHEMA_ENV)
+        result = runner.invoke(cli, ["schema", "inspect", "RawGlucoseEntries"], env=SCHEMA_ENV)
 
         assert result.exit_code == 0
         assert "RawGlucoseEntries" in result.output
@@ -71,19 +71,19 @@ class TestSchemaCommands:
         assert "Fields:" in result.output
 
     def test_schema_show_not_found(self):
-        """Test phlo schema show with invalid schema."""
+        """Test phlo schema inspect with invalid schema."""
         runner = CliRunner()
-        result = runner.invoke(cli, ["schema", "show", "NonExistentSchema"], env=SCHEMA_ENV)
+        result = runner.invoke(cli, ["schema", "inspect", "NonExistentSchema"], env=SCHEMA_ENV)
 
         assert result.exit_code == 1
         assert "not found" in result.output.lower()
 
     def test_schema_show_iceberg(self):
-        """Test phlo schema show with Iceberg output."""
+        """Test phlo schema inspect with Iceberg output."""
         runner = CliRunner()
         result = runner.invoke(
             cli,
-            ["schema", "show", "RawGlucoseEntries", "--iceberg"],
+            ["schema", "inspect", "RawGlucoseEntries", "--iceberg"],
             env=SCHEMA_ENV,
         )
 
@@ -228,9 +228,11 @@ class RawObservations(PhloSchema):
         schema_file = str(FIXTURES_DIR / "schemas" / "glucose.py")
         result = runner.invoke(cli, ["schema", "validate", schema_file], env=SCHEMA_ENV)
 
-        assert result.exit_code == 0
-        assert "Schema Validation" in result.output
-        assert "All checks passed" in result.output
+        assert result.exit_code == 0, result.output
+        assert "Validating Schema" in result.output
+        assert "RawGlucoseEntries" in result.output
+        assert "PhloSchema" not in result.output
+        assert "All schemas are valid" in result.output
 
     def test_schema_validate_not_found(self):
         """Test phlo schema validate with nonexistent file."""

@@ -35,7 +35,7 @@ def _plugin_name_key(value: str) -> str:
     return normalized
 
 
-@click.command(name="info", cls=PhloCommand)
+@click.command(name="inspect", cls=PhloCommand)
 @click.argument("plugin_name")
 @click.option(
     "--type",
@@ -54,9 +54,9 @@ def info_cmd(plugin_name: str, plugin_type: str | None, output_json: bool) -> No
     """Show detailed plugin information.
 
     Examples:
-        phlo plugin info github              # Show info for 'github' plugin
-        phlo plugin info custom --type quality
-        phlo plugin info github --json
+        phlo plugin inspect github              # Show info for 'github' plugin
+        phlo plugin inspect custom --type quality
+        phlo plugin inspect github --json
     """
     try:
         all_plugins = list_plugins()
@@ -131,7 +131,7 @@ def info_cmd(plugin_name: str, plugin_type: str | None, output_json: bool) -> No
         raise user_error(
             "Error getting plugin info.",
             reason_code="plugin_info_failed",
-            run="phlo plugin info --help",
+            run="phlo plugin inspect --help",
         ) from e
 
 

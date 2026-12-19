@@ -22,7 +22,7 @@ You can now use Phlo as a learner and as an extender. You can create the tutoria
 
 Phlo discovers plugin families through entry-point groups such as `phlo.plugins.services`, `phlo.plugins.assets`, `phlo.plugins.quality`, `phlo.plugins.cli`, and `phlo.plugins.hooks`. The plugin API exports base classes for services, source connectors, quality providers, ingestion providers, transformations, catalogues, governance, assets, resources, orchestrators, CLI commands, and hooks.
 
-The smallest useful plugin should have one responsibility and a visible verification path. A service plugin supplies metadata and a service definition with an image, port, health check, and category. After installation, `phlo plugin list`, `phlo plugin info`, and `phlo plugin check` make discovery visible.
+The smallest useful plugin should have one responsibility and a visible verification path. A service plugin supplies metadata and a service definition with an image, port, health check, and category. After installation, `phlo plugin list`, `phlo plugin inspect`, and `phlo plugin check` make discovery visible.
 
 Hooks are for observation and reaction. A hook registration can filter event types, asset keys, or tags and choose a failure policy. Alerting can consume hook events. Lineage, telemetry, and evidence integrations can also translate events without taking over asset execution.
 
@@ -82,7 +82,7 @@ Install the package and inspect the discovered plugins:
 ```bash
 uv pip install -e .
 phlo plugin list
-phlo plugin info mydb
+phlo plugin inspect mydb
 phlo plugin check
 phlo services list
 ```

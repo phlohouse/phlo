@@ -118,7 +118,7 @@ def _declared_lineage(
     return edges
 
 
-@click.group(name="catalogue", help="Manage and synchronize the Phlo data catalogue.")
+@click.group(name="catalog", help="Manage and synchronize the Phlo data catalogue.")
 def catalog_group() -> None:
     """Phlo data catalogue CLI commands."""
 

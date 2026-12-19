@@ -55,7 +55,7 @@ Inspect lineage after an asset has run:
 
 ```bash
 phlo lineage status
-phlo lineage show dlt_events
+phlo lineage inspect dlt_events
 ```
 
 Check the alert configuration:

@@ -190,7 +190,7 @@ def test_cli_plugin_and_client_helpers(monkeypatch, tmp_path) -> None:
 
     cli_plugin = CatalogCliPlugin()
     assert cli_plugin.metadata.name == "catalog"
-    assert [cmd.name for cmd in cli_plugin.get_cli_commands()] == ["catalogue"]
+    assert [cmd.name for cmd in cli_plugin.get_cli_commands()] == ["catalog"]
 
     monkeypatch.setenv("PHLO_CATALOG_URL", "http://catalog.internal:8085/")
     monkeypatch.setenv("PHLO_CATALOG_INGEST_TOKEN", "  tok-123  ")

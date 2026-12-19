@@ -36,7 +36,7 @@ def test_schema_that_fails_to_import_is_a_failure_not_a_cancel(tmp_path) -> None
     schema_file = tmp_path / "broken.py"
     schema_file.write_text("import not_a_real_module_anywhere\n", encoding="utf-8")
 
-    result = CliRunner().invoke(cli, ["validate-schema", str(schema_file)])
+    result = CliRunner().invoke(cli, ["schema", "validate", str(schema_file)])
 
     assert result.exit_code == 1, result.output
     assert "Failed to load schema file" in result.output

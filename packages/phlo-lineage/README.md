@@ -44,7 +44,7 @@ Ingestion/Transform → emit lineage.edges → LineageHookPlugin → PostgreSQL
 
 ```bash
 # Query lineage for a table
-phlo lineage show bronze.users
+phlo lineage inspect bronze.users
 
 # Export lineage graph
 phlo lineage export --format json

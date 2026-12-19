@@ -12,7 +12,7 @@ The governance surface merges `@phlo.contract`, `@phlo.publish`, `@phlo.access`,
 
 Phlo stores immutable normalised schema snapshots in PostgreSQL. Registry lookup accepts `PHLO_REGISTRY_DB_URL`, `PHLO_LINEAGE_DB_URL`, or `DAGSTER_PG_DB_CONNECTION_STRING`.
 
-Use `phlo contracts snapshot` to store a snapshot and `phlo contracts check` to compare a table with its previous snapshot. Normal materialisation refreshes contracts unless you pass `--no-contract-refresh` to `phlo materialize`. Use `phlo schema-migrate` when the compatibility result requires a planned schema change.
+Use `phlo contracts snapshot` to store a snapshot and `phlo contracts check` to compare a table with its previous snapshot. Normal materialisation refreshes contracts unless you pass `--no-contract-refresh` to `phlo materialize`. Use `phlo migrate schema` when the compatibility result requires a planned schema change.
 
 ## Governance readiness
 
@@ -24,7 +24,7 @@ Use `phlo contracts snapshot` to store a snapshot and `phlo contracts check` to 
 
 Dataset IDs use `candidate:<table_id>` for candidates and `<table_id>` for promoted datasets. Candidate workflow states are `claimed`, `review`, `promoted`, and `rejected`. Publication states are `draft`, `published`, and `retired`.
 
-Use `phlo dataset list` to list canonical projections and `phlo dataset show <dataset-id>` to inspect one projection. `phlo dataset transition <dataset-id> <action>` applies `claim`, `review`, `promote`, `reject`, `publish`, or `retire` through the Dataset state store.
+Use `phlo dataset list` to list canonical projections and `phlo dataset inspect <dataset-id>` to inspect one projection. `phlo dataset transition <dataset-id> <action>` applies `claim`, `review`, `promote`, `reject`, `publish`, or `retire` through the Dataset state store.
 
 The durable store is provider-owned and is selected by default. The explicit `memory` mode is process-local test state. Set `PHLO_DATASET_STATE_STORE=memory` only for local experiments or tests, or install `phlo-postgres` for the durable dataset state capability.
 

@@ -65,15 +65,15 @@ class TestCommandClassification:
 
     def test_catalog_commands_are_read(self) -> None:
         """catalog commands should be classified as read."""
-        assert "catalog.tables" in READ_COMMANDS
-        assert "catalog.describe" in READ_COMMANDS
-        assert "catalog.history" in READ_COMMANDS
+        assert "tables.list" in READ_COMMANDS
+        assert "tables.inspect" in READ_COMMANDS
+        assert "tables.history" in READ_COMMANDS
 
     def test_resource_mapping(self) -> None:
         """Commands should map to correct resources."""
         assert COMMAND_RESOURCE_MAP["branch.create"] == "catalog"
         assert COMMAND_RESOURCE_MAP["branch.list"] == "catalog"
-        assert COMMAND_RESOURCE_MAP["catalog.tables"] == "catalog"
+        assert COMMAND_RESOURCE_MAP["tables.list"] == "catalog"
 
     def test_action_mapping(self) -> None:
         """Commands should map to correct actions."""
@@ -81,7 +81,7 @@ class TestCommandClassification:
         assert COMMAND_ACTION_MAP["branch.delete"] == "catalog.manage"
         assert COMMAND_ACTION_MAP["branch.merge"] == "catalog.manage"
         assert COMMAND_ACTION_MAP["branch.list"] == "catalog.read"
-        assert COMMAND_ACTION_MAP["catalog.tables"] == "catalog.read"
+        assert COMMAND_ACTION_MAP["tables.list"] == "catalog.read"
 
 
 def test_branch_merge_authorizes_implicit_source_delete(monkeypatch) -> None:

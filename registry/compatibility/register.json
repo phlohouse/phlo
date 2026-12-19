@@ -162,6 +162,204 @@
       "replacement": "/api/v1/service-definitions",
       "decision": "Maintainer decision 2026-12-08: pre-1.0 with no users outside the maintainer, so the unversioned paths were removed in the release that added their /api/v1 homes (ADR 0100).",
       "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo catalog",
+      "change": "changed",
+      "replacement": "Iceberg tables moved to phlo tables; phlo catalog now runs the phlo-catalog data catalogue commands (was phlo catalogue).",
+      "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so CLI commands were renamed outright to one name per concept (one verb for listing, `inspect` for one item's details), with no aliases.",
+      "without_deprecation": true,
+      "changed_in": "0.21.0"
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo catalog tables",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo tables list",
+      "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so CLI commands were renamed outright to one name per concept (one verb for listing, `inspect` for one item's details), with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo catalog describe",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo tables inspect",
+      "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so CLI commands were renamed outright to one name per concept (one verb for listing, `inspect` for one item's details), with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo catalog history",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo tables history",
+      "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so CLI commands were renamed outright to one name per concept (one verb for listing, `inspect` for one item's details), with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo config show",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo config inspect",
+      "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so CLI commands were renamed outright to one name per concept (one verb for listing, `inspect` for one item's details), with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo dataset show",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo dataset inspect",
+      "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so CLI commands were renamed outright to one name per concept (one verb for listing, `inspect` for one item's details), with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo plugin info",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo plugin inspect",
+      "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so CLI commands were renamed outright to one name per concept (one verb for listing, `inspect` for one item's details), with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo schema show",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo schema inspect",
+      "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so CLI commands were renamed outright to one name per concept (one verb for listing, `inspect` for one item's details), with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo schema validate <schema_path>",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo schema validate <schema_file> (loads the schema and checks its fields, as validate-schema did)",
+      "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so CLI commands were renamed outright to one name per concept (one verb for listing, `inspect` for one item's details), with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo schema-migrate",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo migrate schema",
+      "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so CLI commands were renamed outright to one name per concept (one verb for listing, `inspect` for one item's details), with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo schema-migrate apply",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo migrate schema apply",
+      "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so CLI commands were renamed outright to one name per concept (one verb for listing, `inspect` for one item's details), with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo schema-migrate diff",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo migrate schema diff",
+      "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so CLI commands were renamed outright to one name per concept (one verb for listing, `inspect` for one item's details), with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo schema-migrate export-contract",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo migrate schema export-contract",
+      "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so CLI commands were renamed outright to one name per concept (one verb for listing, `inspect` for one item's details), with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo schema-migrate history",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo migrate schema history",
+      "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so CLI commands were renamed outright to one name per concept (one verb for listing, `inspect` for one item's details), with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo schema-migrate plan",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo migrate schema plan",
+      "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so CLI commands were renamed outright to one name per concept (one verb for listing, `inspect` for one item's details), with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo schema-migrate scaffold-yaml",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo migrate schema scaffold-yaml",
+      "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so CLI commands were renamed outright to one name per concept (one verb for listing, `inspect` for one item's details), with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo schema-migrate scaffold-yaml-recent",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo migrate schema scaffold-yaml-recent",
+      "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so CLI commands were renamed outright to one name per concept (one verb for listing, `inspect` for one item's details), with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo validate-schema",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo schema validate",
+      "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so CLI commands were renamed outright to one name per concept (one verb for listing, `inspect` for one item's details), with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo validate-workflow",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo workflow check (accepts a folder)",
+      "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so CLI commands were renamed outright to one name per concept (one verb for listing, `inspect` for one item's details), with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo wap pending",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo wap list",
+      "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so CLI commands were renamed outright to one name per concept (one verb for listing, `inspect` for one item's details), with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo schema validate <schema_file>",
+      "change": "changed",
+      "changed_in": "0.21.0",
+      "replacement": "Now the full schema check; turn checks off with --no-check-constraints or --no-check-descriptions.",
+      "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so CLI commands were renamed outright to one name per concept (one verb for listing, `inspect` for one item's details), with no aliases.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo workflow check <workflow_file>",
+      "change": "changed",
+      "changed_in": "0.21.0",
+      "replacement": "Also accepts a folder and checks every workflow file in it.",
+      "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so CLI commands were renamed outright to one name per concept (one verb for listing, `inspect` for one item's details), with no aliases.",
+      "without_deprecation": true
     }
   ]
 }

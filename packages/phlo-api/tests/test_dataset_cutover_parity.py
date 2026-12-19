@@ -3,7 +3,7 @@
 CLI, Governance, and phlo-api must agree on one canonical Dataset
 projection: identical identity, owner, classifications, controls and
 evidence, readiness reasons in the evaluator's order, and publication
-state. Each test drives the CLI (``phlo dataset show --json``, ``phlo
+state. Each test drives the CLI (``phlo dataset inspect --json``, ``phlo
 governance check --json``) and the Observatory API (profile ``canonical``,
 ``/actions`` dispatch) against the same explicit memory-mode store in one
 process and asserts equality of the projections.
@@ -45,7 +45,7 @@ def _cli_projection(tmp_path, dataset_id: str = "gold.orders") -> dict:
     observatory._clear_read_model_cache()
     result = CliRunner().invoke(
         dataset_group,
-        ["show", dataset_id, "--json", "--store-mode", "memory"],
+        ["inspect", dataset_id, "--json", "--store-mode", "memory"],
         env={"PHLO_PROJECT_PATH": str(tmp_path)},
     )
     assert result.exit_code == 0, result.output

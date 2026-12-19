@@ -48,7 +48,7 @@ uv sync --group dev
 uv run python scripts/generate_fixtures.py --scale default
 uv run --with pytest pytest -q tests
 uv run --with ruff ruff check .
-uv run phlo validate-workflow workflows/ingestion/retail/files.py
+uv run phlo workflow check workflows/ingestion/retail/files.py
 
 uv run phlo services init --force --no-dev --profile observability
 uv run phlo services start --build
@@ -94,7 +94,7 @@ The second report's `target_hash_before` must equal the first report's
 ## Expected catalog results
 
 ```bash
-uv run phlo catalog tables
+uv run phlo tables list
 uv run phlo trino --execute 'SELECT count(*) FROM iceberg.raw.retail_sales_lines'
 uv run phlo trino --execute 'SELECT count(*) FROM iceberg.raw.inventory_balances'
 uv run phlo trino --execute 'SELECT * FROM iceberg.raw.daily_store_mart ORDER BY sales_date, store_id LIMIT 5'

@@ -150,7 +150,7 @@ def test_discover_command_hides_raw_sling_error(monkeypatch) -> None:
     assert "secret DSN" not in result.output
     assert "Error: Sling discovery failed" in result.output
     assert "Connection: PHLO_POSTGRES" in result.output
-    assert "Run: phlo sling conns" in result.output
+    assert "Run: phlo sling connections" in result.output
 
 
 def test_conns_command_hides_raw_native_sling_error(monkeypatch) -> None:

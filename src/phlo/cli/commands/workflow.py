@@ -11,8 +11,9 @@ through the workflow_validation capability.
 from __future__ import annotations
 
 import io
-from contextlib import redirect_stdout
+from contextlib import nullcontext, redirect_stdout
 from pathlib import Path
+from typing import Any
 
 import click
 
@@ -21,10 +22,15 @@ from phlo.capabilities.interfaces import WorkflowValidator
 from phlo.capabilities.resolver import resolve_capability
 from phlo.cli.output import json_envelope, prompt_missing, user_error
 from phlo.logging import get_logger
-from phlo.workflow_authoring import WorkflowCreateResult, create_workflow_with_provider
+from phlo.workflow_authoring import (
+    WorkflowCreateResult,
+    WorkflowProviderChoiceError,
+    create_workflow_with_provider,
+)
 from phlo.workflow_validation import (
     WorkflowCheck,
     WorkflowValidationError,
+    check_workflow_file,
     findings_text,
     validate_workflow_file,
 )
@@ -235,21 +241,103 @@ def create_workflow_cmd(
             table=table,
             error=str(exc),
         )
+        details = {"Workflow": workflow_type, "Dataset": f"{domain}.{table}"}
+        if isinstance(exc, WorkflowProviderChoiceError):
+            # Choosing a provider is the user's fix (such as --provider); say so.
+            details["Reason"] = str(exc)
         raise user_error(
             "could not create workflow",
-            details={
-                "Workflow": workflow_type,
-                "Dataset": f"{domain}.{table}",
-            },
+            details=details,
             run="phlo workflow create --help",
         ) from exc
 
 
+def _check_one_workflow(file: Path) -> dict[str, Any]:
+    """Check one workflow file and, when it is valid, the schema it infers."""
+    check = check_workflow_file(file)
+    errors = findings_text(check.errors)
+    schema_path = _infer_schema_path(file)
+    has_schema = bool(schema_path and schema_path.exists())
+    schema_validated = False
+    if check.valid and has_schema:
+        try:
+            _validate_schema_file(str(schema_path))
+            schema_validated = True
+        except click.ClickException as exc:
+            errors.append(exc.format_message())
+        except Exception as exc:
+            errors.append(f"Schema validation failed for {schema_path}: {exc}")
+    return {
+        "workflow_path": str(file),
+        "valid": check.valid and not errors,
+        "providers": list(check.providers),
+        "schema_path": str(schema_path) if has_schema else None,
+        "schema_validated": schema_validated,
+        "errors": errors,
+        "warnings": findings_text(check.warnings),
+    }
+
+
+def _check_workflow_directory(directory: Path, output_json: bool) -> None:
+    """Check every workflow file under a directory, reporting each one."""
+    files = sorted(f for f in directory.rglob("*.py") if not f.name.startswith("__"))
+    if not files:
+        raise user_error(
+            f"no workflow files in {directory}",
+            run="phlo workflow create",
+        )
+    results = []
+    for file in files:
+        # Imports and validators may print; keep that out of a JSON answer.
+        with redirect_stdout(io.StringIO()) if output_json else nullcontext():
+            result = _check_one_workflow(file)
+        results.append(result)
+        if output_json:
+            continue
+        state = "valid" if result["valid"] else "not valid"
+        providers = f" ({', '.join(result['providers'])})" if result["providers"] else ""
+        click.echo(f"Workflow {state}: {file}{providers}")
+        for error in result["errors"]:
+            click.echo(f"  Error: {error}")
+        for warning in result["warnings"]:
+            click.echo(f"  Warning: {warning}")
+        if result["schema_validated"]:
+            click.echo(f"  Schema valid: {result['schema_path']}")
+    invalid = [result["workflow_path"] for result in results if not result["valid"]]
+    if output_json:
+        click.echo(
+            json_envelope(
+                data={"valid": not invalid, "files": results},
+                errors=[f"Workflow is not valid: {path}" for path in invalid],
+            )
+        )
+        if invalid:
+            raise SystemExit(1)
+        return
+    if invalid:
+        raise user_error(
+            f"{len(invalid)} of {len(files)} workflow files are not valid",
+            run=f"phlo workflow check {invalid[0]}",
+        )
+    click.echo(
+        "The workflow file is valid."
+        if len(files) == 1
+        else f"All {len(files)} workflow files are valid."
+    )
+
+
 @workflow_group.command("check")
-@click.argument("workflow_file", type=click.Path(dir_okay=False))
+@click.argument("workflow_file", type=click.Path())
 @click.option("--json", "output_json", is_flag=True, help="Emit machine-readable JSON.")
 def check_workflow_cmd(workflow_file: str, output_json: bool) -> None:
-    """Validate a workflow and its inferred schema before materialization."""
+    """Validate a workflow and its inferred schema before materialization.
+
+    Pass a directory to check every workflow file under it.
+
+    Examples:
+        phlo workflow check workflows/ingestion/weather/observations.py
+        phlo workflow check workflows/ingestion/
+    """
     workflow_path = Path(workflow_file)
     if not workflow_path.exists():
         raise user_error(
@@ -257,6 +345,9 @@ def check_workflow_cmd(workflow_file: str, output_json: bool) -> None:
             missing=str(workflow_path),
             run="phlo workflow create",
         )
+    if workflow_path.is_dir():
+        _check_workflow_directory(workflow_path, output_json)
+        return
 
     schema_path = _infer_schema_path(workflow_path)
 

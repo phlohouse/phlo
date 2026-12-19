@@ -241,7 +241,7 @@ dbt models and phlo-transform models opt in with the `phlo:approve` tag, or with
 When the checks pass, the promotion sensor records `approval_required` and leaves the staged branch or snapshots unpublished. The candidate is the audit branch hash for branch WAP and the candidate snapshot IDs for snapshot WAP. Review and decide from the CLI, the API or the Observatory **Branches** page:
 
 ```bash
-phlo wap pending
+phlo wap list
 phlo wap approve RUN_ID --candidate HASH --reason "Row counts match the source"
 phlo wap reject RUN_ID --reason "Duplicate customers in the extract"
 ```
