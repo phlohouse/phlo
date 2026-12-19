@@ -11,8 +11,9 @@ through the workflow_validation capability.
 from __future__ import annotations
 
 import io
-from contextlib import redirect_stdout
+from contextlib import nullcontext, redirect_stdout
 from pathlib import Path
+from typing import Any
 
 import click
 
@@ -251,6 +252,32 @@ def create_workflow_cmd(
         ) from exc
 
 
+def _check_one_workflow(file: Path) -> dict[str, Any]:
+    """Check one workflow file and, when it is valid, the schema it infers."""
+    check = check_workflow_file(file)
+    errors = findings_text(check.errors)
+    schema_path = _infer_schema_path(file)
+    has_schema = bool(schema_path and schema_path.exists())
+    schema_validated = False
+    if check.valid and has_schema:
+        try:
+            _validate_schema_file(str(schema_path))
+            schema_validated = True
+        except click.ClickException as exc:
+            errors.append(exc.format_message())
+        except Exception as exc:
+            errors.append(f"Schema validation failed for {schema_path}: {exc}")
+    return {
+        "workflow_path": str(file),
+        "valid": check.valid and not errors,
+        "providers": list(check.providers),
+        "schema_path": str(schema_path) if has_schema else None,
+        "schema_validated": schema_validated,
+        "errors": errors,
+        "warnings": findings_text(check.warnings),
+    }
+
+
 def _check_workflow_directory(directory: Path, output_json: bool) -> None:
     """Check every workflow file under a directory, reporting each one."""
     files = sorted(f for f in directory.rglob("*.py") if not f.name.startswith("__"))
@@ -261,25 +288,21 @@ def _check_workflow_directory(directory: Path, output_json: bool) -> None:
         )
     results = []
     for file in files:
-        check = check_workflow_file(file)
-        results.append(
-            {
-                "workflow_path": str(file),
-                "valid": check.valid,
-                "providers": list(check.providers),
-                "errors": findings_text(check.errors),
-                "warnings": findings_text(check.warnings),
-            }
-        )
+        # Imports and validators may print; keep that out of a JSON answer.
+        with redirect_stdout(io.StringIO()) if output_json else nullcontext():
+            result = _check_one_workflow(file)
+        results.append(result)
         if output_json:
             continue
-        state = "valid" if check.valid else "not valid"
-        providers = f" ({', '.join(check.providers)})" if check.providers else ""
+        state = "valid" if result["valid"] else "not valid"
+        providers = f" ({', '.join(result['providers'])})" if result["providers"] else ""
         click.echo(f"Workflow {state}: {file}{providers}")
-        for error in findings_text(check.errors):
+        for error in result["errors"]:
             click.echo(f"  Error: {error}")
-        for warning in findings_text(check.warnings):
+        for warning in result["warnings"]:
             click.echo(f"  Warning: {warning}")
+        if result["schema_validated"]:
+            click.echo(f"  Schema valid: {result['schema_path']}")
     invalid = [result["workflow_path"] for result in results if not result["valid"]]
     if output_json:
         click.echo(

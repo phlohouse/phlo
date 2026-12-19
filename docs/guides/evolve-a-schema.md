@@ -90,7 +90,7 @@ phlo tables inspect raw.events
 phlo migrate schema history raw.events
 ```
 
-The `describe` output contains the new column, and migration history shows the applied version or plan outcome. If the migration is rejected, keep the old contract and use the reported compatibility reason to revise the schema.
+The `inspect` output contains the new column, and migration history shows the applied version or plan outcome. If the migration is rejected, keep the old contract and use the reported compatibility reason to revise the schema.
 
 ## Related
 

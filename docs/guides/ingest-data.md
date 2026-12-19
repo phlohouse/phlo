@@ -264,7 +264,7 @@ phlo tables inspect raw.users
 phlo tables history raw.users
 ```
 
-`describe` shows the columns from `UserSchema` plus four metadata columns that Phlo adds to every ingestion table: `_phlo_row_id`, `_phlo_ingested_at`, `_phlo_partition_date`, and `_phlo_run_id`. `history` shows one snapshot per successful run.
+`inspect` shows the columns from `UserSchema` plus four metadata columns that Phlo adds to every ingestion table: `_phlo_row_id`, `_phlo_ingested_at`, `_phlo_partition_date`, and `_phlo_run_id`. `history` shows one snapshot per successful run.
 
 To see the rows:
 

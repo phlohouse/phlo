@@ -130,3 +130,36 @@ def test_check_directory_json_reports_every_file(monkeypatch, tmp_path) -> None:
     payload = json.loads(result.output)
     assert payload["data"]["valid"] is True
     assert [Path(f["workflow_path"]).name for f in payload["data"]["files"]] == ["orders.py"]
+
+
+def test_check_directory_validates_inferred_schemas_and_keeps_json_clean(
+    monkeypatch, tmp_path
+) -> None:
+    import json
+
+    from phlo.cli.commands import workflow as workflow_commands
+
+    _use_stand_in(monkeypatch)
+    folder = tmp_path / "workflows" / "ingestion" / "shop"
+    _write(folder / "orders.py", 'print("noise")\n@register("orders")\ndef orders():\n    pass')
+    schema = tmp_path / "workflows" / "schemas" / "shop.py"
+    schema.parent.mkdir(parents=True)
+    schema.write_text("BROKEN = True\n", encoding="utf-8")
+    checked: list[str] = []
+
+    def failing_schema(path: str) -> None:
+        checked.append(path)
+        print("validator noise")
+        raise RuntimeError("no fields")
+
+    monkeypatch.setattr(workflow_commands, "_validate_schema_file", failing_schema)
+
+    result = CliRunner().invoke(check_workflow_cmd, [str(folder), "--json"])
+
+    assert result.exit_code == 1, result.output
+    payload = json.loads(result.output)
+    [entry] = payload["data"]["files"]
+    assert entry["valid"] is False
+    assert entry["schema_path"] == str(schema)
+    assert any("no fields" in error for error in entry["errors"])
+    assert checked == [str(schema)]
