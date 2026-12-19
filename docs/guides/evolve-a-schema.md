@@ -14,13 +14,13 @@ Use the schema commands to see the registered quality schema and the table contr
 
 ```bash
 phlo schema list
-phlo schema show events
+phlo schema inspect events
 phlo schema diff events
-phlo schema-migrate history raw.events
+phlo migrate schema history raw.events
 phlo contracts --help
 ```
 
-`schema show` prints fields and constraints, while migration history and contract commands show the storage-facing record against which a new materialisation is compared.
+`schema inspect` prints fields and constraints, while migration history and contract commands show the storage-facing record against which a new materialisation is compared.
 
 A contract snapshot is a versioned description of the table's expected columns, types, and compatibility metadata. Phlo stores project snapshots under `contracts/` so a schema change can be reviewed independently of the running table.
 
@@ -47,9 +47,9 @@ Generate a plan before mutating the table:
 
 ```bash
 phlo schema validate workflows/schemas/events.py
-phlo schema-migrate diff raw.events
-phlo schema-migrate plan raw.events
-phlo schema-migrate apply raw.events
+phlo migrate schema diff raw.events
+phlo migrate schema plan raw.events
+phlo migrate schema apply raw.events
 ```
 
 `diff` reports the pending quality-to-storage change, `plan` records the intended operation, and `apply` performs the provider-owned migration after confirmation. In automation, add `--non-interactive` and treat a required confirmation as a failure.
@@ -57,18 +57,18 @@ phlo schema-migrate apply raw.events
 | Command | Use |
 | --- | --- |
 | `phlo schema generate` | Generate a Pandera schema from a bounded DLT inference sample. |
-| `phlo schema-migrate scaffold-yaml` | Write migration scaffold YAML from a schema change. |
-| `phlo schema-migrate export-contract` | Export a current contract snapshot for a table. |
-| `phlo schema-migrate history` | Show applied schema versions and migration history. |
+| `phlo migrate schema scaffold-yaml` | Write migration scaffold YAML from a schema change. |
+| `phlo migrate schema export-contract` | Export a current contract snapshot for a table. |
+| `phlo migrate schema history` | Show applied schema versions and migration history. |
 
 ## 4. Rename a column as an explicit migration
 
 A rename is not the same operation as adding a new field. Preserve the old field until consumers are migrated, or create a migration scaffold that records the provider-supported rename explicitly:
 
 ```bash
-phlo schema-migrate scaffold-yaml raw.events --output .phlo/migrations/events-rename.yaml
-phlo schema-migrate plan raw.events --migration-file .phlo/migrations/events-rename.yaml
-phlo schema-migrate apply raw.events --migration-file .phlo/migrations/events-rename.yaml --yes
+phlo migrate schema scaffold-yaml raw.events --output .phlo/migrations/events-rename.yaml
+phlo migrate schema plan raw.events --migration-file .phlo/migrations/events-rename.yaml
+phlo migrate schema apply raw.events --migration-file .phlo/migrations/events-rename.yaml --yes
 ```
 
 The scaffold makes the old and new names reviewable. The plan output is the visible proof that Phlo recognised a rename rather than silently dropping a column.
@@ -86,8 +86,8 @@ The asset runs with the existing contract context and does not overwrite the sna
 ## Verify
 
 ```bash
-phlo catalog describe raw.events
-phlo schema-migrate history raw.events
+phlo tables inspect raw.events
+phlo migrate schema history raw.events
 ```
 
 The `describe` output contains the new column, and migration history shows the applied version or plan outcome. If the migration is rejected, keep the old contract and use the reported compatibility reason to revise the schema.

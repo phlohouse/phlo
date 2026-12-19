@@ -12,7 +12,7 @@ SURFACE_NAME = "phlo-nessie-cli"
 FRAMEWORK_TYPE = "cli"
 MUTATION_COMMANDS: frozenset[str] = frozenset(["branch.create", "branch.delete", "branch.merge"])
 READ_COMMANDS: frozenset[str] = frozenset(
-    ["branch.diff", "branch.list", "catalog.describe", "catalog.history", "catalog.tables"]
+    ["branch.diff", "branch.list", "tables.history", "tables.inspect", "tables.list"]
 )
 COMMAND_RESOURCE_MAP: dict[str, str] = {
     "branch.create": "catalog",
@@ -20,9 +20,9 @@ COMMAND_RESOURCE_MAP: dict[str, str] = {
     "branch.merge": "catalog",
     "branch.list": "catalog",
     "branch.diff": "catalog",
-    "catalog.tables": "catalog",
-    "catalog.describe": "catalog",
-    "catalog.history": "catalog",
+    "tables.list": "catalog",
+    "tables.inspect": "catalog",
+    "tables.history": "catalog",
 }
 COMMAND_ACTION_MAP: dict[str, str] = {
     "branch.create": "catalog.manage",
@@ -30,9 +30,9 @@ COMMAND_ACTION_MAP: dict[str, str] = {
     "branch.merge": "catalog.manage",
     "branch.list": "catalog.read",
     "branch.diff": "catalog.read",
-    "catalog.tables": "catalog.read",
-    "catalog.describe": "catalog.read",
-    "catalog.history": "catalog.read",
+    "tables.list": "catalog.read",
+    "tables.inspect": "catalog.read",
+    "tables.history": "catalog.read",
 }
 
 NessieCliSurfaceAdapter = cli_surface_adapter_class(

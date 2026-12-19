@@ -29,7 +29,7 @@ The normal data path still runs through Dagster. An asset run writes its table s
 List the tables in the tutorial project's catalogue:
 
 ```bash
-phlo catalog tables
+phlo tables list
 ```
 
 List the Nessie branches:

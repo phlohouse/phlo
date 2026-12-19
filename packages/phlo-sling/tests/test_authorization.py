@@ -43,7 +43,7 @@ class TestSlingSurfaceAdapter:
         adapter = SlingSurfaceAdapter()
         operations = adapter.list_operations()
         assert MUTATION_COMMANDS == {"sling.run"}
-        assert READ_COMMANDS == {"sling.conns", "sling.discover"}
+        assert READ_COMMANDS == {"sling.connections", "sling.discover"}
         assert len(operations) == len(MUTATION_COMMANDS)
         operation_names = {op["operation_name"] for op in operations}
         for cmd in MUTATION_COMMANDS:
@@ -89,7 +89,7 @@ class TestMutationCommandLists:
 
     def test_all_sling_commands_covered(self):
         """All sling subcommands are classified."""
-        all_sling = {"sling.run", "sling.conns", "sling.discover"}
+        all_sling = {"sling.run", "sling.connections", "sling.discover"}
         classified = READ_COMMANDS | MUTATION_COMMANDS
         unclassified = all_sling - classified
         assert unclassified == set(), f"Unclassified sling commands: {unclassified}"

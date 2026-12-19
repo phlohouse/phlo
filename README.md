@@ -63,7 +63,7 @@ uv run phlo services start
 uv run phlo doctor                      # every check should pass
 
 uv run phlo materialize dlt_events --partition 2025-01-15
-uv run phlo catalog tables              # raw.events is there
+uv run phlo tables list              # raw.events is there
 uv run phlo trino --catalog iceberg     # query it
 
 uv run phlo services stop
@@ -80,7 +80,7 @@ The [first pipeline tutorial](docs/getting-started/first-pipeline.md) walks thro
 - **One decorator family per stage.** `phlo.ingest`, `phlo.quality`, `phlo.publish` and `phlo.export`, with behaviour set by arguments (merge strategy, schema policy, strictness, freshness) rather than by separate decorators.
 - **Write-audit-publish.** Set `wap.enabled: true` in `phlo.yaml` and every `phlo materialize` and `phlo backfill` runs on its own Nessie branch, which is merged only after its checks pass. `phlo branch` lets you list, diff and merge branches yourself.
 - **Generated runtime.** `phlo services` renders, starts, upgrades and inspects the Compose stack from the packages you have installed. You don't hand-write Compose files.
-- **Schema change control.** `phlo schema-migrate` plans and applies table changes against your Pandera schemas; `phlo contracts` checks compatibility between snapshots.
+- **Schema change control.** `phlo migrate schema` plans and applies table changes against your Pandera schemas; `phlo contracts` checks compatibility between snapshots.
 - **Backup and restore.** `phlo backup create` captures every database, volume and generated secret in one consistent set; `phlo restore` puts it back in place and checks it.
 - **Operations as planned commands.** `phlo operations maintenance` shows a plan before it changes anything.
 - **Run evidence and audit.** Each run stores versioned evidence of its stages, lineage, quality results and catalog changes. `phlo audit` queries it and `phlo compliance export-evidence` packages it.

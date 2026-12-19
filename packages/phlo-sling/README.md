@@ -89,7 +89,7 @@ phlo sling run --source PHLO_POSTGRES --stream public.users --target PHLO_S3 --o
 phlo sling run --source PHLO_POSTGRES --stream public.users --target WAREHOUSE --object raw.users
 
 # List connections
-phlo sling conns
+phlo sling connections
 
 # Discover available streams
 phlo sling discover PHLO_POSTGRES

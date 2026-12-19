@@ -61,7 +61,7 @@ class TestMutationCommandMaps:
     def test_all_lineage_commands_covered(self):
         """All lineage subcommands are classified."""
         all_lineage = {
-            "lineage.show",
+            "lineage.inspect",
             "lineage.export",
             "lineage.impact",
             "lineage.status",

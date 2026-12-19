@@ -32,7 +32,7 @@ def test_pipeline_run_records_lineage_edges(project: LiveProject) -> None:
 
 
 def test_lineage_show_reads_the_project_store_from_the_host(project: LiveProject) -> None:
-    shown = project.phlo("lineage", "show", "raw.events").stdout
+    shown = project.phlo("lineage", "inspect", "raw.events").stdout
     assert "raw.events" in shown
     assert "upstream" in shown
 

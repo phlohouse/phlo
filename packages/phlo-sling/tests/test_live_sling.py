@@ -57,7 +57,7 @@ def test_generated_replication_file_runs_as_written(project: LiveProject) -> Non
 
 
 def test_connections_cover_the_project_database_and_object_store(project: LiveProject) -> None:
-    listed = project.phlo("sling", "conns", timeout=600).stdout
+    listed = project.phlo("sling", "connections", timeout=600).stdout
     assert "PHLO_POSTGRES" in listed
     assert "PHLO_S3" in listed
 

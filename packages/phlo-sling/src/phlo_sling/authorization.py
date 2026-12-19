@@ -12,7 +12,7 @@ from phlo.cli.authorization import CliSurfaceAdapter, cli_surface_adapter_class
 SURFACE_NAME = "phlo-sling"
 FRAMEWORK_TYPE = "cli"
 MUTATION_COMMANDS: frozenset[str] = frozenset(["sling.run"])
-READ_COMMANDS: frozenset[str] = frozenset(["sling.conns", "sling.discover"])
+READ_COMMANDS: frozenset[str] = frozenset(["sling.connections", "sling.discover"])
 COMMAND_RESOURCE_MAP: dict[str, str] = {"sling.run": "replication"}
 COMMAND_ACTION_MAP: dict[str, str] = {"sling.run": "replication.execute"}
 

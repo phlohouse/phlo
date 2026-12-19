@@ -54,7 +54,7 @@ phlo materialize dlt_events --partition 2025-01-15
 Inspect the resulting tables:
 
 ```bash
-phlo catalog tables
+phlo tables list
 ```
 
 Load a range of completed partitions with one Dagster run per partition:

@@ -206,7 +206,7 @@ def test_wait_exits_non_zero_with_the_reason(scheduler, output_json):
         assert json.loads(result.output)["reason_code"] == "approval_required"
     else:
         assert "Not published: approval_required" in result.output
-        assert "phlo wap pending" in result.output
+        assert "phlo wap list" in result.output
 
 
 def test_the_runner_is_told_who_launched(scheduler, monkeypatch):

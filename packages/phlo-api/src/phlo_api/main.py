@@ -540,7 +540,7 @@ def _list_contracts() -> list[dict[str, Any]]:
             # Unqualified tables land in the raw schema.
             qualified_table = table_name if "." in table_name else f"raw.{table_name}"
             # The first asset to declare a table owns its contract, as in
-            # `phlo schema-migrate`.
+            # `phlo migrate schema`.
             if qualified_table in contracts:
                 continue
             transform_refs = [

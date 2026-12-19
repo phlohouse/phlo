@@ -21,10 +21,15 @@ from phlo.capabilities.interfaces import WorkflowValidator
 from phlo.capabilities.resolver import resolve_capability
 from phlo.cli.output import json_envelope, prompt_missing, user_error
 from phlo.logging import get_logger
-from phlo.workflow_authoring import WorkflowCreateResult, create_workflow_with_provider
+from phlo.workflow_authoring import (
+    WorkflowCreateResult,
+    WorkflowProviderChoiceError,
+    create_workflow_with_provider,
+)
 from phlo.workflow_validation import (
     WorkflowCheck,
     WorkflowValidationError,
+    check_workflow_file,
     findings_text,
     validate_workflow_file,
 )
@@ -235,21 +240,81 @@ def create_workflow_cmd(
             table=table,
             error=str(exc),
         )
+        details = {"Workflow": workflow_type, "Dataset": f"{domain}.{table}"}
+        if isinstance(exc, WorkflowProviderChoiceError):
+            # Choosing a provider is the user's fix (such as --provider); say so.
+            details["Reason"] = str(exc)
         raise user_error(
             "could not create workflow",
-            details={
-                "Workflow": workflow_type,
-                "Dataset": f"{domain}.{table}",
-            },
+            details=details,
             run="phlo workflow create --help",
         ) from exc
 
 
+def _check_workflow_directory(directory: Path, output_json: bool) -> None:
+    """Check every workflow file under a directory, reporting each one."""
+    files = sorted(f for f in directory.rglob("*.py") if not f.name.startswith("__"))
+    if not files:
+        raise user_error(
+            f"no workflow files in {directory}",
+            run="phlo workflow create",
+        )
+    results = []
+    for file in files:
+        check = check_workflow_file(file)
+        results.append(
+            {
+                "workflow_path": str(file),
+                "valid": check.valid,
+                "providers": list(check.providers),
+                "errors": findings_text(check.errors),
+                "warnings": findings_text(check.warnings),
+            }
+        )
+        if output_json:
+            continue
+        state = "valid" if check.valid else "not valid"
+        providers = f" ({', '.join(check.providers)})" if check.providers else ""
+        click.echo(f"Workflow {state}: {file}{providers}")
+        for error in findings_text(check.errors):
+            click.echo(f"  Error: {error}")
+        for warning in findings_text(check.warnings):
+            click.echo(f"  Warning: {warning}")
+    invalid = [result["workflow_path"] for result in results if not result["valid"]]
+    if output_json:
+        click.echo(
+            json_envelope(
+                data={"valid": not invalid, "files": results},
+                errors=[f"Workflow is not valid: {path}" for path in invalid],
+            )
+        )
+        if invalid:
+            raise SystemExit(1)
+        return
+    if invalid:
+        raise user_error(
+            f"{len(invalid)} of {len(files)} workflow files are not valid",
+            run=f"phlo workflow check {invalid[0]}",
+        )
+    click.echo(
+        "The workflow file is valid."
+        if len(files) == 1
+        else f"All {len(files)} workflow files are valid."
+    )
+
+
 @workflow_group.command("check")
-@click.argument("workflow_file", type=click.Path(dir_okay=False))
+@click.argument("workflow_file", type=click.Path())
 @click.option("--json", "output_json", is_flag=True, help="Emit machine-readable JSON.")
 def check_workflow_cmd(workflow_file: str, output_json: bool) -> None:
-    """Validate a workflow and its inferred schema before materialization."""
+    """Validate a workflow and its inferred schema before materialization.
+
+    Pass a directory to check every workflow file under it.
+
+    Examples:
+        phlo workflow check workflows/ingestion/weather/observations.py
+        phlo workflow check workflows/ingestion/
+    """
     workflow_path = Path(workflow_file)
     if not workflow_path.exists():
         raise user_error(
@@ -257,6 +322,9 @@ def check_workflow_cmd(workflow_file: str, output_json: bool) -> None:
             missing=str(workflow_path),
             run="phlo workflow create",
         )
+    if workflow_path.is_dir():
+        _check_workflow_directory(workflow_path, output_json)
+        return
 
     schema_path = _infer_schema_path(workflow_path)
 

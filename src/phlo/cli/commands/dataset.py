@@ -2,7 +2,7 @@
 
 Canonical Dataset authority commands:
 
-- ``phlo dataset show <dataset_id>`` returns the one canonical Dataset
+- ``phlo dataset inspect <dataset_id>`` returns the one canonical Dataset
   projection built by :mod:`phlo.dataset_projection` over the core service:
   identity, owner, classifications, workflow/publication state, controls and
   evidence, ordered readiness reasons, and allowed transitions. ``--json``
@@ -76,7 +76,7 @@ def dataset_group() -> None:
     """Dataset workflow commands."""
 
 
-@dataset_group.command(name="show", cls=PhloCommand)
+@dataset_group.command(name="inspect", cls=PhloCommand)
 @click.argument("dataset_id")
 @click.option("--action", "action", default=None, help="Evaluate readiness for this action.")
 @click.option(

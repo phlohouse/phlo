@@ -52,7 +52,7 @@ eight events. The curated outputs are `flattened_events`, `sessions`,
 
 ```bash
 uv run phlo trino --execute 'SELECT count(*), count(DISTINCT event_id) FROM iceberg.raw.saas_events'
-uv run phlo catalog tables
+uv run phlo tables list
 ```
 
 The baseline produces four ordered sessions, activates only `acc-1`, and yields

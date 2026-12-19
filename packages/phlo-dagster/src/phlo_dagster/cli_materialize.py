@@ -745,7 +745,7 @@ def _report_wap_outcome(
         details.append(outcome.message)
     # A run held for approval needs a decision, anything else its record.
     next_step = (
-        "phlo wap pending"
+        "phlo wap list"
         if outcome.reason_code.startswith("approval_")
         else f"phlo logs --run {outcome.run_id[:8]}"
     )

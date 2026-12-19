@@ -16,7 +16,7 @@ Compatibility has more than one audience. A query may continue to parse after a 
 
 Phlo stores schema snapshots in the configured registry database. `phlo contracts snapshot` stores a snapshot for a table, and `phlo contracts check` compares the table with its previous snapshot. Normal materialisation refreshes contracts unless you pass `--no-contract-refresh`.
 
-`phlo schema-migrate` handles planned changes between quality schemas and storage tables. Its command group includes `diff`, `plan`, `apply`, `history`, contract export, and migration scaffolding. The exact operation depends on whether you are inspecting a difference, preparing a plan, or applying a change.
+`phlo migrate schema` handles planned changes between quality schemas and storage tables. Its command group includes `diff`, `plan`, `apply`, `history`, contract export, and migration scaffolding. The exact operation depends on whether you are inspecting a difference, preparing a plan, or applying a change.
 
 The migration workflow keeps inspection separate from mutation. `diff` shows pending changes. `plan` creates the intended migration. `apply` changes the storage table. `history` shows earlier schema versions. The scaffold commands create YAML instructions that you can review before applying them.
 
@@ -44,8 +44,8 @@ The snapshot command requires `--table` and `--schema-file`. The check command r
 Inspect the schema migration operations:
 
 ```bash
-phlo schema-migrate diff raw.events
-phlo schema-migrate plan raw.events
+phlo migrate schema diff raw.events
+phlo migrate schema plan raw.events
 ```
 
 Prepare a branch for a change:

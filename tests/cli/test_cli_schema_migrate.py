@@ -1,4 +1,4 @@
-"""Regression tests for schema-migrate CLI commands.
+"""Regression tests for `phlo migrate schema` CLI commands.
 
 Pins migrator resolution (explicit schema_migrator config, table_store
 derivation, deterministic failure on ambiguity), history/export/scaffold/
@@ -60,7 +60,7 @@ def test_schema_migrate_history_renders_timestamp_ms(monkeypatch) -> None:
     runner = CliRunner()
     result = runner.invoke(
         cli,
-        ["schema-migrate", "history", "warehouse.customers", "--limit", "5"],
+        ["migrate", "schema", "history", "warehouse.customers", "--limit", "5"],
     )
 
     assert result.exit_code == 0
@@ -79,7 +79,7 @@ def test_schema_migrate_history_backend_failure_is_clean_error(monkeypatch) -> N
         lambda: SchemaMigrationSpec(name="iceberg", provider=FakeMigrator()),
     )
 
-    result = CliRunner().invoke(cli, ["schema-migrate", "history", "warehouse.customers"])
+    result = CliRunner().invoke(cli, ["migrate", "schema", "history", "warehouse.customers"])
 
     assert result.exit_code == 1
     assert (
@@ -253,7 +253,7 @@ def test_schema_migrate_export_contract_writes_default_path(monkeypatch) -> None
     _patch_schema_resolution(monkeypatch)
     runner = CliRunner()
     with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
-        result = runner.invoke(cli, ["schema-migrate", "export-contract", "warehouse.customers"])
+        result = runner.invoke(cli, ["migrate", "schema", "export-contract", "warehouse.customers"])
         assert result.exit_code == 0
 
         contract_path = Path(".phlo/contracts/warehouse__customers.json")
@@ -337,11 +337,11 @@ def test_schema_migrate_scaffold_yaml_reads_contract(monkeypatch) -> None:
     runner = CliRunner()
     with tempfile.TemporaryDirectory() as workdir, contextlib.chdir(workdir):
         export_result = runner.invoke(
-            cli, ["schema-migrate", "export-contract", "warehouse.customers"]
+            cli, ["migrate", "schema", "export-contract", "warehouse.customers"]
         )
         assert export_result.exit_code == 0
 
-        result = runner.invoke(cli, ["schema-migrate", "scaffold-yaml", "warehouse.customers"])
+        result = runner.invoke(cli, ["migrate", "schema", "scaffold-yaml", "warehouse.customers"])
         assert result.exit_code == 0
 
         yaml_path = Path(".phlo/migrations/warehouse__customers.yaml")
@@ -376,7 +376,7 @@ def test_schema_migrate_scaffold_yaml_backend_failure_is_clean_error(monkeypatch
             lambda **kwargs: (_ for _ in ()).throw(RuntimeError("backend unavailable")),
         )
 
-        result = runner.invoke(cli, ["schema-migrate", "scaffold-yaml", "warehouse.customers"])
+        result = runner.invoke(cli, ["migrate", "schema", "scaffold-yaml", "warehouse.customers"])
 
         assert result.exit_code == 1
         assert "backend unavailable" in result.output
@@ -450,7 +450,8 @@ def test_schema_migrate_plan_passes_yaml_and_cli_renames(monkeypatch) -> None:
         result = runner.invoke(
             cli,
             [
-                "schema-migrate",
+                "migrate",
+                "schema",
                 "plan",
                 "warehouse.customers",
                 "--rename",
@@ -481,7 +482,8 @@ def test_schema_migrate_rename_conflict_tells_user_to_sort_yaml_or_cli(monkeypat
         result = runner.invoke(
             cli,
             [
-                "schema-migrate",
+                "migrate",
+                "schema",
                 "diff",
                 "warehouse.customers",
                 "--rename",
@@ -552,7 +554,8 @@ def test_schema_migrate_apply_refuses_rename_when_migrator_does_not_support_it(
         result = runner.invoke(
             cli,
             [
-                "schema-migrate",
+                "migrate",
+                "schema",
                 "apply",
                 "warehouse.customers",
                 "--rename",
@@ -617,7 +620,8 @@ def test_schema_migrate_apply_dry_run_refuses_unsupported_rename(monkeypatch) ->
         result = runner.invoke(
             cli,
             [
-                "schema-migrate",
+                "migrate",
+                "schema",
                 "apply",
                 "warehouse.customers",
                 "--rename",
@@ -662,13 +666,13 @@ def test_schema_migrate_scaffold_yaml_is_deterministic(monkeypatch) -> None:
             encoding="utf-8",
         )
 
-        first = runner.invoke(cli, ["schema-migrate", "scaffold-yaml", "warehouse.customers"])
+        first = runner.invoke(cli, ["migrate", "schema", "scaffold-yaml", "warehouse.customers"])
         assert first.exit_code == 0
         first_yaml = yaml.safe_load(Path(".phlo/migrations/warehouse__customers.yaml").read_text())
         first_operation_id = first_yaml["operations"][0]["operation_id"]
 
         second = runner.invoke(
-            cli, ["schema-migrate", "scaffold-yaml", "warehouse.customers", "--force"]
+            cli, ["migrate", "schema", "scaffold-yaml", "warehouse.customers", "--force"]
         )
         assert second.exit_code == 0
         second_yaml = yaml.safe_load(Path(".phlo/migrations/warehouse__customers.yaml").read_text())
@@ -737,7 +741,7 @@ def test_schema_migrate_scaffold_yaml_recent_reads_recent_contracts(monkeypatch)
 
         result = runner.invoke(
             cli,
-            ["schema-migrate", "scaffold-yaml-recent", "--since-hours", "24"],
+            ["migrate", "schema", "scaffold-yaml-recent", "--since-hours", "24"],
         )
         assert result.exit_code == 0
         assert "Generated 1 migration scaffolds." in result.output
@@ -784,7 +788,7 @@ def test_schema_migrate_scaffold_yaml_recent_continues_after_error(monkeypatch) 
 
         result = runner.invoke(
             cli,
-            ["schema-migrate", "scaffold-yaml-recent", "--since-hours", "24"],
+            ["migrate", "schema", "scaffold-yaml-recent", "--since-hours", "24"],
         )
         assert result.exit_code == 1
         assert "Generated 1 migration scaffolds." in result.output
@@ -993,7 +997,8 @@ def test_schema_migrate_scaffold_rejects_invalid_contract_before_discovery(
         result = runner.invoke(
             cli,
             [
-                "schema-migrate",
+                "migrate",
+                "schema",
                 "scaffold-yaml",
                 "warehouse.customers",
                 "--from-contract",
@@ -1185,7 +1190,7 @@ def test_apply_declined_confirmation_does_not_mutate(monkeypatch):
 
     monkeypatch.setattr(output, "is_interactive", lambda: True)
     monkeypatch.setattr(output.click, "confirm", decline)
-    result = CliRunner().invoke(cli, ["schema-migrate", "apply", "warehouse.customers"])
+    result = CliRunner().invoke(cli, ["migrate", "schema", "apply", "warehouse.customers"])
     assert result.exit_code == 130, result.output
     assert "Cancelled." in result.stderr
     assert not calls

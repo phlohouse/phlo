@@ -49,13 +49,13 @@ env_vars:
     description: Host port for the phlo-catalog HTTP service
   PHLO_CATALOG_URL:
     default: "http://localhost:8085"
-    description: Base URL of phlo-catalog for host-side `phlo catalogue` commands (containers get the in-network address)
+    description: Base URL of phlo-catalog for host-side `phlo catalog` commands (containers get the in-network address)
   PHLO_CATALOG_AUTH_MODE:
     default: ""
     description: Auth mode (dev, hardened, or empty to follow the lakehouse's sign-in)
   PHLO_CATALOG_INGEST_TOKEN:
     default: ""
-    description: Service token Phlo hooks and the `phlo catalogue` CLI push metadata with (catalog.ingest)
+    description: Service token Phlo hooks and the `phlo catalog` CLI push metadata with (catalog.ingest)
     secret: true
     rotate: restart
   PHLO_CATALOG_PROXY_KEY:

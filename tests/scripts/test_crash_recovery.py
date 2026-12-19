@@ -234,7 +234,7 @@ class FakeStack:
 
     def phlo(self, args, **_kwargs):
         self.calls.append(("phlo", tuple(args)))
-        if list(args[:2]) == ["wap", "pending"]:
+        if list(args[:2]) == ["wap", "list"]:
             return SimpleNamespace(stdout=json.dumps({"data": {"items": self.pending}}))
         return SimpleNamespace(stdout="")
 

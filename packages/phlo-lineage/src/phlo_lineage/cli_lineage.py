@@ -28,8 +28,8 @@ Asset Name Resolution:
 
 Example:
     >>> # Display lineage for an asset
-    $ phlo lineage show orders
-    $ phlo lineage show orders --direction upstream --depth 2
+    $ phlo lineage inspect orders
+    $ phlo lineage inspect orders --direction upstream --depth 2
     >>>
     >>> # Export to Graphviz
     $ phlo lineage export orders --format dot --output lineage.dot
@@ -143,7 +143,7 @@ def lineage_group():
     and cached for the duration of the CLI session.
 
     Example:
-        $ phlo lineage show orders
+        $ phlo lineage inspect orders
         $ phlo lineage export orders --format dot -o lineage.dot
         $ phlo lineage impact silver.stg_orders
 
@@ -151,13 +151,13 @@ def lineage_group():
         1. Ensure lineage database is configured (LINEAGE_DB_URL)
         2. Run pipeline to populate lineage graph
         3. Use 'phlo lineage status' to verify graph population
-        4. Explore with 'phlo lineage show <asset>'
+        4. Explore with 'phlo lineage inspect <asset>'
 
     """
     pass
 
 
-@lineage_group.command(name="show")
+@lineage_group.command(name="inspect")
 @click.argument("asset_name")
 @click.option(
     "--direction",
@@ -194,10 +194,10 @@ def show_lineage(asset_name: str, direction: str, depth: Optional[int]) -> None:
         - (ingestion), (transform), (publish): Asset type annotations
 
     Examples:
-        $ phlo lineage show orders
-        $ phlo lineage show orders --direction upstream
-        $ phlo lineage show orders --direction downstream --depth 2
-        $ phlo lineage show silver.stg_orders --depth 3
+        $ phlo lineage inspect orders
+        $ phlo lineage inspect orders --direction upstream
+        $ phlo lineage inspect orders --direction downstream --depth 2
+        $ phlo lineage inspect silver.stg_orders --depth 3
 
     Exit Codes:
         0: Success

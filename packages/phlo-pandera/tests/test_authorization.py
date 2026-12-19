@@ -57,12 +57,10 @@ class TestPanderaSurfaceAdapter:
         """All Pandera subcommands are classified."""
         all_pandera = {
             "schema.list",
-            "schema.show",
+            "schema.inspect",
             "schema.diff",
             "schema.validate",
             "schema.generate",
-            "validate-schema",
-            "validate-workflow",
         }
         assert READ_COMMANDS == all_pandera - {"schema.generate"}
         assert MUTATION_COMMANDS == {"schema.generate"}

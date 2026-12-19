@@ -3,7 +3,7 @@
 Adds the catalogue to a new project, runs the template pipeline and reads the
 catalogue back over its own API. The pipeline's hook pushes the table, its
 columns, its declared description, owner and ``pii`` column, the column mask
-from ``access_policies`` and its lineage; ``phlo catalogue sync`` then pushes
+from ``access_policies`` and its lineage; ``phlo catalog sync`` then pushes
 the same facts again without changing anything a person set.
 """
 
@@ -92,9 +92,9 @@ def test_pipeline_run_records_lineage_from_the_source(project: LiveProject) -> N
 
 def test_sync_is_idempotent_and_keeps_human_edits(project: LiveProject) -> None:
     asset = _events_asset(project)
-    project.phlo("catalogue", "sync")
+    project.phlo("catalog", "sync")
     before = len(_get(project, f"/api/v1/catalog/changes?asset_id={asset['id']}&limit=200"))
-    project.phlo("catalogue", "sync")
+    project.phlo("catalog", "sync")
     after = len(_get(project, f"/api/v1/catalog/changes?asset_id={asset['id']}&limit=200"))
     assert after == before
     synced = _events_asset(project)

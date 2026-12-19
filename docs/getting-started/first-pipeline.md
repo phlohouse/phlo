@@ -113,14 +113,14 @@ You can launch the same run from the Dagster UI. Select `dlt_events`, choose **M
 List the tables that the run created in the Nessie catalog:
 
 ```bash
-uv run phlo catalog tables
+uv run phlo tables list
 ```
 
 The output lists one table, `raw.events`. The `raw` namespace is where ingestion assets land. Inspect it:
 
 ```bash
-uv run phlo catalog describe raw.events
-uv run phlo catalog history raw.events
+uv run phlo tables inspect raw.events
+uv run phlo tables history raw.events
 ```
 
 `describe` shows the Iceberg schema, which matches `EventsSchema` plus the partition column. `history` shows one snapshot, written by the run you launched.

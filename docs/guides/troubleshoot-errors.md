@@ -70,11 +70,11 @@ Retry only the failed partition, then confirm the run and catalog snapshot.
 
 **Symptom:** An Iceberg operation cannot find the requested table.
 
-1. Run `phlo catalog tables` and confirm the namespace and table name.
+1. Run `phlo tables list` and confirm the namespace and table name.
 2. Check the active Nessie reference.
 3. Confirm that the upstream asset published the expected partition.
 
-Verify the table with `phlo catalog describe <schema.table>` before retrying the operation.
+Verify the table with `phlo tables inspect <schema.table>` before retrying the operation.
 
 ## PHLO-008
 
@@ -95,7 +95,7 @@ Verify that doctor reports no failure for the capability or service.
 2. Check that every field has a supported type and explicit nullability.
 3. Replace unsupported nested, extension, or untyped fields with supported representations.
 
-Run `phlo validate-schema <schema-file>` and verify that conversion succeeds.
+Run `phlo schema validate <schema-file>` and verify that conversion succeeds.
 
 ## PHLO-201
 
@@ -137,7 +137,7 @@ Verify source extraction with the same partition or cursor before rerunning the 
 3. Confirm the namespace and active reference.
 4. Inspect Nessie and object-store logs for the same request time.
 
-Verify that `phlo catalog tables` succeeds before retrying the original operation.
+Verify that `phlo tables list` succeeds before retrying the original operation.
 
 ## PHLO-401
 

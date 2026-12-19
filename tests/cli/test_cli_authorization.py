@@ -306,7 +306,7 @@ class TestMutationCommandLists:
             "plugin.install",
             "plugin.update",
             "plugin.list",
-            "plugin.info",
+            "plugin.inspect",
             "plugin.search",
             "plugin.check",
         }

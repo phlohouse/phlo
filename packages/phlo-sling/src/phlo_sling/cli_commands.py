@@ -107,7 +107,7 @@ def run_command(
         raise click.UsageError("Provide --replication YAML or --source/--stream.")
 
 
-@sling_group.command("conns")
+@sling_group.command("connections")
 @click.option("--auto/--no-auto", default=True, help="Include auto-discovered connections.")
 def conns_command(auto: bool) -> None:
     """List available Sling connections.
@@ -192,7 +192,7 @@ def discover_command(connection: str, schema: str | None, output_format: str) ->
         raise command_failed_error(
             "Sling discovery",
             details=[f"Connection: {connection}"],
-            run="phlo sling conns",
+            run="phlo sling connections",
         ) from exc
 
 
