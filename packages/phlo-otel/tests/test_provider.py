@@ -263,3 +263,43 @@ def test_shutdown_otel_resets_cached_providers(monkeypatch):
     assert provider._logger_provider is None
     assert provider._meter_provider is None
     assert provider._tracer_provider is None
+
+
+def test_shutdown_otel_isolates_provider_failures_and_resets_state(monkeypatch):
+    calls: list[str] = []
+
+    class FailingProvider:
+        def shutdown(self) -> None:
+            calls.append("logs")
+            raise RuntimeError("flush failed")
+
+    class RecordingProvider:
+        def __init__(self, name: str) -> None:
+            self._name = name
+
+        def shutdown(self) -> None:
+            calls.append(self._name)
+
+    monkeypatch.setattr(provider, "logger", Mock())
+    monkeypatch.setattr(provider, "_initialized", True)
+    monkeypatch.setattr(provider, "_logger_provider", FailingProvider())
+    monkeypatch.setattr(provider, "_meter_provider", RecordingProvider("metrics"))
+    monkeypatch.setattr(provider, "_tracer_provider", RecordingProvider("traces"))
+
+    provider.shutdown_otel()
+
+    assert calls == ["logs", "metrics", "traces"]
+    assert provider._initialized is False
+    assert provider._logger_provider is None
+    assert provider._meter_provider is None
+    assert provider._tracer_provider is None
+
+
+def test_get_log_emitter_short_circuits_when_logs_disabled(monkeypatch):
+    monkeypatch.setattr(provider, "_initialized", False)
+    monkeypatch.setattr(provider, "_logs_export_enabled", lambda: False)
+    init_spy = Mock()
+    monkeypatch.setattr(provider, "_ensure_initialized", init_spy)
+
+    assert provider.get_log_emitter() is None
+    init_spy.assert_not_called()

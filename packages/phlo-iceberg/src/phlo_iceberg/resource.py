@@ -50,7 +50,6 @@ Iceberg table operations as a Dagster-ready resource.
 
 import hashlib
 import json
-import os
 import re
 import tempfile
 from collections.abc import Sequence
@@ -61,10 +60,6 @@ from typing import Any, cast
 from urllib.parse import urlsplit
 
 from pandera.pandas import DataFrameModel
-from pyiceberg.catalog import Catalog
-from pyiceberg.schema import Schema
-from pyiceberg.table import Table
-
 from phlo.capabilities import (
     SAFE_MIN_RETENTION_HOURS,
     InventoryObject,
@@ -83,11 +78,15 @@ from phlo.capabilities.interfaces import (
     TableStateObservation,
     TableStoreSupport,
 )
-from phlo.exceptions import PhloConfigError
-from phlo.logging import get_logger
+from phlo.config.object_store import ListableObjectStore
 from phlo.config.secrets import require_secret
 from phlo.config.tls import ca_file
-from phlo.config.object_store import ListableObjectStore
+from phlo.exceptions import PhloConfigError
+from phlo.logging import get_logger
+from pyiceberg.catalog import Catalog
+from pyiceberg.schema import Schema
+from pyiceberg.table import Table
+
 from phlo_iceberg.catalog import get_catalog
 from phlo_iceberg.evidence import emit_mutation, table_state, unavailable_table_state
 from phlo_iceberg.history import history_to_table
@@ -168,7 +167,7 @@ def _retention_threshold(hours: int) -> str:
 
 
 def _snapshot_id(snapshot: object) -> int:
-    return int(getattr(snapshot, "snapshot_id"))
+    return int(cast(Any, snapshot).snapshot_id)
 
 
 def _snapshot_summary(snapshot: object) -> dict[str, object]:
@@ -975,7 +974,7 @@ class IcebergResource:
         # Read exactly the export's files as one dataset, whatever else shares their folder.
         with tempfile.TemporaryDirectory(prefix="phlo-import-") as staging:
             for index, path in enumerate(export.files):
-                os.symlink(path.resolve(), Path(staging) / f"part-{index:05d}.parquet")
+                (Path(staging) / f"part-{index:05d}.parquet").symlink_to(path.resolve())
             if replace and existing:
                 result = self.overwrite_parquet(
                     table_name=export.table_name, data_path=staging, override_ref=ref
@@ -1900,7 +1899,7 @@ class IcebergResource:
         """Build a provider-independent snapshot-retention plan."""
         table = self.get_catalog(override_ref=ref).load_table(table_name)
         snapshots = sorted(
-            list(table.snapshots()),
+            table.snapshots(),
             key=lambda snapshot: int(getattr(snapshot, "timestamp_ms", 0)),
             reverse=True,
         )

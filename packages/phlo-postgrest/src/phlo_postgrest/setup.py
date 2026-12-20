@@ -17,24 +17,22 @@ Usage:
 """
 
 from pathlib import Path
-from typing import Optional
 
 import psycopg2
-from psycopg2.extensions import ISOLATION_LEVEL_AUTOCOMMIT
-
 from phlo.config.env import load_project_env
-from phlo.logging import get_logger, setup_logging
 from phlo.config.secrets import require_secret
+from phlo.logging import get_logger, setup_logging
+from psycopg2.extensions import ISOLATION_LEVEL_AUTOCOMMIT
 
 logger = get_logger(__name__)
 
 
 def get_db_connection(
-    host: Optional[str] = None,
-    port: Optional[int] = None,
-    database: Optional[str] = None,
-    user: Optional[str] = None,
-    password: Optional[str] = None,
+    host: str | None = None,
+    port: int | None = None,
+    database: str | None = None,
+    user: str | None = None,
+    password: str | None = None,
 ):
     """Open an autocommit psycopg2 connection.
 
@@ -59,7 +57,7 @@ def execute_sql_file(conn, filepath: Path, verbose: bool = True):
     """Execute a SQL file on ``conn``, logging and re-raising on failure."""
     if verbose:
         logger.info("Executing: %s", filepath.name)
-    with open(filepath, "r") as f:
+    with filepath.open() as f:
         sql_content = f.read()
 
     cursor = conn.cursor()
@@ -101,11 +99,11 @@ def check_if_setup_complete(conn) -> bool:
 
 
 def setup_postgrest(
-    host: Optional[str] = None,
-    port: Optional[int] = None,
-    database: Optional[str] = None,
-    user: Optional[str] = None,
-    password: Optional[str] = None,
+    host: str | None = None,
+    port: int | None = None,
+    database: str | None = None,
+    user: str | None = None,
+    password: str | None = None,
     force: bool = False,
     verbose: bool = True,
 ):

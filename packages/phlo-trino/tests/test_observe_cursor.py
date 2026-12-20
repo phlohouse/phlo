@@ -11,9 +11,9 @@ from __future__ import annotations
 from typing import Any
 from unittest.mock import MagicMock
 
+import phlo.telemetry as phlo_observe
 import pytest
 
-import phlo.telemetry as phlo_observe
 from phlo_trino import telemetry as trino_telemetry
 from phlo_trino.resource import _ObservedCursor
 
@@ -28,7 +28,7 @@ class _RecordingScope:
 
     def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
         self.sink.append(("exit", exc_type))
-        return None
+        return
 
     def set(self, **attrs: Any) -> None:
         self.sink.append(("set", attrs))

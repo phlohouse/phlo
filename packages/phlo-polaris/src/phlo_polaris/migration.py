@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from phlo.logging import get_logger
+
 from phlo_polaris.catalog_backend import current_snapshot_id
 
 logger = get_logger(__name__)
@@ -44,9 +45,8 @@ def _load_source_catalog() -> Any:
     """Load the Nessie REST catalog as the migration source."""
     import os
 
-    from pyiceberg.catalog import load_catalog
-
     from phlo.plugins.object_store import object_store_addressing
+    from pyiceberg.catalog import load_catalog
 
     store = object_store_addressing()
     host = os.environ.get("NESSIE_HOST", "nessie")

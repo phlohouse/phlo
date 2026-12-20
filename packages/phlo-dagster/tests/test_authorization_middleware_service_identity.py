@@ -16,16 +16,6 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
-from graphql import GraphQLError
-
-from phlo.capabilities import AuthPrincipal
-from phlo.security.adapters import EnforcementResult
-from phlo.security.service_identity import (
-    PHLO_CORRELATION_HEADER,
-    create_service_token,
-)
-from phlo_dagster.authorization_middleware import DagsterGraphQLAuthorizationMiddleware
-from phlo_dagster.authorization import resolve_graphql_operation
 from _oidc_test_helpers import (
     AUDIENCE,
     ISSUER,
@@ -34,6 +24,16 @@ from _oidc_test_helpers import (
     key_and_jwks,
     token,
 )
+from graphql import GraphQLError
+from phlo.capabilities import AuthPrincipal
+from phlo.security.adapters import EnforcementResult
+from phlo.security.service_identity import (
+    PHLO_CORRELATION_HEADER,
+    create_service_token,
+)
+
+from phlo_dagster.authorization import resolve_graphql_operation
+from phlo_dagster.authorization_middleware import DagsterGraphQLAuthorizationMiddleware
 
 
 def _build_info(

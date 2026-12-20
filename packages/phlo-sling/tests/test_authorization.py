@@ -9,13 +9,13 @@ policy allow/deny.
 from __future__ import annotations
 
 import pytest
-
 from phlo_testing.authorization_surface import (
     assert_mutation_enforcement_allows_and_denies,
     assert_read_commands_allow_without_enforcement,
     assert_unknown_command_denied,
     reset_surface_adapter_singleton,
 )
+
 from phlo_sling.authorization import (
     COMMAND_ACTION_MAP,
     COMMAND_RESOURCE_MAP,
@@ -42,8 +42,8 @@ class TestSlingSurfaceAdapter:
     def test_list_operations(self):
         adapter = SlingSurfaceAdapter()
         operations = adapter.list_operations()
-        assert MUTATION_COMMANDS == {"sling.run"}
-        assert READ_COMMANDS == {"sling.connections", "sling.discover"}
+        assert {"sling.run"} == MUTATION_COMMANDS
+        assert {"sling.connections", "sling.discover"} == READ_COMMANDS
         assert len(operations) == len(MUTATION_COMMANDS)
         operation_names = {op["operation_name"] for op in operations}
         for cmd in MUTATION_COMMANDS:

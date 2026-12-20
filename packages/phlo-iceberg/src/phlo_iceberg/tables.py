@@ -41,12 +41,18 @@ import contextlib
 import warnings
 from collections.abc import Generator
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal, cast
 
+import phlo.telemetry as phlo_observe
 import pyarrow as pa
 import pyarrow.parquet as pq
+from phlo.capabilities import SAFE_MIN_RETENTION_HOURS, resolve_capability
+from phlo.capabilities import StaleTableRevision as CoreStaleTableRevision
+from phlo.helpers import deduplicate_arrow_by_unique_key
+from phlo.logging import get_logger
+from phlo.plugins.observatory_settings import get_operational_settings
 from pydantic import PrivateAttr
 from pyiceberg.exceptions import CommitFailedException, TableAlreadyExistsError
 from pyiceberg.expressions import BoundSetPredicate, In
@@ -54,12 +60,6 @@ from pyiceberg.io.pyarrow import schema_to_pyarrow
 from pyiceberg.schema import Schema
 from pyiceberg.table import Table
 
-from phlo.capabilities import SAFE_MIN_RETENTION_HOURS, resolve_capability
-from phlo.capabilities import StaleTableRevision as CoreStaleTableRevision
-from phlo.helpers import deduplicate_arrow_by_unique_key
-from phlo.logging import get_logger
-from phlo.plugins.observatory_settings import get_operational_settings
-import phlo.telemetry as phlo_observe
 from phlo_iceberg import concurrency as iceberg_concurrency
 from phlo_iceberg import telemetry as iceberg_telemetry
 from phlo_iceberg.catalog import create_namespace, get_catalog
@@ -109,8 +109,8 @@ def _catalog_system_for_ref() -> str:
         name = str(getattr(resolution, "name", "") or "")
         if name:
             return name
-    except Exception:  # noqa: BLE001 - entity naming must never break writes
-        pass
+    except Exception:  # noqa: BLE001  # reason: entity naming must never break writes
+        logger.debug("iceberg_catalog_system_fallback", exc_info=True)
     return "nessie"
 
 
@@ -655,10 +655,8 @@ def merge_to_table(
                 unique_key=unique_key,
             )
             _finish_iceberg_commit(commit_op, table)
-            try:
+            with contextlib.suppress(Exception):
                 commit_op.set(rows_removed=rows_deleted)
-            except Exception:  # noqa: BLE001
-                pass
         rows_inserted = len(arrow_table)
 
     except Exception as exc:
@@ -1094,7 +1092,7 @@ def remove_orphan_files(
         )
 
     table = get_catalog(ref=ref).load_table(table_name)
-    orphan_files = _unreferenced_data_files(table, datetime.now(timezone.utc) - retention)
+    orphan_files = _unreferenced_data_files(table, datetime.now(UTC) - retention)
 
     logger.info(
         "orphan_files_found_dry_run",

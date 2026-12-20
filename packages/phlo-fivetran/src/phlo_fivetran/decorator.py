@@ -20,7 +20,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from phlo.capabilities import (
     AssetSpec,
@@ -386,8 +386,8 @@ def fivetran(
         )
         _FIVETRAN_ASSETS[:] = [item for item in _FIVETRAN_ASSETS if item.key != spec.key]
         _FIVETRAN_ASSETS.append(spec)
-        setattr(func, "_phlo_fivetran_source", source)
-        setattr(func, "_phlo_asset_keys", (spec.key,))
+        cast(Any, func)._phlo_fivetran_source = source
+        cast(Any, func)._phlo_asset_keys = (spec.key,)
         return func
 
     return decorator

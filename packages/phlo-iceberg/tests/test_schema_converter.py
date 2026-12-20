@@ -14,7 +14,6 @@ from pandera.pandas import DataFrameModel, Field
 
 pytest.importorskip("pyiceberg")
 
-from phlo_iceberg.schema_conversion import SchemaConversionError, pandera_to_iceberg
 from pyiceberg.types import (
     BinaryType,
     BooleanType,
@@ -24,6 +23,8 @@ from pyiceberg.types import (
     StringType,
     TimestamptzType,
 )
+
+from phlo_iceberg.schema_conversion import SchemaConversionError, pandera_to_iceberg
 
 
 class TestBasicTypeMapping:

@@ -8,11 +8,9 @@ Loaded through the phlo plugin entry-point mechanism at startup rather than impo
 
 from __future__ import annotations
 
-
 from phlo.plugins.base import cli_command_plugin_class
 
 from phlo_clickstack.cli import clickstack_group
-
 
 ClickStackCliPlugin = cli_command_plugin_class(
     "ClickStackCliPlugin",

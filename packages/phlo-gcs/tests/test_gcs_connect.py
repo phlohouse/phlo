@@ -5,10 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from phlo.connect import ConnectContext, ConnectCredential, ConnectEndpoint, fill_secrets
 from phlo.connect.clients import BUILTIN_CLIENTS
 from phlo.connect.plan import build_plan
+
 from phlo_gcs.plugin import GCSResourceProvider
 
 _GCS = {"object_store": {"provider": "gcs", "location": "gs://acme-lake/phlo", "project": "acme"}}

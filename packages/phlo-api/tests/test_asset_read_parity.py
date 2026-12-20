@@ -8,22 +8,24 @@ from dataclasses import replace
 
 import pyarrow as pa
 import pytest
+from phlo.capabilities.interfaces import (
+    AuthenticatedSession,
+    AuthorizationDecision,
+    AuthPrincipal,
+    AuthResult,
+)
+from phlo.plugins import observatory_settings
+from phlo_iceberg import resource as iceberg_catalog
+from phlo_iceberg import tables
 from pyiceberg.catalog.sql import SqlCatalog
 from pyiceberg.schema import Schema
 from pyiceberg.types import LongType, NestedField
+from test_v1_api import _asset_inventory_response
+from test_v1_api import client as client
 
-from phlo.capabilities.interfaces import (
-    AuthPrincipal,
-    AuthResult,
-    AuthenticatedSession,
-    AuthorizationDecision,
-)
-from phlo.plugins import observatory_settings
 from phlo_api.api import authentication, operation_controls, v1_assets
 from phlo_api.api.asset_preview_filters import preview_filters, preview_where
 from phlo_api.errors import BadGatewayError
-from phlo_iceberg import resource as iceberg_catalog, tables
-from test_v1_api import _asset_inventory_response, client as client
 
 
 @pytest.mark.parametrize(
@@ -275,6 +277,7 @@ def test_snapshot_history_reports_actual_current_not_newest(rollback_data):
 
 def test_rollback_optimistic_commit_rejects_race_after_revision_check(rollback_data, monkeypatch):
     from types import SimpleNamespace
+
     from pyiceberg.exceptions import CommitFailedException
 
     _, catalogs, snapshots, payload, _, _ = rollback_data

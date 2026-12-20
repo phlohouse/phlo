@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from phlo.connect import ConnectContext
+
 from phlo_minio.plugin import MinioResourceProvider
 
 

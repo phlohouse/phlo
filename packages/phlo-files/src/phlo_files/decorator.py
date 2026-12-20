@@ -21,7 +21,7 @@ import re
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import replace
 from datetime import timedelta
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from phlo.capabilities import AssetSpec, RunResult, RuntimeContext, WatchSpec
 from phlo.contracts import SLA, Consumer
@@ -206,9 +206,7 @@ def files(
     pii_catalogue, pii_content = _split_policy(pii, "pii")
     retention_catalogue, retention_content = _split_retention(retention)
     if parsers:
-        from phlo_files.parsing import ParserRegistry
-
-        from phlo_files.parsing import ParserError
+        from phlo_files.parsing import ParserError, ParserRegistry
 
         registry = ParserRegistry.installed()
         for parser_name in parsers.values():
@@ -313,8 +311,8 @@ def files(
         _FILE_ASSETS.append(
             _own(content_spec, source, "content", refresh, common_metadata, deps=[catalogue_key])
         )
-        setattr(func, "_phlo_files_source", source)
-        setattr(func, "_phlo_asset_keys", (catalogue_key, content_key))
+        cast(Any, func)._phlo_files_source = source
+        cast(Any, func)._phlo_asset_keys = catalogue_key, content_key
         return func
 
     return decorator

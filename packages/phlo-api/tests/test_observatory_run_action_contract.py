@@ -17,13 +17,13 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-
 from phlo.run_evidence import PipelineRun, SQLiteRunEvidenceStore
-from phlo_api.main import app
 from security_test_support import (  # noqa: F401
     _regulated_api_boundary,
     authenticated_client,
 )
+
+from phlo_api.main import app
 from phlo_api.observatory_api import observatory
 from phlo_api.observatory_api.observatory_models import ObservatoryAction
 from phlo_api.observatory_api.run_action_contract import (

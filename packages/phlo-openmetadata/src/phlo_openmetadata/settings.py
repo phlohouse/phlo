@@ -16,13 +16,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pydantic import Field
-from pydantic_settings import BaseSettings, SettingsConfigDict
-
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
 from phlo.config.network import resolve_host
 from phlo.config.secrets import require_secret
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
 from phlo_openmetadata.capabilities import (
     resolve_query_engine_catalog,
     resolve_query_engine_service_type,

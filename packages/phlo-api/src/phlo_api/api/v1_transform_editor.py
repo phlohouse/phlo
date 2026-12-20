@@ -5,12 +5,13 @@ from __future__ import annotations
 import asyncio
 import hashlib
 from dataclasses import replace
-from uuid import uuid4
-from urllib.parse import urlencode
 from importlib import import_module
 from typing import Annotated, Any, Literal
+from urllib.parse import urlencode
+from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Path, Query, Request
+from phlo.rbac.models import CanonicalAction
 from pydantic import Field, StringConstraints
 from sqlglot import exp, parse_one
 from sqlglot.optimizer.scope import traverse_scope
@@ -22,21 +23,20 @@ from phlo_api.api.operation_controls import (
     project_root,
     reclamation_guard,
     replay_or_execute_async,
-    resolve_idempotency_claim,
     require_scope,
+    resolve_idempotency_claim,
     validate_payload_retention,
 )
 from phlo_api.api.v1 import _target
 from phlo_api.api.v1_assets import _assets, v1_transform
-from phlo_api.candidate_runtime import CandidateEvidence, CandidateHandoff, CandidateReconciliation
-from phlo.rbac.models import CanonicalAction
 from phlo_api.api.v1_query_sql import InvalidWorkspaceQuery, validate_workspace_query
+from phlo_api.candidate_runtime import CandidateEvidence, CandidateHandoff, CandidateReconciliation
+from phlo_api.errors import BackendUnavailableError, NotFoundError
 from phlo_api.observatory_api.v1_preview import (
     PreviewUnavailable,
     preview_catalog,
     resolve_trino_url,
 )
-from phlo_api.errors import BackendUnavailableError, NotFoundError
 from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, enforce_http_operation
 from phlo_api.settings import get_process_settings
 from phlo_api.v1_contract import Environment, WireModel

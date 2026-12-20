@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from phlo.exceptions import PhloConfigError
 from phlo.helpers.testing import FakeRuntimeContext
+
 from phlo_airbyte.assets import (
     clear_airbyte_assets,
     get_airbyte_assets,

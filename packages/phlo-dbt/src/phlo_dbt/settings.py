@@ -21,14 +21,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pydantic import Field, computed_field, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
-
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
 from phlo.config.network import resolve_host
 from phlo.config.process import get_process_settings
 from phlo.logging import get_logger
+from pydantic import Field, computed_field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from phlo_dbt.discovery import find_dbt_projects
 

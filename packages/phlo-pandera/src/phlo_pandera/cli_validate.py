@@ -7,14 +7,13 @@ Validates Pandera schemas and Phlo configurations.
 import importlib.util
 import sys
 from pathlib import Path
-from typing import Any, List, Tuple
+from typing import Any
 
 import click
-from rich.console import Console
-from rich.table import Table
-
 from phlo.cli.output import echo_json, json_option, user_error
 from phlo.logging import get_logger
+from rich.console import Console
+from rich.table import Table
 
 console = Console()
 logger = get_logger(__name__)
@@ -91,7 +90,7 @@ def validate_schema(
 
     # Validate each schema
     all_valid = True
-    results: List[dict[str, Any]] = []
+    results: list[dict[str, Any]] = []
     for schema_class in schema_classes:
         is_valid = _validate_single_schema(
             schema_class,
@@ -161,7 +160,7 @@ def _project_import_root(file_path: Path) -> Path:
     return Path(*parts[:workflows_index])
 
 
-def _find_pandera_schemas(module: Any) -> List[Any]:
+def _find_pandera_schemas(module: Any) -> list[Any]:
     """Find all Pandera DataFrameModel subclasses in a module."""
     # pandera.DataFrameModel is a deprecated alias class, not the base that
     # pandera.pandas models (and PhloSchema) subclass.
@@ -184,9 +183,9 @@ def _find_pandera_schemas(module: Any) -> List[Any]:
 
 def _field_warnings(
     schema: Any, check_constraints: bool, check_descriptions: bool
-) -> List[Tuple[str, str]]:
+) -> list[tuple[str, str]]:
     """Warn about fields without a description, and numeric fields without constraints."""
-    warnings: List[Tuple[str, str]] = []
+    warnings: list[tuple[str, str]] = []
     for field_name, field in schema.columns.items():
         if check_descriptions and not (field.description and field.description.strip()):
             warnings.append((field_name, "Missing description"))
@@ -206,7 +205,7 @@ def _validate_single_schema(
     check_constraints: bool,
     check_descriptions: bool,
     quiet: bool = False,
-    results: List[dict[str, Any]] | None = None,
+    results: list[dict[str, Any]] | None = None,
 ) -> bool:
     """Validate one Pandera schema class; returns True when no issues are found.
 
@@ -216,8 +215,8 @@ def _validate_single_schema(
     if not quiet:
         console.print(f"[bold cyan]{schema_class.__name__}[/bold cyan]")
 
-    issues: List[Tuple[str, str]] = []
-    warnings: List[Tuple[str, str]] = []
+    issues: list[tuple[str, str]] = []
+    warnings: list[tuple[str, str]] = []
 
     try:
         # Convert to schema object

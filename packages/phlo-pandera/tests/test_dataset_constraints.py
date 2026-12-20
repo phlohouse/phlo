@@ -6,13 +6,13 @@ from types import SimpleNamespace
 
 import duckdb
 import pytest
-
 from phlo import SLA, accepted_values, grain, range_between, reconcile_aggregate
 from phlo.capabilities import AssetSpec
 from phlo.capabilities.registry import CapabilityRegistry
 from phlo.logging import get_logger
 from phlo.quality import rules
 from phlo.references import ref
+
 from phlo_pandera import clear_quality_checks, get_quality_checks
 
 

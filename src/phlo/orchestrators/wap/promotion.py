@@ -1052,6 +1052,12 @@ def _release_resolved_for_run(
     try:
         candidates = catalog.list_candidates(namespace=namespace)
     except Exception:
+        logger.warning(
+            "wap_snapshot_candidates_list_failed",
+            namespace=namespace,
+            release_id=release_id,
+            exc_info=True,
+        )
         return False
     if not candidates:
         return False
@@ -1059,6 +1065,12 @@ def _release_resolved_for_run(
         try:
             record = catalog.resolve_release(table_name=candidate.table_name)
         except Exception:
+            logger.warning(
+                "wap_snapshot_release_resolve_failed",
+                table_name=candidate.table_name,
+                release_id=release_id,
+                exc_info=True,
+            )
             return False
         if record is None or record.release_id != release_id:
             return False

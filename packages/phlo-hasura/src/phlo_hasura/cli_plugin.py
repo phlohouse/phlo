@@ -8,10 +8,9 @@ imported directly; exposes the command group from phlo_hasura.cli.
 
 from __future__ import annotations
 
-
 from phlo.plugins.base import cli_command_plugin_class
-from phlo_hasura.cli import hasura
 
+from phlo_hasura.cli import hasura
 
 HasuraCliPlugin = cli_command_plugin_class(
     "HasuraCliPlugin",

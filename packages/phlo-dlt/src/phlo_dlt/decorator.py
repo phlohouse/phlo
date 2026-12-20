@@ -51,7 +51,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextvars import ContextVar
 from datetime import timedelta
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 import pandas as pd
 from phlo.capabilities import (
@@ -65,15 +65,16 @@ from phlo.capabilities import (
     list_capabilities,
     resolve_capability,
 )
-from phlo.capabilities.specs import IsolatedWriteSpec
 from phlo.capabilities.runtime import RuntimeContext, routing_from_context
+from phlo.capabilities.specs import IsolatedWriteSpec
 from phlo.contracts import SLA, Consumer, normalize_consumers, serialize_consumers, serialize_sla
 from phlo.exceptions import PhloConfigError
-from phlo.wap_approval import approval_tags
-from phlo.run_evidence.declared import evidence_providers_tag
+from phlo.ingest_policies import OnSchemaChange, resolve_ingest_policies
 from phlo.logging import log_event
 from phlo.operations.parquet_validation import ValidationMode
 from phlo.retention import normalize_retention, retention_metadata
+from phlo.run_evidence.declared import evidence_providers_tag
+from phlo.wap_approval import approval_tags
 
 from phlo_dlt.dlt_helpers import (
     get_branch_from_context,
@@ -88,7 +89,6 @@ from phlo_dlt.pandera_checks import (
     PANDERA_CONTRACT_CHECK_NAME,
     PanderaContractValidationError,
 )
-from phlo.ingest_policies import OnSchemaChange, resolve_ingest_policies
 from phlo_dlt.registry import DLT_INGESTION_SUPPORT, TableConfig
 
 _INGESTION_ASSETS: list[AssetSpec] = []
@@ -879,7 +879,7 @@ def phlo_ingestion(
 
         captured = _CAPTURED_ASSETS.get()
         (captured if captured is not None else _INGESTION_ASSETS).append(asset_spec)
-        setattr(func, "_phlo_table_config", table_config)
+        cast(Any, func)._phlo_table_config = table_config
         return func
 
     return decorator

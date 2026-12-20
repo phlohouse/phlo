@@ -34,7 +34,7 @@ def decode_cursor(cursor: str | None) -> int:
     return offset if isinstance(offset, int) and offset >= 0 else 0
 
 
-def paginate_items(
+def paginate_items[T](
     items: Sequence[T], *, limit: int, cursor: str | None = None
 ) -> tuple[list[T], str | None]:
     """Slice one page of items and return it with the next cursor, or None when done."""

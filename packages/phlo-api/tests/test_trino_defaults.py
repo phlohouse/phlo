@@ -34,9 +34,9 @@ def test_resolve_default_catalog_requires_configuration(monkeypatch) -> None:
     with (
         patch("phlo_api.observatory_api.trino.discover_capabilities"),
         patch("phlo_api.observatory_api.trino.resolve_capability", return_value=None),
+        pytest.raises(RuntimeError, match="No default query catalog"),
     ):
-        with pytest.raises(RuntimeError, match="No default query catalog"):
-            trino.resolve_default_catalog()
+        trino.resolve_default_catalog()
 
 
 def test_resolve_default_ref_uses_query_engine_metadata(monkeypatch) -> None:
@@ -80,9 +80,9 @@ def test_resolve_trino_url_requires_configuration(monkeypatch) -> None:
     with (
         patch("phlo_api.observatory_api.trino.discover_capabilities"),
         patch("phlo_api.observatory_api.trino.resolve_capability", return_value=None),
+        pytest.raises(RuntimeError, match="No query-engine URL is configured"),
     ):
-        with pytest.raises(RuntimeError, match="No query-engine URL is configured"):
-            trino.resolve_trino_url()
+        trino.resolve_trino_url()
 
 
 def test_externalize_trino_uri_uses_client_facing_base_url() -> None:

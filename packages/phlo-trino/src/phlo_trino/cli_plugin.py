@@ -9,11 +9,9 @@ Contributes the phlo_trino.cli trino command group through phlo.plugins.base.
 
 from __future__ import annotations
 
-
 from phlo.plugins.base import cli_command_plugin_class
 
 from phlo_trino.cli import trino_group
-
 
 TrinoCliPlugin = cli_command_plugin_class(
     "TrinoCliPlugin",

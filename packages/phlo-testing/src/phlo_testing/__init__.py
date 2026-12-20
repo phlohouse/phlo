@@ -147,8 +147,9 @@ For comprehensive testing patterns and best practices, see:
 `docs/guides/test-a-project.md`
 """
 
-from importlib.metadata import version
 import importlib
+from importlib.metadata import version
+
 from phlo.logging import get_logger
 
 # Core mocks
@@ -164,7 +165,17 @@ from phlo_testing.execution import (
     test_asset_with_catalog,
     test_asset_with_trino,
 )
-
+from phlo_testing.hooks import (
+    MockHookBus,
+    capture_events,
+    sample_ingestion_event,
+    sample_lineage_event,
+    sample_publish_event,
+    sample_quality_event,
+    sample_service_event,
+    sample_telemetry_event,
+    sample_transform_event,
+)
 from phlo_testing.local_mode import (
     FixtureRecorder,
     LocalTestMode,
@@ -198,16 +209,9 @@ from phlo_testing.mock_trino import (
     MockCursor,
     MockTrinoResource,
 )
-from phlo_testing.hooks import (
-    MockHookBus,
-    capture_events,
-    sample_ingestion_event,
-    sample_lineage_event,
-    sample_publish_event,
-    sample_quality_event,
-    sample_service_event,
-    sample_telemetry_event,
-    sample_transform_event,
+from phlo_testing.non_versioned_profile_harness import (
+    NonVersionedProfileHarness,
+    bootstrap_non_versioned_profile_harness,
 )
 from phlo_testing.profile_harness import (
     BUNDLED_STACK_CORE_SERVICES,
@@ -218,10 +222,6 @@ from phlo_testing.profile_harness import (
     build_bundled_stack_env_updates,
     bundled_stack_contract_enabled,
     keep_bundled_stack_running,
-)
-from phlo_testing.non_versioned_profile_harness import (
-    NonVersionedProfileHarness,
-    bootstrap_non_versioned_profile_harness,
 )
 
 logger = get_logger(__name__)

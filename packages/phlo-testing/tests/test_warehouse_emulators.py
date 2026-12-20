@@ -70,7 +70,7 @@ def _rows(response: t.TFetchResultsResp) -> list[tuple[Any, ...]]:
 
 
 def _run(client, session, statement: str, parameters=None, *, direct: bool = False):
-    response = client.ExecuteStatement(
+    return client.ExecuteStatement(
         t.TExecuteStatementReq(
             sessionHandle=session,
             statement=statement,
@@ -78,7 +78,6 @@ def _run(client, session, statement: str, parameters=None, *, direct: bool = Fal
             getDirectResults=t.TSparkGetDirectResults(maxRows=100) if direct else None,
         )
     )
-    return response
 
 
 def _fetch(client, handle) -> list[tuple[Any, ...]]:
@@ -467,6 +466,8 @@ def test_certificate_names_every_host_and_chains_to_the_project_ca(tmp_path) -> 
 
 
 def test_unknown_warehouse_kinds_are_refused() -> None:
-    with pytest.raises(ValueError, match="no emulator for teradata"):
-        with warehouse_emulators.warehouse_emulators(cast(Any, None), ["teradata"]):
-            pass
+    with (
+        pytest.raises(ValueError, match="no emulator for teradata"),
+        warehouse_emulators.warehouse_emulators(cast(Any, None), ["teradata"]),
+    ):
+        pass

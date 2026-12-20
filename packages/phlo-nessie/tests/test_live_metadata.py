@@ -5,8 +5,8 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import pytest
-
 from phlo.capabilities import CatalogLiveMetadata
+
 from phlo_nessie.resource import NessieResource
 from phlo_nessie.resource_provider import NessieResourceProvider
 

@@ -17,12 +17,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from pydantic import AliasChoices, Field, PrivateAttr
-
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
 from phlo.config.network import resolve_url
 from phlo.config.secrets import require_secret
+from pydantic import AliasChoices, Field, PrivateAttr
 
 
 class DeltaSettings(BaseConfig):

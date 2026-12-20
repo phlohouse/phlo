@@ -8,11 +8,10 @@ from types import SimpleNamespace
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
+from phlo.capabilities import AuthorizationDecision, AuthPrincipal, Principal
 from testcontainers.community.postgres import PostgresContainer
 
-from phlo.capabilities import AuthPrincipal, AuthorizationDecision, Principal
-from phlo_api import incidents, usage
-from phlo_api import security_manifest
+from phlo_api import incidents, security_manifest, usage
 from phlo_api.main import app
 
 
@@ -424,8 +423,8 @@ def test_explicit_environment_upgrade_checks_real_constraints_and_preserves_rows
 
     import psycopg2
     from click.testing import CliRunner
-
     from phlo.metadata_schema.ledger import LEDGER, reset_ensured_cache
+
     from phlo_api import migrations, usage
 
     with PostgresContainer("postgres:18-alpine", password="test") as postgres:

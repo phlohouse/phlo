@@ -10,15 +10,13 @@ from __future__ import annotations
 
 import json
 import re
-from hashlib import sha256
-from uuid import uuid4
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
-from typing import Any, Iterable, NoReturn
+from hashlib import sha256
+from typing import Any, NoReturn
+from uuid import uuid4
 
 from fastapi import HTTPException, Request
-from starlette.routing import Match
-from starlette.responses import JSONResponse
-
 from phlo.capabilities import DecisionContext, ResourceRef
 from phlo.config.process import get_process_settings
 from phlo.logging import bind_context, clear_context, get_logger
@@ -29,15 +27,17 @@ from phlo.security.mode import (
     explicit_authorization_opt_out,
     requires_http_authorization,
 )
+from starlette.responses import JSONResponse
+from starlette.routing import Match
 
-from phlo_api.route_table import flat_routes
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.authorization import (
     create_decision_context,
-    get_request_correlation_id,
     get_authorization_backend,
+    get_request_correlation_id,
     resolve_request_principal,
 )
+from phlo_api.route_table import flat_routes
 
 
 @dataclass(frozen=True)
@@ -1011,11 +1011,10 @@ def validate_manifest(app: Any) -> tuple[OperationSpec, ...]:
             route_key_manifest[key] = resolved_spec
             resolved.append(resolved_spec)
 
-        if path in PUBLIC_HTTP_PATHS and not spec.public:
-            # Health is the only intentionally anonymous route.  Keeping this
-            # check explicit prevents a later route rename from widening it.
-            if name != "health":
-                raise RuntimeError(f"Unexpected public HTTP path in manifest: {path}")
+        # Health is the only intentionally anonymous route.  Keeping this
+        # check explicit prevents a later route rename from widening it.
+        if path in PUBLIC_HTTP_PATHS and not spec.public and name != "health":
+            raise RuntimeError(f"Unexpected public HTTP path in manifest: {path}")
         if spec.public and path not in PUBLIC_HTTP_PATHS:
             raise RuntimeError(f"Protected route incorrectly marked public: {path}")
 

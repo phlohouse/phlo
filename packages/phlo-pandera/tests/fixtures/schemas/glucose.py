@@ -6,6 +6,7 @@ paths.
 """
 
 from pandera.pandas import Field
+
 from phlo_pandera.schemas import PhloSchema
 
 

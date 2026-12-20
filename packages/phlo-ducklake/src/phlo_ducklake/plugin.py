@@ -13,14 +13,15 @@ from __future__ import annotations
 from typing import Any, cast
 
 from phlo.capabilities import (
-    ConnectEndpointSpec,
     CapabilitySupport,
     CatalogScannerSpec,
     CatalogSpec,
+    ConnectEndpointSpec,
     ResourceSpec,
     TableStoreSpec,
 )
 from phlo.plugins.base import PluginMetadata, ResourceProviderPlugin
+
 from phlo_ducklake.catalog import DuckLakeCatalog
 from phlo_ducklake.resource import DuckLakeResource
 

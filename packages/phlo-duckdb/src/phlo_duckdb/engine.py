@@ -10,14 +10,12 @@ from __future__ import annotations
 
 import os
 import re
-
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
 import duckdb
-
 from phlo.capabilities.interfaces import (
     EngineAttachableTableStore,
     EngineAttachment,
@@ -27,6 +25,7 @@ from phlo.capabilities.interfaces import (
     QueryRows,
 )
 from phlo.exceptions import PhloConfigError
+
 from phlo_duckdb.settings import get_settings
 
 ENGINE_NAME = "duckdb"
@@ -143,16 +142,20 @@ def table_store_attachment(*, read_only: bool, runtime: Any = None) -> EngineAtt
         if isinstance(provider, EngineAttachableTableStore)
         else None
     )
-    if attachment is None and not read_only and isinstance(provider, EngineAttachableTableStore):
-        if provider.engine_attachment(ENGINE_NAME, read_only=True) is not None:
-            raise PhloConfigError(
-                message=(f"DuckDB reads the {resolution.name!r} table store but cannot write it"),
-                suggestions=[
-                    "Query it from notebooks, the Query page or previews with DuckDB",
-                    "Build pipelines and dbt models with a query engine that writes it "
-                    "(for example trino)",
-                ],
-            )
+    if (
+        attachment is None
+        and not read_only
+        and isinstance(provider, EngineAttachableTableStore)
+        and provider.engine_attachment(ENGINE_NAME, read_only=True) is not None
+    ):
+        raise PhloConfigError(
+            message=(f"DuckDB reads the {resolution.name!r} table store but cannot write it"),
+            suggestions=[
+                "Query it from notebooks, the Query page or previews with DuckDB",
+                "Build pipelines and dbt models with a query engine that writes it "
+                "(for example trino)",
+            ],
+        )
     if attachment is None:
         raise PhloConfigError(
             message=f"The {resolution.name!r} table store cannot be attached to DuckDB",

@@ -6,6 +6,7 @@ metrics).
 """
 
 from phlo.capabilities import WorkflowContributionMode
+
 from phlo_dbt.plugin import get_workflow_wizard_contributions
 
 

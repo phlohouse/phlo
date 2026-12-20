@@ -7,15 +7,15 @@ from the resolved capability rather than echoed back.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
-
 from phlo.capabilities import (
     MaintenanceReadModelSpec,
     clear_all_capabilities,
     register_capability,
 )
+
 from phlo_api.api import maintenance
 from phlo_api.errors import BackendUnavailableError
 
@@ -26,7 +26,7 @@ class _OptimizeOperation:
     namespace = "raw"
     ref = "main"
     status = "success"
-    completed_at = datetime(2026, 3, 7, 12, 0, tzinfo=timezone.utc)
+    completed_at = datetime(2026, 3, 7, 12, 0, tzinfo=UTC)
     duration_seconds = 12.5
     tables_processed = 42
     errors = 0
@@ -44,7 +44,7 @@ class _ExpireOperation:
     namespace = "marts"
     ref = "release-2026.03"
     status = "failed"
-    completed_at = datetime(2026, 3, 8, 6, 30, tzinfo=timezone.utc)
+    completed_at = datetime(2026, 3, 8, 6, 30, tzinfo=UTC)
     duration_seconds = 301.25
     tables_processed = 9
     errors = 2
@@ -58,7 +58,7 @@ class _ExpireOperation:
 
 
 class _Snapshot:
-    last_updated = datetime(2026, 3, 9, 8, 45, tzinfo=timezone.utc)
+    last_updated = datetime(2026, 3, 9, 8, 45, tzinfo=UTC)
     operations = [_OptimizeOperation(), _ExpireOperation()]
 
 

@@ -226,3 +226,16 @@ def test_resolve_migration_instructions_rejects_yaml_cli_conflicts(tmp_path) -> 
             migration_file=migration_file,
             rename_flags=("customer_email=primary_email",),
         )
+
+
+def test_int64_to_float64_is_classified_as_narrowing() -> None:
+    current = _schema(("amount", "int64", False))
+    desired = _schema(("amount", "float64", False))
+
+    plan = plan_schema_migration(table_name="raw.payments", current=current, desired=desired)
+
+    assert [(change.field_name, change.change_type) for change in plan.changes] == [
+        ("amount", "narrow_type")
+    ]
+    assert plan.classification == "breaking"
+    assert plan.requires_approval is True

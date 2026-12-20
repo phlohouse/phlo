@@ -13,6 +13,7 @@ class TestPanderaContractEvaluation:
     def test_evaluate_valid_data(self):
         """Test evaluation passes for valid data."""
         from pandera.pandas import DataFrameModel
+
         from phlo_pandera.pandera_asset_checks import evaluate_pandera_contract
 
         class TestSchema(DataFrameModel):
@@ -33,6 +34,7 @@ class TestPanderaContractEvaluation:
     def test_evaluate_invalid_data_wrong_type(self):
         """Test evaluation fails for wrong column types."""
         from pandera.pandas import DataFrameModel
+
         from phlo_pandera.pandera_asset_checks import evaluate_pandera_contract
 
         class TestSchema(DataFrameModel):
@@ -52,6 +54,7 @@ class TestPanderaContractEvaluation:
     def test_evaluate_missing_column(self):
         """Test evaluation fails for missing required column."""
         from pandera.pandas import DataFrameModel
+
         from phlo_pandera.pandera_asset_checks import evaluate_pandera_contract
 
         class TestSchema(DataFrameModel):
@@ -154,7 +157,9 @@ class TestParquetValidation:
     def test_evaluate_parquet_file(self, tmp_path):
         """Test evaluating a Pandera contract against a Parquet file."""
         from pathlib import Path
+
         from pandera.pandas import DataFrameModel
+
         from phlo_pandera.pandera_asset_checks import evaluate_pandera_contract_parquet
 
         class TestSchema(DataFrameModel):
@@ -185,7 +190,9 @@ class TestComplexSchemas:
     def test_schema_with_datetime(self):
         """Test schema with datetime columns."""
         from datetime import datetime
+
         from pandera.pandas import DataFrameModel
+
         from phlo_pandera.pandera_asset_checks import evaluate_pandera_contract
 
         class DateTimeSchema(DataFrameModel):
@@ -205,15 +212,16 @@ class TestComplexSchemas:
 
     def test_schema_with_nullable_fields(self):
         """Test schema with nullable/optional fields."""
-        from typing import Optional
+
         from pandera.pandas import DataFrameModel, Field
+
         from phlo_pandera.pandera_asset_checks import evaluate_pandera_contract
 
         class NullableSchema(DataFrameModel):
             """Schema with nullable optional string values."""
 
             id: int
-            optional_value: Optional[str] = Field(nullable=True)
+            optional_value: str | None = Field(nullable=True)
 
         df = pd.DataFrame({"id": [1, 2, 3], "optional_value": ["a", None, "c"]})
 

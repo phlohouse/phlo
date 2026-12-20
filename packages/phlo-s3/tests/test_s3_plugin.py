@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 import yaml
-
 from phlo.config.secrets import MissingSecretError
 from phlo.plugins.discovery._service_definition import ServiceDefinition
+
 from phlo_s3.plugin import S3ObjectStore, S3ResourceProvider, S3ServicePlugin
 
 
@@ -80,6 +80,7 @@ def test_the_access_check_names_a_missing_secret(tmp_path, monkeypatch) -> None:
 
 def test_the_access_check_reports_an_unreachable_endpoint_as_a_warning() -> None:
     from phlo.config.object_store import ObjectStoreUnreachable
+
     from phlo_s3.plugin import check_bucket
     from phlo_s3.settings import bucket_from_config
 

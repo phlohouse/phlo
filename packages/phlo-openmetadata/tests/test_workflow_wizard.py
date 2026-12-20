@@ -4,6 +4,7 @@ Pins the publish-stage wizard payload: id, package, APPLY mode, and field set.
 """
 
 from phlo.capabilities import WorkflowContributionMode
+
 from phlo_openmetadata.plugin import get_workflow_wizard_contributions
 
 

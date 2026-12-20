@@ -7,6 +7,7 @@ coercion.
 
 from datetime import datetime
 from decimal import Decimal
+
 import pyarrow as pa
 import pytest
 from pandera.pandas import DataFrameModel

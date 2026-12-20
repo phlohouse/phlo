@@ -48,12 +48,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Annotated
 
-from pydantic import AliasChoices, Field, ValidationInfo, field_validator, model_validator
-from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
-
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
 from phlo.config.process import ProcessOverrides
+from pydantic import AliasChoices, Field, ValidationInfo, field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class DagsterSettings(BaseConfig):
@@ -78,7 +77,7 @@ class DagsterSettings(BaseConfig):
     )
 
     @model_validator(mode="after")
-    def validate_executor_flags(self) -> "DagsterSettings":
+    def validate_executor_flags(self) -> DagsterSettings:
         """Reject settings where both executor force flags are set."""
         if self.phlo_force_in_process_executor and self.phlo_force_multiprocess_executor:
             raise ValueError(

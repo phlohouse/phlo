@@ -14,9 +14,9 @@ from typing import Any
 import grpc
 import yaml
 from grpc_health.v1 import health, health_pb2, health_pb2_grpc
-
 from phlo.plugins.compose.generator import ComposeGenerator
 from phlo.plugins.discovery import ServiceDiscovery
+
 from phlo_dagster.plugin import DagsterCodeServicePlugin, DagsterServicePlugin
 
 

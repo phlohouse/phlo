@@ -12,12 +12,11 @@ Classes:
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable, Dict
+from typing import Any
 
 from phlo.exceptions import PhloConfigError
-from phlo.logging import log_event
-from phlo.operations.ingestion import BaseIngester, IngestionResult
 from phlo.hooks import (
     HookCorrelation,
     IngestionEventContext,
@@ -25,6 +24,8 @@ from phlo.hooks import (
     TelemetryEventContext,
     TelemetryEventEmitter,
 )
+from phlo.logging import log_event
+from phlo.operations.ingestion import BaseIngester, IngestionResult
 
 from phlo_sling.registry import ReplicationConfig
 
@@ -66,7 +67,7 @@ class SlingIngester(BaseIngester):
         self.overrides = overrides or {}
 
     def run_ingestion(
-        self, partition_key: str | None, parameters: Dict[str, Any]
+        self, partition_key: str | None, parameters: dict[str, Any]
     ) -> IngestionResult:
         """Run the configured Sling replication flow.
 
@@ -220,6 +221,7 @@ class SlingIngester(BaseIngester):
         from phlo.capabilities.change_merge import require_change_merge_support
         from phlo.ingest_policies import IngestPolicies
 
+        from phlo_sling.runtime import sling_module
         from phlo_sling.staged import (
             commit_staged,
             incremental_filter,
@@ -228,7 +230,6 @@ class SlingIngester(BaseIngester):
             resolve_key_if_needed,
             resolve_table_store,
         )
-        from phlo_sling.runtime import sling_module
 
         Sling = sling_module().Sling
 

@@ -29,6 +29,7 @@ from typing import Any
 
 from phlo.config.query_auth import project_query_auth_enabled
 from phlo.plugins.compose.query_auth import project_identity_provider
+
 from phlo_trino.guardrails import CONFIG_PROPERTIES, bundled_config_properties
 
 PASSWORD_AUTHENTICATOR = "trino/password-authenticator.properties"

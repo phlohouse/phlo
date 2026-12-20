@@ -10,8 +10,8 @@ Registration is catalog bookkeeping, so it works when main is protected.
 from unittest.mock import MagicMock
 
 import pytest
-
 from phlo.capabilities import FileTableRegistrar
+
 from phlo_trino.resource import TrinoResource
 
 LOCATION = "s3://lake/delta/raw/events"

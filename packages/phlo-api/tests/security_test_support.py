@@ -13,11 +13,10 @@ from typing import Any, Literal
 
 import pytest
 from fastapi.testclient import TestClient
-
 from phlo.capabilities import (
-    AuthPrincipal,
     AuthenticationProviderSpec,
     AuthorizationPolicyBackendSpec,
+    AuthPrincipal,
     clear_capabilities,
     get_capability_registry,
     register_capability,
@@ -26,6 +25,7 @@ from phlo.capabilities.authorization import DefaultAuthorizationPolicyBackend
 from phlo.capabilities.interfaces import Principal, RequestContext
 from phlo.rbac.models import CanonicalAction
 from phlo.security.adapters import EnforcementResult
+
 from phlo_api.main import app
 
 PrincipalName = Literal["viewer", "analyst", "operator", "admin"]

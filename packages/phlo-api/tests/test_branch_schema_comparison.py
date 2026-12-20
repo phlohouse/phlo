@@ -49,6 +49,7 @@ def test_schema_read_rejects_missing_pinned_metadata():
 
 def test_schema_comparison_reads_immutable_content_and_returns_only_changed_fields(monkeypatch):
     import asyncio
+
     from phlo_api import branch_schema_comparison as comparison
 
     paths = []

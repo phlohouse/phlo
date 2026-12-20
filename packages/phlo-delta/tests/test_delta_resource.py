@@ -10,8 +10,8 @@ from unittest.mock import MagicMock, patch
 
 import pyarrow as pa
 import pytest
-
 from phlo.exceptions import PhloConfigError
+
 from phlo_delta.resource import DeltaResource
 
 

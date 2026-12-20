@@ -9,24 +9,32 @@ quiet: no remote fetches or logging hooks on these paths.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
 import http.client
 import importlib.metadata
 import importlib.resources
 import json
 import os
-from pathlib import Path
 import re
 import shutil
 import socket
 import subprocess
+from collections.abc import Iterable, Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
 import yaml
-
 from phlo.config.env import load_project_env
 from phlo.infrastructure.config import get_project_name_from_config
 from phlo.plugins.registry_models import RegistryPayloadError, RegistryServiceEntry, parse_registry
+
+from phlo_api.observatory_api.observatory_metadata import safe_metadata
+from phlo_api.observatory_api.observatory_models import (
+    HealthState,
+    ObservatoryExternalLink,
+    ObservatoryHealth,
+    ObservatoryService,
+    ServiceStatus,
+)
 from phlo_api.observatory_api.service_payloads import (
     DockerInspectContainer,
     DockerPayloadError,
@@ -35,14 +43,6 @@ from phlo_api.observatory_api.service_payloads import (
     ps_container,
 )
 from phlo_api.settings import get_process_settings
-from phlo_api.observatory_api.observatory_metadata import safe_metadata
-from phlo_api.observatory_api.observatory_models import (
-    HealthState,
-    ServiceStatus,
-    ObservatoryExternalLink,
-    ObservatoryHealth,
-    ObservatoryService,
-)
 
 DOCKER_SOCKET = "/var/run/docker.sock"
 DOCKER_PS_TIMEOUT_SECONDS = 10

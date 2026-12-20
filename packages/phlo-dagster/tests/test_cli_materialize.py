@@ -7,8 +7,8 @@ live services.
 
 import json
 from subprocess import PIPE, STDOUT
-from unittest.mock import patch
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import click
 import httpx

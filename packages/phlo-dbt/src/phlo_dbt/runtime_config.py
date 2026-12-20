@@ -25,9 +25,6 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-
-from phlo.config.yaml_blocks import render_changes
-
 from phlo.capabilities import (
     CapabilitySupport,
     RefQueryCatalogManager,
@@ -38,7 +35,9 @@ from phlo.capabilities import (
     routing_from_context,
 )
 from phlo.config.tls import ca_file, tls_enabled
+from phlo.config.yaml_blocks import render_changes
 from phlo.logging import get_logger
+
 from phlo_dbt.discovery import read_dbt_project_name
 from phlo_dbt.settings import get_settings as get_dbt_settings
 

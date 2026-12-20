@@ -4,12 +4,10 @@ Covers mapping each phlo-pandera check type onto an OpenMetadata column or
 table test definition with its parameters rendered into the expected form.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 from unittest.mock import Mock
 
 import pytest
-from phlo_openmetadata.quality_sync import QualityCheckMapper, QualityCheckPublisher
-
 from phlo_pandera.checks import (
     CountCheck,
     FreshnessCheck,
@@ -19,6 +17,8 @@ from phlo_pandera.checks import (
     UniqueCheck,
 )
 from phlo_pandera.checks_extra import CustomSQLCheck
+
+from phlo_openmetadata.quality_sync import QualityCheckMapper, QualityCheckPublisher
 
 
 class TestQualityCheckMapper:
@@ -146,7 +146,7 @@ class TestQualityCheckMapper:
 
     def test_map_check_result_with_custom_timestamp(self):
         """Test mapping result with custom timestamp."""
-        timestamp = datetime(2024, 1, 1, 12, 0, 0)
+        timestamp = datetime(2024, 1, 1, 12, 0, 0, tzinfo=UTC)
         result = QualityCheckResult(
             passed=True,
             metric_name="count_check",
@@ -302,7 +302,7 @@ class TestQualityCheckPublisher:
 
     def test_publish_test_results_with_timestamp(self, publisher):
         """Test publishing with custom timestamp."""
-        timestamp = datetime(2024, 1, 1, 12, 0, 0)
+        timestamp = datetime(2024, 1, 1, 12, 0, 0, tzinfo=UTC)
         check_result = QualityCheckResult(
             passed=False,
             metric_name="range_check",

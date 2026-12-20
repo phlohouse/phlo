@@ -48,7 +48,7 @@ Used by ``decorator.py`` (via ``@phlo_pandera``) and by the quality checks in
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import UTC, datetime, timedelta
 
 
 @dataclass(frozen=True, slots=True)
@@ -169,7 +169,7 @@ def apply_partition_scope(sql: str, *, scope: PartitionScope) -> str:
     if scope.rolling_window_days is None:
         return sql
 
-    cutoff = date.today() - timedelta(days=scope.rolling_window_days)
+    cutoff = datetime.now(UTC).date() - timedelta(days=scope.rolling_window_days)
     return _append_where(sql, f"{scope.partition_column} >= {_date_literal(cutoff.isoformat())}")
 
 

@@ -16,12 +16,12 @@ from phlo.capabilities.schema import default_classify_change, worst_classificati
 from phlo.capabilities.specs import FieldSpec, NormalizedSchema, SchemaChange, SchemaMigrationPlan
 
 # Dtype transitions treated as lossless widening; every other dtype change is
-# classified as a narrowing change.
+# classified as a narrowing change. int64 -> float64 is intentionally excluded
+# because IEEE-754 float64 only represents 53-bit integers exactly.
 _WIDEN_PAIRS = {
     ("int32", "int64"),
     ("float32", "float64"),
     ("int32", "float64"),
-    ("int64", "float64"),
     ("date", "timestamptz"),
 }
 

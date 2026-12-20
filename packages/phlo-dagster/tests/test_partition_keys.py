@@ -45,7 +45,7 @@ def test_the_key_matches_dagster(moment: datetime) -> None:
 
 def test_a_naive_time_is_refused() -> None:
     with pytest.raises(ValueError, match="timezone"):
-        last_daily_partition_key(datetime(2026, 1, 1))
+        last_daily_partition_key(datetime.now(UTC).replace(tzinfo=None))
 
 
 def test_the_cli_path_does_not_import_dagster() -> None:

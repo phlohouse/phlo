@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 from phlo.operations.journal_store import FileOperationJournalStore
+from security_test_support import authenticated_client
 
 from phlo_api.api.continuity import JOURNAL_DIR_ENV
 from phlo_api.observatory_api import package_install
-from security_test_support import authenticated_client
 
 PLAN = "/api/v1/admin/packages/openmetadata/install-plan"
 APPLY = "/api/v1/admin/packages/openmetadata/install"
@@ -29,7 +29,7 @@ def installs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[str]:
         "resolve_install_target",
         lambda name: ("phlo-openmetadata==1.2.0", name),
     )
-    monkeypatch.setattr(package_install, "_load_services", lambda: [])
+    monkeypatch.setattr(package_install, "_load_services", list)
     installed: list[str] = []
 
     def fake_install(package_spec: str) -> tuple[bool, str]:

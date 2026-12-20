@@ -28,8 +28,8 @@ See Also:
 """
 
 from phlo_lineage.graph import LineageGraph, get_lineage_graph
-from phlo_lineage.store import ColumnLineage, LineageStore, generate_row_id
 from phlo_lineage.settings import LineageSettings, get_settings
+from phlo_lineage.store import ColumnLineage, LineageStore, generate_row_id
 
 __all__ = [
     "ColumnLineage",

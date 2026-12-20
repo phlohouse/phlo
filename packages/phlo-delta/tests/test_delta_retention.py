@@ -9,8 +9,8 @@ from types import SimpleNamespace
 import pyarrow as pa
 import pytest
 from deltalake import DeltaTable, write_deltalake
-
 from phlo.exceptions import PhloConfigError
+
 from phlo_delta import retention
 from phlo_delta.resource import DeltaResource
 
@@ -25,7 +25,7 @@ def warehouse(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         retention, "_resolve_table_uri", lambda name: str(tmp_path / name.replace(".", "/"))
     )
     monkeypatch.setattr(
-        retention, "get_settings", lambda: SimpleNamespace(get_storage_options=lambda: {})
+        retention, "get_settings", lambda: SimpleNamespace(get_storage_options=dict)
     )
     table = pa.table(
         {
@@ -104,3 +104,8 @@ def test_rejects_branch_refs(warehouse: Path) -> None:
         DeltaResource().count_rows_older_than(
             table_name="raw.events", column="ts", cutoff=CUTOFF, override_ref="dev"
         )
+
+
+def test_rejects_negative_retention_hours(warehouse: Path) -> None:
+    with pytest.raises(PhloConfigError, match="non-negative"):
+        DeltaResource().expire_history(table_name="raw.events", older_than_hours=-1, dry_run=True)

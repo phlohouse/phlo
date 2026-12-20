@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from phlo.plugins import service_plugin_class
 
-
 TraefikServicePlugin = service_plugin_class(
     "TraefikServicePlugin",
     name="traefik",

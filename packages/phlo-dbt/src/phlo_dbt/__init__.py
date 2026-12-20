@@ -27,8 +27,8 @@ from phlo_dbt.runtime_config import (
     DbtRuntimeConfig,
     ensure_dbt_profile,
     render_dbt_profile_yaml,
-    resolve_dbt_target_name,
     resolve_dbt_runtime_config,
+    resolve_dbt_target_name,
     write_dbt_profile,
 )
 from phlo_dbt.scaffold import write_dbt_scaffold

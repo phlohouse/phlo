@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from phlo.plugins.base import cli_command_plugin_class
+
 from phlo_duckdb.cli import duckdb_group
 
 DuckDBCliPlugin = cli_command_plugin_class(

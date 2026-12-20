@@ -4,15 +4,20 @@ Lookup and staged append use one loaded metadata instance. Definite conflicts
 retry the entire operation; ambiguous commits reconcile and fail explicitly.
 """
 
-from collections import defaultdict
 import hashlib
 import json
 import math
+from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
 import pyarrow as pa
 import pyarrow.parquet as pq
+from phlo.capabilities.history import (
+    HistoryCommitUnknownError,
+    HistoryConflictError,
+    HistoryPolicy,
+)
 from pyiceberg.catalog import Catalog
 from pyiceberg.exceptions import CommitFailedException
 from pyiceberg.expressions import AlwaysFalse, And, EqualTo, Or, Reference
@@ -20,11 +25,6 @@ from pyiceberg.io.pyarrow import schema_to_pyarrow
 from pyiceberg.schema import Schema
 from pyiceberg.table import Table
 
-from phlo.capabilities.history import (
-    HistoryCommitUnknownError,
-    HistoryConflictError,
-    HistoryPolicy,
-)
 from phlo_iceberg.catalog import get_catalog
 from phlo_iceberg.schema_alignment import (
     SchemaPolicy,
@@ -70,11 +70,10 @@ def _check_policy(table: Table, properties: dict[str, str]) -> None:
     if marked:
         if any(table.properties.get(name) != value for name, value in properties.items()):
             raise ValueError("Incompatible history policy; quiesce writers and perform a migration")
-    elif (snapshot := table.current_snapshot()) is not None:
-        if len(table.scan(snapshot_id=snapshot.snapshot_id, limit=1).to_arrow()):
-            raise ValueError(
-                "Cannot adopt an unmarked nonempty table; perform a validated migration"
-            )
+    elif (snapshot := table.current_snapshot()) is not None and len(
+        table.scan(snapshot_id=snapshot.snapshot_id, limit=1).to_arrow()
+    ):
+        raise ValueError("Cannot adopt an unmarked nonempty table; perform a validated migration")
 
 
 def _equal(left: Any, right: Any) -> bool:

@@ -10,19 +10,19 @@ from __future__ import annotations
 from unittest.mock import patch
 
 import pytest
-
 from phlo_testing.authorization_surface import (
     assert_mutation_enforcement_allows_and_denies,
     assert_read_commands_allow_without_enforcement,
     assert_unknown_command_denied,
     reset_surface_adapter_singleton,
 )
+
 from phlo_lineage.authorization import (
     COMMAND_ACTION_MAP,
     COMMAND_RESOURCE_MAP,
-    LineageSurfaceAdapter,
     MUTATION_COMMANDS,
     READ_COMMANDS,
+    LineageSurfaceAdapter,
 )
 
 pytestmark = pytest.mark.core_regression

@@ -7,17 +7,17 @@ Postgres event log when GraphQL is unavailable or a level filter is set.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import psycopg2
 import psycopg2.extras
 import requests as http_requests
-
 from phlo.config.env import load_project_env
 from phlo.config.network import resolve_host
+from phlo.config.secrets import require_secret
 from phlo.infrastructure.sign_in import gateway_auth_headers
 from phlo.logging import get_logger
-from phlo.config.secrets import require_secret
+
 from phlo_dagster.settings import get_settings
 
 logger = get_logger(__name__)
@@ -227,7 +227,7 @@ def _event_log_row_to_entry(row) -> dict | None:
     )
     timestamp = row.get("timestamp")
     if isinstance(timestamp, datetime):
-        timestamp_value = timestamp.replace(tzinfo=timezone.utc).isoformat()
+        timestamp_value = timestamp.replace(tzinfo=UTC).isoformat()
     else:
         timestamp_value = str(timestamp) if timestamp is not None else ""
 
@@ -310,7 +310,7 @@ def _build_logs_query(filters: dict) -> str:
         event_limit = max(event_limit * 20, 200)
     query = """
     {
-        runsOrError(limit: %d) {
+        runsOrError(limit: __RUNS_LIMIT__) {
             ... on Runs {
                 results {
                     runId
@@ -318,7 +318,7 @@ def _build_logs_query(filters: dict) -> str:
                     status
                     startTime
                     endTime
-                    eventConnection(limit: %d) {
+                    eventConnection(limit: __EVENT_LIMIT__) {
                         events {
                             __typename
                             ... on ExecutionStepInputEvent {
@@ -368,17 +368,16 @@ def _build_logs_query(filters: dict) -> str:
             }
         }
     }
-    """ % (limit, event_limit)
-    return query
+    """
+    return query.replace("__RUNS_LIMIT__", str(limit)).replace("__EVENT_LIMIT__", str(event_limit))
 
 
 def _get_log_level(event_type: str) -> str:
     """Map a Dagster event type to a log level (ERROR, WARNING, INFO, DEBUG)."""
     if "ERROR" in event_type or "FAILURE" in event_type:
         return "ERROR"
-    elif "WARNING" in event_type:
+    if "WARNING" in event_type:
         return "WARNING"
-    elif "SUCCESS" in event_type or "OUTPUT" in event_type:
+    if "SUCCESS" in event_type or "OUTPUT" in event_type:
         return "INFO"
-    else:
-        return "DEBUG"
+    return "DEBUG"

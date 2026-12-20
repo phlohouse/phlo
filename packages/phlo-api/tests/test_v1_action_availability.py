@@ -3,17 +3,17 @@
 import json
 
 import pytest
-from phlo.exceptions import PhloConfigError
+import security_test_support
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-
 from phlo.capabilities import AuthorizationDecision
+from phlo.exceptions import PhloConfigError
+from security_test_support import authenticated_client
+
 from phlo_api.api import v1_action_availability as availability
 from phlo_api.api import v1_query
-from phlo_api.trino_read_only import TrinoReadOnlyQuery
 from phlo_api.main import app
-import security_test_support
-from security_test_support import authenticated_client
+from phlo_api.trino_read_only import TrinoReadOnlyQuery
 
 
 @pytest.fixture

@@ -22,14 +22,12 @@ Commands:
 from __future__ import annotations
 
 import json
-from typing import Optional
 
 import click
-from rich.console import Console
-from rich.table import Table
-
 from phlo.cli.output import user_error
 from phlo.logging import get_logger
+from rich.console import Console
+from rich.table import Table
 
 console = Console()
 err_console = Console(stderr=True)
@@ -93,7 +91,7 @@ def catalog():
     default="table",
     help="Return a structured result.",
 )
-def tables(namespace: Optional[str], ref: str, output_format: str) -> None:
+def tables(namespace: str | None, ref: str, output_format: str) -> None:
     """List all Iceberg tables in the catalog."""
     logger.info(
         "nessie_catalog_tables_requested",

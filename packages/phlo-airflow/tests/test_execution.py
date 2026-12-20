@@ -53,7 +53,7 @@ def test_scheduled_run_takes_the_newest_complete_day():
 
 
 def test_partition_before_the_start_is_none():
-    spec = PartitionSpec(kind="daily", start_date=datetime(2026, 3, 10).date())
+    spec = PartitionSpec(kind="daily", start_date=datetime(2026, 3, 10, tzinfo=UTC).date())
     assert scheduled_partition_key(spec, datetime(2026, 3, 10, 12, tzinfo=UTC)) is None
 
 

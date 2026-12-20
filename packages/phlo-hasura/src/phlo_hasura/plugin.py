@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from phlo.plugins import service_plugin_class
 
-
 HasuraServicePlugin = service_plugin_class(
     "HasuraServicePlugin",
     name="hasura",

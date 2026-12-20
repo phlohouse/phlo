@@ -18,8 +18,9 @@ from __future__ import annotations
 
 import os
 import threading
+from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
-from typing import Any, Callable
+from typing import Any, cast
 
 _installed = False
 _lock = threading.Lock()
@@ -64,5 +65,5 @@ def install() -> None:
                 ExecutorFactory._instance = InlineNestedThreadPool(ExecutorFactory.max_workers())
             return ExecutorFactory._instance
 
-        setattr(ExecutorFactory, "get_or_create", staticmethod(get_or_create))
+        cast(Any, ExecutorFactory).get_or_create = staticmethod(get_or_create)
         _installed = True

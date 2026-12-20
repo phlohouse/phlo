@@ -7,9 +7,9 @@ project/run/attempt combination is always a 404, never a partial report.
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Path
+from phlo.run_evidence.report import RunReport, RunReportNotFound, build_run_report
 from psycopg2 import InterfaceError, OperationalError
 
-from phlo.run_evidence.report import RunReport, RunReportNotFound, build_run_report
 from phlo_api.run_evidence import RunEvidenceStore, get_run_evidence_store
 
 router = APIRouter(tags=["observatory"])

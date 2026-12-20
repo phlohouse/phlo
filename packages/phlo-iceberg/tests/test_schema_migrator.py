@@ -9,6 +9,8 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
+from phlo.capabilities.interfaces import SchemaMigrator
+from phlo.capabilities.specs import FieldSpec, NormalizedSchema
 from pyiceberg.types import (
     BinaryType,
     BooleanType,
@@ -24,8 +26,6 @@ from pyiceberg.types import (
     TimestamptzType,
 )
 
-from phlo.capabilities.specs import FieldSpec, NormalizedSchema
-from phlo.capabilities.interfaces import SchemaMigrator
 from phlo_iceberg.schema_migrator import IcebergSchemaMigrator, _iceberg_type_to_dtype
 
 pytestmark = pytest.mark.core_regression

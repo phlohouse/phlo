@@ -5,13 +5,12 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from phlo.plugins.observatory_settings import _reset_memory_service
+
 from phlo_transform import editor
 from phlo_transform.binary import BinaryCapabilities
 from phlo_transform.settings import TransformSettings
 from phlo_transform.workspace import TransformWorkspace, WorkspaceModel, WorkspaceTest
-
 
 FULL_CAPABILITIES = BinaryCapabilities(
     version="0.1.0",

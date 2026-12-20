@@ -35,10 +35,12 @@ def test_context_manager_rolls_back_and_closes_on_error() -> None:
     connection.closed = 0
     mock_pool = _mock_pool(connection)
 
-    with patch("phlo_postgres.resource.pool.SimpleConnectionPool", return_value=mock_pool):
-        with pytest.raises(RuntimeError, match="boom"):
-            with _resource():
-                raise RuntimeError("boom")
+    with (
+        patch("phlo_postgres.resource.pool.SimpleConnectionPool", return_value=mock_pool),
+        pytest.raises(RuntimeError, match="boom"),
+        _resource(),
+    ):
+        raise RuntimeError("boom")
 
     connection.rollback.assert_called_once()
     mock_pool.putconn.assert_called_once_with(connection)
@@ -74,9 +76,8 @@ def test_transactional_cursor_rolls_back_on_error() -> None:
 
     with patch("phlo_postgres.resource.pool.SimpleConnectionPool", return_value=mock_pool):
         resource = _resource()
-        with pytest.raises(ValueError, match="fail"):
-            with resource.transactional_cursor():
-                raise ValueError("fail")
+        with pytest.raises(ValueError, match="fail"), resource.transactional_cursor():
+            raise ValueError("fail")
 
     connection.rollback.assert_called_once()
     connection.commit.assert_not_called()

@@ -17,9 +17,10 @@ from unittest.mock import MagicMock
 
 import pytest
 from dagster import DagsterRunStatus
+
 from phlo_testing.profile_harness import (
-    BUNDLED_STACK_OPTIONAL_PACKAGES,
     BUNDLED_STACK_DEV_PACKAGES,
+    BUNDLED_STACK_OPTIONAL_PACKAGES,
     BundledStackHarness,
     BundledStackPorts,
     _cleanup_existing_bundled_stack_projects,

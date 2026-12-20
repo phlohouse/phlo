@@ -5,6 +5,7 @@ the expected browser payload fields and apply capability.
 """
 
 from phlo.capabilities import WorkflowContributionMode
+
 from phlo_sling.plugin import get_workflow_wizard_contributions
 
 

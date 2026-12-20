@@ -45,7 +45,7 @@ import time
 import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from functools import wraps
 from pathlib import Path
 from time import sleep as _sleep
@@ -63,6 +63,14 @@ from phlo.cli.output import json_envelope, service_unavailable_error, user_error
 from phlo.config_schema import WapConfig
 from phlo.infrastructure import load_wap_config
 from phlo.logging import get_logger
+from phlo.orchestrators.wap.context import WapPartitioning
+from phlo.orchestrators.wap.launch import (
+    WapLaunch,
+    WapLaunchError,
+    prepare_wap_launch,
+    wap_lifecycle_lock,
+)
+from phlo.orchestrators.wap.serial import WaitInLineTimeout, waiting_in_line
 from phlo.plugins.compose.secret_env import display_command
 from phlo.wap_evidence import WapEvidence
 from rich.console import Console
@@ -75,14 +83,6 @@ from phlo_dagster.materialization_command import build_materialization_command
 from phlo_dagster.operations import find_materialization_run, get_run_status, wait_for_dagster_http
 from phlo_dagster.settings import WapBackfillSettings, get_process_settings
 from phlo_dagster.wap_endpoint import resolve_wap_access_token, resolve_wap_dagster_url
-from phlo.orchestrators.wap.context import WapPartitioning
-from phlo.orchestrators.wap.serial import WaitInLineTimeout, waiting_in_line
-from phlo.orchestrators.wap.launch import (
-    WapLaunch,
-    WapLaunchError,
-    prepare_wap_launch,
-    wap_lifecycle_lock,
-)
 from phlo_dagster.wap_launch import submit_wap_launch
 from phlo_dagster.wap_selection import WapSelection, WapSelectionError, resolve_wap_selection
 
@@ -395,7 +395,7 @@ def _plan_backfill(
             raise user_error(
                 f"Could not read the backfill state in {BACKFILL_STATE_FILE}.",
                 reason_code="backfill_state_unreadable",
-            )
+            ) from e
     else:
         if partitions:
             partition_dates = [p.strip() for p in partitions.split(",")]
@@ -814,15 +814,15 @@ def _generate_partition_dates(start_date: str, end_date: str) -> list[str]:
     end_date, inclusive.
     """
     try:
-        start = datetime.strptime(start_date, "%Y-%m-%d")
-        end = datetime.strptime(end_date, "%Y-%m-%d")
-    except ValueError:
+        start = datetime.strptime(start_date, "%Y-%m-%d").replace(tzinfo=UTC)
+        end = datetime.strptime(end_date, "%Y-%m-%d").replace(tzinfo=UTC)
+    except ValueError as exc:
         logger.error(
             "dagster_backfill_date_parse_failed",
             start_date=start_date,
             end_date=end_date,
         )
-        raise click.BadParameter("use YYYY-MM-DD", param_hint="--start-date/--end-date")
+        raise click.BadParameter("use YYYY-MM-DD", param_hint="--start-date/--end-date") from exc
 
     if start > end:
         logger.error(
@@ -848,13 +848,15 @@ def _validate_partition_dates(dates: list[str]) -> None:
     """
     for date in dates:
         try:
-            datetime.strptime(date.strip(), "%Y-%m-%d")
-        except ValueError:
+            datetime.strptime(date.strip(), "%Y-%m-%d").replace(tzinfo=UTC)
+        except ValueError as exc:
             logger.error(
                 "dagster_backfill_partition_date_invalid",
                 partition_date=date,
             )
-            raise click.BadParameter(f"{date} is not a YYYY-MM-DD date", param_hint="--partitions")
+            raise click.BadParameter(
+                f"{date} is not a YYYY-MM-DD date", param_hint="--partitions"
+            ) from exc
 
 
 def _run_backfill(
@@ -879,7 +881,7 @@ def _run_backfill(
 
     successful: list[str] = []
     failed: list[dict[str, str]] = []
-    start_time = datetime.now(timezone.utc).isoformat()
+    start_time = datetime.now(UTC).isoformat()
     logger.info(
         "dagster_backfill_execution_started",
         asset_name=asset_name,
@@ -1092,15 +1094,14 @@ def _materialize_partition(
 
         if result.returncode == 0:
             return True, f"Materialized {partition_date}"
-        else:
-            error_msg = _summarize_materialize_error(result.stderr or result.stdout)
-            logger.warning(
-                "dagster_backfill_partition_materialize_nonzero_exit",
-                asset_name=asset_name,
-                partition_date=partition_date,
-                returncode=result.returncode,
-            )
-            return False, error_msg
+        error_msg = _summarize_materialize_error(result.stderr or result.stdout)
+        logger.warning(
+            "dagster_backfill_partition_materialize_nonzero_exit",
+            asset_name=asset_name,
+            partition_date=partition_date,
+            returncode=result.returncode,
+        )
+        return False, error_msg
     except subprocess.TimeoutExpired:
         logger.warning(
             "dagster_backfill_partition_materialize_timeout",
@@ -1175,7 +1176,7 @@ def _save_backfill_state(
         "remaining_partitions": remaining_partitions,
         "completed_partitions": completed_partitions,
         "in_flight_wap": in_flight_wap or {},
-        "last_updated": datetime.now(timezone.utc).isoformat(),
+        "last_updated": datetime.now(UTC).isoformat(),
     }
     if wap_context:
         state["wap_context"] = wap_context

@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from typing import cast
 
 from phlo.connect import ConnectContext, ConnectCredential, ConnectEndpoint
+
 from phlo_ducklake.settings import DuckLakeSettings
 
 _FILES = (

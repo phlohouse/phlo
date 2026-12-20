@@ -8,15 +8,13 @@ from __future__ import annotations
 
 import json
 import multiprocessing
-from threading import Event
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from threading import Event
 from uuid import uuid4
 
 import psycopg2
 import pytest
-from testcontainers.community.postgres import PostgresContainer
-
 from phlo.operations.journal import (
     OperationJournal,
     OperationJournalEntry,
@@ -24,14 +22,15 @@ from phlo.operations.journal import (
     OperationJournalState,
 )
 from phlo.plugins.observatory_settings import StorageUnavailableError
-from phlo_api.api.operation_controls import resolve_idempotency_claim
 from phlo_postgres.operation_controls import (
     RATE_BUCKET_CAP,
     OperationExclusionConflict,
     PostgresOperationControls,
 )
-
 from process_test_support import process_operation_control_app
+from testcontainers.community.postgres import PostgresContainer
+
+from phlo_api.api.operation_controls import resolve_idempotency_claim
 
 pytestmark = pytest.mark.integration
 
@@ -380,13 +379,17 @@ def test_reclamation_guard_shares_transaction_exclusion_with_remote_claims(postg
             assert not claimed.wait(0.2)
         assert future.result(timeout=3) == (True, "pending", "")
     for target in ("resource", "outcome"):
-        with pytest.raises(OperationExclusionConflict):
-            with first.reclamation_guard([("write", target)]):
-                pytest.fail("Pending mutation authorized disposal")
+        with (
+            pytest.raises(OperationExclusionConflict),
+            first.reclamation_guard([("write", target)]),
+        ):
+            pytest.fail("Pending mutation authorized disposal")
     second.finish_idempotency("key", "write", "outcome", "unknown")
-    with pytest.raises(OperationExclusionConflict):
-        with first.reclamation_guard([("write", "resource")]):
-            pytest.fail("Unknown mutation authorized disposal")
+    with (
+        pytest.raises(OperationExclusionConflict),
+        first.reclamation_guard([("write", "resource")]),
+    ):
+        pytest.fail("Unknown mutation authorized disposal")
     assert second.claim_idempotency("other-key", "write", "other-outcome", "resource") == (
         False,
         "operation_unknown",
@@ -454,9 +457,8 @@ def test_shared_claim_resolution_and_namespace_isolation(postgres_dsn):
     assert (claimed, state) == (False, "completed")
     assert json.loads(response) == {"restored": True}
     with store.exclusion("workflow", "resource"):
-        with pytest.raises(OperationExclusionConflict):
-            with replica.exclusion("workflow", "resource"):
-                pytest.fail("independent connection bypassed the exclusion")
+        with pytest.raises(OperationExclusionConflict), replica.exclusion("workflow", "resource"):
+            pytest.fail("independent connection bypassed the exclusion")
         with other.exclusion("workflow", "resource"):
             pass
     with replica.exclusion("workflow", "resource"):

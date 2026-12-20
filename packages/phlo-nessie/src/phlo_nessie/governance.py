@@ -74,9 +74,7 @@ def _evaluate_rule(expression: str, *, role: str, op: str, ref: str, path: str) 
     if ref_match is not None and not re.fullmatch(ref_match.group(1), ref):
         return False
     path_match = _PATH_RE.search(expression)
-    if path_match is not None and not re.fullmatch(path_match.group(1), path):
-        return False
-    return True
+    return not (path_match is not None and not re.fullmatch(path_match.group(1), path))
 
 
 def _default_live_check() -> bool:

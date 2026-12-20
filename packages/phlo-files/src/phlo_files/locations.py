@@ -20,7 +20,7 @@ import re
 import ssl
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
 from urllib.parse import unquote, urlsplit, urlunsplit
@@ -441,7 +441,7 @@ class ImapLocation:
                 parsed = email.utils.parsedate_to_datetime(
                     _internaldate_as_rfc2822(match.group(3).decode())
                 )
-                received = parsed.astimezone(timezone.utc)
+                received = parsed.astimezone(UTC)
         # A new UIDVALIDITY means the server renumbered the mailbox.
         name = f"{self._uidvalidity}.{uid}.eml"
         return ListedFile(

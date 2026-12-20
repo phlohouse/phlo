@@ -5,17 +5,16 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from types import SimpleNamespace
 
-from starlette.requests import Request
-from phlo_api.errors import ConflictError
-
 import pytest
 from fastapi.testclient import TestClient
-
 from phlo.dataset_projection import build_dataset_authority
 from phlo.governance.surface import GovernanceSurface
-from phlo_api.api import v1_data_products as products
-from phlo_api.main import app
 from security_test_support import authenticated_client
+from starlette.requests import Request
+
+from phlo_api.api import v1_data_products as products
+from phlo_api.errors import ConflictError
+from phlo_api.main import app
 
 
 @pytest.fixture

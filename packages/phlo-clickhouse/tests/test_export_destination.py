@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import pyarrow as pa
 import pytest
+from phlo.capabilities.export_destinations import ExportTarget
+
 from phlo_clickhouse.export_destination import (
     ClickHouseTableDestination,
     _clickhouse_type,
@@ -13,8 +15,6 @@ from phlo_clickhouse.export_destination import (
     _quote,
 )
 from phlo_clickhouse.plugin import ClickHouseResourceProvider
-
-from phlo.capabilities.export_destinations import ExportTarget
 
 
 def test_provider_registers_the_table_destination() -> None:

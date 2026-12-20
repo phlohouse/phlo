@@ -14,9 +14,10 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Generator, Optional
+from typing import Any
 
 from phlo_testing.mock_dlt import MockDLTResource, mock_dlt_source
 from phlo_testing.mock_iceberg import MockIcebergCatalog
@@ -38,7 +39,7 @@ class LocalTestMode:
 
     def __init__(
         self,
-        fixture_dir: Optional[Path] = None,
+        fixture_dir: Path | None = None,
         use_recorded_fixtures: bool = False,
     ) -> None:
         """Initialize local test mode."""
@@ -52,7 +53,7 @@ class LocalTestMode:
         self.table_store = MockIcebergCatalog()
         self.trino = MockTrinoResource()
 
-    def __enter__(self) -> "LocalTestMode":
+    def __enter__(self) -> LocalTestMode:
         """Enter local test mode, snapshotting the environment and setting flags."""
         # Snapshot the whole environment so nested overrides cannot leak out of
         # the with-block.
@@ -82,7 +83,7 @@ class LocalTestMode:
         elif hasattr(data, "to_json"):
             data = data.to_json()
 
-        with open(fixture_file, "w") as f:
+        with fixture_file.open("w") as f:
             json.dump(data, f, indent=2, default=str)
 
     def load_fixture(self, name: str) -> Any:
@@ -96,7 +97,7 @@ class LocalTestMode:
         if not fixture_file.exists():
             raise FileNotFoundError(f"Fixture not found: {fixture_file}")
 
-        with open(fixture_file) as f:
+        with fixture_file.open() as f:
             return json.load(f)
 
     def _load_fixtures(self) -> None:
@@ -106,7 +107,7 @@ class LocalTestMode:
 
         for fixture_file in self.fixture_dir.glob("*.json"):
             name = fixture_file.stem
-            with open(fixture_file) as f:
+            with fixture_file.open() as f:
                 self._fixtures[name] = json.load(f)
 
     def get_resource(self, name: str) -> Any:
@@ -128,8 +129,8 @@ class LocalTestMode:
 
 @contextmanager
 def local_test_mode(
-    fixture_dir: Optional[Path] = None,
-) -> Generator["LocalTestMode", None, None]:
+    fixture_dir: Path | None = None,
+) -> Generator[LocalTestMode, None, None]:
     """Run a block inside local test mode.
 
     Example:
@@ -184,7 +185,7 @@ class FixtureRecorder:
 
     """
 
-    def __init__(self, fixture_dir: Optional[Path] = None) -> None:
+    def __init__(self, fixture_dir: Path | None = None) -> None:
         """Initialize recorder."""
         self.fixture_dir = fixture_dir or Path(tempfile.gettempdir()) / "phlo_fixtures"
         self.fixture_dir.mkdir(exist_ok=True)
@@ -202,7 +203,7 @@ class FixtureRecorder:
 
         fixture_file = self.fixture_dir / f"{name}_dlt.json"
 
-        with open(fixture_file, "w") as f:
+        with fixture_file.open("w") as f:
             json.dump(data, f, indent=2, default=str)
 
         return data
@@ -217,14 +218,11 @@ class FixtureRecorder:
         """Record SQL query results as a JSON fixture."""
         results = query_func(*args, **kwargs)
         # Accept DataFrames or any iterable of records.
-        if hasattr(results, "to_dict"):
-            data = results.to_dict("records")
-        else:
-            data = list(results)
+        data = results.to_dict("records") if hasattr(results, "to_dict") else list(results)
 
         fixture_file = self.fixture_dir / f"{name}_sql.json"
 
-        with open(fixture_file, "w") as f:
+        with fixture_file.open("w") as f:
             json.dump(data, f, indent=2, default=str)
 
         return data
@@ -236,7 +234,7 @@ class FixtureRecorder:
         if not fixture_file.exists():
             raise FileNotFoundError(f"Fixture not found: {fixture_file}")
 
-        with open(fixture_file) as f:
+        with fixture_file.open() as f:
             data = json.load(f)
 
         return mock_dlt_source(data, resource_name=name)

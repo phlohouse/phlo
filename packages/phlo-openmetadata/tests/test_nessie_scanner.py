@@ -11,6 +11,7 @@ from unittest.mock import Mock, patch
 import pytest
 import requests
 from phlo_nessie.catalog_scanner import NessieTableScanner
+
 from phlo_openmetadata.nessie_sync import (
     nessie_table_metadata_to_openmetadata_table,
     sync_nessie_tables_to_openmetadata,

@@ -32,12 +32,11 @@ from urllib.parse import quote_plus
 
 import psycopg2
 import ulid
-
 from phlo.config.base import BaseConfig
 from phlo.config.network import resolve_host
 from phlo.config.process import get_process_settings
-from phlo.logging import get_logger
 from phlo.config.secrets import require_secret
+from phlo.logging import get_logger
 
 logger = get_logger(__name__)
 _row_id_lock = Lock()
@@ -690,16 +689,15 @@ class LineageStore:
             ...     print(f"{node['asset_key']}: {node['status']}")
         """
         self._ensure_schema()
-        with psycopg2.connect(self.connection_string) as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    """
+        with psycopg2.connect(self.connection_string) as conn, conn.cursor() as cur:
+            cur.execute(
+                """
                     SELECT asset_key, asset_type, status, description, metadata, tags,
                            created_at, updated_at
                     FROM phlo.asset_lineage_nodes
                     """
-                )
-                rows = cur.fetchall()
+            )
+            rows = cur.fetchall()
 
         results: list[dict[str, Any]] = []
         for row in rows:
@@ -731,15 +729,14 @@ class LineageStore:
             ...     print(f"{edge['source_asset']} -> {edge['target_asset']}")
         """
         self._ensure_schema()
-        with psycopg2.connect(self.connection_string) as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    """
+        with psycopg2.connect(self.connection_string) as conn, conn.cursor() as cur:
+            cur.execute(
+                """
                     SELECT source_asset, target_asset, metadata, tags, created_at, updated_at
                     FROM phlo.asset_lineage_edges
                     """
-                )
-                rows = cur.fetchall()
+            )
+            rows = cur.fetchall()
 
         results: list[dict[str, Any]] = []
         for row in rows:
@@ -769,18 +766,17 @@ class LineageStore:
             ...     print(f"Found in table: {row['table_name']}")
         """
         self._ensure_schema()
-        with psycopg2.connect(self.connection_string) as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    """
+        with psycopg2.connect(self.connection_string) as conn, conn.cursor() as cur:
+            cur.execute(
+                """
                     SELECT row_id, table_name, source_type, parent_row_ids,
                            created_at, metadata
                     FROM phlo.row_lineage
                     WHERE row_id = %s
                     """,
-                    (row_id,),
-                )
-                row = cur.fetchone()
+                (row_id,),
+            )
+            row = cur.fetchone()
 
         if not row:
             return None
@@ -811,10 +807,9 @@ class LineageStore:
             ...     print(f"Derived from: {ancestor['table_name']}")
         """
         self._ensure_schema()
-        with psycopg2.connect(self.connection_string) as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    """
+        with psycopg2.connect(self.connection_string) as conn, conn.cursor() as cur:
+            cur.execute(
+                """
                     WITH RECURSIVE ancestors AS (
                         -- Base case: get parents of the starting row
                         SELECT rl.row_id, rl.table_name, rl.source_type,
@@ -843,9 +838,9 @@ class LineageStore:
                     FROM ancestors
                     ORDER BY created_at DESC
                     """,
-                    (row_id, max_depth),
-                )
-                rows = cur.fetchall()
+                (row_id, max_depth),
+            )
+            rows = cur.fetchall()
 
         return [
             {
@@ -877,10 +872,9 @@ class LineageStore:
             ...     print(f"Used in: {descendant['table_name']}")
         """
         self._ensure_schema()
-        with psycopg2.connect(self.connection_string) as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    """
+        with psycopg2.connect(self.connection_string) as conn, conn.cursor() as cur:
+            cur.execute(
+                """
                     WITH RECURSIVE descendants AS (
                         -- Base case: find rows that have this row as parent
                         SELECT rl.row_id, rl.table_name, rl.source_type,
@@ -904,9 +898,9 @@ class LineageStore:
                     FROM descendants
                     ORDER BY created_at ASC
                     """,
-                    (row_id, max_depth),
-                )
-                rows = cur.fetchall()
+                (row_id, max_depth),
+            )
+            rows = cur.fetchall()
 
         return [
             {
@@ -934,10 +928,9 @@ class LineageStore:
             >>> print(f"Recent rows: {len(rows)}")
         """
         self._ensure_schema()
-        with psycopg2.connect(self.connection_string) as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    """
+        with psycopg2.connect(self.connection_string) as conn, conn.cursor() as cur:
+            cur.execute(
+                """
                     SELECT row_id, table_name, source_type, parent_row_ids,
                            created_at, metadata
                     FROM phlo.row_lineage
@@ -945,9 +938,9 @@ class LineageStore:
                     ORDER BY created_at DESC
                     LIMIT %s
                     """,
-                    (table_name, limit),
-                )
-                rows = cur.fetchall()
+                (table_name, limit),
+            )
+            rows = cur.fetchall()
 
         return [
             {
@@ -1073,10 +1066,9 @@ class LineageStore:
             """
             params = (target_asset,)
 
-        with psycopg2.connect(self.connection_string) as conn:
-            with conn.cursor() as cur:
-                cur.execute(query, params)
-                rows = cur.fetchall()
+        with psycopg2.connect(self.connection_string) as conn, conn.cursor() as cur:
+            cur.execute(query, params)
+            rows = cur.fetchall()
 
         return [
             ColumnLineage(
@@ -1130,10 +1122,9 @@ class LineageStore:
             """
             params = (source_asset,)
 
-        with psycopg2.connect(self.connection_string) as conn:
-            with conn.cursor() as cur:
-                cur.execute(query, params)
-                rows = cur.fetchall()
+        with psycopg2.connect(self.connection_string) as conn, conn.cursor() as cur:
+            cur.execute(query, params)
+            rows = cur.fetchall()
 
         return [
             ColumnLineage(

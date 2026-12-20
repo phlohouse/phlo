@@ -15,9 +15,9 @@ from collections.abc import Mapping
 from importlib.resources import files
 from typing import Any
 
+from phlo.logging import get_logger
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from phlo.logging import get_logger
 from phlo_trino.guardrails import bundled_config_properties
 
 logger = get_logger(__name__)

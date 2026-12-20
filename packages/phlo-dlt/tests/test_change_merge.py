@@ -9,11 +9,11 @@ import dlt
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
-
 from phlo.capabilities.change_merge import ChangeMergePolicy
 from phlo.capabilities.interfaces import TableStoreSupport
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
+
 from phlo_dlt.dlt_helpers import (
     DltStagingError,
     merge_to_table_store,

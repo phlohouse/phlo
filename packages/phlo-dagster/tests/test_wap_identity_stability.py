@@ -13,12 +13,11 @@ import phlo_polaris.settings as polaris_settings
 import pytest
 from phlo.capabilities.resolver import ResolutionResult
 from phlo.capabilities.support import CapabilitySupport
+from phlo.orchestrators.wap import context as wap_context
 from phlo_iceberg.resource import IcebergResource
 from phlo_nessie.resource import NessieResource
 from phlo_polaris.promotion import PolarisSnapshotPromotionCatalog
 from phlo_trino.resource import TrinoResource
-
-from phlo.orchestrators.wap import context as wap_context
 
 NESSIE_FULL = "22b2a0dc6978954cd6d81b161b7a9af2ba3d9707bebfdb228cbe05b01264de56"
 NESSIE_NO_WRITERS = "68aca78a1ec0dcce5f84e527b3df506facb79b8a12c37c813cf069419e730ddd"

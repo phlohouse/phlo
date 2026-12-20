@@ -30,7 +30,6 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-
 from phlo.sql_portability import (
     PortabilityIssue,
     check_sql,
@@ -571,7 +570,7 @@ def _project_notes(
     notes: list[str] = []
     issues: list[PortabilityIssue] = []
     seen: set[str] = set()
-    for _, key, value in _walk(dict(config)):
+    for _, key, _value in _walk(dict(config)):
         bare = key.lstrip("+")
         if bare in _WAREHOUSE_CONFIGS and bare not in seen:
             seen.add(bare)

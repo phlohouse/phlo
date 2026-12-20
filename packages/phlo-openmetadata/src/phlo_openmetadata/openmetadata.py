@@ -26,15 +26,14 @@ import base64
 import re
 from dataclasses import asdict, dataclass
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any
 from urllib.parse import urljoin
 
 import requests
-from requests import exceptions as requests_exceptions
-from requests.auth import HTTPBasicAuth
-
 from phlo.logging import get_logger
 from phlo.utils import compact_dict
+from requests import exceptions as requests_exceptions
+from requests.auth import HTTPBasicAuth
 
 logger = get_logger(__name__)
 
@@ -49,15 +48,15 @@ class OpenMetadataColumn:
     """
 
     name: str
-    displayName: Optional[str] = None
-    description: Optional[str] = None
+    displayName: str | None = None
+    description: str | None = None
     dataType: str = "UNKNOWN"
-    dataLength: Optional[int] = None
-    precision: Optional[int] = None
-    scale: Optional[int] = None
-    tags: Optional[list[dict[str, Any]]] = None
-    constraint: Optional[str] = None
-    ordinalPosition: Optional[int] = None
+    dataLength: int | None = None
+    precision: int | None = None
+    scale: int | None = None
+    tags: list[dict[str, Any]] | None = None
+    constraint: str | None = None
+    ordinalPosition: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to dict, excluding None values."""
@@ -69,13 +68,13 @@ class OpenMetadataTable:
     """Table entity in OpenMetadata."""
 
     name: str
-    description: Optional[str] = None
-    columns: Optional[list[OpenMetadataColumn]] = None
+    description: str | None = None
+    columns: list[OpenMetadataColumn] | None = None
     tableType: str = "Regular"
-    owner: Optional[dict[str, Any]] = None
-    tags: Optional[list[dict[str, Any]]] = None
-    sourceUrl: Optional[str] = None
-    location: Optional[str] = None
+    owner: dict[str, Any] | None = None
+    tags: list[dict[str, Any]] | None = None
+    sourceUrl: str | None = None
+    location: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to dict, converting columns to dicts."""
@@ -99,7 +98,7 @@ class OpenMetadataLineageEdge:
 
     fromEntity: str
     toEntity: str
-    description: Optional[str] = None
+    description: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to dict for API submission."""
@@ -167,8 +166,8 @@ class OpenMetadataClient:
         self,
         method: str,
         endpoint: str,
-        data: Optional[dict[str, Any]] = None,
-        params: Optional[dict[str, Any]] = None,
+        data: dict[str, Any] | None = None,
+        params: dict[str, Any] | None = None,
         *,
         log_errors: bool = True,
     ) -> dict[str, Any]:
@@ -218,7 +217,7 @@ class OpenMetadataClient:
             raise
 
     @staticmethod
-    def _extract_token(payload: Any) -> Optional[str]:
+    def _extract_token(payload: Any) -> str | None:
         """Extract a bearer token from common OpenMetadata auth responses,
         searching the payload recursively; returns None if no token is found.
 
@@ -296,7 +295,7 @@ class OpenMetadataClient:
 
         return False
 
-    def _get_optional(self, endpoint: str) -> Optional[dict[str, Any]]:
+    def _get_optional(self, endpoint: str) -> dict[str, Any] | None:
         """GET an endpoint and return None if not found.
 
         Raises: requests_exceptions.HTTPError for non-404 errors.
@@ -309,7 +308,7 @@ class OpenMetadataClient:
                 return None
             raise
 
-    def _get_optional_any(self, endpoints: list[str]) -> Optional[dict[str, Any]]:
+    def _get_optional_any(self, endpoints: list[str]) -> dict[str, Any] | None:
         """GET the first available endpoint, returning None if all are missing."""
         for endpoint in endpoints:
             try:
@@ -324,8 +323,8 @@ class OpenMetadataClient:
         self,
         attempts: list[tuple[str, str]],
         *,
-        data: Optional[dict[str, Any]] = None,
-        params: Optional[dict[str, Any]] = None,
+        data: dict[str, Any] | None = None,
+        params: dict[str, Any] | None = None,
         retry_statuses: tuple[int, ...] = (404, 405),
         log_errors: bool = True,
     ) -> dict[str, Any]:
@@ -392,14 +391,14 @@ class OpenMetadataClient:
                 continue
         return False
 
-    def get_table(self, table_fqn: str) -> Optional[dict[str, Any]]:
+    def get_table(self, table_fqn: str) -> dict[str, Any] | None:
         """Get a table entity by fully qualified name (either
         service.database.schema.table or schema.table), or None if not found.
 
         """
         return self._get_optional(f"/v1/tables/name/{table_fqn}")
 
-    def get_database_service(self, name: str) -> Optional[dict[str, Any]]:
+    def get_database_service(self, name: str) -> dict[str, Any] | None:
         """Get a database service by name, or None if not found."""
         return self._get_optional(f"/v1/services/databaseServices/name/{name}")
 
@@ -407,7 +406,7 @@ class OpenMetadataClient:
         self,
         name: str,
         service_type: str,
-        connection: Optional[dict[str, Any]] = None,
+        connection: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Create a database service of the given type (e.g. 'Trino',
         'Snowflake') with optional connection configuration, returning the
@@ -422,8 +421,8 @@ class OpenMetadataClient:
     def ensure_database_service(
         self,
         name: str,
-        service_type: Optional[str] = None,
-        connection: Optional[dict[str, Any]] = None,
+        service_type: str | None = None,
+        connection: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Ensure a database service exists, creating it if needed; the
         service type falls back to the instance default when not given.
@@ -444,7 +443,7 @@ class OpenMetadataClient:
         self._ensured_services.add(name)
         return created
 
-    def get_database(self, database_fqn: str) -> Optional[dict[str, Any]]:
+    def get_database(self, database_fqn: str) -> dict[str, Any] | None:
         """Get a database by fully qualified name, or None if not found."""
         return self._get_optional(f"/v1/databases/name/{database_fqn}")
 
@@ -472,7 +471,7 @@ class OpenMetadataClient:
         self._ensured_databases.add(database_fqn)
         return created
 
-    def get_database_schema(self, schema_fqn: str) -> Optional[dict[str, Any]]:
+    def get_database_schema(self, schema_fqn: str) -> dict[str, Any] | None:
         """Get a database schema by fully qualified name, or None if not found."""
         return self._get_optional(f"/v1/databaseSchemas/name/{schema_fqn}")
 
@@ -490,8 +489,8 @@ class OpenMetadataClient:
         database_name: str,
         schema_name: str,
         *,
-        service_type: Optional[str] = None,
-        connection: Optional[dict[str, Any]] = None,
+        service_type: str | None = None,
+        connection: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Ensure a database schema exists, creating the parent service and
         database if needed (optional service type and connection overrides
@@ -519,8 +518,8 @@ class OpenMetadataClient:
     def _schema_fqn(
         self,
         schema_name: str,
-        service_name: Optional[str],
-        database_name: Optional[str],
+        service_name: str | None,
+        database_name: str | None,
     ) -> str:
         """Build a fully qualified schema name, prefixed with the service
         and database when both are provided.
@@ -548,9 +547,9 @@ class OpenMetadataClient:
         schema_name: str,
         table: OpenMetadataTable,
         *,
-        service_name: Optional[str] = None,
-        database_name: Optional[str] = None,
-        service_type: Optional[str] = None,
+        service_name: str | None = None,
+        database_name: str | None = None,
+        service_type: str | None = None,
     ) -> dict[str, Any]:
         """Create or update a table entity in OpenMetadata.
 
@@ -580,7 +579,7 @@ class OpenMetadataClient:
         return self._request("PUT", "/v1/tables", data=payload)
 
     def create_lineage(
-        self, from_fqn: str, to_fqn: str, description: Optional[str] = None
+        self, from_fqn: str, to_fqn: str, description: str | None = None
     ) -> dict[str, Any]:
         """Create a lineage edge between two table entities, referencing
         them by id when they exist and by fully qualified name otherwise;
@@ -642,11 +641,11 @@ class OpenMetadataClient:
         self,
         test_name: str,
         test_type: str | None = None,
-        description: Optional[str] = None,
+        description: str | None = None,
         *,
         entity_type: str | None = None,
-        parameter_definition: Optional[list[dict[str, Any]]] = None,
-        test_platforms: Optional[list[str]] = None,
+        parameter_definition: list[dict[str, Any]] | None = None,
+        test_platforms: list[str] | None = None,
     ) -> dict[str, Any]:
         """Create a test definition in OpenMetadata, returning the created
         or already-existing definition entity. ``test_type`` (e.g. nullCheck,
@@ -694,7 +693,7 @@ class OpenMetadataClient:
                 return self._request("POST", "/v1/testDefinitions", data=data_legacy)
             raise
 
-    def get_test_definition(self, name: str) -> Optional[dict[str, Any]]:
+    def get_test_definition(self, name: str) -> dict[str, Any] | None:
         """Get a test definition by name, or None if not found."""
         sanitized_name = self._sanitize_name(name)
         return self._get_optional_any(
@@ -704,7 +703,7 @@ class OpenMetadataClient:
             ]
         )
 
-    def get_test_suite(self, name: str) -> Optional[dict[str, Any]]:
+    def get_test_suite(self, name: str) -> dict[str, Any] | None:
         """Get a test suite by name, or None if not found."""
         return self._get_optional_any([f"/v1/dataQuality/testSuites/name/{name}"])
 
@@ -712,7 +711,7 @@ class OpenMetadataClient:
         self,
         name: str,
         table_fqn: str,
-        description: Optional[str] = None,
+        description: str | None = None,
     ) -> dict[str, Any]:
         """Create a test suite associated with a table, returning the
         created suite entity. An empty name defaults to
@@ -732,7 +731,7 @@ class OpenMetadataClient:
         self,
         name: str,
         table_fqn: str,
-        description: Optional[str] = None,
+        description: str | None = None,
     ) -> dict[str, Any]:
         """Ensure a test suite exists for a table, returning the existing or
         created suite entity.
@@ -756,8 +755,8 @@ class OpenMetadataClient:
         test_case_name: str,
         table_fqn: str,
         test_definition_name: str,
-        parameters: Optional[dict[str, Any]] = None,
-        description: Optional[str] = None,
+        parameters: dict[str, Any] | None = None,
+        description: str | None = None,
         *,
         entity_link: str | None = None,
         test_suite_name: str | None = None,
@@ -806,7 +805,7 @@ class OpenMetadataClient:
         test_case_fqn: str,
         result: str,
         test_execution_date: datetime,
-        result_value: Optional[str] = None,
+        result_value: str | None = None,
     ) -> dict[str, Any]:
         """Publish a test execution result ('Success' or 'Failed') for a
         test case, returning the response, or an empty dict when no result

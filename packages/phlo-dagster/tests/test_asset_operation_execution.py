@@ -84,18 +84,18 @@ defs = dg.Definitions(assets=[orders, summary], jobs=[dg.define_asset_job("order
                 partition.data["pipelineOrError"]["partition"]["runConfigOrError"]["yaml"]
             )
             assert config == {"ops": {"orders": {"config": {"count": 25}}}}
-            request = dict(
-                dagster_url="unused",
-                asset_key_path="orders",
-                asset_selection=["orders", "summary"],
-                job_name="orders_job",
-                repository_name="__repository__",
-                repository_location_name="production_jobs",
-                partition_key="2026-09-25",
-                run_config=config,
-                idempotency_key="partition-request-1",
-                tags={"environment": "prod", "phlo/ref": "prod-work"},
-            )
+            request = {
+                "dagster_url": "unused",
+                "asset_key_path": "orders",
+                "asset_selection": ["orders", "summary"],
+                "job_name": "orders_job",
+                "repository_name": "__repository__",
+                "repository_location_name": "production_jobs",
+                "partition_key": "2026-09-25",
+                "run_config": config,
+                "idempotency_key": "partition-request-1",
+                "tags": {"environment": "prod", "phlo/ref": "prod-work"},
+            }
             launched = asyncio.run(operations.launch_materialize(**request))
             assert launched.accepted, launched
             replay = asyncio.run(operations.launch_materialize(**request))

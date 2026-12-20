@@ -27,10 +27,9 @@ import subprocess
 from subprocess import TimeoutExpired
 
 import click
-
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
+from phlo.cli.commands.services.utils import ensure_compose_project as ensure_phlo_dir
 from phlo.cli.commands.services.utils import (
-    ensure_compose_project as ensure_phlo_dir,
     require_container_backend as _require_selected_container_backend,
 )
 from phlo.cli.infrastructure.command import CommandError, run_command
@@ -38,6 +37,7 @@ from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import command_failed_error
 from phlo.logging import get_logger
+
 from phlo_minio.authorization import get_minio_cli_adapter
 
 logger = get_logger(__name__)

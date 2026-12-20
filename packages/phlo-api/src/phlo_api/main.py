@@ -36,9 +36,8 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
-from phlo_api.legacy_routes import move_to_v1
-from phlo.capabilities.asset_roles import is_ingestion, is_transform, landed_tables
 from phlo.application.discovery import discover_capabilities
+from phlo.capabilities.asset_roles import is_ingestion, is_transform, landed_tables
 from phlo.config.process import get_process_settings
 from phlo.logging import bind_context, clear_context, get_logger
 from phlo.plugins.observatory_settings import StorageUnavailableError
@@ -46,6 +45,7 @@ from phlo.security.validation import require_regulated_validation
 
 from phlo_api.api.operation_controls import initialize_operation_controls
 from phlo_api.errors import BackendUnavailableError, PhloApiError, error_envelope
+from phlo_api.legacy_routes import move_to_v1
 from phlo_api.observatory_api.http_client import lifespan_client
 from phlo_api.regulated_surface_adapter import get_adapter
 from phlo_api.security_manifest import install_manifest_enforcement
@@ -357,7 +357,7 @@ def load_phlo_config() -> dict[str, Any]:
         return fallback_config
 
     try:
-        with open(config_path) as f:
+        with config_path.open() as f:
             config = yaml.safe_load(f) or {}
     except (OSError, yaml.YAMLError) as exc:
         logger.error("phlo_config_load_failed", config_path=str(config_path), error=str(exc))
@@ -383,6 +383,7 @@ def _default_table_store_name() -> str | None:
         resolution = resolve_capability("table_store")
         return resolution.name if resolution is not None else None
     except Exception:
+        logger.debug("api_default_table_store_unavailable", exc_info=True)
         return None
 
 
@@ -394,6 +395,7 @@ def _default_schema_migrator_name() -> str | None:
         resolution = resolve_capability("schema_migrator")
         return resolution.name if resolution is not None else None
     except Exception:
+        logger.debug("api_default_schema_migrator_unavailable", exc_info=True)
         return None
 
 
@@ -411,6 +413,7 @@ def _list_api_backends() -> list[dict[str, Any]]:
         registry = get_capability_registry()
         specs = registry.list("api_backend")
     except Exception:
+        logger.warning("api_backends_discovery_failed", exc_info=True)
         return []
 
     backends: list[dict[str, Any]] = []
@@ -600,7 +603,7 @@ def _get_contract_by_table(table_name: str) -> dict[str, Any] | None:
         candidate = contract.get("table_name")
         if not isinstance(candidate, str):
             continue
-        if candidate == normalized or candidate == table_name:
+        if candidate in (normalized, table_name):
             return contract
     return None
 

@@ -14,6 +14,7 @@ from phlo_testing.authorization_surface import (
     assert_unknown_command_denied,
     reset_surface_adapter_singleton,
 )
+
 from phlo_trino.authorization import (
     COMMAND_ACTION_MAP,
     COMMAND_RESOURCE_MAP,

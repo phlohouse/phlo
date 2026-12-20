@@ -62,11 +62,11 @@ Example:
 
 from __future__ import annotations
 
-from importlib.metadata import entry_points
 import re
 from dataclasses import dataclass
+from importlib.metadata import entry_points
 from pathlib import Path
-from typing import Any, List, Optional
+from typing import Any
 
 
 def _to_snake_case(name: str) -> str:
@@ -283,7 +283,7 @@ def _append_missing_imports(path: Path, import_lines: str) -> None:
     lines = content.splitlines(keepends=True)
     insert_at = 0
     for index, line in enumerate(lines):
-        if line.startswith("import ") or line.startswith("from "):
+        if line.startswith(("import ", "from ")):
             insert_at = index + 1
     lines.insert(insert_at, insertion)
     path.write_text("".join(lines))
@@ -584,11 +584,11 @@ def create_ingestion_workflow(
     table_name: str,
     unique_key: str,
     cron: str = "0 */1 * * *",
-    api_base_url: Optional[str] = None,
+    api_base_url: str | None = None,
     fields: list[str] | None = None,
     source_kind: str = "rest-api",
     unmet_dependencies: list[str] | None = None,
-) -> List[str]:
+) -> list[str]:
     """Create ingestion workflow files.
 
     ``unmet_dependencies``, when given, receives the packages the project's

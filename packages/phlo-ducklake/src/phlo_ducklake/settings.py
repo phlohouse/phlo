@@ -15,12 +15,11 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from pydantic import AliasChoices, Field, PrivateAttr, SecretStr, field_validator
-
+from phlo.capabilities.interfaces import EngineSecret
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
-from phlo.capabilities.interfaces import EngineSecret
 from phlo.exceptions import PhloConfigError
+from pydantic import AliasChoices, Field, PrivateAttr, SecretStr, field_validator
 
 # DuckLake metadata backends and the DuckDB extension each needs.
 CATALOG_BACKENDS: dict[str, str | None] = {

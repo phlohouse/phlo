@@ -7,8 +7,8 @@ uninitialized-service rejection, timeout surfacing, and shell grouping.
 
 from __future__ import annotations
 
-from types import SimpleNamespace
 from subprocess import CompletedProcess, TimeoutExpired
+from types import SimpleNamespace
 
 from click.testing import CliRunner
 

@@ -48,7 +48,6 @@ Example:
 from __future__ import annotations
 
 import click
-
 from phlo.cli.output import prompt_missing, user_error
 from phlo.logging import get_logger
 

@@ -3,6 +3,7 @@ nodes and the show-lineage output."""
 
 import pytest
 from click.testing import CliRunner
+
 from phlo_lineage.cli_lineage import _resolve_asset_name, lineage_group, show_lineage
 from phlo_lineage.graph import LineageGraph
 

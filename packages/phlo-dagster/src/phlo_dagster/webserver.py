@@ -12,9 +12,10 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from types import SimpleNamespace
-from typing import Any, Awaitable, Callable
+from typing import Any, cast
 from uuid import uuid4
 
 from dagster_webserver import app as dagster_app
@@ -358,7 +359,7 @@ class GraphQLWebSocketAuthenticationASGI:
         )
         try:
             init = await asyncio.wait_for(receive(), timeout=self.connection_init_timeout)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             await send({"type": "websocket.close", "code": 4408})
             return
         payload = self._connection_init_payload(init)
@@ -583,7 +584,7 @@ class PhloDagsterWebserver(DagsterWebserver):
 # Dagster's CLI factory resolves this class from dagster_webserver.app, so the
 # normal CLI options and workspace lifecycle remain unchanged while the shipped
 # entrypoint uses the secured subclass.
-setattr(dagster_app, "DagsterWebserver", PhloDagsterWebserver)
+cast(Any, dagster_app).DagsterWebserver = PhloDagsterWebserver
 
 
 def _fail_orphaned_cli_runs() -> None:

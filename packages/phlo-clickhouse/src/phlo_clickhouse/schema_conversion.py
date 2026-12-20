@@ -44,7 +44,6 @@ from typing import Any, get_args, get_origin, get_type_hints
 
 import pyarrow as pa
 from pandera.pandas import DataFrameModel
-
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)

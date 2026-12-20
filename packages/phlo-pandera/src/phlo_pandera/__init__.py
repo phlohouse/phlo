@@ -124,7 +124,6 @@ from phlo_pandera.helpers import (
     required_field_null_checks,
     unique_key_check,
 )
-from phlo_pandera.schema_extractor import PanderaSchemaExtractor
 from phlo_pandera.reconciliation import (
     AggregateConsistencyCheck,
     AggregateSpec,
@@ -133,6 +132,7 @@ from phlo_pandera.reconciliation import (
     MultiAggregateConsistencyCheck,
     ReconciliationCheck,
 )
+from phlo_pandera.schema_extractor import PanderaSchemaExtractor
 
 __all__ = [
     # Decorator (use as @phlo_pandera(...))

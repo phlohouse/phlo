@@ -26,11 +26,11 @@ from typing import Any, cast
 
 import pyarrow as pa
 from pandera.pandas import DataFrameModel
-
 from phlo.capabilities.interfaces import TableStoreSupport
 from phlo.exceptions import PhloConfigError
 from phlo.helpers.io import announce_file_table
 from phlo.logging import get_logger
+
 from phlo_delta import retention as delta_retention
 from phlo_delta.settings import get_settings
 from phlo_delta.tables import (

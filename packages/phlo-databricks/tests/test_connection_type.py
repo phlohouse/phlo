@@ -63,7 +63,7 @@ def test_sling_gets_a_service_principal_token(monkeypatch: pytest.MonkeyPatch) -
 
 
 def test_no_token_from_the_workspace_is_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(module, "_service_principal", lambda _c: lambda: lambda: {})
+    monkeypatch.setattr(module, "_service_principal", lambda _c: lambda: dict)
     with pytest.raises(ConnectionUnavailable, match="no OAuth token"):
         DatabricksConnectionType().sling_connection(connection(client_id="c", client_secret="s"))
 

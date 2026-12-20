@@ -21,7 +21,6 @@ import re
 from pathlib import Path
 
 import yaml
-
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 

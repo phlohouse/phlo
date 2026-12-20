@@ -2,14 +2,11 @@
 
 from contextlib import contextmanager
 from dataclasses import replace
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 
 import dagster as dg
 import pytest
-from phlo_dagster import adapter
-
-from phlo.exceptions import NonRetryableError
 from phlo.capabilities.specs import (
     AssetCheckSpec,
     AssetSpec,
@@ -21,6 +18,9 @@ from phlo.capabilities.specs import (
     RunGroupSpec,
     RunSpec,
 )
+from phlo.exceptions import NonRetryableError
+
+from phlo_dagster import adapter
 
 
 @pytest.fixture
@@ -426,7 +426,7 @@ def test_wap_projects_run_cron_assets_through_wap_schedules(
     graph = definitions.resolve_asset_graph()
     assert all(graph.get(key).automation_condition is None for key in graph.get_all_asset_keys())
 
-    tick = datetime(2026, 12, 17, 10, 30, tzinfo=timezone.utc)
+    tick = datetime(2026, 12, 17, 10, 30, tzinfo=UTC)
     with dg.build_schedule_context(scheduled_execution_time=tick) as context:
         result = every_ten.evaluate_tick(context)
     assert result.run_requests == []
@@ -759,8 +759,8 @@ def test_a_wap_cron_runs_unpartitioned_and_partitioned_assets_as_one_run(
     Only a second partitioning on the same cron needs its own schedule.
     """
     import phlo.infrastructure
-
     from phlo.capabilities.specs import PartitionSpec
+
     from phlo_dagster import wap_schedules
 
     monkeypatch.setattr(
@@ -809,7 +809,7 @@ def test_a_wap_cron_runs_unpartitioned_and_partitioned_assets_as_one_run(
     assert len(by_cron["0 2 * * *"]) == 1
     assert len(by_cron["0 3 * * *"]) == 3
 
-    tick = datetime(2026, 12, 17, 2, 0, tzinfo=timezone.utc)
+    tick = datetime(2026, 12, 17, 2, 0, tzinfo=UTC)
     with dg.build_schedule_context(scheduled_execution_time=tick) as context:
         by_cron["0 2 * * *"][0].evaluate_tick(context)
     assert launches == [

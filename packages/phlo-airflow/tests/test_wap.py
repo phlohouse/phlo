@@ -333,7 +333,7 @@ def test_materialize_wait_follows_the_batch_until_it_settles(
 
 def test_wap_projects_get_promotion_and_cleanup_dags(monkeypatch):
     monkeypatch.setattr("phlo.alerts.alerts_enabled", lambda: False)
-    monkeypatch.setattr("phlo.retention.collect_policies", lambda: [])
+    monkeypatch.setattr("phlo.retention.collect_policies", list)
     monkeypatch.setattr(wap, "wap_enabled", lambda: True)
     dags = {dag.dag_id: dag for dag in platform.platform_dags([])}
     assert set(dags) == {platform.WAP_DAG, platform.WAP_CLEANUP_DAG}

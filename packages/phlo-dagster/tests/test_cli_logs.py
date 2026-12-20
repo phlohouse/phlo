@@ -6,8 +6,8 @@ for level filters), the Postgres fallback that honors project env overrides,
 and CLI-facing details such as user-facing help text and JSON detection.
 """
 
-from datetime import datetime, timedelta, timezone
 import json
+from datetime import UTC, datetime, timedelta
 
 from click.testing import CliRunner
 
@@ -60,7 +60,7 @@ def test_event_log_row_to_entry_parses_dagster_event_payload() -> None:
     row = {
         "run_id": "run-123",
         "dagster_event_type": "ASSET_MATERIALIZATION",
-        "timestamp": datetime(2026, 2, 1, 10, 0, tzinfo=timezone.utc),
+        "timestamp": datetime(2026, 2, 1, 10, 0, tzinfo=UTC),
         "event": (
             '{"level": 20, "user_message": "Materialized value dlt_orders.", '
             '"dagster_event": {"logging_tags": {"job_name": "__ASSET_JOB"}}}'
@@ -120,7 +120,7 @@ class TestTimeParsing:
 
     def test_parse_hours(self):
         """Parse hours from time filter."""
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         result = _parse_since("1h")
         # Should be approximately 1 hour ago
         diff = now - result
@@ -128,14 +128,14 @@ class TestTimeParsing:
 
     def test_parse_minutes(self):
         """Parse minutes from time filter."""
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         result = _parse_since("30m")
         diff = now - result
         assert timedelta(minutes=29.9) < diff < timedelta(minutes=30.1)
 
     def test_parse_days(self):
         """Parse days from time filter."""
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         result = _parse_since("2d")
         diff = now - result
         assert timedelta(days=1.99) < diff < timedelta(days=2.01)
@@ -144,7 +144,7 @@ class TestTimeParsing:
         """Handle invalid time format gracefully."""
         result = _parse_since("invalid")
         # Should default to last 24 hours
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         diff = now - result
         assert timedelta(hours=23.9) < diff < timedelta(hours=24.1)
 

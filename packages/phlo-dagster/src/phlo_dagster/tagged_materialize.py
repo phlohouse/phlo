@@ -31,6 +31,7 @@ Usage: ``python -m phlo_dagster.tagged_materialize [--location NAME]
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import signal
@@ -429,10 +430,8 @@ def _exit_now(code: int) -> None:
 
     atexit._run_exitfuncs()
     for stream in (sys.stdout, sys.stderr):
-        try:
+        with contextlib.suppress(OSError, ValueError):
             stream.flush()
-        except (OSError, ValueError):
-            pass
     os._exit(code)
 
 

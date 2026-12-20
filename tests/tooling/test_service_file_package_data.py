@@ -16,6 +16,7 @@ under a package's import directory must ship too, unless it is listed in
 
 from __future__ import annotations
 
+import subprocess
 import tomllib
 from collections.abc import Iterator
 from pathlib import Path
@@ -120,10 +121,31 @@ def test_service_file_sources_are_in_package_data(package_dir: Path) -> None:
     assert not missing, "Service files missing from the wheel:\n" + "\n".join(missing)
 
 
+def _git_ignored(paths: list[Path]) -> set[Path]:
+    """The paths git ignores (local build output, ``.env`` files); none outside a checkout."""
+    if not paths:
+        return set()
+    result = subprocess.run(
+        ["git", "check-ignore", "--stdin", "-z"],
+        input="\0".join(str(path) for path in paths),
+        capture_output=True,
+        text=True,
+        cwd=paths[0].parent,
+        check=False,
+    )
+    return {Path(name) for name in result.stdout.split("\0") if name}
+
+
 def _data_files(import_dir: Path) -> Iterator[Path]:
-    for path in sorted(import_dir.rglob("*")):
+    candidates = [
+        path
+        for path in sorted(import_dir.rglob("*"))
+        if path.is_file() and path.suffix not in {".py", ".pyc"}
+    ]
+    ignored = _git_ignored(candidates)
+    for path in candidates:
         relative = path.relative_to(import_dir.parent)
-        if not path.is_file() or path.suffix in {".py", ".pyc"}:
+        if path in ignored:
             continue
         if any(part.endswith(_NEVER_SHIPPED) for part in relative.parts):
             continue

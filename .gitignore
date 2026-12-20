@@ -44,6 +44,7 @@ ENV/
 env/
 .venv
 .import_linter_cache/
+.grimp_cache/
 
 # Git worktrees
 .worktrees/

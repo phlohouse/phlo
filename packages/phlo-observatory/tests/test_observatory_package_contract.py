@@ -7,7 +7,6 @@ from importlib.metadata import version
 from pathlib import Path
 
 import pytest
-
 from phlo.plugins import observatory as extension_api
 from phlo.plugins.discovery.services import ServiceDiscovery
 

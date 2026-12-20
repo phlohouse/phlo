@@ -6,11 +6,9 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
-
 from phlo.config.secrets import MissingSecretError
 
-from phlo_nessie import cli_catalog
-from phlo_nessie import catalog_backend
+from phlo_nessie import catalog_backend, cli_catalog
 
 
 def test_pyiceberg_catalog_config_resolves_unreachable_minio_endpoint(

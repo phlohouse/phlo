@@ -83,11 +83,13 @@ async def test_query_reads_initial_page_and_rejects_invalid_bounds(monkeypatch) 
 
 @pytest.mark.anyio
 async def test_lifespan_reuses_one_http_client() -> None:
-    async with http_client.lifespan_client():
-        async with http_client.backend_client() as first:
-            async with http_client.backend_client() as second:
-                assert first is second
-                assert not first.is_closed
+    async with (
+        http_client.lifespan_client(),
+        http_client.backend_client() as first,
+        http_client.backend_client() as second,
+    ):
+        assert first is second
+        assert not first.is_closed
     assert first.is_closed
 
 

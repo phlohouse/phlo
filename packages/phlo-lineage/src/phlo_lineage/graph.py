@@ -35,9 +35,9 @@ from __future__ import annotations
 import json
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
-from typing import Optional, Set
 
 from phlo.logging import get_logger
+
 from phlo_lineage.store import LineageStore, resolve_lineage_db_url_with_postgres_fallback
 
 logger = get_logger(__name__)
@@ -62,7 +62,7 @@ class Asset:
     name: str
     asset_type: str = "unknown"  # ingestion, transform, publish
     status: str = "unknown"  # success, warning, failure
-    description: Optional[str] = None
+    description: str | None = None
 
 
 @dataclass
@@ -127,7 +127,7 @@ class LineageGraph:
         if target not in self.edges[source]:
             self.edges[source].append(target)
 
-    def get_upstream(self, asset_name: str, depth: Optional[int] = None) -> Set[str]:
+    def get_upstream(self, asset_name: str, depth: int | None = None) -> set[str]:
         """Traverse and return all upstream assets (dependencies/sources).
 
         Performs a breadth-first search from the starting asset to find all
@@ -169,7 +169,7 @@ class LineageGraph:
 
         return upstream
 
-    def get_downstream(self, asset_name: str, depth: Optional[int] = None) -> Set[str]:
+    def get_downstream(self, asset_name: str, depth: int | None = None) -> set[str]:
         """Traverse and return all downstream assets (dependents).
 
         Performs a breadth-first search from the starting asset to find all
@@ -248,7 +248,7 @@ class LineageGraph:
         return impact
 
     def to_ascii_tree(
-        self, asset_name: str, direction: str = "both", depth: Optional[int] = None
+        self, asset_name: str, direction: str = "both", depth: int | None = None
     ) -> str:
         """Generate a human-readable ASCII tree representation of lineage.
 
@@ -457,7 +457,7 @@ class LineageGraph:
 
 
 # Global lineage graph instance
-_lineage_graph: Optional[LineageGraph] = None
+_lineage_graph: LineageGraph | None = None
 
 
 def get_lineage_graph() -> LineageGraph:

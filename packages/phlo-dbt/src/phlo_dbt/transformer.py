@@ -43,8 +43,6 @@ from pathlib import Path
 from typing import Any
 
 from phlo.capabilities.runtime import routing_from_context
-from phlo.logging import get_logger, log_event
-from phlo.operations.transformation import BaseTransformer, TransformationResult
 from phlo.hooks.emitters import (
     LineageEventContext,
     LineageEventEmitter,
@@ -54,20 +52,23 @@ from phlo.hooks.emitters import (
     TransformEventEmitter,
 )
 from phlo.hooks.events import HookCorrelation
+from phlo.logging import get_logger, log_event
+from phlo.operations.transformation import BaseTransformer, TransformationResult
+
 from phlo_dbt import telemetry as dbt_telemetry
 from phlo_dbt.build_history import BuildHistory
 from phlo_dbt.discovery import get_dbt_project_dir
 from phlo_dbt.evidence import EVIDENCE_PROVIDER, emit_build_artifacts
-from phlo_dbt.locking import exclusive_lock
 from phlo_dbt.lineage_import import (
     collect_asset_lineage,
     collect_asset_relations,
     load_dbt_manifest,
 )
-from phlo_dbt.translator import DbtSpecTranslator
+from phlo_dbt.locking import exclusive_lock
 from phlo_dbt.runtime_config import ensure_dbt_profile
 from phlo_dbt.settings import get_settings as get_dbt_settings
 from phlo_dbt.source_routing import LAKEHOUSE_CATALOG_VAR, ensure_source_routing
+from phlo_dbt.translator import DbtSpecTranslator
 
 
 def _parse_dbt_summary(stdout: str) -> dict[str, int]:
@@ -157,7 +158,7 @@ def _copy_parse_cache(source: Path, destination: Path, logger: Any) -> None:
             temporary_path = Path(temporary.name)
             with source.open("rb") as saved:
                 shutil.copyfileobj(saved, temporary)
-        os.replace(temporary_path, destination)
+        temporary_path.replace(destination)
     except OSError as exc:
         log_event(logger, "debug", "dbt_parse_cache_unavailable", error=str(exc))
     finally:

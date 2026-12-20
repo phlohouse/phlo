@@ -50,6 +50,7 @@ from __future__ import annotations
 from typing import Any
 
 from phlo.logging import get_logger
+
 from phlo_lineage.store import ColumnLineage
 
 logger = get_logger(__name__)

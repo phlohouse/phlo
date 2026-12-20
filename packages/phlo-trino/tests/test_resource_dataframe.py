@@ -11,8 +11,8 @@ from unittest.mock import patch
 
 import pandas as pd
 import pytest
-
 from phlo.references import LogicalRelation
+
 from phlo_trino import TrinoResource
 
 
@@ -127,9 +127,11 @@ def test_read_table_quotes_string_table_identifiers() -> None:
 def test_read_table_rejects_negative_limit_before_opening_connection() -> None:
     resource = TrinoResource(host="test", port=8080)
 
-    with patch.object(resource, "get_connection") as get_connection:
-        with pytest.raises(ValueError, match="limit must be non-negative"):
-            resource.read_table("gold.orders", limit=-1)
+    with (
+        patch.object(resource, "get_connection") as get_connection,
+        pytest.raises(ValueError, match="limit must be non-negative"),
+    ):
+        resource.read_table("gold.orders", limit=-1)
 
     get_connection.assert_not_called()
 
@@ -180,9 +182,11 @@ def test_read_dataframe_closes_resources_and_adds_context(
     connection = FakeConnection(cursor)
     resource = TrinoResource(host="test", port=8080)
 
-    with patch.object(resource, "get_connection", return_value=connection):
-        with pytest.raises(RuntimeError, match="Trino query failed") as exc_info:
-            resource.read_dataframe(query)
+    with (
+        patch.object(resource, "get_connection", return_value=connection),
+        pytest.raises(RuntimeError, match="Trino query failed") as exc_info,
+    ):
+        resource.read_dataframe(query)
 
     assert query in str(exc_info.value)
     assert error_detail in str(exc_info.value)
@@ -195,9 +199,11 @@ def test_read_dataframe_redacts_string_literals_in_error_context() -> None:
     connection = FakeConnection(cursor)
     resource = TrinoResource(host="test", port=8080)
 
-    with patch.object(resource, "get_connection", return_value=connection):
-        with pytest.raises(RuntimeError) as exc_info:
-            resource.read_dataframe("SELECT * FROM raw.events WHERE token = 'secret-token'")
+    with (
+        patch.object(resource, "get_connection", return_value=connection),
+        pytest.raises(RuntimeError) as exc_info,
+    ):
+        resource.read_dataframe("SELECT * FROM raw.events WHERE token = 'secret-token'")
 
     message = str(exc_info.value)
     assert "secret-token" not in message
@@ -209,9 +215,11 @@ def test_read_dataframe_closes_connection_when_cursor_creation_fails() -> None:
     connection = FakeConnection(cursor, cursor_error=RuntimeError("cursor failed"))
     resource = TrinoResource(host="test", port=8080)
 
-    with patch.object(resource, "get_connection", return_value=connection):
-        with pytest.raises(RuntimeError, match="cursor failed"):
-            resource.read_dataframe("SELECT id FROM raw.events")
+    with (
+        patch.object(resource, "get_connection", return_value=connection),
+        pytest.raises(RuntimeError, match="cursor failed"),
+    ):
+        resource.read_dataframe("SELECT id FROM raw.events")
 
     assert cursor.closed is False
     assert connection.closed is True

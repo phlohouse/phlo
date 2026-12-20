@@ -5,10 +5,10 @@ from urllib.parse import quote
 
 import pytest
 from fastapi.testclient import TestClient
+from security_test_support import authenticated_client
 
 from phlo_api.api import v1_uploads as uploads
 from phlo_api.main import app
-from security_test_support import authenticated_client
 
 
 @pytest.fixture
@@ -258,6 +258,7 @@ def test_qualifier_output_names_and_unknown_flags_fail_closed_across_the_full_fi
 def test_unselected_qualifier_extension_preserves_existing_candidate_recipe_digest(project):
     import hashlib
     import json
+
     from phlo_api.api.v1_upload_ingestion import _recipe
 
     retain()
@@ -391,6 +392,7 @@ def test_private_inventory_and_archive_preserve_bytes_and_do_not_reclaim_quota(
 )
 def test_stale_review_cannot_erase_concurrent_retention_fences(project, monkeypatch, fence):
     from phlo.plugins.observatory_settings import SettingsScope, get_settings_service
+
     from phlo_api.observatory_api.observatory_durable_state import state_namespace
 
     record = retain(b"id\n71\n").json()
@@ -420,8 +422,9 @@ def test_stale_review_cannot_erase_concurrent_retention_fences(project, monkeypa
 
 def test_reclamation_rejects_unknown_sibling_references_inserted_inside_save(project, monkeypatch):
     import security_test_support
-    from phlo.rbac.models import CanonicalAction
     from phlo.plugins.observatory_settings import SettingsScope, get_settings_service
+    from phlo.rbac.models import CanonicalAction
+
     from phlo_api.observatory_api.observatory_durable_state import state_namespace
 
     monkeypatch.setitem(
@@ -470,8 +473,9 @@ def test_csv_payload_retention_includes_recent_archive_with_inclusive_boundary(
     from datetime import datetime
 
     import security_test_support
-    from phlo.rbac.models import CanonicalAction
     from phlo.plugins.observatory_settings import OperationalSettings
+    from phlo.rbac.models import CanonicalAction
+
     from phlo_api.api import operation_controls
 
     monkeypatch.setitem(

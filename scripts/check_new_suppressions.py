@@ -14,7 +14,8 @@ from pathlib import Path
 
 SUPPRESSION = re.compile(
     r"#\s*(?:noqa\b|type:\s*ignore\b|ty:\s*ignore\b|nosec\b|pragma:\s*no cover\b|fmt:\s*skip\b)"
-    r"|\bpytest\.skip\s*\(|@pytest\.mark\.skip\b|eslint-disable"
+    r"|\bpytest\.skip\s*\(|@pytest\.mark\.skip\b"
+    r"|eslint-disable|@ts-ignore\b|@ts-expect-error\b|@ts-nocheck\b"
 )
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
 REASON = re.compile(r"(?:#|//|/\*|\*)\s*reason:\s*\S", re.IGNORECASE)

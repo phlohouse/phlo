@@ -9,14 +9,12 @@ import time
 from typing import Any, cast
 
 import dagster as dg
-
 from phlo.capabilities import (
     MaintenanceExecutor,
     MaintenanceRetentionStore,
     resolve_capability,
 )
 from phlo.logging import get_logger
-
 from phlo.operations.journal import (
     OperationJournal,
     OperationJournalError,
@@ -31,8 +29,8 @@ from phlo_dagster.iceberg_maintenance_utils import (
     finish_maintenance_op,
     list_tables,
     maintenance_log_extra,
-    resolve_namespaces,
     resolve_maintenance_discovery,
+    resolve_namespaces,
     start_maintenance_op,
 )
 

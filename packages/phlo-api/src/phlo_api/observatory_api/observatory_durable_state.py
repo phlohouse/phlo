@@ -8,9 +8,9 @@ JSON files are imported into the store exactly once on first load.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Mapping
 from hashlib import sha256
-import json
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +20,7 @@ from phlo.plugins.observatory_settings import (
     StorageCorruptionError,
     get_settings_service,
 )
+
 from phlo_api.errors import ConflictError
 
 logger = get_logger(__name__)

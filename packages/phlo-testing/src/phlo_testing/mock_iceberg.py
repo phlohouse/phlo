@@ -16,9 +16,10 @@ Example:
 from __future__ import annotations
 
 import re
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any, Generator, Optional, Sequence, Union
+from typing import Any
 
 import duckdb
 import pandas as pd
@@ -79,9 +80,9 @@ class MockTable:
     """
 
     name: str
-    schema: Union[dict[str, str], Any]  # Dict or PyIceberg Schema
+    schema: dict[str, str] | Any  # Dict or PyIceberg Schema
     _db: duckdb.DuckDBPyConnection
-    _catalog: Optional["MockIcebergCatalog"] = None
+    _catalog: MockIcebergCatalog | None = None
 
     def __post_init__(self) -> None:
         """Initialize table in DuckDB."""
@@ -143,7 +144,7 @@ class MockTable:
         self._db.execute(f"DELETE FROM {full_name}")
         self._db.from_df(df).insert_into(full_name)
 
-    def scan(self) -> "MockTableScan":
+    def scan(self) -> MockTableScan:
         """Return a MockTableScan for querying the table."""
         return MockTableScan(self)
 
@@ -193,9 +194,8 @@ class MockTableScan:
         if not result:
             # Return empty DataFrame with correct schema
             if isinstance(self.table.schema, dict):
-                return pd.DataFrame({col: [] for col in self.table.schema.keys()})
-            else:
-                return pd.DataFrame({field.name: [] for field in self.table.schema.fields})
+                return pd.DataFrame({col: [] for col in self.table.schema})
+            return pd.DataFrame({field.name: [] for field in self.table.schema.fields})
 
         # Get column names from cursor description
         col_names = [desc[0] for desc in self.table._db.description]
@@ -211,8 +211,10 @@ class MockTableScan:
 
             df = self.to_pandas()
             return pa.Table.from_pandas(df)
-        except ImportError:
-            raise ImportError("PyArrow required for to_arrow(). Install: pip install pyarrow")
+        except ImportError as exc:
+            raise ImportError(
+                "PyArrow required for to_arrow(). Install: pip install pyarrow"
+            ) from exc
 
 
 class MockIcebergCatalog:
@@ -268,8 +270,8 @@ class MockIcebergCatalog:
     def create_table(
         self,
         identifier: str,
-        schema: Union[dict[str, str], Any],
-        partition_spec: Optional[Sequence[tuple[str, str]]] = None,
+        schema: dict[str, str] | Any,
+        partition_spec: Sequence[tuple[str, str]] | None = None,
         if_not_exists: bool = False,
     ) -> MockTable:
         """Create a new table.
@@ -330,11 +332,7 @@ class MockIcebergCatalog:
         """
         if namespace is None:
             return sorted(self._tables)
-        return [
-            identifier
-            for identifier in self._tables.keys()
-            if identifier.startswith(f"{namespace}.")
-        ]
+        return [identifier for identifier in self._tables if identifier.startswith(f"{namespace}.")]
 
     def list_namespaces(self) -> list[str]:
         """List all namespaces."""
@@ -384,7 +382,7 @@ class MockIcebergCatalog:
         if self._db:
             self._db.close()
 
-    def __enter__(self) -> "MockIcebergCatalog":
+    def __enter__(self) -> MockIcebergCatalog:
         """Enter the context manager."""
         return self
 

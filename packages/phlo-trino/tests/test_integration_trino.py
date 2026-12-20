@@ -82,8 +82,9 @@ class TestApplySchemaTypes:
 
     def test_apply_schema_types_basic(self):
         """Test applying schema types to DataFrame."""
-        from phlo_trino.type_mapping import apply_schema_types
         from pandera.pandas import DataFrameModel
+
+        from phlo_trino.type_mapping import apply_schema_types
 
         class TestSchema(DataFrameModel):
             """Schema for verifying primitive type coercion."""
@@ -105,8 +106,9 @@ class TestApplySchemaTypes:
 
     def test_apply_schema_types_missing_columns(self):
         """Test handling of columns not in DataFrame."""
-        from phlo_trino.type_mapping import apply_schema_types
         from pandera.pandas import DataFrameModel
+
+        from phlo_trino.type_mapping import apply_schema_types
 
         class TestSchema(DataFrameModel):
             """Schema including a column absent from input DataFrame."""
@@ -244,6 +246,7 @@ class TestTrinoResourceUnit:
     def test_trino_implements_neutral_ref_query_catalog_manager(self):
         """The core contract is satisfied without exposing Trino to orchestrators."""
         from phlo.capabilities import RefQueryCatalogManager
+
         from phlo_trino import TrinoResource
 
         assert isinstance(TrinoResource(), RefQueryCatalogManager)
@@ -444,9 +447,11 @@ class TestTrinoResourceUnit:
 
         resource = TrinoResource(host="test", port=8080)
 
-        with patch.object(resource, "execute", side_effect=Exception("SERVER_STARTING_UP")):
-            with pytest.raises(TimeoutError):
-                resource.wait_ready(timeout=0.01, interval=0.0, schema="raw")
+        with (
+            patch.object(resource, "execute", side_effect=Exception("SERVER_STARTING_UP")),
+            pytest.raises(TimeoutError),
+        ):
+            resource.wait_ready(timeout=0.01, interval=0.0, schema="raw")
 
 
 # =============================================================================
@@ -472,8 +477,9 @@ class TestCatalogGenerator:
 
     def test_generate_catalog_files_with_catalog_plugin(self):
         """Test catalog file generation with a mock catalog plugin."""
-        from phlo_trino.catalog_generator import generate_catalog_files
         from phlo.plugins.base import CatalogPlugin, PluginMetadata
+
+        from phlo_trino.catalog_generator import generate_catalog_files
 
         class MockCatalog(CatalogPlugin):
             """Mock catalog plugin used for catalog file generation tests."""
@@ -555,6 +561,7 @@ class TestTrinoServicePlugin:
     def test_resource_provider_registers_query_engine_capability(self):
         """Trino resource provider should expose query-engine capability metadata."""
         from phlo.capabilities import CapabilitySupport
+
         from phlo_trino.plugin import TrinoResourceProvider
         from phlo_trino.resource import TrinoResource
 
@@ -590,6 +597,7 @@ class TestTrinoServicePlugin:
 def trino_service():
     """Fixture that provides a Trino connection if available."""
     from trino.exceptions import TrinoConnectionError
+
     from phlo_trino import TrinoResource
 
     # Check if Trino is available

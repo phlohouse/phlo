@@ -6,6 +6,7 @@ support flags.
 """
 
 from phlo.capabilities import CapabilitySupport
+
 from phlo_iceberg.plugin import IcebergResourceProvider
 from phlo_iceberg.resource import IcebergResource
 from phlo_iceberg.schema_migrator import IcebergSchemaMigrator

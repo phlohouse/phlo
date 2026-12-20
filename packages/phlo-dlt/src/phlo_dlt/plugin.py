@@ -45,10 +45,10 @@ Example:
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 from urllib.parse import urlsplit
 
 from phlo.capabilities import (
@@ -58,8 +58,8 @@ from phlo.capabilities import (
     WorkflowWizardContribution,
     WorkflowWizardField,
 )
-from phlo.capabilities.support import IngestionSupport
 from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, WorkflowAuthoringSpec
+from phlo.capabilities.support import IngestionSupport
 from phlo.plugins.base import (
     AssetProviderPlugin,
     IngestionProviderPlugin,

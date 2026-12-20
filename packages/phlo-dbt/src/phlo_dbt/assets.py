@@ -35,25 +35,25 @@ from phlo.capabilities.runtime import RuntimeContext
 from phlo.config.transformation import active_transformation_provider
 from phlo.exceptions import PhloCapabilitySetupError
 from phlo.logging import get_logger
-from phlo.wap_approval import model_approval
 from phlo.run_evidence.declared import evidence_providers_tag
-from phlo_dbt.evidence import EVIDENCE_PROVIDER
-from phlo_dbt.discovery import read_dbt_project_name
-from phlo_dbt.runtime_config import resolve_dbt_target_name
-from phlo_dbt.seeds import (
-    loaded_seeds,
-    record_seed_loads,
-    seed_record_key,
-    report_unchanged_seed,
-    unchanged_seeds,
-)
-from phlo_dbt.settings import get_settings
-from phlo_dbt.grouped import run_dbt_group
+from phlo.wap_approval import model_approval
 
 from phlo_dbt.asset_checks import (
     dbt_asset_check_index,
     dbt_asset_outcomes,
 )
+from phlo_dbt.discovery import read_dbt_project_name
+from phlo_dbt.evidence import EVIDENCE_PROVIDER
+from phlo_dbt.grouped import run_dbt_group
+from phlo_dbt.runtime_config import resolve_dbt_target_name
+from phlo_dbt.seeds import (
+    loaded_seeds,
+    record_seed_loads,
+    report_unchanged_seed,
+    seed_record_key,
+    unchanged_seeds,
+)
+from phlo_dbt.settings import get_settings
 from phlo_dbt.transformer import DbtTransformer, ensure_compiled
 from phlo_dbt.translator import DbtSpecTranslator
 
@@ -467,12 +467,14 @@ def _build_project_asset_specs(
         # Bind the model name and asset key via default arguments: a plain
         # closure would capture the loop variable by reference and every spec
         # would end up running whichever node was processed last.
+        asset_test_names = test_names_by_asset.get(asset_key, ())
+
         def _runner(
             runtime: RuntimeContext,
             model=model_name,
             key=asset_key,
             uid=str(unique_id),
-            test_names=test_names_by_asset.get(asset_key, ()),
+            test_names=asset_test_names,
         ) -> list[MaterializeResult | CheckResult]:
             """Execute one dbt-backed asset run and return materialization and
             check results for the bound model."""

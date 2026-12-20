@@ -38,10 +38,8 @@ from typing import Any, Literal
 from uuid import uuid4
 
 _fcntl: Any = None
-try:
+with suppress(ImportError):  # Windows: kernels are reported as unavailable.
     import fcntl as _fcntl
-except ImportError:
-    pass  # Windows: kernels are reported as unavailable.
 
 MAX_KERNELS = 8
 MAX_KERNELS_PER_ACTOR = 2
@@ -162,11 +160,13 @@ def __phlo_variables():
 def __phlo_packages(env_site):
     import importlib.metadata as __md, os
     items = {}
+    env_site = os.path.realpath(env_site) if env_site else env_site
     for dist in __md.distributions():
         name = dist.metadata["Name"]
         if not name or name.lower() in items:
             continue
-        location = str(getattr(dist, "_path", ""))
+        path = str(getattr(dist, "_path", ""))
+        location = os.path.realpath(path) if path else ""
         source = "notebook" if env_site and location.startswith(env_site) else "base"
         items[name.lower()] = {"name": name, "version": dist.version, "source": source}
     print("__phlo_json__:" + __phlo_json.dumps(sorted(items.values(), key=lambda i: i["name"].lower())))
@@ -290,7 +290,7 @@ def _write_json(path: Path, payload: dict[str, Any]) -> None:
     try:
         with os.fdopen(handle, "w") as stream:
             json.dump(payload, stream, default=str)
-        os.replace(temp, path)
+        Path(temp).replace(path)
     except BaseException:
         Path(temp).unlink(missing_ok=True)
         raise
@@ -506,13 +506,14 @@ class KernelRegistry:
         known = set()
         for record in self.records():
             known.add(record.id)
-            if record.state == "ready" and remote.get(record.id, {}).get("state") != "ready":
-                await self._stop_remote(record)
-                self._remove(record)
-            elif record.state in {"installing", "starting"} and record.started_at < cutoff:
-                await self._stop_remote(record)
-                self._remove(record)
-            elif record.last_used < cutoff and self.status(record) != "busy":
+            if (
+                record.state == "ready"
+                and remote.get(record.id, {}).get("state") != "ready"
+                or record.state in {"installing", "starting"}
+                and record.started_at < cutoff
+                or record.last_used < cutoff
+                and self.status(record) != "busy"
+            ):
                 await self._stop_remote(record)
                 self._remove(record)
         for kernel_id in set(remote) - known:
@@ -705,7 +706,7 @@ class KernelRegistry:
                                 "cursor_start": int(content.get("cursor_start", cursor)),
                                 "cursor_end": int(content.get("cursor_end", cursor)),
                             }
-        except (KernelBusy, KernelNotReady, TimeoutError, asyncio.TimeoutError):
+        except (KernelBusy, KernelNotReady, TimeoutError):
             pass
         return {"matches": [], "cursor_start": cursor, "cursor_end": cursor}
 

@@ -10,7 +10,7 @@ files change. Parsers for more formats are packages that register under the
 from __future__ import annotations
 
 from phlo_files.decorator import files, get_file_assets
-from phlo_files.parsing import ChildFile, FileInfo, FileParser, Parsed, Part, ParserRegistry
+from phlo_files.parsing import ChildFile, FileInfo, FileParser, Parsed, ParserRegistry, Part
 
 __all__ = [
     "ChildFile",

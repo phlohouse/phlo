@@ -22,6 +22,7 @@ import importlib
 import json
 import sys
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import IO, Any
 
 # observe_core is an optional runtime dep — this module is imported lazily
@@ -636,7 +637,7 @@ def render_jsonl(path: str, **kwargs: Any) -> str:
     unrenderable-event fallback rather than aborting the render.
     """
     events: list[Any] = []
-    with open(path, encoding="utf-8") as handle:
+    with Path(path).open(encoding="utf-8") as handle:
         for line in handle:
             line = line.strip()
             if not line:
@@ -686,10 +687,8 @@ class PrettyDrain:
         shutdown flush runs) — writing then raises ``ValueError``. There is
         nowhere else for human output to go, so the event is dropped.
         """
-        try:
+        with contextlib.suppress(ValueError, OSError):
             self._renderer.write_event(data)
-        except (ValueError, OSError):
-            pass
 
     def emit_batch(self, events: Sequence[Any]) -> None:
         """Render each event, sharing context state across batches."""

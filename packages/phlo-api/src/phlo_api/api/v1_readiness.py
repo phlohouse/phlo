@@ -9,8 +9,6 @@ from typing import Annotated, Literal
 
 import psycopg2
 from fastapi import APIRouter, Query, Request
-from pydantic import Field
-
 from phlo.capabilities.read_only_query import (
     ReadOnlyQueryBudget,
     ReadOnlyQueryInvalid,
@@ -20,8 +18,10 @@ from phlo.capabilities.read_only_query import (
 )
 from phlo.capabilities.resolver import resolve_read_only_query
 from phlo.config.process import get_process_settings
+from pydantic import Field
+
 from phlo_api.api.v1 import _locations, _target
-from phlo_api.errors import BadGatewayError, BackendUnavailableError
+from phlo_api.errors import BackendUnavailableError, BadGatewayError
 from phlo_api.settings import get_deployment_settings
 from phlo_api.v1_contract import Environment, WireModel
 

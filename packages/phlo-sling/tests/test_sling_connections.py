@@ -210,6 +210,9 @@ def test_delta_connection_reflects_warehouse_path(monkeypatch, warehouse_path, e
     monkeypatch.setenv("DELTA_S3_ACCESS_KEY", "ak")
     monkeypatch.setenv("DELTA_S3_SECRET_KEY", "sk")
     monkeypatch.setenv("DELTA_S3_ENDPOINT", "http://localhost:9000")
+    # The unreachable ``minio`` host maps to the published port; pin it so a
+    # developer's project .env cannot change the expected endpoint.
+    monkeypatch.setenv("MINIO_API_PORT", "9000")
     provider = DeltaSettings(
         delta_warehouse_path=warehouse_path,
         delta_s3_endpoint="http://minio:9000",

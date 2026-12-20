@@ -12,10 +12,15 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from phlo.capabilities import (
+    InventoryObject,
+    MaintenanceExecutionError,
+    MaintenanceExecutionPhase,
+    MaintenanceRetentionStore,
+    ObjectInventory,
+)
 from pyarrow.fs import FileType
 
-from phlo.capabilities import InventoryObject, MaintenanceRetentionStore, ObjectInventory
-from phlo.capabilities import MaintenanceExecutionError, MaintenanceExecutionPhase
 import phlo_iceberg.resource as resource_module
 from phlo_iceberg.resource import (
     SAFE_MIN_RETENTION_HOURS,

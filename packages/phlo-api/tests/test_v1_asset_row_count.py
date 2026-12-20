@@ -6,20 +6,18 @@ import asyncio
 import json
 import threading
 import time
+from types import SimpleNamespace
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
-from pytest import MonkeyPatch, raises
-from types import SimpleNamespace
-
 from phlo.capabilities import AuthPrincipal
-from phlo_api import security_manifest
-from phlo_api import trino_read_only
+from pytest import MonkeyPatch, raises
+
+from phlo_api import security_manifest, trino_read_only
 from phlo_api.api import v1_assets, v1_query
+from phlo_api.errors import BackendUnavailableError, PhloApiError, error_envelope
 from phlo_api.observatory_api.v1_preview import PreviewLimitExceeded
-from phlo_api.errors import PhloApiError, error_envelope
-from phlo_api.errors import BackendUnavailableError
 
 
 def test_explicit_count_is_snapshot_pinned_bounded_and_zero_is_real(monkeypatch, tmp_path):

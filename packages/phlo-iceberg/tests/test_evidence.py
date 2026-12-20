@@ -87,14 +87,14 @@ def test_mutation_inside_a_run_scope_reports_for_that_run(monkeypatch) -> None:
 
     captured: list[dict[str, object]] = []
     monkeypatch.setattr(evidence, "emit_observation", lambda **kwargs: captured.append(kwargs))
-    kwargs = dict(
-        table_name="raw.events",
-        ref="main",
-        operation="merge",
-        status="success",
-        before={"state": "absent"},
-        after={"state": "present", "snapshot_id": "s1"},
-    )
+    kwargs = {
+        "table_name": "raw.events",
+        "ref": "main",
+        "operation": "merge",
+        "status": "success",
+        "before": {"state": "absent"},
+        "after": {"state": "present", "snapshot_id": "s1"},
+    }
     evidence.emit_mutation(context=None, **kwargs)
     assert captured == []
     with evidence_scope(project_id="project", run_id="run", attempt=3):

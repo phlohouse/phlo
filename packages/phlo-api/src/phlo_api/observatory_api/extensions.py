@@ -35,7 +35,6 @@ from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 from fastapi.responses import FileResponse
-
 from phlo.logging import get_logger
 
 try:
@@ -61,9 +60,12 @@ def _load_extensions() -> list[Any]:
     global _cached_extensions, _cache_timestamp
     now = time.monotonic()
     with _cache_lock:
-        if _cached_extensions is not None and _cache_timestamp is not None:
-            if now - _cache_timestamp < _CACHE_TTL_SECONDS:
-                return _cached_extensions
+        if (
+            _cached_extensions is not None
+            and _cache_timestamp is not None
+            and now - _cache_timestamp < _CACHE_TTL_SECONDS
+        ):
+            return _cached_extensions
 
     # Discovery runs outside the lock so a slow plugin scan cannot serialize
     # requests; concurrent discoverers simply race and the last publish wins.
@@ -169,8 +171,8 @@ def get_extension_asset(name: str, asset_path: str, background_tasks: Background
     try:
         if not asset.is_file():
             raise HTTPException(status_code=404, detail="Asset not found")
-    except (AttributeError, OSError):
-        raise HTTPException(status_code=404, detail="Asset not found")
+    except (AttributeError, OSError) as exc:
+        raise HTTPException(status_code=404, detail="Asset not found") from exc
 
     # as_file may resolve to a path inside a zip or a temporary extract
     # location that disappears when the context exits. Copy to a temp file the

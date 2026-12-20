@@ -7,6 +7,7 @@ explicitly configured endpoint bypasses resolution entirely.
 from types import SimpleNamespace
 
 from phlo.config_schema import WapConfig
+
 from phlo_dagster.wap_endpoint import resolve_wap_dagster_url
 
 

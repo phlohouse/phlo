@@ -15,7 +15,6 @@ from typing import Any
 
 import httpx
 import pytest
-
 from phlo.capabilities import (
     LogQuery,
     LogReader,
@@ -23,6 +22,7 @@ from phlo.capabilities import (
     LogStoreUnavailableError,
     MonitoringLinks,
 )
+
 from phlo_loki import monitoring
 from phlo_loki.monitoring import (
     LokiMonitoringSource,

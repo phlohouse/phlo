@@ -13,7 +13,6 @@ import json
 from typing import Any
 
 import click
-
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import echo_json, json_option, user_error
 from phlo.exceptions import PhloConfigError

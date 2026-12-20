@@ -18,7 +18,7 @@ class _OperationScope(AbstractContextManager["_OperationScope"]):
         self.attributes = attributes or {}
         self._scope: Any = None
 
-    def __enter__(self) -> "_OperationScope":
+    def __enter__(self) -> _OperationScope:
         self._scope = phlo_observe.observe(self.name)
         event = self._scope.__enter__()
         if self.attributes:
@@ -50,8 +50,10 @@ def trace_tool[**P, R](fn: Callable[P, R]) -> Callable[P, R]:
     def traced(*args: P.args, **kwargs: P.kwargs) -> R:
         tracer = get_tracer()
         attributes = {"mcp.tool.name": traced.__name__}
-        with tracer.start_as_current_span("mcp.request", attributes=attributes):
-            with tracer.start_as_current_span("mcp.tool.execute", attributes=attributes):
-                return fn(*args, **kwargs)
+        with (
+            tracer.start_as_current_span("mcp.request", attributes=attributes),
+            tracer.start_as_current_span("mcp.tool.execute", attributes=attributes),
+        ):
+            return fn(*args, **kwargs)
 
     return traced

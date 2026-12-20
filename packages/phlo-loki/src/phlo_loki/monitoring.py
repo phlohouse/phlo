@@ -7,11 +7,10 @@ service's address on the project network). A caller never supplies it.
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
-
 from phlo.capabilities import (
     LogQuery,
     LogRecord,
@@ -164,7 +163,9 @@ def parse_loki_response(response: dict[str, Any]) -> list[LogRecord]:
     for stream in response.get("data", {}).get("result", []):
         stream_labels = {str(k): str(v) for k, v in stream.get("stream", {}).items()}
         for timestamp_ns, line in stream.get("values", []):
-            timestamp = datetime.fromtimestamp(int(timestamp_ns) / 1_000_000_000).isoformat()
+            # Local wall-clock time without an offset, as the log views have always shown it.
+            moment = datetime.fromtimestamp(int(timestamp_ns) / 1_000_000_000, tz=UTC)
+            timestamp = moment.astimezone().replace(tzinfo=None).isoformat()
             records.append(_record(timestamp, line, stream_labels))
     records.sort(key=lambda record: record.timestamp, reverse=True)
     return records

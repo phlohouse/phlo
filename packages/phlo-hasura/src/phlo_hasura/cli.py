@@ -22,9 +22,9 @@ Example:
 """
 
 import click
+from phlo.cli.output import echo_json, json_option, user_error
 from phlo.logging import get_logger
 
-from phlo.cli.output import echo_json, json_option, user_error
 from phlo_hasura.client import HasuraClient
 from phlo_hasura.permissions import HasuraPermissionManager
 from phlo_hasura.sync import HasuraMetadataSync
@@ -80,7 +80,6 @@ def hasura() -> None:
         $ phlo hasura export --output metadata.json
 
     """
-    pass
 
 
 @hasura.command()

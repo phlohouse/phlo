@@ -8,10 +8,9 @@ Loaded through the phlo plugins.cli entry point at startup rather than imported 
 
 from __future__ import annotations
 
-
 from phlo.plugins.base import cli_command_plugin_class
-from phlo_sling.cli_commands import sling_group
 
+from phlo_sling.cli_commands import sling_group
 
 SlingCliPlugin = cli_command_plugin_class(
     "SlingCliPlugin",

@@ -10,6 +10,7 @@ import base64
 
 from phlo.plugins.compose.env import generate_env, generate_env_local
 from phlo.plugins.discovery.services import ServiceDefinition
+
 from phlo_oauth2_proxy.plugin import Oauth2ProxyServicePlugin
 
 

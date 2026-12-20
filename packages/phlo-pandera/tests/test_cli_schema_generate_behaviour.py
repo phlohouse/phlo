@@ -6,7 +6,7 @@ from __future__ import annotations
 import ast
 import itertools
 import sys
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
@@ -91,7 +91,7 @@ def test_dry_run_prints_an_importable_schema_with_inferred_types(sources) -> Non
                 "active": True,
                 "amount": Decimal("1.25"),
                 "day": date(2026, 1, 1),
-                "created_at": datetime(2026, 1, 1, tzinfo=timezone.utc),
+                "created_at": datetime(2026, 1, 1, tzinfo=UTC),
             },
             {"id": 2, "kind": None, "score": 2.0, "active": False},
         ]
@@ -155,7 +155,7 @@ def test_partition_date_defaults_to_today(sources) -> None:
     result = _generate("--from", f"{MODULE}:rows", "--domain", "shop", "--dry-run")
 
     assert result.exit_code == 0, result.output
-    assert seen == [date.today().isoformat()]
+    assert seen == [datetime.now(UTC).date().isoformat()]
 
 
 def test_plain_iterables_use_the_table_option_or_data_as_the_table_name(sources) -> None:

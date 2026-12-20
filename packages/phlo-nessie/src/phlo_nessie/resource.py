@@ -29,12 +29,12 @@ from typing import Any
 from urllib.parse import quote
 
 import requests
-from requests.exceptions import ConnectionError as RequestsConnectionError
-
 from phlo.capabilities.interfaces import CommitMetadata, IndependentReviewRequired
 from phlo.logging import get_logger
 from phlo.plugins.observatory_settings import get_operational_settings
 from phlo.wap_identity import canonical_endpoint
+from requests.exceptions import ConnectionError as RequestsConnectionError
+
 from phlo_nessie.settings import get_settings
 
 logger = get_logger(__name__)

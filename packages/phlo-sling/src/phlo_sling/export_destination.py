@@ -23,8 +23,6 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from phlo.exceptions import PhloConfigError
-
 from phlo.capabilities.export_destinations import (
     DeliveryReceipt,
     ExportDelivery,
@@ -36,6 +34,7 @@ from phlo.capabilities.export_destinations import (
     split_table,
     table_loads,
 )
+from phlo.exceptions import PhloConfigError
 
 SCHEME = "connection"
 RUN_COLUMN = "_phlo_export_run"

@@ -16,10 +16,10 @@ from types import ModuleType
 
 import pytest
 import yaml
-
 from phlo.plugins.compose.service_files import prepare_service_files
 from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
 from phlo.plugins.discovery.services import ServiceDiscovery
+
 from phlo_trino.query_audit import parse_audit_log
 
 BUNDLED_CONFIG = files("phlo_trino").joinpath("config.properties").read_text(encoding="utf-8")

@@ -25,8 +25,8 @@ import hashlib
 from datetime import datetime
 from typing import Any
 
-from opentelemetry.logs import LogRecord, SeverityNumber
 from opentelemetry.context import Context
+from opentelemetry.logs import LogRecord, SeverityNumber
 from opentelemetry.trace import (
     NonRecordingSpan,
     Span,
@@ -38,18 +38,19 @@ from opentelemetry.trace import (
     get_current_span,
     set_span_in_context,
 )
-
-from phlo.hooks.events import DataMigrationEvent
-from phlo.hooks.events import HookCorrelation
-from phlo.hooks.events import LogEvent
-from phlo.hooks.events import LineageEvent
-from phlo.hooks.events import PublishEvent
-from phlo.hooks.events import QualityResultEvent
-from phlo.hooks.events import SchemaMigrationEvent
-from phlo.hooks.events import ServiceLifecycleEvent
-from phlo.hooks.events import TelemetryEvent
-from phlo.hooks.events import TransformEvent
-from phlo.hooks.events import IngestionEvent
+from phlo.hooks.events import (
+    DataMigrationEvent,
+    HookCorrelation,
+    IngestionEvent,
+    LineageEvent,
+    LogEvent,
+    PublishEvent,
+    QualityResultEvent,
+    SchemaMigrationEvent,
+    ServiceLifecycleEvent,
+    TelemetryEvent,
+    TransformEvent,
+)
 from phlo.plugins.base import PluginMetadata
 from phlo.plugins.hooks import HookPlugin, HookRegistration
 

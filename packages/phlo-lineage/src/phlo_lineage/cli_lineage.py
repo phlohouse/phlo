@@ -50,16 +50,15 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Optional
 
 import click
+from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
+from phlo.cli.output import echo_json, json_option, user_error
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
-from phlo.cli.output import echo_json, json_option, user_error
 from phlo_lineage import get_lineage_graph
 from phlo_lineage.authorization import get_lineage_adapter
 
@@ -104,9 +103,7 @@ def _resolve_asset_name(graph, asset_name: str) -> tuple[str | None, list[str]]:
     if asset_name.startswith("dlt_"):
         raw_table = asset_name.removeprefix("dlt_")
         dlt_matches = [
-            name
-            for name in graph.assets.keys()
-            if name == raw_table or name.split(".")[-1] == raw_table
+            name for name in graph.assets if name == raw_table or name.split(".")[-1] == raw_table
         ]
         if len(dlt_matches) == 1:
             return dlt_matches[0], dlt_matches
@@ -115,7 +112,7 @@ def _resolve_asset_name(graph, asset_name: str) -> tuple[str | None, list[str]]:
 
     query_segments = [seg for seg in re.split(r"[./]", asset_name) if seg]
     matches: list[str] = []
-    for name in graph.assets.keys():
+    for name in graph.assets:
         name_segments = [seg for seg in re.split(r"[./]", name) if seg]
         if (
             len(name_segments) >= len(query_segments)
@@ -154,7 +151,6 @@ def lineage_group():
         4. Explore with 'phlo lineage inspect <asset>'
 
     """
-    pass
 
 
 @lineage_group.command(name="inspect")
@@ -172,7 +168,7 @@ def lineage_group():
     help="Maximum depth to traverse",
 )
 @click.option("--json", "output_json", is_flag=True, help="Return a structured result.")
-def show_lineage(asset_name: str, direction: str, depth: Optional[int], output_json: bool) -> None:
+def show_lineage(asset_name: str, direction: str, depth: int | None, output_json: bool) -> None:
     """Display asset dependencies in ASCII tree format.
 
     Shows upstream dependencies (sources) and/or downstream dependents
@@ -331,7 +327,7 @@ def export_lineage(output_json: bool, asset_name: str, format: str, output: Path
         raise user_error(f"Unknown format: {format}", run="phlo lineage export --help")
 
     # Write to file
-    with open(output, "w") as f:
+    with output.open("w") as f:
         f.write(content)
 
     if output_json:
@@ -537,7 +533,6 @@ def column_group():
             $ phlo lineage column downstream bronze.raw_orders
 
     """
-    pass
 
 
 def _require_lineage_db(connection_string: str | None) -> str:
@@ -590,7 +585,7 @@ def import_dbt(output_json: bool, manifest: Path) -> None:
     from phlo_lineage.dbt_column_lineage import extract_column_lineage
     from phlo_lineage.store import LineageStore, resolve_lineage_db_url_with_postgres_fallback
 
-    with open(manifest) as f:
+    with manifest.open() as f:
         manifest_data = json.load(f)
 
     mappings = extract_column_lineage(manifest_data)

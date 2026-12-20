@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
 from phlo.exceptions import PhloConfigError
+
 from phlo_dbt.source_routing import MACRO, MACRO_FILE, ensure_source_routing
 
 

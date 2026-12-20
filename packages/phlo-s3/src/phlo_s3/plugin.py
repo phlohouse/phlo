@@ -11,7 +11,6 @@ Both are found through phlo's plugin entry points.
 from __future__ import annotations
 
 from typing import Any
-
 from urllib.parse import urlsplit
 
 from phlo.capabilities import ConnectEndpointSpec, ObjectStoreSpec, ResourceSpec
@@ -20,6 +19,7 @@ from phlo.config.secrets import require_secret
 from phlo.connect.context import ConnectContext
 from phlo.connect.model import ConnectCredential, ConnectEndpoint, secret_ref
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
+
 from phlo_s3.settings import (
     ACCESS_KEY_SECRET,
     PROVIDER,
@@ -43,8 +43,8 @@ S3ServicePlugin = service_plugin_class(
 
 
 def _project_bucket() -> S3Bucket:
-    from phlo.config.project import load_project_config
     from phlo.config.env import resolve_project_root
+    from phlo.config.project import load_project_config
 
     return bucket_from_config(load_project_config(resolve_project_root()))
 

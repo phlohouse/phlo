@@ -29,12 +29,12 @@ from typing import Protocol
 
 import click
 import requests
-from rich.console import Console
-from rich.table import Table
-
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import confirm_action, echo_json, service_unavailable_error, user_error
 from phlo.logging import get_logger
+from rich.console import Console
+from rich.table import Table
+
 from phlo_nessie.authorization import get_nessie_cli_adapter
 from phlo_nessie.settings import get_settings as get_nessie_settings
 
@@ -104,9 +104,11 @@ def get_nessie_client():
         client = init(get_nessie_settings().nessie_uri())
         logger.debug("nessie_branch_client_init_succeeded")
         return client
-    except ImportError:
+    except ImportError as e:
         logger.error("nessie_branch_client_dependency_missing", exc_info=True)
-        raise click.ClickException("pynessie not installed. Install with: pip install pynessie")
+        raise click.ClickException(
+            "pynessie not installed. Install with: pip install pynessie"
+        ) from e
     except Exception as e:
         logger.error(
             "nessie_branch_client_init_failed",
@@ -119,7 +121,6 @@ def get_nessie_client():
 @click.group()
 def branch():
     """Manage Nessie branches for data versioning."""
-    pass
 
 
 @branch.command()
@@ -295,23 +296,22 @@ def create(branch_name: str, from_ref: str, output_json: bool):
                     "branch already exists",
                     details={"Branch": branch_name},
                     run="phlo branch list",
-                )
-            else:
-                logger.error(
-                    "nessie_branch_create_failed",
-                    branch_name=branch_name,
-                    from_ref=from_ref,
-                    error=str(e),
-                    exc_info=True,
-                )
-                raise user_error(
-                    "could not create branch",
-                    details={
-                        "Branch": branch_name,
-                        "From": from_ref,
-                    },
-                    run="phlo branch list",
                 ) from e
+            logger.error(
+                "nessie_branch_create_failed",
+                branch_name=branch_name,
+                from_ref=from_ref,
+                error=str(e),
+                exc_info=True,
+            )
+            raise user_error(
+                "could not create branch",
+                details={
+                    "Branch": branch_name,
+                    "From": from_ref,
+                },
+                run="phlo branch list",
+            ) from e
 
     except click.ClickException:
         raise
@@ -653,22 +653,21 @@ def merge(
                     },
                     run=f"phlo branch diff {source_branch} {target_branch}",
                 ) from e
-            else:
-                logger.error(
-                    "nessie_branch_merge_failed",
-                    source_branch=source_branch,
-                    target_branch=target_branch,
-                    error=str(e),
-                    exc_info=True,
-                )
-                raise user_error(
-                    "could not merge branches",
-                    details={
-                        "Source": source_branch,
-                        "Target": target_branch,
-                    },
-                    run=f"phlo branch diff {source_branch} {target_branch}",
-                ) from e
+            logger.error(
+                "nessie_branch_merge_failed",
+                source_branch=source_branch,
+                target_branch=target_branch,
+                error=str(e),
+                exc_info=True,
+            )
+            raise user_error(
+                "could not merge branches",
+                details={
+                    "Source": source_branch,
+                    "Target": target_branch,
+                },
+                run=f"phlo branch diff {source_branch} {target_branch}",
+            ) from e
 
     except click.ClickException:
         raise

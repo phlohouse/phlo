@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from phlo.capabilities.interfaces import SnapshotPromotionCatalog
+
 from phlo_polaris.plugin import PolarisServicePlugin
 from phlo_polaris.promotion import PolarisSnapshotPromotionCatalog
 from phlo_polaris.resource_provider import POLARIS_COMPATIBILITY_METADATA, PolarisResourceProvider

@@ -14,6 +14,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from phlo.capabilities.interfaces import EngineAttachment, EngineFilesystem, EngineSecret
+
 from phlo_iceberg.settings import IcebergSettings
 
 # The catalog name DuckDB tables live under, as Trino's catalog is named, so

@@ -4,21 +4,21 @@ Validation streams a pinned snapshot and spills the identity index to local disk
 Adoption repeats validation; a report is evidence, never authority to stamp policy.
 """
 
-from contextlib import closing
-from datetime import datetime, timezone
 import json
-from pathlib import Path
 import pickle
 import sqlite3
+from contextlib import closing
+from datetime import UTC, datetime
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
+from phlo.capabilities.history import HistoryCommitUnknownError, HistoryPolicy
 from pyiceberg.exceptions import CommitFailedException
 from pyiceberg.table import Table
 from pyiceberg.table.update import AssertCurrentSchemaId
 from pyiceberg.types import BinaryType, FixedType, PrimitiveType, StringType
 
-from phlo.capabilities.history import HistoryCommitUnknownError, HistoryPolicy
 from phlo_iceberg.catalog import get_catalog
 from phlo_iceberg.evidence import emit_mutation, table_state
 from phlo_iceberg.history import (
@@ -36,7 +36,7 @@ ADOPTION_PROPERTY = "phlo.history.adoption"
 
 def _schema_issues(table: Table, policy: HistoryPolicy) -> list[dict[str, Any]]:
     issues = []
-    required = set((policy.entity_key, policy.version_key, *policy.comparison_columns))
+    required = {policy.entity_key, policy.version_key, *policy.comparison_columns}
     for name in sorted(required):
         if name not in table.schema().column_names:
             issues.append({"column": name, "reason": "missing top-level history column"})
@@ -211,7 +211,7 @@ def _commit_adoption(
         "operation_id": operation_id,
         "operator": operator,
         "reason": reason,
-        "validated_at": datetime.now(timezone.utc).isoformat(),
+        "validated_at": datetime.now(UTC).isoformat(),
         "table": report["table"],
         "ref": report["ref"],
         "table_uuid": report["table_uuid"],

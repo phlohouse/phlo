@@ -6,11 +6,11 @@ from uuid import uuid4
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from security_test_support import authenticated_client
 
 from phlo_api.api import v1_transform_editor as editor
 from phlo_api.candidate_runtime import release_handoff
 from phlo_api.main import app
-from security_test_support import authenticated_client
 
 
 @pytest.fixture
@@ -21,20 +21,20 @@ def setup_editor(monkeypatch, tmp_path):
         '{"sandbox":{"dagster_location":"sandbox","nessie_ref":"main"},"prod":{"dagster_location":"prod","nessie_ref":"prod"}}',
     )
     calls = []
-    draft = dict(
-        env="sandbox",
-        ref="main",
-        model="review.inspection",
-        path="transforms/inspection.sql",
-        sql="SELECT * FROM gold.batches",
-        draft_id=str(uuid4()),
-        revision=1,
-        source_digest="a" * 64,
-        workspace_digest="b" * 64,
-        revision_digest="c" * 64,
-        sql_digest="d" * 64,
-        created_at="2026-10-22T00:00:00Z",
-    )
+    draft = {
+        "env": "sandbox",
+        "ref": "main",
+        "model": "review.inspection",
+        "path": "transforms/inspection.sql",
+        "sql": "SELECT * FROM gold.batches",
+        "draft_id": str(uuid4()),
+        "revision": 1,
+        "source_digest": "a" * 64,
+        "workspace_digest": "b" * 64,
+        "revision_digest": "c" * 64,
+        "sql_digest": "d" * 64,
+        "created_at": "2026-10-22T00:00:00Z",
+    }
 
     async def workspace(request, env):
         return SimpleNamespace(
@@ -54,20 +54,20 @@ def setup_editor(monkeypatch, tmp_path):
                 for key in ("model", "path", "sql", "source_digest", "workspace_digest")
             } | {"model_version": "actual-version"}
         if method == "compile_model_draft":
-            return dict(
-                draft_id=draft["draft_id"],
-                revision=1,
-                revision_digest="c" * 64,
-                ref=draft["ref"],
-                status="ready",
-                diagnostics=[],
-                plan_id="actual-plan",
-                compiled_sql="SELECT * FROM iceberg.gold.batches",
-                target="iceberg.review.inspection",
-                sql_hash="hash",
-                desired_version="version",
-                materialization_available=False,
-            )
+            return {
+                "draft_id": draft["draft_id"],
+                "revision": 1,
+                "revision_digest": "c" * 64,
+                "ref": draft["ref"],
+                "status": "ready",
+                "diagnostics": [],
+                "plan_id": "actual-plan",
+                "compiled_sql": "SELECT * FROM iceberg.gold.batches",
+                "target": "iceberg.review.inspection",
+                "sql_hash": "hash",
+                "desired_version": "version",
+                "materialization_available": False,
+            }
         return draft
 
     monkeypatch.setattr(editor, "v1_transform", workspace)

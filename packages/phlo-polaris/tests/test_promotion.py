@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from contextlib import nullcontext
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
+
 from phlo_polaris.promotion import (
     CANDIDATE_REF_PREFIX,
     PolarisSnapshotPromotionCatalog,
@@ -66,7 +67,7 @@ class FakeScan:
         self._rows = rows
         self._columns = columns
 
-    def select(self, *columns: str) -> "FakeScan":
+    def select(self, *columns: str) -> FakeScan:
         return FakeScan(self._rows, list(columns))
 
     def to_arrow(self) -> FakeArrow:
@@ -76,15 +77,15 @@ class FakeScan:
 
 
 class FakeSnapshotManager:
-    def __init__(self, table: "FakeTable") -> None:
+    def __init__(self, table: FakeTable) -> None:
         self._table = table
         self._operations: list[tuple] = []
 
-    def create_branch(self, snapshot_id: int, branch_name: str) -> "FakeSnapshotManager":
+    def create_branch(self, snapshot_id: int, branch_name: str) -> FakeSnapshotManager:
         self._operations.append(("create", branch_name, snapshot_id))
         return self
 
-    def remove_branch(self, ref: str) -> "FakeSnapshotManager":
+    def remove_branch(self, ref: str) -> FakeSnapshotManager:
         self._operations.append(("drop", ref))
         return self
 
@@ -263,7 +264,7 @@ def test_promote_refuses_stale_expected_revision() -> None:
 def test_committed_publication_replays_before_new_release_preconditions(monkeypatch) -> None:
     catalog, store, tables = _catalog()
     catalog.create_candidate(table_name="bronze.events", run_id="first")
-    request = dict(namespace="pipeline-run-first", release_id="r1", expected_revision=0)
+    request = {"namespace": "pipeline-run-first", "release_id": "r1", "expected_revision": 0}
     receipt = catalog.promote_candidates(**request)
     catalog.create_candidate(table_name="bronze.events", run_id="second")
     catalog.promote_candidates(namespace="pipeline-run-second", release_id="r2")
@@ -354,10 +355,10 @@ def test_prune_candidates_drops_only_expired_refs() -> None:
     catalog.create_candidate(table_name="bronze.events", run_id="old")
     for row in store.rows():
         if row.get("run_id") == "old":
-            row["recorded_at"] = datetime.now(timezone.utc) - timedelta(hours=48)
+            row["recorded_at"] = datetime.now(UTC) - timedelta(hours=48)
     catalog.create_candidate(table_name="bronze.orders", run_id="new")
 
-    pruned = catalog.prune_candidates(older_than=datetime.now(timezone.utc) - timedelta(hours=24))
+    pruned = catalog.prune_candidates(older_than=datetime.now(UTC) - timedelta(hours=24))
 
     assert pruned == ["pipeline-run-old"]
     assert tables["bronze.events"].refs == {}

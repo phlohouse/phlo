@@ -31,9 +31,9 @@ from typing import Any, cast
 
 import pyarrow as pa
 import pyarrow.parquet as pq
-
 from phlo.helpers import deduplicate_arrow_by_unique_key
 from phlo.logging import get_logger
+
 from phlo_delta.settings import get_settings
 
 logger = get_logger(__name__)

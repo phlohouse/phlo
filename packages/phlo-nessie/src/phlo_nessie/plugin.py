@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from phlo.plugins import service_plugin_class
 
-
 NessieServicePlugin = service_plugin_class(
     "NessieServicePlugin",
     name="nessie",

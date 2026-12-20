@@ -358,3 +358,27 @@ def test_unlisted_query_readers_names_read_users_no_allow_list_names() -> None:
         unlisted_query_readers(config, parse_access_policies({"access_policies": [POLICY]})) == []
     )
     assert unlisted_query_readers({**config, "query_auth": {"enabled": False}}, policies) == []
+
+
+def test_check_overlaps_rejects_case_insensitive_table_and_catalog_duplicates() -> None:
+    from phlo.security.access_policy import parse_access_policies
+
+    with pytest.raises(ValueError, match="already restricted"):
+        parse_access_policies(
+            {
+                "access_policies": [
+                    {
+                        "catalog": "Iceberg",
+                        "table": "Sales.Customers",
+                        "users": ["analyst"],
+                        "column_masks": {"email": "'***'"},
+                    },
+                    {
+                        "catalog": "iceberg",
+                        "table": "sales.customers",
+                        "users": ["analyst"],
+                        "column_masks": {"phone": "'***'"},
+                    },
+                ]
+            }
+        )

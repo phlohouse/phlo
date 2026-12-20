@@ -18,6 +18,9 @@ was not checked. Include rendered evidence for visible UI changes. -->
 - [ ] For a fix, name the regression test that fails before the fix and passes
   after it, or justify why no regression test applies. For other changes, mark
   this item not applicable with a reason.
+- [ ] For a fix, note whether a static check, type constraint, contract test,
+  or runtime invariant can prevent the entire bug class (or why a unit
+  regression test is sufficient).
 
 ## Recovery and maintainer decisions
 

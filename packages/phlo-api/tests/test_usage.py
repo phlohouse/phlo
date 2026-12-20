@@ -9,9 +9,9 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
+from phlo.capabilities import AuthorizationDecision, AuthPrincipal, Principal
 from testcontainers.community.postgres import PostgresContainer
 
-from phlo.capabilities import AuthPrincipal, AuthorizationDecision, Principal
 from phlo_api import security_manifest, usage
 from phlo_api.api import v1_assets
 from phlo_api.errors import BackendUnavailableError

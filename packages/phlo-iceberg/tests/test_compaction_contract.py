@@ -10,12 +10,12 @@ from typing import Any, cast
 from unittest.mock import MagicMock
 
 import pytest
-
 from phlo.capabilities import (
     MaintenanceExecutionError,
     MaintenanceExecutionPhase,
     MaintenanceTableStore,
 )
+
 import phlo_iceberg.resource as resource_module
 from phlo_iceberg.resource import IcebergResource
 

@@ -38,6 +38,7 @@ import httpx
 from phlo.capabilities.orchestrator_reads import (
     ALL_FEATURES,
     AssetKey,
+    CheckStatus,
     OrchestratorActionRefused,
     OrchestratorAsset,
     OrchestratorCheck,
@@ -51,7 +52,6 @@ from phlo.capabilities.orchestrator_reads import (
     OrchestratorSchedule,
     OrchestratorStepLog,
     OrchestratorUnavailable,
-    CheckStatus,
     RunStatus,
 )
 from phlo.config.env import project_env_value
@@ -539,9 +539,12 @@ class AirflowReadModel:
         found: dict[tuple[str, str], OrchestratorRun] = {}
         for row in await self._runs(limit=_PAGE):
             dag_id, dag_run_id = row.get("dag_id"), row.get("dag_run_id")
-            if isinstance(dag_id, str) and isinstance(dag_run_id, str):
-                if (dag_id, dag_run_id) in wanted:
-                    found[(dag_id, dag_run_id)] = _run(row, ref)
+            if (
+                isinstance(dag_id, str)
+                and isinstance(dag_run_id, str)
+                and (dag_id, dag_run_id) in wanted
+            ):
+                found[(dag_id, dag_run_id)] = _run(row, ref)
         missing = [key for key in wanted if key not in found][:50]
         rows = await asyncio.gather(*(self._dag_run(phlo_run_id(*key)) for key in missing))
         for key, row in zip(missing, rows, strict=True):

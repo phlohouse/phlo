@@ -7,11 +7,11 @@ from pathlib import Path
 
 import psycopg2
 import pytest
+from security_test_support import authenticated_client
 from testcontainers.community.postgres import PostgresContainer
 
 from phlo_api.api import v1_readiness
 from phlo_api.errors import BackendUnavailableError
-from security_test_support import authenticated_client
 
 
 @pytest.fixture

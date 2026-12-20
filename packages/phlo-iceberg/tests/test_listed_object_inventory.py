@@ -10,6 +10,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from phlo.config.object_store import ListedObject, ObjectListPage
+
 from phlo_iceberg.resource import inventory_owned_listed_prefix
 
 CUTOFF = datetime(2026, 1, 2, tzinfo=UTC)

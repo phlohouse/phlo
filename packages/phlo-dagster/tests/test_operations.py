@@ -14,8 +14,8 @@ import httpx
 import pytest
 
 from phlo_dagster.operations import (
-    launch_backfill,
     get_run_status,
+    launch_backfill,
     launch_materialize,
     launch_retry,
     list_partitions,
@@ -41,12 +41,12 @@ def test_materialize_with_empty_journal_does_not_duplicate_an_unbound_run(monkey
         )
 
     monkeypatch.setattr(httpx.AsyncClient, "post", post)
-    request = dict(
-        dagster_url="http://dagster.test/graphql",
-        asset_key_path="silver/orders",
-        job_name="orders_job",
-        idempotency_key="existing-key",
-    )
+    request = {
+        "dagster_url": "http://dagster.test/graphql",
+        "asset_key_path": "silver/orders",
+        "job_name": "orders_job",
+        "idempotency_key": "existing-key",
+    }
     with pytest.raises(RuntimeError, match="reconciliation required"):
         asyncio.run(launch_materialize(**request))
     with pytest.raises(RuntimeError, match="unknown"):
@@ -72,12 +72,12 @@ def test_materialize_expired_unsubmitted_claim_returns_a_durable_rejection(
             assert super().claim(replace(entry, claim_expiry="2000-01-01T00:00:00+00:00"))
             raise RuntimeError("interrupted before submission")
 
-    request = dict(
-        dagster_url="http://dagster.invalid/graphql",
-        asset_key_path="silver/orders",
-        job_name="orders_job",
-        idempotency_key="interrupted-key",
-    )
+    request = {
+        "dagster_url": "http://dagster.invalid/graphql",
+        "asset_key_path": "silver/orders",
+        "job_name": "orders_job",
+        "idempotency_key": "interrupted-key",
+    }
     directory = tmp_path / "interrupted-journal"
     with pytest.raises(RuntimeError, match="interrupted before submission"):
         asyncio.run(launch_materialize(**request, journal_store=InterruptedStore(directory)))
@@ -114,12 +114,12 @@ def test_materialize_expired_unsubmitted_claim_returns_a_durable_rejection(
 @pytest.mark.parametrize("visible", [False, True])
 def test_materialize_claim_prevents_concurrent_duplicate_submission(monkeypatch, visible):
     launches = 0
-    request = dict(
-        dagster_url="http://dagster.test/graphql",
-        asset_key_path="silver/orders",
-        job_name="orders_job",
-        idempotency_key="concurrent-launch",
-    )
+    request = {
+        "dagster_url": "http://dagster.test/graphql",
+        "asset_key_path": "silver/orders",
+        "job_name": "orders_job",
+        "idempotency_key": "concurrent-launch",
+    }
 
     async def exercise():
         submitted = asyncio.Event()
@@ -198,12 +198,12 @@ def test_materialize_unknown_without_visible_run_never_resubmits(monkeypatch, fa
         )
 
     monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
-    request = dict(
-        dagster_url="http://dagster.test/graphql",
-        asset_key_path="silver/orders",
-        job_name="orders_job",
-        idempotency_key="unknown-launch",
-    )
+    request = {
+        "dagster_url": "http://dagster.test/graphql",
+        "asset_key_path": "silver/orders",
+        "job_name": "orders_job",
+        "idempotency_key": "unknown-launch",
+    }
     expected = {"timeout": httpx.ReadTimeout, "cancellation": asyncio.CancelledError}.get(
         failure, RuntimeError
     )
@@ -232,13 +232,13 @@ def test_materialize_replay_is_bound_to_exact_request(monkeypatch):
         return httpx.Response(200, request=httpx.Request("POST", url), json={"data": data})
 
     monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
-    request = dict(
-        dagster_url="http://dagster.test/graphql",
-        asset_key_path="silver/orders",
-        job_name="orders_job",
-        partition_key="2026-09-24",
-        idempotency_key="bound-launch",
-    )
+    request = {
+        "dagster_url": "http://dagster.test/graphql",
+        "asset_key_path": "silver/orders",
+        "job_name": "orders_job",
+        "partition_key": "2026-09-24",
+        "idempotency_key": "bound-launch",
+    }
     original = asyncio.run(launch_materialize(**request))
     assert asyncio.run(launch_materialize(**request)) == original
     with pytest.raises(RuntimeError, match="binding_mismatch"):

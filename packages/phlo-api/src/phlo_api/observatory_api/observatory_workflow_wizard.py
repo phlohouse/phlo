@@ -27,9 +27,9 @@ from fastapi import HTTPException
 from phlo.capabilities import (
     WorkflowApplyAction,
     WorkflowFilePreview,
-    WorkflowScaffoldContext,
     WorkflowProposal,
     WorkflowProposalRequest,
+    WorkflowScaffoldContext,
     WorkflowStageSelection,
     detect_file_conflicts,
     validate_proposal_request,
@@ -44,10 +44,8 @@ from phlo_api.settings import get_process_settings
 logger = get_logger(__name__)
 
 _fcntl: Any = None
-try:
+with contextlib.suppress(ImportError):  # pragma: no cover  # reason: POSIX is used in production
     import fcntl as _fcntl
-except ImportError:  # pragma: no cover - POSIX is used in production
-    pass
 
 # DESIGN
 # ------
@@ -339,10 +337,8 @@ def _open_directory_at(parent_fd: int, name: str, *, create: bool) -> int:
     except FileNotFoundError:
         if not create:
             raise
-        try:
+        with contextlib.suppress(FileExistsError):
             os.mkdir(name, mode=0o700, dir_fd=parent_fd)
-        except FileExistsError:
-            pass
         return os.open(name, _STATE_DIRECTORY_FLAGS, dir_fd=parent_fd)
 
 
@@ -447,7 +443,7 @@ def _workflow_integrity_key(project_root: Path) -> bytes:
 def _proposal_signature(
     project_root: Path, proposal_id: str, issuer_subject: str, digest: str
 ) -> str:
-    message = f"{proposal_id}:{issuer_subject}:{digest}".encode("utf-8")
+    message = f"{proposal_id}:{issuer_subject}:{digest}".encode()
     return hmac.new(_workflow_integrity_key(project_root), message, hashlib.sha256).hexdigest()
 
 
@@ -797,10 +793,8 @@ def _open_workflow_parent_fd(project_root: Path, relative_path: str) -> tuple[in
                     dir_fd=directory_fd,
                 )
             except FileNotFoundError:
-                try:
+                with contextlib.suppress(FileExistsError):
                     os.mkdir(component, mode=0o755, dir_fd=directory_fd)
-                except FileExistsError:
-                    pass
                 next_fd = os.open(component, _STATE_DIRECTORY_FLAGS, dir_fd=directory_fd)
             except OSError as exc:
                 raise HTTPException(
@@ -918,11 +912,11 @@ def _apply_workflow_file(
                 os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0),
                 dir_fd=directory_fd,
             )
-        except FileNotFoundError:
+        except FileNotFoundError as missing:
             if verify_only:
                 raise HTTPException(
                     status_code=409, detail="Applied workflow files changed after completion."
-                )
+                ) from missing
             try:
                 _write_text_atomically_at(directory_fd, filename, preview.content)
             except FileExistsError as exc:
@@ -1904,12 +1898,38 @@ from {source_relation}
 """
 
 
+_SQL_IDENTIFIER_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$")
+_SQL_TYPE_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*(?:\s*\(\s*\d+(?:\s*,\s*\d+)?\s*\))?$")
+_SQL_UNSAFE_FRAGMENT_RE = re.compile(r"(?:;|--|\x00|/\*|\*/)")
+
+
+def _safe_sql_identifier(value: str) -> str:
+    candidate = value.strip()
+    if not _SQL_IDENTIFIER_RE.fullmatch(candidate):
+        raise ValueError(f"Invalid SQL identifier: {value!r}")
+    return candidate
+
+
+def _safe_sql_type(value: str) -> str:
+    candidate = value.strip()
+    if not _SQL_TYPE_RE.fullmatch(candidate):
+        raise ValueError(f"Invalid SQL type: {value!r}")
+    return candidate
+
+
+def _safe_sql_expression(value: str) -> str:
+    candidate = value.strip()
+    if not candidate or _SQL_UNSAFE_FRAGMENT_RE.search(candidate):
+        raise ValueError(f"Unsafe SQL expression: {value!r}")
+    return candidate
+
+
 def _render_dbt_rename_columns(source_relation: str, renames: list[str]) -> str:
     expressions = []
     for item in renames:
         source, _, target = item.partition(":")
         if source.strip() and target.strip():
-            expressions.append(f"    {source.strip()} as {_slug(target)}")
+            expressions.append(f"    {_safe_sql_identifier(source)} as {_slug(target)}")
     if not expressions:
         expressions.append("    *")
     select_lines = ",\n".join(expressions)
@@ -1925,7 +1945,7 @@ def _render_dbt_cast_columns(source_relation: str, casts: list[str]) -> str:
         column, _, target_type = item.partition(":")
         if column.strip() and target_type.strip():
             expressions.append(
-                f"    cast({column.strip()} as {target_type.strip()}) as {_slug(column)}"
+                f"    cast({_safe_sql_identifier(column)} as {_safe_sql_type(target_type)}) as {_slug(column)}"
             )
     if not expressions:
         expressions.append("    *")
@@ -1937,19 +1957,26 @@ from {source_relation}
 
 
 def _render_dbt_filter_rows(source_relation: str, where_clause: str) -> str:
+    predicate = _safe_sql_expression(where_clause) if where_clause.strip() else "1 = 1"
     return f"""select *
 from {source_relation}
-where {where_clause.strip() or "1 = 1"}
+where {predicate}
 """
 
 
 def _render_dbt_deduplicate(source_relation: str, partition_by: str, order_by: str) -> str:
+    partition_cols = ", ".join(
+        _safe_sql_identifier(col) for col in partition_by.split(",") if col.strip()
+    )
+    order_cols = ", ".join(_safe_sql_identifier(col) for col in order_by.split(",") if col.strip())
+    if not partition_cols or not order_cols:
+        raise ValueError("partition_by and order_by must specify at least one SQL identifier")
     return f"""with ranked as (
     select
         *,
         row_number() over (
-            partition by {partition_by}
-            order by {order_by} desc
+            partition by {partition_cols}
+            order by {order_cols} desc
         ) as phlo_row_number
     from {source_relation}
 )
@@ -1961,12 +1988,14 @@ where phlo_row_number = 1
 
 
 def _render_dbt_aggregate(source_relation: str, group_by: str, metrics: list[str]) -> str:
-    group_columns = [column.strip() for column in group_by.split(",") if column.strip()]
+    group_columns = [
+        _safe_sql_identifier(column) for column in group_by.split(",") if column.strip()
+    ]
     metric_expressions = []
     for item in metrics:
         name, _, expression = item.partition(":")
         if name.strip() and expression.strip():
-            metric_expressions.append(f"    {expression.strip()} as {_slug(name)}")
+            metric_expressions.append(f"    {_safe_sql_expression(expression)} as {_slug(name)}")
     select_lines = [f"    {column}" for column in group_columns] + metric_expressions
     if not select_lines:
         select_lines = ["    count(*) as row_count"]

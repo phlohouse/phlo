@@ -7,6 +7,8 @@ import decimal
 
 import pyarrow as pa
 import pytest
+from phlo.capabilities.export_destinations import ExportTarget
+
 from phlo_postgres.export_destination import (
     PostgresTableDestination,
     _copy_ready,
@@ -16,8 +18,6 @@ from phlo_postgres.export_destination import (
     _postgres_type,
 )
 from phlo_postgres.plugin import PostgresResourceProvider
-
-from phlo.capabilities.export_destinations import ExportTarget
 
 
 def test_provider_registers_the_table_destination() -> None:

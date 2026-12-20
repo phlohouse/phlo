@@ -18,15 +18,13 @@ Example:
 
 from __future__ import annotations
 
-from typing import Any
-
 from pathlib import Path
-
-from pydantic import Field
+from typing import Any
 
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
 from phlo.config.network import resolve_host
+from pydantic import Field
 
 
 class ClickHouseSettings(BaseConfig):

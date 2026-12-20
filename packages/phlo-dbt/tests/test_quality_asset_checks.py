@@ -11,14 +11,14 @@ from datetime import datetime
 
 import pandas as pd
 import pytest
-from phlo_dbt.translator import DbtSpecTranslator
-
-from phlo_dbt.asset_checks import extract_dbt_asset_checks
 from phlo_pandera.pandera_asset_checks import (
     evaluate_pandera_contract_parquet,
     pandera_contract_asset_check_result,
 )
 from phlo_pandera.schemas.base import PhloSchema
+
+from phlo_dbt.asset_checks import extract_dbt_asset_checks
+from phlo_dbt.translator import DbtSpecTranslator
 
 
 class DemoSchema(PhloSchema):

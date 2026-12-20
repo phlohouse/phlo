@@ -14,6 +14,7 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import phlo.telemetry as phlo_observe
+
 from phlo_iceberg import telemetry as iceberg_telemetry
 from phlo_iceberg.tables import (
     _current_snapshot_id,

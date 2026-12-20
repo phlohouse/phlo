@@ -5,6 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 from click.testing import CliRunner
+
 from phlo_nessie import cli_branch
 
 
@@ -38,7 +39,6 @@ def test_delete_with_yes_deletes_that_commit(client) -> None:
 
 def test_declining_cancels_instead_of_failing(client, monkeypatch) -> None:
     import click
-
     import phlo.cli.output as output
 
     monkeypatch.setattr(output, "is_interactive", lambda: True)

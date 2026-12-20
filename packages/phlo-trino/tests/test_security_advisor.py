@@ -12,7 +12,7 @@ from phlo_trino.security_advisor import TrinoSecurityAdvisor
 
 def _context(services, env=None, ports=None) -> AdvisorContext:
     return AdvisorContext(
-        project_root=Path("."),
+        project_root=Path(),
         phlo_dir=Path(".phlo"),
         services=frozenset(services),
         compose={},

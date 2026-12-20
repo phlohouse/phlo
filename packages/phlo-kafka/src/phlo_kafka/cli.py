@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import click
-
 from phlo.cli.output import command_failed_error
 
 

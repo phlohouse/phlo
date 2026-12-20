@@ -8,11 +8,11 @@ and that Trino headers carry user, role, catalog/schema, and correlation id.
 from __future__ import annotations
 
 import base64
-
 from types import SimpleNamespace
 
 from phlo.capabilities.interfaces import AuthPrincipal
 from phlo.logging import bind_context, clear_context
+
 from phlo_api.api.authorization import (
     build_downstream_service_headers,
     get_request_correlation_id,

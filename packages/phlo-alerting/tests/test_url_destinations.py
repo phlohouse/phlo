@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import smtplib
-from typing import Any
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 import requests
-
 from phlo.capabilities.alerts import AlertDeliveryError, AlertEvent, AlertKind
+
 from phlo_alerting import url_destinations as dest
 from phlo_alerting.resource_provider import AlertingResourceProvider
 

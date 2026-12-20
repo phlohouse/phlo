@@ -92,10 +92,9 @@ class TestCatalogOperations:
             """Return PyIceberg's tuple identifiers for the provided namespace."""
             if namespace == "raw":
                 return [("raw", "entries"), ("raw", "treatments")]
-            elif namespace == "bronze":
+            if namespace == "bronze":
                 return [("bronze", "entries")]
-            else:
-                return []
+            return []
 
         mock_catalog.list_tables.side_effect = mock_list_tables
 
@@ -179,10 +178,11 @@ class TestCatalogOperations:
 
     def test_get_catalog_respects_explicit_s3_endpoint_override(self, monkeypatch):
         """Test environments can redirect S3 traffic away from default MinIO DNS aliases."""
-        from phlo_iceberg.catalog import reset_catalog_cache
-        from phlo_iceberg.settings import get_settings as get_iceberg_settings
         from phlo_minio.settings import get_settings as get_minio_settings
         from phlo_nessie.settings import get_settings as get_nessie_settings
+
+        from phlo_iceberg.catalog import reset_catalog_cache
+        from phlo_iceberg.settings import get_settings as get_iceberg_settings
 
         reset_catalog_cache()
         get_iceberg_settings.cache_clear()
@@ -288,9 +288,11 @@ class TestTableOperations:
         """ensure_table rejects table names without exactly one namespace dot."""
         schema = Schema(NestedField(1, "id", StringType(), required=True))
 
-        with patch("phlo_iceberg.tables.get_catalog") as mock_get_catalog:
-            with pytest.raises(ValueError, match="Table name must be namespace.table"):
-                ensure_table("invalid_table_name", schema)
+        with (
+            patch("phlo_iceberg.tables.get_catalog") as mock_get_catalog,
+            pytest.raises(ValueError, match="Table name must be namespace.table"),
+        ):
+            ensure_table("invalid_table_name", schema)
 
         mock_get_catalog.assert_called_once()
 
@@ -323,9 +325,9 @@ class TestTableOperations:
         with (
             patch("phlo_iceberg.tables.create_namespace"),
             patch("phlo_iceberg.tables.get_catalog", return_value=mock_catalog),
+            pytest.raises(ValueError, match="Unknown transform"),
         ):
-            with pytest.raises(ValueError, match="Unknown transform"):
-                ensure_table("ns.table", schema, [("id", "unknown_transform")])
+            ensure_table("ns.table", schema, [("id", "unknown_transform")])
 
     def test_ensure_table_forwards_ref_to_catalog_and_namespace(self):
         """Ref selection reaches both the catalog lookup and namespace creation."""

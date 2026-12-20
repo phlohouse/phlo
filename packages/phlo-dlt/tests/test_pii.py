@@ -10,11 +10,13 @@ import phlo
 import pyarrow as pa
 import pytest
 from pandera.pandas import DataFrameModel
-from pyiceberg.catalog.sql import SqlCatalog
-
 from phlo.config.env import use_project_root
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
+from phlo_iceberg.resource import IcebergResource
+from pyiceberg.catalog.sql import SqlCatalog
+from pyiceberg.exceptions import NoSuchTableError
+
 from phlo_dlt.decorator import clear_ingestion_assets, get_ingestion_assets
 from phlo_dlt.pii import (
     PII_KEY_NAME,
@@ -24,7 +26,6 @@ from phlo_dlt.pii import (
     normalize_pii_policy,
     resolve_pii_key,
 )
-from phlo_iceberg.resource import IcebergResource
 
 KEY = "k" * 64
 
@@ -163,7 +164,7 @@ def test_missing_or_weak_key_fails_closed_before_reading_the_source(lakehouse, t
     with use_project_root(_project(tmp_path, key)), pytest.raises(PhloConfigError) as raised:
         _run()
     assert PII_KEY_NAME in str(raised.value)
-    with pytest.raises(Exception):
+    with pytest.raises(NoSuchTableError):
         lakehouse.load_table("raw.customers")
 
 

@@ -8,11 +8,9 @@ imported directly; exposes the command group from phlo_clickhouse.cli.
 
 from __future__ import annotations
 
-
 from phlo.plugins.base import cli_command_plugin_class
 
 from phlo_clickhouse.cli import clickhouse_group
-
 
 ClickHouseCliPlugin = cli_command_plugin_class(
     "ClickHouseCliPlugin",

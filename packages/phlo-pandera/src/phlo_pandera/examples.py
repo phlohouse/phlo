@@ -37,7 +37,6 @@ class CustomerDimensionsSchema(PhloSchema):
 )
 def weather_quality_basic():
     """Quality checks for weather observations."""
-    pass
 
 
 # Example 2: Comprehensive quality checks with multiple types
@@ -60,7 +59,6 @@ def weather_quality_basic():
 )
 def sensor_quality_comprehensive():
     """Comprehensive quality checks for sensor readings."""
-    pass
 
 
 # Example 3: Permissive thresholds (allow some failures)
@@ -79,7 +77,6 @@ def sensor_quality_comprehensive():
 )
 def customer_quality_permissive():
     """Quality checks for customer data with permissive thresholds."""
-    pass
 
 
 # Example 4: Custom SQL checks
@@ -102,7 +99,6 @@ def customer_quality_permissive():
 )
 def transaction_quality_custom():
     """Quality checks for transactions with custom SQL validation."""
-    pass
 
 
 # Example 5: Schema validation with Pandera
@@ -116,7 +112,6 @@ def transaction_quality_custom():
 )
 def customer_dims_quality_schema():
     """Quality checks using Pandera schema validation."""
-    pass
 
 
 # Example 6: Partitioned telemetry data with freshness check
@@ -132,7 +127,6 @@ def customer_dims_quality_schema():
 )
 def telemetry_quality_partitioned():
     """Quality checks for partitioned telemetry data."""
-    pass
 
 
 # Example 7: DuckDB backend (for local testing)
@@ -147,7 +141,6 @@ def telemetry_quality_partitioned():
 )
 def test_quality_duckdb():
     """Quality checks using DuckDB backend."""
-    pass
 
 
 # Example 8: Complex business logic validation
@@ -177,7 +170,6 @@ def test_quality_duckdb():
 )
 def order_quality_business_rules():
     """Quality checks for orders with business rule validation."""
-    pass
 
 
 def demo_decorator_benefits():
@@ -221,4 +213,3 @@ def demo_decorator_benefits():
         pass
     ```
     """
-    pass

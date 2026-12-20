@@ -7,7 +7,6 @@ from types import SimpleNamespace
 
 import pyarrow.parquet as pq
 import pytest
-from phlo.logging import get_logger
 from phlo.capabilities.interfaces import (
     CheckpointRecord,
     ReleaseRecord,
@@ -15,6 +14,8 @@ from phlo.capabilities.interfaces import (
     SourceOffsetRange,
 )
 from phlo.exceptions import PhloConfigError
+from phlo.logging import get_logger
+
 from phlo_kafka.assets import (
     KafkaConsumerConfig,
     clear_kafka_assets,
@@ -54,6 +55,7 @@ def test_legacy_stager_default_keeps_existing_call_signature():
 
 def test_stager_rejects_misadvertised_provider_before_staging():
     from phlo.capabilities.interfaces import TableStoreSupport
+
     from phlo_kafka.assets import _make_stager
 
     provider = SimpleNamespace(

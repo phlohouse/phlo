@@ -318,107 +318,104 @@ async def _check_mcp_stdio(args: argparse.Namespace, repo_root: Path) -> None:
         command_args.append("--enable-write-tools")
 
     params = StdioServerParameters(command="uv", args=command_args, cwd=repo_root)
-    async with stdio_client(params) as (read, write):
-        async with ClientSession(read, write) as session:
-            await session.initialize()
-            tools = await session.list_tools()
-            names = {tool.name for tool in tools.tools}
-            expected = {
-                "get_platform_health",
-                "get_dashboard_links",
-                "get_run_trace_spans",
-                "get_trace_spans",
-                "render_trace_spans_tree",
-                "get_materialization_history",
-            }
-            missing = sorted(expected - names)
-            if missing:
-                raise SmokeFailure(f"MCP server is missing expected tools: {missing}")
-            write_tools = {"materialize_asset", "retry_failed_run", "get_run_status"}
-            registered_write_tools = names & write_tools
-            if args.enable_write_tools and args.api_token:
-                missing_write_tools = sorted(write_tools - names)
-                if missing_write_tools:
-                    raise SmokeFailure(
-                        f"MCP server is missing enabled write tools: {missing_write_tools}"
-                    )
-            elif registered_write_tools:
+    async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
+        await session.initialize()
+        tools = await session.list_tools()
+        names = {tool.name for tool in tools.tools}
+        expected = {
+            "get_platform_health",
+            "get_dashboard_links",
+            "get_run_trace_spans",
+            "get_trace_spans",
+            "render_trace_spans_tree",
+            "get_materialization_history",
+        }
+        missing = sorted(expected - names)
+        if missing:
+            raise SmokeFailure(f"MCP server is missing expected tools: {missing}")
+        write_tools = {"materialize_asset", "retry_failed_run", "get_run_status"}
+        registered_write_tools = names & write_tools
+        if args.enable_write_tools and args.api_token:
+            missing_write_tools = sorted(write_tools - names)
+            if missing_write_tools:
                 raise SmokeFailure(
-                    f"MCP server registered write tools without opt-in auth: {registered_write_tools}"
+                    f"MCP server is missing enabled write tools: {missing_write_tools}"
                 )
+        elif registered_write_tools:
+            raise SmokeFailure(
+                f"MCP server registered write tools without opt-in auth: {registered_write_tools}"
+            )
 
-            await _check_mcp_resources(session, args.env)
+        await _check_mcp_resources(session, args.env)
 
-            await _call_tool_json(session, "get_platform_health", {})
-            await _call_tool_json(session, "get_dashboard_links", {})
-            spans = await _call_tool_json(session, "get_run_trace_spans", {"run_id": args.run_id})
-            span_rows = spans.get("spans") if isinstance(spans, dict) else None
-            if not isinstance(span_rows, list):
-                raise SmokeFailure(f"get_run_trace_spans returned unexpected payload: {spans}")
-            if args.require_run_spans and not span_rows:
-                raise SmokeFailure(f"run {args.run_id!r} returned no trace spans")
+        await _call_tool_json(session, "get_platform_health", {})
+        await _call_tool_json(session, "get_dashboard_links", {})
+        spans = await _call_tool_json(session, "get_run_trace_spans", {"run_id": args.run_id})
+        span_rows = spans.get("spans") if isinstance(spans, dict) else None
+        if not isinstance(span_rows, list):
+            raise SmokeFailure(f"get_run_trace_spans returned unexpected payload: {spans}")
+        if args.require_run_spans and not span_rows:
+            raise SmokeFailure(f"run {args.run_id!r} returned no trace spans")
 
-            filtered_spans = await _call_tool_json(
+        filtered_spans = await _call_tool_json(
+            session,
+            "get_trace_spans",
+            {"run_id": args.run_id, "limit": 25},
+        )
+        filtered_span_rows = (
+            filtered_spans.get("spans") if isinstance(filtered_spans, dict) else None
+        )
+        if not isinstance(filtered_span_rows, list):
+            raise SmokeFailure(f"get_trace_spans returned unexpected payload: {filtered_spans}")
+        if args.require_run_spans and not filtered_span_rows:
+            raise SmokeFailure(f"filtered trace query for {args.run_id!r} returned no spans")
+
+        tree = await _call_tool_json(
+            session,
+            "render_trace_spans_tree",
+            {"run_id": args.run_id, "limit": 25},
+        )
+        if not isinstance(tree, dict) or not isinstance(tree.get("tree"), str):
+            raise SmokeFailure(f"render_trace_spans_tree returned unexpected payload: {tree}")
+
+        if args.asset_key:
+            history = await _call_tool_json(
                 session,
-                "get_trace_spans",
-                {"run_id": args.run_id, "limit": 25},
+                "get_materialization_history",
+                {"asset_key_path": args.asset_key, "env": args.env},
             )
-            filtered_span_rows = (
-                filtered_spans.get("spans") if isinstance(filtered_spans, dict) else None
-            )
-            if not isinstance(filtered_span_rows, list):
-                raise SmokeFailure(f"get_trace_spans returned unexpected payload: {filtered_spans}")
-            if args.require_run_spans and not filtered_span_rows:
-                raise SmokeFailure(f"filtered trace query for {args.run_id!r} returned no spans")
-
-            tree = await _call_tool_json(
-                session,
-                "render_trace_spans_tree",
-                {"run_id": args.run_id, "limit": 25},
-            )
-            if not isinstance(tree, dict) or not isinstance(tree.get("tree"), str):
-                raise SmokeFailure(f"render_trace_spans_tree returned unexpected payload: {tree}")
-
-            if args.asset_key:
-                history = await _call_tool_json(
-                    session,
-                    "get_materialization_history",
-                    {"asset_key_path": args.asset_key, "env": args.env},
+            events = history.get("events") if isinstance(history, dict) else None
+            if not isinstance(events, list):
+                raise SmokeFailure(
+                    f"get_materialization_history returned unexpected payload: {history}"
                 )
-                events = history.get("events") if isinstance(history, dict) else None
-                if not isinstance(events, list):
+            if args.require_materialization and not events:
+                raise SmokeFailure(f"asset {args.asset_key!r} returned no materializations")
+
+            if args.exercise_write_tools or args.exercise_live_write_tools:
+                if not args.enable_write_tools or not args.api_token:
                     raise SmokeFailure(
-                        f"get_materialization_history returned unexpected payload: {history}"
+                        "write-tool smoke requires --enable-write-tools and --api-token"
                     )
-                if args.require_materialization and not events:
-                    raise SmokeFailure(f"asset {args.asset_key!r} returned no materializations")
-
-                if args.exercise_write_tools or args.exercise_live_write_tools:
-                    if not args.enable_write_tools or not args.api_token:
-                        raise SmokeFailure(
-                            "write-tool smoke requires --enable-write-tools and --api-token"
-                        )
-                    materialize = await _call_tool_json(
-                        session,
-                        "materialize_asset",
-                        {
-                            "asset_key_path": args.asset_key,
-                            "env": args.env,
-                            "job_name": args.job_name,
-                            "dry_run": not args.exercise_live_write_tools,
-                            "idempotency_key": "phlo-mcp-smoke-materialize",
-                        },
+                materialize = await _call_tool_json(
+                    session,
+                    "materialize_asset",
+                    {
+                        "asset_key_path": args.asset_key,
+                        "env": args.env,
+                        "job_name": args.job_name,
+                        "dry_run": not args.exercise_live_write_tools,
+                        "idempotency_key": "phlo-mcp-smoke-materialize",
+                    },
+                )
+                audit = materialize.get("audit_context") if isinstance(materialize, dict) else None
+                if (
+                    not isinstance(audit, dict)
+                    or audit.get("dry_run") is args.exercise_live_write_tools
+                ):
+                    raise SmokeFailure(
+                        f"materialize_asset returned unexpected audit context: {materialize}"
                     )
-                    audit = (
-                        materialize.get("audit_context") if isinstance(materialize, dict) else None
-                    )
-                    if (
-                        not isinstance(audit, dict)
-                        or audit.get("dry_run") is args.exercise_live_write_tools
-                    ):
-                        raise SmokeFailure(
-                            f"materialize_asset returned unexpected audit context: {materialize}"
-                        )
 
 
 async def _check_mcp_resources(session: ClientSession, env: str) -> None:

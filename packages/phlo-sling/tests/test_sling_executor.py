@@ -9,8 +9,8 @@ runs inject auto-discovered Sling connection env before execution.
 from types import SimpleNamespace
 
 import pytest
-
 from phlo.exceptions import PhloConfigError
+
 from phlo_sling.executor import SlingIngester
 from phlo_sling.registry import ReplicationConfig
 

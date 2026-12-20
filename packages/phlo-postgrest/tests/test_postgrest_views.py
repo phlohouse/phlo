@@ -104,7 +104,7 @@ def sample_manifest():
 def manifest_file(tmp_path, sample_manifest):
     """Create a temporary manifest file."""
     manifest_path = tmp_path / "manifest.json"
-    with open(manifest_path, "w") as f:
+    with manifest_path.open("w") as f:
         json.dump(sample_manifest, f)
     return str(manifest_path)
 

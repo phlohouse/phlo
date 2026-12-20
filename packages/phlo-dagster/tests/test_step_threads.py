@@ -152,17 +152,19 @@ class _Run:
     """What a finished run reported: success, events and the outputs of steps that succeeded."""
 
     def __init__(self, function: str, **kwargs: object) -> None:
-        with dg.instance_for_test() as instance:
-            with dg.execute_job(
+        with (
+            dg.instance_for_test() as instance,
+            dg.execute_job(
                 _reconstructable(function), instance=instance, raise_on_error=False, **kwargs
-            ) as result:
-                self.success = result.success
-                self.all_events = list(result.all_events)
-                self.outputs = {
-                    key: result.output_for_node(key)
-                    for key in _events(self, DagsterEventType.STEP_SUCCESS)
-                    if key != "z_crash" and not key.startswith("survivor")
-                }
+            ) as result,
+        ):
+            self.success = result.success
+            self.all_events = list(result.all_events)
+            self.outputs = {
+                key: result.output_for_node(key)
+                for key in _events(self, DagsterEventType.STEP_SUCCESS)
+                if key != "z_crash" and not key.startswith("survivor")
+            }
 
 
 def _events(result: Any, kind: DagsterEventType) -> list[str]:

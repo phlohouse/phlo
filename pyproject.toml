@@ -264,6 +264,7 @@ root_packages = [
     "phlo_alerting",
     "phlo_alloy",
     "phlo_api",
+    "phlo_catalog_plugin",
     "phlo_clickhouse",
     "phlo_clickstack",
     "phlo_core",
@@ -287,6 +288,7 @@ root_packages = [
     "phlo_loki",
     "phlo_mcp",
     "phlo_minio",
+    "phlo_monitor",
     "phlo_nessie",
     "phlo_oauth2_proxy",
     "phlo_observatory",
@@ -382,9 +384,11 @@ type = "layers"
 [[tool.importlinter.contracts]]
 modules = [
     "phlo_airbyte",
+    "phlo_airflow",
     "phlo_alerting",
     "phlo_alloy",
     "phlo_api",
+    "phlo_catalog_plugin",
     "phlo_clickhouse",
     "phlo_clickstack",
     "phlo_core",
@@ -408,6 +412,7 @@ modules = [
     "phlo_loki",
     "phlo_mcp",
     "phlo_minio",
+    "phlo_monitor",
     "phlo_nessie",
     "phlo_oauth2_proxy",
     "phlo_observatory",
@@ -437,9 +442,11 @@ type = "independence"
 [[tool.importlinter.contracts]]
 forbidden_modules = [
     "phlo_airbyte",
+    "phlo_airflow",
     "phlo_alerting",
     "phlo_alloy",
     "phlo_api",
+    "phlo_catalog_plugin",
     "phlo_clickhouse",
     "phlo_clickstack",
     "phlo_core",
@@ -463,6 +470,7 @@ forbidden_modules = [
     "phlo_loki",
     "phlo_mcp",
     "phlo_minio",
+    "phlo_monitor",
     "phlo_nessie",
     "phlo_oauth2_proxy",
     "phlo_observatory",
@@ -489,6 +497,65 @@ forbidden_modules = [
 ]
 name = "Core never imports a plugin package"
 source_modules = ["phlo"]
+type = "forbidden"
+
+[[tool.importlinter.contracts]]
+forbidden_modules = ["phlo_testing"]
+name = "Production plugins never import phlo_testing"
+source_modules = [
+    "phlo_airbyte",
+    "phlo_airflow",
+    "phlo_alerting",
+    "phlo_alloy",
+    "phlo_api",
+    "phlo_azure",
+    "phlo_bigquery",
+    "phlo_catalog_plugin",
+    "phlo_clickhouse",
+    "phlo_clickstack",
+    "phlo_core",
+    "phlo_dagster",
+    "phlo_databricks",
+    "phlo_dbt",
+    "phlo_delta",
+    "phlo_dlt",
+    "phlo_duckdb",
+    "phlo_ducklake",
+    "phlo_files",
+    "phlo_fivetran",
+    "phlo_gcs",
+    "phlo_grafana",
+    "phlo_hasura",
+    "phlo_iceberg",
+    "phlo_kafka",
+    "phlo_lineage",
+    "phlo_loki",
+    "phlo_mcp",
+    "phlo_minio",
+    "phlo_monitor",
+    "phlo_nessie",
+    "phlo_oauth2_proxy",
+    "phlo_observatory",
+    "phlo_observatory_example",
+    "phlo_observe_plugin",
+    "phlo_openbao",
+    "phlo_openmetadata",
+    "phlo_otel",
+    "phlo_pandera",
+    "phlo_pgweb",
+    "phlo_polaris",
+    "phlo_postgres",
+    "phlo_postgrest",
+    "phlo_prometheus",
+    "phlo_rustfs",
+    "phlo_s3",
+    "phlo_sling",
+    "phlo_snowflake",
+    "phlo_superset",
+    "phlo_traefik",
+    "phlo_transform",
+    "phlo_trino",
+]
 type = "forbidden"
 
 [[tool.importlinter.contracts]]
@@ -568,6 +635,18 @@ select = [
     "PTH",
 ]
 
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = [
+    "fastapi.Body",
+    "fastapi.Cookie",
+    "fastapi.Depends",
+    "fastapi.File",
+    "fastapi.Form",
+    "fastapi.Header",
+    "fastapi.Path",
+    "fastapi.Query",
+]
+
 [tool.ruff.lint.mccabe]
 max-complexity = 15
 
@@ -582,6 +661,7 @@ extra-paths = [
     "packages/phlo-alloy/src",
     "packages/phlo-airflow/src",
     "packages/phlo-api/src",
+    "packages/phlo-catalog-plugin/src",
     "packages/phlo-clickstack/src",
     "packages/phlo-clickhouse/src",
     "packages/phlo-core-plugins/src",
@@ -608,6 +688,7 @@ extra-paths = [
     "packages/phlo-polaris/src",
     "packages/phlo-kafka/src",
     "packages/phlo-minio/src",
+    "packages/phlo-monitor/src",
     "packages/phlo-nessie/src",
     "packages/phlo-observatory-example/src",
     "packages/phlo-observatory/src",
@@ -633,6 +714,8 @@ python-version = "3.12"
 root = ["./src"]
 
 [tool.ty.rules]
+deprecated = "error"
+division-by-zero = "error"
 invalid-argument-type = "error"
 invalid-assignment = "error"
 incompatible-method-override = "error"
@@ -642,13 +725,12 @@ invalid-type-form = "error"
 missing-argument = "error"
 no-matching-overload = "error"
 possibly-missing-submodule = "error"
+redundant-cast = "error"
 too-many-positional-arguments = "error"
 unknown-argument = "error"
 missing-attribute = "error"
 unsupported-operator = "error"
-
-[tool.ty.src]
-exclude = ["**/testing/**"]
+unused-ignore-comment = "error"
 
 [tool.uv.sources.phlo]
 workspace = true

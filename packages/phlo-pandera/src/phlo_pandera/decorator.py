@@ -8,7 +8,8 @@ by automatically generating Dagster asset checks from declarative quality check 
 from __future__ import annotations
 
 import json
-from typing import Any, Callable, List, Optional
+from collections.abc import Callable
+from typing import Any
 
 from phlo.capabilities import (
     AssetCheckSpec,
@@ -34,10 +35,9 @@ from phlo_pandera.decorator_helpers import (
     _make_emitters,
     _repro_sql,
 )
-from phlo_pandera.partitioning import PartitionScope, apply_partition_scope, get_partition_key
 from phlo_pandera.helpers import freshness_check_from_sla
+from phlo_pandera.partitioning import PartitionScope, apply_partition_scope, get_partition_key
 from phlo_pandera.severity import severity_for_pandera_contract, severity_for_quality_check
-
 
 # Orchestrator loggers (such as Dagster's) reject structured keyword fields.
 logger = get_logger(__name__)
@@ -45,17 +45,17 @@ logger = get_logger(__name__)
 
 def phlo_pandera(
     table: str,
-    checks: List[QualityCheck],
-    asset_key: Optional[str] = None,
-    group: Optional[str] = None,
+    checks: list[QualityCheck],
+    asset_key: str | None = None,
+    group: str | None = None,
     blocking: bool = True,
     partition_aware: bool = True,
     warn_threshold: float = 0.0,
     partition_column: str = "_phlo_partition_date",
     rolling_window_days: int | None = 7,
     full_table: bool = False,
-    description: Optional[str] = None,
-    query: Optional[str] = None,
+    description: str | None = None,
+    query: str | None = None,
     backend: str | None = None,
     owner: str | None = None,
     consumers: list[Consumer | str] | None = None,
@@ -279,7 +279,7 @@ def _register_quality_checks(
                 row_count=len(df),
             )
 
-            check_results: List[QualityCheckResult] = []
+            check_results: list[QualityCheckResult] = []
             all_passed = True
 
             for check in checks_to_run:
@@ -355,7 +355,7 @@ def _register_quality_checks(
             # per-check outcomes; the aggregate verdict is the CheckResult
             # returned below.
             severity_label = severity if not all_passed else None
-            for check, result in zip(non_schema_checks, check_results):
+            for check, result in zip(checks_to_run, check_results, strict=True):
                 failed_count = _estimate_failed_count([result])
                 contract = QualityCheckContract(
                     source="phlo",

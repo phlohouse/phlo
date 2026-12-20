@@ -14,10 +14,10 @@ from urllib.parse import quote
 
 from anyio import to_thread
 from fastapi import APIRouter, Header, HTTPException, Query, Request
-from pydantic import ConfigDict, Field
-
 from phlo.compliance.signatures.types import SignatureMeaning, SignatureRequest
 from phlo.config.project import load_project_model
+from pydantic import ConfigDict, Field
+
 from phlo_api.api import v1, v1_jobs
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.operation_controls import (
@@ -346,7 +346,7 @@ async def _state() -> dict[str, Any]:
             ):
                 raise HTTPException(422, "Promotion contains a symlink or path escape.")
         modes = await _git(staging, "ls-tree", staging_head, "--", value)
-        if modes.startswith("120000 ") or modes.startswith("160000 "):
+        if modes.startswith(("120000 ", "160000 ")):
             raise HTTPException(422, f"Promotion contains a symlink: {value}")
     prod_nessie, staging_nessie = await asyncio.gather(
         _reference(prod_ref), _reference(staging_ref)

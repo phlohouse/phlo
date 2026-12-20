@@ -9,16 +9,19 @@ from types import SimpleNamespace
 import dlt
 import pyarrow as pa
 import pyarrow.parquet as pq
-from pyiceberg.catalog.memory import InMemoryCatalog
-from pyiceberg.exceptions import CommitStateUnknownException
-from pyiceberg.schema import Schema
-from pyiceberg.types import NestedField, StringType
 import pytest
-
 from phlo.capabilities.history import HistoryCommitUnknownError, HistoryConflictError
 from phlo.capabilities.interfaces import TableStoreSupport
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
+from phlo_iceberg import catalog as catalog_module
+from phlo_iceberg import history, resource, tables
+from phlo_iceberg.resource import IcebergResource
+from pyiceberg.catalog.memory import InMemoryCatalog
+from pyiceberg.exceptions import CommitStateUnknownException
+from pyiceberg.schema import Schema
+from pyiceberg.types import NestedField, StringType
+
 from phlo_dlt.decorator import (
     _default_merge_config,
     clear_ingestion_assets,
@@ -28,9 +31,6 @@ from phlo_dlt.decorator import (
 from phlo_dlt.dlt_helpers import DltStagingResult, merge_to_table_store, validate_merge_config
 from phlo_dlt.executor import DltIngester
 from phlo_dlt.registry import TableConfig
-from phlo_iceberg import catalog as catalog_module
-from phlo_iceberg import history, resource, tables
-from phlo_iceberg.resource import IcebergResource
 
 CONFIG = {"entity_key": "entity", "version_key": "version", "payload_columns": ["payload"]}
 SCHEMA = pa.schema([("entity", pa.string()), ("version", pa.string()), ("payload", pa.string())])

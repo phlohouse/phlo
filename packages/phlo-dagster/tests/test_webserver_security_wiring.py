@@ -5,42 +5,15 @@ wrapping of the webserver ASGI app, GraphQL-over-WebSocket authentication, and
 the authorization middleware applied in front of them.
 """
 
-from pathlib import Path
-import yaml
 import asyncio
 import time
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import httpx
 import pytest
-from dagster_graphql.schema import create_schema
-from dagster_webserver.webserver import DagsterWebserver
-from phlo.capabilities import AuthPrincipal
-from phlo.security.adapters import EnforcementResult
-from starlette.applications import Starlette
-from starlette.responses import JSONResponse
-from starlette.routing import Route
-from starlette.routing import WebSocketRoute
-from starlette.testclient import TestClient
-from starlette.websockets import WebSocketDisconnect
-
-from phlo_dagster.authorization import (
-    extract_dagster_run_id_from_log_key,
-    extract_dagster_run_id_from_log_path,
-    resolve_graphql_operation,
-    validate_graphql_schema,
-)
-import phlo_dagster.authorization as authorization
-from phlo_dagster.authorization_middleware import DagsterGraphQLAuthorizationMiddleware
-from phlo_dagster.webserver import (
-    DagsterHTTPAuthenticationASGI,
-    GRAPHQL_WS_INIT_TIMEOUT_ENV,
-    GraphQLWebSocketAuthenticationASGI,
-    PhloDagsterWebserver,
-    build_dagster_http_manifest,
-    build_durable_nonce_store,
-)
+import yaml
 from _oidc_test_helpers import (
     AUDIENCE,
     ISSUER,
@@ -48,6 +21,32 @@ from _oidc_test_helpers import (
     JWKSResponse,
     key_and_jwks,
     token,
+)
+from dagster_graphql.schema import create_schema
+from dagster_webserver.webserver import DagsterWebserver
+from phlo.capabilities import AuthPrincipal
+from phlo.security.adapters import EnforcementResult
+from starlette.applications import Starlette
+from starlette.responses import JSONResponse
+from starlette.routing import Route, WebSocketRoute
+from starlette.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
+
+import phlo_dagster.authorization as authorization
+from phlo_dagster.authorization import (
+    extract_dagster_run_id_from_log_key,
+    extract_dagster_run_id_from_log_path,
+    resolve_graphql_operation,
+    validate_graphql_schema,
+)
+from phlo_dagster.authorization_middleware import DagsterGraphQLAuthorizationMiddleware
+from phlo_dagster.webserver import (
+    GRAPHQL_WS_INIT_TIMEOUT_ENV,
+    DagsterHTTPAuthenticationASGI,
+    GraphQLWebSocketAuthenticationASGI,
+    PhloDagsterWebserver,
+    build_dagster_http_manifest,
+    build_durable_nonce_store,
 )
 
 
@@ -376,7 +375,7 @@ def test_regulated_dagster_startup_fails_without_complete_oidc(monkeypatch) -> N
 def test_server_info_route_binds_to_phlo_readiness_override(monkeypatch) -> None:
     server = object.__new__(PhloDagsterWebserver)
     server._app_path_prefix = None
-    monkeypatch.setattr(server, "build_static_routes", lambda: [])
+    monkeypatch.setattr(server, "build_static_routes", list)
 
     routes = server.build_routes()
     server_info = next(route for route in routes if route.path == "/server_info")
@@ -466,21 +465,23 @@ def test_graphql_ws_verified_oidc_human_can_pass_or_is_denied_by_policy(monkeypa
     async def fake_super(*_args, **_kwargs):
         return "started", None
 
-    with patch("phlo_dagster.authorization_middleware.enforce", return_value=accepted):
-        with patch.object(
+    with (
+        patch("phlo_dagster.authorization_middleware.enforce", return_value=accepted),
+        patch.object(
             DagsterWebserver,
             "execute_graphql_subscription",
             new=fake_super,
-        ):
-            result = asyncio.run(
-                server.execute_graphql_subscription(
-                    _websocket({"X-Auth-Request-Access-Token": token(private_key)}),
-                    "1",
-                    "subscription Logs { pipelineRunLogs { __typename } }",
-                    None,
-                    "Logs",
-                )
+        ),
+    ):
+        result = asyncio.run(
+            server.execute_graphql_subscription(
+                _websocket({"X-Auth-Request-Access-Token": token(private_key)}),
+                "1",
+                "subscription Logs { pipelineRunLogs { __typename } }",
+                None,
+                "Logs",
             )
+        )
     assert result == ("started", None)
 
     with patch(
@@ -554,13 +555,15 @@ def test_graphql_ws_asgi_protocol_authenticates_connection_init(monkeypatch) -> 
     downstream = Starlette(routes=[WebSocketRoute("/graphql", endpoint)])
     asgi = GraphQLWebSocketAuthenticationASGI(downstream, middleware)
 
-    with TestClient(asgi) as client:
-        with client.websocket_connect("/graphql", subprotocols=["graphql-ws"]) as websocket:
-            websocket.send_json(
-                {"type": "connection_init", "payload": {"access_token": token(private_key)}}
-            )
-            assert websocket.accepted_subprotocol == "graphql-ws"
-            assert websocket.receive_json() == {"type": "connection_ack"}
+    with (
+        TestClient(asgi) as client,
+        client.websocket_connect("/graphql", subprotocols=["graphql-ws"]) as websocket,
+    ):
+        websocket.send_json(
+            {"type": "connection_init", "payload": {"access_token": token(private_key)}}
+        )
+        assert websocket.accepted_subprotocol == "graphql-ws"
+        assert websocket.receive_json() == {"type": "connection_ack"}
 
 
 def _websocket_downstream():
@@ -581,14 +584,13 @@ def test_graphql_ws_rejects_missing_or_unsupported_subprotocol(monkeypatch, offe
         _websocket_downstream(), DagsterGraphQLAuthorizationMiddleware()
     )
 
-    with TestClient(asgi) as client:
-        with pytest.raises(WebSocketDisconnect) as error:
-            if offered is None:
-                with client.websocket_connect("/graphql"):
-                    pass
-            else:
-                with client.websocket_connect("/graphql", subprotocols=offered):
-                    pass
+    with TestClient(asgi) as client, pytest.raises(WebSocketDisconnect) as error:
+        if offered is None:
+            with client.websocket_connect("/graphql"):
+                pass
+        else:
+            with client.websocket_connect("/graphql", subprotocols=offered):
+                pass
 
     assert error.value.code == 4406
 
@@ -599,10 +601,12 @@ def test_graphql_ws_invalid_connection_init_token_closes_unauthenticated(monkeyp
         _websocket_downstream(), DagsterGraphQLAuthorizationMiddleware()
     )
 
-    with TestClient(asgi) as client:
-        with client.websocket_connect("/graphql", subprotocols=["graphql-ws"]) as websocket:
-            websocket.send_json({"type": "connection_init", "payload": {"access_token": "invalid"}})
-            error = websocket.receive()
+    with (
+        TestClient(asgi) as client,
+        client.websocket_connect("/graphql", subprotocols=["graphql-ws"]) as websocket,
+    ):
+        websocket.send_json({"type": "connection_init", "payload": {"access_token": "invalid"}})
+        error = websocket.receive()
 
     assert error == {"type": "websocket.close", "code": 4401}
 
@@ -614,9 +618,11 @@ def test_graphql_ws_idle_connection_init_times_out(monkeypatch) -> None:
         _websocket_downstream(), DagsterGraphQLAuthorizationMiddleware()
     )
 
-    with TestClient(asgi) as client:
-        with client.websocket_connect("/graphql", subprotocols=["graphql-ws"]) as websocket:
-            error = websocket.receive()
+    with (
+        TestClient(asgi) as client,
+        client.websocket_connect("/graphql", subprotocols=["graphql-ws"]) as websocket,
+    ):
+        error = websocket.receive()
 
     assert error == {"type": "websocket.close", "code": 4408}
 

@@ -21,7 +21,6 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 import pyarrow as pa
-
 from phlo.capabilities.specs import FieldSpec, NormalizedSchema, SchemaMigrationPlan
 from phlo.hooks.emitters import SchemaMigrationEventContext, SchemaMigrationEventEmitter
 from phlo.logging import get_logger
@@ -31,6 +30,7 @@ from phlo.schema_migration.planning import (
     classify_schema_change,
     plan_schema_migration,
 )
+
 from phlo_delta.tables import _default_storage_options, _resolve_table_uri
 
 logger = get_logger(__name__)

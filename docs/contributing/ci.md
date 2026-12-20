@@ -100,7 +100,7 @@ Local image scans use the resulting image IDs. Uploaded build evidence retains
 complete standard output, standard error and elapsed time for each service.
 
 Integration builds the checked-in MinIO image once, then transfers it to the
-storage/catalog job and four API groups. Each consumer verifies the loaded image
+storage/catalog job, two API groups, and the operations job. Each consumer verifies the loaded image
 ID before running tests. BuildKit imports the default-branch publisher's MinIO
 cache and the integration cache. A separate artifact stage caches the finished
 binaries, licences and source bundle for the runtime image to copy. Intermediate
@@ -114,8 +114,8 @@ refs. This optional maintenance result is reported separately from the required
 nightly checks and release qualification.
 
 The API groups keep whole test modules together and provision their own services.
-PostgreSQL concurrency, quickstart and recovery run independently of the image
-build. The final integration result requires every producer to succeed and
+PostgreSQL concurrency, quickstart and recovery run in the `operations` job
+using the same checkout-built MinIO image. The final integration result requires every producer to succeed and
 retains the combined `integration-results` artifact.
 
 Integration provisions disposable PostgreSQL, MinIO and Nessie. Named contract
@@ -188,8 +188,9 @@ explains how build concurrency differs from merge limits.
 ## Dependencies and upstream ownership
 
 All tracked Python and npm consumer locks, including examples, use one
-revision-bound OSV inventory. PRs block introduced risk at every severity; queues
-also block existing findings without a reviewed, bounded exception. Releases
+revision-bound OSV inventory. Both PRs and merge groups block newly introduced
+risk in delta mode (`mode='delta'`), while existing findings are triaged by the
+daily Security workflow. Releases
 read only the shipped lockfiles and block fixable critical, high or unrated
 findings without an active waiver. Scanner failure is unavailable evidence, not
 a clean scan.

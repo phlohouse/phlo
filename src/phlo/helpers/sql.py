@@ -24,7 +24,11 @@ _SYNTHETIC_KEY_DIALECTS = {"oracle", "sqlserver"}
 
 
 def quote_identifier(identifier: str, *, quote_char: str = '"') -> str:
-    """Quote one SQL identifier part."""
+    """Quote one SQL identifier part, rejecting empty names and NUL bytes."""
+    if not identifier:
+        raise ValueError("Identifier cannot be empty")
+    if "\x00" in identifier:
+        raise ValueError("Identifier cannot contain NUL bytes")
     escaped = identifier.replace(quote_char, quote_char * 2)
     return f"{quote_char}{escaped}{quote_char}"
 

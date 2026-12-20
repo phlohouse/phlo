@@ -1,11 +1,12 @@
 """Candidate execution pins full source revisions and refuses unsafe native targets."""
 
-from uuid import uuid4
 from copy import deepcopy
+from uuid import uuid4
 
 import pytest
 
-from phlo_transform import editor, editor_execution as execution
+from phlo_transform import editor
+from phlo_transform import editor_execution as execution
 from phlo_transform.binary import Invocation
 
 

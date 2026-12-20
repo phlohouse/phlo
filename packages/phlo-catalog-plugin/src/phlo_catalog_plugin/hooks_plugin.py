@@ -22,7 +22,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-
 from phlo.config.process import CoreProcessSettings
 from phlo.config.settings import Settings
 from phlo.hooks.events import (

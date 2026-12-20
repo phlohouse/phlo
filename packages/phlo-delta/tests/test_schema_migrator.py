@@ -6,9 +6,9 @@ from dataclasses import asdict
 import pyarrow as pa
 import pytest
 from deltalake import DeltaTable, write_deltalake
-
 from phlo.capabilities.specs import FieldSpec, NormalizedSchema, SchemaChange, SchemaMigrationPlan
 from phlo.hooks.bus import HookBus
+
 from phlo_delta.schema_migrator import DeltaSchemaMigrator
 
 
@@ -20,7 +20,7 @@ def delta_table(tmp_path, monkeypatch):
     path = str(tmp_path / "events")
     write_deltalake(path, pa.table({"id": [3, 17], "value": ["alpha", "omega"]}))
     monkeypatch.setattr("phlo_delta.schema_migrator._resolve_table_uri", lambda _: path)
-    monkeypatch.setattr("phlo_delta.schema_migrator._default_storage_options", lambda: {})
+    monkeypatch.setattr("phlo_delta.schema_migrator._default_storage_options", dict)
     return path
 
 

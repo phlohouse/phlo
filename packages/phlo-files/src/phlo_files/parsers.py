@@ -201,7 +201,7 @@ def _unique_columns(header: list[Any]) -> list[str]:
 
 def _record(columns: list[str], values: list[Any]) -> dict[str, Any]:
     names = columns + [f"column_{index}" for index in range(len(columns) + 1, len(values) + 1)]
-    return {name: plain(value) for name, value in zip(names, values)}
+    return {name: plain(value) for name, value in zip(names, values, strict=False)}
 
 
 class JsonParser(_Base):

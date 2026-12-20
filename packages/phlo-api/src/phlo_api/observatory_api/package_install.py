@@ -11,24 +11,24 @@ from __future__ import annotations
 import importlib
 import importlib.util
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from fastapi import HTTPException
-
-from phlo.config.process import get_process_settings as get_core_process_settings
-from phlo_api.settings import get_process_settings
 from phlo.cli.commands.plugin.install import resolve_install_target
+from phlo.config.process import get_process_settings as get_core_process_settings
 from phlo.plugins.registry_client import get_registry_data
+
 from phlo_api.observatory_api.observatory_services import (
     load_project_docker_containers,
     load_services,
 )
+from phlo_api.settings import get_process_settings
 
 
 def _project_root() -> Path:

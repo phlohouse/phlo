@@ -15,16 +15,17 @@ from __future__ import annotations
 
 import json
 import tempfile
+from collections.abc import Callable, Iterator
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, Callable, Iterator
+from typing import Any
 
 import pandas as pd
 import pytest
 
+from phlo_testing.conftest_template import get_conftest_template
 from phlo_testing.execution import MockAssetContext
 from phlo_testing.hooks import MockHookBus
-from phlo_testing.conftest_template import get_conftest_template
 from phlo_testing.mock_dlt import MockDLTResource, mock_dlt_source
 from phlo_testing.mock_iceberg import MockIcebergCatalog
 from phlo_testing.mock_trino import MockTrinoResource
@@ -335,7 +336,7 @@ def load_json_fixture(test_data_dir: Path) -> Callable[[str], Any]:
         if not filepath.exists():
             raise FileNotFoundError(f"Fixture not found: {filepath}")
 
-        with open(filepath) as f:
+        with filepath.open() as f:
             return json.load(f)
 
     return _load_json

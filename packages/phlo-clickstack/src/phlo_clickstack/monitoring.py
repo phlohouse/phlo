@@ -11,7 +11,6 @@ import json
 from datetime import datetime
 
 import requests
-
 from phlo.capabilities import (
     LogQuery,
     LogRecord,
@@ -22,6 +21,7 @@ from phlo.capabilities import (
     ServiceWebAddress,
 )
 from phlo.capabilities.interfaces import DashboardLink
+
 from phlo_clickstack.observability_backend import (
     _escape_clickhouse_string,
     clickstack_query_auth,

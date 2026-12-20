@@ -147,9 +147,7 @@ def run_action_verification_handle(
     answered from the persisted claim store or recomputed.
     """
     operation = _OPERATION_FOR_KIND.get(action_kind, action_kind)
-    digest = hashlib.sha256(
-        f"{operation}|{target_run_id}|{idempotency_key}".encode("utf-8")
-    ).hexdigest()
+    digest = hashlib.sha256(f"{operation}|{target_run_id}|{idempotency_key}".encode()).hexdigest()
     return f"vh-{digest[:32]}"
 
 

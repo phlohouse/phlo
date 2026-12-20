@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
 
 import requests
-
 from phlo.capabilities import (
     CapabilitySupport,
     DefaultObservabilityBackend,
@@ -159,4 +159,4 @@ def _escape_clickhouse_string(value: str) -> str:
 
 
 def _running_in_container() -> bool:
-    return os.path.exists("/.dockerenv")
+    return Path("/.dockerenv").exists()

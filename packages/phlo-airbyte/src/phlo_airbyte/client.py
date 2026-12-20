@@ -20,8 +20,8 @@ from collections.abc import Callable
 from typing import Any
 
 import requests
-
 from phlo.logging import get_logger
+
 from phlo_airbyte.settings import AirbyteSettings, get_settings
 
 logger = get_logger(__name__)

@@ -4,16 +4,16 @@ from __future__ import annotations
 
 import time
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-import pytest
+from phlo.capabilities.interfaces import AuthenticatedSession, AuthPrincipal, AuthResult
+from phlo.identity.authority import IdentityAuthority
+from phlo_postgres.settings_store import PostgresSettingsStore
 from testcontainers.community.postgres import PostgresContainer
 
-from phlo.capabilities.interfaces import AuthPrincipal, AuthResult, AuthenticatedSession
-from phlo.identity.authority import IdentityAuthority
 from phlo_api import incidents
 from phlo_api.api import v1_admin_audit, v1_admin_identity
-from phlo_postgres.settings_store import PostgresSettingsStore
 
 
 @pytest.mark.integration

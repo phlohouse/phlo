@@ -1,7 +1,7 @@
 """Unit tests that merge_to_table applies batch-local deduplication before appending."""
 
-from contextlib import nullcontext
 import warnings
+from contextlib import nullcontext
 from unittest.mock import MagicMock, patch
 
 import pandas as pd

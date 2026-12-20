@@ -12,7 +12,6 @@ import os
 import sys
 from importlib import import_module
 from pathlib import Path
-from typing import Optional
 
 from phlo.config.process import get_process_settings
 from phlo.logging import get_logger
@@ -104,7 +103,7 @@ def _scan_schema_file(path: Path, py_file: Path, data_frame_model: type, schemas
                 and obj is not data_frame_model
                 and obj.__module__ == module.__name__
             ):
-                setattr(obj, "__phlo_schema_source_path__", str(py_file.resolve()))
+                obj.__phlo_schema_source_path__ = str(py_file.resolve())
                 schemas[name] = obj
     except Exception:
         logger.warning(
@@ -143,7 +142,7 @@ def _schema_files(path: Path) -> list[Path]:
 
 
 def discover_pandera_schemas(
-    search_paths: Optional[list[str]] = None,
+    search_paths: list[str] | None = None,
 ) -> dict[str, type]:
     """Discover DataFrameModel subclasses under the search paths, mapping name to class."""
     from pandera.pandas import DataFrameModel

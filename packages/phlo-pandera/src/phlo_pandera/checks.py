@@ -71,7 +71,6 @@ from datetime import datetime
 from typing import Any
 
 import pandas as pd
-
 from phlo.capabilities.runtime import RuntimeContext
 
 # Type aliases for clarity
@@ -195,14 +194,12 @@ class QualityCheck(ABC):
         resource access and may be None in testing scenarios. Prefer catching
         unrecoverable errors and returning a failed result over raising.
         """
-        pass
 
     @property
     @abstractmethod
     def name(self) -> str:
         """Return the stable, unique identifier for this check, used in
         logging, reporting, and metadata."""
-        pass
 
 
 @dataclass

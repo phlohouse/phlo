@@ -25,7 +25,6 @@ from collections.abc import Mapping
 from pathlib import Path
 
 import yaml
-
 from phlo.logging import get_logger, setup_logging
 
 logger = get_logger(__name__)
@@ -56,10 +55,7 @@ def find_dbt_projects(
         ... )
 
     """
-    if root_dir is None:
-        root_dir = Path.cwd()
-    else:
-        root_dir = Path(root_dir)
+    root_dir = Path.cwd() if root_dir is None else Path(root_dir)
 
     discovered: list[Path] = []
     seen: set[Path] = set()

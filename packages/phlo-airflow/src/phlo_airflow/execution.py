@@ -17,7 +17,6 @@ from types import SimpleNamespace
 from typing import Any
 
 import phlo.telemetry as phlo_observe
-from phlo.hooks.step_try import step_try_scope
 from phlo.capabilities.specs import (
     AssetCheckSpec,
     AssetSpec,
@@ -26,6 +25,7 @@ from phlo.capabilities.specs import (
     RunGroupSpec,
 )
 from phlo.exceptions import PhloConfigError
+from phlo.hooks.step_try import step_try_scope
 from phlo.logging import get_logger, setup_logging
 from phlo.orchestrators.execution import (
     NonRetryableRunError,
@@ -243,7 +243,6 @@ def _record_writes(runtime: AirflowRuntime, summary: Mapping[str, Any]) -> None:
     if outlet_events is None:
         return
     from airflow.sdk import Asset
-
     from phlo.capabilities.runtime import runtime_ref_from_tags
 
     ref = runtime_ref_from_tags(runtime.tags)
@@ -285,16 +284,16 @@ def _observed_step(runtime: AirflowRuntime, task_id: str, run: Callable[[], Any]
         ),
         # A retried task reports its evidence again: not as a replay.
         step_try_scope(retry_number),
+        phlo_observe.orchestrator_step(PRODUCER, name=task_id, airflow_task=task_id) as step,
+        capture_user_output(),
     ):
-        with phlo_observe.orchestrator_step(PRODUCER, name=task_id, airflow_task=task_id) as step:
-            with capture_user_output():
-                try:
-                    return run()
-                except Exception as exc:
-                    # Annotating the step must never replace the error itself.
-                    with suppress(Exception):
-                        step.set(**user_error_location(exc))
-                    raise
+        try:
+            return run()
+        except Exception as exc:
+            # Annotating the step must never replace the error itself.
+            with suppress(Exception):
+                step.set(**user_error_location(exc))
+            raise
 
 
 def _runtime(spec: AssetSpec, resources: Mapping[str, Any], context: Any) -> AirflowRuntime:

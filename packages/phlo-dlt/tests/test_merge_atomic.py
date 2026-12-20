@@ -10,16 +10,16 @@ from unittest.mock import MagicMock
 import dlt
 import pyarrow as pa
 import pytest
+from phlo.capabilities.interfaces import TableStore
+from phlo.logging import get_logger
+from phlo_iceberg.resource import IcebergResource
 from pyiceberg.catalog.sql import SqlCatalog
 from pyiceberg.schema import Schema
 from pyiceberg.table import Transaction
 from pyiceberg.types import LongType, NestedField, StringType
 
-from phlo.capabilities.interfaces import TableStore
-from phlo.logging import get_logger
 from phlo_dlt.executor import DltIngester
 from phlo_dlt.registry import TableConfig
-from phlo_iceberg.resource import IcebergResource
 
 
 def test_ingestion_failure_replay_and_ref_isolation(tmp_path, monkeypatch):

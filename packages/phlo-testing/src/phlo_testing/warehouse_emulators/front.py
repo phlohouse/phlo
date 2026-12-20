@@ -86,9 +86,7 @@ class Front(BaseHTTPRequestHandler):
             self._proxy(self.snowflake, body)
         elif host in ("bigquery.googleapis.com", "www.googleapis.com") and self.bigquery:
             self._proxy(self.bigquery, _with_information_schema(self.bigquery, self.path, body))
-        elif (
-            host.endswith(".cloud.databricks.com") or host.endswith(".azuredatabricks.net")
-        ) and self.databricks:
+        elif (host.endswith((".cloud.databricks.com", ".azuredatabricks.net"))) and self.databricks:
             if self.path.split("?")[0].startswith(("/oidc/", "/.well-known/")):
                 self._reply(200, _databricks_oidc(host, self.path).encode(), "application/json")
                 return

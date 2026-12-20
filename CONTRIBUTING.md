@@ -120,7 +120,7 @@ record with the next free number; the ADR index table is generated from the
 records. Neither needs an edit to a shared file, so parallel pull requests do
 not conflict on them and drop out of the merge queue.
 
-## Complexity
+## Complexity and suppressions
 
 Keep new Python and Observatory TypeScript functions at cyclomatic complexity
 15 or below. Existing Python exceptions have `# noqa: C901` on their definitions;
@@ -129,6 +129,13 @@ remove its marker; a before-and-after complexity table in the pull request is
 welcome but not required. Run
 `uv run --locked ruff check --config pyproject.toml --select C901 .` for the
 repository-wide Python gate; packages have separate Ruff configurations.
+
+Every newly added lint/type suppression or test skip must carry an inline
+`# reason: <why>` (or `// reason: <why>` in JS/TS). The covered markers are:
+`# noqa`, `# type: ignore`, `# ty: ignore`, `pytest.skip`, `@pytest.mark.skip`, `eslint-disable`.
+This is enforced by `scripts/check_new_suppressions.py`. Commits must use a
+human author/committer identity without coding-tool attribution trailers,
+enforced by `scripts/check_commit_identity.py`.
 
 ## Maintainer interface
 

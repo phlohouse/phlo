@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
+from phlo.capabilities.orchestrator_reads import OrchestratorReadModelSpec
 from phlo.capabilities.specs import (
     AssetCheckSpec,
     AssetSpec,
@@ -17,7 +18,6 @@ from phlo.capabilities.specs import (
     OrchestratorLauncherSpec,
     ResourceSpec,
 )
-from phlo.capabilities.orchestrator_reads import OrchestratorReadModelSpec
 from phlo.plugins.base import OrchestratorAdapterPlugin, PluginMetadata
 
 SCHEDULER_SERVICE = "airflow-scheduler"

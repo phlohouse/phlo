@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from phlo.connect import ConnectContext
+
 from phlo_ducklake.connect import DuckLakeConnectEndpoint
 
 DUCKLAKE = {"capabilities": {"defaults": {"table_store": "ducklake"}}}

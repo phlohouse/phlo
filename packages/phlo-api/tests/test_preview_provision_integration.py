@@ -18,20 +18,20 @@ import yaml
 from click.testing import CliRunner
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from phlo_trino.cli import trino_group
 from pyiceberg.catalog.rest import RestCatalog
 from pyiceberg.io import load_file_io
+from testcontainers.community.postgres import PostgresContainer
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.network import Network
-from testcontainers.community.postgres import PostgresContainer
 from trino.auth import BasicAuthentication
 from trino.dbapi import connect
 from trino.exceptions import TrinoQueryError
 
 from phlo_api import incidents
 from phlo_api.api import v1_query
-from phlo_api.trino_read_only import TrinoReadOnlyQuery
 from phlo_api.observatory_api.v1_preview import execute_preview
-from phlo_trino.cli import trino_group
+from phlo_api.trino_read_only import TrinoReadOnlyQuery
 
 
 @pytest.fixture

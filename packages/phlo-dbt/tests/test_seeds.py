@@ -10,8 +10,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from phlo.logging import get_logger
+
 from phlo_dbt.asset_checks import dbt_asset_check_index
 from phlo_dbt.assets import _run_dbt_model
 from phlo_dbt.grouped import run_dbt_group

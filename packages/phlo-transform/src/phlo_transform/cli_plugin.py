@@ -12,7 +12,6 @@ import json
 from pathlib import Path
 
 import click
-
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import echo_json, json_option, user_error
 from phlo.config.env import resolve_project_root
@@ -23,6 +22,7 @@ from phlo.config.transformation import (
     set_active_transformation_provider,
 )
 from phlo.plugins.base import cli_command_plugin_class
+
 from phlo_transform.assets import adapter_invocation
 from phlo_transform.authorization import get_transform_adapter
 from phlo_transform.binary import (

@@ -56,7 +56,6 @@ from typing import Any
 
 import pandas as pd
 import pandera.errors as pa_errors
-
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.logging import get_logger
 

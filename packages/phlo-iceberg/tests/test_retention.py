@@ -7,6 +7,8 @@ from datetime import UTC, date, datetime, timedelta
 
 import pyarrow as pa
 import pytest
+from phlo.capabilities import RetentionTableStore
+from phlo.exceptions import PhloConfigError
 from pyiceberg.catalog.sql import SqlCatalog
 from pyiceberg.schema import Schema
 from pyiceberg.types import (
@@ -18,8 +20,6 @@ from pyiceberg.types import (
     TimestamptzType,
 )
 
-from phlo.capabilities import RetentionTableStore
-from phlo.exceptions import PhloConfigError
 from phlo_iceberg.plugin import IcebergResourceProvider
 from phlo_iceberg.resource import IcebergResource
 from phlo_iceberg.retention import retention_predicate
@@ -249,6 +249,7 @@ class _StubResource:
 def test_execution_is_bound_to_the_plan_it_just_read(catalog, monkeypatch) -> None:
     from phlo.capabilities import MaintenanceExecutorSpec, register_capability
     from phlo.capabilities.registry import get_capability_registry
+
     from phlo_iceberg import retention
 
     class Executor:
@@ -301,6 +302,7 @@ def test_a_dry_run_never_executes(catalog) -> None:
 
 def test_no_executor_capability_blocks_execution(catalog) -> None:
     from phlo.capabilities.registry import get_capability_registry
+
     from phlo_iceberg import retention
 
     get_capability_registry().clear("maintenance_executor")
@@ -333,6 +335,7 @@ def test_a_failed_expiry_plan_is_reported_as_failed_not_noop(catalog) -> None:
 
 def test_blocked_snapshot_expiry_still_removes_unreferenced_files(catalog) -> None:
     from phlo.capabilities.registry import get_capability_registry
+
     from phlo_iceberg import retention
 
     get_capability_registry().clear("maintenance_executor")

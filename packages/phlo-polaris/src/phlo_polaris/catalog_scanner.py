@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from phlo.logging import get_logger
+
 from phlo_polaris.catalog_backend import current_snapshot_id
 
 logger = get_logger(__name__)
@@ -22,7 +23,7 @@ class PolarisTableScanner:
         self._catalog_loader = catalog_loader
 
     @classmethod
-    def from_config(cls) -> "PolarisTableScanner":
+    def from_config(cls) -> PolarisTableScanner:
         """Build a scanner from the resolved Polaris settings."""
         return cls()
 

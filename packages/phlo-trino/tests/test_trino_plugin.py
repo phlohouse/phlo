@@ -5,10 +5,10 @@ digest with no local build, and that every runtime file copied into
 .phlo/trino ships in installed wheels via package data.
 """
 
-from pathlib import Path
-from fnmatch import fnmatch
 import json
 import tomllib
+from fnmatch import fnmatch
+from pathlib import Path
 
 from phlo_trino.plugin import TrinoServicePlugin
 
@@ -124,6 +124,7 @@ def test_optional_preview_bundle_is_not_activated_by_the_trino_service():
 def test_trino_describes_its_session_for_external_tools() -> None:
     """Tools such as phlo-transform open their own Trino session from this."""
     from phlo.capabilities.interfaces import SessionQueryEngine
+
     from phlo_trino.resource import TrinoResource
 
     resource = TrinoResource(host="trino", port=8080, catalog="iceberg")

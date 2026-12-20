@@ -9,13 +9,13 @@ from click.testing import CliRunner
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
-
-from phlo.capabilities.interfaces import AuthPrincipal, AuthResult, AuthenticatedSession
+from phlo.capabilities.authorization import DefaultAuthorizationPolicyBackend
+from phlo.capabilities.interfaces import AuthenticatedSession, AuthPrincipal, AuthResult
+from phlo.cli.commands import authz_identity
 from phlo.compliance.signatures.types import SignatureMeaning, SignatureRecord, SignatureRequest
 from phlo.identity.authority import IdentityAuthority
-from phlo.capabilities.authorization import DefaultAuthorizationPolicyBackend
-from phlo.cli.commands import authz_identity
 from phlo.plugins.observatory_settings import InMemorySettingsService, StorageUnavailableError
+
 from phlo_api.api import v1_admin_identity
 from phlo_api.errors import PhloApiError, error_envelope
 

@@ -7,6 +7,7 @@ Dagster. Loaded through the ``phlo.plugins.resources`` entry point.
 
 from __future__ import annotations
 
+from contextlib import suppress
 from typing import Any
 
 import httpx
@@ -69,10 +70,9 @@ def _headers() -> dict[str, str]:
             )
         )
     else:
-        try:
+        # Service identity is best-effort in development.
+        with suppress(RuntimeError):
             headers.update(build_service_headers("phlo-api", correlation_id=correlation_id))
-        except RuntimeError:
-            pass  # Service identity is best-effort in development.
     return headers
 
 

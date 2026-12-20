@@ -9,17 +9,17 @@ from pathlib import Path
 
 import paramiko
 import pytest
-from phlo_core.exports.local import FolderDestination
-from phlo_core.exports.provider import ExportDestinationsProvider
-from phlo_core.exports.s3 import BucketDestination, _BucketWriter
-from phlo_core.exports.sftp import SftpDestination, _host_keys, _server, _SftpWriter
-
 from phlo.capabilities.export_destinations import (
     DeliveryFile,
     ExportDelivery,
     ExportDeliveryError,
     ExportTarget,
 )
+
+from phlo_core.exports.local import FolderDestination
+from phlo_core.exports.provider import ExportDestinationsProvider
+from phlo_core.exports.s3 import BucketDestination, _BucketWriter
+from phlo_core.exports.sftp import SftpDestination, _host_keys, _server, _SftpWriter
 
 HOST_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFZTInujxTIoCbk7tXUrvuESPs5fWiSNInX+6u24BrA2"
 
@@ -264,6 +264,7 @@ def _s3_error(code: str):
 
 def test_bucket_client_and_encryption_come_from_the_settings() -> None:
     from minio.sse import SseKMS, SseS3
+
     from phlo_core.exports.s3 import _client, _sse
 
     keyed = _client(ExportTarget("x", "s3://b", options={**KEYS, "endpoint": "http://h:9000"}))

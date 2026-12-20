@@ -7,12 +7,13 @@ as custom SQL with identifiers and literals safely quoted.
 
 from __future__ import annotations
 
-from typing import Any, Iterable
+from collections.abc import Iterable
+from typing import Any
 
 from pandera.pandas import DataFrameModel
-
 from phlo.contracts import SLA
 from phlo.helpers.quality import freshness_rule_from_sla
+
 from phlo_pandera.checks import FreshnessCheck, NullCheck, QualityCheck, UniqueCheck
 from phlo_pandera.checks_extra import CustomSQLCheck
 from phlo_pandera.schema_extractor import PanderaSchemaExtractor
@@ -86,9 +87,7 @@ def accepted_values_check(
         raise ValueError("accepted_values_check requires at least one accepted value")
 
     value_sql = ", ".join(_sql_literal(value) for value in accepted)
-    null_clause = (
-        " OR {column} IS NULL".format(column=_quote_identifier(column)) if include_nulls else ""
-    )
+    null_clause = f" OR {_quote_identifier(column)} IS NULL" if include_nulls else ""
     quoted_column = _quote_identifier(column)
     sql = f"SELECT ({quoted_column} IN ({value_sql}){null_clause}) AS is_valid FROM data"
     return CustomSQLCheck(

@@ -27,6 +27,7 @@ from urllib.parse import urlparse
 import requests
 from phlo.capabilities import QueryEngine, resolve_capability
 from phlo.logging import get_logger
+
 from phlo_nessie.settings import get_settings
 
 logger = get_logger(__name__)

@@ -8,17 +8,16 @@ than importing a concrete provider package.
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Optional
+from typing import Annotated, Any
 
 import dagster as dg
 from phlo.capabilities import MaintenanceDiscovery, resolve_capability
 from phlo.config.process import get_process_settings
 from phlo.hooks import HookCorrelation, TelemetryEventContext, TelemetryEventEmitter
+from phlo.logging import get_logger
 from phlo.operations.journal import OperationJournalStore
 from phlo.operations.journal_store import FileOperationJournalStore
 from pydantic import Field
-
-from phlo.logging import get_logger
 
 logger = get_logger(__name__)
 
@@ -70,15 +69,15 @@ class MaintenanceConfig(dg.Config):
     # Only remove orphan files older than this many days (cannot be less than 7)
     orphan_retention_days: Annotated[int, Field(ge=7)] = 7
     # Deprecated compatibility flag; dry_run is authoritative.
-    orphan_dry_run: Optional[bool] = None
+    orphan_dry_run: bool | None = None
     # Nessie branch reference
     ref: str = "main"
     # Optional allowlist of fully qualified table names to restrict maintenance to
-    table_allowlist: Optional[list[str]] = None
+    table_allowlist: list[str] | None = None
     dry_run: bool = True
-    catalog: Optional[str] = None
-    confirmation_token: Optional[str] = None
-    confirmation_tokens: Optional[dict[str, str]] = None
+    catalog: str | None = None
+    confirmation_token: str | None = None
+    confirmation_tokens: dict[str, str] | None = None
     max_affected_objects: Annotated[int, Field(ge=0)] = 1000
     max_affected_bytes: Annotated[int, Field(ge=0)] = 10 * 1024 * 1024 * 1024
 

@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import ast
-from datetime import UTC, datetime
-from difflib import unified_diff
 import hashlib
 import json
 import keyword
 import re
+from datetime import UTC, datetime
+from difflib import unified_diff
 from pathlib import Path
 from typing import Annotated, Any, Literal
 

@@ -8,7 +8,6 @@ from typing import Any
 
 import duckdb
 import pytest
-
 from phlo.capabilities.interfaces import EngineAttachment
 from phlo.capabilities.read_only_query import (
     ReadOnlyQueryBudget,
@@ -16,6 +15,7 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryUnavailable,
 )
 from phlo.security.access_policy import parse_access_policies
+
 from phlo_duckdb import access_policies, engine
 from phlo_duckdb.access_policies import DuckDBAccessPolicyEnforcer, check_duckdb_sql
 from phlo_duckdb.plugin import DuckDBResourceProvider

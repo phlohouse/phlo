@@ -6,8 +6,9 @@ import base64
 import hashlib
 import hmac
 
-from phlo_postgres.rotation import apply_password, scram_verifier
 from phlo.upgrade.engine import CommandResult
+
+from phlo_postgres.rotation import apply_password, scram_verifier
 
 
 def test_scram_verifier_matches_the_rfc_7677_derivation():

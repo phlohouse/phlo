@@ -5,7 +5,7 @@ Per TEST_STRATEGY.md Level 2 (Functional):
 - Branching: Create branches, commit changes, merge branches via Nessie API
 """
 
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -98,7 +98,7 @@ class TestNessieResourceMocked:
 
     def test_list_branches_mocked(self):
         """Test listing branches with mocked response."""
-        from phlo_nessie.resource import NessieResource, BranchInfo
+        from phlo_nessie.resource import BranchInfo, NessieResource
 
         mock_response = MagicMock()
         mock_response.status_code = 200
@@ -161,12 +161,14 @@ class TestNessieResourceMocked:
         mock_delete_response = MagicMock()
         mock_delete_response.status_code = 204
 
-        with patch("requests.get", return_value=mock_get_response):
-            with patch("requests.delete", return_value=mock_delete_response):
-                resource = NessieResource(base_url="http://nessie:19120")
-                result = resource.delete_branch("feature-branch")
+        with (
+            patch("requests.get", return_value=mock_get_response),
+            patch("requests.delete", return_value=mock_delete_response),
+        ):
+            resource = NessieResource(base_url="http://nessie:19120")
+            result = resource.delete_branch("feature-branch")
 
-                assert result is True
+            assert result is True
 
 
 # =============================================================================
@@ -179,7 +181,7 @@ class TestBranchManagerResource:
 
     def test_get_all_pipeline_branches(self):
         """Test getting pipeline branches (excludes main/dev)."""
-        from phlo_nessie.resource import BranchManagerResource, BranchInfo, NessieResource
+        from phlo_nessie.resource import BranchInfo, BranchManagerResource, NessieResource
 
         mock_nessie = MagicMock(spec=NessieResource)
         mock_nessie.list_branches.return_value = [
@@ -221,8 +223,9 @@ class TestBranchManagerResource:
 @pytest.fixture
 def nessie_client():
     """Fixture providing a real Nessie client if available."""
-    from phlo_nessie.resource import NessieResource
     import requests
+
+    from phlo_nessie.resource import NessieResource
 
     resource = NessieResource()
     try:
@@ -241,6 +244,7 @@ class TestNessieIntegrationReal:
     def test_pinned_publication_is_strict_fast_forward(self, nessie_client, monkeypatch):
         """Independent target writes and mutable/recreated sources cannot redirect WAP."""
         import uuid
+
         import requests
 
         catalog = nessie_client
@@ -366,7 +370,6 @@ class TestNessieIntegrationReal:
         import uuid
 
         import requests
-
         from phlo.capabilities.interfaces import CommitMetadata
 
         catalog = nessie_client
@@ -516,6 +519,7 @@ class TestNessieIntegrationReal:
     def test_create_and_delete_branch(self, nessie_client):
         """Test creating and deleting a branch."""
         import uuid
+
         import requests
 
         branch_name = f"test-branch-{uuid.uuid4().hex[:8]}"

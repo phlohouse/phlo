@@ -20,12 +20,12 @@ Example:
 """
 
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import click
+from phlo.logging import get_logger
 from rich.console import Console
 
-from phlo.logging import get_logger
 from phlo_dagster.cli_logs_display import _display_logs, _tail_logs
 from phlo_dagster.logs_client import _get_logs
 
@@ -163,15 +163,14 @@ def _parse_since(since_str: str) -> datetime:
         amount = int(match.group(1))
         unit = match.group(2)
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         if unit == "h":
             return now - timedelta(hours=amount)
-        elif unit == "m":
+        if unit == "m":
             return now - timedelta(minutes=amount)
-        elif unit == "d":
+        if unit == "d":
             return now - timedelta(days=amount)
-        else:
-            raise ValueError(f"Unknown time unit: {unit}")
+        raise ValueError(f"Unknown time unit: {unit}")
     except Exception as e:
         logger.warning(
             "dagster_logs_since_parse_failed",
@@ -179,4 +178,4 @@ def _parse_since(since_str: str) -> datetime:
             error=str(e),
         )
         console.print("[yellow]Invalid --since value; defaulting to last 24 hours[/yellow]")
-        return datetime.now(timezone.utc) - timedelta(hours=24)  # Default to last 24 hours
+        return datetime.now(UTC) - timedelta(hours=24)  # Default to last 24 hours

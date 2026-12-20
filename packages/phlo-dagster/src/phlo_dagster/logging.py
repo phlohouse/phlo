@@ -46,8 +46,9 @@ Example:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from functools import wraps
-from typing import Any, Callable, TypeVar
+from typing import Any, TypeVar
 
 import structlog
 from phlo.logging import bind_context, clear_context, get_logger
@@ -85,7 +86,7 @@ def get_correlation_fields(context: AssetExecutionContext | OpExecutionContext) 
     return fields
 
 
-def with_asset_logging(
+def with_asset_logging[T](
     func: Callable[..., T],
 ) -> Callable[..., T]:
     """Wrap an asset function with start/end lifecycle logging and bound correlation fields."""

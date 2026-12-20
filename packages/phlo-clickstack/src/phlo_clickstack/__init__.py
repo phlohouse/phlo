@@ -10,10 +10,8 @@ Exports:
     get_clickstack_adapter: Get the ClickStack surface adapter singleton.
 """
 
-from phlo_clickstack.authorization import (
-    ClickStackSurfaceAdapter,
-    get_adapter as get_clickstack_adapter,
-)
+from phlo_clickstack.authorization import ClickStackSurfaceAdapter
+from phlo_clickstack.authorization import get_adapter as get_clickstack_adapter
 
 __all__ = [
     "ClickStackSurfaceAdapter",

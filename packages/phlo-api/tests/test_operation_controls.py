@@ -22,7 +22,9 @@ from typing import Any
 
 import pytest
 from fastapi import HTTPException
+from process_test_support import process_audit_writer, process_idempotency_resolution
 
+from phlo_api.api import operation_controls
 from phlo_api.api.operation_controls import (
     IdempotencyConflict,
     MutationDeferred,
@@ -35,9 +37,6 @@ from phlo_api.api.operation_controls import (
     replay_or_execute_async,
     resolve_idempotency_claim,
 )
-from phlo_api.api import operation_controls
-
-from process_test_support import process_audit_writer, process_idempotency_resolution
 
 
 def test_operation_controls_import_does_not_require_posix_lock_module() -> None:
@@ -773,6 +772,7 @@ def test_post_provider_audit_partial_outcome_is_unknown_and_never_replays(
 def test_local_rate_limit_capacity_preserves_live_limits_and_expires(monkeypatch) -> None:
     """Many new subjects cannot evict a live principal and reset its allowance."""
     from fastapi import HTTPException
+
     from phlo_api.api import operation_controls as controls
 
     monkeypatch.delenv("PHLO_API_OPERATION_CONTROLS_DB_URL", raising=False)
@@ -897,6 +897,7 @@ def test_configured_shared_store_never_falls_back_on_outage(monkeypatch, tmp_pat
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
     from phlo.plugins.observatory_settings import StorageUnavailableError
+
     from phlo_api.main import _storage_error_handler
 
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
@@ -940,9 +941,11 @@ def test_reclamation_guard_refuses_unresolved_outcomes_and_exclusions(
         operation_controls._fail_idempotency_claim(
             key_hash="retained", operation="write", target="outcome-target"
         )
-    with pytest.raises(IdempotencyConflict, match="reclamation_requires_resolved_mutations"):
-        with operation_controls.reclamation_guard([("write", identity)]):
-            pytest.fail("Unresolved inputs were disposed")
+    with (
+        pytest.raises(IdempotencyConflict, match="reclamation_requires_resolved_mutations"),
+        operation_controls.reclamation_guard([("write", identity)]),
+    ):
+        pytest.fail("Unresolved inputs were disposed")
     conn = operation_controls._idempotency_connection()
     try:
         assert (
@@ -989,9 +992,11 @@ def test_reclamation_guard_never_falls_back_when_shared_evidence_is_unavailable(
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     monkeypatch.setenv("PHLO_API_OPERATION_CONTROLS_DB_URL", "postgresql://127.0.0.1:1/missing")
     monkeypatch.setenv("PHLO_API_OPERATION_CONTROLS_NAMESPACE", "reclaim-outage")
-    with pytest.raises(StorageUnavailableError):
-        with operation_controls.reclamation_guard([("write", "resource")]):
-            pytest.fail("Storage outage authorized disposal")
+    with (
+        pytest.raises(StorageUnavailableError),
+        operation_controls.reclamation_guard([("write", "resource")]),
+    ):
+        pytest.fail("Storage outage authorized disposal")
     assert not (tmp_path / ".phlo/state/operations.sqlite").exists()
 
 

@@ -10,16 +10,15 @@ from __future__ import annotations
 from unittest.mock import MagicMock, patch
 
 import pytest
-
 from phlo.capabilities import SettingsStoreSpec
 from phlo.plugins.observatory_settings import (
     SettingsScope,
     SettingsStore,
     StorageUnavailableError,
 )
+
 from phlo_postgres.plugin import PostgresResourceProvider
 from phlo_postgres.settings_store import PostgresSettingsStore, get_settings_stores
-
 
 # ---------------------------------------------------------------------------
 # Construction and DSN resolution

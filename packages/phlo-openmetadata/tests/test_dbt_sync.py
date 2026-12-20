@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 import pytest
+
 from phlo_openmetadata.dbt_sync import DbtManifestParser
 from phlo_openmetadata.settings import OpenMetadataSettings
 

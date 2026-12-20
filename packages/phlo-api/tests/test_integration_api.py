@@ -41,7 +41,6 @@ class TestFastAPIApp:
     def test_routes_registered(self):
         """Test that expected routes are registered."""
         from phlo_api.main import app
-
         from phlo_api.route_table import app_routes
 
         route_paths = [entry.path for entry in app_routes(app)]
@@ -362,7 +361,7 @@ def test_list_contracts_covers_every_declared_ingestion_and_transform_engine(mon
     monkeypatch.setattr("phlo.capabilities.get_capability_registry", lambda: Registry())
     monkeypatch.setattr(main, "_default_table_store_name", lambda: "iceberg")
     monkeypatch.setattr(main, "_default_schema_migrator_name", lambda: None)
-    monkeypatch.setattr(main, "_load_contract_artifacts", lambda: {})
+    monkeypatch.setattr(main, "_load_contract_artifacts", dict)
 
     contracts = {item["table_name"]: item for item in main._list_contracts()}
 

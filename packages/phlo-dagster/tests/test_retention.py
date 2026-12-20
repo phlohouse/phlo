@@ -7,9 +7,9 @@ from typing import Any
 
 import dagster as dg
 import pytest
-
 from phlo.retention import RetentionPolicy, TablePolicy
 from phlo.retention.enforce import RetentionReport, TableOutcome
+
 from phlo_dagster import retention as ext
 
 POLICY = TablePolicy(

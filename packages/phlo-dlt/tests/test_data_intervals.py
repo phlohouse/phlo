@@ -2,24 +2,24 @@
 
 from contextlib import closing
 from copy import deepcopy
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import dlt
 import pyarrow.parquet as pq
 import pytest
-from pyiceberg.catalog.sql import SqlCatalog
-from pyiceberg.schema import Schema
-from pyiceberg.types import LongType, NestedField, TimestamptzType
-
 from phlo.capabilities import DataInterval, RuntimeRouting
 from phlo.hooks import get_hook_bus
 from phlo.logging import get_logger
 from phlo.run_evidence import CoreRunEvidenceHookProvider, SQLiteRunEvidenceStore
+from phlo_iceberg.resource import IcebergResource
+from pyiceberg.catalog.sql import SqlCatalog
+from pyiceberg.schema import Schema
+from pyiceberg.types import LongType, NestedField, TimestamptzType
+
 from phlo_dlt.decorator import phlo_ingestion
 from phlo_dlt.executor import DltIngester
 from phlo_dlt.registry import TableConfig
-from phlo_iceberg.resource import IcebergResource
 
 
 def test_intervals_preserve_cursor_across_replay_and_uncertain_writes(tmp_path, monkeypatch):
@@ -35,7 +35,7 @@ def test_intervals_preserve_cursor_across_replay_and_uncertain_writes(tmp_path, 
     monkeypatch.setattr("phlo_iceberg.resource.get_catalog", lambda **kw: catalog)
     monkeypatch.setattr("phlo_iceberg.tables.get_catalog", lambda **kw: catalog)
     monkeypatch.setattr("phlo_iceberg.catalog.get_catalog", lambda **kw: catalog)
-    start = datetime(2026, 3, 29, tzinfo=timezone.utc)
+    start = datetime(2026, 3, 29, tzinfo=UTC)
     rows = [
         {"id": 1, "updated_at": start},
         {"id": 2, "updated_at": start + timedelta(hours=23)},

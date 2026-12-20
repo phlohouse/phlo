@@ -14,17 +14,17 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
+from phlo.logging import get_logger
 from pyiceberg.schema import Schema
 from pyiceberg.types import NestedField, StringType
 
-from phlo.logging import get_logger
 from phlo_dlt.dlt_helpers import extract_to_parquet, merge_to_table_store, stage_to_parquet
-from phlo_dlt.evidence import table_state
 from phlo_dlt.evidence import (
     dlt_execution_identity,
     dlt_observed_metrics,
     normalize_source_identity,
     staged_object_inventory,
+    table_state,
 )
 from phlo_dlt.registry import TableConfig
 

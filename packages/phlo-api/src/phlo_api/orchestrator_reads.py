@@ -29,6 +29,7 @@ from phlo.capabilities.orchestrator_reads import (
     OrchestratorRun,
     OrchestratorUnavailable,
 )
+
 from phlo_api.errors import BackendUnavailableError, BadGatewayError
 
 T = TypeVar("T")
@@ -51,7 +52,7 @@ def active_read_model() -> OrchestratorReadModel | None:
     return None
 
 
-async def call(awaitable: Awaitable[T]) -> T:
+async def call[T](awaitable: Awaitable[T]) -> T:
     """Await a read-model call, mapping its failures onto API errors."""
     try:
         return await awaitable

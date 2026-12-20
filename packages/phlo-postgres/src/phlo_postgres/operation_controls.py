@@ -13,8 +13,6 @@ from contextlib import contextmanager
 from typing import Any
 
 import psycopg2
-from psycopg2.extensions import cursor
-
 from phlo.metadata_schema.ledger import ensure_current
 from phlo.operations.journal import (
     RATE_BUCKET_CAP,
@@ -28,6 +26,8 @@ from phlo.operations.journal import (
     transition_entry,
 )
 from phlo.plugins.observatory_settings import StorageUnavailableError
+from psycopg2.extensions import cursor
+
 from phlo_postgres.metadata_schema import OPERATION_CONTROLS
 
 __all__ = ["RATE_BUCKET_CAP", "OperationExclusionConflict", "PostgresOperationControls"]

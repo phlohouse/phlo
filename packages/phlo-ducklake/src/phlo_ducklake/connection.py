@@ -16,19 +16,15 @@ from contextlib import contextmanager
 from typing import Any
 
 import duckdb
-
 from phlo.capabilities.interfaces import EngineAttachment, EngineSecret
+from phlo.helpers.sql import quote_identifier
+
 from phlo_ducklake.settings import DuckLakeSettings, get_settings
 
 
 def quote_literal(value: str) -> str:
     """Return ``value`` as a SQL string literal."""
     return "'" + value.replace("'", "''") + "'"
-
-
-def quote_identifier(value: str) -> str:
-    """Return ``value`` as a quoted SQL identifier."""
-    return '"' + value.replace('"', '""') + '"'
 
 
 def load_extensions(conn: duckdb.DuckDBPyConnection, extensions: Iterable[str]) -> None:

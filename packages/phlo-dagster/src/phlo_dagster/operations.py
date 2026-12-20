@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from contextlib import suppress
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -326,12 +327,12 @@ async def _journaled_materialization(
     journal = OperationJournal(store)
     endpoint = sha256_bytes(dagster_url.encode())
     operation_id = "materialize:" + sha256_bytes(canonical_json_bytes([endpoint, idempotency_key]))
-    binding = dict(
-        subject=endpoint,
-        action="materialize_asset",
-        target=operation_id,
-        plan_token=sha256_bytes(canonical_json_bytes(params)),
-    )
+    binding = {
+        "subject": endpoint,
+        "action": "materialize_asset",
+        "target": operation_id,
+        "plan_token": sha256_bytes(canonical_json_bytes(params)),
+    }
     try:
         journal.claim(operation_id=operation_id, **binding)
     except OperationJournalError as exc:
@@ -711,12 +712,10 @@ async def _graphql(
             )
         )
     else:
-        try:
+        # Service identity is best-effort in development; without a
+        # configured identity the request proceeds and Dagster decides.
+        with suppress(RuntimeError):
             headers.update(build_service_headers("phlo-orchestration", initiator="observatory"))
-        except RuntimeError:
-            # Service identity is best-effort in development; without a
-            # configured identity the request proceeds and Dagster decides.
-            pass
     async with httpx.AsyncClient(timeout=30.0) as client:
         response = await client.post(
             url, json={"query": query, "variables": variables}, headers=headers

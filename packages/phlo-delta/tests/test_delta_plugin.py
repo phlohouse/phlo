@@ -6,6 +6,7 @@ support flags.
 """
 
 from phlo.capabilities import CapabilitySupport
+
 from phlo_delta.plugin import DeltaResourceProvider
 from phlo_delta.resource import DeltaResource
 from phlo_delta.schema_migrator import DeltaSchemaMigrator

@@ -15,10 +15,10 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from phlo.capabilities.asset_roles import is_transform, supports_full_refresh
 from phlo.exceptions import PhloCapabilitySetupError
 from phlo.logging import get_logger
+
 from phlo_dbt.assets import build_dbt_asset_specs
 from phlo_dbt.translator import DbtSpecTranslator
 
@@ -475,6 +475,7 @@ def test_single_and_grouped_results_require_owned_test_evidence(
     monkeypatch, tmp_path, model_status, test_status, expected
 ):
     from phlo.capabilities import CheckResult, MaterializeResult
+
     from phlo_dbt.transformer import DbtTransformer
 
     _write_project(tmp_path, "sales", models=["orders", "customers"])

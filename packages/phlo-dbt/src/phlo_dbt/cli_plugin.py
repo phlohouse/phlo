@@ -27,15 +27,15 @@ from pathlib import Path
 from typing import Any
 
 import click
-
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.commands.services.utils import ensure_phlo_dir
 from phlo.cli.infrastructure.compose import compose_base_cmd, host_identity_exec_args
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import echo_json, json_option, user_error
 from phlo.logging import get_logger
-from phlo.plugins.compose.secret_env import with_secret_env
 from phlo.plugins.base import cli_command_plugin_class
+from phlo.plugins.compose.secret_env import with_secret_env
+
 from phlo_dbt.authorization import get_dbt_adapter
 from phlo_dbt.cli_adopt import adopt_cmd, portability_cmd
 from phlo_dbt.cli_publishing import publishing

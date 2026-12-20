@@ -13,12 +13,12 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
+from phlo.capabilities import resolve_capability
+from phlo.exceptions import PhloConfigError
 from pyiceberg.exceptions import NoSuchTableError
 from pyiceberg.schema import Schema
 from pyiceberg.types import DateType, TimestampType, TimestamptzType
 
-from phlo.capabilities import resolve_capability
-from phlo.exceptions import PhloConfigError
 from phlo_iceberg.catalog import get_catalog
 
 DEFAULT_MAX_AFFECTED_OBJECTS = 100_000

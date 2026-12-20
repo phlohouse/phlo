@@ -52,6 +52,7 @@ See Also:
 
 from __future__ import annotations
 
+import contextlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -60,13 +61,13 @@ import pandas as pd
 import pandera.errors
 from pandera.engines import pandas_engine
 from pandera.pandas import DataFrameModel
-
 from phlo.capabilities.specs import CheckResult
 from phlo.logging import get_logger
 from phlo.operations.parquet_validation import (
     ValidationMode,
     evaluate_parquet_contract,
 )
+
 from phlo_pandera.contract import PANDERA_CONTRACT_CHECK_NAME, QualityCheckContract
 from phlo_pandera.severity import severity_for_pandera_contract
 
@@ -146,10 +147,8 @@ def evaluate_pandera_contract(
             continue
         if not (pd.api.types.is_object_dtype(series) or pd.api.types.is_string_dtype(series)):
             continue
-        try:
+        with contextlib.suppress(ValueError, TypeError):
             df[column_name] = pd.to_datetime(series)
-        except (ValueError, TypeError):
-            pass
 
     try:
         schema_class.validate(df, lazy=True)

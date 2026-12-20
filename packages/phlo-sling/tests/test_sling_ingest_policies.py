@@ -6,12 +6,12 @@ from types import SimpleNamespace
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
+from phlo.exceptions import PhloConfigError
+from phlo.ingest_policies import REDACTED, SchemaChangeError
+from phlo.logging import get_logger
+from phlo_iceberg.resource import IcebergResource
 from pyiceberg.catalog.sql import SqlCatalog
 
-from phlo.exceptions import PhloConfigError
-from phlo.logging import get_logger
-from phlo.ingest_policies import REDACTED, SchemaChangeError
-from phlo_iceberg.resource import IcebergResource
 from phlo_sling.decorator import (
     clear_sling_assets,
     get_sling_assets,
@@ -373,14 +373,14 @@ def test_failed_commit_still_removes_the_staging_directory(lakehouse):
 def _config(**fields):
     from phlo_sling.registry import ReplicationConfig
 
-    base = dict(
-        stream_name="public.t",
-        table_name="t",
-        source_conn="S",
-        mode="incremental",
-        update_key="updated_at",
-        primary_key=[],
-    )
+    base = {
+        "stream_name": "public.t",
+        "table_name": "t",
+        "source_conn": "S",
+        "mode": "incremental",
+        "update_key": "updated_at",
+        "primary_key": [],
+    }
     return ReplicationConfig(**{**base, **fields})
 
 

@@ -18,12 +18,11 @@ from urllib.parse import quote
 from uuid import uuid4
 
 import httpx
-
 from phlo.config_schema import EnvironmentId
+
 from phlo_mcp.config import McpConfig
 from phlo_mcp.errors import map_httpx_error
 from phlo_mcp.tracing import CanonicalTracer, get_tracer
-
 
 Environment = EnvironmentId
 

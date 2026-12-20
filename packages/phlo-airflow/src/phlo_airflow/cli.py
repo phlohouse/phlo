@@ -16,7 +16,6 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 import click
-
 from phlo.cli.contract import PhloCommand
 from phlo.cli.output import json_envelope, service_unavailable_error
 from phlo.cli.partitions import parse_partitions
@@ -28,9 +27,8 @@ def _exec_command(child: Sequence[str]) -> list[str]:
     from phlo.cli.commands.services.utils import ensure_phlo_dir
     from phlo.cli.infrastructure.compose import compose_base_cmd, host_identity_exec_args
     from phlo.cli.infrastructure.utils import get_project_name
-    from phlo.plugins.compose.secret_env import with_secret_env
-
     from phlo.cli.launcher_link import LAUNCHER_LINK_ENV
+    from phlo.plugins.compose.secret_env import with_secret_env
 
     phlo_dir = ensure_phlo_dir()
     return [

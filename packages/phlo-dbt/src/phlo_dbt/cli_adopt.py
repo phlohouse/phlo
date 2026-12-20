@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Any
 
 import click
-
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import json_envelope, user_error
 from phlo.config.process import get_process_settings
@@ -24,8 +23,17 @@ from phlo.sql_portability import (
     display_name,
     validate_dialect,
 )
-from phlo_dbt.adopt import AdoptError, AdoptReport, adopt_project, detect_source_dialect
-from phlo_dbt.adopt import model_settings, project_hook_issues, read_project_config, sql_paths
+
+from phlo_dbt.adopt import (
+    AdoptError,
+    AdoptReport,
+    adopt_project,
+    detect_source_dialect,
+    model_settings,
+    project_hook_issues,
+    read_project_config,
+    sql_paths,
+)
 from phlo_dbt.authorization import get_dbt_adapter
 from phlo_dbt.discovery import DEFAULT_DBT_PROJECT_DIR, find_dbt_projects
 
@@ -47,6 +55,7 @@ def lakehouse_dialect() -> str:
     """
     from phlo.application.discovery import discover_capabilities
     from phlo.capabilities import resolve_capability
+
     from phlo_dbt.runtime_config import resolve_dbt_runtime_config
 
     discover_capabilities()

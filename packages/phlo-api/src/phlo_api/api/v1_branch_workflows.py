@@ -16,13 +16,13 @@ from uuid import uuid4
 import httpx
 from anyio import to_thread
 from fastapi import APIRouter, Header, HTTPException, Query, Request
-from pydantic import Field
-
 from phlo.audit.events import AuditEventType, CanonicalAuditEvent
-from phlo.capabilities.orchestrator_reads import FEATURE_LAUNCH
 from phlo.capabilities.authentication import AuthPrincipal
+from phlo.capabilities.orchestrator_reads import FEATURE_LAUNCH
 from phlo.compliance.signatures.types import SignatureMeaning, SignatureRequest
 from phlo.config.env import project_env_value
+from pydantic import Field
+
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.operation_controls import (
     audit_operation,
@@ -33,16 +33,16 @@ from phlo_api.api.operation_controls import (
     shared_operation_controls,
 )
 from phlo_api.api.v1 import _target, _targets
-from phlo_api.errors import BackendUnavailableError, BadGatewayError, ConflictError, NotFoundError
-from phlo_api.observatory_api.http_client import backend_client
-from phlo_api.orchestrator_reads import active_read_model, require_feature
-from phlo_api.orchestrator_reads import call as orchestrator_call
 from phlo_api.branch_schema_comparison import read_schema_comparison
 from phlo_api.branch_schema_resolution import (
     PreparedSchemaResolutions,
     prepare_schema_resolutions,
     verify_schema_resolutions,
 )
+from phlo_api.errors import BackendUnavailableError, BadGatewayError, ConflictError, NotFoundError
+from phlo_api.observatory_api.http_client import backend_client
+from phlo_api.orchestrator_reads import active_read_model, require_feature
+from phlo_api.orchestrator_reads import call as orchestrator_call
 from phlo_api.settings import get_deployment_settings, get_process_settings
 from phlo_api.v1_contract import Environment, EnvironmentTarget, WireModel
 
@@ -253,7 +253,7 @@ async def _nessie(
         payload = response.json()
     except ValueError as exc:
         raise BadGatewayError("Nessie returned invalid JSON.") from exc
-    if isinstance(payload, dict) or isinstance(payload, list):
+    if isinstance(payload, (dict, list)):
         return payload
     raise BadGatewayError("Nessie returned an invalid response.")
 

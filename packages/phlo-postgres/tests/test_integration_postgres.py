@@ -6,7 +6,7 @@ Per TEST_STRATEGY.md Level 2 (Functional):
 - Service Plugin: Verify plugin registration
 """
 
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -130,6 +130,7 @@ class TestPostgresConnectionMocked:
     def test_psycopg2_connect_with_config(self):
         """The settings store connects with the DSN built from Postgres settings."""
         from phlo.capabilities.settings import SettingsScope
+
         from phlo_postgres.settings import PostgresSettings
         from phlo_postgres.settings_store import PostgresSettingsStore
 
@@ -169,8 +170,9 @@ class TestPostgresConnectionMocked:
 @pytest.fixture
 def postgres_connection():
     """Fixture providing a real Postgres connection if available."""
-    from phlo_postgres.settings import get_settings
     import psycopg2
+
+    from phlo_postgres.settings import get_settings
 
     settings = get_settings()
 

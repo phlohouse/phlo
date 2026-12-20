@@ -11,8 +11,9 @@ import pytest
 
 def test_observatory_reexports_neutral_settings_contract() -> None:
     """The public package surface exposes the neutral settings contract."""
-    import phlo_observatory
     from phlo.plugins.observatory_settings import SettingsStore
+
+    import phlo_observatory
 
     assert phlo_observatory.SettingsStore is SettingsStore
     assert "SettingsStore" in phlo_observatory.__all__
@@ -22,6 +23,7 @@ def test_observatory_reexports_neutral_settings_contract() -> None:
 def test_settings_service_module_reexports_neutral_settings_contract() -> None:
     """The compatibility module remains importable without concrete storage."""
     from phlo.plugins.observatory_settings import SettingsStore
+
     from phlo_observatory import settings_service
 
     assert settings_service.SettingsStore is SettingsStore

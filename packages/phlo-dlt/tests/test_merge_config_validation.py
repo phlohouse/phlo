@@ -3,9 +3,9 @@
 from types import SimpleNamespace
 
 import pytest
-
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
+
 from phlo_dlt.decorator import _default_merge_config
 from phlo_dlt.dlt_helpers import merge_to_table_store, validate_merge_config
 from phlo_dlt.registry import TableConfig

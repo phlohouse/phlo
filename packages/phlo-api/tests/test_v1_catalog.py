@@ -6,8 +6,8 @@ import httpx
 import jwt
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
 from phlo.capabilities.interfaces import AuthPrincipal
+
 from phlo_api.api import v1_catalog
 
 

@@ -14,10 +14,10 @@ from collections.abc import Iterator
 from typing import Any
 
 import dagster as dg
-
 from phlo.logging import get_logger
 from phlo.plugins.base import PluginMetadata
 from phlo.retention import RetentionReport, TablePolicy, collect_policies, run_retention
+
 from phlo_dagster.adapter import _asset_key_from_string
 from phlo_dagster.dagster_ext import DagsterExtensionPlugin
 

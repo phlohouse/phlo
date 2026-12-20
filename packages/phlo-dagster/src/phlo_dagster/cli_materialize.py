@@ -46,15 +46,15 @@ import asyncio
 import json
 import re
 import subprocess
-import tempfile
 import sys
+import tempfile
 import time
 import uuid
 from collections import deque
 from collections.abc import Sequence
 from dataclasses import dataclass
 from time import sleep as _sleep
-from typing import Any, Optional
+from typing import Any
 
 import click
 from phlo.application.discovery import discover_capabilities
@@ -63,10 +63,8 @@ from phlo.cli.infrastructure.container_backend import (
     ContainerBackend,
     select_project_container_backend,
 )
-from phlo.cli.launcher_link import LAUNCHER_LINK_ENV, run_linked
 from phlo.cli.infrastructure.utils import get_project_name
-from phlo.cli.partitions import parse_partitions
-from phlo_dagster.tagged_materialize import CANCELLED_EXIT_CODE
+from phlo.cli.launcher_link import LAUNCHER_LINK_ENV, run_linked
 from phlo.cli.output import (
     command_failed_error,
     echo_forwarded_json,
@@ -74,9 +72,12 @@ from phlo.cli.output import (
     service_unavailable_error,
     user_error,
 )
+from phlo.cli.partitions import parse_partitions
 from phlo.config_schema import WapConfig
 from phlo.infrastructure import load_wap_config
 from phlo.logging import get_logger
+from phlo.orchestrators.wap.context import WapPartitioning
+from phlo.orchestrators.wap.launch import WapLaunchError, prepare_wap_launch
 from phlo.plugins.compose.secret_env import display_command
 from phlo.runs import recorder
 from phlo.runs.live import (
@@ -91,18 +92,15 @@ from phlo_dagster.containers import find_dagster_container
 from phlo_dagster.materialization_command import build_materialization_command
 from phlo_dagster.operations import wait_for_dagster_http
 from phlo_dagster.settings import get_process_settings
-from phlo_dagster.tagged_materialize import PARTITION_RESULT_PREFIX
+from phlo_dagster.tagged_materialize import CANCELLED_EXIT_CODE, PARTITION_RESULT_PREFIX
 from phlo_dagster.wap_endpoint import (
     in_stack_network,
     resolve_wap_access_token,
     resolve_wap_dagster_url,
 )
-from phlo.orchestrators.wap.context import WapPartitioning
-from phlo.orchestrators.wap.launch import WapLaunchError, prepare_wap_launch
 from phlo_dagster.wap_launch import submit_wap_launch
 from phlo_dagster.wap_selection import WapSelection, WapSelectionError, resolve_wap_selection
 from phlo_dagster.wap_wait import WapOutcome, wait_for_wap_outcome
-
 
 _EXCEPTION_LINE = re.compile(
     r"^(?:[A-Za-z_][\w.]*\.)?(?P<name>[A-Z]\w*(?:Error|Exception)): (?P<message>.+)"
@@ -299,9 +297,9 @@ def wait_for_dagster_runtime(
 )
 def materialize(
     asset_name: str | None,
-    partition: Optional[str],
+    partition: str | None,
     no_default_partition: bool,
-    select: Optional[str],
+    select: str | None,
     no_contract_refresh: bool,
     dry_run: bool,
     output_json: bool = False,

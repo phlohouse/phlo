@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import pytest
 from phlo.hooks.events import TelemetryEvent, TransformEvent
 from phlo.logging import get_logger
+
 from phlo_dbt.assets import _dbt_transform_metadata
 from phlo_dbt.transformer import DbtTransformer, ensure_compiled
 from phlo_dbt.translator import DbtSpecTranslator, get_compiled_sql_from_resource_props
@@ -560,7 +561,7 @@ def test_run_transform_preserves_build_results_before_docs_overwrites_them(tmp_p
     assert result.tests_passed == 1
     assert transformer.build_run_results == build_results
     assert json.loads((target_dir / "run_results.json").read_text(encoding="utf-8")) == docs_results
-    assert ["--indirect-selection", "cautious"] == run_calls[0][-2:]
+    assert run_calls[0][-2:] == ["--indirect-selection", "cautious"]
 
 
 def test_run_transform_keeps_failed_build_results(tmp_path: Path) -> None:
@@ -662,6 +663,7 @@ def test_run_transform_records_evidence_for_the_logical_run_and_project(
     """Without a project the evidence recorder dropped every dbt event (WAP gap)."""
     from phlo.capabilities.runtime import RuntimeRouting
     from phlo.hooks.events import LineageEvent, RunEvidenceObservationEvent
+
     from phlo_dbt.evidence import EVIDENCE_PROVIDER
 
     bus = SimpleNamespace(events=[])

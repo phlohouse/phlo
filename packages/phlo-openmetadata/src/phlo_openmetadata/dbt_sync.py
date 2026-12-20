@@ -21,9 +21,10 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from phlo.logging import get_logger
+
 from phlo_openmetadata.openmetadata import OpenMetadataColumn, OpenMetadataTable
 from phlo_openmetadata.settings import OpenMetadataSettings
 
@@ -43,7 +44,7 @@ class DbtManifestParser:
         ...     print(model.get("name"))
     """
 
-    def __init__(self, manifest_path: str, catalog_path: Optional[str] = None):
+    def __init__(self, manifest_path: str, catalog_path: str | None = None):
         """Initialize dbt manifest parser."""
         self.manifest_path = Path(manifest_path)
         self.catalog_path = Path(catalog_path) if catalog_path else None
@@ -51,7 +52,7 @@ class DbtManifestParser:
         self.catalog = None
 
     @classmethod
-    def from_settings(cls, settings: OpenMetadataSettings) -> "DbtManifestParser":
+    def from_settings(cls, settings: OpenMetadataSettings) -> DbtManifestParser:
         """Create parser from OpenMetadata-owned config."""
         return cls(
             manifest_path=settings.openmetadata_dbt_manifest_path,
@@ -68,7 +69,7 @@ class DbtManifestParser:
             raise FileNotFoundError(f"dbt manifest not found: {self.manifest_path}")
 
         try:
-            with open(self.manifest_path) as f:
+            with self.manifest_path.open() as f:
                 self.manifest = json.load(f)
             logger.info("dbt_manifest_loaded", manifest_path=str(self.manifest_path))
             return self.manifest
@@ -94,7 +95,7 @@ class DbtManifestParser:
             return {}
 
         try:
-            with open(self.catalog_path) as f:
+            with self.catalog_path.open() as f:
                 self.catalog = json.load(f)
             logger.info("dbt_catalog_loaded", catalog_path=str(self.catalog_path))
             return self.catalog
@@ -106,7 +107,7 @@ class DbtManifestParser:
             )
             raise
 
-    def get_models(self, manifest: Optional[dict[str, Any]] = None) -> dict[str, dict[str, Any]]:
+    def get_models(self, manifest: dict[str, Any] | None = None) -> dict[str, dict[str, Any]]:
         """Extract all models from manifest."""
         if manifest is None:
             manifest = self.manifest or self.load_manifest()
@@ -123,7 +124,7 @@ class DbtManifestParser:
         self,
         model_name: str,
         schema_name: str,
-        catalog: Optional[dict[str, Any]] = None,
+        catalog: dict[str, Any] | None = None,
     ) -> dict[str, dict[str, Any]]:
         """Get column information for a model from catalog.json."""
         if catalog is None:
@@ -170,7 +171,7 @@ class DbtManifestParser:
     def get_model_tests(
         self,
         model_unique_id: str,
-        manifest: Optional[dict[str, Any]] = None,
+        manifest: dict[str, Any] | None = None,
     ) -> list[dict[str, Any]]:
         """Extract tests associated with a model."""
         if manifest is None:
@@ -188,7 +189,7 @@ class DbtManifestParser:
         self,
         model: dict[str, Any],
         schema_name: str,
-        columns_info: Optional[dict[str, Any]] = None,
+        columns_info: dict[str, Any] | None = None,
     ) -> OpenMetadataTable:
         """Convert dbt model metadata to OpenMetadataTable format."""
         name = model.get("name", "unknown")
@@ -237,7 +238,7 @@ class DbtManifestParser:
         self,
         om_client: Any,  # OpenMetadataClient
         schema_name: str,
-        model_filter: Optional[list[str]] = None,
+        model_filter: list[str] | None = None,
     ) -> dict[str, int]:
         """Sync dbt models to OpenMetadata."""
         stats = {"created": 0, "failed": 0}

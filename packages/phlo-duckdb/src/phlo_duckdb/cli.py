@@ -11,18 +11,18 @@ import json
 from pathlib import Path
 
 import click
-
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import (
     echo_json,
-    json_option,
-    user_error,
     empty_file_error,
     exclusive_options_error,
     file_read_error,
+    json_option,
     missing_query_error,
+    user_error,
 )
 from phlo.cli.sql import is_mutating_sql
+
 from phlo_duckdb.authorization import get_adapter
 
 DEFAULT_COMPILED = Path("workflows/transforms/dbt/target/compiled")

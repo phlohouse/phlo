@@ -13,13 +13,12 @@ Requires Docker.  Run with:
 from __future__ import annotations
 
 # ruff: noqa: E402
-
 import os
-from contextlib import suppress
-from subprocess import CalledProcessError, TimeoutExpired, run
 import time
 from collections.abc import Generator
+from contextlib import suppress
 from pathlib import Path
+from subprocess import CalledProcessError, TimeoutExpired, run
 from typing import TYPE_CHECKING
 
 import pandas as pd
@@ -153,12 +152,12 @@ def delta_resource(
     Writing a Delta table registers it with the project's query engine, so the
     project's Trino is the compose Trino, and it must be serving first.
     """
-    from phlo_delta.resource import DeltaResource
-    from phlo_delta.settings import get_settings
-    from phlo_trino.settings import get_settings as get_trino_settings
-
     from phlo.application.discovery import discover_capabilities
     from phlo.capabilities.registry import clear_all_capabilities
+    from phlo_trino.settings import get_settings as get_trino_settings
+
+    from phlo_delta.resource import DeltaResource
+    from phlo_delta.settings import get_settings
 
     trino.wait_ready(timeout=120)
     monkeypatch_module.setenv("TRINO_HOST", str(trino.host))

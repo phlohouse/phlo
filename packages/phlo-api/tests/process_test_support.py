@@ -6,9 +6,9 @@ their target, so process targets must live outside pytest test modules.
 
 from __future__ import annotations
 
+import asyncio
 import os
 import time
-import asyncio
 from pathlib import Path
 from typing import Any
 
@@ -56,6 +56,7 @@ def process_operation_control_app(
     from fastapi import FastAPI, HTTPException
     from fastapi.testclient import TestClient
     from phlo.plugins.observatory_settings import StorageUnavailableError
+
     from phlo_api.api.operation_controls import (
         enforce_rate_limit,
         initialize_operation_controls,

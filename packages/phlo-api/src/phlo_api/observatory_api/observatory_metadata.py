@@ -7,8 +7,8 @@ browser. Unsafe values are dropped, never redacted in place.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 import re
+from collections.abc import Mapping
 from typing import Any
 
 _PRIVATE_METADATA_TOKENS = (

@@ -44,17 +44,16 @@ Example:
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from graphlib import TopologicalSorter
 from hashlib import sha256
-from typing import Any, Iterable, Mapping
+from typing import Any
 
 import dagster as dg
-
 import phlo.telemetry as phlo_observe
-from phlo.hooks.step_try import step_try_scope
 from phlo._correlation import resolve_project_identity
 from phlo.capabilities.runtime import (
     DataInterval,
@@ -66,18 +65,19 @@ from phlo.capabilities.runtime import (
     runtime_ref_from_tags,
 )
 from phlo.capabilities.specs import (
-    OrchestratorLauncherSpec,
     AssetCheckSpec,
     AssetSpec,
     CheckResult,
     EvidenceProfileContributionSpec,
     MaterializeResult,
+    OrchestratorLauncherSpec,
     ResourceSpec,
     RunGroupResult,
     RunGroupSpec,
 )
+from phlo.exceptions import PhloConfigError
+from phlo.hooks.step_try import step_try_scope
 from phlo.logging import get_logger, setup_logging
-from phlo.runs.capture import capture_user_output, user_error_location
 from phlo.orchestrators.execution import (
     NonRetryableRunError,
     refuse_unapproved_publish,
@@ -85,10 +85,11 @@ from phlo.orchestrators.execution import (
     run_group_function,
     verify_isolated_write,
 )
-from phlo.plugins.base import OrchestratorAdapterPlugin, PluginMetadata
-from phlo_dagster.asset_diagnostics import raise_duplicate_asset_specs_if_present
-from phlo.exceptions import PhloConfigError
 from phlo.orchestrators.wap.launch import bind_wap_audit
+from phlo.plugins.base import OrchestratorAdapterPlugin, PluginMetadata
+from phlo.runs.capture import capture_user_output, user_error_location
+
+from phlo_dagster.asset_diagnostics import raise_duplicate_asset_specs_if_present
 
 logger = get_logger(__name__)
 
@@ -555,30 +556,32 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
             # Bind the physical run id so quality.result events emitted by
             # check providers (e.g. pandera) inside the fn carry this attempt's
             # observer run correlation via the hook-plugin translation.
-            with phlo_observe.dagster_run_scope(context, asset_key=spec.asset_key):
-                with phlo_observe.dagster_step(context):
-                    with bind_wap_audit(context.run) as candidate_metadata:
-                        result = spec.fn(runtime) if spec.fn else None
-                    result_severity = (
-                        _severity_from_string(result.severity) if result is not None else None
-                    )
-                    severity = result_severity or default_severity
-                    check_passed = result.passed if result is not None else True
-                    # Emit inside the step scope so quality.check joins the
-                    # check step's trace and inherits run/asset correlation.
-                    # The spec/result severity describes the failure; a passed
-                    # check is informational unless it carries its own severity.
-                    phlo_observe.emit_asset_check(
-                        context,
-                        check_name=result.check_name if result is not None else spec.name,
-                        passed=check_passed,
-                        severity=(
-                            result_severity.name.lower()
-                            if result_severity is not None
-                            else ("info" if check_passed else severity.name.lower())
-                        ),
-                        asset_key=spec.asset_key,
-                    )
+            with (
+                phlo_observe.dagster_run_scope(context, asset_key=spec.asset_key),
+                phlo_observe.dagster_step(context),
+            ):
+                with bind_wap_audit(context.run) as candidate_metadata:
+                    result = spec.fn(runtime) if spec.fn else None
+                result_severity = (
+                    _severity_from_string(result.severity) if result is not None else None
+                )
+                severity = result_severity or default_severity
+                check_passed = result.passed if result is not None else True
+                # Emit inside the step scope so quality.check joins the
+                # check step's trace and inherits run/asset correlation.
+                # The spec/result severity describes the failure; a passed
+                # check is informational unless it carries its own severity.
+                phlo_observe.emit_asset_check(
+                    context,
+                    check_name=result.check_name if result is not None else spec.name,
+                    passed=check_passed,
+                    severity=(
+                        result_severity.name.lower()
+                        if result_severity is not None
+                        else ("info" if check_passed else severity.name.lower())
+                    ),
+                    asset_key=spec.asset_key,
+                )
             if result is None:
                 return dg.AssetCheckResult(
                     passed=True,

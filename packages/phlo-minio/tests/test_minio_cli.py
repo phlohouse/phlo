@@ -15,8 +15,8 @@ from unittest.mock import MagicMock
 
 import pytest
 from click.testing import CliRunner
-
 from phlo.cli.infrastructure.command import CommandError
+
 from phlo_minio.cli import minio_group
 from phlo_minio.cli_plugin import MinioCliPlugin
 

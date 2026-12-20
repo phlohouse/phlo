@@ -8,6 +8,7 @@ commands of the same name only when Airflow is the active orchestrator.
 from __future__ import annotations
 
 from phlo.plugins.base import cli_command_plugin_class
+
 from phlo_airflow.cli import materialize, status
 
 AirflowCliPlugin = cli_command_plugin_class(

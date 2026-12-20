@@ -7,13 +7,14 @@ construction.
 
 from __future__ import annotations
 
+from phlo.capabilities import TraceSpanFilter
+
 from phlo_clickstack.observability_backend import (
     ClickStackObservabilityBackend,
-    clickstack_query_url,
     _build_trace_spans_query,
     build_clickstack_observability_spec,
+    clickstack_query_url,
 )
-from phlo.capabilities import TraceSpanFilter
 
 
 class _FakeResponse:

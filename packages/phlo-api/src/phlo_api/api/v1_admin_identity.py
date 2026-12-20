@@ -9,18 +9,16 @@ from collections.abc import Callable
 from typing import Annotated, Literal, TypeVar
 
 from fastapi import APIRouter, Header, HTTPException, Query, Request
-from pydantic import Field, field_validator
-
 from phlo.audit.events import AuditEventType, CanonicalAuditEvent
-from phlo.capabilities.interfaces import AuthenticatedSession, AuthPrincipal
 from phlo.capabilities.authorization import DefaultAuthorizationPolicyBackend
-from phlo.capabilities.interfaces import ResourceRef
+from phlo.capabilities.interfaces import AuthenticatedSession, AuthPrincipal, ResourceRef
 from phlo.compliance.audit.sealed import TamperEvidentAuditSink
 from phlo.compliance.signatures.service import SignatureService, SignatureServiceConfig
 from phlo.compliance.signatures.step_up import RecentMfaClaimsChallenge
 from phlo.compliance.signatures.types import SignatureMeaning, SignatureRequest
 from phlo.config.process import get_process_settings
 from phlo.identity.authority import (
+    SUPPORTED_ROLES,
     IdentityAuthority,
     IdentityConflictError,
     IdentityInvitation,
@@ -28,7 +26,6 @@ from phlo.identity.authority import (
     IdentityRole,
     IdentityServiceAccount,
     StoredSignature,
-    SUPPORTED_ROLES,
     validate_roles,
 )
 from phlo.plugins.observatory_settings import (
@@ -37,9 +34,11 @@ from phlo.plugins.observatory_settings import (
     get_settings_service,
     parse_operational_settings,
 )
+from phlo.security import enforce
+from pydantic import Field, field_validator
+
 from phlo_api.api.authentication import authenticate_request, get_request_principal
 from phlo_api.api.authorization import create_decision_context, get_authorization_backend
-from phlo.security import enforce
 from phlo_api.api.operation_controls import MutationRejected
 from phlo_api.api.v1_admin_audit import _audit_store
 from phlo_api.errors import BackendUnavailableError
@@ -239,7 +238,7 @@ def _authority() -> IdentityAuthority:
         raise BackendUnavailableError("Durable identity storage is unavailable.") from exc
 
 
-def _identity_call(operation: Callable[[], _Result]) -> _Result:
+def _identity_call[Result](operation: Callable[[], Result]) -> Result:
     try:
         return operation()
     except StorageUnavailableError as exc:

@@ -4,10 +4,9 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
-
 from phlo.config_schema import EnvironmentId as Environment
 from phlo.config_schema import EnvironmentTarget as EnvironmentTarget
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 ServiceStatus = Literal["healthy", "degraded", "unhealthy", "unknown", "unavailable", "inactive"]
 RunStatus = Literal[

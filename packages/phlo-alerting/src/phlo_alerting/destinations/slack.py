@@ -31,11 +31,11 @@ See Also:
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 import requests
-
 from phlo.logging import get_logger
+
 from phlo_alerting.manager import Alert, AlertDestination, AlertSeverity
 
 logger = get_logger(__name__)
@@ -57,7 +57,7 @@ class SlackAlertDestination(AlertDestination):
 
     """
 
-    def __init__(self, webhook_url: str, channel: Optional[str] = None):
+    def __init__(self, webhook_url: str, channel: str | None = None):
         """Initialize Slack destination.
 
         Examples:

@@ -341,3 +341,36 @@ def test_file_receipt_survives_reopening_and_safe_names_do_not_collide(tmp_path)
     _claim(second, operation_id="expire:t:feature_orders:run-1")
     assert second.read("expire:t:feature/orders:run-1").state is State.SUCCEEDED
     assert second.read("expire:t:feature_orders:run-1").state is State.CLAIMED
+
+
+def test_crashed_submitted_operation_can_be_reconciled(store):
+    _claim(store, action="restore.apply")
+    owner = OperationJournal(store)
+    owner.submit("op:1")
+    assert store.read("op:1").state is State.SUBMITTED
+    owner.reconcile("op:1", state=State.FAILED, result={"accepted": False, "status": "failed"})
+    assert store.read("op:1").state is State.FAILED
+    # Reconciling the crashed SUBMITTED entry releases the exclusion fence.
+    _claim(store, operation_id="op:2", action="restore.apply")
+
+
+def test_claims_conflict_normalizes_both_actions():
+    from phlo.operations.journal import OperationJournalEntry, claims_conflict
+
+    record = OperationJournalEntry(
+        operation_id="op:1",
+        subject="op",
+        action="snapshot_expiry",
+        target="raw.orders",
+        plan_token="tok",
+        state=State.CLAIMED,
+    )
+    candidate = OperationJournalEntry(
+        operation_id="op:2",
+        subject="op",
+        action="expire_snapshots",
+        target="raw.orders",
+        plan_token="tok",
+        state=State.CLAIMED,
+    )
+    assert claims_conflict(record, candidate) is True

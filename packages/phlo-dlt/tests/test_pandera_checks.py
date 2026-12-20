@@ -9,8 +9,7 @@ from __future__ import annotations
 
 import pandas as pd
 import pytest
-from pandera.pandas import Field
-from pandera.pandas import DataFrameModel
+from pandera.pandas import DataFrameModel, Field
 from pandera.typing import Series  # type: ignore[possibly-missing-import]
 
 from phlo_dlt.pandera_checks import (

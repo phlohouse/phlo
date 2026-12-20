@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.parquet as pq
-
 from phlo.capabilities import ChangeMergeTableStore
 from phlo.capabilities.change_merge import ChangeMergePolicy, require_change_merge_support
+
 from phlo_ducklake.resource import DuckLakeResource
 
 SCHEMA = pa.schema(

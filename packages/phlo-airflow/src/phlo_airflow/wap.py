@@ -28,7 +28,6 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 from phlo.logging import get_logger
-from phlo_airflow.naming import asset_dag_id
 from phlo.orchestrators.wap.launch import (
     WAP_RUN_ID_TAG,
     WapLaunch,
@@ -37,6 +36,8 @@ from phlo.orchestrators.wap.launch import (
 )
 from phlo.run_evidence.models import EvidenceCompleteness, ResourceRef, RunEvent, RunStage
 from phlo.run_evidence.reconciliation import RunLookupOutcome, RunObservation
+
+from phlo_airflow.naming import asset_dag_id
 
 logger = get_logger(__name__)
 

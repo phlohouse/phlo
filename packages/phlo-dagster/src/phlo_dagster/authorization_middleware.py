@@ -29,14 +29,13 @@ Operation Mapping:
 
 from __future__ import annotations
 
-import re
 import json
+import re
 from collections.abc import Mapping
 from typing import Any
 
 from dagster import __version__ as DAGSTER_VERSION
 from graphql import GraphQLError
-
 from phlo.capabilities import (
     AuthPrincipal,
     DecisionContext,
@@ -49,6 +48,7 @@ from phlo.security.service_identity import (
     PHLO_CORRELATION_HEADER,
     validate_service_token,
 )
+
 from phlo_dagster.authorization import (
     extract_dagster_run_id_from_log_key,
     resolve_graphql_operation,
@@ -142,14 +142,14 @@ class DagsterGraphQLAuthorizationMiddleware:
 
         except GraphQLError:
             raise
-        except Exception:
+        except Exception as exc:
             # Fail closed: a middleware crash must never let the resolver run
             # unenforced, so convert any unexpected error into an auth failure.
             logger.exception("dagster_authorization_middleware_error")
             raise GraphQLError(
                 "Authorization check failed",
                 extensions={"code": "AUTHORIZATION_UNAVAILABLE"},
-            )
+            ) from exc
 
     def _is_mutation(self, info: Any) -> bool:
         """Determine if the operation is a mutation."""

@@ -11,15 +11,15 @@ import pyarrow as pa
 import pyarrow.csv as pa_csv
 import pyarrow.parquet as pq
 import pytest
-from phlo_postgres.export_destination import PostgresTableDestination
-from testcontainers.community.postgres import PostgresContainer
-
 from phlo.capabilities.export_destinations import (
     DeliveryFile,
     ExportDelivery,
     ExportDeliveryError,
     ExportTarget,
 )
+from testcontainers.community.postgres import PostgresContainer
+
+from phlo_postgres.export_destination import PostgresTableDestination
 
 pytestmark = pytest.mark.integration
 

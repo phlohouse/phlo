@@ -5,16 +5,16 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from testcontainers.community.postgres import PostgresContainer
-
-from phlo.compliance.signatures.types import SignatureMeaning, SignatureRecord, SignatureRequest
-from phlo.identity.authority import IdentityAuthority, IdentityConflictError
-from phlo_postgres.settings_store import PostgresSettingsStore
+from click.testing import CliRunner
 from phlo.capabilities.authorization import DefaultAuthorizationPolicyBackend
 from phlo.cli.commands import authz_identity
+from phlo.compliance.signatures.types import SignatureMeaning, SignatureRecord, SignatureRequest
+from phlo.identity.authority import IdentityAuthority, IdentityConflictError
 from phlo.security.enforcement import EnforcementContext
-from click.testing import CliRunner
+from phlo_postgres.settings_store import PostgresSettingsStore
 from test_v1_admin_identity import _client
+from testcontainers.community.postgres import PostgresContainer
+
 from phlo_api.api import v1_admin_identity
 
 

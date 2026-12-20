@@ -44,21 +44,20 @@ from __future__ import annotations
 
 from typing import Any
 
-from phlo.config.object_store import ObjectStoreAddressing
 from phlo.capabilities import (
     BackendReadinessSpec,
-    SecurityAdvisorSpec,
     CapabilitySupport,
     ConnectEndpointSpec,
     GovernanceBackendSpec,
     ObjectStoreSpec,
     ResourceSpec,
+    SecurityAdvisorSpec,
 )
+from phlo.config.object_store import ObjectStoreAddressing
+from phlo.config.secrets import require_secret
 from phlo.connect import ConnectContext, ConnectEndpoint
 from phlo.connect.storage import object_store_endpoint
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
-from phlo.config.secrets import require_secret
-
 
 MinioServicePlugin = service_plugin_class(
     "MinioServicePlugin",
@@ -206,6 +205,7 @@ class MinioObjectStoreProvider:
         host-side clients map it to the published port themselves.
         """
         from phlo.config.tls import http_scheme
+
         from phlo_minio.settings import get_settings
 
         settings = get_settings()

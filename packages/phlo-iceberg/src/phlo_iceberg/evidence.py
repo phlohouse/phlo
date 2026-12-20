@@ -11,8 +11,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from phlo.run_evidence import current_evidence_scope, emit_observation
 from phlo.logging import get_logger
+from phlo.run_evidence import current_evidence_scope, emit_observation
 from phlo.run_evidence.redaction import payload_checksum, safe_error_summary
 
 logger = get_logger(__name__)

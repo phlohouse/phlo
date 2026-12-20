@@ -9,6 +9,7 @@ import json
 from unittest.mock import Mock
 
 import pytest
+
 from phlo_openmetadata.graph import OpenMetadataLineageGraph
 from phlo_openmetadata.lineage import LineageExtractor
 

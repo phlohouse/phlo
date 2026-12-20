@@ -9,18 +9,18 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
-from starlette.requests import Request
-from testcontainers.community.postgres import PostgresContainer
-
 from phlo.capabilities import (
-    AuthPrincipal,
+    AlertSinkSpec,
     AuthenticationProviderSpec,
     AuthorizationPolicyBackendSpec,
-    AlertSinkSpec,
+    AuthPrincipal,
     get_capability_registry,
     register_capability,
 )
 from phlo.capabilities.authorization import DefaultAuthorizationPolicyBackend
+from starlette.requests import Request
+from testcontainers.community.postgres import PostgresContainer
+
 from phlo_api import incidents
 from phlo_api.api import v1_query
 

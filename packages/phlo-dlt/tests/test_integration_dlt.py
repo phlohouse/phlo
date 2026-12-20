@@ -6,20 +6,22 @@ test-scoped catalog.
 """
 
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
 from pandera.pandas import DataFrameModel
-from typing import cast
 
 pytest.importorskip("pyiceberg")
 
 from phlo.capabilities.interfaces import TableStore
 from phlo.logging import get_logger
+from phlo_iceberg.resource import IcebergResource
+
 from phlo_dlt.decorator import clear_ingestion_assets, get_ingestion_assets, phlo_ingestion
 from phlo_dlt.registry import TableConfig
-from phlo_iceberg.resource import IcebergResource
+
 # from phlo_dlt.decorator import phlo_ingestion # Removed to avoid Dagster dependency in this test
 
 pytestmark = pytest.mark.integration

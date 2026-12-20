@@ -4,7 +4,7 @@ composition with existing filters, and rolling-window date bounds."""
 from __future__ import annotations
 
 import importlib
-from datetime import date
+from datetime import UTC, datetime
 
 import pytest
 
@@ -40,17 +40,20 @@ def test_apply_partition_scope_predicates(sql: str, expected: str) -> None:
 def test_apply_partition_scope_rolling_window(monkeypatch) -> None:
     """Verify rolling window scope uses today's date minus window days."""
 
-    class _Date(date):
-        """Deterministic date replacement for rolling window tests."""
+    requested_zones: list[object] = []
+
+    class _DateTime(datetime):
+        """Deterministic datetime replacement for rolling window tests."""
 
         @classmethod
-        def today(cls):  # type: ignore[override]
-            """Return a fixed date for reproducible assertions."""
+        def now(cls, tz=None):  # type: ignore[override]  # reason: test double narrows the now() signature
+            """Return a fixed instant for reproducible assertions."""
 
-            return cls(2024, 1, 10)
+            requested_zones.append(tz)
+            return cls(2024, 1, 10, 12, tzinfo=tz)
 
     module = importlib.import_module("phlo_pandera.partitioning")
-    monkeypatch.setattr(module, "date", _Date)
+    monkeypatch.setattr(module, "datetime", _DateTime)
 
     scope = PartitionScope(
         partition_key=None,
@@ -62,6 +65,7 @@ def test_apply_partition_scope_rolling_window(monkeypatch) -> None:
         apply_partition_scope("SELECT * FROM some_table", scope=scope)
         == "SELECT * FROM some_table\nWHERE _phlo_partition_date >= DATE '2024-01-03'"
     )
+    assert requested_zones == [UTC]
 
 
 def test_apply_partition_scope_full_table_noop() -> None:

@@ -73,8 +73,8 @@ def _write(path: Path, value: str | bytes) -> None:
     try:
         with os.fdopen(descriptor, "wb") as stream:
             stream.write(data)
-        os.chmod(temporary, 0o600)
-        os.replace(temporary, path)
+        Path(temporary).chmod(0o600)
+        Path(temporary).replace(path)
     except BaseException:
         Path(temporary).unlink(missing_ok=True)
         raise

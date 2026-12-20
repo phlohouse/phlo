@@ -31,12 +31,11 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pandas as pd
-
-from phlo.exceptions import NonRetryableError
 from phlo.capabilities.specs import CheckResult
+from phlo.exceptions import NonRetryableError
 from phlo.operations.parquet_validation import (
     ValidationMode,
     evaluate_parquet_contract,
@@ -341,7 +340,7 @@ def evaluate_pandera_contract(
     try:
         schema_class.validate(validated_df, lazy=True)
     except _pandera_schema_errors() as err:
-        failure_cases = getattr(err, "failure_cases")
+        failure_cases = cast(Any, err).failure_cases
         sample = failure_cases.head(20).to_dict(orient="records")
         error_text = str(err)
         hint = _dlt_normalization_hint(failure_cases, schema)

@@ -29,15 +29,15 @@ RUST_TOOLCHAIN = "1.93.0"
 # or extra CAs change); and an approved prebuilt engine from the build context
 # (PHLO_TRANSFORM_BINARY + PHLO_TRANSFORM_SHA256). The compile starts from
 # phlo-runtime-base so its binary matches the runtime's glibc.
-STAGES = """\
-FROM {image} AS phlo-transform-prebuilt
+STAGES = f"""\
+FROM {ENGINE_IMAGE} AS phlo-transform-prebuilt
 
 FROM phlo-runtime-base AS phlo-transform-build
 
 ARG PHLO_TRANSFORM_REF=""
 ARG PHLO_TRANSFORM_BINARY=""
-ARG PHLO_TRANSFORM_REPOSITORY="{repository}"
-ARG PHLO_TRANSFORM_RUST_TOOLCHAIN="{toolchain}"
+ARG PHLO_TRANSFORM_REPOSITORY="{SOURCE_REPOSITORY}"
+ARG PHLO_TRANSFORM_RUST_TOOLCHAIN="{RUST_TOOLCHAIN}"
 
 COPY --from=phlo-build-context /opt/phlo-build-context/certs/ /usr/local/share/ca-certificates/phlo/
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
@@ -72,7 +72,7 @@ RUN set -eu; \\
         sha256sum -c /tmp/phlo-transform.sha256; \\
         install -m 0755 "$PHLO_TRANSFORM_BINARY" /opt/phlo-transform-approved/phlo-transform; \\
     fi
-""".format(image=ENGINE_IMAGE, repository=SOURCE_REPOSITORY, toolchain=RUST_TOOLCHAIN)
+"""
 
 # Rejects an engine that cannot run in this image at build time, not on first use.
 RUNTIME = """\

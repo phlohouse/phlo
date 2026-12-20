@@ -26,7 +26,7 @@ Examples:
 from __future__ import annotations
 
 import json
-from typing import Optional, cast
+from typing import cast
 
 import click
 from rich.console import Console
@@ -72,7 +72,6 @@ def alerts_group():
         $ phlo alerts list
 
     """
-    pass
 
 
 @alerts_group.command(name="test")
@@ -89,7 +88,7 @@ def alerts_group():
     help="Specific destination to test (default: all)",
 )
 @click.option("--json", "output_json", is_flag=True, help="Return a structured result.")
-def test_alerts(severity: str, destination: Optional[str], output_json: bool) -> None:
+def test_alerts(severity: str, destination: str | None, output_json: bool) -> None:
     """Send a test alert to configured destinations.
 
         Sends a test alert through the alerting system to verify that

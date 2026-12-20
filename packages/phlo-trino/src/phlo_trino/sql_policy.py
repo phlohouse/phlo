@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from sqlglot import exp, parse
-from sqlglot.errors import ParseError
-
 from phlo.cli.sql import first_sql_verb
 from phlo.plugins.observatory_settings import get_operational_settings
+from sqlglot import exp, parse
+from sqlglot.errors import ParseError
 
 
 def require_governed_sql(sql: str, *, ref: str | None, catalog: str | None) -> None:

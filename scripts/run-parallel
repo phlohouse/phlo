@@ -95,6 +95,7 @@ class ParallelRunner:
         self.tasks = tasks
         self.max_jobs = max_jobs
         self.fail_fast = fail_fast
+        self.is_tty = sys.stdout.isatty()
         self.spinner_index = 0
         self.lines_printed = 0
         self.first_failure_code: int | None = None
@@ -169,6 +170,90 @@ class ParallelRunner:
             self.lines_printed = len(self.tasks)
             sys.stdout.flush()
 
+    @staticmethod
+    def _set_pty_size(fd: int) -> None:
+        """Give the PTY the real terminal size so tools wrap their output correctly."""
+        import fcntl
+        import struct
+        import termios
+
+        with contextlib.suppress(Exception):
+            term_size = shutil.get_terminal_size()
+            winsize = struct.pack("HHHH", term_size.lines, term_size.columns, 0, 0)
+            fcntl.ioctl(fd, termios.TIOCSWINSZ, winsize)
+
+    @staticmethod
+    def _set_nonblocking(fd: int) -> None:
+        import fcntl
+
+        flags = fcntl.fcntl(fd, fcntl.F_GETFL)
+        fcntl.fcntl(fd, fcntl.F_SETFL, flags | os.O_NONBLOCK)
+
+    @staticmethod
+    def _drain(fd: int, task: Task) -> str:
+        """Read everything still buffered on the PTY after the process exited."""
+        collected = ""
+        with contextlib.suppress(BlockingIOError, OSError):
+            while True:
+                data = os.read(fd, 4096)
+                if not data:
+                    break
+                text = data.decode("utf-8", errors="replace")
+                task.output.append(text)
+                collected += text
+        return collected
+
+    @staticmethod
+    def _track_last_line(task: Task, buffer: str) -> str:
+        """Record the last non-empty output line and bound the buffer's size."""
+        lines = buffer.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+        for line in reversed(lines):
+            if strip_ansi(line).strip():
+                task.last_line = line
+                break
+        return buffer[-4096:] if len(buffer) > 8192 else buffer
+
+    async def _pump_output(self, process: asyncio.subprocess.Process, master_fd: int, task: Task):
+        """Stream the process's PTY output into the task until it exits."""
+        buffer = ""
+        while True:
+            try:
+                # wait_for with a tiny timeout polls the process without blocking.
+                await asyncio.wait_for(asyncio.shield(process.wait()), timeout=0.01)
+                self._drain(master_fd, task)
+                return
+            except TimeoutError:
+                pass  # Process still running
+
+            try:
+                data = os.read(master_fd, 4096)
+            except BlockingIOError:
+                await asyncio.sleep(0.05)
+                continue
+            except OSError:
+                return
+            if data:
+                text = data.decode("utf-8", errors="replace")
+                task.output.append(text)
+                buffer = self._track_last_line(task, buffer + text)
+
+    def _finish_task(self, task: Task) -> None:
+        """Record the task's outcome and apply fail-fast."""
+        if task.exit_code == 0:
+            task.status = TaskStatus.SUCCESS
+        else:
+            task.status = TaskStatus.FAILURE
+            if self.first_failure_code is None:
+                self.first_failure_code = task.exit_code
+            if self.fail_fast:
+                self.should_stop = True
+
+        if not self.is_tty:
+            status_tag = (
+                "PASS" if task.status == TaskStatus.SUCCESS else f"FAIL (exit {task.exit_code})"
+            )
+            print(f"[{status_tag}] {task.label}", flush=True)
+
     async def _run_task(self, task: Task, semaphore: asyncio.Semaphore):
         """Run a single task with PTY for color support."""
         async with semaphore:
@@ -180,18 +265,7 @@ class ParallelRunner:
 
             # Create a pseudo-terminal
             master_fd, slave_fd = pty.openpty()
-
-            try:
-                # Set terminal size on the PTY
-                import fcntl
-                import struct
-                import termios
-
-                term_size = shutil.get_terminal_size()
-                winsize = struct.pack("HHHH", term_size.lines, term_size.columns, 0, 0)
-                fcntl.ioctl(slave_fd, termios.TIOCSWINSZ, winsize)
-            except Exception:
-                pass
+            self._set_pty_size(slave_fd)
 
             try:
                 process = await asyncio.create_subprocess_shell(
@@ -205,84 +279,14 @@ class ParallelRunner:
                 os.close(slave_fd)
                 slave_fd = -1
 
-                def read_output():
-                    try:
-                        while True:
-                            try:
-                                data = os.read(master_fd, 4096)
-                                if not data:
-                                    break
-                                return data
-                            except OSError:
-                                break
-                    except Exception:
-                        pass
-                    return b""
-
-                # Set master_fd to non-blocking
-                import fcntl
-
-                flags = fcntl.fcntl(master_fd, fcntl.F_GETFL)
-                fcntl.fcntl(master_fd, fcntl.F_SETFL, flags | os.O_NONBLOCK)
-
-                buffer = ""
-                while True:
-                    # Check if process has finished
-                    try:
-                        # Use wait with timeout=0 to poll without blocking
-                        await asyncio.wait_for(asyncio.shield(process.wait()), timeout=0.01)
-                        # Process finished, drain remaining output
-                        try:
-                            while True:
-                                data = os.read(master_fd, 4096)
-                                if not data:
-                                    break
-                                text = data.decode("utf-8", errors="replace")
-                                task.output.append(text)
-                                buffer += text
-                        except (BlockingIOError, OSError):
-                            pass
-                        break
-                    except TimeoutError:
-                        pass  # Process still running
-
-                    try:
-                        data = os.read(master_fd, 4096)
-                        if data:
-                            text = data.decode("utf-8", errors="replace")
-                            task.output.append(text)
-                            buffer += text
-
-                            # Extract last meaningful line
-                            lines = buffer.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-                            # Find last non-empty line
-                            for line in reversed(lines):
-                                stripped = strip_ansi(line).strip()
-                                if stripped:
-                                    task.last_line = line
-                                    break
-
-                            # Keep only last part of buffer to avoid memory issues
-                            if len(buffer) > 8192:
-                                buffer = buffer[-4096:]
-                    except BlockingIOError:
-                        await asyncio.sleep(0.05)
-                    except OSError:
-                        break
+                self._set_nonblocking(master_fd)
+                await self._pump_output(process, master_fd, task)
 
                 # Ensure we have the final exit code
                 if process.returncode is None:
                     await process.wait()
                 task.exit_code = process.returncode
-
-                if task.exit_code == 0:
-                    task.status = TaskStatus.SUCCESS
-                else:
-                    task.status = TaskStatus.FAILURE
-                    if self.first_failure_code is None:
-                        self.first_failure_code = task.exit_code
-                    if self.fail_fast:
-                        self.should_stop = True
+                self._finish_task(task)
 
             finally:
                 if slave_fd != -1:
@@ -302,9 +306,9 @@ class ParallelRunner:
 
     async def run(self) -> int:
         """Run all tasks and return exit code."""
-        # Hide cursor during execution
-        sys.stdout.write(HIDE_CURSOR)
-        sys.stdout.flush()
+        if self.is_tty:
+            sys.stdout.write(HIDE_CURSOR)
+            sys.stdout.flush()
 
         try:
             semaphore = asyncio.Semaphore(self.max_jobs)
@@ -312,35 +316,39 @@ class ParallelRunner:
             # Start all tasks
             task_coros = [self._run_task(task, semaphore) for task in self.tasks]
 
-            # Run spinner and tasks concurrently
-            spinner_task = asyncio.create_task(self._spinner_loop())
-
-            await asyncio.gather(*task_coros)
-
-            self.should_stop = True
-            await spinner_task
-
-            # Final render
-            await self._render_display()
+            if self.is_tty:
+                spinner_task = asyncio.create_task(self._spinner_loop())
+                await asyncio.gather(*task_coros)
+                self.should_stop = True
+                await spinner_task
+                await self._render_display()
+            else:
+                await asyncio.gather(*task_coros)
+                self.should_stop = True
 
             # Print failures
             failed_tasks = [t for t in self.tasks if t.status == TaskStatus.FAILURE]
             if failed_tasks:
                 print()  # Empty line before errors
                 for task in failed_tasks:
-                    print(f"{RED}{BOLD}━━━ {task.label} (exit {task.exit_code}) ━━━{RESET}")
                     output = "".join(task.output)
-                    # Print output, preserving colors
-                    if output.strip():
-                        print(output.rstrip())
+                    if self.is_tty:
+                        print(f"{RED}{BOLD}━━━ {task.label} (exit {task.exit_code}) ━━━{RESET}")
+                        if output.strip():
+                            print(output.rstrip())
+                    else:
+                        print(f"=== {task.label} (exit {task.exit_code}) ===")
+                        clean_output = strip_ansi(output).rstrip()
+                        if clean_output:
+                            print(clean_output)
                     print()
 
             return self.first_failure_code if self.first_failure_code is not None else 0
 
         finally:
-            # Show cursor again
-            sys.stdout.write(SHOW_CURSOR)
-            sys.stdout.flush()
+            if self.is_tty:
+                sys.stdout.write(SHOW_CURSOR)
+                sys.stdout.flush()
 
 
 def parse_args() -> tuple[argparse.Namespace, list[Task]]:
@@ -376,8 +384,9 @@ async def async_main():
     # Handle SIGINT gracefully
     def handle_sigint(sig, frame):
         runner.should_stop = True
-        sys.stdout.write(SHOW_CURSOR)
-        sys.stdout.flush()
+        if runner.is_tty:
+            sys.stdout.write(SHOW_CURSOR)
+            sys.stdout.flush()
         sys.exit(130)
 
     signal.signal(signal.SIGINT, handle_sigint)

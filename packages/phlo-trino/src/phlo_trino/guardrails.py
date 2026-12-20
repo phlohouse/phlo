@@ -16,10 +16,9 @@ from collections.abc import Mapping
 from importlib.resources import files
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
-
 from phlo.config.tls import project_tls_enabled
 from phlo.logging import get_logger
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 logger = get_logger(__name__)
 
@@ -189,12 +188,15 @@ class Guardrails(BaseModel):
 
     def check_memory_order(self) -> None:
         """Reject a per-node limit above the cluster-wide one."""
-        if self.query_max_memory and self.query_max_memory_per_node:
-            if _size_bytes(self.query_max_memory_per_node) > _size_bytes(self.query_max_memory):
-                raise ValueError(
-                    "query_max_memory_per_node cannot be larger than query_max_memory "
-                    f"({self.query_max_memory_per_node} > {self.query_max_memory})"
-                )
+        if (
+            self.query_max_memory
+            and self.query_max_memory_per_node
+            and _size_bytes(self.query_max_memory_per_node) > _size_bytes(self.query_max_memory)
+        ):
+            raise ValueError(
+                "query_max_memory_per_node cannot be larger than query_max_memory "
+                f"({self.query_max_memory_per_node} > {self.query_max_memory})"
+            )
 
 
 def parse_guardrails(project_config: Mapping[str, Any]) -> Guardrails | None:

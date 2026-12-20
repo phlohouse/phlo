@@ -14,10 +14,8 @@ Example:
     [[1]]
 """
 
-from phlo_clickhouse.authorization import (
-    ClickHouseSurfaceAdapter,
-    get_adapter as get_clickhouse_adapter,
-)
+from phlo_clickhouse.authorization import ClickHouseSurfaceAdapter
+from phlo_clickhouse.authorization import get_adapter as get_clickhouse_adapter
 from phlo_clickhouse.plugin import (
     ClickHouseResourceProvider,
     ClickHouseServicePlugin,

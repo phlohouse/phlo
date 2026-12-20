@@ -31,10 +31,10 @@ from dataclasses import dataclass, field
 from time import perf_counter
 from typing import Any
 
+from phlo.config.secrets import require_secret
+from phlo.logging import get_logger
 from psycopg2 import pool, sql
 
-from phlo.logging import get_logger
-from phlo.config.secrets import require_secret
 from phlo_postgres.settings import get_settings
 
 logger = get_logger(__name__)
@@ -74,7 +74,7 @@ class PostgresResource:
     _pool: pool.SimpleConnectionPool | None = field(default=None, init=False, repr=False)
     _connection: Any | None = field(default=None, init=False, repr=False)
 
-    def __enter__(self) -> "PostgresResource":
+    def __enter__(self) -> PostgresResource:
         """Initialize the resource for context-managed usage.
 
         This method ensures a connection is available when entering the context.

@@ -9,6 +9,7 @@ import shlex
 import subprocess
 
 from phlo.capabilities import PublishTargetSpec
+
 from phlo_postgres.plugin import (
     PostgresExporterServicePlugin,
     PostgresResourceProvider,

@@ -19,7 +19,6 @@ from typing import Any, Literal
 from phlo_sling.connections import resolve_phlo_connections
 from phlo_sling.registry import SlingReplication
 
-
 SECRET_KEY_PARTS = ("password", "secret", "token", "key")
 # Substring matching deliberately over-redacts: any key containing these
 # fragments (including e.g. "primary_key") is treated as a secret.
@@ -214,12 +213,7 @@ def _is_secret_key(key: str) -> bool:
 
 
 def _is_connection_env_name(name: str) -> bool:
-    return (
-        name.startswith("PHLO_")
-        or name.startswith("SLING_")
-        or name.endswith("_CONN")
-        or name.endswith("_CONNECTION")
-    )
+    return name.startswith(("PHLO_", "SLING_")) or name.endswith(("_CONN", "_CONNECTION"))
 
 
 def _optional_str(value: Any) -> str | None:

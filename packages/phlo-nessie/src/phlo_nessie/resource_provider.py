@@ -21,16 +21,16 @@ directly; exposes Nessie as a capability resource provider.
 from __future__ import annotations
 
 from phlo.capabilities import (
-    EvidenceProfileContributionSpec,
     BackendReadinessSpec,
-    SecurityAdvisorSpec,
     CapabilitySupport,
     CatalogScannerSpec,
     CatalogSpec,
     ConnectEndpointSpec,
     EventSourceSpec,
+    EvidenceProfileContributionSpec,
     GovernanceBackendSpec,
     ResourceSpec,
+    SecurityAdvisorSpec,
 )
 from phlo.plugins.base import PluginMetadata, ResourceProviderPlugin
 

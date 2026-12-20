@@ -8,6 +8,7 @@ unless a policy was configured.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -308,7 +309,7 @@ def run_retention(
                     outcome,
                     item.table,
                     # Whole hours, rounded up so expiry never removes more than asked.
-                    max(1, -(-int(item.policy.snapshots.total_seconds()) // 3600)),
+                    max(1, math.ceil(item.policy.snapshots.total_seconds() / 3600)),
                     dry_run,
                 )
         except LookupError as exc:

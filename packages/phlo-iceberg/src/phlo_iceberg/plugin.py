@@ -38,8 +38,8 @@ directly; registers IcebergResourceProvider through phlo.capabilities and phlo.p
 """
 
 from phlo.capabilities import (
-    EvidenceProfileContributionSpec,
     CapabilitySupport,
+    EvidenceProfileContributionSpec,
     ResourceSpec,
     SchemaMigrationSpec,
     SlingConnectionSpec,

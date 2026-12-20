@@ -5,10 +5,11 @@ and that decorated replications register provider-neutral assets in the
 global registry until cleared.
 """
 
-import pytest
 from types import SimpleNamespace
 
+import pytest
 from phlo.exceptions import PhloConfigError
+
 from phlo_sling.decorator import (
     _validate_incremental_config,
     _validate_replication_mode,

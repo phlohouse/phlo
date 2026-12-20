@@ -6,6 +6,7 @@ import json
 from types import SimpleNamespace
 
 import dagster as dg
+import pytest
 from dagster._core.definitions.assets.definition.cacheable_assets_definition import (
     AssetsDefinitionCacheableData,
     CacheableAssetsDefinition,
@@ -13,7 +14,6 @@ from dagster._core.definitions.assets.definition.cacheable_assets_definition imp
 from dagster._core.workspace.context import WorkspaceProcessContext
 from dagster._core.workspace.load_target import CompositeTarget, PythonFileTarget
 from dagster_graphql.test.utils import execute_dagster_graphql
-import pytest
 
 from phlo_dagster.framework.asset_check_inventory import (
     INVENTORY_METADATA_KEY,
@@ -122,11 +122,13 @@ defs = add_asset_check_inventory(dg.Definitions(assets=[shared]))
         }
       }
     }"""
-    with dg.instance_for_test() as instance:
-        with WorkspaceProcessContext(instance, CompositeTarget(targets)) as workspace:
-            result = execute_dagster_graphql(
-                workspace.create_request_context(), query, {"includeLegacy": False}
-            )
+    with (
+        dg.instance_for_test() as instance,
+        WorkspaceProcessContext(instance, CompositeTarget(targets)) as workspace,
+    ):
+        result = execute_dagster_graphql(
+            workspace.create_request_context(), query, {"includeLegacy": False}
+        )
     assert not result.errors, result.errors
     repositories = result.data["repositoriesOrError"]["nodes"]
     inventories = {}

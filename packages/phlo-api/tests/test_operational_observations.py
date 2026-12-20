@@ -8,15 +8,15 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
-from pydantic import ValidationError
-
 from phlo.plugins import observatory_settings as storage
 from phlo_alerting import alert_sink, manager
 from phlo_alerting.manager import Alert, AlertDestination, AlertManager
 from phlo_nessie import event_source as nessie_events
+from pydantic import ValidationError
+
 from phlo_api.api import v1, v1_assets
 from phlo_api.errors import BackendUnavailableError, BadGatewayError
-from phlo_api.observatory_api import settings, observatory_services
+from phlo_api.observatory_api import observatory_services, settings
 from phlo_api.v1_contract import EnvironmentTarget
 
 
@@ -99,15 +99,15 @@ def test_notification_routes_confirm_all_and_retry_only_unconfirmed(saved_settin
         lambda kind, name: SimpleNamespace(provider=routes[name]) if name in routes else None,
     )
     settings.preflight_incident_notification(notify_qa=True)
-    payload = dict(
-        env="staging",
-        incident_id="inc-9",
-        effect_id="eff-17",
-        severity="high",
-        owner="qa-owner",
-        asset_ids=["raw/readings"],
-        notify_qa=True,
-    )
+    payload = {
+        "env": "staging",
+        "incident_id": "inc-9",
+        "effect_id": "eff-17",
+        "severity": "high",
+        "owner": "qa-owner",
+        "asset_ids": ["raw/readings"],
+        "notify_qa": True,
+    }
     with pytest.raises(settings.NotificationDeliveryError):
         settings.send_incident_notification(None, **payload)
     assert len(qa.calls) == 1 and len(owner.calls) == 1 and not consumer.calls

@@ -11,9 +11,8 @@ import importlib
 from typing import Any
 from unittest.mock import MagicMock
 
-import pytest
-
 import phlo.telemetry as phlo_observe
+import pytest
 from phlo.hooks.events import (
     HookCorrelation,
     IngestionEvent,

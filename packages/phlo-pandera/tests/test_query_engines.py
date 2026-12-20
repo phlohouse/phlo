@@ -6,10 +6,10 @@ from types import SimpleNamespace
 
 import duckdb
 import pytest
-
 from phlo.capabilities import QueryRows, TabularQueryEngine
 from phlo.capabilities.registry import get_capability_registry
 from phlo.capabilities.specs import QueryEngineSpec
+
 from phlo_pandera.query_engines import CursorQueryEngine, load_frame, resolve_query_engine
 
 

@@ -9,8 +9,8 @@ from types import SimpleNamespace
 import dagster as dg
 import pytest
 import requests
-
 from phlo.plugins import observatory_settings as storage
+
 from phlo_dagster import incident_sensor
 
 
@@ -199,7 +199,7 @@ def test_freshness_uses_explicit_sla_and_latest_success_in_same_environment(
         '{"prod-location":"prod","staging-location":"staging"}',
     )
     monkeypatch.setenv(incident_sensor._API_URL, "http://phlo-api:4000")
-    monkeypatch.setattr(incident_sensor, "_service_headers", lambda: {})
+    monkeypatch.setattr(incident_sensor, "_service_headers", dict)
 
     @dg.asset
     def orders() -> int:
@@ -450,7 +450,7 @@ def test_sensor_does_not_advance_cursor_when_delivery_fails(
 ) -> None:
     monkeypatch.setenv(incident_sensor._LOCATION_ENV_MAP, '{"prod-location":"staging"}')
     monkeypatch.setenv(incident_sensor._API_URL, "http://phlo-api:4000")
-    monkeypatch.setattr(incident_sensor, "_service_headers", lambda: {})
+    monkeypatch.setattr(incident_sensor, "_service_headers", dict)
     event_entry = _entry()
     record = SimpleNamespace(storage_id=74, event_log_entry=event_entry)
     run = SimpleNamespace(

@@ -12,7 +12,6 @@ import re
 from importlib import resources
 
 import pytest
-
 from phlo.plugins.discovery.services import ServiceDiscovery
 
 _SIGN_IN_SERVICES = ("oauth2-proxy", "dex", "gateway")

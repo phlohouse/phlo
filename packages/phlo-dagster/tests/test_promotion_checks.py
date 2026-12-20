@@ -108,7 +108,7 @@ def test_stale_promotion_tag_fails_before_pytest(tmp_path: Path) -> None:
     _commit_project(tmp_path)
     jobs = build_promotion_check_jobs(
         project_root=tmp_path,
-        check_paths={kind: ("tests",) for kind in ("tests", "contracts", "audits")},
+        check_paths=dict.fromkeys(("tests", "contracts", "audits"), ("tests",)),
     )
 
     result = jobs[0].execute_in_process(

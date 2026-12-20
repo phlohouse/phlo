@@ -50,15 +50,16 @@ directly; contributes the Pandera quality and schema-discovery providers.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from phlo.capabilities import (
     EvidenceProfileContributionSpec,
     QualityBackendSpec,
     SchemaDiscoverySpec,
-    WorkflowValidationSpec,
     WorkflowContributionMode,
+    WorkflowValidationSpec,
     WorkflowWizardContribution,
     WorkflowWizardField,
 )
@@ -368,6 +369,7 @@ from phlo_pandera.schemas import PhloSchema
     def build_checks_from_rules(self, rules: list[Any]) -> list[Any]:
         """Translate provider-neutral QualityRule descriptors into Pandera checks."""
         from phlo.helpers.sql import literal, quote_identifier
+
         from phlo_pandera.checks import FreshnessCheck, NullCheck, RangeCheck, UniqueCheck
         from phlo_pandera.checks_extra import CustomSQLCheck
         from phlo_pandera.dataset_constraints import DatasetConstraintCheck

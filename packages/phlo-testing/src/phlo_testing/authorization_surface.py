@@ -17,7 +17,7 @@ with its owner in ``tests/cli/test_cli_authorization.py``.
 from __future__ import annotations
 
 import contextlib
-from typing import Generator
+from collections.abc import Generator
 from unittest.mock import MagicMock, patch
 
 

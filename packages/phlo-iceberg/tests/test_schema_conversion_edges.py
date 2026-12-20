@@ -3,9 +3,10 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-import phlo_iceberg.schema_conversion as conversion
 import pytest
 from pandera.pandas import DataFrameModel
+
+import phlo_iceberg.schema_conversion as conversion
 
 
 class Model(DataFrameModel):

@@ -10,17 +10,25 @@ import json
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from statistics import median
-from typing import Annotated, Any, Generic, Literal, TypeVar
+from typing import Annotated, Any, Literal, TypeVar
 
 import httpx
 from anyio.to_thread import run_sync
 from fastapi import APIRouter, HTTPException, Query, Request
+from phlo.capabilities.orchestrator_reads import (
+    FEATURE_CANCEL,
+    FEATURE_LAUNCH,
+    FEATURE_RETRY,
+    FEATURE_RUN_LOGS,
+    FEATURE_SCHEDULE_TOGGLE,
+)
 from pydantic import AwareDatetime, Field
 
 from phlo_api.api import operation_controls
 from phlo_api.api.v1 import _run_on_ref, _target
 from phlo_api.errors import BackendUnavailableError, BadGatewayError, ConflictError, NotFoundError
 from phlo_api.observatory_api import run_action_contract
+from phlo_api.observatory_api.dagster import graphql_request, resolve_dagster_url
 from phlo_api.orchestrator_reads import (
     REPOSITORY_NAME,
     active_read_model,
@@ -30,14 +38,6 @@ from phlo_api.orchestrator_reads import (
 )
 from phlo_api.orchestrator_reads import asset_nodes as read_model_asset_nodes
 from phlo_api.orchestrator_reads import call as orchestrator_call
-from phlo.capabilities.orchestrator_reads import (
-    FEATURE_CANCEL,
-    FEATURE_LAUNCH,
-    FEATURE_RETRY,
-    FEATURE_RUN_LOGS,
-    FEATURE_SCHEDULE_TOGGLE,
-)
-from phlo_api.observatory_api.dagster import graphql_request, resolve_dagster_url
 from phlo_api.settings import get_deployment_settings, get_process_settings
 from phlo_api.v1_contract import Environment, ProviderActionResult, RunStatus, WireModel
 
@@ -343,7 +343,7 @@ class ScheduleActionResult(WireModel):
 Outcome = TypeVar("Outcome")
 
 
-class ActionResult(WireModel, Generic[Outcome]):
+class ActionResult[Outcome](WireModel):
     env: Environment
     action: str
     target_id: str
@@ -1257,6 +1257,7 @@ async def v1_maintenance_windows(
     request: Request, env: Environment = Query()
 ) -> MaintenanceWindowPage:
     from phlo.plugins.observatory_settings import StorageUnavailableError
+
     from phlo_api.observatory_api.settings import get_operational_maintenance_windows
 
     _target(request, env, allowed_query=frozenset({"env"}))
