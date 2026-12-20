@@ -371,3 +371,38 @@ def test_agent_configs_deny_by_default_and_review_is_read_only() -> None:
     for prefix in agent.PROTECTED_PREFIXES:
         assert edits[f"{prefix}*"] == "deny"
     assert maintenance["permission"]["bash"]["git push*"] == "deny"
+
+
+def test_a_pull_request_too_large_for_a_diff_is_listed_by_file(monkeypatch) -> None:
+    too_large = agent.urllib.error.HTTPError(
+        "https://api.github.com", 406, "Not Acceptable", {}, None
+    )
+    files = [
+        {"status": "modified", "filename": f"f{index}.py", "additions": 1, "deletions": 2}
+        for index in range(100)
+    ] + [{"status": "added", "filename": "last.py", "additions": 5, "deletions": 0}]
+    calls = []
+
+    def github(method, path, token, body=None, *, raw=False):
+        calls.append(path)
+        if raw:
+            raise too_large
+        page = 1 if path.endswith("&page=1") else 2
+        return files[:100] if page == 1 else files[100:]
+
+    monkeypatch.setattr(agent, "api", github)
+    diff = agent.pull_request_diff("o/r", 5, "token")
+    assert "modified f0.py (+1 -2)" in diff
+    assert "added last.py (+5 -0)" in diff
+    assert any(call.endswith("&page=2") for call in calls)
+
+
+def test_other_diff_errors_are_not_swallowed(monkeypatch) -> None:
+    broken = agent.urllib.error.HTTPError("https://api.github.com", 500, "Server Error", {}, None)
+
+    def github(method, path, token, body=None, *, raw=False):
+        raise broken
+
+    monkeypatch.setattr(agent, "api", github)
+    with pytest.raises(agent.urllib.error.HTTPError):
+        agent.pull_request_diff("o/r", 5, "token")

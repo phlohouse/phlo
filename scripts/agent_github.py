@@ -48,6 +48,7 @@ PROTECTED_PREFIXES = (".github/", ".agents/", ".devcontainer/", ".git/", "securi
 MAX_FILES = 50
 MAX_COMMENT = 60_000
 MAX_DIFF = 120_000
+MAX_DIFF_PAGES = 30  # GitHub lists at most 3000 files of a pull request
 
 
 class AgentOutputError(ValueError):
@@ -110,6 +111,30 @@ def api(method: str, path: str, token: str, body: dict | None = None, *, raw: bo
     return json.loads(data) if data else None
 
 
+def pull_request_diff(repo: str, number: int, token: str) -> str:
+    """Return the pull request diff, listing files when GitHub refuses a very large one."""
+    try:
+        return api("GET", f"/repos/{repo}/pulls/{number}", token, raw=True)
+    except urllib.error.HTTPError as error:
+        if error.code != 406:
+            raise
+    # The diff media type fails above 300 changed files; the files listing pages instead.
+    lines: list[str] = []
+    for page in range(1, MAX_DIFF_PAGES + 1):
+        files = api("GET", f"/repos/{repo}/pulls/{number}/files?per_page=100&page={page}", token)
+        for item in files:
+            lines.append(
+                f"{item['status']} {item['filename']} (+{item['additions']} -{item['deletions']})"
+            )
+        if len(files) < 100:
+            break
+    return (
+        "The full diff is too large for GitHub to return. Changed files:\n"
+        + "\n".join(lines)
+        + "\nRead the changed files in the checkout for their contents.\n"
+    )
+
+
 def _untrusted(title: str, text: str | None) -> str:
     fence = "~~~~~~~~"
     return f"### {title} (untrusted)\n\n{fence}\n{(text or '').strip()}\n{fence}\n"
@@ -139,7 +164,7 @@ def build_context(event: Event, repo: str, token: str) -> str:
             f"- Base: `{pr['base']['ref']}`",
             "",
         ]
-        diff = api("GET", f"/repos/{repo}/pulls/{event.number}", token, raw=True)
+        diff = pull_request_diff(repo, event.number, token)
         if len(diff) > MAX_DIFF:
             diff = diff[:MAX_DIFF] + "\n... diff truncated; read the changed files directly.\n"
         parts.append(_untrusted("Diff", diff))
