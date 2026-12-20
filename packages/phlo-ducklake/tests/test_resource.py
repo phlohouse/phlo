@@ -19,6 +19,7 @@ from phlo.capabilities.interfaces import (
 )
 from phlo.exceptions import PhloConfigError
 
+from phlo_ducklake import resource as resource_module
 from phlo_ducklake.resource import DuckLakeResource
 
 NOW = datetime(2026, 12, 1, tzinfo=UTC)
@@ -300,3 +301,18 @@ def test_tables_copy_between_lakes(store: DuckLakeResource, tmp_path: Path) -> N
         "rows_inserted": 3,
         "rows_deleted": 3,
     }
+
+
+def test_deduplication_runs_in_utc_whatever_the_host_timezone(monkeypatch) -> None:
+    configs: list[dict] = []
+    real_connect = resource_module.duckdb.connect
+
+    def connect(*args, **kwargs):
+        configs.append(kwargs.get("config", {}))
+        return real_connect(*args, **kwargs)
+
+    monkeypatch.setattr(resource_module.duckdb, "connect", connect)
+    table = pa.table({"id": [1, 1], "name": ["old", "new"]})
+    deduplicated = resource_module._deduplicate(table, "id", "last", None)
+    assert deduplicated.column("name").to_pylist() == ["new"]
+    assert configs == [{"TimeZone": "UTC"}]

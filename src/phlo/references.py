@@ -16,12 +16,12 @@ from phlo.capabilities.registry import CapabilityRegistry, get_capability_regist
 from phlo.capabilities.specs import AssetSpec
 
 
-def quote_identifier(identifier: str) -> str:
+def quote_identifier(identifier: str, *, quote_char: str = '"') -> str:
     """Render one SQL identifier segment with ANSI double-quote escaping."""
     # Imported lazily: ``phlo.helpers`` imports this module while initializing.
     from phlo.helpers.sql import quote_identifier as _quote_identifier
 
-    return _quote_identifier(identifier)
+    return _quote_identifier(identifier, quote_char=quote_char)
 
 
 @dataclass(frozen=True, slots=True)
