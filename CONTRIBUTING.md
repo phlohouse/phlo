@@ -130,12 +130,12 @@ welcome but not required. Run
 `uv run --locked ruff check --config pyproject.toml --select C901 .` for the
 repository-wide Python gate; packages have separate Ruff configurations.
 
-Every newly added lint/type suppression or test skip (`# noqa`, `# type: ignore`,
-`# ty: ignore`, `pytest.skip`, `@pytest.mark.skip`, `eslint-disable`) must
-carry an inline `# reason: <why>` (or `// reason: <why>` in JS/TS), enforced by
-`scripts/check_new_suppressions.py`. Commits must use a human author/committer
-identity without coding-tool attribution trailers, enforced by
-`scripts/check_commit_identity.py`.
+Every newly added lint/type suppression or test skip must carry an inline
+`# reason: <why>` (or `// reason: <why>` in JS/TS). The covered markers are:
+`# noqa`, `# type: ignore`, `# ty: ignore`, `pytest.skip`, `@pytest.mark.skip`, `eslint-disable`.
+This is enforced by `scripts/check_new_suppressions.py`. Commits must use a
+human author/committer identity without coding-tool attribution trailers,
+enforced by `scripts/check_commit_identity.py`.
 
 ## Maintainer interface
 

@@ -44,7 +44,7 @@ from phlo_api.settings import get_process_settings
 logger = get_logger(__name__)
 
 _fcntl: Any = None
-with contextlib.suppress(ImportError):  # pragma: no cover - POSIX is used in production
+with contextlib.suppress(ImportError):  # pragma: no cover  # reason: POSIX is used in production
     import fcntl as _fcntl
 
 # DESIGN

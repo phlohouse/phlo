@@ -44,7 +44,7 @@ def test_apply_partition_scope_rolling_window(monkeypatch) -> None:
         """Deterministic datetime replacement for rolling window tests."""
 
         @classmethod
-        def now(cls, tz=None):  # type: ignore[override]
+        def now(cls, tz=None):  # type: ignore[override]  # reason: test double narrows the now() signature
             """Return a fixed instant for reproducible assertions."""
 
             return cls(2024, 1, 10, 12, tzinfo=tz)
