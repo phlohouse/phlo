@@ -8,6 +8,9 @@ import json
 import os
 import re
 import subprocess
+import sys
+import time
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -36,6 +39,37 @@ def validate_rehearsal(sha: str) -> None:
     if os.environ.get("GITHUB_REPOSITORY") != github.REPOSITORY:
         raise ValueError("repository is not allowlisted")
     subprocess.run(["git", "cat-file", "-e", f"{sha}^{{commit}}"], check=True)
+
+
+COPY_ATTEMPTS = 3
+
+
+def copy_image(
+    command: Sequence[str],
+    *,
+    run: Callable[..., object] | None = None,
+    sleep: Callable[[float], None] = time.sleep,
+) -> None:
+    """Run one registry copy, retrying a failed attempt twice.
+
+    GHCR now and then answers a blob upload with 400 or 5xx. Copying a digest
+    to a tag is idempotent and the caller checks the copied digest, so a retry
+    cannot change what is pinned.
+    """
+    run = run or subprocess.run
+    for attempt in range(1, COPY_ATTEMPTS + 1):
+        try:
+            run(list(command), check=True)
+            return
+        except subprocess.CalledProcessError:
+            if attempt == COPY_ATTEMPTS:
+                raise
+            print(
+                f"image copy failed (attempt {attempt} of {COPY_ATTEMPTS}); retrying",
+                file=sys.stderr,
+                flush=True,
+            )
+            sleep(15 * attempt)
 
 
 def pin(
@@ -69,7 +103,7 @@ def pin(
         target = repository.removesuffix("-development")
         tag_prefix = "rehearsal" if rehearsal else "candidate"
         staging_ref = f"{target}:{tag_prefix}-{sha}"
-        subprocess.run(
+        copy_image(
             [
                 "docker",
                 "buildx",
@@ -78,8 +112,7 @@ def pin(
                 "--tag",
                 staging_ref,
                 f"{repository}@{digest}",
-            ],
-            check=True,
+            ]
         )
         if bom.resolve_image_digest(staging_ref) != digest:
             raise ValueError("image copy changed the pinned manifest bytes")

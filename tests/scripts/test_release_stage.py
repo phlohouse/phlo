@@ -513,3 +513,26 @@ def test_stage_cli_only_pins(monkeypatch, tmp_path: Path, rehearsal: bool) -> No
     monkeypatch.setattr(sys, "argv", ["release_stage.py", "reserve", "--candidate-sha", SHA])
     with pytest.raises(SystemExit):
         staging.main()
+
+
+@pytest.mark.parametrize("failures", [0, 1, 2, 3])
+def test_image_copy_retries_a_failed_registry_write_twice(failures: int) -> None:
+    calls: list[list[str]] = []
+    waits: list[float] = []
+
+    def run(command: list[str], *, check: bool) -> None:
+        assert check is True
+        calls.append(command)
+        if len(calls) <= failures:
+            raise subprocess.CalledProcessError(1, command)
+
+    command = ["docker", "buildx", "imagetools", "create", "--tag", "x", "y"]
+    if failures >= staging.COPY_ATTEMPTS:
+        with pytest.raises(subprocess.CalledProcessError):
+            staging.copy_image(command, run=run, sleep=waits.append)
+        assert len(calls) == staging.COPY_ATTEMPTS
+    else:
+        staging.copy_image(command, run=run, sleep=waits.append)
+        assert len(calls) == failures + 1
+    assert calls == [command] * len(calls)
+    assert waits == [15 * attempt for attempt in range(1, min(failures, 2) + 1)]
