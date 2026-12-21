@@ -2,7 +2,9 @@
 
 Never install or execute either revision. Existing package versions share one
 query result across base and head, so advisory churn cannot make them a delta.
-All newly introduced vulnerable versions block, regardless of severity.
+All newly introduced vulnerable versions block, regardless of severity. A
+changed version whose advisories are a strict subset of the version it replaces
+in the same lockfile drops known risk and counts as existing.
 
 Queue mode (merge queue and the daily scan) also blocks existing findings
 that have a fixed version and no active waiver; existing findings with no fix
@@ -162,7 +164,8 @@ def _reduces_known_risk(package: Package, base_packages: set[Package], results: 
 
 
 def compare(base: dict, head: dict, results: dict) -> dict:
-    """Classify findings per lockfile; changed vulnerable versions are new risk."""
+    """Classify findings per lockfile; changed vulnerable versions are new risk
+    unless they only drop advisories from the version they replace."""
     report = {"introduced": [], "existing": []}
     for path, packages in head.items():
         for package in sorted(packages):

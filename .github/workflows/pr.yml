@@ -170,6 +170,7 @@ jobs:
           set -euo pipefail
           # Existing findings belong to nightly Security and agent triage.
           # Both PR and merge-group checks block newly introduced vulnerable versions.
+          # A move to strictly fewer advisories in the same lockfile is not new risk.
           mode='delta'
           ledger="$RUNNER_TEMP/dependency-risks.json"
           if git cat-file -e "$BASE_SHA:security/dependency-risks.json" 2>/dev/null; then
