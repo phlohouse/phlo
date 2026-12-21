@@ -1,0 +1,7 @@
+### Fixed
+- ci: the nightly, release rehearsal and arm64 smoke issues now close themselves when a scheduled run (or a manual run on main) is green, instead of staying open until closed by hand
+- phlo-api: a notebook kernel that takes longer than a second to start (a busy or slow host) is no longer reported as dead; only a kernel whose process has exited is
+- renovate: the pin that keeps CI's Python on the supported version now matches setup-python's `python-version`, so the weekly update no longer moves it to an unsupported Python
+
+### Security
+- phlo: hold orjson below 3.12, since 3.12.0 and later add PYSEC-2026-4404 (heap overflow in `dumps`) and no fixed release exists yet

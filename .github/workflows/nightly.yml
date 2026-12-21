@@ -320,9 +320,16 @@ jobs:
           done
 
   report:
-    name: nightly / report red schedule
+    name: nightly / report schedule result
     needs: nightly-status
-    if: failure() && github.event_name == 'schedule'
+    # A red scheduled run opens or updates the issue; a green scheduled run,
+    # or a green manual run on main, closes it.
+    if: >-
+      always() && (
+        (needs.nightly-status.result == 'failure' && github.event_name == 'schedule') ||
+        (needs.nightly-status.result == 'success' && (github.event_name == 'schedule' ||
+          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')))
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -335,4 +342,5 @@ jobs:
       - uses: ./.github/actions/report-red-run
         with:
           title: "ci: nightly is failing"
+          outcome: ${{ needs.nightly-status.result == 'success' && 'green' || 'red' }}
           github-token: ${{ github.token }}

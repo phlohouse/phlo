@@ -121,9 +121,16 @@ jobs:
         run: python3 scripts/release_publish.py rehearse-signing --candidate candidate
 
   report:
-    name: rehearsal / report red schedule
+    name: rehearsal / report schedule result
     needs: [select, build, signing]
-    if: failure() && github.event_name == 'schedule'
+    # A red scheduled run opens or updates the issue; a green scheduled run,
+    # or a green manual run on main, closes it.
+    if: >-
+      always() && (
+        (contains(needs.*.result, 'failure') && github.event_name == 'schedule') ||
+        (needs.signing.result == 'success' && (github.event_name == 'schedule' ||
+          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')))
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -136,4 +143,5 @@ jobs:
       - uses: ./.github/actions/report-red-run
         with:
           title: "ci: nightly release rehearsal is failing"
+          outcome: ${{ needs.signing.result == 'success' && 'green' || 'red' }}
           github-token: ${{ github.token }}

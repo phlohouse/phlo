@@ -732,6 +732,12 @@ missing-attribute = "error"
 unsupported-operator = "error"
 unused-ignore-comment = "error"
 
+[tool.uv]
+# orjson 3.12.0 and later carry PYSEC-2026-4404 (heap overflow in dumps) on top
+# of the advisories every release has. Stay on 3.11 and drop this once a fixed
+# orjson release ships (issue "security(deps): PyPI/orjson" closes then).
+constraint-dependencies = ["orjson<3.12"]
+
 [tool.uv.sources.phlo]
 workspace = true
 

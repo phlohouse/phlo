@@ -294,6 +294,11 @@ class SameUserLauncher(Launcher):
         shutil.rmtree(self.kernel_folder(kernel), ignore_errors=True)
 
 
+def _still_starting(kernel: Kernel) -> bool:
+    """True while the kernel's process is running, so a missed heartbeat is not a death."""
+    return kernel.process is not None and kernel.process.poll() is None
+
+
 def _kernel_environment(folder: Path) -> dict[str, str]:
     env = {key: value for key, value in os.environ.items() if key in _KERNEL_ENV_KEEP}
     env.update(
@@ -568,12 +573,23 @@ class KernelHost:
         kernel.process = self.launcher.spawn(kernel, python, Path(filename))
 
     async def _wait_ready(self, kernel: Kernel) -> None:
-        client = self.client(kernel)
-        client.start_channels()
-        try:
-            await client.wait_for_ready(timeout=READY_SECONDS)
-        finally:
-            client.stop_channels()
+        deadline = time.monotonic() + READY_SECONDS
+        while True:
+            client = self.client(kernel)
+            client.start_channels()
+            try:
+                await client.wait_for_ready(timeout=max(deadline - time.monotonic(), 1.0))
+                return
+            except RuntimeError:
+                # jupyter_client calls a kernel dead when its first heartbeat
+                # misses a one-second window, which a kernel still importing on
+                # a slow or busy host does. Only a kernel whose process has
+                # exited is dead; a live one gets asked again until the deadline.
+                if not _still_starting(kernel) or time.monotonic() >= deadline:
+                    raise
+            finally:
+                client.stop_channels()
+            await asyncio.sleep(0.2)
 
     def client(self, kernel: Kernel) -> Any:
         from jupyter_client.asynchronous import AsyncKernelClient
