@@ -155,6 +155,15 @@ def _reduces_known_risk(
     replaces in the same lockfile only drops known advisories, so it is not.
     """
     ecosystem, name, _version = package
+    added = [
+        new
+        for new in head_packages
+        if new[0] == ecosystem and new[1] == name and new not in base_packages
+    ]
+    if added != [package]:
+        # Two new versions could split one removed version's advisories between
+        # them; only a single one-for-one replacement drops known risk.
+        return False
     advisories = set(results[package])
     return any(
         old[0] == ecosystem

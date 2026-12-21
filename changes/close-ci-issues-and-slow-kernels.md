@@ -4,5 +4,5 @@
 - renovate: the pin that keeps CI's Python on the supported version now matches setup-python's `python-version`, so the weekly update no longer moves it to an unsupported Python
 
 ### Security
-- phlo: hold orjson below 3.12 in the workspace and every example lakehouse, since 3.12.0 and later add PYSEC-2026-4404 (heap overflow in `dumps`) and no fixed release exists yet
-- ci: the introduced dependency risk check no longer blocks moving a package to a version with strictly fewer known advisories in the same lockfile (a version with any new advisory, or the same ones, still blocks)
+- phlo: hold orjson below 3.12 in the phlo workspace lock and every example lakehouse (projects created by `phlo init` choose their own pins), since 3.12.0 and later add PYSEC-2026-4404 (heap overflow in `dumps`) and no fixed release exists yet
+- ci: the introduced dependency risk check no longer blocks moving a package to a version with strictly fewer known advisories in the same lockfile (only a one-for-one replacement that leaves the lockfile; a version with any new advisory, or the same ones, still blocks)

@@ -49,6 +49,14 @@ def test_adding_a_version_next_to_a_worse_one_still_blocks() -> None:
     assert [item["version"] for item in report["introduced"]] == ["1.1.0"]
 
 
+def test_splitting_one_version_into_two_lesser_ones_still_blocks() -> None:
+    old = ("npm", "example", "1.0.0")
+    first, second = ("npm", "example", "1.1.0"), ("npm", "example", "1.2.0")
+    results = {old: ["X", "Y"], first: ["X"], second: ["Y"]}
+    report = delta.compare({"app": {old}}, {"app": {first, second}}, results)
+    assert sorted(item["version"] for item in report["introduced"]) == ["1.1.0", "1.2.0"]
+
+
 def test_moving_to_a_version_with_any_new_advisory_still_blocks() -> None:
     old, new = ("PyPI", "orjson", "3.11.8"), ("PyPI", "orjson", "3.13.0")
     results = {old: ["A", "C", "D"], new: ["A", "B", "C", "D"]}
