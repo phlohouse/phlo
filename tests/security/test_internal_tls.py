@@ -228,6 +228,26 @@ def test_trino_config_files_are_replaced_only_with_tls() -> None:
     assert "https://nessie:19120" in (source / "tls" / "catalog" / "iceberg.properties").read_text()
 
 
+def test_preview_trino_trusts_the_ca_it_reaches_nessie_with(tmp_path) -> None:
+    """The preview copies Trino's TLS catalog, so its JVM must trust the stack CA too."""
+    discovery, services = _services("postgres", "minio", "nessie", "trino", "trino-preview")
+    overlaid = {service.name: service for service in apply_tls(services, True)}
+    files = {f["dest"]: f["source"] for f in overlaid["trino-preview"].files}
+    assert files["trino-preview/jvm.config"] == "tls/jvm.config"
+    source = overlaid["trino"].source_path
+    jvm = (source / "tls" / "jvm.config").read_text()
+    assert "-Djavax.net.ssl.trustStore=/etc/phlo/tls/truststore.p12" in jvm
+    compose = _render(list(overlaid.values()), tmp_path, discovery)["services"]
+    assert any(
+        isinstance(m, dict)
+        and m["target"] == "/etc/phlo/tls"
+        and m["volume"] == {"subpath": "client"}
+        for m in compose["trino-preview"]["volumes"]
+    )
+    plain = {f["dest"]: f["source"] for f in services[-1].files}
+    assert plain["trino-preview/jvm.config"] == "jvm.config"
+
+
 def test_client_services_trust_the_ca_without_a_private_key(tmp_path) -> None:
     discovery, services = _services(
         "postgres", "minio", "nessie", "trino", "dagster", "dagster-code", "dagster-daemon"
