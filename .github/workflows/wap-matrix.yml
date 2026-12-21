@@ -47,6 +47,10 @@ concurrency:
 jobs:
   matrix:
     name: wap / ${{ matrix.orchestrator }}${{ matrix.secure && ' (TLS)' || '' }}
+    # The release PR's service files name images of the next version, which
+    # are not pushed until the release publishes; the release rehearsal runs
+    # the stack from that PR's built images instead.
+    if: github.head_ref != 'relx/release/monorepo/main-release-set'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:

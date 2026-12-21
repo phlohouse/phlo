@@ -418,6 +418,8 @@ class Lakehouse:
         self.project_dir = project_dir
         self.orchestrator = orchestrator
         self.phlo_bin = os.environ.get("PHLO_BIN") or shutil.which("phlo") or "phlo"
+        # The last `phlo services start`, shown when the orchestrator never runs.
+        self.start_output = ""
 
     @property
     def reports_dir(self) -> Path:
@@ -1320,7 +1322,7 @@ def start_lakehouse(args: argparse.Namespace) -> Lakehouse:
     project_dir: Path = args.project_dir.expanduser().resolve()
     if args.reuse and (project_dir / "phlo.yaml").exists():
         lake = Lakehouse(project_dir, args.orchestrator)
-        lake.phlo(["services", "start"], timeout=2400, check=False)
+        _start_stack(lake)
         return lake
     if project_dir.exists():
         shutil.rmtree(project_dir)
@@ -1350,8 +1352,14 @@ def start_lakehouse(args: argparse.Namespace) -> Lakehouse:
     with secrets.open("a", encoding="utf-8") as handle:
         # Publish within seconds of a run ending, so the matrix runs in minutes.
         handle.write("\nPHLO_WAP_PROMOTION_INTERVAL_SECONDS=15\n")
-    lake.phlo(["services", "start"], timeout=2400, check=False)
+    _start_stack(lake)
     return lake
+
+
+def _start_stack(lake: Lakehouse) -> None:
+    """Start the stack; a failing optional service is judged by require_running."""
+    result = lake.phlo(["services", "start"], timeout=2400, check=False)
+    lake.start_output = f"{result.stdout[-3000:]}\n{result.stderr[-3000:]}".strip()
 
 
 def require_running(lake: Lakehouse, timeout: float = 900) -> None:
@@ -1377,7 +1385,10 @@ def require_running(lake: Lakehouse, timeout: float = 900) -> None:
         if running:
             return
         if time.monotonic() > deadline:
-            raise MatrixError(f"the stack's {service} service is not running")
+            raise MatrixError(
+                f"the stack's {service} service is not running; "
+                f"phlo services start said:\n{lake.start_output}"
+            )
         time.sleep(10)
 
 

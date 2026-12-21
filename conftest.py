@@ -8,6 +8,7 @@ to all tests in the repository.
 import atexit
 import contextlib
 import importlib
+import importlib.metadata
 import importlib.util
 import logging
 import os
@@ -211,6 +212,15 @@ def configured_minio_object_store(minio_service, monkeypatch):
     return resolve_capability("object_store", "minio")
 
 
+def _phlo_installed() -> bool:
+    """Whether the phlo distribution is installed (not just on the path)."""
+    try:
+        importlib.metadata.distribution("phlo")
+    except importlib.metadata.PackageNotFoundError:
+        return False
+    return True
+
+
 @pytest.fixture(autouse=True)
 def reset_test_env(monkeypatch):
     """Reset environment variables before each test."""
@@ -224,9 +234,13 @@ def reset_test_env(monkeypatch):
         settings._reset_memory_service()
     # Tests run as on the host: service names that do not resolve fall back
     # to localhost there, even when the suite itself runs in a container.
-    from phlo.config import network
+    # The release harness tests run in a venv with only pytest (as an
+    # operator's machine would), where phlo is not installed and nothing
+    # resolves service hosts, so there is nothing to patch.
+    if _phlo_installed():
+        from phlo.config import network
 
-    monkeypatch.setattr(network, "inside_container", lambda: False)
+        monkeypatch.setattr(network, "inside_container", lambda: False)
     # Disable DLT telemetry
     monkeypatch.setenv("DLT__RUNTIME__DLTHUB_TELEMETRY", "False")
     monkeypatch.setenv("DLT_TELEMETRY_DISABLED", "1")

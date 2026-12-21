@@ -63,6 +63,15 @@ jobs:
       - name: Lint workflows with actionlint
         run: make actionlint
 
+      # The nightly Windows lane runs the release harness tests with only
+      # pytest installed, as an operator's machine would. Catch harness or
+      # conftest changes that need phlo on every PR, not a night later.
+      - name: Run release harness tests without phlo installed
+        run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/harness-venv"
+          uv pip install --python "$RUNNER_TEMP/harness-venv/bin/python" pytest
+          "$RUNNER_TEMP/harness-venv/bin/python" -m pytest tests/scripts/test_release_golden_path.py -q
+
       # phlo-monitor's screen is a Go program compiled into its wheel.
       - if: steps.groups.outputs.python == 'true'
         uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
