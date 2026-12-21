@@ -100,6 +100,20 @@ def test_constraints_join_an_existing_uv_table() -> None:
     )
 
 
+def test_constraints_merge_into_a_scaffold_that_already_sets_some() -> None:
+    """Verify a previous scaffold's own constraints stay, with the release pins appended."""
+    text = '[project]\nname = "x"\n\n[tool.uv]\n# hold\nconstraint-dependencies = ["orjson<3.12"]\n'
+    merged = acceptance.with_constraints(text, ["phlo==0.18.0", "orjson<3.12"])
+    assert merged == (
+        '[project]\nname = "x"\n\n[tool.uv]\n# hold\n'
+        'constraint-dependencies = ["orjson<3.12", "phlo==0.18.0"]\n'
+    )
+    spread = '[tool.uv]\nconstraint-dependencies = [\n  "a<1",\n]\npackage = false\n'
+    assert acceptance.with_constraints(spread, ["phlo==0.18.0"]) == (
+        '[tool.uv]\nconstraint-dependencies = ["a<1", "phlo==0.18.0"]\npackage = false\n'
+    )
+
+
 def test_a_blocked_plan_takes_the_operator_steps_it_names(monkeypatch) -> None:
     """Verify the harness runs what the plan tells the operator, then plans again."""
     blocked = {
