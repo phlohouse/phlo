@@ -1587,12 +1587,14 @@ def install_operator_from_bom(
     )
     run(command("uv", "venv", str(config.operator_env), "--python", "3.12"), cwd=config.repo_root)
     # Exact bytes first: the installer itself rejects any wheel whose content
-    # does not hash to its BOM digest.
+    # does not hash to its BOM digest. --no-config keeps the workspace's own
+    # [tool.uv] constraints (unpinned ranges) out of this hash-only install.
     run(
         command(
             "uv",
             "pip",
             "install",
+            "--no-config",
             "--python",
             str(config.operator_python),
             "--no-index",
