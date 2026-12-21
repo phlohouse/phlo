@@ -25,7 +25,7 @@ def test_new_advisory_on_unchanged_dependency_does_not_block() -> None:
     assert result["existing"][0]["advisories"] == ["NEW-ADVISORY"]
 
 
-def test_added_or_changed_vulnerable_version_blocks_even_with_same_advisory() -> None:
+def test_added_or_changed_vulnerable_version_blocks_when_the_old_one_was_clean() -> None:
     old, new = ("npm", "example", "1.0.0"), ("npm", "example", "1.0.1")
     report = delta.compare({"app": {old}}, {"app": {new}}, {new: ["CVE-1"]})
     assert report["introduced"][0]["version"] == "1.0.1"
@@ -37,6 +37,15 @@ def test_moving_to_a_version_with_fewer_advisories_does_not_block() -> None:
     old, new = ("PyPI", "orjson", "3.12.0"), ("PyPI", "orjson", "3.11.9")
     results = {old: ["A", "B", "C", "D"], new: ["A", "C", "D"]}
     report = delta.compare({"app": {old}}, {"app": {new}}, results)
+    assert report["introduced"] == []
+    assert report["existing"][0]["version"] == "3.11.9"
+
+
+def test_moving_to_a_version_with_the_same_advisories_does_not_block() -> None:
+    # orjson 3.11.8 -> 3.11.9: same unfixed advisories, no fixed release exists.
+    old, new = ("PyPI", "orjson", "3.11.8"), ("PyPI", "orjson", "3.11.9")
+    results = {old: ["A", "C", "D"], new: ["A", "C", "D"]}
+    report = delta.compare({"uv.lock": {old}}, {"uv.lock": {new}}, results)
     assert report["introduced"] == []
     assert report["existing"][0]["version"] == "3.11.9"
 
