@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -406,3 +407,38 @@ def test_other_diff_errors_are_not_swallowed(monkeypatch) -> None:
     monkeypatch.setattr(agent, "api", github)
     with pytest.raises(agent.urllib.error.HTTPError):
         agent.pull_request_diff("o/r", 5, "token")
+
+
+def test_collecting_maintenance_changes_skips_the_ignored_artifacts(tmp_path) -> None:
+    """Run the workflow's own collect script on a checkout like the agent leaves it."""
+    jobs = yaml.safe_load((ROOT / ".github/workflows/agent-maintenance.yml").read_text())["jobs"]
+    (collect,) = (
+        step for step in jobs["agent"]["steps"] if step.get("name") == "Collect the changes"
+    )
+    work, out = tmp_path / "work", tmp_path / "out"
+    work.mkdir()
+    (work / ".gitignore").write_text("/.artifacts/\n")
+    (work / "a.txt").write_text("a")
+    git(work, "init", "-q")
+    git(work, "add", ".")
+    git(work, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "x")
+    (work / ".artifacts" / "agent").mkdir(parents=True)
+    (work / ".artifacts" / "agent" / "result.json").write_text('{"kind": "none"}')
+    (work / "a.txt").write_text("changed")
+    (work / "b.txt").write_text("new")
+
+    def collect_into(directory: Path) -> str:
+        subprocess.run(
+            ["bash", "-e", "-c", collect["run"]],
+            cwd=work,
+            env={**os.environ, "OUT": str(directory)},
+            check=True,
+        )
+        return (directory / "changes.patch").read_text()
+
+    patch = collect_into(out)
+    assert json.loads((out / "result.json").read_text()) == {"kind": "none"}
+    assert "a/a.txt" in patch and "b/b.txt" in patch and "b/.artifacts/" not in patch
+    # Even if the agent un-ignores it, the result never becomes part of the change.
+    (work / ".gitignore").write_text("")
+    assert "b/.artifacts/" not in collect_into(tmp_path / "out2")

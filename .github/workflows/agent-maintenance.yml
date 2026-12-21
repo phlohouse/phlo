@@ -124,7 +124,9 @@ jobs:
             GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git \
               -c core.hooksPath=/dev/null -c core.fsmonitor=false "$@"
           }
-          safe_git add --all -- . ':(exclude).artifacts'
+          # .artifacts is ignored; unstage it in case the agent un-ignored it.
+          safe_git add --all
+          safe_git reset --quiet -- .artifacts
           safe_git diff --cached --binary --no-ext-diff --no-textconv > "$OUT/changes.patch"
 
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
