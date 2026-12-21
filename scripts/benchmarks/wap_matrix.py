@@ -511,7 +511,8 @@ class Lakehouse:
             with opener.open(request, timeout=120) as response:
                 text = response.read().decode()
         except urllib.error.HTTPError as exc:
-            detail = exc.read().decode()[:1500]
+            with exc:
+                detail = exc.read().decode()[:1500]
             raise MatrixError(f"{method} {url} -> {exc.code}: {detail}") from exc
         return json.loads(text) if text else None
 

@@ -463,6 +463,7 @@ def check_trino_refuses_anonymous(lane: Lane) -> None:
         with urllib.request.urlopen(request, context=context, timeout=30) as response:
             lane.problem(f"Trino answered an anonymous query with HTTP {response.status}")
     except urllib.error.HTTPError as error:
+        error.close()
         lane.evidence["trino_anonymous_status"] = error.code
         if error.code != 401:
             lane.problem(f"Trino answered an anonymous query with HTTP {error.code}, not 401")

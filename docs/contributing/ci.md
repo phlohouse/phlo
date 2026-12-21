@@ -41,7 +41,7 @@ dependency risk and container policy.
 A selected lane that is skipped, cancelled or failed cannot satisfy the
 aggregate.
 
-PRs run each test once, on the Python 3.12 runtime baseline. Python 3.13,
+PRs run each test once, on the Python 3.12 runtime baseline. Python 3.13 and 3.14,
 Windows compose portability and the Trivy scan of built images run in the
 scheduled Nightly and Release Rehearsal instead, and mutation tests run weekly
 as a report. A new upstream CVE is not a defect in a PR, and none of these lanes
@@ -66,7 +66,7 @@ environments.
 | Pull request | Affected checks and reverse dependencies, introduced dependency risk, conservative full coverage for unknown changes. |
 | Merge queue | All buckets on the exact prospective merge SHA, including the full dependency policy, unless a complete green PR run tested the identical tree; then only dependency risk and container policy rerun. |
 | Main and beta | Authenticate and reuse full queue evidence. Run the full fallback only when evidence cannot be reused. |
-| Scheduled maintenance | Nightly: full integration, the source golden path, Python 3.13, Windows portability and the release rehearsal with image scans. Weekly: mutation report. Red scheduled runs open a tracking issue. |
+| Scheduled maintenance | Nightly: full integration, the source golden path, Python 3.13 and 3.14, Windows portability and the release rehearsal with image scans. Weekly: mutation report. Red scheduled runs open a tracking issue. |
 | Release Rehearsal | On the ReleaseX PR, release-machinery PRs and nightly: build the distributions and images once and run the artifact golden path against them. Publishes nothing. |
 | Release | On the ReleaseX merge commit: the release-mode dependency assessment, the same build and smoke, then publish the tested bytes. |
 

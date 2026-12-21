@@ -502,14 +502,20 @@ def test_supported_python_versions_run_on_prs_or_nightly() -> None:
         (group, "3.12") for group in ("platform", "data", "api", "runtime", "interfaces")
     }
     nightly = workflow("nightly.yml")["jobs"]
-    python_313 = nightly["python-313"]
+    newer_python = nightly["newer-python"]
     setup = next(
         step
-        for step in python_313["steps"]
+        for step in newer_python["steps"]
         if step.get("uses") == "./.github/actions/python-workspace"
     )
-    assert setup["with"]["python-version"] == "3.13"
-    assert "python-313" in nightly["nightly-status"]["needs"]
+    assert setup["with"]["python-version"] == "${{ matrix.python-version }}"
+    assert newer_python["env"]["UV_PYTHON"] == "${{ matrix.python-version }}"
+    from phlo.cli.python_support import NEWEST_SUPPORTED, OLDEST_SUPPORTED
+
+    newest = f"{NEWEST_SUPPORTED[0]}.{NEWEST_SUPPORTED[1]}"
+    assert newest in newer_python["strategy"]["matrix"]["python-version"]
+    assert (ROOT / ".python-version").read_text().strip() == ".".join(map(str, OLDEST_SUPPORTED))
+    assert "newer-python" in nightly["nightly-status"]["needs"]
 
 
 def test_nightly_runs_every_isolated_package_group_through_ci(tmp_path) -> None:

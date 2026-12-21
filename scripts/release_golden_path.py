@@ -770,7 +770,8 @@ def graphql(url: str, query: str, variables: dict[str, object], token: str) -> d
         with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310
             payload = json.load(response)
     except urllib.error.HTTPError as exc:
-        body = exc.read().decode(errors="replace").strip()
+        with exc:
+            body = exc.read().decode(errors="replace").strip()
         raise RuntimeError(f"Dagster GraphQL HTTP {exc.code}: {body or exc.reason}") from exc
     if not isinstance(payload, dict) or payload.get("errors"):
         raise RuntimeError(f"Dagster GraphQL query failed: {payload!r}")
@@ -1030,6 +1031,8 @@ def fetch_run_report(config: RunConfig, wap_run: WapRun, token: str) -> dict[str
                 return payload
             raise RuntimeError(f"run report returned the wrong run: {payload!r}")
         except (urllib.error.HTTPError, urllib.error.URLError, RuntimeError) as exc:
+            if isinstance(exc, urllib.error.HTTPError):
+                exc.close()
             last_error = exc
             _sleep(1)
     else:
@@ -1056,7 +1059,8 @@ def verify_run_report(config: RunConfig, wap_run: WapRun) -> None:
         with urllib.request.urlopen(request, timeout=10):  # noqa: S310
             pass
     except urllib.error.HTTPError as exc:
-        body = json.load(exc)
+        with exc:
+            body = json.load(exc)
         if exc.code == 403 and body == {
             "error": {"code": "forbidden", "message": "run_report_scope_mismatch"},
         }:
@@ -1078,7 +1082,8 @@ def api_response(url: str, token: str | None = None) -> tuple[int, object]:
             raw = response.read()
             status = response.status
     except urllib.error.HTTPError as exc:
-        raw = exc.read()
+        with exc:
+            raw = exc.read()
         status = exc.code
     try:
         return status, json.loads(raw or b"null")

@@ -90,6 +90,9 @@ def test_init_defaults_to_minimal_template(tmp_path) -> None:
     assert (project_dir / "workflows" / "__init__.py").exists()
     assert not (project_dir / "workflows" / "transforms" / "dbt" / "dbt_project.yml").exists()
     assert _project_dependencies(project_dir) == ["phlo[defaults]"]
+    # A capped range lets uv pick 3.12 to 3.14 when the machine's default is 3.15.
+    pyproject = tomllib.loads((project_dir / "pyproject.toml").read_text())
+    assert pyproject["project"]["requires-python"] == ">=3.12,<3.15"
 
 
 def test_init_runs_in_a_new_folder_that_only_holds_phlo_startup_logs(tmp_path) -> None:

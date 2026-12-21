@@ -74,7 +74,8 @@ def request(url: str, *, payload: dict | None = None, expected: tuple[int, ...] 
         with urllib.request.urlopen(req, timeout=30) as response:
             status, body = response.status, response.read()
     except urllib.error.HTTPError as exc:
-        status, body = exc.code, exc.read()
+        with exc:
+            status, body = exc.code, exc.read()
     if status not in expected:
         # Never emit backend error bodies, which may contain credentials or SQL.
         raise golden.CandidateError(f"Observatory request failed with HTTP {status}")

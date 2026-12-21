@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, Any
 import click
 import yaml
 
+from phlo.cli.python_support import NEWEST_SUPPORTED, OLDEST_SUPPORTED, supported_range
 from phlo.config.layout import env_defaults_path, env_secrets_path
 from phlo.config.process import get_process_settings
 
@@ -308,15 +309,27 @@ def check_environment(*, verbose: bool = False) -> list[DiagnosticResult]:
             "doctor.bootstrap", "Environment", DiagnosticStatus.OK, "Doctor command loaded"
         )
     ]
-    python_version = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
-    python_status = DiagnosticStatus.OK if sys.version_info >= (3, 12) else DiagnosticStatus.FAIL
+    python_version = ".".join(map(str, sys.version_info[:3]))
+    running = sys.version_info[:2]
+    if running < OLDEST_SUPPORTED:
+        python_status, python_fix = DiagnosticStatus.FAIL, f"Install Python {supported_range()}."
+    elif running > NEWEST_SUPPORTED:
+        python_status = DiagnosticStatus.WARN
+        python_fix = (
+            f"phlo supports Python {supported_range()}; some dependencies have no "
+            f"{running[0]}.{running[1]} wheels yet. Projects from `phlo init` pick a "
+            "supported Python through uv; reinstall phlo with one, e.g. "
+            f"`uv tool install --python {NEWEST_SUPPORTED[0]}.{NEWEST_SUPPORTED[1]} phlo`."
+        )
+    else:
+        python_status, python_fix = DiagnosticStatus.OK, None
     results.append(
         DiagnosticResult(
             "env.python",
             "Environment",
             python_status,
             f"Python {python_version}",
-            None if python_status == DiagnosticStatus.OK else "Install Python 3.12 or newer.",
+            python_fix,
         )
     )
 

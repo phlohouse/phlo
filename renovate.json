@@ -107,8 +107,8 @@
       "enabled": false
     },
     {
-      "description": "CI's Python matches the supported runtime (requires-python and the images); change it deliberately, not as a weekly bump.",
-      "matchManagers": ["github-actions"],
+      "description": "CI's and the repository's Python (.python-version) match the oldest supported runtime and the images; change them deliberately, not as a weekly bump. Newer versions run in the nightly newer-python lane.",
+      "matchManagers": ["github-actions", "pyenv"],
       "matchDepNames": ["python"],
       "enabled": false
     }

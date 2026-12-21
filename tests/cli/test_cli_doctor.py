@@ -6,6 +6,7 @@ process import regressions live in test_cli_startup.py.
 
 from subprocess import CompletedProcess, TimeoutExpired
 
+import pytest
 import yaml
 from click.testing import CliRunner
 
@@ -230,6 +231,30 @@ def test_environment_checks_use_podman_backend_from_phlo_yaml(
     assert not any(result.id == "env.docker.cli" for result in results)
 
 
+@pytest.mark.parametrize(
+    ("version", "status"),
+    [
+        ((3, 11, 9), DiagnosticStatus.FAIL),
+        ((3, 12, 0), DiagnosticStatus.OK),
+        ((3, 14, 2), DiagnosticStatus.OK),
+        ((3, 15, 0), DiagnosticStatus.WARN),
+    ],
+)
+def test_environment_checks_python_against_the_supported_range(
+    monkeypatch, version, status
+) -> None:
+    monkeypatch.setattr("phlo.cli.commands.doctor.sys.version_info", version)
+    monkeypatch.setattr("phlo.cli.commands.doctor.shutil.which", lambda name: None)
+    monkeypatch.setattr("phlo.cli.commands.doctor.shutil.disk_usage", lambda path: (100, 50, 50))
+
+    python = next(result for result in check_environment() if result.id == "env.python")
+
+    assert python.status == status
+    if status == DiagnosticStatus.WARN:
+        assert "3.12 to 3.14" in python.fix
+        assert "uv tool install --python 3.14 phlo" in python.fix
+
+
 def test_project_checks_report_missing_services_init(tmp_path, monkeypatch) -> None:
     (tmp_path / "phlo.yaml").write_text(yaml.safe_dump({"name": "demo"}))
     monkeypatch.chdir(tmp_path)
@@ -403,3 +428,12 @@ def test_doctor_skips_object_stores_without_an_access_check(monkeypatch) -> None
 
     monkeypatch.setattr("phlo.plugins.object_store.selected_object_store", lambda: object())
     assert _object_store_diagnostic(verbose=False) is None
+
+
+def test_project_python_range_matches_the_supported_versions() -> None:
+    from phlo.cli import python_support
+
+    oldest, newest = python_support.OLDEST_SUPPORTED, python_support.NEWEST_SUPPORTED
+    assert (
+        f">={oldest[0]}.{oldest[1]},<{newest[0]}.{newest[1] + 1}"
+    ) == python_support.PROJECT_REQUIRES_PYTHON

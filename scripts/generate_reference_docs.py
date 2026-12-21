@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import ast
 import importlib
+import inspect
 import json
 import os
 import re
@@ -237,11 +238,9 @@ def settings_docs(root: Path) -> tuple[dict[str, object], str]:
             fields = []
             inherited_fields = {}
             for name, field in sorted(cls.model_fields.items()):
-                if name not in vars(cls).get("__annotations__", {}):
+                if name not in inspect.get_annotations(cls):
                     owner = next(
-                        base
-                        for base in cls.__mro__[1:]
-                        if name in vars(base).get("__annotations__", {})
+                        base for base in cls.__mro__[1:] if name in inspect.get_annotations(base)
                     )
                     inherited_fields[name] = f"{owner.__module__}.{owner.__name__}"
                     continue

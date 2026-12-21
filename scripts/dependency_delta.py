@@ -213,6 +213,7 @@ def advisory_detail(advisory: str) -> dict:
             detail = json.load(response)
     except urllib.error.HTTPError as error:
         if error.code == 404:
+            error.close()
             raise AdvisoryNotPublished(advisory) from error
         raise
     if not isinstance(detail, dict):
