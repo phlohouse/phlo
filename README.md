@@ -48,7 +48,7 @@ That one function becomes a daily-partitioned Dagster asset. On each run Phlo ex
 
 ## Quick start
 
-You need Python 3.12 or 3.13, [`uv`](https://docs.astral.sh/uv/), and Docker with Compose v2. On Windows, use WSL 2.
+You need Python 3.12 to 3.14, [`uv`](https://docs.astral.sh/uv/), and Docker with Compose v2. On Windows, use WSL 2.
 
 ```bash
 uv venv && source .venv/bin/activate

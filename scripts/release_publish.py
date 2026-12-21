@@ -132,6 +132,7 @@ def pypi_project_exists(project: str) -> bool:
         with urllib.request.urlopen(request, timeout=30):  # noqa: S310
             return True
     except urllib.error.HTTPError as exc:
+        exc.close()
         if exc.code == 404:
             return False
         raise PublishError(f"could not query PyPI for {project}: HTTP {exc.code}") from exc

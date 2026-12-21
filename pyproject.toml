@@ -96,6 +96,7 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Database",
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
@@ -595,6 +596,10 @@ filterwarnings = [
     # reason: phlo-observe-core 0.4.0 (phlohouse/phlo-observe) still imports the
     # OpenTelemetry log modules renamed in 1.46; drop once its next release is locked.
     "ignore:The opentelemetry(\\.[a-z_]+)*\\._log(s|_exporter) module is deprecated:DeprecationWarning",
+    # reason: dagster and dagster-graphql (1.13.35, the latest) still use asyncio.iscoroutinefunction,
+    # which Python 3.14 deprecates (pytest.warns re-emits it without the module, so
+    # match the message only; phlo itself uses inspect). Drop once Dagster switches.
+    "ignore:'asyncio.iscoroutinefunction' is deprecated:DeprecationWarning",
 ]
 markers = [
     "integration: marks tests that need external services, subprocess tooling, or a full stack (default runs exclude them)",

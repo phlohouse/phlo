@@ -67,7 +67,8 @@ class DemoClient:
             with urllib.request.urlopen(request, timeout=180) as response:
                 status, body = response.status, response.read(8 * 1024 * 1024)
         except urllib.error.HTTPError as error:
-            status, body = error.code, error.read(8 * 1024 * 1024)
+            with error:
+                status, body = error.code, error.read(8 * 1024 * 1024)
         if status not in expected:
             raise golden.CandidateError(f"{path}: HTTP {status}, expected {expected}")
         return json.loads(body) if body else {}

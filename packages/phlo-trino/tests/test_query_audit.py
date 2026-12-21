@@ -225,6 +225,7 @@ def _post(port: int, path: str, body: bytes) -> int:
         with urllib.request.urlopen(request, timeout=5) as response:
             return response.status
     except urllib.error.HTTPError as exc:
+        exc.close()
         return exc.code
 
 

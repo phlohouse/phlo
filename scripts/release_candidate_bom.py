@@ -196,6 +196,7 @@ def _pypi_release_files(
         with urllib.request.urlopen(request, timeout=PYPI_TIMEOUT_SECONDS) as response:  # noqa: S310
             payload = json.load(response)
     except urllib.error.HTTPError as exc:
+        exc.close()
         if allow_missing and exc.code == 404:
             return {}
         raise BomError(f"PyPI has no {project} {version} release: HTTP {exc.code}") from exc
@@ -242,7 +243,9 @@ def _download_distribution(
     try:
         with urllib.request.urlopen(url, timeout=PYPI_TIMEOUT_SECONDS) as response:  # noqa: S310
             payload = response.read()
-    except (urllib.error.URLError, urllib.error.HTTPError) as exc:
+    except urllib.error.URLError as exc:
+        if isinstance(exc, urllib.error.HTTPError):
+            exc.close()
         raise BomError(f"could not download {filename}: {exc}") from exc
     actual_digest = hashlib.sha256(payload).hexdigest()
     if actual_digest != expected_digest:

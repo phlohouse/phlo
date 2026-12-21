@@ -4,7 +4,9 @@ This page gets the `phlo` command working on your machine. When you finish, cont
 
 ## Prerequisites
 
-- Python 3.12 or newer. Python 3.12 and 3.13 are tested in CI.
+- Python 3.12 to 3.14, all tested in CI. Python 3.15 is not supported yet: some
+  dependencies have no 3.15 wheels. `phlo init` projects pick a supported Python
+  through uv even when your default is newer.
 - [uv](https://docs.astral.sh/uv/getting-started/installation/).
 - Docker with Compose v2, or Podman (see [Use Podman instead of Docker](#use-podman-instead-of-docker)). Linux on x86-64 and arm64 and macOS are tested nightly. On macOS, Colima, Docker Desktop and Podman machines all work; every image ships for both `linux/amd64` and `linux/arm64`, so Apple Silicon runs them natively.
 - 8 GB of RAM and 20 GB of disk for the local stack.

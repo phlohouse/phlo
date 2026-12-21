@@ -546,6 +546,7 @@ def _http_status(url: str) -> int | None:
         with urllib.request.urlopen(url, timeout=10) as response:
             return int(response.status)
     except urllib.error.HTTPError as exc:
+        exc.close()
         return int(exc.code)
     except Exception:
         return None

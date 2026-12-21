@@ -307,9 +307,11 @@ def _pypi_files(project: str, version: str) -> dict[str, tuple[str, bool, str]]:
             break
         except urllib.error.HTTPError as exc:
             if exc.code == 404:
+                exc.close()
                 return {}
             if exc.code not in {408, 429, 500, 502, 503, 504} or attempt == 2:
                 raise
+            exc.close()
             time.sleep(2**attempt)
         except urllib.error.URLError as exc:
             raise ReleaseIdentityError(

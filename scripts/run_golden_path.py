@@ -897,6 +897,7 @@ def _check_postgrest(postgrest_port: int) -> None:
         else:
             log_warning(f"PostgREST response: {result}")
     except urllib.error.HTTPError as e:
+        e.close()
         if e.code == 404:
             log_warning("PostgREST: Table not exposed (may need schema configuration)")
         elif e.code == 406:

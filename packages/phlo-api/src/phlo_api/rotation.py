@@ -77,6 +77,7 @@ def status(user, password):
     try:
         return urllib.request.urlopen(request, context=tls, timeout=30).status
     except urllib.error.HTTPError as error:
+        error.close()
         return error.code
 
 

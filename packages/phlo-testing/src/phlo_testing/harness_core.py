@@ -385,7 +385,8 @@ def openmetadata_login(base_url: str, *, username: str, password: str) -> str | 
         for payload in payloads:
             try:
                 response = http_post(url, payload, timeout=30)
-            except urllib.error.HTTPError:
+            except urllib.error.HTTPError as exc:
+                exc.close()
                 continue
             token = extract_openmetadata_token(response)
             if token:
@@ -410,6 +411,7 @@ def openmetadata_get_with_fallback(
             return http_get_basic(url, username=username, password=password, timeout=timeout)
         except urllib.error.HTTPError as exc:
             if exc.code in (404, 405):
+                exc.close()
                 last_error = exc
                 continue
             raise

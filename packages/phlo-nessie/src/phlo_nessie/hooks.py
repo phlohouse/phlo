@@ -190,6 +190,7 @@ def _delete_namespace_if_present(base_url: str, prefix: str, namespace: str) -> 
     except HTTPError as exc:
         if exc.code != 404:
             raise
+        exc.close()
 
 
 def _ensure_bootstrap_commit(base_url: str, ref: str) -> None:

@@ -118,6 +118,7 @@ def pull_request_diff(repo: str, number: int, token: str) -> str:
     except urllib.error.HTTPError as error:
         if error.code != 406:
             raise
+        error.close()
     # The diff media type fails above 300 changed files; the files listing pages instead.
     lines: list[str] = []
     for page in range(1, MAX_DIFF_PAGES + 1):

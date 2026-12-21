@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from phlo.cli.python_support import PROJECT_REQUIRES_PYTHON
 from phlo.cli.templates.models import TemplateMetadata, TemplateRenderContext
 from phlo.plugins.compose.artifacts import render_shared_gitignore
 
@@ -76,7 +77,7 @@ def _pyproject_toml(project_name: str, required_packages: tuple[str, ...]) -> st
 name = "{project_name}"
 version = "0.1.0"
 description = "Phlo data workflows"
-requires-python = ">=3.12"
+requires-python = "{PROJECT_REQUIRES_PYTHON}"
 dependencies = [
 {dependencies}
 ]
