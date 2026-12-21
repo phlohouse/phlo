@@ -28,16 +28,19 @@ compose:
     POSTGRES_DB: ${POSTGRES_DB:-phlo}
     SUPERSET_ADMIN_USER: ${SUPERSET_ADMIN_USER:-admin}
     SUPERSET_ADMIN_EMAIL: ${SUPERSET_ADMIN_EMAIL:-admin@example.com}
-    # The upstream image ships no Trino driver. Install the pinned driver once
-    # into the persistent Superset home, as Superset's own compose setup does.
+    # The upstream image ships no Trino driver. Install the pinned driver into
+    # the persistent Superset home, as Superset's own compose setup does. The
+    # stamp file names every pin, so a changed pin replaces an older install.
     PYTHONPATH: /app/superset_home/drivers
     UV_CACHE_DIR: /tmp/uv-cache
   command: >
     -c "
-    (python -c 'import trino.sqlalchemy' 2>/dev/null ||
+    (test -f /app/superset_home/drivers/.pins-trino-0.340.0-tzlocal-5.4.5-lz4-4.4.5-orjson-3.11.8 ||
+    (rm -rf /app/superset_home/drivers &&
     uv pip install --quiet --no-deps --python /app/.venv/bin/python
     --target /app/superset_home/drivers
-    trino==0.340.0 tzlocal==5.4.5 lz4==4.4.5 orjson==3.11.8) &&
+    trino==0.340.0 tzlocal==5.4.5 lz4==4.4.5 orjson==3.11.8 &&
+    touch /app/superset_home/drivers/.pins-trino-0.340.0-tzlocal-5.4.5-lz4-4.4.5-orjson-3.11.8)) &&
     superset db upgrade &&
     superset fab create-admin --username $${SUPERSET_ADMIN_USER} --firstname Admin --lastname User --email $${SUPERSET_ADMIN_EMAIL} --password $${SUPERSET_ADMIN_PASSWORD} || true &&
     superset init &&

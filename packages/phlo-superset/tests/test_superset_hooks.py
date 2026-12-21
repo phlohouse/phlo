@@ -7,6 +7,7 @@ admin credentials never raises — the hook logs and skips registration.
 
 from __future__ import annotations
 
+import re
 import time
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -199,7 +200,17 @@ def test_the_manifest_registers_a_read_only_connection_on_the_service_network() 
     assert hook["environment"]["SUPERSET_DATABASE_URI"] == "trino://superset@trino:8080/iceberg"
     assert "SUPERSET_URL" not in hook["environment"]
     # The upstream image has no Trino driver; the container installs a pinned one.
-    assert "trino==" in manifest["compose"]["command"]
+    command = manifest["compose"]["command"]
+    pins = re.findall(r"([a-z][a-z0-9-]*)==([0-9.]+)", command)
+    assert dict(pins)["trino"]
+    # orjson 3.12+ carries PYSEC-2026-4404; phlo holds it below 3.12 everywhere.
+    assert tuple(int(part) for part in dict(pins)["orjson"].split(".")[:2]) < (3, 12)
+    # The install is skipped only when a stamp naming every current pin exists,
+    # so a volume installed with older pins gets the new ones.
+    stamp = "/app/superset_home/drivers/.pins-" + "-".join(f"{n}-{v}" for n, v in pins)
+    assert command.count(f"test -f {stamp} ||") == 1
+    assert f"touch {stamp}" in command
+    assert "rm -rf /app/superset_home/drivers" in command
     assert manifest["compose"]["environment"]["PYTHONPATH"] == "/app/superset_home/drivers"
 
 
