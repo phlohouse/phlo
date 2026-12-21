@@ -12,6 +12,10 @@
     "skill": "allow",
     "todowrite": "allow",
     "webfetch": "allow",
+    "external_directory": {
+      "*": "deny",
+      "/tmp/*": "allow"
+    },
     "edit": {
       "*": "allow",
       ".github/*": "deny",
