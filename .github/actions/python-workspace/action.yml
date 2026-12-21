@@ -10,7 +10,7 @@ runs:
   steps:
     - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
       with:
-        version: "0.13.17"
+        version: "0.14.0"
         # Only full workspace installs may populate this shared cache.
         cache-suffix: workspace-dev-${{ inputs.python-version }}
     - name: Install Python

@@ -1,7 +1,7 @@
 # Notebook kernel host: runs Observatory notebook kernels, one Unix user per
 # kernel, with kernel network per phlo.yaml notebooks.kernel_network (default
 # sealed: none). See notebook_gateway.py.
-FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS runtime
+FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS runtime
 
 # hadolint ignore=DL3008
 RUN apt-get update \

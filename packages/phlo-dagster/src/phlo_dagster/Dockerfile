@@ -1,7 +1,7 @@
 # Debian (glibc) is required, not Alpine (musl): ingestion providers such as
 # phlo-sling execute external binaries that upstream publishes glibc-only. The
 # Sling CLI fails under musl even with gcompat (fcntl64 relocation missing).
-FROM python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS phlo-runtime-base
+FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS phlo-runtime-base
 
 FROM phlo-runtime-base AS phlo-build-context
 
