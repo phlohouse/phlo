@@ -41,7 +41,7 @@ continues only for the exact merge commit of that PR. Then it:
 7. publishes the GitHub release with the changelog section, `bom.json` and the
    distributions;
 8. opens or updates the "ci: release arm64 smoke is failing" issue if arm64 was
-   red.
+   red, and closes it once a release's arm64 smoke is green again.
 
 A typical release takes about an hour. Ordinary merges and tag pushes publish
 nothing.

@@ -43,6 +43,11 @@ select = ["E", "F", "I"]
 include = ["scripts*", "workflows*"]
 
 # Resolve Phlo providers from this checkout, including unpublished versions.
+[tool.uv]
+# Hold orjson below 3.12 (PYSEC-2026-4404) like the root workspace; drop once a
+# fixed orjson release ships.
+constraint-dependencies = ["orjson<3.12"]
+
 [tool.uv.sources]
 phlo = { path = "../../..", editable = true }
 phlo-api = { path = "../../../packages/phlo-api", editable = true }
