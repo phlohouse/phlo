@@ -5,3 +5,4 @@
 
 ### Security
 - phlo: hold orjson below 3.12 in the workspace and every example lakehouse, since 3.12.0 and later add PYSEC-2026-4404 (heap overflow in `dumps`) and no fixed release exists yet
+- ci: the introduced dependency risk check no longer blocks moving a package to a version with strictly fewer known advisories in the same lockfile (a version with any new advisory, or the same ones, still blocks)

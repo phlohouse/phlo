@@ -143,6 +143,24 @@ def query_osv(packages: list[Package]) -> dict[Package, list[str]]:
     return results
 
 
+def _reduces_known_risk(package: Package, base_packages: set[Package], results: dict) -> bool:
+    """True when the lockfile moved this package off a version with strictly more advisories.
+
+    Moving between vulnerable versions is new risk, even with the same advisory.
+    Moving to a version whose advisories are a strict subset of the version it
+    replaces in the same lockfile only drops known advisories, so it is not.
+    """
+    ecosystem, name, _version = package
+    advisories = set(results[package])
+    return any(
+        old[0] == ecosystem
+        and old[1] == name
+        and old != package
+        and advisories < set(results.get(old, ()))
+        for old in base_packages
+    )
+
+
 def compare(base: dict, head: dict, results: dict) -> dict:
     """Classify findings per lockfile; changed vulnerable versions are new risk."""
     report = {"introduced": [], "existing": []}
@@ -150,7 +168,11 @@ def compare(base: dict, head: dict, results: dict) -> dict:
         for package in sorted(packages):
             if not results[package]:
                 continue
-            category = "existing" if package in base.get(path, set()) else "introduced"
+            base_packages = base.get(path, set())
+            existing = package in base_packages or _reduces_known_risk(
+                package, base_packages, results
+            )
+            category = "existing" if existing else "introduced"
             report[category].append(
                 {
                     "lockfile": path,

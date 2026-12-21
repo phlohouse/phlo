@@ -32,6 +32,24 @@ def test_added_or_changed_vulnerable_version_blocks_even_with_same_advisory() ->
     assert report["existing"] == []
 
 
+def test_moving_to_a_version_with_fewer_advisories_does_not_block() -> None:
+    # orjson 3.12.0 -> 3.11.9: drops PYSEC-2026-4404, keeps the unfixed rest.
+    old, new = ("PyPI", "orjson", "3.12.0"), ("PyPI", "orjson", "3.11.9")
+    results = {old: ["A", "B", "C", "D"], new: ["A", "C", "D"]}
+    report = delta.compare({"app": {old}}, {"app": {new}}, results)
+    assert report["introduced"] == []
+    assert report["existing"][0]["version"] == "3.11.9"
+
+
+def test_moving_to_a_version_with_any_new_advisory_still_blocks() -> None:
+    old, new = ("PyPI", "orjson", "3.11.8"), ("PyPI", "orjson", "3.13.0")
+    results = {old: ["A", "C", "D"], new: ["A", "B", "C", "D"]}
+    report = delta.compare({"app": {old}}, {"app": {new}}, results)
+    assert report["introduced"][0]["version"] == "3.13.0"
+    swapped = {old: ["A", "C"], new: ["A", "D"]}
+    assert delta.compare({"app": {old}}, {"app": {new}}, swapped)["introduced"]
+
+
 def test_moving_vulnerable_dependency_to_another_product_is_new_risk() -> None:
     package = ("npm", "example", "1.0.0")
     report = delta.compare({"docs": {package}}, {"agent": {package}}, {package: ["CVE-1"]})
