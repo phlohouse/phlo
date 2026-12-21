@@ -41,6 +41,14 @@ def test_moving_to_a_version_with_fewer_advisories_does_not_block() -> None:
     assert report["existing"][0]["version"] == "3.11.9"
 
 
+def test_adding_a_version_next_to_a_worse_one_still_blocks() -> None:
+    # The worse version stays in the lockfile, so nothing was replaced.
+    kept, added = ("npm", "example", "1.0.0"), ("npm", "example", "1.1.0")
+    results = {kept: ["X", "Y"], added: ["X"]}
+    report = delta.compare({"app": {kept}}, {"app": {kept, added}}, results)
+    assert [item["version"] for item in report["introduced"]] == ["1.1.0"]
+
+
 def test_moving_to_a_version_with_any_new_advisory_still_blocks() -> None:
     old, new = ("PyPI", "orjson", "3.11.8"), ("PyPI", "orjson", "3.13.0")
     results = {old: ["A", "C", "D"], new: ["A", "B", "C", "D"]}
