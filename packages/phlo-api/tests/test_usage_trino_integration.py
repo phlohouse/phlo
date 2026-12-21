@@ -1,4 +1,4 @@
-"""Real Trino 483 and Nessie ref binding for observed query inputs."""
+"""Real Trino 484 and Nessie ref binding for observed query inputs."""
 
 from __future__ import annotations
 
@@ -207,7 +207,7 @@ def test_trino_query_selected_catalog_version_proves_direct_nessie_ref(
                         encoding="utf-8",
                     )
                 with (
-                    DockerContainer("trinodb/trino:483")
+                    DockerContainer("trinodb/trino:484")
                     .with_network(network)
                     .with_network_aliases("trino")
                     .with_kwargs(extra_hosts={"host.docker.internal": "host-gateway"})

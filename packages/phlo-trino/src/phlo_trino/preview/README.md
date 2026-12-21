@@ -1,6 +1,6 @@
 # Provision an optional Observatory preview coordinator
 
-Use `phlo trino preview provision` to generate a separate Trino 483 deployment.
+Use `phlo trino preview provision` to generate a separate Trino 484 deployment.
 The command never starts services or changes the ingestion coordinator, its
 catalogs, or its budgets. Generated files are configuration evidence, not proof
 that deployment enforcement works. Keep production security readiness checks.
@@ -163,7 +163,7 @@ Retain the previous approved deployment for rollback. Never use `curl -k`.
 
 The coordinator sets `query.max-run-time=20s`, `query.max-planning-time=5s`, and
 `query.max-scan-physical-bytes=256MB`. System access control denies preview
-identities all session-property overrides, and the API sends none. In Trino 483,
+identities all session-property overrides, and the API sends none. In Trino 484,
 session-property manager defaults undergo the same authorization check as user
 overrides. Combining manager defaults with that denial rejects ordinary queries.
 Server-level defaults avoid this conflict. See Trino's

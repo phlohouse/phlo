@@ -15,7 +15,7 @@ companion_of:
   - trino
   - phlo-api
 
-image: trinodb/trino:483@sha256:db58cc93e593a2706553745f276bb119c9810e69918be56ecde088ba7ccb0534
+image: trinodb/trino:484@sha256:0d22d9d4333a49dbb3194118d9a14e6726ed90f7eb76afdfe883df90a8b6ece1
 
 requires:
   - object_store
@@ -41,7 +41,7 @@ compose:
   security_opt:
     - no-new-privileges:true
   entrypoint: ["/bin/bash", "/etc/trino-preview/entrypoint.sh"]
-  command: ["/usr/lib/trino/bin/run-trino"]
+  command: ["/usr/lib/trino/bin/launcher", "run", "--etc-dir", "/etc/trino"]
   environment:
     AWS_SHARED_CREDENTIALS_FILE: /run/secrets/trino-s3-credentials
     AWS_REGION: "{{object_store.region?}}"
@@ -86,7 +86,7 @@ compose:
       bind:
         create_host_path: false
   healthcheck:
-    test: ["CMD-SHELL", "[ -f /etc/trino/disabled ] || { [ \"$(curl -fsS --cacert /etc/trino/secrets/ca.pem https://localhost:8443/v1/info/state | tr -d '\"')\" = \"ACTIVE\" ] && curl -fsS --cacert /etc/trino/secrets/ca.pem https://localhost:8443/v1/info | grep -q '\"starting\":false'; }"]
+    test: ["CMD-SHELL", "[ -f /etc/trino/disabled ] || { [ \"$(curl -fsS --cacert /etc/trino/secrets/ca.pem https://localhost:8443/v1/info/state | tr -d '\"')\" = \"ACTIVE\" ] && case \"$(curl -fsS --cacert /etc/trino/secrets/ca.pem https://localhost:8443/v1/info)\" in *'\"starting\":false'*) true ;; *) false ;; esac; }"]
     interval: 10s
     timeout: 5s
     retries: 10
@@ -123,9 +123,14 @@ files:
     dest: trino-preview/resource-groups.json
 
 # Applied only with `tls: {enabled: true}` in phlo.yaml. The catalog file the
-# preview copies is Trino's TLS variant, which reaches the object store at its
-# TLS endpoint.
+# preview copies is Trino's TLS variant, which reaches Nessie and the object
+# store at their TLS endpoints, so the JVM trusts the stack CA through the
+# client truststore, like the main Trino does.
 tls:
+  client: true
+  files:
+    - source: tls/jvm.config
+      dest: trino-preview/jvm.config
   compose:
     environment:
       S3_ENDPOINT: "{{object_store.tls_endpoint}}"

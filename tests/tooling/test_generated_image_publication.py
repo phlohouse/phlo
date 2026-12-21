@@ -149,7 +149,7 @@ def test_generated_prometheus_and_trino_use_upstream_images_and_are_not_publishe
         "sha256:3c42b892cf723fa54d2f262c37a0e1f80aa8c8ddb1da7b9b0df9455a35a7f893}"
     )
     assert compose["services"]["trino"]["image"] == (
-        "trinodb/trino:483@sha256:db58cc93e593a2706553745f276bb119c9810e69918be56ecde088ba7ccb0534"
+        "trinodb/trino:484@sha256:0d22d9d4333a49dbb3194118d9a14e6726ed90f7eb76afdfe883df90a8b6ece1"
     )
     assert "build" not in compose["services"]["prometheus"]
     assert "build" not in compose["services"]["trino"]

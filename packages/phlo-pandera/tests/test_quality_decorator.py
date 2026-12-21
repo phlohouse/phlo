@@ -1094,7 +1094,7 @@ def test_aggregate_results_against_real_trino_nan_and_nulls() -> None:
     from phlo_trino.resource import TrinoResource
     from testcontainers.core.container import DockerContainer
 
-    with DockerContainer("trinodb/trino:483").with_exposed_ports(8080) as container:
+    with DockerContainer("trinodb/trino:484").with_exposed_ports(8080) as container:
         port = int(container.get_exposed_port(8080))
         host = container.get_container_host_ip()
         for _ in range(90):

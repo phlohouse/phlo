@@ -3,7 +3,7 @@ description: Distributed SQL query engine for the data lake
 category: core
 default: true
 
-image: trinodb/trino:483@sha256:db58cc93e593a2706553745f276bb119c9810e69918be56ecde088ba7ccb0534
+image: trinodb/trino:484@sha256:0d22d9d4333a49dbb3194118d9a14e6726ed90f7eb76afdfe883df90a8b6ece1
 
 upgrade:
   # phlo upgrade counts every Iceberg table before and after and refuses to
@@ -35,7 +35,9 @@ compose:
   restart: unless-stopped
   user: "0:0"
   entrypoint: ["/bin/sh", "/etc/trino/entrypoint.sh"]
-  command: ["/usr/lib/trino/bin/run-trino"]
+  # Trino's own launcher. node.properties names the node after the container
+  # hostname (node.id=${ENV:HOSTNAME}), as the image's own configuration does.
+  command: ["/usr/lib/trino/bin/launcher", "run", "--etc-dir", "/etc/trino"]
   labels:
     phlo.metrics.enabled: "false" # Trino doesn't expose /metrics natively; use JMX exporter for metrics
     phlo.grafana.datasource: "true"
@@ -85,7 +87,7 @@ compose:
   volumes:
     - ./trino:/etc/trino:rw
   healthcheck:
-    test: ["CMD-SHELL", "[ \"$(curl -fsS http://127.0.0.1:8080/v1/info/state | tr -d '\"')\" = \"ACTIVE\" ] && curl -fsS http://127.0.0.1:8080/v1/info | grep -q '\"starting\":false'"]
+    test: ["CMD-SHELL", "[ \"$(curl -fsS http://127.0.0.1:8080/v1/info/state | tr -d '\"')\" = \"ACTIVE\" ] && case \"$(curl -fsS http://127.0.0.1:8080/v1/info)\" in *'\"starting\":false'*) true ;; *) false ;; esac"]
     interval: 10s
     timeout: 5s
     retries: 10
@@ -104,7 +106,7 @@ configs:
 
 env_vars:
   TRINO_VERSION:
-    default: "483"
+    default: "484"
     description: Trino version
   TRINO_PORT:
     default: 10005
@@ -241,7 +243,7 @@ tls:
     environment:
       S3_ENDPOINT: "{{object_store.tls_endpoint}}"
     healthcheck:
-      test: ["CMD-SHELL", "[ \"$(curl -fsS --cacert /etc/phlo/tls/ca.crt https://localhost:8080/v1/info/state | tr -d '\"')\" = \"ACTIVE\" ] && curl -fsS --cacert /etc/phlo/tls/ca.crt https://localhost:8080/v1/info | grep -q '\"starting\":false'"]
+      test: ["CMD-SHELL", "[ \"$(curl -fsS --cacert /etc/phlo/tls/ca.crt https://localhost:8080/v1/info/state | tr -d '\"')\" = \"ACTIVE\" ] && case \"$(curl -fsS --cacert /etc/phlo/tls/ca.crt https://localhost:8080/v1/info)\" in *'\"starting\":false'*) true ;; *) false ;; esac"]
   files:
     - source: tls/entrypoint.sh
       dest: trino/entrypoint.sh

@@ -10,6 +10,16 @@ if [ -z "${TRINO_INTERNAL_SECRET:-}" ]; then
     export TRINO_INTERNAL_SECRET
 fi
 
+# Whether a properties file sets a key. The Trino image has no grep.
+has_property() {
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in
+            "$1="*) return 0 ;;
+        esac
+    done <"$2"
+    return 1
+}
+
 prepare_config_access() {
     # Catalog paths live in a runtime-writable directory. Never follow replacements
     # into root-private files on restart. Validate every path before changing any.
@@ -43,7 +53,7 @@ fi
 if [ -r /run/secrets/phlo-query-sign-in-secret ] && [ -s /run/secrets/phlo-query-sign-in-secret ]; then
     PHLO_QUERY_OIDC_CLIENT_SECRET="$(cat /run/secrets/phlo-query-sign-in-secret)"
     export PHLO_QUERY_OIDC_CLIENT_SECRET
-    if grep -q '^http-server.authentication.oauth2.auth-url=' /etc/trino/config.properties \
+    if has_property http-server.authentication.oauth2.auth-url /etc/trino/config.properties \
         && { [ -z "${PHLO_QUERY_OIDC_AUTH_URL:-}" ] || [ -z "${PHLO_QUERY_OIDC_TOKEN_URL:-}" ]; }; then
         echo "trino: query_auth.identity_provider needs OAUTH2_PROXY_LOGIN_URL and" \
             "OAUTH2_PROXY_REDEEM_URL, or discovery: true" >&2

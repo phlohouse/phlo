@@ -67,7 +67,7 @@ def _tables(metadata: dict) -> list[str]:
 
 
 def to_record(event: dict, engine: str) -> dict:
-    """The audit record for one QueryCompletedEvent (Trino 483 field names)."""
+    """The audit record for one QueryCompletedEvent (Trino 484 field names)."""
     metadata = event.get("metadata") or {}
     context = event.get("context") or {}
     statistics = event.get("statistics") or {}

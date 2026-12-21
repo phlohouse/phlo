@@ -1,6 +1,7 @@
 """Public provisioning command preserves isolation, pins and private output."""
 
 import json
+import re
 import ssl
 
 import certifi
@@ -74,6 +75,12 @@ def test_preview_provision_is_opt_in_private_and_ref_pinned(tmp_path, monkeypatc
     compose = yaml.safe_load((output / "compose.yaml").read_text())
     assert set(compose["services"]) == {"trino-preview", "trino-preview-init"}
     assert compose["services"]["trino-preview"]["ports"] == ["127.0.0.1:10025:8443"]
+    # The provisioned server runs the hardened Trino image, which has no grep, sed or awk.
+    for service in compose["services"].values():
+        for command in (service.get("healthcheck", {}).get("test", []), service.get("command", [])):
+            text = " ".join(command)
+            assert not re.search(r"\b(grep|sed|awk)\b", text), text
+    assert '"starting":false' in compose["services"]["trino-preview"]["healthcheck"]["test"][1]
     api = json.loads((output / "api-settings.json").read_text())
     assert not any("ASSERT" in key or "SINGLE" in key or "LIMITS" in key for key in api)
     assert json.loads(api["PHLO_V1_PREVIEW_CATALOGS"]) == {
