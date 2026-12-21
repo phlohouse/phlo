@@ -30,7 +30,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
         with:
-          version: "0.13.17"
+          version: "0.14.0"
           cache-suffix: wheel-build
 
       - name: Validate workflow YAML
@@ -116,7 +116,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
         with:
-          version: "0.13.17"
+          version: "0.14.0"
           cache-suffix: installed-providers
 
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
@@ -159,7 +159,7 @@ jobs:
           filter: blob:none
       - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
         with:
-          version: "0.13.17"
+          version: "0.14.0"
           cache-suffix: ${{ needs.ci-config.outputs.python == 'true' && 'workspace-dev-3.12' || 'source-contract-tools' }}
       - name: Install Python workspace
         if: needs.ci-config.outputs.python == 'true'
@@ -241,7 +241,7 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
         with:
-          version: "0.13.17"
+          version: "0.14.0"
           cache-suffix: package-tests-${{ matrix.group }}-${{ matrix.python-version }}-${{ matrix.packages }}
 
       - name: Set up Python
@@ -384,7 +384,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
         with:
-          version: "0.13.17"
+          version: "0.14.0"
           enable-cache: false
       - name: Install locked coverage tools
         run: |

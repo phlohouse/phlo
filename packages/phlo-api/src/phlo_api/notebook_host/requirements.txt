@@ -8,4 +8,4 @@ matplotlib-inline==0.2.2
 pandas==3.1.2
 pyzmq==27.3.0
 tornado==6.6.2
-uv==0.13.17
+uv==0.14.0
