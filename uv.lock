@@ -85,6 +85,7 @@ members = [
     "phlo-transform",
     "phlo-trino",
 ]
+constraints = [{ name = "orjson", specifier = "<3.12" }]
 
 [[package]]
 name = "a2wsgi"

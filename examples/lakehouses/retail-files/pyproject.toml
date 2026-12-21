@@ -38,3 +38,8 @@ packages = ["src/phlo_retail_files"]
 
 [tool.hatch.build.targets.sdist]
 include = ["src/phlo_retail_files", "README.md"]
+
+[tool.uv]
+# Hold orjson below 3.12 (PYSEC-2026-4404) like the root workspace; drop once a
+# fixed orjson release ships.
+constraint-dependencies = ["orjson<3.12"]

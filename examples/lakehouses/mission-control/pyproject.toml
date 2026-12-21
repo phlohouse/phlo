@@ -41,6 +41,11 @@ target-version = "py312"
 select = ["E", "F", "I"]
 
 # Every Phlo distribution resolves to this checkout, including transitive providers.
+[tool.uv]
+# Hold orjson below 3.12 (PYSEC-2026-4404) like the root workspace; drop once a
+# fixed orjson release ships.
+constraint-dependencies = ["orjson<3.12"]
+
 [tool.uv.sources]
 phlo = { path = "../../..", editable = true }
 phlo-airbyte = { path = "../../../packages/phlo-airbyte", editable = true }

@@ -168,9 +168,13 @@ jobs:
           )"
           echo "arm64 smoke: ${conclusion:-missing}" >> "$GITHUB_STEP_SUMMARY"
           # Skipped (an earlier job failed) is not an arm64 failure.
-          echo "red=$([ "$conclusion" = failure ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-      - if: steps.arm64.outputs.red == 'true'
+          outcome=none
+          [ "$conclusion" = failure ] && outcome=red
+          [ "$conclusion" = success ] && outcome=green
+          echo "outcome=$outcome" >> "$GITHUB_OUTPUT"
+      - if: steps.arm64.outputs.outcome != 'none'
         uses: ./.github/actions/report-red-run
         with:
           title: "ci: release arm64 smoke is failing"
+          outcome: ${{ steps.arm64.outputs.outcome }}
           github-token: ${{ github.token }}

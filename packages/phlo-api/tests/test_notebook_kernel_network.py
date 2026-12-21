@@ -190,3 +190,20 @@ def test_main_prints_lakehouse_networks_without_a_token(
     )
     gateway.main(["--print-lakehouse-networks"])
     assert capsys.readouterr().out.split("\n")[:2] == ["net 172.18.0.0/16", "gateway 172.18.0.1"]
+
+
+def test_a_kernel_whose_process_exited_is_not_waited_for():
+    class Exited:
+        def poll(self):
+            return 1
+
+    class Running:
+        def poll(self):
+            return None
+
+    kernel = gateway.Kernel(id="b" * 16, uid=1, packages=[])
+    assert not gateway._still_starting(kernel)
+    kernel.process = Exited()
+    assert not gateway._still_starting(kernel)
+    kernel.process = Running()
+    assert gateway._still_starting(kernel)

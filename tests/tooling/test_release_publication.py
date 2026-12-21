@@ -135,7 +135,11 @@ def test_rehearsal_builds_and_smokes_without_any_publication_authority() -> None
         "upgrade_scope": "${{ github.event_name == 'pull_request' && 'upgrade' || 'full' }}",
         "qualification": "${{ github.event_name == 'pull_request' && 'auto' || 'production' }}",
     }
-    assert jobs["report"]["if"] == "failure() && github.event_name == 'schedule'"
+    report = jobs["report"]["if"]
+    # Red opens the issue on schedule only; green (schedule or main dispatch) closes it.
+    assert "contains(needs.*.result, 'failure') && github.event_name == 'schedule'" in report
+    assert "needs.signing.result == 'success'" in report
+    assert "github.ref == 'refs/heads/main'" in report
     build = workflow("release-build.yml")["jobs"]
     pin = next(step for step in build["pin"]["steps"] if "release_stage.py" in step.get("run", ""))
     assert "mode=(--rehearsal)" in pin["run"]

@@ -25,6 +25,7 @@ from phlo.capabilities import AuthPrincipal
 
 from phlo_api import (
     notebook_files,
+    notebook_gateway,
     notebook_git,
     notebook_kernels,
     notebook_promote,
@@ -443,6 +444,55 @@ def kernel_host(kernel_dir):
     asyncio.run_coroutine_threadsafe(state.host.stop_all(), loop).result(30)
     loop.call_soon_threadsafe(loop.stop)
     thread.join(10)
+
+
+class _SlowStartLauncher(notebook_gateway.SameUserLauncher):
+    """A kernel that takes longer than jupyter_client's one-second heartbeat window to start."""
+
+    def spawn(self, kernel, python, connection):
+        folder = self.kernel_folder(kernel)
+        log = (folder / "kernel.log").open("ab")
+        boot = (
+            "import runpy, sys, time; time.sleep(2.5); "
+            f"sys.argv = ['ipykernel_launcher', '-f', {str(connection)!r}]; "
+            "runpy.run_module('ipykernel_launcher', run_name='__main__')"
+        )
+        try:
+            return subprocess.Popen(
+                [python, "-c", boot],
+                env=notebook_gateway._kernel_environment(folder),
+                cwd=folder / "work",
+                stdin=subprocess.DEVNULL,
+                stdout=log,
+                stderr=log,
+                process_group=0,
+            )
+        finally:
+            log.close()
+
+
+@pytest.mark.timeout(120)
+def test_a_kernel_slower_than_the_first_heartbeat_still_starts(kernel_dir):
+    """A busy host (macOS CI) can miss the first heartbeat; that is not a dead kernel."""
+    pytest.importorskip("jupyter_client")
+    pytest.importorskip("ipykernel")
+    import asyncio
+
+    launcher = _SlowStartLauncher(kernel_dir / "host")
+    launcher.prepare()
+
+    async def scenario() -> notebook_gateway.Kernel:
+        host = notebook_gateway.KernelHost(launcher)
+        kernel = await host.start("a" * 16, [])
+        for _ in range(600):
+            if kernel.state in {"ready", "failed"}:
+                break
+            await asyncio.sleep(0.1)
+        await host.stop_all()
+        return kernel
+
+    kernel = asyncio.run(scenario())
+    assert kernel.state == "ready", kernel.message
 
 
 class _FakeEngine(TrinoReadOnlyQuery):

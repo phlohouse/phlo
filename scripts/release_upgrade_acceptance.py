@@ -353,13 +353,24 @@ def release_constraints(text: str, pins: dict[str, str]) -> tuple[str, list[str]
 
 
 def with_constraints(text: str, constraints: list[str]) -> str:
-    """Add ``constraint-dependencies`` to the scaffold's ``[tool.uv]`` table."""
+    """Add ``constraint-dependencies`` to the scaffold's ``[tool.uv]`` table.
+
+    A scaffold that already sets constraints keeps them, with these appended.
+    """
     if not constraints:
         return text
+    existing = re.search(
+        r"^constraint-dependencies\s*=\s*\[(?P<items>[^\]]*)\][ \t]*$", text, flags=re.MULTILINE
+    )
+    if existing is not None:
+        items = [item.strip() for item in existing["items"].split(",") if item.strip()]
+        merged = items + [json.dumps(c) for c in constraints if json.dumps(c) not in items]
+        line = f"constraint-dependencies = [{', '.join(merged)}]"
+        return text[: existing.start()] + line + text[existing.end() :]
     if "constraint-dependencies" in text:
-        raise golden.CandidateError("the previous scaffold already sets uv constraints")
+        raise golden.CandidateError("the previous scaffold sets uv constraints phlo cannot read")
     line = f"constraint-dependencies = [{', '.join(json.dumps(c) for c in constraints)}]\n"
-    if re.search(r"^\[tool\.uv\]\s*$", text, flags=re.MULTILINE):
+    if re.search(r"^\[tool\.uv\][ \t]*$", text, flags=re.MULTILINE):
         return re.sub(
             r"^\[tool\.uv\]\s*$\n?",
             lambda m: f"[tool.uv]\n{line}",

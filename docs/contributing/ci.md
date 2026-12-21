@@ -251,8 +251,9 @@ fail.
 
 Scheduled Nightly and Release Rehearsal failures open, or comment on, one
 issue per workflow (`ci: nightly is failing`,
-`ci: nightly release rehearsal is failing`), assigned to the maintainer. Close
-the issue once the workflow is green again.
+`ci: nightly release rehearsal is failing`), assigned to the maintainer. The
+next green scheduled run, or a green manual run on `main`, closes the issue
+with a link to that run; nobody closes it by hand.
 
 ### Release
 

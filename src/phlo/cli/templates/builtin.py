@@ -56,6 +56,15 @@ def _build_env_example_content() -> str:
     return "\n".join(lines).rstrip() + "\n"
 
 
+# orjson 3.12.0 and later add PYSEC-2026-4404 (heap overflow in `dumps`) and no
+# fixed release exists yet, so new projects start below it. The project owns this
+# line and can drop it; phlo removes it from new scaffolds once a fix ships.
+_SCAFFOLD_UV_TABLE = """[tool.uv]
+# Hold orjson below 3.12 (PYSEC-2026-4404) until a fixed release ships.
+constraint-dependencies = ["orjson<3.12"]
+"""
+
+
 def _pyproject_toml(project_name: str, required_packages: tuple[str, ...]) -> str:
     # A generated project runs the default stack, so it depends on phlo[defaults]
     # rather than bare phlo; otherwise `uv sync` installs no service plugins.
@@ -88,7 +97,8 @@ select = ["E", "F", "I"]
 [tool.setuptools.packages.find]
 include = ["workflows*"]
 exclude = ["contracts*", "data*", "plugins*", "tests*"]
-"""
+
+{_SCAFFOLD_UV_TABLE}"""
 
 
 def _write_pyproject_toml(
