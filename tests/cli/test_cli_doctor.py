@@ -428,3 +428,12 @@ def test_doctor_skips_object_stores_without_an_access_check(monkeypatch) -> None
 
     monkeypatch.setattr("phlo.plugins.object_store.selected_object_store", lambda: object())
     assert _object_store_diagnostic(verbose=False) is None
+
+
+def test_project_python_range_matches_the_supported_versions() -> None:
+    from phlo.cli import python_support
+
+    oldest, newest = python_support.OLDEST_SUPPORTED, python_support.NEWEST_SUPPORTED
+    assert (
+        f">={oldest[0]}.{oldest[1]},<{newest[0]}.{newest[1] + 1}"
+    ) == python_support.PROJECT_REQUIRES_PYTHON

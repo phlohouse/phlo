@@ -15,10 +15,9 @@ from __future__ import annotations
 OLDEST_SUPPORTED = (3, 12)
 NEWEST_SUPPORTED = (3, 14)
 
-PROJECT_REQUIRES_PYTHON = (
-    f">={OLDEST_SUPPORTED[0]}.{OLDEST_SUPPORTED[1]},"
-    f"<{NEWEST_SUPPORTED[0]}.{NEWEST_SUPPORTED[1] + 1}"
-)
+# Written out (not built from the tuples) so the API reference can show it;
+# tests/cli/test_cli_doctor.py checks the two agree.
+PROJECT_REQUIRES_PYTHON = ">=3.12,<3.15"
 
 
 def supported_range() -> str:
