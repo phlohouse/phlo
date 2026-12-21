@@ -1,6 +1,6 @@
 # Optional observed query usage
 
-This bundle is not activated by `service.yaml`. It targets Trino 483 with
+This bundle is not activated by `service.yaml`. It targets Trino 484 with
 `catalog.management=dynamic`. It does not change the installation's existing
 Iceberg REST catalogs or route existing clients to new catalogs.
 
@@ -13,7 +13,7 @@ To enable observed usage for selected clients:
    two `catalog/` files are examples. Replace their refs, Nessie URI, warehouse,
    storage, and catalog names for this installation. Keep an explicit literal
    `iceberg.nessie-catalog.ref`; do not use Nessie REST `prefix`, a default ref,
-   or a property substituted from the process environment. Trino 483 includes
+   or a property substituted from the process environment. Trino 484 includes
    the catalog's raw properties in each query input's `catalogVersion`.
 3. Set `PHLO_V1_USAGE_TRINO_SOURCES` on phlo-api. Its JSON object maps a unique
    Trino source ID to `service_subject` and `catalogs`, with exactly `prod` and
@@ -22,7 +22,7 @@ To enable observed usage for selected clients:
    Its explicit Nessie ref must match `PHLO_V1_ENVIRONMENTS` for that
    environment. Omit catalog credentials: this feature refuses configurations
    with secret-bearing property keys or substitutions. The API computes the
-   Trino 483 property hash and accepts only a matching query-selected version.
+   Trino 484 property hash and accepts only a matching query-selected version.
    This proves the named ref, not a fixed commit; branch heads can advance.
 4. Give the HTTP listener its own service credential through the installation's
    credential store. Authorize only that identity for `service.manage` on
@@ -35,7 +35,7 @@ To enable observed usage for selected clients:
 
 `POST /api/v1/trino/query-completed?source_id=...` authenticates and authorizes
 the service principal, checks its configured subject, and accepts only Trino
-483 events. It limits the body to 256 KiB and the input list to 100. It stores
+484 events. It limits the body to 256 KiB and the input list to 100. It stores
 only source ID, query ID, successful query-input table identities, exact Nessie
 ref, timestamp, and a digest for retry conflicts in the installation's
 PostgreSQL database. It discards SQL, user, session, connector details, and the

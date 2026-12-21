@@ -64,7 +64,7 @@ def _config(monkeypatch: pytest.MonkeyPatch) -> None:
 def _event(query: str, catalog: str, version: str, state: str = "FINISHED") -> dict:
     return {
         "metadata": {"queryId": query, "queryState": state, "query": "private SQL"},
-        "context": {"serverVersion": "483", "user": "private user"},
+        "context": {"serverVersion": "484", "user": "private user"},
         "endTime": datetime.now(UTC).isoformat(),
         "ioMetadata": {
             "inputs": [

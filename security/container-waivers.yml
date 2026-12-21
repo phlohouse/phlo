@@ -46,7 +46,7 @@ runtime_waivers:
     review_by: 2027-02-20
   - id: trino-preview-bootstrap
     service: trino-preview
-    image: trinodb/trino:483@sha256:db58cc93e593a2706553745f276bb119c9810e69918be56ecde088ba7ccb0534
+    image: trinodb/trino:484@sha256:0d22d9d4333a49dbb3194118d9a14e6726ed90f7eb76afdfe883df90a8b6ece1
     exception: root-bootstrap
     rationale: >-
       phlo-api writes the preview server's certificate, password file and access
@@ -64,7 +64,7 @@ runtime_waivers:
     review_by: 2027-02-20
   - id: trino-catalog-bootstrap
     service: trino
-    image: trinodb/trino:483@sha256:db58cc93e593a2706553745f276bb119c9810e69918be56ecde088ba7ccb0534
+    image: trinodb/trino:484@sha256:0d22d9d4333a49dbb3194118d9a14e6726ed90f7eb76afdfe883df90a8b6ece1
     exception: root-bootstrap
     rationale: >-
       Rootless bind mounts initially belong to container root. The bootstrap must

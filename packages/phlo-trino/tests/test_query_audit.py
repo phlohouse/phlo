@@ -150,7 +150,7 @@ def sink(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ModuleType:
 
 
 def _event(*, user: str = "alice", failed: bool = False) -> dict:
-    """A QueryCompletedEvent shaped like the ones Trino 483 posts."""
+    """A QueryCompletedEvent shaped like the ones Trino 484 posts."""
     event: dict = {
         "metadata": {
             "queryId": "20261203_101500_00001_abcde",

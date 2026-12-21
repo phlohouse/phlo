@@ -173,7 +173,7 @@ def _write_bundle(
     entries = []
     for env, password in passwords.items():
         salt = secrets.token_bytes(16)
-        # Trino 483 verifies PBKDF2WithHmacSHA1, with the stored hash's key length.
+        # Trino 484 verifies PBKDF2WithHmacSHA1, with the stored hash's key length.
         digest = hashlib.pbkdf2_hmac("sha1", password.encode(), salt, 600_000, dklen=32)
         entries.append(f"phlo_api_preview_{env}:600000:{salt.hex()}:{digest.hex()}\n")
         write(f"api-secrets/password-{env}", password)
@@ -234,7 +234,7 @@ def _write_bundle(
                 "healthcheck": {
                     "test": [
                         "CMD-SHELL",
-                        '[ "$(curl --config /etc/trino/secrets/healthcheck.curl --fail --silent --show-error https://trino-preview:8443/v1/info/state)" = \'"ACTIVE"\' ] && curl --config /etc/trino/secrets/healthcheck.curl --fail --silent --show-error https://trino-preview:8443/v1/info | grep -q \'"starting":false\' && curl --config /etc/trino/secrets/healthcheck.curl --fail --silent --show-error https://trino-preview:8443/v1/query > /dev/null',
+                        '[ "$(curl --config /etc/trino/secrets/healthcheck.curl --fail --silent --show-error https://trino-preview:8443/v1/info/state)" = \'"ACTIVE"\' ] && case "$(curl --config /etc/trino/secrets/healthcheck.curl --fail --silent --show-error https://trino-preview:8443/v1/info)" in *\'"starting":false\'*) true ;; *) false ;; esac && curl --config /etc/trino/secrets/healthcheck.curl --fail --silent --show-error https://trino-preview:8443/v1/query > /dev/null',
                     ],
                     "interval": "10s",
                     "timeout": "5s",

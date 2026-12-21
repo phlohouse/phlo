@@ -148,7 +148,13 @@ fi
                 assert path.read_bytes() == content
                 current = path.stat()
                 assert current.st_uid == metadata.st_uid
-                if path.name in {"entrypoint.sh", "private.properties"}:
+                # Root-run helpers the bootstrap leaves alone, like itself.
+                if path.name in {
+                    "entrypoint.sh",
+                    "phlo-sql.sh",
+                    "QueryIdentities.java",
+                    "private.properties",
+                }:
                     assert (current.st_gid, current.st_mode) == (metadata.st_gid, metadata.st_mode)
                 else:
                     assert stat.S_IMODE(current.st_mode) == (

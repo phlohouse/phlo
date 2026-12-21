@@ -1,4 +1,4 @@
-"""Observed query inputs from Trino 483 catalogs with explicit Nessie refs."""
+"""Observed query inputs from Trino 484 catalogs with explicit Nessie refs."""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ class QueryUsagePage(WireModel):
 
 
 def catalog_version(catalog: str, properties: dict[str, str]) -> str:
-    """Trino 483 FileCatalogStore.computeCatalogVersion, using Guava's little-endian writes."""
+    """Trino 484 FileCatalogStore.computeCatalogVersion, using Guava's little-endian writes."""
     connector = properties["connector.name"]
     values = {key: value for key, value in properties.items() if key != "connector.name"}
     digest = hashlib.sha256()
@@ -186,7 +186,7 @@ def _completed_event(
         not isinstance(query_id, str)
         or not _QUERY_ID.fullmatch(query_id)
         or state not in {"FINISHED", "FAILED"}
-        or context.get("serverVersion") != "483"
+        or context.get("serverVersion") != "484"
     ):
         raise ValueError
     try:

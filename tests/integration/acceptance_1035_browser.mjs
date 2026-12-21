@@ -126,7 +126,7 @@ try {
       `${env}-preview-access`,
     );
   }
-  container("trinodb/trino:483", "stop");
+  container("trinodb/trino:484", "stop");
   browser("open", `${base}/assets/warehouse%2Forders?env=prod&tab=data`);
   browser("reload");
   browser("wait", "--text", "Trino preview service is unavailable");
@@ -148,7 +148,7 @@ try {
       .length,
     1,
   );
-  container("trinodb/trino:483", "start");
+  container("trinodb/trino:484", "start");
   await trinoReady();
   browser("find", "role", "button", "click", "--name", "Try again");
   browser("wait", ".cm-content");
@@ -188,7 +188,7 @@ try {
     }),
   );
 } finally {
-  for (const image of ["trinodb/trino:483", "postgres:18-alpine"]) {
+  for (const image of ["trinodb/trino:484", "postgres:18-alpine"]) {
     try {
       container(image, "start");
     } catch (error) {

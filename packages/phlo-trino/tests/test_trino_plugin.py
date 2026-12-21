@@ -6,6 +6,7 @@ digest with no local build, and that every runtime file copied into
 """
 
 import json
+import re
 import tomllib
 from fnmatch import fnmatch
 from pathlib import Path
@@ -35,7 +36,7 @@ def test_trino_uses_the_upstream_image_without_a_local_build():
     service_definition = TrinoServicePlugin().service_definition
 
     assert service_definition["image"] == (
-        "trinodb/trino:483@sha256:db58cc93e593a2706553745f276bb119c9810e69918be56ecde088ba7ccb0534"
+        "trinodb/trino:484@sha256:0d22d9d4333a49dbb3194118d9a14e6726ed90f7eb76afdfe883df90a8b6ece1"
     )
     assert "build" not in service_definition
     assert all(file_spec["source"] != "Dockerfile" for file_spec in service_definition["files"])
@@ -109,7 +110,7 @@ def test_optional_preview_bundle_pins_distinct_read_only_refs_with_budgets():
     assert config["query.max-scan-physical-bytes"] == "256MB"
     assert config["http-server.https.keystore.key"] == "${ENV:TRINO_HTTPS_KEYSTORE_PASSWORD}"
     assert config["internal-communication.shared-secret"] == "${ENV:TRINO_INTERNAL_SHARED_SECRET}"
-    # Trino 483 authorizes manager defaults like user overrides, so a deny rule
+    # Trino 484 authorizes manager defaults like user overrides, so a deny rule
     # rejects ordinary SELECTs if the bundle installs a session-property manager.
     assert not (preview / "session-property-config.properties").exists()
     assert not (preview / "session-property-config.json").exists()
@@ -161,8 +162,46 @@ def test_trino_is_healthy_only_once_it_has_finished_starting():
     # A disabled preview is healthy without being asked; `a || b && c` would ask it anyway.
     assert tests[-1].startswith("[ -f /etc/trino/disabled ] || {")
     for test in tests:
-        assert "/v1/info |" in test
+        assert "/v1/info)" in test
         assert '"starting":false' in test
+        # The Trino 484 image has no grep, sed or awk.
+        assert not re.search(r"\b(grep|sed|awk)\b", test)
+
+
+def test_trino_scripts_use_only_tools_the_image_ships():
+    """Trino 484's hardened image has bash and coreutils but no grep, sed or awk."""
+    from importlib import resources
+
+    package = resources.files("phlo_trino")
+    scripts = [
+        "entrypoint.sh",
+        "phlo-sql.sh",
+        "tls/entrypoint.sh",
+        "preview/entrypoint.sh",
+    ]
+    for name in scripts:
+        text = package.joinpath(name).read_text(encoding="utf-8")
+        code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+        assert not re.search(r"\b(grep|sed|awk)\b", code), name
+
+
+def test_trino_runs_the_launcher_and_names_the_node():
+    """Trino 484 removed run-trino; the launcher needs node.id from node.properties."""
+    from importlib import resources
+
+    import yaml
+
+    package = resources.files("phlo_trino")
+    for name in ("service.yaml", "preview-service.yaml"):
+        service = yaml.safe_load(package.joinpath(name).read_text(encoding="utf-8"))
+        assert service["compose"]["command"] == [
+            "/usr/lib/trino/bin/launcher",
+            "run",
+            "--etc-dir",
+            "/etc/trino",
+        ]
+    properties = package.joinpath("node.properties").read_text(encoding="utf-8").splitlines()
+    assert "node.id=${ENV:HOSTNAME}" in properties
 
 
 def _healthchecks(document):

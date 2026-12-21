@@ -8,6 +8,15 @@ source_dir=/var/lib/phlo-preview/server
 templates=/etc/trino-preview
 config=/etc/trino
 
+# The Trino image has no grep or sed, so files are filtered with bash builtins.
+# Print each line of a file, as `while read` sees it.
+each_line() {
+    local line
+    while IFS= read -r line || [ -n "$line" ]; do
+        printf '%s\n' "$line"
+    done <"$1"
+}
+
 idle() {
     echo "trino-preview: $1" >&2
     touch "$config/disabled"
@@ -37,24 +46,36 @@ cp "$templates/jvm.config" "$templates/node.properties" "$config/"
 cp "$templates/access-control.properties" "$templates/password-authenticator.properties" \
     "$templates/resource-groups.properties" "$config/"
 # The certificate is a PEM key and chain, so the keystore needs no password.
-sed -e '/^http-server.https.keystore.key=/d' \
-    -e 's#^http-server.https.keystore.path=.*#http-server.https.keystore.path=/etc/trino/secrets/server.pem#' \
-    "$templates/config.properties.template" >"$config/config.properties"
+each_line "$templates/config.properties.template" | while IFS= read -r line; do
+    case "$line" in
+        http-server.https.keystore.key=*) ;;
+        http-server.https.keystore.path=*) echo "http-server.https.keystore.path=/etc/trino/secrets/server.pem" ;;
+        *) printf '%s\n' "$line" ;;
+    esac
+done >"$config/config.properties"
 # Every user on this server is a preview identity, so all share the bounded group.
-sed -e 's/"phlo_api_preview_(prod|staging)"/"phlo_api_preview_.*"/' \
-    "$templates/resource-groups.json" >"$config/preview/resource-groups.json"
+each_line "$templates/resource-groups.json" | while IFS= read -r line; do
+    printf '%s\n' "${line/'"phlo_api_preview_(prod|staging)"'/'"phlo_api_preview_.*"'}"
+done >"$config/preview/resource-groups.json"
 # Column masks and row filters from phlo.yaml access_policies, when set, are added
 # as the rules' "tables" so no Query page identity can read what they hide. The
 # image has no JSON tool, so append to phlo-api's pretty-printed object.
 build_rules() {
     local rules="$config/preview/access-control.json"
     if [ -f "$templates/table-rules.json" ]; then
-        if grep -q '"tables"' "$source_dir/access-control.json"; then
+        local source
+        source="$(<"$source_dir/access-control.json")"
+        if [[ "$source" == *'"tables"'* ]]; then
             echo "trino-preview: the preview rules already have table rules; cannot add access_policies." >&2
             return 1
         fi
         {
-            sed '$d' "$source_dir/access-control.json"
+            # Every line but the last, the object's closing brace.
+            local lines
+            mapfile -t lines <"$source_dir/access-control.json"
+            if ((${#lines[@]} > 1)); then
+                printf '%s\n' "${lines[@]:0:${#lines[@]}-1}"
+            fi
             printf '  ,"tables": '
             cat "$templates/table-rules.json"
             printf '}\n'
@@ -82,8 +103,12 @@ while read -r catalog ref; do
         exit 1
     fi
     {
-        grep -v -e '^iceberg.rest-catalog.prefix=' -e '^iceberg.security=' \
-            /etc/trino-source/iceberg.properties
+        each_line /etc/trino-source/iceberg.properties | while IFS= read -r line; do
+            case "$line" in
+                iceberg.rest-catalog.prefix=* | iceberg.security=*) ;;
+                *) printf '%s\n' "$line" ;;
+            esac
+        done
         echo "iceberg.rest-catalog.prefix=$ref"
         echo "iceberg.security=READ_ONLY"
     } >"$config/catalog/$catalog.properties"

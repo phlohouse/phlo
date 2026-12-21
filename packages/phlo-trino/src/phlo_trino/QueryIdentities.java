@@ -19,7 +19,7 @@ import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 
 public class QueryIdentities {
-    // Trino 483 verifies PBKDF2WithHmacSHA1 with the stored hash's key length.
+    // Trino 484 verifies PBKDF2WithHmacSHA1 with the stored hash's key length.
     private static final int ITERATIONS = 600_000;
     private static final Pattern USER = Pattern.compile("[a-z0-9][a-z0-9_.-]*");
     // People are named by the identity provider's token, often an email address.
