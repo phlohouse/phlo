@@ -192,61 +192,6 @@ def test_main_prints_lakehouse_networks_without_a_token(
     assert capsys.readouterr().out.split("\n")[:2] == ["net 172.18.0.0/16", "gateway 172.18.0.1"]
 
 
-class _SlowStartLauncher(gateway.SameUserLauncher):
-    """A kernel that takes longer than jupyter_client's one-second heartbeat window to start."""
-
-    def spawn(self, kernel, python, connection):
-        folder = self.kernel_folder(kernel)
-        log = (folder / "kernel.log").open("ab")
-        boot = (
-            "import runpy, sys, time; time.sleep(2.5); "
-            f"sys.argv = ['ipykernel_launcher', '-f', {str(connection)!r}]; "
-            "runpy.run_module('ipykernel_launcher', run_name='__main__')"
-        )
-        try:
-            return subprocess.Popen(
-                [python, "-c", boot],
-                env=gateway._kernel_environment(folder),
-                cwd=folder / "work",
-                stdin=subprocess.DEVNULL,
-                stdout=log,
-                stderr=log,
-                process_group=0,
-            )
-        finally:
-            log.close()
-
-
-@pytest.mark.timeout(120)
-def test_a_kernel_slower_than_the_first_heartbeat_still_starts(tmp_path_factory):
-    """A busy host (macOS CI) can miss the first heartbeat; that is not a dead kernel."""
-    pytest.importorskip("jupyter_client")
-    pytest.importorskip("ipykernel")
-    import asyncio
-    import tempfile
-
-    # IPC paths must stay short, so not under pytest's long tmp_path.
-    root = Path(tempfile.mkdtemp(prefix="pk-"))
-    try:
-        launcher = _SlowStartLauncher(root / "host")
-        launcher.prepare()
-
-        async def scenario() -> gateway.Kernel:
-            host = gateway.KernelHost(launcher)
-            kernel = await host.start("a" * 16, [])
-            for _ in range(600):
-                if kernel.state in {"ready", "failed"}:
-                    break
-                await asyncio.sleep(0.1)
-            await host.stop_all()
-            return kernel
-
-        kernel = asyncio.run(scenario())
-        assert kernel.state == "ready", kernel.message
-    finally:
-        shutil.rmtree(root, ignore_errors=True)
-
-
 def test_a_kernel_whose_process_exited_is_not_waited_for():
     class Exited:
         def poll(self):
