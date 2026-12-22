@@ -27,6 +27,8 @@ If you want to understand the ideas behind that workflow, follow [Learn Phlo fro
 4. **Choose a realistic pattern:** browse the [example lakehouses](guides/example-lakehouses.md) by source, architecture, or failure mode.
 5. **Operate what you built:** use [Monitor and debug](guides/monitor-and-debug.md), then read the [support matrix](reference/support-matrix.md) before relying on a component.
 
+Working with a coding agent? [Use Phlo with coding agents](getting-started/coding-agents.md) gives it the docs as Markdown and tools for your running stack.
+
 ## Understand how Phlo works
 
 Read these when you want the reasoning behind the design, not steps:

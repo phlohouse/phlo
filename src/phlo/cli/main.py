@@ -45,7 +45,7 @@ def cli(ctx: click.Context, no_color: bool) -> None:
 
     Build and inspect lakehouse workflows locally with minimal boilerplate.
 
-    Documentation: https://github.com/phlohouse/phlo
+    Documentation: https://phlohouse.com/docs
     """
     if no_color or os.environ.get("NO_COLOR"):
         disable_color(ctx)
@@ -623,7 +623,7 @@ def init(
             click.echo(f"  {step_number}. {next_step}")
             step_number += 1
 
-        click.echo("\nDocumentation: https://github.com/phlohouse/phlo")
+        click.echo("\nDocumentation: https://phlohouse.com/docs")
 
     except click.ClickException:
         _rollback_failed_init(project_dir, project_existed, before)

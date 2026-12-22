@@ -33,7 +33,7 @@ def _docs_url_pages() -> list[tuple[str, str]]:
 
 def test_docs_url_links_the_published_site() -> None:
     assert docs_url("guides/secure-the-stack") == (
-        "https://phlohouse.github.io/phlo/docs/guides/secure-the-stack"
+        "https://phlohouse.com/docs/guides/secure-the-stack"
     )
     assert docs_url("guides/troubleshoot-errors.md", "phlo-002").endswith(
         "/docs/guides/troubleshoot-errors#phlo-002"

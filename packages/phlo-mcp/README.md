@@ -109,6 +109,7 @@ lists each legacy route with its replacement.
 These tools also require `env`, and return the `/api/v1` object for that
 environment:
 
+- `get_service_status` returns each service's health from `/api/v1/services`.
 - `search_assets` and `search_runs` call `/api/v1/search` with `kind=asset` or
   `kind=run`. Without a `query`, `search_runs` returns the `list_runs` page.
 - `get_quality_results` reads every page of `/api/v1/quality-checks`, then

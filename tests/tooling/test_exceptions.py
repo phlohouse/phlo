@@ -38,8 +38,7 @@ def test_phlo_error_formats_message_with_code_suggestions_cause_and_docs() -> No
     assert "  2. Confirm field names match source data" in message
     assert "Caused by: ValueError: missing field: observation_id" in message
     assert (
-        "Documentation: https://phlohouse.github.io/phlo/docs/guides/troubleshoot-errors#phlo-002"
-        in message
+        "Documentation: https://phlohouse.com/docs/guides/troubleshoot-errors#phlo-002" in message
     )
 
 
@@ -56,7 +55,7 @@ def test_phlo_error_formats_minimal_message_without_optional_sections() -> None:
     assert "Caused by:" not in message
     assert message == (
         "PhloError (PHLO-301): DLT source failed\n\n"
-        "Documentation: https://phlohouse.github.io/phlo/docs/guides/troubleshoot-errors#phlo-301"
+        "Documentation: https://phlohouse.com/docs/guides/troubleshoot-errors#phlo-301"
     )
 
 

@@ -139,7 +139,7 @@ The principal manifests are [PostgreSQL](../../packages/phlo-postgres/src/phlo_p
 | Preview | `superset` | Superset metadata and application state |
 | Development only | `pgweb` | Direct PostgreSQL browser; blocked in regulated mode |
 
-Some optional manifests currently say `default: true`, notably Superset and pgweb. That flag affects selection only. Their preview and development-only support tiers still apply. Select profiles explicitly and inspect `phlo services config` or the generated compose before deployment.
+Some optional manifests currently say `default: true`, notably Superset and pgweb. That flag affects selection only. Their preview and development-only support tiers still apply. Select profiles explicitly and inspect `phlo services list` or the generated compose before deployment.
 
 The generated reference lists optional host-port defaults and their override
 variables. Services without a host mapping, such as oauth2-proxy in its primary

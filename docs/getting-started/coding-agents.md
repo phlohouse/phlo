@@ -1,0 +1,60 @@
+# Use Phlo with coding agents
+
+This page sets up a coding agent, such as Claude Code, Cursor or Codex, to work on a Phlo project. The agent gets two things: documentation it can read as plain text, and, if you want it, an MCP server that reads your running lakehouse.
+
+## Give the agent the docs
+
+| What | Where |
+| --- | --- |
+| Index of every page, with a summary each | `https://phlohouse.com/llms.txt` |
+| Every page in one file | `https://phlohouse.com/llms-full.txt` |
+| One page as Markdown | add `.md` to the page URL |
+| Agent skill that points at all of the above | `https://phlohouse.com/skill.md` |
+
+`phlo init` writes an `AGENTS.md` in your project that already points agents at these. To install the skill for Claude Code in one project:
+
+```bash
+mkdir -p .claude/skills/phlo
+curl -fsSL https://phlohouse.com/skill.md -o .claude/skills/phlo/SKILL.md
+```
+
+## Let the agent ask the CLI
+
+The CLI describes itself, so an agent does not have to guess flags. Only the commands of your installed packages appear:
+
+```bash
+uv run phlo commands --json
+uv run phlo doctor --json
+uv run phlo materialize dlt_events --partition 2025-01-15 --dry-run
+```
+
+`--json` prints one machine-readable result, and `--dry-run` previews a command without running it. The [CLI reference](../reference/cli.md) lists which commands support each.
+
+## Connect the MCP server
+
+`phlo-mcp` gives an agent tools to read assets, runs, quality results, lineage, logs and service health from your running stack. It talks to `phlo-api`, which the default stack runs on port 4000.
+
+Add it to the project, then write the client configuration:
+
+```bash
+uv add phlo-mcp
+uv run phlo mcp install claude-code
+```
+
+The client names are `claude-code`, `cursor`, `vscode` and `amp`. Add `--dry-run` to see the configuration without writing it. The command writes to the client's configuration in your home directory, and the server it starts belongs to the project you ran it in.
+
+Check what the agent will see:
+
+```bash
+uv run phlo mcp tools
+```
+
+The server only reads by default. Tools that materialise, retry, cancel or backfill need `--enable-write-tools` and an API token, and default to a dry run. See the [`phlo-mcp` README](../../packages/phlo-mcp/README.md) for scopes and transports.
+
+## What to tell the agent
+
+Ask for the outcome and let it read the docs, for example:
+
+> Read https://phlohouse.com/llms.txt, then add an ingestion asset for this API with a Pandera schema, and prove it with a dry run.
+
+> The last run of `dlt_events` failed. Use `phlo why dlt_events` and fix the cause.

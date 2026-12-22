@@ -11,6 +11,7 @@ Exposes the phlo_mcp MCP server through phlo.plugins.base CLI plugin registratio
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -140,14 +141,7 @@ def prompts_cmd(output_json: bool) -> None:
 @click.option("--json", "output_json", is_flag=True, help="Emit machine-readable JSON.")
 def install_cmd(client: str, dry_run: bool, output_json: bool) -> None:
     """Print or write an MCP client configuration snippet."""
-    snippet = {
-        "mcpServers": {
-            "phlo": {
-                "command": "phlo",
-                "args": ["mcp", "serve", "--transport", "stdio"],
-            }
-        }
-    }
+    snippet = {"mcpServers": {"phlo": _server_launch(Path.cwd())}}
     target = _client_config_target(client)
     if not dry_run:
         _write_client_config(target, snippet)
@@ -162,6 +156,18 @@ def install_cmd(client: str, dry_run: bool, output_json: bool) -> None:
         click.echo(json_envelope(data=payload))
         return
     click.echo(json_envelope(data=payload) if dry_run else f"Wrote Phlo MCP config to {target}")
+
+
+def _server_launch(project: Path) -> dict[str, Any]:
+    """How an MCP client, started outside any virtual environment, runs the server.
+
+    A uv project's ``phlo`` is only on PATH through ``uv run``, and the client
+    may start the server from another directory, so name the project.
+    """
+    serve = ["mcp", "serve", "--transport", "stdio"]
+    if (project / "pyproject.toml").is_file() and shutil.which("uv"):
+        return {"command": "uv", "args": ["run", "--directory", str(project), "phlo", *serve]}
+    return {"command": shutil.which("phlo") or "phlo", "args": serve}
 
 
 def _write_client_config(target: Path, snippet: dict[str, Any]) -> None:

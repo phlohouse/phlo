@@ -2,6 +2,7 @@
   "title": "Getting Started",
   "pages": [
     "install",
-    "first-pipeline"
+    "first-pipeline",
+    "coding-agents"
   ]
 }
