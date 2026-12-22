@@ -24,7 +24,7 @@ Cloud Storage, configures those clients itself: its provider implements
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Protocol, runtime_checkable
 from urllib.parse import urlsplit
@@ -90,6 +90,28 @@ class AddressableObjectStore(Protocol):
     """An ``object_store`` provider that says where its data lives."""
 
     def addressing(self) -> ObjectStoreAddressing: ...
+
+
+@dataclass(frozen=True, slots=True)
+class S3Access:
+    """How a client in this process reaches an S3 store, with the store's own keys."""
+
+    endpoint: str
+    access_key: str
+    secret_key: str = field(repr=False)
+
+
+@runtime_checkable
+class S3AccessibleObjectStore(Protocol):
+    """An ``object_store`` provider that hands clients its address and keys.
+
+    A store that runs with the stack implements it: inside the stack the
+    endpoint is the service's own address, on this machine the one it is
+    published on. The keys are the store's; a key this process can't read is
+    empty, and the caller refuses to go on without it.
+    """
+
+    def s3_access(self) -> S3Access: ...
 
 
 @runtime_checkable
@@ -245,6 +267,8 @@ __all__ = [
     "ListedObject",
     "ObjectListPage",
     "CheckableObjectStore",
+    "S3Access",
+    "S3AccessibleObjectStore",
     "ObjectStoreUnreachable",
     "BUNDLED_ENDPOINT",
     "BUNDLED_REGION",

@@ -53,7 +53,7 @@ from phlo.capabilities import (
     ResourceSpec,
     SecurityAdvisorSpec,
 )
-from phlo.config.object_store import ObjectStoreAddressing
+from phlo.config.object_store import ObjectStoreAddressing, S3Access
 from phlo.config.secrets import require_secret
 from phlo.connect import ConnectContext, ConnectEndpoint
 from phlo.connect.storage import object_store_endpoint
@@ -214,6 +214,17 @@ class MinioObjectStoreProvider:
             endpoint=f"{http_scheme()}://minio:9000",
             region=settings.s3_region,
             path_style=True,
+        )
+
+    def s3_access(self) -> S3Access:
+        """MinIO's address from this process and the project's MinIO root keys."""
+        from phlo_minio.settings import get_settings
+
+        settings = get_settings()
+        return S3Access(
+            endpoint=settings.minio_url(),
+            access_key=settings.minio_root_user,
+            secret_key=settings.minio_root_password,
         )
 
 

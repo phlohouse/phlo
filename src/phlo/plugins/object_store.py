@@ -5,6 +5,9 @@
    ``AWS_REGION``, ``S3_PATH_STYLE_ACCESS``).
 2. Elsewhere (the host, or a container the stack does not configure) the
    selected ``object_store`` capability answers through ``addressing()``.
+   phlo.yaml selects it with ``capabilities.defaults.object_store``, an
+   ``object_store`` block, or by enabling the service that provides it
+   (``services.enabled: [seaweedfs]``, as in-stack services are bound).
 3. Without either, the bundled MinIO layout applies, as it always has.
 
 A provider that phlo.yaml selects but this process cannot load is an error,
@@ -68,10 +71,37 @@ def _refuse_missing_selection() -> None:
         )
 
 
+def _enabled_store_name() -> str | None:
+    """The object store whose service phlo.yaml enables, when exactly one is.
+
+    Enabling a store's service (and disabling MinIO) is how a project swaps its
+    in-stack store, and every in-stack service follows it. Clients outside the
+    stack must follow it too, not the installed default.
+    """
+    from phlo.config.project import load_project_config
+
+    try:
+        services = load_project_config().get("services")
+    except Exception:  # an unreadable phlo.yaml is reported where it is loaded
+        return None
+    if not isinstance(services, Mapping):
+        return None
+    enabled = services.get("enabled") or []
+    disabled = set(services.get("disabled") or [])
+    if not isinstance(enabled, list):
+        return None
+    if not get_capability_registry().list("object_store"):
+        _register_object_stores()
+    stores = {spec.name for spec in get_capability_registry().list("object_store")}
+    names = [name for name in enabled if name in stores and name not in disabled]
+    return names[0] if len(set(names)) == 1 else None
+
+
 def _resolved_provider() -> Any | None:
     if not get_capability_registry().list("object_store"):
         _register_object_stores()
-    resolution = resolve_capability("object_store")
+    name = None if configured_capability_name("object_store") else _enabled_store_name()
+    resolution = resolve_capability("object_store", name)
     if resolution is None:
         _refuse_missing_selection()
     return resolution.provider if resolution else None
@@ -79,7 +109,19 @@ def _resolved_provider() -> Any | None:
 
 def selected_object_store() -> Any | None:
     """The object store provider phlo.yaml selects, or None when it selects none."""
-    if not configured_capability_name("object_store"):
+    if not configured_capability_name("object_store") and not _enabled_store_name():
+        return None
+    return _resolved_provider()
+
+
+def enabled_object_store() -> Any | None:
+    """The provider of the in-stack store phlo.yaml switches on by name, or None.
+
+    Only ``services.enabled`` counts here, not a capability default or an
+    ``object_store`` block: the store runs with the stack, so its own keys
+    reach it.
+    """
+    if configured_capability_name("object_store") or not _enabled_store_name():
         return None
     return _resolved_provider()
 
@@ -120,4 +162,9 @@ def object_store_clients(
     )
 
 
-__all__ = ["object_store_addressing", "object_store_clients", "selected_object_store"]
+__all__ = [
+    "enabled_object_store",
+    "object_store_addressing",
+    "object_store_clients",
+    "selected_object_store",
+]

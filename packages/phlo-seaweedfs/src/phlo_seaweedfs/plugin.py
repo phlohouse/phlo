@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Any
 
 from phlo.capabilities import ConnectEndpointSpec, ObjectStoreSpec, ResourceSpec
-from phlo.config.object_store import ObjectStoreAddressing
+from phlo.config.object_store import ObjectStoreAddressing, S3Access
 from phlo.config.secrets import require_secret
 from phlo.connect import ConnectContext, ConnectEndpoint
 from phlo.connect.storage import object_store_endpoint
@@ -66,6 +66,17 @@ class SeaweedfsObjectStoreProvider:
             endpoint=f"http://seaweedfs:{S3_PORT}",
             region=get_settings().s3_region,
             path_style=True,
+        )
+
+    def s3_access(self) -> S3Access:
+        """The gateway's address from this process and the project's SeaweedFS keys."""
+        from phlo_seaweedfs.settings import get_settings
+
+        settings = get_settings()
+        return S3Access(
+            endpoint=f"http://{settings.seaweedfs_endpoint()}",
+            access_key=settings.seaweedfs_access_key,
+            secret_key=settings.seaweedfs_secret_key,
         )
 
 

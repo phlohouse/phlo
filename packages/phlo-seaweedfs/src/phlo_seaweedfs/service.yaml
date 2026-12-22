@@ -6,8 +6,8 @@ upgrade:
 category: core
 default: false
 
-# The object-store role. Enable seaweedfs and disable minio to move every
-# object-store consumer (Trino, Nessie, Dagster, ...) onto SeaweedFS.
+# The object-store role. Enabling seaweedfs in phlo.yaml puts it in place of
+# MinIO for every object-store consumer (Trino, Nessie, Dagster, ...).
 provides:
   object_store:
     # Where phlo keeps tables (root/warehouse) and staged files (root/stage),
@@ -92,6 +92,15 @@ dev:
     AWS_ACCESS_KEY_ID: ${SEAWEEDFS_ACCESS_KEY:-phloadmin}
     AWS_SECRET_ACCESS_KEY: ${SEAWEEDFS_SECRET_KEY}
   health_check: http://127.0.0.1:${SEAWEEDFS_S3_PORT:-8333}/healthz
+
+hooks:
+  post_start:
+    # A killed writer leaves half-finished uploads; SeaweedFS only drops them
+    # when the bucket has a rule for it.
+    - name: expire-uploads
+      requires: phlo_seaweedfs
+      command: [python3, -m, phlo_seaweedfs.hooks, expire-uploads]
+      timeout_seconds: 60
 
 env_vars:
   SEAWEEDFS_ACCESS_KEY:

@@ -6,7 +6,7 @@ requires = [
 ]
 
 [project]
-dependencies = ["phlo>=0.20.0,<0.21"]
+dependencies = ["botocore>=1.40", "phlo>=0.20.0,<0.21"]
 description = "SeaweedFS service plugin for Phlo"
 name = "phlo-seaweedfs"
 license = "AGPL-3.0-or-later"

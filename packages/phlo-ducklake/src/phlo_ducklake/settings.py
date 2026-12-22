@@ -11,6 +11,7 @@ machines share.
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -201,11 +202,18 @@ class DuckLakeSettings(BaseConfig):
         return ".".join('"' + part.replace('"', '""') + '"' for part in parts)
 
     def project_object_store(self) -> Any | None:
-        """Return the addressing of phlo.yaml's S3 ``object_store`` block, or None.
+        """Return the addressing of the project's S3 object store, or None.
 
-        Only an explicit block counts: the bundled MinIO of an Iceberg stack is
-        not where a DuckLake keeps its data unless DUCKLAKE_DATA_PATH says so.
+        Two stores count: phlo.yaml's S3 ``object_store`` block, and an in-stack
+        store phlo.yaml switches on by name (``services.enabled: [seaweedfs]``),
+        whose endpoint is the one this process reaches it on. The bundled MinIO
+        of a stack that merely includes it is not where a DuckLake keeps its
+        data unless DUCKLAKE_DATA_PATH says so.
         """
+        bundled = self._bundled_store()
+        if bundled is not None:
+            addressing, access = bundled
+            return replace(addressing, endpoint=access.endpoint)
         from phlo.config.project import load_project_config
 
         if not isinstance(load_project_config(self._root()).get("object_store"), dict):
@@ -218,6 +226,24 @@ class DuckLakeSettings(BaseConfig):
             return None
         addressing = provider.addressing()
         return addressing if addressing.protocol == "s3" else None
+
+    def _bundled_store(self) -> tuple[Any, Any] | None:
+        """The addressing and client access of an in-stack store phlo.yaml switches on."""
+        from phlo.config.object_store import AddressableObjectStore, S3AccessibleObjectStore
+        from phlo.config.project import load_project_config
+        from phlo.plugins.object_store import enabled_object_store
+
+        if isinstance(load_project_config(self._root()).get("object_store"), dict):
+            return None
+        provider = enabled_object_store()
+        if not isinstance(provider, AddressableObjectStore) or not isinstance(
+            provider, S3AccessibleObjectStore
+        ):
+            return None
+        addressing = provider.addressing()
+        if addressing.protocol != "s3":
+            return None
+        return addressing, provider.s3_access()
 
     def data_path(self) -> str:
         """Return the data directory, with a trailing slash as DuckLake expects."""
@@ -291,6 +317,8 @@ class DuckLakeSettings(BaseConfig):
         else:
             key_id = self.ducklake_s3_access_key_id.strip()
             secret = self.ducklake_s3_secret_access_key.get_secret_value().strip()
+            if not (key_id and secret):
+                key_id, secret = self._bundled_keys(data) or (key_id, secret)
             missing = [
                 name
                 for name, value in (
@@ -311,6 +339,8 @@ class DuckLakeSettings(BaseConfig):
                         "Or set the project's S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY secrets",
                         "Or set DUCKLAKE_S3_CREDENTIAL_CHAIN=true to use the machine's "
                         "AWS credentials (environment, profile or instance role)",
+                        "For a store that runs with the stack, set that store's own "
+                        "secret key with `phlo secrets set`",
                     ],
                 )
             options["key_id"] = key_id
@@ -319,6 +349,16 @@ class DuckLakeSettings(BaseConfig):
         # Only the lake's own files use these credentials.
         options["scope"] = data
         return EngineSecret(kind="s3", options=options)
+
+    def _bundled_keys(self, data: str) -> tuple[str, str] | None:
+        """The keys of the in-stack store phlo.yaml switches on, when ``data`` is in its bucket."""
+        bundled = self._bundled_store()
+        if bundled is None:
+            return None
+        addressing, access = bundled
+        if urlsplit(addressing.root).netloc != urlsplit(data).netloc:
+            return None
+        return access.access_key, access.secret_key
 
     def extension_directory(self) -> str:
         """Return the DuckDB extension directory to use."""
