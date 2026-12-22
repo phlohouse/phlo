@@ -178,7 +178,7 @@ def s3_client_access(
         if isinstance(provider, S3AccessibleObjectStore):
             own = provider.s3_access()
             if not endpoint or (
-                not inside_container() and _same_host(endpoint, provider.addressing().endpoint)
+                not inside_container() and _same_address(endpoint, provider.addressing().endpoint)
             ):
                 endpoint = own.endpoint
             access_key = access_key or own.access_key
@@ -220,8 +220,10 @@ def keep_client_storage_address(catalog: Any) -> Any:
     return catalog
 
 
-def _same_host(url: str, other: str) -> bool:
-    return (urlsplit(url).hostname or "") == (urlsplit(other).hostname or "")
+def _same_address(url: str, other: str) -> bool:
+    """Whether two URLs name one host and port; TLS changes only the scheme."""
+    first, second = urlsplit(url), urlsplit(other)
+    return (first.hostname, first.port) == (second.hostname, second.port)
 
 
 __all__ = [

@@ -187,8 +187,8 @@ def test_clients_configure_themselves_for_s3_and_refuse_another_protocol_without
         ({"enabled": ["store"], "disabled": ["minio"]}, "store"),
         ({"enabled": ["store", "trino"]}, "store"),
         ({"enabled": ["store", "minio"]}, None),
-        # A name in both lists runs, for the stack as for phlo's own code.
-        ({"enabled": ["store"], "disabled": ["store"]}, "store"),
+        # Disabling wins, for the stack as for phlo's own code.
+        ({"enabled": ["store"], "disabled": ["store"]}, None),
         ({}, None),
     ],
 )

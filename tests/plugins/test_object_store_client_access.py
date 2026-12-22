@@ -60,12 +60,22 @@ def test_the_store_supplies_its_published_address_and_keys(
     assert access == S3Access("http://localhost:19555", "store-key", "store-secret", "STORE_SECRET")
 
 
-def test_the_callers_own_settings_win(monkeypatch: pytest.MonkeyPatch, on_host: None) -> None:
+@pytest.mark.parametrize(
+    ("own", "reached"),
+    [
+        ("http://127.0.0.1:7000", "http://127.0.0.1:7000"),
+        # Another server on the store's host is not the store.
+        ("http://teststore:4566", "http://localhost:4566"),
+    ],
+)
+def test_the_callers_own_settings_win(
+    monkeypatch: pytest.MonkeyPatch, on_host: None, own: str, reached: str
+) -> None:
     _select(monkeypatch, _Store())
     access = object_store.s3_client_access(
-        endpoint="http://127.0.0.1:7000", access_key="mine", secret_key="my-secret", secret_name="X"
+        endpoint=own, access_key="mine", secret_key="my-secret", secret_name="X"
     )
-    assert access == S3Access("http://127.0.0.1:7000", "mine", "my-secret", "X")
+    assert access == S3Access(reached, "mine", "my-secret", "X")
 
 
 def test_a_key_nobody_has_stays_empty(monkeypatch: pytest.MonkeyPatch, on_host: None) -> None:

@@ -414,11 +414,17 @@ def test_without_an_object_store_block_the_bundled_provider_stays() -> None:
 
 
 @pytest.mark.parametrize(
-    ("enabled", "running"),
-    [(["other-store"], "other-store"), (["minio", "other-store"], "minio"), ([], "minio")],
+    ("enabled", "disabled", "running"),
+    [
+        (["other-store"], [], "other-store"),
+        (["minio", "other-store"], [], "minio"),
+        # Disabling wins over enabling.
+        (["other-store"], ["other-store"], "minio"),
+        ([], [], "minio"),
+    ],
 )
 def test_enabling_one_object_store_puts_it_in_the_bundled_ones_place(
-    enabled: list[str], running: str
+    enabled: list[str], disabled: list[str], running: str
 ) -> None:
     other = ServiceDefinition(
         name="other-store",
@@ -427,7 +433,7 @@ def test_enabling_one_object_store_puts_it_in_the_bundled_ones_place(
     )
     services = _expand_with_config(
         [MINIO, MINIO_SETUP, ENGINE],
-        {"services": {"enabled": enabled}},
+        {"services": {"enabled": enabled, "disabled": disabled}},
         available=(MINIO, MINIO_SETUP, other, ENGINE, CATALOG),
     )
     assert services["engine"].depends_on == ["catalog", running]

@@ -507,6 +507,8 @@ def get_enabled_disabled_service_names(config: dict | None) -> tuple[set[str], s
     Supports both state formats:
     - list form: ``services.enabled`` / ``services.disabled``
     - mapping form: ``services.<name>.enabled: true|false``
+
+    A service named both ways is disabled, as in the generated stack.
     """
     if not isinstance(config, dict):
         return set(), set()
@@ -529,5 +531,5 @@ def get_enabled_disabled_service_names(config: dict | None) -> tuple[set[str], s
         elif service_config.get("enabled") is True:
             enabled_names.add(normalized_name)
 
-    disabled_names.difference_update(enabled_names)
+    enabled_names.difference_update(disabled_names)
     return enabled_names, disabled_names
