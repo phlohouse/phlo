@@ -73,6 +73,7 @@ Read the list, then apply the plan as above. The files cannot be brought back, e
 
 phlo also refuses a clean-up when the catalogue cannot say which files are in use.
 
-## Do it on a schedule
+## Related
 
-The [maintenance settings](../reference/configuration.md) in `phlo.yaml` run these jobs without you. To delete old rows, rather than old files, see [Retain data](retain-data.md).
+- [Retain data](retain-data.md) to delete old rows on a schedule. It also reclaims the space they used.
+- [Back up and restore](back-up-and-restore.md) before you clean up a table for the first time.

@@ -244,6 +244,27 @@ def test_services_add_reports_a_package_it_cannot_install(
     assert "Traceback" not in result.output
 
 
+def test_adding_another_service_does_not_point_dagster_at_an_observer(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    """Without an observer running, every command would wait for one and warn."""
+    from phlo.cli.commands.services import add as add_module
+    from phlo.cli.main import cli
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("OBSERVE_HTTP_ENDPOINT", raising=False)
+    (tmp_path / "phlo.yaml").write_text("name: lake\n")
+    init = CliRunner().invoke(cli, ["services", "init", "--no-dev", "--force"])
+    assert init.exit_code == 0, init.output
+
+    result = CliRunner().invoke(add_module.add_cmd, ["postgrest", "--no-start"])
+
+    assert result.exit_code == 0, result.output
+    assert (
+        "OBSERVE_HTTP_ENDPOINT: http" not in (tmp_path / ".phlo" / "docker-compose.yml").read_text()
+    )
+
+
 def test_adding_the_observer_points_dagster_at_it(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path,

@@ -156,7 +156,7 @@ Phlo is not validated for GxP or other regulated use. Regulated mode and evidenc
 
 - [Install](docs/getting-started/install.md) and [build your first pipeline](docs/getting-started/first-pipeline.md)
 - [How Phlo works](docs/concepts/how-phlo-works.md) and [write-audit-publish](docs/concepts/write-audit-publish.md)
-- Guides: [ingest data](docs/guides/ingest-data.md), [add quality checks](docs/guides/add-quality-checks.md), [transform with dbt](docs/guides/transform-with-dbt.md), [choose your stack](docs/guides/choose-your-stack.md), [secure the stack](docs/guides/secure-the-stack.md), [back up and recover](docs/guides/maintain-and-recover.md), [upgrade Phlo](docs/guides/upgrade-phlo.md)
+- Guides: [ingest data](docs/guides/ingest-data.md), [add quality checks](docs/guides/add-quality-checks.md), [transform with dbt](docs/guides/transform-with-dbt.md), [choose your stack](docs/guides/choose-your-stack.md), [secure the stack](docs/guides/secure-the-stack.md), [back up and restore](docs/guides/back-up-and-restore.md), [upgrade Phlo](docs/guides/upgrade-phlo.md)
 - [Example lakehouses](examples/lakehouses) covering seventeen source and architecture patterns
 - Reference: [CLI](docs/reference/cli.md), [Python API](docs/reference/python-api.md), [configuration](docs/reference/configuration.md), [errors](docs/reference/errors.md)
 

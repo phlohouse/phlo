@@ -1,6 +1,6 @@
 # Python API reference
 
-The public APIs below are defined in `phlo`, `phlo-dlt`, `phlo-sling`, and `phlo-pandera`. Generated API pages are not emitted under the `python-reference` route by the current pymdx build, so this page does not link to that route.
+The public APIs below are defined in `phlo`, `phlo-dlt`, `phlo-sling`, and `phlo-pandera`.
 
 ## phlo.export
 
@@ -291,6 +291,9 @@ def event_quality() -> object:
 | `table` | `str` | required | Table or asset relation. |
 | `rules` | `list[Any]` | required | Provider-neutral quality rules. |
 | `provider_name` | `str` | `"pandera"` | Quality provider. |
+| `asset_key` | `str \| None` | the asset that writes `table` | Asset that the check is attached to. |
+| `blocking` | `bool` | `True` | Fail the run when a rule fails. `False` reports it as a warning. |
+| `full_table` | `bool` | `False` | On a partitioned asset, read every row and not only the partition that was loaded. |
 | `**kwargs` | `Any` | no default | Additional provider options. |
 
 ```python
@@ -301,9 +304,11 @@ import phlo
     table="raw.events",
     rules=[phlo.not_null("name"), phlo.unique("event_id")],
 )
-def event_rules() -> object:
-    return events
+def event_rules() -> None:
+    return None
 ```
+
+The function names the check, and its body is not used. The rules run after the asset has written the table. See [Add quality checks](../guides/add-quality-checks.md).
 
 ## Neutral quality rules
 
@@ -363,7 +368,7 @@ for parameters, scope, logical references, and publication-policy semantics.
 
 ## phlo.flow decorators
 
-Each decorator receives a function and registers a provider-neutral declaration.
+Each decorator registers a declaration about a table: who owns it, who reads it and what they can expect. None of them writes data or appears as an asset you can run. `phlo governance check` reads them, and the function body is not called.
 
 ### `publish`
 
@@ -378,11 +383,11 @@ Each decorator receives a function and registers a provider-neutral declaration.
 | `consumers` | `list[Consumer \| str] \| None` | `None` | Consumers. |
 | `sla` | `SLA \| None` | `None` | Service-level expectations. |
 | `description` | `str \| None` | `None` | Asset description. |
+| `approve` | `bool` | `False` | Hold publication until a person approves the run. See [write-audit-publish](../concepts/write-audit-publish.md). |
 
 ```python
 @phlo.publish(table="marts.daily_sales", owner="analytics")
-def daily_sales() -> object:
-    return build_daily_sales()
+def daily_sales() -> None: ...
 ```
 
 ### `observe`
@@ -398,8 +403,7 @@ def daily_sales() -> object:
 
 ```python
 @phlo.observe(table="marts.daily_sales", freshness_hours=24)
-def daily_sales_observation() -> object:
-    return daily_sales
+def daily_sales_observation() -> None: ...
 ```
 
 ### `contract`
@@ -417,8 +421,7 @@ def daily_sales_observation() -> object:
 
 ```python
 @phlo.contract(table="marts.daily_sales", owner="analytics")
-def daily_sales_contract() -> object:
-    return daily_sales
+def daily_sales_contract() -> None: ...
 ```
 
 ### `access`
@@ -433,8 +436,7 @@ def daily_sales_contract() -> object:
 
 ```python
 @phlo.access(table="marts.daily_sales", roles=["analyst"])
-def daily_sales_access() -> object:
-    return daily_sales
+def daily_sales_access() -> None: ...
 ```
 
 ### Backfills and schedules

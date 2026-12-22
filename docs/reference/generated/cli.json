@@ -2117,7 +2117,7 @@
         "json": true
       },
       "command": "phlo branch diff",
-      "description": "Show differences between branches.",
+      "description": "Show which tables differ between two branches as they are now.",
       "kind": "command",
       "package": "phlo-nessie",
       "parameters": [
@@ -3518,7 +3518,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Path to canonical schema JSON file",
+          "help": "Schema JSON file, such as one from `phlo migrate schema export-contract`",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -8047,7 +8047,7 @@
         "json": true
       },
       "command": "phlo migrate run",
-      "description": "Execute a migration spec.",
+      "description": "Load the source that a migration spec names into its table.",
       "kind": "command",
       "package": "phlo",
       "parameters": [

@@ -30,8 +30,43 @@ def test_contracts_snapshot_rejects_invalid_schema_without_traceback(monkeypatch
     )
 
     assert result.exit_code == 1
-    assert "Failed to read schema file" in result.output
+    assert "is not a schema or contract JSON file" in result.output
     assert "Traceback" not in result.output
+
+
+def test_contracts_snapshot_stores_an_exported_contract_in_the_project_database(
+    monkeypatch, tmp_path
+) -> None:
+    """The file that export-contract writes works as it is, with no database setting."""
+    for name in ("PHLO_REGISTRY_DB_URL", "PHLO_LINEAGE_DB_URL", "DAGSTER_PG_DB_CONNECTION_STRING"):
+        monkeypatch.delenv(name, raising=False)
+    contract = tmp_path / "events.json"
+    contract.write_text(
+        '{"contract_version": 1, "normalized_schema": {"fields": '
+        '[{"name": "id", "dtype": "int64", "nullable": false, "default": null, "metadata": {}}]}}',
+        encoding="utf-8",
+    )
+    stored: list[tuple[str, str, list[str]]] = []
+
+    class Registry:
+        def __init__(self, url: str) -> None:
+            self.url = url
+
+        def snapshot_schema(self, table, schema, **_kwargs) -> str:  # noqa: ANN001, ANN003
+            stored.append((self.url, table, [field.name for field in schema.fields]))
+            return "snapshot-1"
+
+    monkeypatch.setattr(schema_registry_cli, "SchemaRegistry", Registry)
+    monkeypatch.setattr(schema_registry_cli, "resolve_registry_db_url", lambda: None)
+    monkeypatch.setattr(schema_registry_cli, "project_database_url", lambda: "postgresql://project")
+
+    result = CliRunner().invoke(
+        schema_registry_cli.contracts,
+        ["snapshot", "--table", "raw.events", "--schema-file", str(contract)],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert stored == [("postgresql://project", "raw.events", ["id"])]
 
 
 def test_contracts_snapshot_authorizes_before_schema_file_read(monkeypatch, tmp_path) -> None:

@@ -64,7 +64,7 @@ Each guide solves one problem and assumes you have finished the first pipeline:
 | Collect and verify evidence | [Collect evidence](guides/collect-evidence.md) |
 | Add telemetry and alerts | [Add observability](guides/add-observability.md) |
 | Run Dagster on the host | [Develop natively](guides/develop-natively.md) |
-| Choose a maintenance or recovery runbook | [Maintain and recover](guides/maintain-and-recover.md) |
+| Fix a failed run | [Recover a failed run](guides/recover-a-failed-run.md) |
 | Upgrade packages and project configuration | [Upgrade Phlo](guides/upgrade-phlo.md) |
 | Find a complete example lakehouse | [Example lakehouses](guides/example-lakehouses.md) |
 

@@ -778,6 +778,71 @@
       "status": "introspected"
     },
     {
+      "class": "_ProjectDatabaseSettings",
+      "fields": [
+        {
+          "alias": "postgres_db",
+          "annotation": "<class 'str'>",
+          "default": "phlo",
+          "description": null,
+          "environment_names": [
+            "POSTGRES_DB"
+          ],
+          "name": "postgres_db",
+          "required": false
+        },
+        {
+          "alias": "postgres_host",
+          "annotation": "<class 'str'>",
+          "default": "postgres",
+          "description": null,
+          "environment_names": [
+            "POSTGRES_HOST"
+          ],
+          "name": "postgres_host",
+          "required": false
+        },
+        {
+          "alias": "postgres_password",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": null,
+          "environment_names": [
+            "POSTGRES_PASSWORD"
+          ],
+          "name": "postgres_password",
+          "required": false
+        },
+        {
+          "alias": "postgres_port",
+          "annotation": "<class 'int'>",
+          "default": 5432,
+          "description": null,
+          "environment_names": [
+            "POSTGRES_PORT"
+          ],
+          "name": "postgres_port",
+          "required": false
+        },
+        {
+          "alias": "postgres_user",
+          "annotation": "<class 'str'>",
+          "default": "phlo",
+          "description": null,
+          "environment_names": [
+            "POSTGRES_USER"
+          ],
+          "name": "postgres_user",
+          "required": false
+        }
+      ],
+      "inherited_fields": {},
+      "module": "phlo.config.project_database",
+      "package": "phlo",
+      "source": "src/phlo/config/project_database.py",
+      "status": "introspected"
+    },
+    {
       "class": "Settings",
       "fields": [
         {
@@ -3608,71 +3673,6 @@
       "module": "phlo_lineage.settings",
       "package": "phlo-lineage",
       "source": "packages/phlo-lineage/src/phlo_lineage/settings.py",
-      "status": "introspected"
-    },
-    {
-      "class": "_ProjectDatabaseSettings",
-      "fields": [
-        {
-          "alias": "postgres_db",
-          "annotation": "<class 'str'>",
-          "default": "phlo",
-          "description": null,
-          "environment_names": [
-            "POSTGRES_DB"
-          ],
-          "name": "postgres_db",
-          "required": false
-        },
-        {
-          "alias": "postgres_host",
-          "annotation": "<class 'str'>",
-          "default": "postgres",
-          "description": null,
-          "environment_names": [
-            "POSTGRES_HOST"
-          ],
-          "name": "postgres_host",
-          "required": false
-        },
-        {
-          "alias": "postgres_password",
-          "annotation": "<class 'str'>",
-          "default": "",
-          "description": null,
-          "environment_names": [
-            "POSTGRES_PASSWORD"
-          ],
-          "name": "postgres_password",
-          "required": false
-        },
-        {
-          "alias": "postgres_port",
-          "annotation": "<class 'int'>",
-          "default": 5432,
-          "description": null,
-          "environment_names": [
-            "POSTGRES_PORT"
-          ],
-          "name": "postgres_port",
-          "required": false
-        },
-        {
-          "alias": "postgres_user",
-          "annotation": "<class 'str'>",
-          "default": "phlo",
-          "description": null,
-          "environment_names": [
-            "POSTGRES_USER"
-          ],
-          "name": "postgres_user",
-          "required": false
-        }
-      ],
-      "inherited_fields": {},
-      "module": "phlo_lineage.store",
-      "package": "phlo-lineage",
-      "source": "packages/phlo-lineage/src/phlo_lineage/store.py",
       "status": "introspected"
     },
     {

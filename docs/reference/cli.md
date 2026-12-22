@@ -855,10 +855,12 @@ Supports `--json`.
 ## `phlo branch diff`
 
 ```text
-Show differences between branches.
+Show which tables differ between two branches as they are now.
 
-Added tables exist only on the source, deleted tables only on the target,
-and modified tables differ between the two.
+To see what a merge would change, use ``phlo branch merge --dry-run``:
+this also lists what changed on the target since the branches parted. In
+JSON, added tables exist only on the source and deleted ones only on the
+target.
 
 Examples:
     phlo branch diff feature/new-model main
@@ -906,7 +908,9 @@ Supports `--json`.
 ```text
 Merge source branch into target branch.
 
-Detects conflicts and shows merge preview in dry-run mode.
+The source branch is deleted afterwards unless --no-delete-source is given.
+A table that changed on both branches is a conflict and stops the merge;
+--dry-run shows what the merge would bring, and exits 1 on a conflict.
 
 Examples:
     phlo branch merge feature/new-model main
@@ -1401,7 +1405,7 @@ Supports `--json`.
 | Parameter | Description | Default |
 | --- | --- | --- |
 | `--table` `TEXT` | Fully-qualified table name. Required. |  |
-| `--schema-file` `FILE` | Path to canonical schema JSON file. Required. |  |
+| `--schema-file` `FILE` | Schema JSON file, such as one from `phlo migrate schema export-contract`. Required. |  |
 | `--run-id` `TEXT` | Pipeline run ID. |  |
 | `--source` `TEXT` | Snapshot source label. | `cli` |
 | `--json` | Return a structured result. |  |
@@ -2918,7 +2922,12 @@ Supports `--json`.
 
 ## `phlo migrate run`
 
-Execute a migration spec.
+```text
+Load the source that a migration spec names into its table.
+
+The table is created when it does not exist. Rows are written in chunks,
+one commit each, so a chunk that is refused leaves the earlier ones written.
+```
 
 ```console
 phlo migrate run [OPTIONS] SPEC_FILE
@@ -4285,7 +4294,7 @@ Supports `--json`.
 
 ## `phlo services exec`
 
-Run a command inside a running Phlo service container.
+Run a command inside a running Phlo service container. It starts in the project directory when the service mounts it, as the Dagster services do.
 
 ```console
 phlo services exec [OPTIONS] SERVICE_NAME [COMMAND...]

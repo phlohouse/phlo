@@ -1553,9 +1553,10 @@ def _regenerate_compose(discovery, config: dict, phlo_dir: Path):
         ),
         config.get("environments"),
     )
-    if any(service.name == "phlo-observer" for service in services_to_install):
+    if "phlo-observer" in enabled_names:
         # As services init does for the observability profile: with the
-        # observer in the stack, Dagster containers send it their events.
+        # observer running, Dagster containers send it their events. It is
+        # rendered in every stack, so being in the file does not mean it runs.
         env_overrides.setdefault("OBSERVE_HTTP_ENDPOINT", "http://localhost:10010/v1/events")
     env_local_file = env_secrets_path(phlo_dir)
     existing_env_local = read_project_secrets(phlo_dir, strip_quotes=False)

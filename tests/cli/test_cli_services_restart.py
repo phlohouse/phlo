@@ -122,3 +122,22 @@ def test_a_full_restart_brings_back_the_services_the_project_enabled(monkeypatch
     assert all("notebooks" in cmd for cmd in calls)
     assert calls[1][calls[1].index("up") :] == ["up", "-d", "notebooks", "postgres"]
     assert waited[0]["service_names"] == ["notebooks", "postgres"]
+
+
+def test_a_full_restart_brings_back_companions_of_what_it_restarts(monkeypatch, tmp_path) -> None:
+    """The Query page's server is rendered beside the API, and phlo.yaml never names it."""
+    calls, _ = _restart_project(
+        monkeypatch, tmp_path, enabled="services:\n  phlo-api:\n    enabled: true\n"
+    )
+    (tmp_path / ".phlo" / "docker-compose.yml").write_text(
+        "services:\n"
+        "  trino: {}\n"
+        "  phlo-api: {profiles: [api]}\n"
+        "  hasura: {profiles: [api]}\n"
+        "  trino-preview: {profiles: [api], depends_on: [trino]}\n"
+    )
+
+    result = CliRunner().invoke(restart_cmd, ["--backend", "docker"])
+
+    assert result.exit_code == 0, result.output
+    assert calls[1][calls[1].index("up") :] == ["up", "-d", "phlo-api", "trino", "trino-preview"]

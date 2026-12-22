@@ -10,9 +10,9 @@ The governance surface merges `@phlo.contract`, `@phlo.publish`, `@phlo.access`,
 
 ## Contracts and the schema registry
 
-Phlo stores immutable normalised schema snapshots in PostgreSQL. Registry lookup accepts `PHLO_REGISTRY_DB_URL`, `PHLO_LINEAGE_DB_URL`, or `DAGSTER_PG_DB_CONNECTION_STRING`.
+Phlo stores immutable schema snapshots in the project's PostgreSQL. Set `PHLO_REGISTRY_DB_URL` to keep them in another database.
 
-Use `phlo contracts snapshot` to store a snapshot and `phlo contracts check` to compare a table with its previous snapshot. Normal materialisation refreshes contracts unless you pass `--no-contract-refresh` to `phlo materialize`. Use `phlo migrate schema` when the compatibility result requires a planned schema change.
+`phlo migrate schema export-contract` writes a table's schema to a file, `phlo contracts snapshot` stores that file, and `phlo contracts check` compares the newest snapshot of a table with the one before it. [Schema evolution and contracts](../learn/08-schema-evolution-and-contracts.md#try-it) walks through all three. Separately, each materialisation refreshes the contract files in `.phlo/contracts` unless you pass `--no-contract-refresh` to `phlo materialize`. Use `phlo migrate schema` when the compatibility result requires a planned schema change.
 
 ## Governance readiness
 

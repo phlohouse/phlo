@@ -129,6 +129,18 @@ Source: `src/phlo/config/process_base.py`
 | --- | --- | --- | --- | --- | --- |
 | `phlo_project_path` | `["PHLO_PROJECT_PATH"]` | `str \| None` | false | `none` | Process project-root override. Otherwise use the caller's root or working directory; API deployment defaults may use /app/project. |
 
+## `phlo`: `_ProjectDatabaseSettings`
+
+Source: `src/phlo/config/project_database.py`
+
+| Field | Environment names | Type | Required | Default | Description |
+| --- | --- | --- | --- | --- | --- |
+| `postgres_db` | `["POSTGRES_DB"]` | `<class 'str'>` | false | `phlo` | none |
+| `postgres_host` | `["POSTGRES_HOST"]` | `<class 'str'>` | false | `postgres` | none |
+| `postgres_password` | `["POSTGRES_PASSWORD"]` | `<class 'str'>` | false | `""` | none |
+| `postgres_port` | `["POSTGRES_PORT"]` | `<class 'int'>` | false | `5432` | none |
+| `postgres_user` | `["POSTGRES_USER"]` | `<class 'str'>` | false | `phlo` | none |
+
 ## `phlo`: `Settings`
 
 Source: `src/phlo/config/settings.py`
@@ -581,18 +593,6 @@ Inherited fields are documented once under their declaring model:
 - `lineage_db_url`: `phlo.config.process.LineageDatabaseSettings`.
 
 This model declares no additional fields.
-
-## `phlo-lineage`: `_ProjectDatabaseSettings`
-
-Source: `packages/phlo-lineage/src/phlo_lineage/store.py`
-
-| Field | Environment names | Type | Required | Default | Description |
-| --- | --- | --- | --- | --- | --- |
-| `postgres_db` | `["POSTGRES_DB"]` | `<class 'str'>` | false | `phlo` | none |
-| `postgres_host` | `["POSTGRES_HOST"]` | `<class 'str'>` | false | `postgres` | none |
-| `postgres_password` | `["POSTGRES_PASSWORD"]` | `<class 'str'>` | false | `""` | none |
-| `postgres_port` | `["POSTGRES_PORT"]` | `<class 'int'>` | false | `5432` | none |
-| `postgres_user` | `["POSTGRES_USER"]` | `<class 'str'>` | false | `phlo` | none |
 
 ## `phlo-mcp`: `McpSettings`
 

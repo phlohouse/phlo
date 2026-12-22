@@ -28,14 +28,11 @@ from contextlib import closing
 from dataclasses import dataclass
 from threading import Lock
 from typing import Any
-from urllib.parse import quote_plus
 
 import psycopg2
 import ulid
-from phlo.config.base import BaseConfig
-from phlo.config.network import resolve_host
 from phlo.config.process import get_process_settings
-from phlo.config.secrets import require_secret
+from phlo.config.project_database import project_database_url
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
@@ -117,38 +114,7 @@ def resolve_lineage_db_url_with_postgres_fallback() -> str | None:
     """
     if connection_string := resolve_lineage_db_url():
         return connection_string
-    project = _ProjectDatabaseSettings()
-    host, port = _resolve_postgres_host(project.postgres_host, project.postgres_port)
-    user = quote_plus(project.postgres_user)
-    password = quote_plus(require_secret(project.postgres_password, "POSTGRES_PASSWORD"))
-    database = quote_plus(project.postgres_db)
-    return f"postgresql://{user}:{password}@{host}:{port}/{database}"
-
-
-class _ProjectDatabaseSettings(BaseConfig):
-    """The project's PostgreSQL as its settings and generated secrets describe it.
-
-    Read through the project configuration rather than the process
-    environment, so ``phlo lineage`` on the host finds the same database the
-    pipeline containers write to, with no lineage setting of its own.
-    """
-
-    postgres_host: str = "postgres"
-    postgres_port: int = 5432
-    postgres_user: str = "phlo"
-    postgres_password: str = ""
-    postgres_db: str = "phlo"
-
-
-def _resolve_postgres_host(host: str, port: int) -> tuple[str, int]:
-    """Resolve PostgreSQL host and port with network configuration.
-
-    Uses the phlo network configuration system to resolve hostnames and handle
-    Docker network scenarios. ``host`` is the server hostname or IP address and
-    ``port`` the connection port; returns the resolved (host, port) tuple.
-    Internal helper used by resolve_lineage_db_url_with_postgres_fallback.
-    """
-    return resolve_host(host, port, port_env_var="POSTGRES_PORT")
+    return project_database_url()
 
 
 def generate_row_id() -> str:

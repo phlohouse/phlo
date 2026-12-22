@@ -100,7 +100,7 @@ models:
   - name: event_summary
     columns:
       - name: event_id
-        tests:
+        data_tests:
           - not_null
           - unique
 ```
@@ -116,7 +116,7 @@ phlo services restart --service dagster-code
 
 Open `http://localhost:10006` and search for `event_summary`. The asset has `dlt_events` upstream and two asset checks.
 
-`phlo dbt compile` only parses the project. It does not create tables. Use `phlo dbt run` and `phlo dbt test` for local debugging of SQL. Do not use them to populate the lakehouse, because runs made outside Dagster leave no run record, no lineage, and no asset-check results.
+`phlo dbt compile` turns each model into the SQL that will run. It does not create tables. Use `phlo dbt run` and `phlo dbt test` for local debugging of SQL. Do not use them to populate the lakehouse, because runs made outside Dagster leave no run record, no lineage, and no asset-check results.
 
 ## 6. Materialise the model
 
@@ -130,15 +130,11 @@ The run compiles the model, executes it through Trino, and evaluates the `not_nu
 
 ## Verify
 
-Confirm the target relation exists and query it with an explicit Trino catalog:
+Confirm that the table exists and read it:
 
 ```bash
 phlo tables list
-phlo trino --catalog iceberg
-```
-
-```sql
-select event_id, name, value from raw.event_summary limit 10;
+phlo trino query "select event_id, name, value from iceberg.raw.event_summary limit 10"
 ```
 
 The expected result is a table of transformed rows, a successful Dagster run for `event_summary`, and two passing asset checks.

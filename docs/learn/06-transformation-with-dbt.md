@@ -65,7 +65,7 @@ models:
   - name: event_summary
     columns:
       - name: event_id
-        tests:
+        data_tests:
           - not_null
           - unique
 ```

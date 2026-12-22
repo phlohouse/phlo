@@ -21,3 +21,9 @@
 - phlo: `phlo services exec` starts in the project directory when the service mounts it, so a relative path means the same file as on your machine
 - phlo-nessie: `phlo branch merge --dry-run` lists what the merge would bring to the target, and exits 1 naming the tables that changed on both branches. It used to list every difference between the branches, so tables that a merge would leave alone were shown as deleted
 - phlo-nessie: `phlo branch diff` says which branch a table is on, not "added" and "deleted"
+- phlo: `phlo services restart` brings back the read-only server that Observatory's Query page and notebooks use. It used to stop it and leave it down
+- phlo: commands no longer pause for several seconds and print `observer unreachable`. Adding any service pointed the stack at an observability service that was not running
+- phlo-trino, phlo-postgres, phlo-minio: `phlo trino --execute ...`, `phlo postgres -c ...` and `phlo minio ls` exit 0 when they succeed without a terminal, so scripts, CI and coding agents can use them
+- phlo: `phlo contracts` uses the project's own database without a setting, and `phlo contracts snapshot` accepts the file that `phlo migrate schema export-contract` writes
+- phlo-lineage: `phlo lineage inspect dlt_events` finds the table that the asset writes, and exits 1 when an asset is not found
+- phlo: `phlo logs` and `phlo why` no longer list a number that did not change as unusual
