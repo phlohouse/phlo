@@ -64,6 +64,12 @@ jobs queue. Two rules keep that wait short:
   lane is part of `pr / required`. To run one in full for a branch, start its
   workflow by hand.
 
+Image build caches are written on `main` only: by Nightly, and by image
+publishing and release builds that run there. GitHub lets a branch
+read the cache of `main` but not of another branch, and it deletes the oldest
+caches when storage is full. A PR that wrote its own spent longer uploading it
+than building, and pushed out the one that every PR can use.
+
 The ReleaseX PR is updated once a day instead of after every merge, and the
 agent reviews a PR when it opens instead of on every push. When several PRs are
 open at once, land related ones together on one branch.
@@ -154,8 +160,8 @@ for individual group commands and timing diagnostics.
 Package-specific test environments and their coverage reports remain separate
 from the full-workspace measurement. When they run, the five package groups place the API and
 Dagster tests in different jobs while retaining each package's own dependency
-environment; the API group uses four work-stealing workers because it contains a
-single large package. The workspace shards also include
+environment; the API and data groups, the two longest, use four work-stealing
+workers and the others two. The workspace shards also include
 quickstart; its integration-lane execution retains the smoke-test artifacts.
 Each measured source tree has independent line and branch coverage floors, or the
 default floor until one is committed.

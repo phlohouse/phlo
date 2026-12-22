@@ -37,7 +37,10 @@ pytestmark = pytest.mark.integration
 
 @pytest.fixture(scope="module")
 def postgres_dsn():
-    with PostgresContainer("postgres:16", password="test") as postgres:
+    # In memory: these tests wait on short timeouts, which a slow disk would use up.
+    with PostgresContainer("postgres:16", password="test").with_tmpfs_mount(
+        "/var/lib/postgresql/data"
+    ) as postgres:
         dsn = postgres.get_connection_url(driver=None)
         conn = psycopg2.connect(dsn)
         try:
@@ -468,17 +471,25 @@ def test_shared_claim_resolution_and_namespace_isolation(postgres_dsn):
 def test_postgres_rate_storage_is_bounded_and_expired_buckets_are_reclaimed(postgres_dsn):
     namespace = str(uuid4())
     store = PostgresOperationControls(postgres_dsn, namespace)
-    with ThreadPoolExecutor(max_workers=8) as workers:
-        allowed = list(
-            workers.map(
-                lambda subject: store.rate_limit(str(subject), "bounded", 1),
-                range(RATE_BUCKET_CAP + 20),
-            )
-        )
-    assert sum(allowed) == RATE_BUCKET_CAP
-    assert not store.rate_limit("0", "bounded", 1)
+    store.initialize()
     conn = psycopg2.connect(postgres_dsn)
     try:
+        # A bucket lives for 60 seconds. Filling them one call at a time can take
+        # longer than that, so only the calls around the cap are real ones.
+        with conn, conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO phlo_api_rate_buckets(namespace,subject_hash,operation,events) "
+                "SELECT %s,'filled-' || n,'bounded',"
+                "ARRAY[extract(epoch FROM clock_timestamp())::double precision] "
+                "FROM generate_series(1,%s) AS n",
+                (namespace, RATE_BUCKET_CAP - 20),
+            )
+        with ThreadPoolExecutor(max_workers=8) as workers:
+            allowed = list(
+                workers.map(lambda subject: store.rate_limit(str(subject), "bounded", 1), range(40))
+            )
+        assert sum(allowed) == 20
+        assert not store.rate_limit("filled-1", "bounded", 1)
         with conn, conn.cursor() as cur:
             cur.execute(
                 "SELECT count(*) FROM phlo_api_rate_buckets WHERE namespace=%s", (namespace,)

@@ -30,4 +30,6 @@ runs:
         cache-from: |
           type=gha,scope=minio-amd64
           type=gha,scope=integration-minio-amd64
-        cache-to: type=gha,scope=integration-minio-amd64,mode=max,ignore-error=true
+        # Other branches cannot read a branch's cache, uploading it takes longer
+        # than the build it saves, and it pushes main's cache out of storage.
+        cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,scope=integration-minio-amd64,mode=max,ignore-error=true' || '' }}
