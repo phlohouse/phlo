@@ -27,12 +27,13 @@ from itertools import islice
 from typing import Any
 
 import click
+from phlo.capabilities import TableVersion
 from phlo.cli.output import user_error
 from phlo.logging import get_logger
 from rich.console import Console
 from rich.table import Table
 
-from phlo_nessie.resource import NessieResource, TableVersion
+from phlo_nessie.resource import NessieResource
 
 console = Console()
 err_console = Console(stderr=True)
@@ -70,7 +71,7 @@ def _version_details(table: Any, version: TableVersion) -> dict[str, Any]:
     return {
         "id": version.snapshot_id,
         "commit": version.commit,
-        "timestamp": snapshot.timestamp_ms if snapshot else committed_ms,
+        "timestamp": committed_ms,
         # pyiceberg gives an enum here, whose str() names the class.
         "operation": getattr(operation, "value", operation),
         "added_files": summary.get("added-data-files") or "0",

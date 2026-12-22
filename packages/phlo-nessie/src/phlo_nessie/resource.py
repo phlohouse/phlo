@@ -29,7 +29,12 @@ from typing import Any
 from urllib.parse import quote
 
 import requests
-from phlo.capabilities.interfaces import CommitMetadata, IndependentReviewRequired
+from phlo.capabilities.interfaces import (
+    CommitMetadata,
+    IndependentReviewRequired,
+    StaleTableRevision,
+    TableVersion,
+)
 from phlo.logging import get_logger
 from phlo.plugins.observatory_settings import get_operational_settings
 from phlo.wap_identity import canonical_endpoint
@@ -825,6 +830,18 @@ class NessieResource:
         metadata it serves holds the current snapshot only. Stops where the
         table was dropped, so an older table of the same name is not mixed in.
         """
+        for meta, content in self._table_commits(table_name, ref):
+            yield TableVersion(
+                commit=str(meta.get("hash")),
+                committed_at=_parse_time(meta.get("commitTime")),
+                snapshot_id=int(content["snapshotId"]),
+                metadata_location=str(content["metadataLocation"]),
+            )
+
+    def _table_commits(
+        self, table_name: str, ref: str
+    ) -> Iterator[tuple[dict[str, Any], dict[str, Any]]]:
+        """Yield the commit and the content of each version of a table, newest first."""
         key = table_name.split(".")
         last_snapshot: int | None = None
         path = f"/api/v2/trees/{quote(ref, safe='@')}/history"
@@ -841,12 +858,61 @@ class NessieResource:
                 if not location or snapshot_id in (None, -1, last_snapshot):
                     continue
                 last_snapshot = snapshot_id
-                yield TableVersion(
-                    commit=str(meta.get("hash")),
-                    committed_at=_parse_time(meta.get("commitTime")),
-                    snapshot_id=int(snapshot_id),
-                    metadata_location=str(location),
-                )
+                yield meta, content
+
+    def restore_table_version(
+        self,
+        table_name: str,
+        *,
+        ref: str,
+        snapshot_id: int,
+        expected_metadata_location: str,
+    ) -> None:
+        """Commit an earlier version of a table as its current one.
+
+        The new commit points the table at the metadata file it had then. Rows
+        and files stay as they are, and so does the history, so the version
+        that was current can be restored the same way.
+        """
+        name = quote(ref, safe="")
+        head = self.get_branch_hash(ref)
+        if not head:
+            raise ValueError(f"Branch {ref!r} does not exist")
+        restored: dict[str, Any] | None = None
+        for position, (_meta, content) in enumerate(
+            self._table_commits(table_name, f"{ref}@{head}")
+        ):
+            if position == 0 and content["metadataLocation"] != expected_metadata_location:
+                raise StaleTableRevision("Table revision changed; refresh snapshot history.")
+            if content["snapshotId"] == snapshot_id:
+                restored = content
+                break
+        if restored is None:
+            raise ValueError(f"Table {table_name!r} never had snapshot {snapshot_id} on {ref!r}")
+        response = self._request(
+            "POST",
+            self._url(f"/api/v2/trees/{name}@{head}/history/commit"),
+            json={
+                "commitMeta": {"message": f"Roll back {table_name} to snapshot {snapshot_id}"},
+                "operations": [
+                    {
+                        "type": "PUT",
+                        "key": {"elements": table_name.split(".")},
+                        "content": restored,
+                    }
+                ],
+            },
+            timeout=30,
+        )
+        if self._status_code(response) == 409:
+            raise StaleTableRevision("Table revision changed; refresh snapshot history.")
+        response.raise_for_status()
+        logger.info(
+            "nessie_table_version_restored",
+            table_name=table_name,
+            ref=ref,
+            snapshot_id=snapshot_id,
+        )
 
     def resolve_commit(self, ref: str, commit: str) -> str | None:
         """Return the full hash of the commit on ``ref`` that ``commit`` starts, if just one does."""
@@ -911,16 +977,6 @@ class NessieResource:
             live_metadata_count=len(live),
         )
         return sorted(live)
-
-
-@dataclass(frozen=True)
-class TableVersion:
-    """One version of a table, as a Nessie commit recorded it."""
-
-    commit: str
-    committed_at: datetime | None
-    snapshot_id: int
-    metadata_location: str
 
 
 def _location_key(location: str) -> str:

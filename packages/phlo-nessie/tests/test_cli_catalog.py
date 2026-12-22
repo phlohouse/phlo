@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
+from phlo.capabilities import TableVersion
 from phlo.config.secrets import MissingSecretError
 
 from phlo_nessie import catalog_backend, cli_catalog
@@ -101,9 +102,9 @@ def test_history_lists_each_commit_and_survives_deleted_metadata(monkeypatch) ->
     )
     when = datetime(2025, 12, 1, tzinfo=UTC)
     versions = [
-        cli_catalog.TableVersion("bbb", when, 7, "s3://lake/new.json"),
-        cli_catalog.TableVersion("aaa", when, 6, "s3://lake/deleted.json"),
-        cli_catalog.TableVersion("999", when, 5, "s3://lake/over-the-limit.json"),
+        TableVersion("bbb", when, 7, "s3://lake/new.json"),
+        TableVersion("aaa", when, 6, "s3://lake/deleted.json"),
+        TableVersion("999", when, 5, "s3://lake/over-the-limit.json"),
     ]
     table = SimpleNamespace(io=SimpleNamespace(new_input=lambda location: location))
     monkeypatch.setattr(
