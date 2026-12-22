@@ -30,7 +30,13 @@ from phlo.semantic.compiler import (
 )
 from phlo.semantic.definitions import Entity, SemanticLayer, project_semantic_layer
 from phlo.semantic.errors import SemanticError
-from phlo.semantic.run import DEFAULT_ROW_LIMIT, MAX_ROW_LIMIT, SemanticEngine, run_semantic_query
+from phlo.semantic.run import (
+    DEFAULT_ROW_LIMIT,
+    MAX_ROW_LIMIT,
+    SemanticEngine,
+    run_semantic_query,
+)
+from phlo.semantic.run import rewrite_query_sql as rewrite_project_sql
 from phlo.semantic.sql import parse_semantic_sql
 from pydantic import Field
 
@@ -326,21 +332,5 @@ async def v1_semantic_query(
 
 
 def rewrite_query_sql(sql: str, engine: ReadOnlyQueryEngine) -> str:
-    """Compile a semantic SELECT (``FROM semantic.metrics``) for ``engine``; other SQL is unchanged.
-
-    The Query page and notebook SQL cells call this before the engine's own
-    validation, so semantic SQL reads the same everywhere.
-    """
-    try:
-        layer = project_semantic_layer(project_root())
-    except SemanticError as exc:
-        if "semantic." in sql.lower():
-            raise ReadOnlyQueryInvalid(f"The semantic layer definition is invalid: {exc}") from exc
-        return sql
-    try:
-        from phlo.semantic.sql import rewrite_semantic_sql
-
-        compiled = rewrite_semantic_sql(sql, layer, dialect=engine.sql_dialect)
-    except SemanticError as exc:
-        raise ReadOnlyQueryInvalid(f"Semantic query: {exc}") from exc
-    return compiled.sql if compiled is not None else sql
+    """Compile a semantic SELECT with this project's layer; other SQL is unchanged."""
+    return rewrite_project_sql(sql, engine, project_root())

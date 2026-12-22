@@ -1237,6 +1237,7 @@ def _configure_observatory_dev(
     import copy
 
     from phlo.config.env import load_project_env
+    from phlo.config.project import LOCAL_ENVIRONMENT
 
     original = copy.deepcopy(config)
     env = config.setdefault("env", {})
@@ -1268,7 +1269,7 @@ def _configure_observatory_dev(
     config.setdefault(
         "environments",
         {
-            "sandbox": {
+            LOCAL_ENVIRONMENT: {
                 "dagster_location": _orchestrator_code_location(),
                 "nessie_ref": effective.get("NESSIE_DEFAULT_REF", "main"),
                 "compose_project": compose_project_name(config.get("name") or project_name),

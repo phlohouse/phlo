@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
+from phlo.cli.commands import _query_client as query_client
 from phlo.cli.commands import semantic as semantic_cli
 from phlo.semantic.sinks import SemanticPublishReport, SemanticSinkUnavailable
 
@@ -107,7 +108,7 @@ def test_query_runs_in_the_rendered_query_engine_client(
     }
     monkeypatch.setattr(services.ServiceDiscovery, "discover", lambda self: found)
 
-    assert semantic_cli._query_client_service(phlo_dir) == "api"
+    assert query_client.query_client_service(phlo_dir) == "api"
 
     (phlo_dir / "docker-compose.yml").write_text("services:\n  orchestrator: {}\n")
-    assert semantic_cli._query_client_service(phlo_dir) is None
+    assert query_client.query_client_service(phlo_dir) is None

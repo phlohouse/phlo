@@ -124,6 +124,10 @@ _BUILTIN_COMMANDS = {
         "Guarded plan-first operations (table maintenance).",
     ),
     "plugin": ("phlo.cli.commands.plugin:plugin_group", "Manage Phlo plugins."),
+    "query": (
+        "phlo.cli.commands.query:query_cmd",
+        "Run one read-only SQL query on the lakehouse and print the rows.",
+    ),
     "restore": (
         "phlo.cli.commands.backup:restore_cmd",
         "Restore a backup into this project's stack, replacing its current data.",

@@ -97,6 +97,10 @@ uv run phlo semantic query -m revenue -m average_order_value -b region -b ordere
 uv run phlo semantic compile -m revenue -b region   # the SQL it runs
 ```
 
+`phlo query "SELECT region, revenue FROM semantic.metrics"` reads the same metrics as SQL.
+
+From a **coding agent** that uses [`phlo-mcp`](../getting-started/coding-agents.md#connect-the-mcp-server), the `list_metrics` and `query_metrics` tools read the same definitions, so the agent answers with your revenue and not its own.
+
 Through the **API**:
 
 ```bash

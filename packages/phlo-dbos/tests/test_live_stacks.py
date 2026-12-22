@@ -25,6 +25,16 @@ MODEL = """select name, count(*) as events, sum(value) as total
 from raw.events
 group by name
 """
+METRICS = """semantic_models:
+  - name: names
+    table: gold.by_name
+    dimensions:
+      - {name: name}
+    measures:
+      - {name: total_sum, agg: sum, expr: total}
+metrics:
+  - {name: revenue, type: simple, measure: total_sum}
+"""
 ROWS = [
     {"name": "alpha", "events": 1, "total": 10},
     {"name": "beta", "events": 1, "total": 20},
@@ -62,12 +72,28 @@ def _try_a_change(project: LiveProject) -> None:
     project.phlo("try", "discard", tried["name"], "--yes")
 
 
+def _query(project: LiveProject) -> None:
+    """``phlo query`` reads tables and metrics the same way on every stack."""
+    project.write("semantic/names.yml", METRICS)
+    sql = "select name, events, total from gold.by_name order by name"
+    assert project.phlo_json("query", sql)["rows"] == ROWS
+    assert {"table_schema": "gold", "table_name": "by_name"} in project.phlo_json(
+        "query", "--tables"
+    )["rows"]
+    metric = project.phlo_json("query", "select revenue from semantic.metrics")
+    assert [int(row["revenue"]) for row in metric["rows"]] == [30]
+    refused = project.phlo("query", "drop table gold.by_name", check=False)
+    assert refused.returncode == 1 and "read-only" in refused.stderr
+
+
 def test_a_puddle_needs_no_containers() -> None:
     with live_project("puddle", template="csv-batch", stack="puddle", services=False) as project:
         _build(project)
         _build(project)  # Loading a day again replaces it.
         assert _rows(project, "select * from gold.by_name order by name") == ROWS
         _try_a_change(project)
+
+        _query(project)
         assert (project.phlo_dir / "ducklake" / "catalog.sqlite").is_file()
         assert not (project.phlo_dir / "docker-compose.yml").exists()
 
@@ -159,6 +185,10 @@ def test_a_pond_is_read_from_this_machine_and_through_the_api(pond: LiveProject)
     assert wait_until(finished, describe="the query")["result"]["rows"] == ROWS
     preview = requests.get(f"{api}/api/v1/assets/by_name/preview", params=query, timeout=60)
     assert len(preview.json()["rows"]) == len(ROWS)
+
+
+def test_a_pond_is_queried_from_the_command_line(pond: LiveProject) -> None:
+    _query(pond)
 
 
 def test_a_pond_keeps_its_lake_in_postgres_and_seaweedfs(pond: LiveProject) -> None:

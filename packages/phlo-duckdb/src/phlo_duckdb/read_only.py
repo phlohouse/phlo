@@ -33,7 +33,7 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryUnavailable,
     TableDescription,
 )
-from phlo.config.project import get_default_environment
+from phlo.config.project import get_default_environment_ref
 from sqlglot import exp, parse
 from sqlglot.errors import ParseError
 
@@ -63,7 +63,7 @@ class DuckDBReadOnlyQuery:
     display_name = "DuckDB"
 
     def scope(self, env: str, ref: str) -> str:
-        default = get_default_environment()
+        default, _ = get_default_environment_ref()
         if env != default:
             raise ReadOnlyQueryUnavailable(
                 f"The DuckDB lake serves one environment, {default!r}; {env!r} has no data here."
@@ -282,7 +282,8 @@ class DuckDBReadOnlyQuery:
                 rows = cursor.fetchall()
             except Exception as exc:  # the driver raises its own error types
                 raise ReadOnlyQueryRejected(
-                    "DuckDB rejected the query.", error_name=type(exc).__name__
+                    f"DuckDB rejected the query ({type(exc).__name__}).",
+                    error_name=type(exc).__name__,
                 ) from exc
         finally:
             conn.close()

@@ -38,7 +38,7 @@ def test_refuses_anything_else(sql):
 
 
 def test_serves_only_the_default_environment(monkeypatch):
-    monkeypatch.setattr(read_only, "get_default_environment", lambda: "prod")
+    monkeypatch.setattr(read_only, "get_default_environment_ref", lambda: ("prod", "main"))
     assert path.scope("prod", "main")
     with pytest.raises(ReadOnlyQueryUnavailable, match="'staging'"):
         path.scope("staging", "dev")

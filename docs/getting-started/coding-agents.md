@@ -30,9 +30,27 @@ uv run phlo materialize dlt_events --partition 2025-01-15 --dry-run
 
 `--json` prints one machine-readable result, and `--dry-run` previews a command without running it. The [CLI reference](../reference/cli.md) lists which commands support each.
 
+## Let the agent query the data
+
+`phlo query` runs one read-only `SELECT` on the project's lakehouse, on every stack. An agent can look at the data before it writes a model, and check the result afterwards:
+
+```bash
+uv run phlo query --tables
+uv run phlo query "SELECT * FROM raw.events LIMIT 5" --json
+```
+
+It uses the same path as Observatory's Query page, so access policies and masking apply, and anything that would change data is refused. It returns 100 rows unless you set `--limit`.
+
+If you define [metrics](../guides/define-metrics.md), the agent can use them instead of working out its own version of revenue:
+
+```bash
+uv run phlo semantic list
+uv run phlo query "SELECT region, revenue FROM semantic.metrics"
+```
+
 ## Connect the MCP server
 
-`phlo-mcp` gives an agent tools to read assets, runs, quality results, lineage, logs and service health from your running stack. It talks to `phlo-api`, which the default stack runs on port 4000.
+`phlo-mcp` gives an agent tools to read assets, runs, quality results, lineage, logs and service health from your running stack, to list and compute your metrics, and to query tables. It talks to `phlo-api`, which the default stack runs on port 4000.
 
 Add it to the project, then write the client configuration:
 
@@ -56,5 +74,7 @@ The server only reads by default. Tools that materialise, retry, cancel or backf
 Ask for the outcome and let it read the docs, for example:
 
 > Read https://phlohouse.com/llms.txt, then add an ingestion asset for this API with a Pandera schema, and prove it with a dry run.
+
+> Which region had the most revenue last month? Use the project's metrics.
 
 > The last run of `dlt_events` failed. Use `phlo why dlt_events` and fix the cause.
