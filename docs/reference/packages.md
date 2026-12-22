@@ -34,6 +34,7 @@ Each package's support status (supported, preview, or development only), whether
 | `phlo-traefik` | Reverse proxy |
 | `phlo-airbyte` | Airbyte connections as ingestion assets |
 | `phlo-airflow` | Apache Airflow orchestration |
+| `phlo-dbos` | Runs on this machine, without a server or Docker |
 | `phlo-fivetran` | Fivetran integration |
 | `phlo-snowflake` | Snowflake query engine and warehouse connection |
 | `phlo-bigquery` | BigQuery warehouse connection |
@@ -185,6 +186,12 @@ Runs syncs of connections in an Airbyte you run yourself (`abctl`, Helm) or in A
 Runs a project's assets, checks and schedules on Apache Airflow 3.4 in place of Dagster, through the orchestrator adapter interface (ADR 0123). Install with `uv add phlo-airflow` (or `phlo[airflow]`). Support tier: preview.
 
 **Enable:** `phlo init <name> --orchestrator airflow`, or point an existing Airflow at the project with `phlo_dags()` in one DAG file. **Settings:** `AIRFLOW_PORT` (default `10016`); `PHLO_ORCHESTRATOR: airflow` in `phlo.yaml` picks it when both orchestrators are installed. **Runs as:** one DAG per asset (`phlo_<key>`) with its checks, cron schedule, retries and partitions; `phlo materialize` and `phlo status` start and read those DAG runs. See [Run phlo on Airflow](../guides/run-phlo-on-airflow.md).
+
+## phlo-dbos
+
+Runs a project's assets, checks and schedules in phlo's own processes through [DBOS](https://github.com/dbos-inc/dbos-transact-py), a library that checkpoints each step in a database, in place of Dagster (ADR 0136). Install with `uv add phlo-dbos` (or `phlo[dbos]`). Support tier: preview. Settings class: `DbosSettings`.
+
+**Enable:** `phlo init <name> --orchestrator dbos` (DuckLake stack, no Docker); `PHLO_ORCHESTRATOR: dbos` in `phlo.yaml` picks it when several orchestrators are installed. **Settings:** `PHLO_DBOS_DATABASE_URL` (default: a SQLite file at `.phlo/dbos/runs.sqlite`), `PHLO_DBOS_MAX_CONCURRENCY` (default `8`), `PHLO_DBOS_MAX_LAUNCHES` (default `4`), `PHLO_DBOS_HISTORY_DAYS` (default `90`). **Runs as:** `phlo materialize` runs assets in its own process; `phlo worker` runs schedules, watches, alerts and retention. See [Run phlo without Docker on DBOS](../guides/run-phlo-on-dbos.md).
 
 ## phlo-fivetran
 
@@ -371,6 +378,7 @@ Provides the first-party testing harness used by packages and repository test su
 | `phlo-transform` | SQL transform capability | [README](../../packages/phlo-transform/README.md) |
 | `phlo-airbyte` | Airbyte CLI and integration | [README](../../packages/phlo-airbyte/README.md) |
 | `phlo-airflow` | Orchestrator, DAGs, services, CLI | [README](../../packages/phlo-airflow/README.md) |
+| `phlo-dbos` | Orchestrator, worker, CLI | [README](../../packages/phlo-dbos/README.md) |
 | `phlo-fivetran` | Fivetran syncs and CLI | [README](../../packages/phlo-fivetran/README.md) |
 | `phlo-snowflake` | Snowflake query engine | [README](../../packages/phlo-snowflake/README.md) |
 | `phlo-alloy` | Telemetry service | [README](../../packages/phlo-alloy/README.md) |

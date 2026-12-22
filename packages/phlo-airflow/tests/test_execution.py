@@ -15,9 +15,10 @@ from phlo.capabilities.specs import (
     PartitionSpec,
     RunSpec,
 )
+from phlo.orchestrators.partition_windows import partition_interval, scheduled_partition_key
 
 from phlo_airflow import execution
-from phlo_airflow.runtime import AirflowRuntime, partition_interval, scheduled_partition_key
+from phlo_airflow.runtime import AirflowRuntime
 
 DAILY = PartitionSpec(kind="daily", timezone="Europe/London")
 

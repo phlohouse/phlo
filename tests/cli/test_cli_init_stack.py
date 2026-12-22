@@ -93,3 +93,36 @@ def test_api_provider_extras_add_installed_query_engines() -> None:
 def test_installed_query_engines_asks_each_plugin() -> None:
     # The development environment installs these engine plugins.
     assert {"duckdb", "trino"} <= set(installed_query_engines())
+
+
+@pytest.mark.parametrize("template", ["minimal", "basic", "csv-batch"])
+def test_dbos_projects_need_no_services(tmp_path: Path, template: str) -> None:
+    project = tmp_path / "proj"
+    result = CliRunner().invoke(
+        cli, ["init", str(project), "--template", template, "--orchestrator", "dbos"]
+    )
+    assert result.exit_code == 0, result.output
+    assert "phlo services" not in result.output
+    dependencies = (project / "pyproject.toml").read_text(encoding="utf-8")
+    assert '"phlo[ducklake-core,dbos' in dependencies
+    config = yaml.safe_load((project / "phlo.yaml").read_text(encoding="utf-8"))
+    assert config["env"]["PHLO_ORCHESTRATOR"] == "dbos"
+    readme = (project / "README.md").read_text(encoding="utf-8")
+    assert "phlo services" not in readme and "Dagster" not in readme
+    assert "phlo worker" in readme
+
+
+def test_airflow_readme_names_airflow(tmp_path: Path) -> None:
+    project = tmp_path / "proj"
+    result = CliRunner().invoke(cli, ["init", str(project), "--orchestrator", "airflow"])
+    assert result.exit_code == 0, result.output
+    readme = (project / "README.md").read_text(encoding="utf-8")
+    assert "Airflow is available at" in readme and "Dagster" not in readme
+
+
+def test_dbos_refuses_a_stack_reached_from_inside_docker(tmp_path: Path) -> None:
+    result = CliRunner().invoke(
+        cli, ["init", str(tmp_path / "p"), "--orchestrator", "dbos", "--stack", "lakehouse"]
+    )
+    assert result.exit_code == 2
+    assert "use --stack ducklake" in result.output

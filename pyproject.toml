@@ -13,6 +13,7 @@ dev = [
     "phlo-catalog-plugin>=0.1.0",
     "phlo-core-plugins>=0.1.0",
     "phlo-dagster>=0.3.2",
+    "phlo-dbos>=0.1.0",
     "phlo-delta>=0.1.0",
     "phlo-duckdb[dbt]>=0.1.0",
     "phlo-ducklake>=0.1.0",
@@ -177,6 +178,7 @@ ducklake = [
     "phlo-openbao>=0.1.0",
 ]
 airflow = ["phlo-airflow[runtime]>=0.1.0"]
+dbos = ["phlo-dbos>=0.1.0"]
 # Each stack without an orchestrator, for projects that pick one themselves
 # (`phlo init --orchestrator airflow` depends on phlo[lakehouse-core,airflow]).
 lakehouse-core = [
@@ -270,6 +272,7 @@ root_packages = [
     "phlo_clickstack",
     "phlo_core",
     "phlo_dagster",
+    "phlo_dbos",
     "phlo_dbt",
     "phlo_delta",
     "phlo_duckdb",
@@ -394,6 +397,7 @@ modules = [
     "phlo_clickstack",
     "phlo_core",
     "phlo_dagster",
+    "phlo_dbos",
     "phlo_dbt",
     "phlo_delta",
     "phlo_duckdb",
@@ -452,6 +456,7 @@ forbidden_modules = [
     "phlo_clickstack",
     "phlo_core",
     "phlo_dagster",
+    "phlo_dbos",
     "phlo_dbt",
     "phlo_delta",
     "phlo_duckdb",
@@ -517,6 +522,7 @@ source_modules = [
     "phlo_core",
     "phlo_dagster",
     "phlo_databricks",
+    "phlo_dbos",
     "phlo_dbt",
     "phlo_delta",
     "phlo_dlt",
@@ -671,6 +677,7 @@ extra-paths = [
     "packages/phlo-clickhouse/src",
     "packages/phlo-core-plugins/src",
     "packages/phlo-dagster/src",
+    "packages/phlo-dbos/src",
     "packages/phlo-dbt/src",
     "packages/phlo-delta/src",
     "packages/phlo-duckdb/src",
@@ -774,6 +781,9 @@ workspace = true
 workspace = true
 
 [tool.uv.sources.phlo-dagster]
+workspace = true
+
+[tool.uv.sources.phlo-dbos]
 workspace = true
 
 [tool.uv.sources.phlo-dbt]

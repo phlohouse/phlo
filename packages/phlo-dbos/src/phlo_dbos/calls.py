@@ -1,0 +1,159 @@
+"""Run project code so that it can be stopped: at its time limit, or with its launch.
+
+Each call gets a thread of its own. Python cannot kill a thread, but it can
+raise an error inside one, which stops Python code at once. Code blocked in a
+call that does not return is given :data:`GRACE_SECONDS` and then left behind
+for the process exit to end.
+"""
+
+from __future__ import annotations
+
+import contextvars
+import ctypes
+import re
+import threading
+import time
+from collections.abc import Callable
+from typing import Any
+
+GRACE_SECONDS = 10.0
+
+
+# Colour codes in the output of a tool, such as dbt's, that became an error message.
+_COLOUR = re.compile(r"\x1b\[[0-9;]*m")
+
+
+class Interrupted(BaseException):
+    """Raised inside project code to stop it (no ``except Exception`` swallows it)."""
+
+
+class StepFailed(RuntimeError):
+    """A step's failure, in words, and whether trying again could help.
+
+    DBOS stores a step's error, so the project's own exception (which may hold
+    anything) stays in the process and only its text is kept.
+    """
+
+    def __init__(self, message: str, retryable: bool = True) -> None:
+        message = _COLOUR.sub("", message).strip()
+        super().__init__(message, retryable)
+        self.message = message
+        self.retryable = retryable
+
+    def __str__(self) -> str:
+        return self.message
+
+
+class TimeLimitExceeded(StepFailed):
+    """The project's code ran longer than the asset allows."""
+
+
+class LaunchStopped(StepFailed):
+    """The launch around the project's code was stopped."""
+
+
+class _CallThread(threading.Thread):
+    """A thread running project code, and why it was stopped, if it was."""
+
+    stopped_because: StepFailed | None = None
+
+
+def stoppable(work: Callable[[], Any]) -> Any:
+    """Run ``work``; when the call around it is stopped, fail with the reason."""
+    try:
+        return work()
+    except Interrupted:
+        raise _why_stopped(threading.current_thread()) from None
+
+
+def _why_stopped(thread: threading.Thread) -> StepFailed:
+    return getattr(thread, "stopped_because", None) or LaunchStopped("its launch was stopped")
+
+
+def _interrupt(thread: _CallThread, reason: StepFailed) -> None:
+    thread.stopped_because = reason
+    if thread.ident is None or not thread.is_alive():
+        return
+    ident = ctypes.c_ulong(thread.ident)
+    hit = ctypes.pythonapi.PyThreadState_SetAsyncExc(ident, ctypes.py_object(Interrupted))
+    if hit > 1:  # never expected: undo rather than interrupt other threads
+        ctypes.pythonapi.PyThreadState_SetAsyncExc(ident, None)
+
+
+class Calls:
+    """The project calls of one launch."""
+
+    def __init__(self) -> None:
+        self._running: set[_CallThread] = set()
+        self._guard = threading.Lock()
+        self.stopping = threading.Event()
+
+    def park(self) -> None:
+        """Wait for the process to exit, once the launch is stopping.
+
+        A workflow that raised instead would be recorded as failed; one that
+        never returns stays unfinished, which is what lets it resume.
+        """
+        while True:
+            time.sleep(3600)
+
+    def run(self, call: Callable[[], Any], *, name: str, limit: float | None = None) -> Any:
+        """Run ``call`` and return its result, stopping it after ``limit`` seconds."""
+        result: dict[str, Any] = {}
+        context = contextvars.copy_context()
+
+        def target() -> None:
+            try:
+                try:
+                    result["value"] = context.run(call)
+                except BaseException as error:  # noqa: BLE001  # reason: raised again by the caller
+                    result["error"] = error
+            except Interrupted:  # the interrupt landed just after the call ended
+                pass
+
+        thread = _CallThread(target=target, name=name, daemon=True)
+        with self._guard:
+            stopping = self.stopping.is_set()
+            if not stopping:
+                thread.start()
+                self._running.add(thread)
+        if stopping:
+            self.park()
+        try:
+            thread.join(limit)
+            overran = thread.is_alive()
+            if overran:
+                _interrupt(
+                    thread,
+                    TimeLimitExceeded(f"it ran longer than its limit of {limit:g} seconds"),
+                )
+                thread.join(GRACE_SECONDS)
+            if "value" in result:
+                return result["value"]
+            if self.stopping.is_set():
+                self.park()
+            if thread.is_alive():
+                raise TimeLimitExceeded(
+                    f"it ran longer than its limit of {limit:g} seconds and could not be "
+                    "stopped, so it is not tried again",
+                    retryable=False,
+                )
+            error = result.get("error")
+            if error is None or isinstance(error, Interrupted):
+                # Stopped outside the project's code, between it and phlo's.
+                raise _why_stopped(thread)
+            raise error
+        finally:
+            with self._guard:
+                self._running.discard(thread)
+
+    def stop(self) -> None:
+        """Interrupt every running call and wait for them, up to the grace period."""
+        with self._guard:
+            self.stopping.set()
+            running = list(self._running)
+        for thread in running:
+            _interrupt(thread, LaunchStopped("its launch was stopped"))
+        deadline = time.monotonic() + GRACE_SECONDS
+        for thread in running:
+            thread.join(max(0.0, deadline - time.monotonic()))

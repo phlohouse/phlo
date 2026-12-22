@@ -234,7 +234,7 @@ def explain(root: Path, summary: journal.RunSummary, asset: str | None) -> Answe
         )
     good = earlier_good_runs(root, tree)
     diff = compare(tree, good) if good else None
-    cause = tree.cause()
+    cause = tree.cause(asset)
     since, runs = _failing_since(root, tree, asset)
     attempts = cause.attempts if cause else 1
     answer = Answer(

@@ -4115,7 +4115,8 @@
         {
           "choices": [
             "dagster",
-            "airflow"
+            "airflow",
+            "dbos"
           ],
           "default": "dagster",
           "envvar": null,

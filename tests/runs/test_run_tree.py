@@ -712,3 +712,86 @@ def test_a_cause_of_several_lines_stays_under_its_heading() -> None:
     first = next(line for line in lines if "Database Error" in line)
     second = lines[lines.index(first) + 1]
     assert second.index("Column") == first.index("Database")
+
+
+def _step(asset: str, second: int, *, error: str | None = None, **attributes: Any) -> dict:
+    return _event(
+        "pipeline.step",
+        at=f"{second:02d}.000",
+        span=f"{asset}-{second}",
+        asset=asset,
+        outcome="failure" if error else "success",
+        attributes=attributes,
+        error={"exception_type": "ValueError", "message": error} if error else None,
+    )
+
+
+def test_a_check_with_a_step_of_its_own_is_not_another_try() -> None:
+    result = _event(
+        "quality.check",
+        at="02.100",
+        parent="orders-2",
+        asset="orders",
+        attributes={"check_name": "sane", "passed": False},
+        outcome="failure",
+    )
+    tree = build_run_tree(
+        RUN, [_step("orders", 1), _step("orders", 2, check="sane", error="not sane"), result]
+    )
+    [step] = tree.steps
+    assert len(step.attempts) == 1 and step.failed
+    cause = tree.cause()
+    assert cause is not None and (cause.stage, cause.message) == ("check sane", "not sane")
+    lines = render_tree(tree)
+    assert "orders  failed" in lines
+    assert "└─ check  sane failed" in lines
+
+
+def test_every_failed_step_says_why() -> None:
+    tree = build_run_tree(
+        RUN, [_step("orders", 1, error="no orders"), _step("refunds", 2, error="no refunds")]
+    )
+    text = "\n".join(render_tree(tree))
+    assert "Cause  ValueError: no orders" in text
+    assert "error ValueError: no refunds" in text
+    assert text.count("no orders") == 1
+    cause = tree.cause("refunds")
+    assert cause is not None and cause.message == "no refunds"
+
+
+def test_steps_side_by_side_keep_their_own_output(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import contextvars
+    import sys
+
+    from phlo import telemetry
+
+    sent: list[tuple[str, str]] = []
+    who: contextvars.ContextVar[str] = contextvars.ContextVar("who", default="nobody")
+    monkeypatch.setattr(telemetry, "enabled", lambda: True)
+    monkeypatch.setattr(
+        telemetry, "emit", lambda _name, **kw: sent.append((who.get(), kw["attributes"]["message"]))
+    )
+    stdout, level = sys.stdout, logging.getLogger().level
+    both = threading.Barrier(2, timeout=10)
+
+    def step(name: str) -> None:
+        who.set(name)
+        with capture.capture_user_output():
+            both.wait()
+            sys.stdout.write(f"{name} begins ")
+            both.wait()
+            sys.stdout.write("and ends\n")
+            both.wait()
+
+    threads = [
+        threading.Thread(target=contextvars.Context().run, args=(step, name)) for name in "ab"
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert sorted(sent) == [("a", "a begins and ends"), ("b", "b begins and ends")]
+    assert sys.stdout is stdout and logging.getLogger().level == level

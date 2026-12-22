@@ -86,3 +86,11 @@ def get_active_orchestrator(name: str | None = None) -> OrchestratorAdapterPlugi
         )
     logger.debug("orchestrator_selected", selected_name=orchestrator_name)
     return adapter
+
+
+def runs_in_container() -> bool:
+    """Whether the project's assets run in a container, so what its services did matters."""
+    try:
+        return get_active_orchestrator().exec_service_name() is not None
+    except Exception:  # noqa: BLE001  # reason: only decides what is worth mentioning
+        return True

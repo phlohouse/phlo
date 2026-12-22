@@ -27,6 +27,7 @@ def _container(service: str, state: str, status: str, project: str = "demo", cid
 def docker(monkeypatch):
     listing: list[dict] = []
     monkeypatch.setattr(socket, "gethostname", lambda: "selfid")
+    monkeypatch.setattr(service_health, "runs_in_container", lambda: True)
 
     class Response:
         def raise_for_status(self):
@@ -95,3 +96,9 @@ def test_unreachable_proxy_is_reported_not_silent(docker) -> None:
     events, state = ContainerHealthSource().collect({"unhealthy": {"trino": "x"}})
     assert [e.title for e in events] == ["Service health cannot be checked"]
     assert set(state["unhealthy"]) == {"service-health", "trino"}
+
+
+def test_a_project_without_a_stack_has_no_services_to_watch(docker, monkeypatch) -> None:
+    monkeypatch.setattr(service_health, "runs_in_container", lambda: False)
+    docker[:] = ["down"]
+    assert ContainerHealthSource().collect({}) == ([], {})

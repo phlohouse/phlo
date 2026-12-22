@@ -14,6 +14,8 @@ from phlo.cli.commands.doctor import (
     DiagnosticResult,
     DiagnosticStatus,
     check_environment,
+    check_live_services,
+    check_project,
     doctor_cmd,
     run_diagnostics,
 )
@@ -437,3 +439,19 @@ def test_project_python_range_matches_the_supported_versions() -> None:
     assert (
         f">={oldest[0]}.{oldest[1]},<{newest[0]}.{newest[1] + 1}"
     ) == python_support.PROJECT_REQUIRES_PYTHON
+
+
+def test_doctor_asks_for_no_services_where_assets_run_on_this_machine(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "phlo.yaml").write_text("name: demo\n", encoding="utf-8")
+    monkeypatch.setattr("phlo.cli.commands.doctor.shutil.which", lambda name: f"/bin/{name}")
+    monkeypatch.setattr("phlo.orchestrators.selection.runs_in_container", lambda: False)
+
+    results = [*check_environment(), *check_project(), *check_live_services()]
+
+    assert not [r for r in results if r.fix and "services init" in r.fix]
+    [backend] = [r for r in results if r.id == "env.container_backend"]
+    assert backend.status == DiagnosticStatus.OK
+    assert backend.message == "This project needs no containers"

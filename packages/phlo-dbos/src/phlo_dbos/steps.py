@@ -1,0 +1,207 @@
+"""What one step does: build a unit's assets, or run one check.
+
+phlo's run-time rules come from :mod:`phlo.orchestrators.execution`, as on
+every orchestrator. A step returns a JSON summary, which DBOS checkpoints, and
+raises :class:`~phlo_dbos.calls.StepFailed` when it fails.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from contextlib import suppress
+from typing import Any
+
+import phlo.telemetry as phlo_observe
+from phlo.capabilities.specs import AssetSpec
+from phlo.exceptions import PhloConfigError
+from phlo.hooks.step_try import step_try_scope
+from phlo.logging import get_logger
+from phlo.orchestrators.execution import (
+    NonRetryableRunError,
+    refuse_unapproved_publish,
+    run_asset_function,
+    run_group_function,
+    verify_isolated_write,
+)
+from phlo.orchestrators.results import check_entry, summarise_results
+from phlo.runs.capture import capture_user_output, describe_error
+
+from phlo_dbos.calls import StepFailed, stoppable
+from phlo_dbos.project import Project, refuse_wap
+from phlo_dbos.runtime import DbosRuntime
+
+logger = get_logger(__name__)
+
+PRODUCER = "dbos"
+NOT_BLOCKING = {"warn", "warning", "info"}
+
+
+def _runtime(
+    project: Project,
+    plan: Mapping[str, Any],
+    run: Mapping[str, Any],
+    unit: Mapping[str, Any],
+    asset: str,
+    attempt: int,
+    *,
+    group: bool = False,
+) -> DbosRuntime:
+    spec = project.assets[asset]
+    return DbosRuntime(
+        run=run["run_id"],
+        job_name=plan["job"],
+        asset_key=None if group else asset,
+        partition=unit["partition"],
+        launch_tags=dict(plan["tags"]),
+        attempt=attempt,
+        partitions=spec.partitions,
+        asset_capability_overrides=dict(spec.capability_overrides),
+        runtime_resources=dict(project.resources),
+        group_execution=group,
+    )
+
+
+def _observed(
+    runtime: DbosRuntime,
+    unit: Mapping[str, Any],
+    name: str,
+    work: Callable[[], Any],
+    *,
+    check: str | None = None,
+) -> Any:
+    """Run ``work`` inside phlo's run and step telemetry, keeping the project's output."""
+    retry = runtime.attempt - 1
+    try:
+        with (
+            phlo_observe.orchestrator_run_scope(
+                PRODUCER,
+                run_id=runtime.run_id,
+                job_name=runtime.job_name,
+                asset_key=runtime.asset_key,
+                partition_key=runtime.partition_key,
+                retry_number=retry,
+            ),
+            # A step tried again reports its evidence again: not as a replay.
+            step_try_scope(retry),
+            phlo_observe.orchestrator_step(
+                PRODUCER, name=name, step=", ".join(unit["assets"]), check=check
+            ) as step,
+            capture_user_output(),
+        ):
+            try:
+                return stoppable(work)
+            except Exception as error:
+                # Annotating the step must never replace the error itself.
+                with suppress(Exception):
+                    step.set(**describe_error(error))
+                raise
+    except StepFailed:
+        raise
+    except (NonRetryableRunError, PhloConfigError) as refused:
+        raise StepFailed(str(refused), retryable=False) from refused
+    except Exception as error:
+        raise StepFailed(f"{type(error).__name__}: {error}") from error
+    finally:
+        phlo_observe.flush()
+
+
+class CheckFailed(StepFailed):
+    """A blocking check did not pass: its step fails, with the entry as its result."""
+
+    def __init__(self, entry: dict[str, Any], message: str) -> None:
+        super().__init__(message, retryable=False)
+        self.entry = entry
+
+
+def _specs(project: Project, unit: Mapping[str, Any]) -> list[AssetSpec]:
+    missing = [key for key in unit["assets"] if key not in project.assets]
+    if missing:
+        raise StepFailed(
+            f"{', '.join(missing)} is no longer in the project, which changed after this "
+            "launch was planned",
+            retryable=False,
+        )
+    return [project.assets[key] for key in unit["assets"]]
+
+
+def materialize(
+    project: Project,
+    plan: Mapping[str, Any],
+    run: Mapping[str, Any],
+    unit: Mapping[str, Any],
+    attempt: int,
+) -> list[dict[str, Any]]:
+    """Build a unit's assets and return one summary per asset."""
+    specs = _specs(project, unit)
+    runtime = _runtime(project, plan, run, unit, specs[0].key, attempt, group=unit["group"])
+
+    def work() -> list[dict[str, Any]]:
+        refuse_wap()
+        for spec in specs:
+            if not verify_isolated_write(spec, runtime.tags):
+                refuse_unapproved_publish(spec)
+        if unit["group"]:
+            group = project.group_of(unit["assets"])
+            selected = frozenset(unit["assets"])
+            built = run_group_function(group, runtime, selected)
+            unexpected = set(built.outcomes) - selected
+            if unexpected:
+                raise StepFailed(
+                    f"Run group {group.name} returned outcomes for unselected assets: "
+                    f"{sorted(unexpected)}"
+                )
+            outcomes = dict(built.outcomes)
+            group_error = [built.error] if built.error else []
+        else:
+            outcomes = {specs[0].key: run_asset_function(specs[0], runtime) or []}
+            group_error = []
+        summaries, failures = [], []
+        for key, results in outcomes.items():
+            summary, failed = summarise_results(PRODUCER, project.assets[key], runtime, results)
+            summaries.append(summary)
+            failures += [f"{key}: {failure}" for failure in failed]
+        # Which asset failed first; the group's own error may be a whole tool's output.
+        failures += group_error
+        if failures:
+            raise StepFailed("\n".join(failures))
+        return summaries
+
+    return _observed(runtime, unit, "materialize", work)
+
+
+def run_check(
+    project: Project,
+    plan: Mapping[str, Any],
+    run: Mapping[str, Any],
+    unit: Mapping[str, Any],
+    check: Mapping[str, str],
+    attempt: int,
+) -> dict[str, Any]:
+    """Run one declared check; its entry says whether it passed and whether it blocks."""
+    asset, name = check["asset"], check["name"]
+    _specs(project, unit)
+    spec = next((c for c in project.checks.get(asset, []) if c.name == name), None)
+    if spec is None or spec.fn is None:
+        raise StepFailed(
+            f"Check {name} on {asset} is no longer in the project, which changed after this "
+            "launch was planned",
+            retryable=False,
+        )
+    runtime = _runtime(project, plan, run, unit, asset, attempt)
+    check_function = spec.fn
+
+    def work() -> dict[str, Any]:
+        result = check_function(runtime)
+        severity = (
+            result.severity or spec.severity or ("info" if result.passed else "error")
+        ).lower()
+        entry = check_entry(PRODUCER, runtime, asset, result.check_name or name, result, severity)
+        entry["blocked"] = not result.passed and spec.blocking and severity not in NOT_BLOCKING
+        if entry["blocked"]:
+            raise CheckFailed(entry, f"Check {name} on {asset} did not pass")
+        return entry
+
+    try:
+        return _observed(runtime, unit, f"check:{name}", work, check=name)
+    except CheckFailed as blocked:
+        return blocked.entry

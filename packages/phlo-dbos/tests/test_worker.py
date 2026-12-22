@@ -1,0 +1,73 @@
+"""The worker's launcher: who gets a process, who is given up on."""
+
+from __future__ import annotations
+
+import time
+
+import pytest
+import sqlalchemy as sa
+
+from phlo_dbos import reporting, worker
+from phlo_dbos.engine import launch_lock
+
+
+class _Process:
+    started: list[str] = []
+
+    def __init__(self, command, **_options):
+        self.launch_id = command[-1]
+        self.started.append(self.launch_id)
+
+    def poll(self):
+        return None
+
+
+@pytest.fixture
+def launcher(shop, monkeypatch, asset):
+    monkeypatch.setattr(_Process, "started", [])
+    monkeypatch.setattr(worker.subprocess, "Popen", _Process)
+    monkeypatch.setattr(reporting, "run_ended", lambda *_args: None)
+    shop.add(asset("a"))
+    return worker.Launcher(shop.store, shop.locks, limit=2)
+
+
+def _set(shop, launch: str, **values) -> None:
+    from phlo_dbos.store import launches
+
+    with shop.store._db.begin() as db:
+        db.execute(sa.update(launches).where(launches.c.launch_id == launch).values(**values))
+
+
+def test_only_so_many_launches_run_at_once(shop, launcher):
+    waiting = [shop.plan("a") for _ in range(3)]
+    launcher.tick()
+    launcher.tick()
+    assert _Process.started == waiting[:2]
+
+
+def test_a_launch_somebody_is_running_is_left_alone(shop, launcher):
+    launch = shop.plan("a")
+    assert shop.locks.acquire(launch_lock(launch))
+    launcher.tick()
+    assert _Process.started == []
+
+
+def test_an_interrupted_launch_goes_on_unless_it_is_old_or_keeps_dying(shop, launcher):
+    recent, old, broken = shop.plan("a"), shop.plan("a"), shop.plan("a")
+    _set(shop, recent, starts=1, state="running")
+    _set(shop, old, starts=1, state="running", created_at=time.time() - 2 * 86400)
+    _set(shop, broken, starts=worker.MAX_STARTS, state="running")
+    launcher.tick()
+    assert _Process.started == [recent]
+    assert shop.store.launch(broken)["state"] == "failed"
+    assert shop.store.launch(old)["state"] == "running"
+
+
+def test_only_the_projects_own_files_count_as_a_change(tmp_path):
+    (tmp_path / "workflows" / "dbt" / "target").mkdir(parents=True)
+    (tmp_path / "workflows" / "a.py").write_text("x = 1", encoding="utf-8")
+    before = worker.project_files(tmp_path)
+    (tmp_path / "workflows" / "dbt" / "target" / "manifest.json").write_text("{}", encoding="utf-8")
+    assert worker.project_files(tmp_path) == before
+    (tmp_path / "workflows" / "a.py").write_text("x = 22", encoding="utf-8")
+    assert worker.project_files(tmp_path) != before

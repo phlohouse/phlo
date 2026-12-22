@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import NoReturn, cast
 
 import click
+from click.core import ParameterSource
 
 import phlo.cli._init_discovery_guard  # noqa: F401
 import phlo.cli._warning_filters  # noqa: F401
@@ -397,13 +398,22 @@ def _available_service_count() -> int:
         return 0
 
 
-def _render_next_steps(selected_template) -> list[str]:
+def _render_next_steps(selected_template, orchestrator: str = "dagster") -> list[str]:
     """Return the commands that take a new project from files to a running stack.
 
     The generated pyproject depends on ``phlo[defaults]``, so ``uv sync`` installs
     the service plugins and every later command runs in the project environment.
     """
-    template_steps = list(selected_template.metadata.next_steps)
+    from phlo.cli.templates.stacks import runs_here
+
+    template_steps = [
+        step
+        for step in selected_template.metadata.next_steps
+        if orchestrator == "dagster" or "dagster-code" not in step
+    ]
+    if runs_here(orchestrator):
+        own = [step for step in template_steps if not step.startswith("phlo services")]
+        return ["uv sync", *(f"uv run {step}" for step in ["phlo doctor", *own])]
     service_start_steps = [
         step for step in template_steps if step.startswith("phlo services start")
     ] or ["phlo services start"]
@@ -450,7 +460,7 @@ def _has_existing_content(project_dir: Path) -> bool:
     "--stack",
     type=click.Choice(["lakehouse", "ducklake"]),
     default="lakehouse",
-    show_default=True,
+    show_default="lakehouse, or ducklake with --orchestrator dbos",
     help=(
         "Data stack: lakehouse (Iceberg, Nessie, MinIO, Trino) or ducklake "
         "(DuckLake tables on disk, DuckDB queries, no storage services)."
@@ -468,12 +478,12 @@ def _has_existing_content(project_dir: Path) -> bool:
 )
 @click.option(
     "--orchestrator",
-    type=click.Choice(["dagster", "airflow"]),
+    type=click.Choice(["dagster", "airflow", "dbos"]),
     default="dagster",
     show_default=True,
     help=(
-        "Orchestrator that runs the project's assets and schedules: dagster, or "
-        "airflow (Apache Airflow 3 in place of Dagster)."
+        "Orchestrator that runs the project's assets and schedules: dagster, "
+        "airflow (Apache Airflow 3), or dbos (runs in phlo's own process, no Docker)."
     ),
 )
 @click.option(
@@ -521,6 +531,7 @@ def init(
         phlo init notes --stack ducklake   # Tables on local disk, no storage services
         phlo init shop --transform phlo-transform  # SQL models without dbt
         phlo init shop --orchestrator airflow  # Run assets on Apache Airflow
+        phlo init notes --orchestrator dbos  # Tables on local disk and no Docker at all
         phlo init shop --object-store s3://acme-lake/phlo --region eu-west-2
         phlo init shop --object-store gs://acme-lake/phlo   # Google Cloud Storage
         phlo init shop --object-store abfss://lake@acme.dfs.core.windows.net/phlo  # Azure
@@ -562,6 +573,14 @@ def init(
         if not output_json:
             click.echo(f"Creating new project: {project_dir}")
 
+    from phlo.cli.templates.stacks import stack_for
+
+    source = click.get_current_context().get_parameter_source("stack")
+    try:
+        # A default is not a choice: the orchestrator may start on another stack.
+        stack = stack_for(orchestrator, None if source is ParameterSource.DEFAULT else stack)
+    except ValueError as exc:
+        raise click.UsageError(str(exc)) from exc
     _check_object_store_options(stack, object_store, region)
 
     # Check if directory exists and is not empty
@@ -587,7 +606,9 @@ def init(
             region,
             orchestrator=orchestrator,
         )
-        next_steps = _with_object_store_steps(_render_next_steps(selected_template), object_store)
+        next_steps = _with_object_store_steps(
+            _render_next_steps(selected_template, orchestrator), object_store
+        )
 
         if output_json:
             click.echo(

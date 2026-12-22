@@ -203,7 +203,7 @@ def test_dbt_run_missing_project_is_actionable(monkeypatch, tmp_path) -> None:
     assert "Run: phlo workflow create --help" in result.output
 
 
-def test_dbt_run_container_requires_exec_service(monkeypatch, tmp_path) -> None:
+def test_dbt_runs_here_when_the_orchestrator_has_no_container(monkeypatch, tmp_path) -> None:
     project_dir = tmp_path / "workflows" / "transforms" / "dbt"
     profiles_dir = project_dir / "profiles"
     profiles_dir.mkdir(parents=True)
@@ -226,10 +226,16 @@ def test_dbt_run_container_requires_exec_service(monkeypatch, tmp_path) -> None:
         ),
     )
 
+    ran: list[tuple[str, str | None]] = []
+    monkeypatch.setattr(
+        "phlo_dbt.cli_plugin._run_dbt_local",
+        lambda subcommand, _target, select=None: ran.append((subcommand, select)),
+    )
+
     result = CliRunner().invoke(dbt_group, ["run", "--select", "dim_pokemon"])
 
-    assert result.exit_code != 0
-    assert "does not expose a container execution service" in result.output
+    assert result.exit_code == 0, result.output
+    assert ran == [("run", "dim_pokemon")]
 
 
 def test_dbt_run_joins_multiple_select_flags(monkeypatch, tmp_path) -> None:
@@ -328,3 +334,30 @@ def test_dbt_does_not_import_lineage_for_compile_or_failed_runs(
 
     assert result.exit_code == subprocess_exit
     assert imported_manifests == []
+
+
+def test_a_local_dbt_command_writes_the_profile_for_the_selected_engine(
+    monkeypatch, tmp_path
+) -> None:
+    """The engine is known only once resource providers were discovered."""
+    happened: list[str] = []
+    monkeypatch.setattr(
+        "phlo.application.discovery.discover_resources", lambda: happened.append("discover")
+    )
+    monkeypatch.setattr(
+        "phlo_dbt.cli_plugin.ensure_dbt_profile", lambda *_args, **_kw: happened.append("profile")
+    )
+    monkeypatch.setattr("phlo_dbt.cli_plugin._activated_dbt_projects", lambda: [tmp_path])
+    monkeypatch.setattr(
+        dbt_settings,
+        "get_settings",
+        lambda: SimpleNamespace(dbt_profiles_path_for=lambda _project: tmp_path),
+    )
+    monkeypatch.setattr(
+        "phlo_dbt.cli_plugin.subprocess",
+        SimpleNamespace(run=lambda cmd, cwd=None, check=False: CompletedProcess(cmd, 1)),
+    )
+
+    CliRunner().invoke(dbt_group, ["compile", "--local"])
+
+    assert happened == ["discover", "profile"]

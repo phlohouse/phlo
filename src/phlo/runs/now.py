@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from phlo.infrastructure.container_activity import ContainerActivity, ContainerDetail
+from phlo.orchestrators.selection import runs_in_container
 from phlo.runs import journal, normal, recorder, services
 from phlo.runs.diff import _amount, _measure_name, _outside, _was, facts_of
 from phlo.runs.journal import short_run_id
@@ -455,7 +456,8 @@ def _runs(root: Path, view: View, start: datetime, now: datetime, up: set[str]) 
                     )
                 )
                 continue
-        if run.failed or (tree is not None and tree.failed):
+        # A run someone cancelled is not news to them.
+        if not run.cancelled and (run.failed or (tree is not None and tree.failed)):
             if tree is None or not tree.services.swept:
                 tree = build_run_tree(run.run_id, _with_services(root, run.run_id))
             view.unusual.append(_failed(tree))
@@ -571,7 +573,8 @@ def _services(root: Path, view: View, start: datetime, now: datetime) -> set[str
     """Add what the services did; return the hostnames of the containers that are up."""
     project = services._project()
     if project is None:
-        view.note = "no container runtime here, so the services were not looked at"
+        if runs_in_container():
+            view.note = "no container runtime here, so the services were not looked at"
         return set()
     backend, project_name = project
     recorder.ensure_running(backend=backend, project_name=project_name)
@@ -585,7 +588,8 @@ def _services(root: Path, view: View, start: datetime, now: datetime) -> set[str
     running = {detail.service: detail for detail in details if detail.status == "running"}
     if not details:
         # A stack that is switched off has nothing unusual to say.
-        view.note = "the services are not running"
+        if runs_in_container():
+            view.note = "the services are not running"
         return set()
     troubled: set[str] = set()
     # A service stopped on request days ago is still down on request.

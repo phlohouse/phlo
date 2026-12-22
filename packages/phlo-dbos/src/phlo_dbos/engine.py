@@ -1,0 +1,569 @@
+"""Run one launch as a DBOS workflow, in this process.
+
+One launch is one process and one DBOS executor. The executor's id and
+application version are the launch's id, so when a process starts the same
+launch again DBOS recovers exactly that launch, reusing every step that
+finished, and no other process ever picks its work up.
+
+The launch workflow takes its runs in order. Each run starts one child
+workflow per unit (an asset, or a provider group) at once; a unit waits for
+the units upstream of it, then builds its assets and runs their checks, each
+as a DBOS step. A unit downstream of a failed one is skipped, the others go on.
+
+DBOS replays a workflow by position, so the workflows here only branch on what
+steps and child workflows returned. Waiting (for upstream units, for a place,
+for an asset another launch is writing) happens between steps and is not
+recorded: a resumed launch simply waits again.
+"""
+
+from __future__ import annotations
+
+import os
+import signal
+import socket
+import sys
+import threading
+import time
+from collections.abc import Callable, Generator, Mapping
+from concurrent.futures import Future
+from contextlib import contextmanager, suppress
+from functools import wraps
+from pathlib import Path
+from typing import Any
+
+import phlo.telemetry as phlo_observe
+from dbos import DBOS, DBOSConfig, SetWorkflowID
+from dbos import error as dbos_error
+from phlo.exceptions import PhloInfrastructureError
+from phlo.logging import get_logger
+from sqlalchemy.exc import OperationalError
+
+from phlo_dbos import reporting, steps
+from phlo_dbos.calls import Calls, StepFailed
+from phlo_dbos.locks import FileLocks, Locks, PostgresLocks, acquire_within
+from phlo_dbos.project import Project
+from phlo_dbos.settings import DbosSettings, get_settings
+from phlo_dbos.store import Store
+
+logger = get_logger(__name__)
+
+Emit = Callable[[dict[str, Any]], None]
+
+DEFAULT_RETRY_DELAY_SECONDS = 30
+SUCCESS, FAILED, SKIPPED, CANCELLED = "success", "failed", "skipped", "cancelled"
+EXIT_CANCELLED = 130
+EXIT_INTERRUPTED = 143
+
+
+def launch_lock(launch_id: str) -> str:
+    """The lock the runner of a launch holds for its whole life."""
+    return f"launch:{launch_id}"
+
+
+def open_store(settings: DbosSettings | None = None) -> Store:
+    """The project's run database, with its tables created."""
+    store = Store((settings or get_settings()).database_url, _scope())
+    try:
+        store.create()
+    except OperationalError as error:
+        store.close()
+        raise PhloInfrastructureError(
+            message=f"The run database did not answer: {error.orig}",
+            suggestions=["Check that the database is up and that PHLO_DBOS_DATABASE_URL is right."],
+        ) from error
+    return store
+
+
+def _scope() -> str:
+    """What tells this project's records and locks from another's on the same database."""
+    from phlo.config.env import resolve_project_root
+
+    return reporting.project_name() or str(resolve_project_root(None))
+
+
+def open_locks(store: Store, on_lost: Callable[[], None] = lambda: None) -> Locks:
+    """The project's locks, kept where the run database is."""
+    if store.is_sqlite:
+        database = store.engine.url.database
+        return FileLocks(Path(database).parent / "locks" if database else Path(".phlo/dbos/locks"))
+    return PostgresLocks(store.engine, store.schema, on_lost)
+
+
+class Session:
+    """The launch this process is running."""
+
+    def __init__(
+        self,
+        *,
+        launch: Mapping[str, Any],
+        project: Project,
+        store: Store,
+        locks: Locks,
+        emit: Emit,
+        concurrency: int,
+    ) -> None:
+        self.launch_id: str = launch["launch_id"]
+        self.plan: dict[str, Any] = launch["plan"]
+        self.project = project
+        self.store = store
+        self.locks = locks
+        self.calls = Calls()
+        self._emit = emit
+        self._emit_guard = threading.Lock()
+        self._places = threading.Semaphore(concurrency)
+        self._outcomes: dict[tuple[int, int], Future[str]] = {}
+        self._outcomes_guard = threading.Lock()
+
+    def emit(self, event: str, **values: Any) -> None:
+        """Tell whoever started this process what happened."""
+        with self._emit_guard:
+            self._emit({"event": event, "launch_id": self.launch_id, **values})
+
+    def outcome(self, run: int, unit: int) -> Future[str]:
+        """Where a unit's outcome appears."""
+        with self._outcomes_guard:
+            return self._outcomes.setdefault((run, unit), Future())
+
+    def remember_finished_units(self) -> None:
+        """Take over the outcomes of units an earlier process finished."""
+        by_run = {run["run_id"]: number for number, run in enumerate(self.plan["runs"])}
+        for row in self.store.assets_of(self.launch_id):
+            if row["state"] in {SUCCESS, FAILED, SKIPPED}:
+                future = self.outcome(by_run[row["run_id"]], row["unit"])
+                if not future.done():
+                    future.set_result(row["state"])
+
+    @contextmanager
+    def writing(self, assets: list[str], label: str) -> Generator[None]:
+        """Hold the assets' locks and one of the launch's places."""
+        taken: list[str] = []
+        told = False
+        try:
+            # Sorted, so two launches never wait for each other's assets.
+            for asset in sorted(assets):
+                name = f"asset:{asset}"
+                while not self.locks.acquire(name):
+                    if self.calls.stopping.is_set():
+                        self.calls.park()
+                    if not told:
+                        told = True
+                        self.emit("waiting", unit=label, asset=asset)
+                    time.sleep(0.5)
+                taken.append(name)
+            with self._places:
+                yield
+        finally:
+            for name in taken:
+                self.locks.release(name)
+
+
+_session: Session | None = None
+
+
+def _current() -> Session:
+    if _session is None:
+        raise RuntimeError("No phlo launch is running in this process")
+    return _session
+
+
+def _retryable(error: BaseException) -> bool:
+    return isinstance(error, StepFailed) and error.retryable
+
+
+def _step(name: str, function: Callable[..., Any], *args: Any, **options: Any) -> Any:
+    """Run a checkpointed step; its failure comes back as :class:`StepFailed`."""
+    try:
+        return DBOS.run_step({"name": name, **options}, function, *args)
+    except dbos_error.DBOSMaxStepRetriesExceeded as exhausted:
+        last = exhausted.errors[-1] if exhausted.errors else exhausted
+        raise StepFailed(str(last)) from exhausted
+
+
+def database_lost() -> None:
+    """End this process: without its locks another one may take over its work."""
+    print(
+        "Lost the run database. The launch stopped and can be carried on with: "
+        "phlo materialize --resume",
+        file=sys.stderr,
+    )
+    _leave(EXIT_INTERRUPTED)
+
+
+def _needs_database(function: Callable[..., Any]) -> Callable[..., Any]:
+    """End the process when the run database fails under ``function``.
+
+    Raised further, the error would be checkpointed as the launch's own
+    failure, and no resume would try that piece again.
+    """
+
+    @wraps(function)
+    def guarded(*args: Any) -> Any:
+        try:
+            return function(*args)
+        except OperationalError as error:
+            logger.error("dbos_run_database_failed", error=str(error))
+            database_lost()
+
+    return guarded
+
+
+@_needs_database
+def _materialize(run: int, unit: int) -> list[dict[str, Any]]:
+    session = _current()
+    planned = session.plan["runs"][run]
+    work = planned["units"][unit]
+    label = ", ".join(work["assets"])
+    spec = session.project.assets.get(work["assets"][0])
+    limit = spec.run.max_runtime_seconds if spec is not None and spec.run is not None else None
+    attempt = session.store.start_try(planned["run_id"], work["assets"])
+    try:
+        return session.calls.run(
+            lambda: steps.materialize(session.project, session.plan, planned, work, attempt),
+            name=label,
+            limit=limit,
+        )
+    except StepFailed as failed:
+        session.emit("attempt_failed", unit=label, attempt=attempt, message=str(failed))
+        raise
+
+
+@_needs_database
+def _check(run: int, unit: int, number: int) -> dict[str, Any]:
+    session = _current()
+    planned = session.plan["runs"][run]
+    work = planned["units"][unit]
+    check = work["checks"][number]
+    attempt = session.store.tries(planned["run_id"], check["asset"])
+    return session.calls.run(
+        lambda: steps.run_check(session.project, session.plan, planned, work, check, attempt),
+        name=f"{check['asset']} / {check['name']}",
+    )
+
+
+def _retry_options(session: Session, work: Mapping[str, Any]) -> dict[str, Any]:
+    spec = session.project.assets.get(work["assets"][0])
+    if spec is None or spec.run is None or not spec.run.max_retries:
+        return {}
+    return {
+        "retries_allowed": True,
+        "max_attempts": spec.run.max_retries + 1,
+        "interval_seconds": spec.run.retry_delay_seconds or DEFAULT_RETRY_DELAY_SECONDS,
+        "backoff_rate": 1.0,
+        "should_retry": _retryable,
+    }
+
+
+def _is_blocking(session: Session, check: Mapping[str, str]) -> bool:
+    declared = session.project.checks.get(check["asset"], [])
+    return next((c.blocking for c in declared if c.name == check["name"]), True)
+
+
+def _build(session: Session, run: int, unit: int) -> str:
+    """Build a unit and run its checks; record and return how it ended."""
+    planned = session.plan["runs"][run]
+    work = planned["units"][unit]
+    assets, run_id = work["assets"], planned["run_id"]
+    label = ", ".join(assets)
+    session.store.update_assets(run_id, assets, moment="started_at", state="running")
+    session.emit("started", run_id=run_id, unit=label, partition=work["partition"])
+    try:
+        summaries = _step("materialize", _materialize, run, unit, **_retry_options(session, work))
+    except StepFailed as failed:
+        session.store.update_assets(
+            run_id, assets, state=FAILED, finished_at=time.time(), error=str(failed)
+        )
+        session.emit("finished", run_id=run_id, unit=label, state=FAILED, message=str(failed))
+        return FAILED
+    results = {summary["asset"]: summary for summary in summaries}
+    session.store.update_assets(run_id, assets, moment="materialized_at")
+
+    blocked: dict[str, list[str]] = {}
+    for number, check in enumerate(work["checks"]):
+        asset, name = check["asset"], check["name"]
+        try:
+            entry = _step(f"check:{asset}:{name}", _check, run, unit, number)
+        except StepFailed as failed:
+            entry = {
+                "asset": asset,
+                "check": name,
+                "passed": False,
+                "severity": "error",
+                "metadata": {},
+                "error": str(failed),
+                "blocked": _is_blocking(session, check),
+            }
+        results.setdefault(asset, {"asset": asset, "materializations": [], "checks": []})
+        results[asset]["checks"].append(entry)
+        session.emit(
+            "check",
+            run_id=run_id,
+            asset=asset,
+            check=name,
+            passed=entry["passed"],
+            blocked=entry["blocked"],
+            message=entry.get("error"),
+        )
+        if entry["blocked"]:
+            blocked.setdefault(asset, []).append(name)
+
+    for asset in assets:
+        failed_checks = blocked.get(asset)
+        session.store.update_assets(
+            run_id,
+            [asset],
+            state=FAILED if failed_checks else SUCCESS,
+            finished_at=time.time(),
+            error=f"blocking check {', '.join(failed_checks)} failed" if failed_checks else None,
+            result=results.get(asset),
+        )
+    state = FAILED if blocked else SUCCESS
+    message = "; ".join(
+        f"blocking check {', '.join(names)} failed on {asset}" for asset, names in blocked.items()
+    )
+    session.emit(
+        "finished",
+        run_id=run_id,
+        unit=label,
+        state=state,
+        message=message or None,
+        results=[results[asset] for asset in assets if asset in results],
+    )
+    return state
+
+
+@DBOS.workflow(name="phlo_unit")
+@_needs_database
+def unit_workflow(launch_id: str, run: int, unit: int) -> str:
+    """Build one unit once everything upstream of it was built."""
+    session = _current()
+    planned = session.plan["runs"][run]
+    work = planned["units"][unit]
+    waiting = [session.outcome(run, upstream).result() for upstream in work["upstream"]]
+    if any(state != SUCCESS for state in waiting):
+        state = SKIPPED
+        session.store.update_assets(
+            planned["run_id"],
+            work["assets"],
+            state=SKIPPED,
+            finished_at=time.time(),
+            error="an asset upstream of it failed",
+        )
+        session.emit(
+            "finished",
+            run_id=planned["run_id"],
+            unit=", ".join(work["assets"]),
+            state=SKIPPED,
+            message="an asset upstream of it failed",
+        )
+    else:
+        with session.writing(work["assets"], ", ".join(work["assets"])):
+            state = _build(session, run, unit)
+    future = session.outcome(run, unit)
+    if not future.done():
+        future.set_result(state)
+    return state
+
+
+@_needs_database
+def _finish_run(run: int, state: str) -> None:
+    session = _current()
+    row = session.store.finish_run(session.plan["runs"][run]["run_id"], state)
+    reporting.run_ended(row, session.store.assets_of(session.launch_id))
+
+
+@DBOS.workflow(name="phlo_launch")
+@_needs_database
+def launch_workflow(launch_id: str) -> str:
+    """Take the launch's runs in order; stop at a failed one unless told to go on."""
+    session = _current()
+    ended = SUCCESS
+    for number, run in enumerate(session.plan["runs"]):
+        session.store.start_run(run["run_id"])
+        session.emit(
+            "run_started",
+            run_id=run["run_id"],
+            partition=run["partition"],
+            assets=[asset for unit in run["units"] for asset in unit["assets"]],
+        )
+        handles = []
+        for unit in range(len(run["units"])):
+            with SetWorkflowID(f"{run['run_id']}:{unit}"):
+                handles.append(DBOS.start_workflow(unit_workflow, launch_id, number, unit))
+        states = [handle.get_result() for handle in handles]
+        state = SUCCESS if all(s == SUCCESS for s in states) else FAILED
+        _step("finish_run", _finish_run, number, state)
+        session.emit("run_finished", run_id=run["run_id"], state=state)
+        if state == FAILED:
+            ended = FAILED
+            if not session.plan["keep_going"]:
+                break
+    return ended
+
+
+def _config(settings: DbosSettings, launch: Mapping[str, Any]) -> DBOSConfig:
+    units = sum(len(run["units"]) for run in launch["plan"]["runs"])
+    return {
+        "name": "phlo",
+        "system_database_url": settings.database_url,
+        "executor_id": launch["launch_id"],
+        "application_version": launch["launch_id"],
+        # DBOS's own lines (start-up banner, recovery notes, every step retry)
+        # repeat what phlo reports in its own words.
+        "log_level": "CRITICAL",
+        # Every unit of a run waits on a thread of its own; fewer threads than
+        # units could leave no thread for the unit the others wait for.
+        "max_executor_threads": units + 8,
+    }
+
+
+def _leave(code: int) -> None:
+    """End the process now, past threads that will not end by themselves."""
+    phlo_observe.flush()
+    for stream in (sys.stdout, sys.stderr):
+        with suppress(OSError, ValueError):
+            stream.flush()
+    os._exit(code)
+
+
+class LaunchBusy(RuntimeError):
+    """Another process is running the launch, or it already ended."""
+
+
+@contextmanager
+def claimed(locks: Locks, launch_id: str) -> Generator[None]:
+    """Make this process the launch's runner, or refuse when another one is."""
+    lock = launch_lock(launch_id)
+    # A worker looking for interrupted launches may hold it for an instant.
+    if not acquire_within(locks, lock, 2.0):
+        raise LaunchBusy(f"Launch {launch_id} is already running")
+    try:
+        yield
+    finally:
+        locks.release(lock)
+
+
+@contextmanager
+def _stop_signals(requested: list[int]) -> Generator[None]:
+    """Collect stop signals instead of dying in the middle of a write."""
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    names = [name for name in ("SIGINT", "SIGTERM", "SIGHUP") if hasattr(signal, name)]
+    previous = {
+        getattr(signal, name): signal.signal(
+            getattr(signal, name), lambda number, _frame: requested.append(number)
+        )
+        for name in names
+    }
+    try:
+        yield
+    finally:
+        for number, handler in previous.items():
+            signal.signal(number, handler)
+
+
+def _stop(session: Session, number: int) -> None:
+    """Stop the launch: Ctrl-C cancels it, any other signal leaves it to be resumed."""
+    cancel = number == signal.SIGINT
+    session.emit("stopping", cancelled=cancel)
+    session.calls.stop()
+    if cancel:
+        DBOS.cancel_workflow(session.launch_id, cancel_children=True)
+        session.store.finish_launch(session.launch_id, CANCELLED)
+        for row in session.store.runs_of(session.launch_id):
+            if row["state"] == CANCELLED and row["started_at"]:
+                reporting.run_ended(row, [])
+    session.emit("stopped", cancelled=cancel)
+    session.locks.close()
+    _leave(EXIT_CANCELLED if cancel else EXIT_INTERRUPTED)
+
+
+def run_launch(
+    launch_id: str,
+    *,
+    project: Project,
+    store: Store,
+    locks: Locks,
+    emit: Emit,
+    settings: DbosSettings | None = None,
+) -> str:
+    """Run (or resume) a :func:`claimed` launch in this process; returns its state."""
+    global _session
+    settings = settings or get_settings()
+    launch = store.launch(launch_id)
+    if launch is None:
+        raise LaunchBusy(f"There is no launch {launch_id}")
+    if launch["finished_at"] is not None:
+        raise LaunchBusy(f"Launch {launch_id} already ended ({launch['state']})")
+    session = Session(
+        launch=launch,
+        project=project,
+        store=store,
+        locks=locks,
+        emit=emit,
+        concurrency=settings.phlo_dbos_max_concurrency,
+    )
+    requested: list[int] = []
+    try:
+        with _stop_signals(requested):
+            starts = store.start_launch(launch_id, host=socket.gethostname(), pid=os.getpid())
+            if starts > 1:
+                session.remember_finished_units()
+                session.emit("resumed", starts=starts)
+            _session = session
+            state, error = _execute(session, _config(settings, launch), requested)
+        store.finish_launch(launch_id, state, error)
+        session.emit("launch_finished", state=state, message=error)
+        return state
+    finally:
+        _session = None
+
+
+def _execute(session: Session, config: DBOSConfig, requested: list[int]) -> tuple[str, str | None]:
+    """Hand the launch to DBOS and wait for it, watching for stop signals."""
+    ended = threading.Event()
+    result: dict[str, Any] = {}
+
+    def follow(handle: Any) -> None:
+        try:
+            result["state"] = handle.get_result()
+        except BaseException as error:  # noqa: BLE001  # reason: reported as the launch's error
+            result["error"] = error
+        ended.set()
+
+    DBOS(config=config)
+    try:
+        # Recovers this launch when an earlier process started it.
+        DBOS.launch()
+        if DBOS.get_workflow_status(session.launch_id) is None:
+            with SetWorkflowID(session.launch_id):
+                handle = DBOS.start_workflow(launch_workflow, session.launch_id)
+        else:
+            handle = DBOS.retrieve_workflow(session.launch_id)
+        threading.Thread(target=follow, args=(handle,), daemon=True).start()
+        while not ended.wait(0.2):
+            if requested:
+                _stop(session, requested[0])
+    finally:
+        DBOS.destroy()
+    if "error" in result:
+        error = result["error"]
+        logger.error("dbos_launch_broke", launch_id=session.launch_id, error=str(error))
+        return FAILED, f"{type(error).__name__}: {error}"
+    return result["state"], None
+
+
+def forget_expired(store: Store, settings: DbosSettings | None = None) -> int:
+    """Drop launches past the history setting, with their DBOS checkpoints."""
+    from dbos import DBOSClient
+
+    launch_ids = store.expired((settings or get_settings()).phlo_dbos_history_days)
+    if not launch_ids:
+        return 0
+    client = DBOSClient(system_database_url=store.url)
+    try:
+        client.delete_workflows(launch_ids, delete_children=True)
+    finally:
+        client.destroy()
+    store.delete_launches(launch_ids)
+    return len(launch_ids)

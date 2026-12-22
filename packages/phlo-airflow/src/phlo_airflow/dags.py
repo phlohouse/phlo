@@ -33,6 +33,7 @@ from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, ResourceSpec
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo.orchestrators.grouping import group_asset_specs
+from phlo.orchestrators.results import checks_by_asset
 
 from phlo_airflow import alerting, descriptor, execution, naming, run_end, wap_schedules
 
@@ -346,31 +347,19 @@ def build_dags(
     check_list = list(checks)
     resource_map = {resource.name: resource.resource for resource in resources}
     wap_enabled = bool(load_wap_config().enabled)
-    keys = [spec.key for spec in asset_list]
-    duplicates = sorted({key for key in keys if keys.count(key) > 1})
-    if duplicates:
-        raise PhloConfigError(message=f"Assets are declared more than once: {duplicates}")
-
-    checks_by_asset: dict[str, list[AssetCheckSpec]] = {}
-    for spec in asset_list:
-        for check in spec.checks:
-            checks_by_asset.setdefault(check.asset_key or spec.key, []).append(check)
-    for check in check_list:
-        known = {existing.name for existing in checks_by_asset.get(check.asset_key, [])}
-        if check.name not in known:
-            checks_by_asset.setdefault(check.asset_key, []).append(check)
+    asset_checks = checks_by_asset(asset_list, check_list)
 
     dags: dict[str, Any] = {}
     dag_for_asset: dict[str, str] = {}
     for members in group_asset_specs(asset_list):
         run = members[0].run
         if len(members) > 1 and run is not None and run.group is not None:
-            member_checks = [c for spec in members for c in checks_by_asset.get(spec.key, [])]
+            member_checks = [c for spec in members for c in asset_checks.get(spec.key, [])]
             dag = _group_dag(members, member_checks, resource_map)
         else:
             spec = members[0]
             dag = _asset_dag(
-                spec, checks_by_asset.get(spec.key, []), resource_map, wap_enabled=wap_enabled
+                spec, asset_checks.get(spec.key, []), resource_map, wap_enabled=wap_enabled
             )
         _add_dag(dags, dag)
         for spec in members:

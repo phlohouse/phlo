@@ -1321,7 +1321,7 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 | `template` | option | `--template` | `text` | false | `minimal` | none |
 | `stack` | option | `--stack` | `choice` | false | `lakehouse` | choices: lakehouse, ducklake |
 | `transform` | option | `--transform` | `choice` | false | `dbt` | choices: dbt, phlo-transform |
-| `orchestrator` | option | `--orchestrator` | `choice` | false | `dagster` | choices: dagster, airflow |
+| `orchestrator` | option | `--orchestrator` | `choice` | false | `dagster` | choices: dagster, airflow, dbos |
 | `object_store` | option | `--object-store` | `text` | false | `none` | none |
 | `region` | option | `--region` | `text` | false | `none` | none |
 | `force` | option | `--force` | `boolean` | false | `false` | flag |

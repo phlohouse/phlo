@@ -6265,11 +6265,12 @@
         {
           "choices": [
             "dagster",
-            "airflow"
+            "airflow",
+            "dbos"
           ],
           "default": "dagster",
           "envvar": null,
-          "help": "Orchestrator that runs the project's assets and schedules: dagster, or airflow (Apache Airflow 3 in place of Dagster).",
+          "help": "Orchestrator that runs the project's assets and schedules: dagster, airflow (Apache Airflow 3), or dbos (runs in phlo's own process, no Docker).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
