@@ -15,6 +15,7 @@ import click
 from click.testing import CliRunner
 
 from phlo.cli.commands.services import status as status_module
+from phlo.cli.infrastructure.container_backend import ContainerRuntimeUnavailable
 
 
 def test_services_status_empty_compose_output_has_next_step(monkeypatch, tmp_path) -> None:
@@ -242,3 +243,27 @@ def test_services_status_never_hides_a_named_service_that_needs_a_container_runt
     assert "docker backend is not available" in both.output
     alone = runner.invoke(status_module.status_cmd, ["--service", "seaweedfs"])
     assert alone.exit_code == 0, alone.output
+
+
+def test_services_status_lists_native_services_when_the_docker_daemon_is_stopped(
+    tmp_path, monkeypatch
+) -> None:
+    """Docker installed but not running must not hide the native processes."""
+    phlo_dir = tmp_path / ".phlo"
+    phlo_dir.mkdir()
+    (phlo_dir / "native-processes.json").write_text(json.dumps({"seaweedfs": {"pid": os.getpid()}}))
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(status_module, "ensure_compose_project", lambda: phlo_dir)
+    monkeypatch.setattr(status_module, "get_project_name", lambda: "p")
+    monkeypatch.setattr(status_module, "require_container_backend", lambda _backend: None)
+
+    class StoppedBackend:
+        def list_project_containers(self, _project_name):
+            raise ContainerRuntimeUnavailable("Docker isn't reachable")
+
+    monkeypatch.setattr(
+        status_module, "select_project_container_backend", lambda cli_backend: StoppedBackend()
+    )
+    result = CliRunner().invoke(status_module.status_cmd, [])
+    assert result.exit_code == 0, result.output
+    assert "seaweedfs" in result.output and "native" in result.output

@@ -80,23 +80,22 @@ class NativeProcessManager:
         return bool(service.dev and service.dev.get("command"))
 
     def _expand_env_vars(self, value: str, env: dict[str, str]) -> str:
-        """Expand ``${VAR}`` and ``${VAR:-default}`` placeholders in ``value``.
+        """Expand ``${VAR}``, ``${VAR:-default}`` and ``${VAR:?why}`` in ``value``.
 
-        Substitutes from ``env``; raise KeyError when a placeholder has neither a
-        matching env value nor a default.
+        As in Compose, ``:-`` and ``:?`` treat an empty value as missing. Raise
+        KeyError when a placeholder has neither a usable value nor a default.
         """
 
-        pattern = re.compile(r"\$\{([A-Z0-9_]+)(?::-([^}]*))?\}")
+        pattern = re.compile(r"\$\{([A-Z0-9_]+)(?::([-?])([^}]*))?\}")
 
         def repl(match: Match[str]) -> str:
             """Resolve a single environment placeholder match."""
 
-            var = match.group(1)
-            default = match.group(2)
-            if var in env:
+            var, operator, argument = match.groups()
+            if env.get(var) or (operator is None and var in env):
                 return env[var]
-            if default is not None:
-                return default
+            if operator == "-":
+                return argument
             raise KeyError(var)
 
         return pattern.sub(repl, value)
@@ -119,7 +118,7 @@ class NativeProcessManager:
             if isinstance(health_check_url, str):
                 health_check_url = self._expand_env_vars(health_check_url, env)
         except KeyError as missing:
-            # A ${NAME} with no value and no default: nothing was launched yet.
+            # A required ${NAME} with no value: nothing was launched yet.
             logger.error(
                 "service_dev_value_unset", service_name=service.name, variable=missing.args[0]
             )
