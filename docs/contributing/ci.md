@@ -128,6 +128,10 @@ on, side by side.
 Local image scans use the resulting image IDs. Uploaded build evidence retains
 complete standard output, standard error and elapsed time for each service.
 
+These runners store built images uncompressed, with Docker's `overlay2` store
+(`builds-images` in `.github/actions/docker-mirror`). Docker's default store
+compresses and unpacks every image, which took longer than building it.
+
 Integration builds the checked-in MinIO image once, then transfers it to the
 storage/catalog job, two API groups, and the operations job. Each consumer verifies the loaded image
 ID before running tests. BuildKit imports the default-branch publisher's MinIO
