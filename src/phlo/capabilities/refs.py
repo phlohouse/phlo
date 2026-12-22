@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 WAP_REF_PREFIX = "pipeline-run-"
 TRY_REF_PREFIX = "try-"
 
+_TRY_SLUG_LENGTH = 40
 _TRY_REF = re.compile(r"^try-[a-z0-9_-]+-(\d{14})$")
 
 
@@ -37,9 +38,11 @@ def new_try_ref(name: str, created_at: datetime) -> str:
     """Return the ref of a try called ``name``.
 
     The time is part of the name, so a copy's age is known from any store,
-    whether or not the store records when it was made.
+    whether or not the store records when it was made. A long name keeps its
+    end, which is what tells two refs of one try apart, and the whole ref fits
+    the 63 characters a Postgres identifier may have.
     """
-    slug = re.sub(r"[^a-z0-9_-]+", "_", name.lower()).strip("-_")[:48] or "model"
+    slug = re.sub(r"[^a-z0-9_-]+", "_", name.lower())[-_TRY_SLUG_LENGTH:].strip("-_") or "model"
     return f"{TRY_REF_PREFIX}{slug}-{created_at.astimezone(UTC):%Y%m%d%H%M%S}"
 
 

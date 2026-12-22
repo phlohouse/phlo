@@ -22,6 +22,11 @@ from phlo_dagster.private_run import ASSET_ERRORS_METADATA
 logger = get_logger(__name__)
 
 
+def _name(key: Any) -> str:
+    """Return the phlo asset key of a Dagster one, as the adapter split it."""
+    return ".".join(key.path)
+
+
 def _failure_text(event: Any) -> str:
     data = event.step_failure_data
     described = getattr(data.user_failure_data, "description", None)
@@ -50,15 +55,13 @@ def summarize(
             metadata = event.step_materialization_data.materialization.metadata
             took = metadata.get("transform_duration_ms")
             value = getattr(took, "value", None)
-            built[event.asset_key.to_user_string()] = (
+            built[_name(event.asset_key)] = (
                 float(value) / 1000 if isinstance(value, (int, float)) else None
             )
         elif kind == "ASSET_CHECK_EVALUATION":
             check = event.asset_check_evaluation_data
             if not check.passed:
-                failed_checks.setdefault(check.asset_key.to_user_string(), []).append(
-                    check.check_name
-                )
+                failed_checks.setdefault(_name(check.asset_key), []).append(check.check_name)
         elif kind == "STEP_FAILURE":
             failures[event.step_key] = _failure_text(event)
             errors.update(_asset_errors(event))
@@ -127,14 +130,15 @@ def next_scheduled_run(repository: Any, keys: set[Any], now: datetime) -> dateti
 
 
 def _execute(request: Mapping[str, Any]) -> dict[str, Any]:
-    from dagster import AssetKey, DagsterInstance
+    from dagster import DagsterInstance
 
+    from phlo_dagster.adapter import asset_key_from_string
     from phlo_dagster.framework import definitions
     from phlo_dagster.partition_keys import last_daily_partition_key
     from phlo_dagster.run_end import note_private_run, note_run_end
 
     names = [str(name) for name in request["assets"]]
-    keys = [AssetKey.from_user_string(name) for name in names]
+    keys = [asset_key_from_string(name) for name in names]
     repository = definitions.defs.get_repository_def()
     missing = [
         name for name, key in zip(names, keys, strict=True) if not repository.asset_graph.has(key)

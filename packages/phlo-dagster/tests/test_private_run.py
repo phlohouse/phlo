@@ -20,6 +20,11 @@ from phlo_dagster import adapter, private_run, private_run_child
 REF = "try-orders-1-20261222120000"
 
 
+@pytest.fixture(autouse=True)
+def _private_process(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PHLO_PRIVATE_RUN", "true")
+
+
 def _run(assets: list[AssetSpec]) -> list[dict[str, Any]]:
     definitions = adapter.DagsterOrchestratorAdapter().build_definitions(
         assets=assets, checks=[], resources=[]
@@ -65,13 +70,40 @@ def test_an_asset_that_did_not_declare_support_never_runs() -> None:
     assert "cannot run on a private copy" in outcome["error"]
 
 
+def test_a_run_tag_alone_does_not_make_a_run_private(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Anyone can tag a run with a try's ref; that must not get past approval and WAP."""
+    monkeypatch.delenv("PHLO_PRIVATE_RUN")
+    (outcome,) = _run([_asset("orders", lambda runtime: pytest.fail("It ran"))])
+    assert outcome["status"] == "failed"
+    assert "only through `phlo try run`" in outcome["error"]
+
+
+def test_the_child_runs_namespaced_assets(monkeypatch: pytest.MonkeyPatch) -> None:
+    from phlo_dagster.framework import definitions
+
+    assets = [
+        _asset("sales.orders", lambda runtime: [MaterializeResult(status="success")]),
+        _asset("sales.other", lambda runtime: pytest.fail("Not asked for")),
+    ]
+    defs = adapter.DagsterOrchestratorAdapter().build_definitions(
+        assets=assets, checks=[], resources=[]
+    )
+    monkeypatch.setattr(definitions, "defs", defs)
+
+    result = private_run_child._execute({"assets": ["sales.orders"], "ref": REF, "partition": None})
+
+    assert [(item["key"], item["status"]) for item in result["assets"]] == [
+        ("sales.orders", "success")
+    ]
+
+
 def test_each_model_of_a_group_ends_with_its_own_error() -> None:
     def run(_runtime: Any, _selected: frozenset[str]) -> RunGroupResult:
         return RunGroupResult(
             {
-                "good": [MaterializeResult(status="success")],
-                "bad": [
-                    CheckResult("unique", "bad", passed=False, severity="error"),
+                "shop.good": [MaterializeResult(status="success")],
+                "shop.bad": [
+                    CheckResult("unique", "shop.bad", passed=False, severity="error"),
                     MaterializeResult(status="failure"),
                 ],
             },
@@ -80,9 +112,9 @@ def test_each_model_of_a_group_ends_with_its_own_error() -> None:
 
     group = RunGroupSpec(name="models", fn=run)
     assets = [
-        _asset("good", None, group=group),
-        _asset("bad", None, group=group, checks=[AssetCheckSpec("unique", "bad")]),
-        _asset("after", None, group=group, deps=["bad"]),
+        _asset("shop.good", None, group=group),
+        _asset("shop.bad", None, group=group, checks=[AssetCheckSpec("unique", "shop.bad")]),
+        _asset("shop.after", None, group=group, deps=["shop.bad"]),
     ]
 
     good, bad, after = _run(assets)

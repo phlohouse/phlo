@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from graphlib import CycleError, TopologicalSorter
@@ -31,12 +32,17 @@ def relation_of(asset: AssetSpec) -> tuple[str, str] | None:
     return (parts[-2], parts[-1]) if len(parts) >= 2 else None
 
 
+def short_name(key: str) -> str:
+    """Return an asset key without its namespace: ``orders`` for ``sales.orders``."""
+    return re.split(r"[./]", key)[-1]
+
+
 def find_asset(assets: Sequence[AssetSpec], name: str) -> AssetSpec:
     """Return the asset called ``name``: its key, or the key's last part."""
     exact = [asset for asset in assets if asset.key == name]
     if exact:
         return exact[0]
-    matches = [asset for asset in assets if asset.key.rsplit("/", 1)[-1] == name]
+    matches = [asset for asset in assets if short_name(asset.key) == name]
     if len(matches) == 1:
         return matches[0]
     if matches:

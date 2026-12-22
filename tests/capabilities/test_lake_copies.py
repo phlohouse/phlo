@@ -71,6 +71,13 @@ def test_a_try_ref_says_what_it_is_and_when_it_was_made() -> None:
     assert try_ref_created_at("try-by-hand") is None
 
 
+def test_a_long_name_keeps_the_refs_of_a_try_apart_and_short_enough() -> None:
+    name = "m" * 90
+    refs = {new_try_ref(f"{name}-{tail}", NOW) for tail in ("1", "1-base", "2", "2-base")}
+    assert len(refs) == 4
+    assert all(len(ref) <= 63 and try_ref_created_at(ref) == NOW for ref in refs)
+
+
 def test_a_store_on_a_catalog_with_branches_is_copied_by_branching() -> None:
     catalog = Branches()
     refs = CapabilitySupport(supports_refs=True)

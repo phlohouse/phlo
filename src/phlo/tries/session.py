@@ -24,7 +24,7 @@ from phlo.capabilities.specs import AssetSpec
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo.tries.compare import TableComparison, compare_table, sample_table
-from phlo.tries.plan import TryPlan, relation_of
+from phlo.tries.plan import TryPlan, relation_of, short_name
 from phlo.tries.records import (
     TryRecord,
     delete_record,
@@ -188,7 +188,7 @@ def run_try(
     lake = _resolve_lake()
     drop_expired_tries(lake)
     now = datetime.now(UTC)
-    name = reserve_name(plan.model.rsplit("/", 1)[-1])
+    name = reserve_name(short_name(plan.model))
     record = TryRecord(
         name=name,
         model=plan.model,
