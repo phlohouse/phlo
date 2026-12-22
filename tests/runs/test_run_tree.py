@@ -648,6 +648,34 @@ def test_a_run_stopped_mid_step_says_where_it_ended() -> None:
     assert render_tree(tree)[-1] == "No step finished; it ended during dlt_orders > extract."
 
 
+@pytest.mark.parametrize(
+    ("error", "stopped"), [(KeyboardInterrupt(), True), (ValueError("bad row"), None)]
+)
+def test_a_step_someone_stopped_is_told_from_one_that_failed(
+    error: BaseException, stopped: bool | None
+) -> None:
+    from contextlib import suppress
+
+    from phlo.telemetry import _Announced
+
+    noted: dict[str, Any] = {}
+
+    class Scope:
+        def __enter__(self) -> Scope:
+            return self
+
+        def __exit__(self, *_raised: Any) -> None:
+            return None
+
+        def set(self, **attributes: Any) -> None:
+            noted.update(attributes)
+
+    with suppress(type(error)), _Announced(Scope(), "step", "orders"):
+        raise error
+
+    assert noted.get("stopped") is stopped
+
+
 def test_the_orchestrators_failure_wrapper_is_not_named_as_the_error() -> None:
     from phlo.runs.tree import Node, _error_text
 

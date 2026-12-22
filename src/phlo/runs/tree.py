@@ -118,6 +118,13 @@ class Step:
         return self.last.failed or bool(self.failed_checks)
 
     @property
+    def status(self) -> str:
+        """``failed``, ``cancelled`` or ``ok``."""
+        if self.failed:
+            return "failed"
+        return "cancelled" if self.last.node.outcome == "cancelled" else "ok"
+
+    @property
     def assets(self) -> list[str]:
         """The assets it built: several when a provider built them together."""
         together = self.last.node.attributes.get("assets")
@@ -236,7 +243,11 @@ class RunTree:
                 steps += [part for part in parts if part is not None]
         # Cancelling the run only cut off what had not finished: an asset that
         # was built, or that failed for good, before then keeps its own result.
-        cut_off = not steps or any(note.step in keys for note in self.open_work())
+        cut_off = (
+            not steps
+            or any(step.status == "cancelled" for step in steps)
+            or any(note.step in keys for note in self.open_work())
+        )
         return RunTree(
             run_id=self.run_id,
             steps=steps,
@@ -322,7 +333,7 @@ class RunTree:
             "steps": [
                 {
                     "key": step.key,
-                    "status": "failed" if step.failed else "ok",
+                    "status": step.status,
                     "attempts": [
                         {"number": attempt.number, **attempt.node.to_dict()}
                         for attempt in step.attempts
@@ -604,6 +615,10 @@ def build_run_tree(run_id: str, events: Iterable[Mapping[str, Any]]) -> RunTree:
         step.attempts.sort(key=lambda a: (a.number, a.node.at))
         for attempt in step.attempts:
             _sort(attempt.node)
+        last = step.last.node
+        if tree.cancelled and last.failed and last.attributes.get("stopped") is True:
+            # Interrupted by the cancel: it did not fail, and has no cause to tell.
+            last.outcome, last.severity, last.error = "cancelled", "warning", None
     if tree.steps and not tree.finished:
         # No run verdict yet (the run's executor notes it as the run ends;
         # a run cut off before that only gets the sensor's, later): every

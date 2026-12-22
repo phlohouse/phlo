@@ -26,7 +26,7 @@ from phlo.orchestrators.execution import (
 from phlo.orchestrators.results import check_entry, group_step_attributes, summarise_results
 from phlo.runs.capture import capture_user_output, describe_error
 
-from phlo_dbos.calls import GroupFailed, StepFailed, stoppable
+from phlo_dbos.calls import GroupFailed, LaunchStopped, StepFailed, stoppable
 from phlo_dbos.project import Project, refuse_wap
 from phlo_dbos.runtime import DbosRuntime
 
@@ -98,6 +98,8 @@ def _observed(
                 # Annotating the step must never replace the error itself.
                 with suppress(Exception):
                     step.set(**describe_error(error))
+                    if isinstance(error, LaunchStopped):
+                        step.set(stopped=True)
                 raise
             finally:
                 with suppress(Exception):

@@ -483,13 +483,19 @@ class _Announced:
         self._scope = scope
         self._kind = kind
         self._name = name
+        self._entered: Any = None
 
     def __enter__(self) -> Any:
-        entered = self._scope.__enter__()
+        self._entered = self._scope.__enter__()
         _note_started(self._kind, self._name)
-        return entered
+        return self._entered
 
     def __exit__(self, *raised: Any) -> Any:
+        kind = raised[0]
+        if isinstance(kind, type) and not issubclass(kind, Exception):
+            # An interrupt, not an error of the work: someone stopped it.
+            with contextlib.suppress(Exception):
+                self._entered.set(stopped=True)
         return self._scope.__exit__(*raised)
 
 

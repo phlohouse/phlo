@@ -96,6 +96,9 @@ def load_project() -> Project:
     root = load_environment()
     # The services of other orchestrators set this; `phlo logs` reads the journal.
     os.environ.setdefault("PHLO_RUN_JOURNAL", "true")
+    if (root / "workflows").is_dir():
+        # Git ignores this folder, and a fresh clone would keep no record of its first run.
+        (root / ".phlo").mkdir(exist_ok=True)
     setup_logging()
     # Steps run on threads, and only the main thread may set telemetry up.
     telemetry.configure()

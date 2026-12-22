@@ -197,6 +197,9 @@ def test_ctrl_c_cancels_and_leaves_nothing_to_resume(project):
     assert "Cancelled" in out
     code, out, _err = _phlo(project, "materialize", "--resume")
     assert code == 0 and "Nothing was interrupted" in out
+    for asset, status in (("first", "ok"), ("second", "cancelled")):
+        _code, out, _err = _phlo(project, "why", asset, "--json")
+        assert json.loads(out)["status"] == status
 
 
 def test_failures_dry_runs_and_status_in_json(project):

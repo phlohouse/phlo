@@ -400,18 +400,40 @@ def test_why_says_an_asset_was_cancelled_only_when_the_cancel_cut_it_off(tmp_pat
             outcome="failure",
         ),
         _began("stopped", "retried", second=5, span="s4"),
+        _event(
+            "stopped",
+            "pipeline.step",
+            minute=9,
+            second=6,
+            asset="interrupted",
+            span="s5",
+            outcome="failure",
+            attributes={"stopped": True},
+        ),
+        _event(
+            "stopped",
+            "pipeline.step",
+            minute=9,
+            second=7,
+            asset="broken",
+            span="s6",
+            outcome="failure",
+        ),
     ]
     (tmp_path / "ended").mkdir()
     root = _project(tmp_path / "ended", [*events, cancelled])
 
     answers = {
-        name: explain(root, *find_subject(root, name)) for name in ("built", "stuck", "retried")
+        name: explain(root, *find_subject(root, name))
+        for name in ("built", "stuck", "retried", "interrupted", "broken")
     }
 
     assert {name: answer.status for name, answer in answers.items()} == {
         "built": "ok",
         "stuck": "cancelled",
         "retried": "cancelled",
+        "interrupted": "cancelled",
+        "broken": "failed",
     }
     assert answers["stuck"].headline.startswith("stuck was cancelled in its most recent run")
 
