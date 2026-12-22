@@ -46,6 +46,7 @@ class RegisteredHook:
     priority: int
     filters: HookFilter | None
     failure_policy: FailurePolicy
+    private_runs: bool = False
 
 
 class HookBus:
@@ -73,9 +74,7 @@ class HookBus:
     def emit(self, event: HookEvent) -> None:
         """Emit an event to all matching hooks."""
         self._ensure_discovered()
-        for hook in sorted(
-            self._hooks, key=lambda item: (item.priority, item.plugin_name, item.hook_name)
-        ):
+        for hook in self._ordered_hooks():
             if hook.filters and not self._matches_filters(hook.filters, event):
                 continue
             # TypeErrors always propagate and never reach the failure policy:
@@ -94,9 +93,7 @@ class HookBus:
     async def emit_async(self, event: HookEvent) -> None:
         """Emit an event asynchronously to all matching hooks."""
         self._ensure_discovered()
-        for hook in sorted(
-            self._hooks, key=lambda item: (item.priority, item.plugin_name, item.hook_name)
-        ):
+        for hook in self._ordered_hooks():
             if hook.filters and not self._matches_filters(hook.filters, event):
                 continue
             try:
@@ -108,6 +105,20 @@ class HookBus:
                     continue
                 raise
 
+    def _ordered_hooks(self) -> list[RegisteredHook]:
+        """The hooks to call now, in order.
+
+        A run on a private copy of the lake reaches only the hooks that declare
+        they record and do nothing else.
+        """
+        from phlo.config.process import get_process_settings
+
+        private = get_process_settings().phlo_private_run
+        return sorted(
+            (hook for hook in self._hooks if hook.private_runs or not private),
+            key=lambda item: (item.priority, item.plugin_name, item.hook_name),
+        )
+
     def register(self, registration: HookRegistration, *, plugin_name: str) -> None:
         """Register a hook handler."""
         self._hooks.append(
@@ -118,6 +129,7 @@ class HookBus:
                 priority=registration.priority,
                 filters=registration.filters,
                 failure_policy=registration.failure_policy,
+                private_runs=registration.private_runs,
             )
         )
 

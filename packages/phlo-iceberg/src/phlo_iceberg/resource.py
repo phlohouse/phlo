@@ -868,8 +868,16 @@ class IcebergResource:
 
     # -- Engine attachment (EngineAttachableTableStore) --------------------
 
-    def engine_attachment(self, engine: str, *, read_only: bool = False) -> EngineAttachment | None:
-        """Let DuckDB read the tables through the REST catalog; writes stay with PyIceberg."""
+    def engine_attachment(
+        self, engine: str, *, read_only: bool = False, ref: str | None = None
+    ) -> EngineAttachment | None:
+        """Let DuckDB read the tables through the REST catalog; writes stay with PyIceberg.
+
+        DuckDB reads the branch the catalog serves by default, so any other
+        ``ref`` is not attachable.
+        """
+        if ref not in (None, "", self.ref):
+            return None
         if engine != "duckdb" or not read_only:
             return None
         from phlo_iceberg.engine_attachment import duckdb_attachment

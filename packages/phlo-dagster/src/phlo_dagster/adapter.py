@@ -44,7 +44,7 @@ Example:
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
@@ -55,6 +55,9 @@ from typing import Any
 import dagster as dg
 import phlo.telemetry as phlo_observe
 from phlo._correlation import resolve_project_identity
+from phlo.capabilities.asset_roles import supports_private_run
+from phlo.capabilities.interfaces import PrivateRunResult
+from phlo.capabilities.refs import is_try_ref, is_wap_ref
 from phlo.capabilities.runtime import (
     DataInterval,
     RuntimeContext,
@@ -92,6 +95,7 @@ from phlo.plugins.base import OrchestratorAdapterPlugin, PluginMetadata
 from phlo.runs.capture import capture_user_output, describe_error
 
 from phlo_dagster.asset_diagnostics import raise_duplicate_asset_specs_if_present
+from phlo_dagster.private_run import ASSET_ERRORS_METADATA, run_privately
 
 logger = get_logger(__name__)
 
@@ -386,6 +390,12 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
         discovery.discover_user_workflows(
             Path(get_settings().workflows_path), clear_registries=True
         )
+
+    def run_privately(
+        self, assets: Sequence[str], *, ref: str, partition: str | None = None
+    ) -> PrivateRunResult:
+        """Run ``assets`` on ``ref`` in a Dagster instance of their own."""
+        return run_privately(assets, ref=ref, partition=partition)
 
     @property
     def metadata(self) -> PluginMetadata:
@@ -855,7 +865,7 @@ def _build_group(group: RunGroupSpec, members: list[AssetSpec]) -> dg.AssetsDefi
                 result = run_group_function(group, runtime, frozenset(selected))
         if result.outcomes.keys() - selected.keys():
             raise dg.Failure("Run group returned outcomes for unselected assets")
-        failures = []
+        failures: dict[str, str] = {}
         blocked = set()
         for key in ordered:
             if individual and graph[key] & blocked:
@@ -872,11 +882,12 @@ def _build_group(group: RunGroupSpec, members: list[AssetSpec]) -> dg.AssetsDefi
                 )
             except Exception as error:
                 blocked.add(key)
-                failures.append(f"{key}: {error}")
+                failures[key] = str(error)
+        reasons = [f"{key}: {error}" for key, error in failures.items()]
         if result.error:
-            failures.append(result.error)
-        if failures:
-            raise dg.Failure("; ".join(failures))
+            reasons.append(result.error)
+        if reasons:
+            raise dg.Failure("; ".join(reasons), metadata={ASSET_ERRORS_METADATA: failures})
 
     return execute
 
@@ -900,11 +911,21 @@ def _asset_runtime(context: dg.AssetExecutionContext, spec: AssetSpec) -> Dagste
     )
     from phlo.infrastructure import load_wap_config
 
+    if is_try_ref(runtime_ref_from_tags(runtime.tags)):
+        # A try is never published, so nothing about promotion or approval
+        # applies. The asset must keep to the run's ref, or it would write live.
+        if not supports_private_run(spec):
+            raise dg.Failure(
+                description=f"{spec.key} cannot run on a private copy of the lake",
+                allow_retries=False,
+            )
+        return runtime
+
     isolated = _verify_isolated_write(runtime, spec)
     staged = not isolated and bool(
         load_wap_config().enabled
         or runtime.tags.get("phlo/wap_branch")
-        or runtime.tags.get("phlo/ref", "").startswith("pipeline-run-")
+        or is_wap_ref(runtime.tags.get("phlo/ref"))
     )
     if staged:
         from phlo.orchestrators.wap.context import validate_asset_partition

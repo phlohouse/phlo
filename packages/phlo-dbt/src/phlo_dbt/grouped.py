@@ -15,6 +15,7 @@ from phlo.capabilities.runtime import RuntimeContext
 from phlo.capabilities.specs import RunGroupResult
 
 from phlo_dbt.asset_checks import dbt_asset_outcomes
+from phlo_dbt.private_runs import refuse_live_writes
 from phlo_dbt.runtime_config import resolve_dbt_target_name
 from phlo_dbt.seeds import (
     loaded_seeds,
@@ -45,6 +46,7 @@ def run_dbt_group(
         if asset_keys.get(uid) in selected
         and props.get("resource_type") in {"model", "seed", "snapshot"}
     }
+    refuse_live_writes(runtime, manifest, nodes)
     target = resolve_dbt_target_name(runtime)
     unchanged = unchanged_seeds(project_dir, seed_record_key(runtime, target), nodes)
     for uid in sorted(unchanged):

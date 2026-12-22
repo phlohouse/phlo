@@ -30,6 +30,12 @@ class CoreProcessSettings(ProjectRootProcessSettings):
         description="Caller bearer credential for explicit trusted-endpoint CLI verification; never persisted.",
     )
 
+    phlo_private_run: bool = Field(
+        False,
+        validation_alias="PHLO_PRIVATE_RUN",
+        description="Set by phlo for a run on a private copy of the lake; such a run alerts nobody.",
+    )
+
     @property
     def phlo_environment(self) -> str | None:
         """Project the core Settings declaration without its logging fallbacks."""

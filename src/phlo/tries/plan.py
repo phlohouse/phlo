@@ -1,0 +1,91 @@
+"""Which assets a try runs: the model, and every transform its change reaches."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from graphlib import CycleError, TopologicalSorter
+
+from phlo.capabilities.asset_roles import supports_private_run
+from phlo.capabilities.specs import AssetSpec
+from phlo.exceptions import PhloConfigError
+
+
+@dataclass(frozen=True, slots=True)
+class TryPlan:
+    """The assets to run, upstream first, and downstream ones left out."""
+
+    model: str
+    assets: tuple[AssetSpec, ...]
+    not_run: tuple[str, ...] = ()
+
+    @property
+    def keys(self) -> list[str]:
+        return [asset.key for asset in self.assets]
+
+
+def relation_of(asset: AssetSpec) -> tuple[str, str] | None:
+    """Return the ``(schema, table)`` the asset builds, None when it builds none."""
+    relation = asset.metadata.get("phlo/relation")
+    parts = str(relation).split(".") if relation else []
+    return (parts[-2], parts[-1]) if len(parts) >= 2 else None
+
+
+def find_asset(assets: Sequence[AssetSpec], name: str) -> AssetSpec:
+    """Return the asset called ``name``: its key, or the key's last part."""
+    exact = [asset for asset in assets if asset.key == name]
+    if exact:
+        return exact[0]
+    matches = [asset for asset in assets if asset.key.rsplit("/", 1)[-1] == name]
+    if len(matches) == 1:
+        return matches[0]
+    if matches:
+        raise PhloConfigError(
+            message=f"Several assets are called {name!r}",
+            suggestions=["Use one of: " + ", ".join(sorted(asset.key for asset in matches))],
+        )
+    raise PhloConfigError(
+        message=f"This project has no asset called {name!r}",
+        suggestions=["Check the model's file name, and that `phlo doctor` finds no errors"],
+    )
+
+
+def plan_try(assets: Iterable[AssetSpec], name: str) -> TryPlan:
+    """Plan a try of ``name``.
+
+    An asset is run only when it declares it keeps to its run's ref. The walk
+    stops at one that does not (an export, a load from a source): it is
+    reported, and nothing behind it runs because of this change.
+    """
+    known = list(assets)
+    model = find_asset(known, name)
+    if not supports_private_run(model):
+        raise PhloConfigError(
+            message=f"{model.key} cannot run on a private copy of the lake",
+            suggestions=[
+                "Try a model that is built from tables already in the lake",
+                "Nothing was run, and the live tables were not touched",
+            ],
+        )
+    readers: dict[str, list[AssetSpec]] = {}
+    for asset in known:
+        for dep in asset.deps:
+            readers.setdefault(dep, []).append(asset)
+    chosen = {model.key: model}
+    left_out: set[str] = set()
+    pending = [model.key]
+    while pending:
+        for reader in readers.get(pending.pop(), ()):
+            if reader.key in chosen:
+                continue
+            if supports_private_run(reader):
+                chosen[reader.key] = reader
+                pending.append(reader.key)
+            else:
+                left_out.add(reader.key)
+    graph = {key: {dep for dep in asset.deps if dep in chosen} for key, asset in chosen.items()}
+    try:
+        order = list(TopologicalSorter(graph).static_order())
+    except CycleError as exc:
+        raise PhloConfigError(message=f"{model.key} depends on itself: {exc.args[1]}") from exc
+    return TryPlan(model.key, tuple(chosen[key] for key in order), tuple(sorted(left_out)))

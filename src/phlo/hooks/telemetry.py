@@ -27,6 +27,7 @@ class CoreTelemetryHookProvider:
                 hook_name="core_telemetry",
                 handler=self._handle_telemetry,
                 filters=HookFilter(event_types={"telemetry.log", "telemetry.metric"}),
+                private_runs=True,
             )
         ]
 
