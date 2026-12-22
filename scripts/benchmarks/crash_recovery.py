@@ -118,7 +118,7 @@ class Report:
         lines = [
             f"## Crash recovery: {'pass' if self.passed else 'FAIL'}",
             "",
-            f"{self.rows:,} rows per partition, default lakehouse stack.",
+            f"{self.rows:,} rows per partition, lake stack.",
             "",
             "| Scenario | Killed | Crash point | After restart | Resumed | Result |",
             "| --- | --- | --- | --- | --- | --- |",

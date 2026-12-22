@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from phlo.connect import ConnectContext
+from phlo.connect import ConnectContext, ConnectCredential, ConnectEndpoint
 
 from phlo_ducklake.connect import DuckLakeConnectEndpoint
 
@@ -141,3 +141,20 @@ def test_a_lake_in_the_stacks_own_store_names_that_stores_secret(
     assert "SECRET '{{secret:STORE_KEY}}'" in snippet
     assert "ENDPOINT 'localhost:8333'" in snippet
     assert "do-not-print" not in snippet
+
+    # Asked from a container, the lake knows the store by its inside address; the
+    # store's own endpoint is what a tool on the host can use.
+    store = ConnectEndpoint(
+        name="store",
+        protocol="s3",
+        title="Store",
+        url="http://lake.example:18333",
+        credential=ConnectCredential(
+            sign_in="access_key", access="write", user="outside", secret="OUTSIDE_KEY"
+        ),
+    )
+    snippet = _duckdb(endpoint, {"s3": store}).snippet
+    assert "KEY_ID 'outside'" in snippet
+    assert "SECRET '{{secret:OUTSIDE_KEY}}'" in snippet
+    assert "ENDPOINT 'lake.example:18333'" in snippet
+    assert "localhost:8333" not in snippet

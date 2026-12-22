@@ -3,7 +3,7 @@
 
 Script version of the golden path E2E test for easier debugging. Pass
 --test-api, --test-observability, --test-superset, --test-openmetadata,
-or --test-all to exercise optional services. Pass --stack ducklake to run
+or --test-all to exercise optional services. Pass --stack puddle to run
 the DuckLake/DuckDB stack instead (see golden_path_ducklake.py).
 
 The harness layer (env layering, HTTP probes, ports, process execution)
@@ -290,10 +290,10 @@ def _build_parser() -> argparse.ArgumentParser:
               python scripts/run_golden_path.py --test-all
 
               # DuckLake + DuckDB stack: ingest, dbt, checks, API and Observatory query
-              python scripts/run_golden_path.py --stack ducklake
+              python scripts/run_golden_path.py --stack puddle
 
               # phlo-transform instead of dbt (either stack): engine built into the images
-              python scripts/run_golden_path.py --transform phlo-transform --stack ducklake
+              python scripts/run_golden_path.py --transform phlo-transform --stack puddle
         """),
     )
     parser.add_argument(
@@ -307,16 +307,16 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--stack",
-        choices=["lakehouse", "ducklake"],
-        default="lakehouse",
-        help="Stack to run: lakehouse (Iceberg, Nessie, Trino) or ducklake (DuckLake, DuckDB)",
+        choices=["lake", "puddle"],
+        default="lake",
+        help="Stack to run on Dagster: lake (Iceberg, Nessie, Trino) or puddle (DuckLake, DuckDB)",
     )
     parser.add_argument(
         "--ducklake-data",
         choices=["local", "bucket"],
         default="local",
         help=(
-            "With --stack ducklake: keep the lake's data on local disk or in an S3 bucket "
+            "With --stack puddle: keep the lake's data on local disk or in an S3 bucket "
             "(an S3 emulator; needs '127.0.0.1 localstack' in /etc/hosts)"
         ),
     )
@@ -412,10 +412,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     if args.test_all:
         for flag in _OPTIONAL_TEST_FLAGS:
             setattr(args, flag, True)
-    if args.ducklake_data != "local" and args.stack != "ducklake":
-        parser.error("--ducklake-data needs --stack ducklake")
-    if args.stack == "ducklake" and any(getattr(args, flag) for flag in _OPTIONAL_TEST_FLAGS):
-        parser.error("--stack ducklake runs its own checks; the --test-* flags are lakehouse only")
+    if args.ducklake_data != "local" and args.stack != "puddle":
+        parser.error("--ducklake-data needs --stack puddle")
+    if args.stack == "puddle" and any(getattr(args, flag) for flag in _OPTIONAL_TEST_FLAGS):
+        parser.error("--stack puddle runs its own checks; the --test-* flags are for lake only")
     if args.transform != "dbt" and any(getattr(args, flag) for flag in _OPTIONAL_TEST_FLAGS):
         parser.error("--transform phlo-transform runs its own checks; drop the --test-* flags")
     return args
@@ -423,7 +423,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def _new_run(args: argparse.Namespace) -> GoldenPathRun:
     default_project_name = (
-        "phlo-golden-path" if args.stack == "lakehouse" else f"phlo-golden-path-{args.stack}"
+        "phlo-golden-path" if args.stack == "lake" else f"phlo-golden-path-{args.stack}"
     )
     if args.transform != "dbt":
         default_project_name += "-transform"
@@ -1550,7 +1550,7 @@ def _run_phases(run: GoldenPathRun) -> None:
         if run.args.keep_running:
             _wait_until_interrupted()
         return
-    if run.args.stack == "ducklake":
+    if run.args.stack == "puddle":
         from golden_path_ducklake import run_ducklake_phases
 
         run_ducklake_phases(run)

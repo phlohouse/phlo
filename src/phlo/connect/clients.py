@@ -23,6 +23,7 @@ the same name as a recipe here replaces it.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import replace
 
 from phlo.connect.model import (
     ClientRecipe,
@@ -266,11 +267,20 @@ def _path_style(storage: ConnectEndpoint) -> bool:
     return storage.properties.get("path_style", "true") == "true"
 
 
-def _ducklake_bucket_secret(endpoint: ConnectEndpoint) -> str:
+_S3_ADDRESS = ("region", "endpoint", "url_style", "use_ssl")
+
+
+def _ducklake_bucket_secret(endpoint: ConnectEndpoint, endpoints: Endpoints) -> str:
     """The DuckDB secret a recipe creates when the lake's data is in an S3 bucket."""
     data_path = endpoint.properties.get("data_path", "")
     if not data_path.startswith(("s3://", "s3a://", "s3n://")):
         return ""
+    address = {key: endpoint.properties.get(f"s3_{key}") for key in _S3_ADDRESS}
+    if (store := endpoints.get("s3")) and endpoint.properties.get("storage_address") == "stack":
+        # The lake's own address and key names are those of the process that asked,
+        # which may be a container. The store's endpoint says what works outside.
+        endpoint = replace(endpoint, credential=store.credential)
+        address |= {"endpoint": _storage_host(store), "use_ssl": "true" if store.tls else "false"}
     lines = ["    TYPE s3"]
     if endpoint.properties.get("s3_provider") == "credential_chain":
         lines.append("    PROVIDER credential_chain")
@@ -281,12 +291,11 @@ def _ducklake_bucket_secret(endpoint: ConnectEndpoint) -> str:
         )
         lines.append(f"    KEY_ID '{key_id}'")
         lines.append(f"    SECRET '{secret_ref(secret) if secret else ''}'")
-    for key in ("region", "endpoint", "url_style"):
-        value = endpoint.properties.get(f"s3_{key}")
-        if value:
-            lines.append(f"    {key.upper()} '{value}'")
-    if endpoint.properties.get("s3_use_ssl"):
-        lines.append(f"    USE_SSL {endpoint.properties['s3_use_ssl']}")
+    lines += [
+        f"    {key.upper()} {value if key == 'use_ssl' else repr(value)}"
+        for key, value in address.items()
+        if value
+    ]
     lines.append(f"    SCOPE '{data_path}'")
     return "INSTALL httpfs;\nCREATE SECRET phlo_lake (\n" + ",\n".join(lines) + "\n);\n"
 
@@ -301,7 +310,7 @@ def _duckdb(endpoint: ConnectEndpoint, endpoints: Endpoints) -> ClientRecipe:
         options.append("READ_ONLY")
         snippet = (
             "INSTALL ducklake;\n"
-            f"{_ducklake_bucket_secret(endpoint)}"
+            f"{_ducklake_bucket_secret(endpoint, endpoints)}"
             f"ATTACH '{endpoint.url}' AS {catalog} ({', '.join(options)});\n"
             f"SHOW ALL TABLES;\n"
         )

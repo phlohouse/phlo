@@ -1,7 +1,7 @@
-"""Tests for the DuckLake stack mode of the golden path script.
+"""Tests for the puddle stack mode of the golden path script.
 
 The live run needs Docker and a browser, so these cover its pure parts:
-argument handling, the packages installed for ``phlo[ducklake]``, the
+argument handling, the packages installed for ``phlo[puddle]``, the
 generated workflow files and the result normalisation.
 """
 
@@ -30,23 +30,23 @@ run_golden_path = _load("run_golden_path")
 ducklake = _load("golden_path_ducklake")
 
 
-def test_stack_defaults_to_lakehouse() -> None:
-    assert run_golden_path.parse_args([]).stack == "lakehouse"
+def test_stack_defaults_to_lake() -> None:
+    assert run_golden_path.parse_args([]).stack == "lake"
 
 
-def test_ducklake_stack_names_its_own_default_project() -> None:
-    run = run_golden_path._new_run(run_golden_path.parse_args(["--stack", "ducklake"]))
+def test_puddle_names_its_own_default_project() -> None:
+    run = run_golden_path._new_run(run_golden_path.parse_args(["--stack", "puddle"]))
 
-    assert run.project_name == "phlo-golden-path-ducklake"
+    assert run.project_name == "phlo-golden-path-puddle"
 
 
 @pytest.mark.parametrize("flag", ["--test-all", "--test-api"])
-def test_ducklake_stack_refuses_lakehouse_service_tests(flag: str) -> None:
+def test_puddle_refuses_lake_service_tests(flag: str) -> None:
     with pytest.raises(SystemExit):
-        run_golden_path.parse_args(["--stack", "ducklake", flag])
+        run_golden_path.parse_args(["--stack", "puddle", flag])
 
 
-def test_stack_extra_packages_follow_the_ducklake_extra() -> None:
+def test_stack_extra_packages_follow_the_puddle_extra() -> None:
     specs = ducklake.stack_extra_packages(REPO_ROOT)
     names = {Path(spec.split("[")[0]).name for spec in specs}
 
@@ -58,7 +58,7 @@ def test_stack_extra_packages_follow_the_ducklake_extra() -> None:
 def test_stack_extra_packages_refuses_a_package_outside_the_workspace(tmp_path: Path) -> None:
     (tmp_path / "packages").mkdir()
     (tmp_path / "pyproject.toml").write_text(
-        '[project]\nname = "phlo"\n[project.optional-dependencies]\nducklake = ["phlo-gone>=1"]\n',
+        '[project]\nname = "phlo"\n[project.optional-dependencies]\npuddle = ["phlo-gone>=1"]\n',
         encoding="utf-8",
     )
 

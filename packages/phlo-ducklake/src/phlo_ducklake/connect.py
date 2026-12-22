@@ -109,6 +109,7 @@ class DuckLakeConnectEndpoint:
             if settings.ducklake_s3_credential_chain:
                 properties["s3_provider"] = "credential_chain"
             elif not _has_own_keys(context) and (access := settings.bundled_access(data_path)):
+                properties["storage_address"] = "stack"
                 credential = ConnectCredential(
                     sign_in="access_key",
                     access="read",

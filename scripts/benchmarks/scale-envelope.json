@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "stack": "lakehouse",
+  "stack": "lake",
   "host": {
     "runner": "ubuntu-latest",
     "vcpus": 4,

@@ -8,6 +8,7 @@ the asset provider never parses SQL itself.
 
 from __future__ import annotations
 
+import re
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -53,6 +54,17 @@ class WorkspaceModel:
         if self.incremental_strategy == "partition" and len(self.incremental_columns) == 1:
             return self.incremental_columns[0]
         return None
+
+    @property
+    def relation(self) -> str | None:
+        """The ``schema.table`` this model builds, or None when it builds none to query.
+
+        A name that needs quoting is left out: readers use this one unquoted.
+        """
+
+        relation = ".".join(self.target.split(".")[-2:])
+        plain = re.fullmatch(r"[A-Za-z_]\w*\.[A-Za-z_]\w*", relation, re.ASCII)
+        return relation if plain and self.materialization != "ephemeral" else None
 
     @property
     def leaf_name(self) -> str:

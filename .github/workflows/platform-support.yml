@@ -184,17 +184,17 @@ jobs:
 
       - uses: ./.github/actions/python-workspace
 
-      - name: Create and render fresh projects for both stacks
+      - name: Create and render a fresh project for each stack that has services
         run: |
           set -euo pipefail
           workdir="$RUNNER_TEMP/projects"
           mkdir -p "$workdir"
           cd "$workdir"
           phlo() { uv --project "$GITHUB_WORKSPACE" run --locked phlo "$@"; }
-          phlo init lakehouse --template csv-batch
-          (cd lakehouse && phlo services init --no-dev && test -f .phlo/docker-compose.yml)
-          phlo init local --stack ducklake --template csv-batch
-          (cd local && phlo services init --no-dev && test -f .phlo/docker-compose.yml)
+          phlo init lake --template csv-batch
+          (cd lake && phlo services init --no-dev && test -f .phlo/docker-compose.yml)
+          phlo init pond --stack pond --template csv-batch
+          (cd pond && phlo services init --no-dev && test -f .phlo/docker-compose.yml)
 
       # tests/tooling and tests/scripts cover the repository's CI and release
       # scripts, which run only on Linux runners (GNU bash 5, OpenSSL, Docker).

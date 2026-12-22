@@ -1029,7 +1029,9 @@ def test_schema_migrate_scaffold_rejects_invalid_contract_before_discovery(
 
 
 def test_a_store_without_contracts_has_none_to_refresh(monkeypatch) -> None:
-    registry = SimpleNamespace(list=lambda family: [] if family == "schema_migrator" else [object()])
+    registry = SimpleNamespace(
+        list=lambda family: [] if family == "schema_migrator" else [object()]
+    )
     monkeypatch.setattr(schema_migrate_commands, "get_capability_registry", lambda: registry)
     monkeypatch.setattr(schema_migrate_commands, "discover_capabilities", lambda: None)
     assert schema_migrate_commands.refresh_contracts_for_selection(selection="dlt_orders") == 0
