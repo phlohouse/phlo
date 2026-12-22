@@ -137,10 +137,30 @@ def _usage(command: Mapping[str, Any], concrete: Any) -> str:
     return " ".join(parts)
 
 
+def _prose(text: str) -> str:
+    """Put placeholders such as ``<table>`` and ``{name}`` in code spans.
+
+    The documentation build reads Markdown as MDX, where a bare ``<`` or ``{``
+    starts markup or an expression and fails the build.
+    """
+    parts = re.split(r"(`[^`]*`)", text)
+    # A token ends before closing punctuation; "..." stays part of it.
+    parts[::2] = [
+        re.sub(r"[^\s()]*[<{][^\s()]*(?<![,;:])(?<![^.]\.)", r"`\g<0>`", part)
+        for part in parts[::2]
+    ]
+    return "".join(parts)
+
+
 def _help_text(concrete: Any) -> str:
     """The command's full help, with Click's literal-block markers removed."""
     text = inspect.cleandoc(concrete.help or "").split("\f")[0].replace("\b\n", "").strip()
-    return f"```text\n{text}\n```" if "\n" in text else text
+    if "\n" not in text:
+        return _prose(text)
+    # Tildes, so a Markdown example inside the help does not close the block.
+    # (The published site's converter shortens a longer backtick fence.)
+    fence = "~~~" if "```" in text else "```"
+    return f"{fence}text\n{text}\n{fence}"
 
 
 def _option_row(item: Mapping[str, Any]) -> str:
@@ -148,7 +168,7 @@ def _option_row(item: Mapping[str, Any]) -> str:
     label = ", ".join(f"`{name}`" for name in names) or f"`{item['name'].upper()}`"
     if item["kind"] == "option" and not item.get("is_flag"):
         label += f" `{item['type'].upper()}`"
-    notes = [cell(item["help"]).rstrip(".") + "."] if item.get("help") else []
+    notes = [_prose(cell(item["help"])).rstrip(".") + "."] if item.get("help") else []
     if item.get("choices"):
         notes.append("One of " + ", ".join(f"`{choice}`" for choice in item["choices"]) + ".")
     if item.get("multiple"):
@@ -187,7 +207,7 @@ def cli_markdown(commands: Sequence[Mapping[str, Any]], concrete: Mapping[str, A
         "| --- | --- |",
     ]
     lines += [
-        f"| [`{item['command']}`](#{item['command'].replace(' ', '-')}) | {cell(item['description'])} |"
+        f"| [`{item['command']}`](#{item['command'].replace(' ', '-')}) | {_prose(cell(item['description']))} |"
         for item in top_level
     ]
     lines.append("")
@@ -196,7 +216,7 @@ def cli_markdown(commands: Sequence[Mapping[str, Any]], concrete: Mapping[str, A
         lines += [
             f"## `{name}`",
             "",
-            _help_text(concrete[name]) or command["description"] or "No description.",
+            _help_text(concrete[name]) or _prose(command["description"]) or "No description.",
             "",
             "```console",
             _usage(command, concrete[name]),

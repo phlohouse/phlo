@@ -988,7 +988,7 @@ Supports `--json`.
 | --- | --- | --- |
 | `--url` `TEXT` | Override PHLO_CATALOG_URL. |  |
 | `--token` `TEXT` | Override PHLO_CATALOG_INGEST_TOKEN. |  |
-| `--project` `TEXT` | Project name used in phlo:<project>:... URNs. |  |
+| `--project` `TEXT` | Project name used in `phlo:<project>:...` URNs. |  |
 | `--ref` `TEXT` | Table-store branch/ref to inspect (defaults to main). |  |
 | `--prune`, `--no-prune` | Soft-delete missing phlo:* assets. |  |
 | `--json` | Return a structured result. |  |
@@ -1626,11 +1626,11 @@ Supports `--json`.
 | `--manifest` `FILE` | Path to dbt manifest.json (default: from settings). |  |
 | `--output` `FILE` | Path to write publishing.yaml. | `publishing.yaml` |
 | `--select` `TEXT` | Model name glob(s) to include (comma-separated allowed). Repeatable. | `["mrt_*"]` |
-| `--source` `TEXT` | publishing.<source> key to write under (default: project name). |  |
+| `--source` `TEXT` | `publishing.<source>` key to write under (default: project name). |  |
 | `--physical-schema` `TEXT` | Physical source schema to reference when writing physical table mappings. | `marts` |
 | `--logical-refs`, `--physical-tables` | Write dbt logical refs in table mappings instead of physical schema.table names. | `true` |
 | `--group` `TEXT` | Dagster group_name for the publishing asset. | `publishing` |
-| `--asset-name` `TEXT` | Dagster asset name to generate (default: publish_<source>_marts). |  |
+| `--asset-name` `TEXT` | Dagster asset name to generate (default: `publish_<source>_marts`). |  |
 | `--dry-run` | Print YAML to stdout instead of writing output file. |  |
 | `--json` | Return a structured result. |  |
 
@@ -1940,7 +1940,7 @@ Supports `--json`.
 | Parameter | Description | Default |
 | --- | --- | --- |
 | `CONNECTION_ID` | Required. |  |
-| `--dbt-source` `TEXT` | Print a dbt sources block that links these tables to the asset fivetran_<name>. |  |
+| `--dbt-source` `TEXT` | Print a dbt sources block that links these tables to the asset `fivetran_<name>`. |  |
 | `--json` | Return a structured result. |  |
 
 ## `phlo governance`
@@ -2431,7 +2431,7 @@ Supports `--json`.
 
 ## `phlo lineage export`
 
-```text
+~~~text
 Export lineage to external visualization formats.
 
 Generates lineage diagrams suitable for external tools: dot renders via
@@ -2468,7 +2468,7 @@ Examples:
 Exit Codes:
     0: Success
     1: Empty graph or unknown format
-```
+~~~
 
 ```console
 phlo lineage export [OPTIONS] ASSET_NAME
@@ -2969,7 +2969,7 @@ Supports `--json`.
 | --- | --- | --- |
 | `TABLE_NAME` | Required. |  |
 | `--schema-class` `TEXT` | Pandera schema class name (auto-detected if omitted). |  |
-| `--migration-file` `FILE` | Migration instruction YAML (default: .phlo/migrations/<table>.yaml). |  |
+| `--migration-file` `FILE` | Migration instruction YAML (default: `.phlo/migrations/<table>.yaml`). |  |
 | `--rename` `TEXT` | Explicit rename instruction in old_name=new_name form. May be repeated. Repeatable. |  |
 | `--json` | Emit the migration plan and outcome as JSON. |  |
 | `--non-interactive` | Never prompt; require --yes for breaking changes. |  |
@@ -2997,7 +2997,7 @@ Supports `--json`.
 | --- | --- | --- |
 | `TABLE_NAME` | Required. |  |
 | `--schema-class` `TEXT` | Pandera schema class name (auto-detected if omitted). |  |
-| `--migration-file` `FILE` | Migration instruction YAML (default: .phlo/migrations/<table>.yaml). |  |
+| `--migration-file` `FILE` | Migration instruction YAML (default: `.phlo/migrations/<table>.yaml`). |  |
 | `--rename` `TEXT` | Explicit rename instruction in old_name=new_name form. May be repeated. Repeatable. |  |
 | `--json` | Return a structured result. | `table` |
 
@@ -3015,7 +3015,7 @@ Supports `--json`.
 | --- | --- | --- |
 | `TABLE_NAME` | Required. |  |
 | `--schema-class` `TEXT` | Pandera schema class name (auto-detected if omitted). |  |
-| `--output` `FILE` | Contract output path (default: .phlo/contracts/<table>.json). |  |
+| `--output` `FILE` | Contract output path (default: `.phlo/contracts/<table>.json`). |  |
 | `--force` | Overwrite existing output file. |  |
 | `--json` | Return a structured result. |  |
 
@@ -3061,7 +3061,7 @@ Supports `--json`.
 | --- | --- | --- |
 | `TABLE_NAME` | Required. |  |
 | `--schema-class` `TEXT` | Pandera schema class name (auto-detected if omitted). |  |
-| `--migration-file` `FILE` | Migration instruction YAML (default: .phlo/migrations/<table>.yaml). |  |
+| `--migration-file` `FILE` | Migration instruction YAML (default: `.phlo/migrations/<table>.yaml`). |  |
 | `--rename` `TEXT` | Explicit rename instruction in old_name=new_name form. May be repeated. Repeatable. |  |
 | `--json` | Return a structured result. | `table` |
 
@@ -3078,8 +3078,8 @@ Supports `--json`.
 | Parameter | Description | Default |
 | --- | --- | --- |
 | `TABLE_NAME` | Required. |  |
-| `--from-contract` `FILE` | Path to contract JSON (default: .phlo/contracts/<table>.json). |  |
-| `--output` `FILE` | YAML output path (default: .phlo/migrations/<table>.yaml). |  |
+| `--from-contract` `FILE` | Path to contract JSON (default: `.phlo/contracts/<table>.json`). |  |
+| `--output` `FILE` | YAML output path (default: `.phlo/migrations/<table>.yaml`). |  |
 | `--force` | Overwrite existing output file. |  |
 | `--json` | Return a structured result. |  |
 
@@ -3420,7 +3420,7 @@ Supports `--json`.
 | --- | --- | --- |
 | `PLUGIN_NAME` | Required. |  |
 | `--type` `CHOICE` | Type of plugin to create. One of `sources`, `source`, `quality`, `service`, `hook`, `catalog`, `assets`, `resources`, `orchestrator`. | `sources` |
-| `--path` `PATH` | Path for new plugin package (default: ./phlo-plugin-{name}). |  |
+| `--path` `PATH` | Path for new plugin package (default: `./phlo-plugin-{name}`). |  |
 | `--json` | Emit machine-readable JSON. |  |
 
 ## `phlo plugin inspect`
@@ -3736,7 +3736,7 @@ phlo schema COMMAND [ARGS]...
 
 ## `phlo schema diff`
 
-```text
+~~~text
 Compare a schema version against an older one.
 
 Detects added/removed/modified fields, classifies changes as safe or
@@ -3749,7 +3749,7 @@ Example:
     phlo schema diff OrderSchema --old main
     phlo schema diff OrderSchema --old workflows/schemas/orders_previous.py
     ```
-```
+~~~
 
 ```console
 phlo schema diff [OPTIONS] SCHEMA_NAME
@@ -3786,17 +3786,17 @@ Supports `--json`.
 | `--dry-run` | Print generated schema without writing files. |  |
 | `--domain` `TEXT` | Domain name (used for default output path and module docstring). Required. |  |
 | `--table` `TEXT` | DLT table/resource name to generate. |  |
-| `--class` `TEXT` | Schema class name (default: Raw<TableName>). |  |
+| `--class` `TEXT` | Schema class name (default: `Raw<TableName>`). |  |
 | `--partition-date` `TEXT` | Partition date passed to ingestion source builder (default: today). |  |
 | `--max-records` `INTEGER` | Limit records extracted per DLT resource during schema inference. | `200` |
-| `--out` `TEXT` | Output schema file path (default: workflows/schemas/<domain>.py). |  |
+| `--out` `TEXT` | Output schema file path (default: `workflows/schemas/<domain>.py`). |  |
 | `--update` | Update/insert the class into an existing schema module (non-destructive). |  |
 | `--overwrite` | Overwrite the entire output module if it exists (destructive). |  |
 | `--json` | Return a structured result. |  |
 
 ## `phlo schema inspect`
 
-```text
+~~~text
 Show a schema's fields, types, constraints, and descriptions.
 
 With --iceberg, prints the equivalent Iceberg schema instead.
@@ -3806,7 +3806,7 @@ Example:
     phlo schema inspect OrderSchema
     phlo schema inspect OrderSchema --iceberg
     ```
-```
+~~~
 
 ```console
 phlo schema inspect [OPTIONS] SCHEMA_NAME
@@ -3822,7 +3822,7 @@ Supports `--json`.
 
 ## `phlo schema list`
 
-```text
+~~~text
 List all available Pandera schemas with name, field count, and file path.
 
 Optionally filters by domain; prints results as a table or JSON.
@@ -3833,7 +3833,7 @@ Example:
     phlo schema list --domain sales
     phlo schema list --json
     ```
-```
+~~~
 
 ```console
 phlo schema list [OPTIONS]
@@ -3848,7 +3848,7 @@ Supports `--json`.
 
 ## `phlo schema validate`
 
-```text
+~~~text
 Check a Pandera schema file.
 
 Checks DataFrameModel syntax, field descriptions, constraints, and type
@@ -3862,7 +3862,7 @@ Example:
     # Validate without checking descriptions
     phlo schema validate workflows/schemas/weather.py --no-check-descriptions
     ```
-```
+~~~
 
 ```console
 phlo schema validate [OPTIONS] SCHEMA_FILE
