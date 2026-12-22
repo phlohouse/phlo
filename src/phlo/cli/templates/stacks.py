@@ -174,7 +174,7 @@ def runs_here(orchestrator: str) -> bool:
 
 def _rewrite_readme(readme: Path, orchestrator: str) -> None:
     """Describe the project's own orchestrator where the README describes Dagster."""
-    from phlo.cli.templates.builtin import (
+    from phlo.cli.templates._readme import (
         DAGSTER_README_LINE,
         SERVICES_README_COMMANDS,
         SERVICES_README_STEPS,
