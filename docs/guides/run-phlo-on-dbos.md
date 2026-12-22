@@ -48,7 +48,7 @@ Each finished step is saved. If the process is killed or the machine restarts, c
 phlo materialize --resume
 ```
 
-Finished assets are not built again. The one that was running starts over, as it would on a retry. A running `phlo worker` does this by itself for runs interrupted in the last day.
+Finished assets are not built again. The one that was running starts over, as it would on a retry. A running `phlo worker` does this by itself for the runs it started, and for runs you started in a terminal within the last day.
 
 A resumed run does what was asked when it started. If the project has changed so much that an asset or check in it is gone, that part fails and says so.
 

@@ -26,7 +26,7 @@ logger = get_logger(__name__)
 WORKER_LOCK = "worker"
 TICK_SECONDS = 1.0
 EXIT_RELOAD = 75
-# A launch interrupted longer ago than this waits for `phlo materialize --resume`.
+# A terminal's launch, interrupted longer ago than this, waits for `phlo materialize --resume`.
 RESUME_WITHIN_SECONDS = 24 * 3600.0
 # A launch whose process died this often is broken, not unlucky.
 MAX_STARTS = 5
@@ -76,12 +76,12 @@ def supervise() -> int:
 def project_files(root: Path) -> dict[str, tuple[int, int]]:
     """What a change means the project must be imported again, with size and time."""
     found: dict[str, tuple[int, int]] = {}
-    from phlo.config.layout import env_defaults_path, env_secrets_path
+    from phlo.config.layout import project_env_paths
     from phlo.config.project_secrets import encrypted_secrets_path
 
     state = root / ".phlo"
     candidates = [root / "phlo.yaml", root / "phlo.toml"]
-    candidates += [env_defaults_path(state), env_secrets_path(state), encrypted_secrets_path(state)]
+    candidates += [*project_env_paths(state), encrypted_secrets_path(state)]
     for folder in ("workflows", "transforms", "contracts"):
         candidates += [
             path
@@ -136,7 +136,12 @@ class Launcher:
         for launch in idle:
             if launch["starts"] >= MAX_STARTS:
                 self._give_up(launch)
-            elif launch["created_at"] < time.time() - RESUME_WITHIN_SECONDS:
+            elif (
+                # A schedule or watch waits for its last launch however old it
+                # is, so only a forgotten one from a terminal is left alone.
+                launch["origin"] == "cli"
+                and launch["created_at"] < time.time() - RESUME_WITHIN_SECONDS
+            ):
                 continue
             elif busy < self._limit:
                 busy += 1

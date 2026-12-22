@@ -52,6 +52,36 @@ def test_a_launch_somebody_is_running_is_left_alone(shop, launcher):
     assert _Process.started == []
 
 
+def test_a_schedules_launch_goes_on_however_old_it_is(shop, launcher):
+    launch = shop.plan("a")
+    _set(
+        shop,
+        launch,
+        starts=1,
+        state="running",
+        origin="schedule",
+        source="schedule:0 * * * *",
+        created_at=time.time() - 3 * 86400,
+    )
+    launcher.tick()
+    assert _Process.started == [launch]
+
+
+@pytest.mark.parametrize(
+    "name", [".env", ".env.local", "overrides/.env", "secrets/.env", "secrets.sops.env"]
+)
+def test_every_file_with_settings_counts_as_a_change(tmp_path, name):
+    from phlo.config.layout import SHARED_LAYOUT_MARKER
+
+    (tmp_path / ".phlo").mkdir()
+    (tmp_path / ".phlo" / ".gitignore").write_text(SHARED_LAYOUT_MARKER, encoding="utf-8")
+    before = worker.project_files(tmp_path)
+    path = tmp_path / ".phlo" / name
+    path.parent.mkdir(exist_ok=True)
+    path.write_text("A=1", encoding="utf-8")
+    assert worker.project_files(tmp_path) != before
+
+
 def test_an_interrupted_launch_goes_on_unless_it_is_old_or_keeps_dying(shop, launcher):
     recent, old, broken = shop.plan("a"), shop.plan("a"), shop.plan("a")
     _set(shop, recent, starts=1, state="running")
