@@ -268,7 +268,7 @@ class TestTrinoResourceUnit:
 
         provision.assert_called_once_with("iceberg_pipeline-run-1", "pipeline-run-1")
 
-        with pytest.raises(ValueError, match="owned pipeline-run"):
+        with pytest.raises(ValueError, match="WAP runs and tries"):
             resource.provision_ref_query_catalog("dev")
 
     def test_connection_keeps_non_wap_refs_on_their_existing_catalogs(self):
@@ -310,13 +310,39 @@ class TestTrinoResourceUnit:
             mock_config.trino_port = 8080
             resource = TrinoResource()
             resource.drop_ref_query_catalog("pipeline-run-1")
-            with pytest.raises(ValueError, match="owned pipeline-run"):
+            with pytest.raises(ValueError, match="WAP runs and tries"):
                 resource.drop_ref_query_catalog("main")
 
         assert (
             bootstrap_cursor.execute.call_args.args[0]
             == 'DROP CATALOG IF EXISTS "iceberg_pipeline-run-1"'
         )
+
+    def test_a_try_reads_its_own_copy_of_the_live_views(self):
+        """Views copied from main name the live catalog until they are rebound to the try."""
+        from phlo_trino import TrinoResource
+
+        ref = "try-orders-1-20261222120000"
+        listing_cursor = MagicMock()
+        listing_cursor.fetchall.return_value = [("raw", "stg_events")]
+        view_cursor = MagicMock()
+        view_cursor.fetchone.return_value = (
+            f'CREATE VIEW "iceberg_{ref}".raw.stg_events AS\nSELECT id FROM iceberg.raw.events',
+        )
+        connections = [MagicMock(), MagicMock()]
+        connections[0].cursor.return_value = listing_cursor
+        connections[1].cursor.return_value = view_cursor
+        with (
+            patch("phlo_trino.resource.config") as mock_config,
+            patch("phlo_trino.resource.connect", side_effect=connections),
+        ):
+            mock_config.trino_catalog = "iceberg"
+            mock_config.trino_host = "trino"
+            mock_config.trino_port = 8080
+            assert TrinoResource().rebind_published_views("main", ref) == ["raw.stg_events"]
+
+        rebound = view_cursor.execute.call_args_list[1].args[0]
+        assert f'FROM "iceberg_{ref}".raw.events' in rebound
 
     def test_rebind_published_views_points_views_at_the_target_catalog(self):
         """Views published from a run stop naming the run catalog once rebound."""
@@ -360,7 +386,7 @@ class TestTrinoResourceUnit:
             resource = TrinoResource()
 
             assert resource.rebind_published_views("pipeline-run-1", "main") == ["raw.stg_events"]
-            with pytest.raises(ValueError, match="pipeline-run"):
+            with pytest.raises(ValueError, match="copied to a try"):
                 resource.rebind_published_views("dev", "main")
 
         assert listing_cursor.execute.call_args.args[1] == ["iceberg_pipeline-run-1"]

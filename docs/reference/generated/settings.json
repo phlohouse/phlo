@@ -1,5 +1,5 @@
 {
-  "field_count": 412,
+  "field_count": 413,
   "model_count": 60,
   "models": [
     {
@@ -463,6 +463,17 @@
             "PHLO_OPERATIONS_JOURNAL_DIR"
           ],
           "name": "phlo_operations_journal_dir",
+          "required": false
+        },
+        {
+          "alias": "PHLO_PRIVATE_RUN",
+          "annotation": "<class 'bool'>",
+          "default": false,
+          "description": "Set by phlo for a run on a private copy of the lake; such a run alerts nobody.",
+          "environment_names": [
+            "PHLO_PRIVATE_RUN"
+          ],
+          "name": "phlo_private_run",
           "required": false
         },
         {

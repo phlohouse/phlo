@@ -46,7 +46,13 @@ class HookFilter:
 
 @dataclass(frozen=True)
 class HookRegistration:
-    """Registration details for a hook handler."""
+    """Registration details for a hook handler.
+
+    ``private_runs`` says the handler only records what happened, so it may
+    also see runs on a private copy of the lake (``phlo try``). Leave it off
+    for a handler that alerts someone or updates what others see: such a run
+    must not reach them.
+    """
 
     hook_name: str
     handler: (
@@ -58,6 +64,7 @@ class HookRegistration:
     priority: int = 100
     filters: HookFilter | None = None
     failure_policy: FailurePolicy = FailurePolicy.LOG
+    private_runs: bool = False
 
 
 @runtime_checkable

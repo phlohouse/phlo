@@ -44,7 +44,7 @@ Example:
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
@@ -55,6 +55,9 @@ from typing import Any
 import dagster as dg
 import phlo.telemetry as phlo_observe
 from phlo._correlation import resolve_project_identity
+from phlo.capabilities.asset_roles import supports_private_run
+from phlo.capabilities.interfaces import PrivateRunResult
+from phlo.capabilities.refs import is_try_ref, is_wap_ref
 from phlo.capabilities.runtime import (
     DataInterval,
     RuntimeContext,
@@ -75,6 +78,7 @@ from phlo.capabilities.specs import (
     RunGroupResult,
     RunGroupSpec,
 )
+from phlo.config.process import get_process_settings
 from phlo.exceptions import PhloConfigError
 from phlo.hooks.step_try import step_try_scope
 from phlo.logging import get_logger, setup_logging
@@ -92,6 +96,7 @@ from phlo.plugins.base import OrchestratorAdapterPlugin, PluginMetadata
 from phlo.runs.capture import capture_user_output, describe_error
 
 from phlo_dagster.asset_diagnostics import raise_duplicate_asset_specs_if_present
+from phlo_dagster.private_run import ASSET_ERRORS_METADATA, run_privately
 
 logger = get_logger(__name__)
 
@@ -99,7 +104,7 @@ logger = get_logger(__name__)
 CRON_SENSOR_NAME = "phlo_cron_automation_sensor"
 
 
-def _asset_key_from_string(key: str) -> dg.AssetKey:
+def asset_key_from_string(key: str) -> dg.AssetKey:
     """Convert a dotted asset key string into a Dagster asset key."""
     if "." in key:
         return dg.AssetKey(key.split("."))
@@ -387,6 +392,12 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
             Path(get_settings().workflows_path), clear_registries=True
         )
 
+    def run_privately(
+        self, assets: Sequence[str], *, ref: str, partition: str | None = None
+    ) -> PrivateRunResult:
+        """Run ``assets`` on ``ref`` in a Dagster instance of their own."""
+        return run_privately(assets, ref=ref, partition=partition)
+
     @property
     def metadata(self) -> PluginMetadata:
         """Return plugin metadata used by capability discovery."""
@@ -465,7 +476,7 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
                 dg.AutomationConditionSensorDefinition(
                     CRON_SENSOR_NAME,
                     target=dg.AssetSelection.assets(
-                        *(_asset_key_from_string(spec.key) for spec in cron_specs)
+                        *(asset_key_from_string(spec.key) for spec in cron_specs)
                     ),
                     default_status=dg.DefaultSensorStatus.RUNNING,
                 )
@@ -500,7 +511,7 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
         check_specs = [
             dg.AssetCheckSpec(
                 name=check.name,
-                asset=_asset_key_from_string(check.asset_key),
+                asset=asset_key_from_string(check.asset_key),
                 blocking=check.blocking,
                 description=check.description,
             )
@@ -510,8 +521,8 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
 
         policies = _asset_policies(spec)
 
-        asset_key = _asset_key_from_string(spec.key)
-        deps = [_asset_key_from_string(dep) for dep in spec.deps]
+        asset_key = asset_key_from_string(spec.key)
+        deps = [asset_key_from_string(dep) for dep in spec.deps]
         required_resources = set(spec.resources)
         asset_metadata = _convert_metadata(spec.metadata) if spec.metadata else None
 
@@ -539,7 +550,7 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
 
     def _build_check(self, spec: AssetCheckSpec) -> dg.AssetChecksDefinition:
         """Create a Dagster asset check definition from a capability check spec."""
-        asset_key = _asset_key_from_string(spec.asset_key)
+        asset_key = asset_key_from_string(spec.asset_key)
         # A failing non-blocking check must surface as WARN so the WAP
         # promotion sensor treats it as warning evidence instead of gating.
         fallback = dg.AssetCheckSeverity.ERROR if spec.blocking else dg.AssetCheckSeverity.WARN
@@ -706,7 +717,7 @@ def _wap_cron_schedules(specs: list[AssetSpec]) -> list[dg.ScheduleDefinition]:
     for spec in specs:
         assert spec.run is not None and spec.run.cron is not None
         by_cron.setdefault(spec.run.cron, []).append(
-            (_asset_key_from_string(spec.key), _asset_policies(spec)["partitions_def"])
+            (asset_key_from_string(spec.key), _asset_policies(spec)["partitions_def"])
         )
     return [
         build_wap_cron_schedule(cron, keys, partitions_def, partitioned)
@@ -728,10 +739,10 @@ def _build_watch_sensor(
     assert spec.run is not None and spec.run.watch is not None
     watch = spec.run.watch
     by_key = {**(specs or {}), spec.key: spec}
-    selection = [_asset_key_from_string(key) for key in (spec.key, *watch.with_assets)]
+    selection = [asset_key_from_string(key) for key in (spec.key, *watch.with_assets)]
     members = [
         (
-            _asset_key_from_string(key),
+            asset_key_from_string(key),
             _asset_policies(by_key[key])["partitions_def"] if key in by_key else None,
         )
         for key in (spec.key, *watch.with_assets)
@@ -799,8 +810,8 @@ def _build_group(group: RunGroupSpec, members: list[AssetSpec]) -> dg.AssetsDefi
     keys = {spec.key for spec in members}
     specs = [
         dg.AssetSpec(
-            key=_asset_key_from_string(spec.key),
-            deps=[_asset_key_from_string(dep) for dep in spec.deps],
+            key=asset_key_from_string(spec.key),
+            deps=[asset_key_from_string(dep) for dep in spec.deps],
             description=spec.description,
             group_name=spec.group,
             kinds=spec.kinds,
@@ -813,7 +824,7 @@ def _build_group(group: RunGroupSpec, members: list[AssetSpec]) -> dg.AssetsDefi
     checks = [
         dg.AssetCheckSpec(
             name=check.name,
-            asset=_asset_key_from_string(check.asset_key),
+            asset=asset_key_from_string(check.asset_key),
             blocking=check.blocking,
             description=check.description,
         )
@@ -842,7 +853,7 @@ def _build_group(group: RunGroupSpec, members: list[AssetSpec]) -> dg.AssetsDefi
         selected = {
             spec.key: spec
             for spec in members
-            if _asset_key_from_string(spec.key) in context.selected_asset_keys
+            if asset_key_from_string(spec.key) in context.selected_asset_keys
         }
         runtimes = {key: _asset_runtime(context, spec) for key, spec in selected.items()}
         runtime = replace(next(iter(runtimes.values())), group_execution=True)
@@ -855,7 +866,7 @@ def _build_group(group: RunGroupSpec, members: list[AssetSpec]) -> dg.AssetsDefi
                 result = run_group_function(group, runtime, frozenset(selected))
         if result.outcomes.keys() - selected.keys():
             raise dg.Failure("Run group returned outcomes for unselected assets")
-        failures = []
+        failures: dict[str, str] = {}
         blocked = set()
         for key in ordered:
             if individual and graph[key] & blocked:
@@ -872,11 +883,12 @@ def _build_group(group: RunGroupSpec, members: list[AssetSpec]) -> dg.AssetsDefi
                 )
             except Exception as error:
                 blocked.add(key)
-                failures.append(f"{key}: {error}")
+                failures[key] = str(error)
+        reasons = [f"{key}: {error}" for key, error in failures.items()]
         if result.error:
-            failures.append(result.error)
-        if failures:
-            raise dg.Failure("; ".join(failures))
+            reasons.append(result.error)
+        if reasons:
+            raise dg.Failure("; ".join(reasons), metadata={ASSET_ERRORS_METADATA: failures})
 
     return execute
 
@@ -900,11 +912,28 @@ def _asset_runtime(context: dg.AssetExecutionContext, spec: AssetSpec) -> Dagste
     )
     from phlo.infrastructure import load_wap_config
 
+    if is_try_ref(runtime_ref_from_tags(runtime.tags)):
+        # A try is never published, so nothing about promotion or approval
+        # applies. The asset must keep to the run's ref, or it would write live.
+        # A run tag is anyone's to set, so the ref alone does not make a try:
+        # only the process that phlo starts for one says it is.
+        if not get_process_settings().phlo_private_run:
+            raise dg.Failure(
+                description=f"{spec.key} can build on a private copy only through `phlo try run`",
+                allow_retries=False,
+            )
+        if not supports_private_run(spec):
+            raise dg.Failure(
+                description=f"{spec.key} cannot run on a private copy of the lake",
+                allow_retries=False,
+            )
+        return runtime
+
     isolated = _verify_isolated_write(runtime, spec)
     staged = not isolated and bool(
         load_wap_config().enabled
         or runtime.tags.get("phlo/wap_branch")
-        or runtime.tags.get("phlo/ref", "").startswith("pipeline-run-")
+        or is_wap_ref(runtime.tags.get("phlo/ref"))
     )
     if staged:
         from phlo.orchestrators.wap.context import validate_asset_partition
@@ -917,7 +946,7 @@ def _asset_runtime(context: dg.AssetExecutionContext, spec: AssetSpec) -> Dagste
             # The launch sealed which assets build its partition; an
             # unpartitioned asset in the run builds none.
             validate_asset_partition(
-                binding, _asset_key_from_string(spec.key).to_user_string(), runtime.partition_key
+                binding, asset_key_from_string(spec.key).to_user_string(), runtime.partition_key
             )
         except (ValueError, PhloConfigError) as refused:
             # A run that is not what its launch sealed (selection, partition,
@@ -1016,12 +1045,10 @@ def _execute_asset(
             ):
                 pass
             materialized = True
-            yield dg.MaterializeResult(
-                asset_key=_asset_key_from_string(spec.key), metadata=metadata
-            )
+            yield dg.MaterializeResult(asset_key=asset_key_from_string(spec.key), metadata=metadata)
         elif isinstance(result, CheckResult):
             severity = _severity_from_string(result.severity) or dg.AssetCheckSeverity.ERROR
-            asset_check_key = _asset_key_from_string(result.asset_key)
+            asset_check_key = asset_key_from_string(result.asset_key)
             metadata = _convert_metadata(result.metadata)
             yield dg.AssetCheckResult(
                 passed=result.passed,
@@ -1036,7 +1063,7 @@ def _execute_asset(
         # Dagster requires an output even when the run reported nothing.
         with phlo_observe.emit_materialization(context, asset_key=spec.key):
             pass
-        yield dg.MaterializeResult(asset_key=_asset_key_from_string(spec.key))
+        yield dg.MaterializeResult(asset_key=asset_key_from_string(spec.key))
 
 
 def _report_asset_results(
