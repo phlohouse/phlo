@@ -1,81 +1,78 @@
 # Maintain an Iceberg table
 
-Use this runbook to compact a table, expire snapshots or remove unreferenced files with a bound, reviewable plan.
+Tables get slower and larger as you write to them. Each write adds files, and files that no longer belong to the table stay in the bucket. Two jobs fix that:
 
-## Before you start
+| Job | `--operation` | What it does |
+| --- | --- | --- |
+| Compact | `compact` | Rewrites many small files as fewer large ones, so queries open fewer files. |
+| Clean up | `orphan_cleanup` | Deletes files that no version of the table uses any more. |
 
-- Run the commands from the project root.
-- Confirm the table name and Nessie reference.
-- Ensure that your operator identity can authorise `operations.maintenance.apply`.
-- Choose safety limits that fit the table before expiring snapshots.
+A third, `snapshot_expiry`, drops old table versions. With Nessie, the default catalogue, it usually finds nothing to do: Nessie keeps history as catalogue commits, so clean-up is what frees the space.
 
-## 1. Inspect the maintenance inventory
+Every job is a plan first. Nothing changes until you apply the plan.
+
+## See which tables need it
 
 ```bash
 phlo operations maintenance inventory
 ```
 
-Confirm that the target table and its current maintenance state appear in the output.
+Each line has the table's file count, size and row count. A table with thousands of files and few megabytes is worth compacting.
 
-## 2. Save a plan
+## Compact a table
 
-For compaction, save the read-only plan to a file:
+Save a plan:
 
 ```bash
 phlo operations maintenance plan \
   --operation compact \
-  --table <catalog.schema.table> \
+  --table raw.events \
   --json > .phlo/maintenance-plan.json
 ```
 
-For snapshot expiry, set explicit safety limits:
-
-```bash
-phlo operations maintenance plan \
-  --operation snapshot_expiry \
-  --table <catalog.schema.table> \
-  --max-affected-objects <count> \
-  --max-affected-bytes <bytes> \
-  --json > .phlo/maintenance-plan.json
-```
-
-To remove files under the table that no live table state reaches any more (old data and metadata that only expired history pointed at), plan `orphan_cleanup` the same way, with a `--retention-hours` window:
-
-```bash
-phlo operations maintenance plan \
-  --operation orphan_cleanup \
-  --table <schema.table> \
-  --retention-hours 168 \
-  --max-affected-objects <count> \
-  --max-affected-bytes <bytes> \
-  --json > .phlo/maintenance-plan.json
-```
-
-The plan lists every file it would delete (`candidate_files`). Only files older than the window are candidates. On a catalog that keeps branches, tags or commit history (Nessie does), a file stays if any branch or tag head, or any state from inside the window, still reaches it; the plan records this as `catalog_ref_evidence`. If the catalog cannot answer, or the table is marked `gc.enabled=false` and no catalog can list its live states, apply is refused.
-
-On Nessie, `snapshot_expiry` usually finds nothing to expire: Nessie keeps table history as catalog commits, with one snapshot in each table metadata file, so the space is reclaimed by `orphan_cleanup` instead.
-
-Review the operation, table, reference, affected objects, affected bytes, `expires_at`, and `plan_token` in the saved JSON. The plan step does not change the table.
-
-A plan can be applied for one hour after it is made. The `plan_token` is a digest of the whole plan, its expiry included, so a plan edited after it was made no longer matches its token.
-
-## 3. Apply the current plan
-
-Apply only the reviewed plan. Replace `<plan-token>` with the exact `plan_token` from the file:
+Open the file and read `planned`: the table, its file count and the statement that will run. Copy `plan_token`, then apply that plan:
 
 ```bash
 phlo operations maintenance apply \
   --plan .phlo/maintenance-plan.json \
-  --confirmation-token <plan-token>
+  --confirmation-token <plan_token>
 ```
 
-The command rejects a changed table, an expired plan (`plan_expired`: plan again), or a token that does not match the plan.
+```text
+Maintenance compact on raw.events: succeeded
+```
 
-## Verify the result
+Compaction changes files, not rows. Readers see the same data before, during and after.
+
+## Delete files nothing uses
+
+This job deletes, so it needs limits. Set the age a file must have, and the most it may remove:
 
 ```bash
-phlo tables history <schema.table>
-phlo operations maintenance inventory
+phlo operations maintenance plan \
+  --operation orphan_cleanup \
+  --table raw.events \
+  --retention-hours 168 \
+  --max-affected-objects 1000 \
+  --max-affected-bytes 10000000000 \
+  --json > .phlo/maintenance-plan.json
 ```
 
-Confirm that the catalog history contains the expected maintenance result and that the table remains readable.
+`candidate_files` in the plan lists every file it would delete. A file is listed only if it is older than the window and no branch, no tag and no table version from inside the window uses it. If the list is empty, the plan's status is `noop` and there is nothing to apply.
+
+Read the list, then apply the plan as above. The files cannot be brought back, except from a [backup](back-up-and-restore.md).
+
+## When a plan is refused
+
+| Reason | What to do |
+| --- | --- |
+| `plan_expired` | A plan is valid for one hour. Plan again. |
+| `confirmation token does not match the plan token` | The file was edited, or the token is from another plan. Plan again. |
+| The table changed since the plan | Someone wrote to it. Plan again, at a quieter time. |
+| A limit was exceeded | Read `candidate_files`. If the list is right, plan again with a higher limit. |
+
+phlo also refuses a clean-up when the catalogue cannot say which files are in use.
+
+## Do it on a schedule
+
+The [maintenance settings](../reference/configuration.md) in `phlo.yaml` run these jobs without you. To delete old rows, rather than old files, see [Retain data](retain-data.md).

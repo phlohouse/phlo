@@ -11,9 +11,10 @@ from pathlib import Path
 from subprocess import CompletedProcess
 from types import SimpleNamespace
 
+import pytest
 from click.testing import CliRunner
 
-from phlo.cli.commands.services.exec import exec_cmd
+from phlo.cli.commands.services.exec import _project_mount, exec_cmd
 
 
 def test_services_exec_runs_command_in_service_container(monkeypatch) -> None:
@@ -125,3 +126,21 @@ def test_exec_user_overrides_the_host_identity_and_other_services_keep_theirs(
         ["compose", "exec", "-T", "--user", "root", "dagster", "id"],
         ["compose", "exec", "-T", "trino", "id"],
     ]
+
+
+@pytest.mark.parametrize(
+    ("service", "expected"),
+    [
+        ({"volumes": ["./logs:/app/.phlo/logs", "../:/app"]}, "/app"),
+        ({"volumes": ["../:/project:ro"]}, "/project"),
+        ({"volumes": [{"type": "bind", "source": "..", "target": "/app"}]}, "/app"),
+        ({"volumes": ["trino-data:/data", "./trino:/etc/trino"]}, None),
+        ({}, None),
+    ],
+)
+def test_services_exec_starts_in_the_project_directory(tmp_path, service, expected) -> None:
+    """`phlo migrate run migrations/x.yaml` names the same file inside the container."""
+    compose_dir = tmp_path / ".phlo"
+    compose_dir.mkdir()
+
+    assert _project_mount(service, compose_dir) == expected

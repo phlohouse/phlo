@@ -14,3 +14,10 @@
 - phlo-hasura: callers without credentials can read published tables, as documented. The permissions phlo asked for were rejected by Hasura every time and nothing said so
 - phlo-hasura: the service tracks the published schema only. It used to track every table in the database, including Dagster's run storage
 - phlo-hasura: `phlo hasura auto-setup` prints what it configured, exits 1 when something failed, can be run again, and uses the published schema by default. `sync-permissions` replaces a permission that already exists
+- phlo-iceberg: commands run on your machine can read and write table files. The catalogue answered with the object store's address inside the stack, so `phlo operations maintenance` and `phlo migrate run` stopped with `Could not connect to the endpoint URL "http://minio:9000/..."`
+- phlo-iceberg, phlo-delta: an `AWS_ACCESS_KEY_ID` in your shell is no longer sent to the project's own object store, which refused it
+- phlo: `phlo operations maintenance apply` works without setting `PHLO_OPERATIONS_JOURNAL_DIR`. A project keeps its journal in `.phlo/operations-journal`
+- phlo: `phlo migrate run` creates the destination table when it does not exist, and parses CSV text into the types the table has. It used to refuse any table with a column that was not text. A failure prints the reason, not a traceback
+- phlo: `phlo services exec` starts in the project directory when the service mounts it, so a relative path means the same file as on your machine
+- phlo-nessie: `phlo branch merge --dry-run` lists what the merge would bring to the target, and exits 1 naming the tables that changed on both branches. It used to list every difference between the branches, so tables that a merge would leave alone were shown as deleted
+- phlo-nessie: `phlo branch diff` says which branch a table is on, not "added" and "deleted"

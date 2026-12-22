@@ -8,6 +8,7 @@ on write failure, stable event correlation, and multi-store guidance.
 from __future__ import annotations
 
 import types
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -127,7 +128,7 @@ def test_overwrite_mode_requires_overwrite_support(
     """Overwrite write mode fails fast when provider lacks overwrite support."""
     staged_path = tmp_path / "chunk.parquet"
     staged_path.write_text("stub", encoding="utf-8")
-    monkeypatch.setattr(migration_executor, "_stage_chunk_parquet", lambda _: staged_path)
+    monkeypatch.setattr(migration_executor, "_stage_chunk_parquet", lambda _, _schema: staged_path)
 
     class AppendOnlyStore:
         def __init__(self) -> None:
@@ -296,3 +297,100 @@ def test_policy_advertiser_cannot_overwrite_before_append_conformance(monkeypatc
             schema_policy="additive",
         )
     assert calls == []
+
+
+class _TypedStore:
+    """A table store that reports its columns and records what it is given."""
+
+    def __init__(self, existing=None) -> None:
+        self.schema = existing
+        self.created = 0
+        self.written: list[object] = []
+
+    def observe_table_schema(self, *, table_name: str, override_ref: str | None = None):
+        return self.schema
+
+    def schema_from_arrow(self, arrow_schema):
+        return arrow_schema
+
+    def ensure_table(self, *, table_name: str, schema, **_kwargs) -> None:
+        self.created += 1
+        self.schema = schema
+
+    def append_parquet(self, *, table_name: str, data_path: Path) -> None:
+        import pyarrow.parquet as pq
+
+        self.written.append(pq.read_table(data_path))
+
+
+def _run_csv(monkeypatch, tmp_path: Path, store: _TypedStore, text: str, **options):
+    monkeypatch.chdir(tmp_path)
+    Path("input.csv").write_text(text, encoding="utf-8")
+    monkeypatch.setattr(migration_executor, "discover_capabilities", lambda: None)
+    monkeypatch.setattr(
+        migration_executor,
+        "resolve_capability",
+        lambda *_args, **_kwargs: types.SimpleNamespace(provider=store),
+    )
+    spec = replace(_spec(), options=MigrationOptions(**options))
+    return MigrationExecutor().execute(spec)
+
+
+def test_a_migration_creates_a_missing_destination(monkeypatch, tmp_path) -> None:
+    """Every chunk goes to one table, created with the columns of the source."""
+    store = _TypedStore()
+
+    result = _run_csv(monkeypatch, tmp_path, store, "id,name\n1,alpha\n2,beta\n", chunk_size=1)
+
+    assert (result.rows_written, store.created) == (2, 1)
+    assert store.schema.names == ["id", "name"]
+
+
+def test_a_new_destination_takes_its_types_from_the_quality_schema(monkeypatch, tmp_path) -> None:
+    import pyarrow as pa
+
+    (tmp_path / "targets.py").write_text(
+        "import pandera.pandas as pa\n\n\n"
+        "class Targets(pa.DataFrameModel):\n"
+        "    id: int\n    name: str\n\n"
+        "    class Config:\n        coerce = True\n",
+        encoding="utf-8",
+    )
+    store = _TypedStore()
+
+    _run_csv(
+        monkeypatch,
+        tmp_path,
+        store,
+        "id,name\n1,alpha\n",
+        quality_schema="targets.py::Targets",
+    )
+
+    assert store.schema.field("id").type == pa.int64()
+    assert store.written[0].to_pylist() == [{"id": 1, "name": "alpha"}]
+
+
+def test_csv_text_is_parsed_into_the_destination_types(monkeypatch, tmp_path) -> None:
+    """CSV holds text only, so a table with any other type used to refuse every file."""
+    import pyarrow as pa
+
+    store = _TypedStore(
+        pa.schema([("id", pa.int64()), ("price", pa.float64()), ("day", pa.date32())])
+    )
+
+    _run_csv(monkeypatch, tmp_path, store, "id,price,day\n1,2.5,2025-01-15\n2,,2025-01-16\n")
+
+    assert store.created == 0
+    assert store.written[0].schema.types == [pa.int64(), pa.float64(), pa.date32()]
+    assert store.written[0].column("price").to_pylist() == [2.5, None]
+
+
+def test_text_that_does_not_parse_is_refused(monkeypatch, tmp_path) -> None:
+    import pyarrow as pa
+
+    store = _TypedStore(pa.schema([("id", pa.int64())]))
+
+    with pytest.raises(MigrationExecutionError, match="Column 'id'.*int64.*n/a"):
+        _run_csv(monkeypatch, tmp_path, store, "id\nn/a\n")
+
+    assert store.written == []

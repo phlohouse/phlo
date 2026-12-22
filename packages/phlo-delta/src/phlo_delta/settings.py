@@ -136,11 +136,14 @@ class DeltaSettings(BaseConfig):
         """
         if self._clients is not None:
             return self._clients.delta_storage_options()
+        from phlo.plugins.object_store import project_credentials
+
+        access_key, secret_key = project_credentials(
+            self.delta_s3_access_key, self.delta_s3_secret_key
+        )
         opts: dict[str, str] = {
-            "AWS_ACCESS_KEY_ID": self.delta_s3_access_key,
-            "AWS_SECRET_ACCESS_KEY": require_secret(
-                self.delta_s3_secret_key, "DELTA_S3_SECRET_KEY"
-            ),
+            "AWS_ACCESS_KEY_ID": access_key,
+            "AWS_SECRET_ACCESS_KEY": require_secret(secret_key, "DELTA_S3_SECRET_KEY"),
             "AWS_REGION": self.delta_s3_region,
             "AWS_ALLOW_HTTP": "true",
         }
@@ -161,13 +164,18 @@ class DeltaSettings(BaseConfig):
         """
         root = str(self.delta_warehouse_path)
         if root.startswith("s3://"):
+            from phlo.plugins.object_store import project_credentials
+
             bucket = root[len("s3://") :].partition("/")[0]
+            access_key, secret_key = project_credentials(
+                self.delta_s3_access_key, self.delta_s3_secret_key
+            )
             return {
                 "type": "s3",
                 "bucket": bucket,
                 "endpoint": self.delta_s3_endpoint,
-                "access_key": self.delta_s3_access_key,
-                "secret": require_secret(self.delta_s3_secret_key, "DELTA_S3_SECRET_KEY"),
+                "access_key": access_key,
+                "secret": require_secret(secret_key, "DELTA_S3_SECRET_KEY"),
                 "region": self.delta_s3_region,
             }
         if "://" in root:

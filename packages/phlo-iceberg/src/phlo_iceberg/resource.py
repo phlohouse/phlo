@@ -79,7 +79,6 @@ from phlo.capabilities.interfaces import (
     TableStoreSupport,
 )
 from phlo.config.object_store import ListableObjectStore
-from phlo.config.secrets import require_secret
 from phlo.config.tls import ca_file
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
@@ -221,12 +220,14 @@ def _s3_inventory_client() -> object:
     import s3fs
 
     settings = get_settings()
+    # The same endpoint and credentials the catalogue client reads table files with.
+    config = settings.get_pyiceberg_catalog_config()
     return s3fs.S3FileSystem(
-        key=settings.iceberg_s3_access_key,
-        secret=require_secret(settings.iceberg_s3_secret_key, "ICEBERG_S3_SECRET_KEY"),
+        key=config["s3.access-key-id"],
+        secret=config["s3.secret-access-key"],
         client_kwargs={
-            "endpoint_url": settings.s3_endpoint,
-            "region_name": settings.s3_region,
+            "endpoint_url": config["s3.endpoint"],
+            "region_name": config["s3.region"],
             **({"verify": bundle} if (bundle := ca_file()) else {}),
         },
         config_kwargs={"s3": {"addressing_style": "path" if settings.s3_path_style else "virtual"}},

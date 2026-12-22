@@ -18,6 +18,7 @@ from typing import Any
 from uuid import uuid4
 
 from phlo.application.discovery import discover_capabilities
+from phlo.capabilities.interfaces import ArrowSchemaTableStore, TableSchemaObserver
 from phlo.capabilities.resolver import (
     configured_capability_name,
     list_capabilities,
@@ -164,6 +165,7 @@ class MigrationExecutor:
         if spec.options.validate and spec.options.quality_schema:
             quality_schema = _resolve_quality_schema(spec.options.quality_schema)
 
+        target_schema: Any = None
         try:
             # Chunks are validated then written one at a time. There is no
             # transaction spanning chunks: a quality-validation failure aborts
@@ -174,10 +176,18 @@ class MigrationExecutor:
                 mapped = _apply_column_mapping(chunk, spec.column_mapping)
                 rows_read += len(mapped)
 
+                validated = None
                 if quality_schema is not None:
-                    _validate_quality_chunk(quality_schema, mapped)
+                    validated = _validate_quality_chunk(quality_schema, mapped)
 
                 if not dry_run and table_store is not None:
+                    if index == 1:
+                        target_schema = _prepare_destination(
+                            table_store,
+                            table_name=spec.destination.table,
+                            chunk=mapped,
+                            validated=validated,
+                        )
                     _write_chunk_to_table_store(
                         table_store=table_store,
                         table_name=spec.destination.table,
@@ -186,6 +196,7 @@ class MigrationExecutor:
                         chunk=mapped,
                         first_chunk=index == 1,
                         schema_policy=spec.destination.schema_policy,
+                        target_schema=target_schema,
                     )
                     rows_written += len(mapped)
 
@@ -333,7 +344,8 @@ def _resolve_quality_schema(reference: str) -> Any:
     return schema
 
 
-def _validate_quality_chunk(schema: Any, rows: list[dict[str, Any]]) -> None:
+def _validate_quality_chunk(schema: Any, rows: list[dict[str, Any]]) -> Any:
+    """Validate the rows and return the frame the schema made of them."""
     if not hasattr(schema, "validate"):
         raise MigrationExecutionError(
             "Configured quality schema does not expose a 'validate' method"
@@ -347,7 +359,76 @@ def _validate_quality_chunk(schema: Any, rows: list[dict[str, Any]]) -> None:
         ) from exc
 
     frame = pd.DataFrame(rows)
-    schema.validate(frame)
+    return schema.validate(frame)
+
+
+def _prepare_destination(
+    table_store: Any, *, table_name: str, chunk: list[dict[str, Any]], validated: Any
+) -> Any:
+    """Return the destination's Arrow schema, creating the table when it is absent.
+
+    A new table takes its columns from the first chunk, with the types that
+    the quality schema gave them when there is one. Returns ``None`` for a
+    store that cannot report its columns; it then decides on its own.
+    """
+    if not isinstance(table_store, TableSchemaObserver):
+        return None
+    existing = table_store.observe_table_schema(table_name=table_name)
+    if existing is not None or not isinstance(table_store, ArrowSchemaTableStore):
+        return existing
+
+    import pyarrow as pa
+
+    source = pa.Table.from_pylist(chunk).schema
+    if hasattr(validated, "columns"):
+        source = pa.Schema.from_pandas(validated, preserve_index=False)
+    declared = pa.schema(
+        [
+            # Table formats store microseconds; pandas works in nanoseconds.
+            pa.field(field.name, pa.timestamp("us", tz=field.type.tz))
+            if pa.types.is_timestamp(field.type)
+            else pa.field(field.name, field.type)
+            for field in source
+        ]
+    )
+    untyped = [field.name for field in declared if pa.types.is_null(field.type)]
+    if untyped:
+        raise MigrationExecutionError(
+            f"Cannot create {table_name}: the first rows have no value for "
+            f"{', '.join(untyped)}, so there is no type to give it. Set options.quality_schema "
+            "to a schema that declares the types, or create the table first."
+        )
+    table_store.ensure_table(table_name=table_name, schema=table_store.schema_from_arrow(declared))
+    return table_store.observe_table_schema(table_name=table_name)
+
+
+def _parse_text_columns(table: Any, target_schema: Any) -> Any:
+    """Parse text columns into the types the destination has for them.
+
+    Files such as CSV hold text only. An empty cell is a missing value for
+    any type but text. Values that do not parse are refused, never dropped.
+    """
+    import pyarrow as pa
+    import pyarrow.compute as pc
+
+    for index, field in enumerate(table.schema):
+        position = target_schema.get_field_index(field.name)
+        if position < 0 or not pa.types.is_string(field.type):
+            continue
+        target_type = target_schema.field(position).type
+        if pa.types.is_string(target_type) or pa.types.is_large_string(target_type):
+            continue
+        column = table.column(index)
+        text = pc.if_else(pc.equal(column, ""), pa.scalar(None, pa.string()), column)
+        try:
+            parsed = pc.cast(text, target_type)
+        except (pa.ArrowInvalid, pa.ArrowNotImplementedError) as exc:
+            raise MigrationExecutionError(
+                f"Column '{field.name}' holds text that the destination cannot store as "
+                f"{target_type}: {exc}"
+            ) from exc
+        table = table.set_column(index, field.name, parsed)
+    return table
 
 
 def _write_chunk_to_table_store(
@@ -359,6 +440,7 @@ def _write_chunk_to_table_store(
     chunk: list[dict[str, Any]],
     first_chunk: bool,
     schema_policy: str = "strict",
+    target_schema: Any = None,
 ) -> None:
     # "overwrite" replaces the table only for the first chunk; later chunks
     # append so a single run produces exactly one full replacement. Chunk
@@ -371,7 +453,7 @@ def _write_chunk_to_table_store(
     policy_kwargs = schema_policy_kwargs(
         table_store, schema_policy, methods=methods.get(write_mode, ())
     )
-    parquet_path = _stage_chunk_parquet(chunk)
+    parquet_path = _stage_chunk_parquet(chunk, target_schema)
     try:
         if write_mode == "append":
             table_store.append_parquet(
@@ -407,7 +489,7 @@ def _write_chunk_to_table_store(
         parquet_path.unlink(missing_ok=True)
 
 
-def _stage_chunk_parquet(chunk: list[dict[str, Any]]) -> Path:
+def _stage_chunk_parquet(chunk: list[dict[str, Any]], target_schema: Any = None) -> Path:
     """Stage a chunk as a temporary parquet file for the table store to ingest.
 
     The file is created with delete=False because the table store reopens it by
@@ -422,6 +504,8 @@ def _stage_chunk_parquet(chunk: list[dict[str, Any]]) -> Path:
         ) from exc
 
     table = pa.Table.from_pylist(chunk)
+    if target_schema is not None:
+        table = _parse_text_columns(table, target_schema)
     with tempfile.NamedTemporaryFile(
         prefix="phlo-migrate-", suffix=".parquet", delete=False
     ) as tmp:
