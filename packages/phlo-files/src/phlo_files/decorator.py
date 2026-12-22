@@ -328,6 +328,9 @@ def _table_missing(runtime: RuntimeContext, table_name: str | None) -> bool:
     dropped table, or a project moved to a store its rows were not copied to,
     would otherwise stay empty while every run reports nothing new.
     """
+    from phlo.application.discovery import discover_capabilities
+
+    discover_capabilities()
     resolution = resolve_capability("table_store", runtime=runtime)
     if table_name is None or resolution is None:
         return False
