@@ -25,6 +25,7 @@ from dagster._core.definitions.executor_definition import ExecutorDefinition
 from dagster._core.events import DagsterEventType
 from dagster._core.executor.base import Executor
 from phlo import telemetry
+from phlo.runs.journal import PRIVATE_RUN_EVENT
 
 RUN_EVENT = "pipeline.run"
 # How long the run's last events may take to reach the journal before its result.
@@ -34,6 +35,24 @@ _PARTITION_TAG = "dagster/partition"
 
 def _stamp(moment: datetime) -> str:
     return moment.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def note_private_run(run_id: str) -> None:
+    """Mark the run in the run journal as built on a private copy (never raises)."""
+    telemetry.write_to_journal(
+        [
+            {
+                "schema_version": "2.0",
+                "event_id": uuid.uuid4().hex,
+                "event": PRIVATE_RUN_EVENT,
+                "category": "pipeline",
+                "severity": "info",
+                "observed_at": _stamp(datetime.now(UTC)),
+                "correlation": {"run_id": run_id},
+                "producer": "dagster",
+            }
+        ]
+    )
 
 
 def note_run_end(

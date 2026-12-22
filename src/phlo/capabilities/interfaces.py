@@ -10,7 +10,7 @@ and phlo-delta; builds its object inventory on phlo.capabilities.inventory.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -202,8 +202,40 @@ class EngineAttachableTableStore(Protocol):
     named engine returns ``None``; the engine then refuses instead of guessing.
     """
 
-    def engine_attachment(self, engine: str, *, read_only: bool = False) -> EngineAttachment | None:
-        """Return the attachment for ``engine`` (for example ``"duckdb"``), or ``None``."""
+    def engine_attachment(
+        self, engine: str, *, read_only: bool = False, ref: str | None = None
+    ) -> EngineAttachment | None:
+        """Return the attachment for ``engine`` (for example ``"duckdb"``), or ``None``.
+
+        ``ref`` names another state of the tables than the live one, such as a
+        private copy (:class:`LakeCopyStore`). A store that cannot attach it
+        returns ``None`` or raises; it never answers with the live tables.
+        """
+        ...
+
+
+@runtime_checkable
+class LakeCopyStore(Protocol):
+    """Optional table-store capability: make a private copy of all its tables.
+
+    A copy starts as the tables are at that moment, without copying their data
+    files, and takes writes the live tables never see. Copies are named by a
+    try ref (``phlo.capabilities.refs``). While a copy exists the store keeps
+    every data file the copy reads, whatever clean-up runs on the live tables.
+    A table store on a versioned catalog needs none of this: phlo branches the
+    catalog for it (``phlo.capabilities.lake_copies``).
+    """
+
+    def create_lake_copy(self, ref: str, *, source: str) -> None:
+        """Make the copy ``ref`` of ``source`` (the live ref, or another copy)."""
+        ...
+
+    def list_lake_copies(self) -> list[str]:
+        """Return the refs of every copy that exists."""
+        ...
+
+    def drop_lake_copy(self, ref: str) -> None:
+        """Delete the copy and the data only it wrote; a missing one is fine."""
         ...
 
 
@@ -643,6 +675,55 @@ class VersionedCatalog(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
+class PrivateRunAsset:
+    """How one asset ended in a private run."""
+
+    key: str
+    status: Literal["success", "failed", "skipped"]
+    duration_seconds: float | None = None
+    error: str | None = None
+    failed_checks: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class PrivateRunResult:
+    """What a private run did.
+
+    ``partition`` is the partition it built, None when nothing in it is
+    partitioned. ``next_scheduled`` is when the project next runs any of the
+    assets for real, when the orchestrator knows.
+    """
+
+    run_id: str | None
+    partition: str | None
+    assets: tuple[PrivateRunAsset, ...]
+    error: str | None = None
+    next_scheduled: datetime | None = None
+
+
+@runtime_checkable
+class PrivateRunOrchestrator(Protocol):
+    """Optional orchestrator capability: run assets on a private copy of the lake.
+
+    The run uses the orchestrator's own execution of the project's assets, on
+    the ref it is given. It leaves no trace the orchestrator acts on: no
+    materialisation is recorded for the live assets, and nothing that watches
+    for one (sensors, schedules, alerts, promotion) sees it. Hooks run only if
+    they declare ``private_runs`` (``phlo.plugins.hooks.HookRegistration``).
+    """
+
+    def run_privately(
+        self, assets: Sequence[str], *, ref: str, partition: str | None = None
+    ) -> PrivateRunResult:
+        """Run exactly ``assets`` on ``ref`` and return how each ended.
+
+        Without ``partition``, partitioned assets run for the latest complete
+        one. A failed asset is reported in the result rather than raised.
+        """
+        ...
+
+
+@dataclass(frozen=True, slots=True)
 class CandidateSnapshot:
     """One run-scoped candidate result awaiting release promotion.
 
@@ -1019,6 +1100,24 @@ class TabularQueryEngine(Protocol):
 
     def is_nan(self, expression: str) -> str:
         """Return this dialect's predicate testing ``expression`` for NaN."""
+        ...
+
+
+@runtime_checkable
+class RelationColumnsEngine(Protocol):
+    """Optional query-engine capability: list a table's columns, or say it is absent.
+
+    ``information_schema`` is laid out differently per engine, so shared code
+    that compares tables asks the engine instead of querying it.
+    """
+
+    def relation_columns(self, catalog: str, schema: str, table: str) -> list[tuple[str, str]]:
+        """Return ``(name, type)`` per column in order; empty when there is no such table.
+
+        ``catalog`` is a name this engine reads tables under, such as one
+        ``RefQueryCatalogManager.provision_ref_query_catalog`` returned. Each
+        type is spelled so it can be used in a ``CAST`` on this engine.
+        """
         ...
 
 

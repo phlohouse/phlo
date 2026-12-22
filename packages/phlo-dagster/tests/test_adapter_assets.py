@@ -535,6 +535,9 @@ def test_grouped_assets_keep_subset_results_and_failures():
     ]
     (check,) = result.get_asset_check_evaluations()
     assert check.asset_key == dg.AssetKey(["raw", "second"]) and not check.passed
+    (failure,) = [e for e in result.all_events if e.event_type_value == "STEP_FAILURE"]
+    errors = failure.step_failure_data.user_failure_data.metadata[adapter.ASSET_ERRORS_METADATA]
+    assert list(errors.value) == ["raw.second"]
 
 
 def test_groups_preserve_external_dependencies_and_individual_policies():

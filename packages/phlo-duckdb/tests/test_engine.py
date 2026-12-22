@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -9,6 +10,8 @@ from phlo.capabilities.interfaces import (
     EngineAttachment,
     EngineFilesystem,
     EngineSecret,
+    RefQueryCatalogManager,
+    RelationColumnsEngine,
     SessionQueryEngine,
 )
 from phlo.exceptions import PhloConfigError
@@ -317,3 +320,54 @@ def test_dbt_profile_keeps_a_catalogue_password_out_of_the_file(monkeypatch) -> 
 
     assert os.environ["PHLO_DUCKDB_ATTACH_LAKE_PATH"] == secret.path
     monkeypatch.delenv("PHLO_DUCKDB_ATTACH_LAKE_PATH")
+
+
+REF = "try-events-1-20261222120000"
+
+
+def _copy(attachment: EngineAttachment) -> None:
+    import duckdb
+
+    with duckdb.connect(str(Path(attachment.path).with_name(f"{REF}.duckdb"))) as conn:
+        conn.execute("CREATE SCHEMA raw")
+        conn.execute("CREATE TABLE raw.events (id INTEGER, note VARCHAR)")
+        conn.execute("CREATE VIEW raw.ids AS SELECT id FROM raw.events")
+
+
+def test_a_private_copy_is_read_next_to_the_live_tables(attachment: EngineAttachment) -> None:
+    _copy(attachment)
+    db = DuckDBEngine()
+    assert isinstance(db, RefQueryCatalogManager) and isinstance(db, RelationColumnsEngine)
+
+    catalog = db.provision_ref_query_catalog(REF)
+
+    both = f'SELECT (SELECT count(*) FROM lake.raw.events), count(*) FROM "{catalog}".raw.events'
+    assert db.query(both).rows == [(3, 0)]
+    assert db.relation_columns(catalog, "raw", "events") == [("id", "INTEGER"), ("note", "VARCHAR")]
+    assert db.relation_columns(catalog, "RAW", "IDS") == [("id", "INTEGER")]
+    assert [name for name, _ in db.relation_columns("lake", "raw", "events")] == [
+        "id",
+        "name",
+        "score",
+    ]
+    assert db.relation_columns(catalog, "raw", "nope") == []
+
+    db.drop_ref_query_catalog(REF)
+    with pytest.raises(Exception, match=catalog):
+        db.query(f'SELECT * FROM "{catalog}".raw.events')
+
+
+def test_only_copies_phlo_made_get_a_catalog(attachment: EngineAttachment) -> None:
+    db = DuckDBEngine()
+    for manage in (db.provision_ref_query_catalog, db.drop_ref_query_catalog):
+        with pytest.raises(ValueError, match="phlo made"):
+            manage("main")
+
+
+def test_dbt_builds_a_private_copy_with_only_the_copy_attached(
+    attachment: EngineAttachment,
+) -> None:
+    output = DuckDBEngine().dbt_profile_output(schema="raw", ref=REF)
+    (attached,) = output["attach"]
+    assert attached["alias"] == output["database"] == "lake"
+    assert attached["path"].endswith(f"{REF}.duckdb")
