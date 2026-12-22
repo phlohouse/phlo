@@ -19,6 +19,7 @@ def airflow_db(tmp_path, monkeypatch):
     from sqlalchemy.orm import Session
 
     import_all_models()
+    monkeypatch.setenv("AIRFLOW_HOME", str(tmp_path))
     engine = create_engine(f"sqlite:///{tmp_path}/airflow.db")
     Base.metadata.create_all(engine)
 

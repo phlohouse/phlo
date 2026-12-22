@@ -23,7 +23,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from phlo.capabilities.load_history import AssetLoad, LoadHistory
+from phlo.capabilities.load_history import AssetLoad, LoadHistory, NoLoadHistory
 from phlo.config.env import resolve_project_root
 from phlo.exceptions import PhloConfigError
 
@@ -83,14 +83,22 @@ def _project_id() -> str:
     return project_id
 
 
-def save_history(orchestrator: str | None = None) -> HistoryReport:
-    """Write the project's history to its state folder, replacing an earlier save."""
+def save_history(orchestrator: str | None = None, *, if_any: bool = False) -> HistoryReport:
+    """Write the project's history to its state folder, replacing an earlier save.
+
+    ``if_any`` saves an empty history for an orchestrator that never ran.
+    """
     from phlo.run_evidence.store import SQLiteRunEvidenceStore, default_run_evidence_store
     from phlo.run_evidence.transfer import copy_run_evidence
 
     name, history = load_history_of(orchestrator)
     project_id = _project_id()
-    loads = history.list_loads()
+    try:
+        loads = history.list_loads()
+    except NoLoadHistory:
+        if not if_any:
+            raise
+        loads = []
     target = history_dir()
     target.parent.mkdir(parents=True, exist_ok=True)
     # Complete before it takes the old save's place, so a failure keeps that one.

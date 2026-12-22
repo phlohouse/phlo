@@ -1,0 +1,240 @@
+"""A move between stacks: its order, what a failure leaves, and going back."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from phlo.operations.run_history import history_dir
+from phlo.operations.stack_move import (
+    MoveRecord,
+    StackEdit,
+    StackMove,
+    StackMoveError,
+    moves,
+    new_record,
+)
+
+EDIT = StackEdit(phlo_yaml="new", pyproject_both="both", pyproject_new="new packages")
+OLD_FILES = {"phlo.yaml": "old", "pyproject.toml": "old packages", "uv.lock": "old lock"}
+
+
+class RecordedCommands:
+    """Records each step with the packages that are installed when it runs."""
+
+    def __init__(
+        self, root: Path, *, up: bool = False, fail_at: str | None = None, times: int = 1
+    ) -> None:
+        self.root = root
+        self.up = up
+        self.fail_at = fail_at
+        self.times = times
+        self.steps: list[str] = []
+        self.tables: list[dict[str, Any]] = [_table("raw.orders")]
+        self.loads: list[dict[str, Any]] = []
+
+    def _step(self, step: str) -> None:
+        packages = (self.root / "pyproject.toml").read_text()
+        self.steps.append(f"{step} [{packages}]")
+        if step == self.fail_at and self.times:
+            self.times -= 1
+            raise StackMoveError(f"{step} broke")
+
+    def phlo(self, *args: str) -> str:
+        self._step(" ".join(args))
+        if args[:2] == ("services", "start"):
+            self.up = True
+        elif args[:2] == ("services", "stop"):
+            self.up = False
+        elif args[:3] == ("migrate", "history", "save"):
+            folder = history_dir(self.root)
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "loads.json").write_text(json.dumps({"loads": self.loads}))
+        return ""
+
+    def sync(self, *, frozen: bool) -> None:
+        if not frozen:
+            (self.root / "uv.lock").write_text("new lock")
+        self._step("sync --frozen" if frozen else "sync")
+
+    def running(self) -> list[str]:
+        return ["postgres"] if self.up else []
+
+    def has_containers(self, service: str) -> bool:
+        return self.up
+
+    def run_beside(self, service: str, argv: Sequence[str]) -> None:
+        self.up = True
+        folder = self.root / ".phlo" / "state" / "stack-moves" / argv[3]
+        (folder / "copy.json").write_text(json.dumps({"tables": self.tables}))
+        self._step(f"{service}: {' '.join([*argv[:3], *argv[4:]])}")
+
+
+def _table(name: str, state: str = "copied", message: str = "") -> dict[str, Any]:
+    return {"table_name": name, "state": state, "message": message, "written": True}
+
+
+@pytest.fixture
+def root(tmp_path: Path) -> Path:
+    for name, text in OLD_FILES.items():
+        (tmp_path / name).write_text(text)
+    return tmp_path
+
+
+def _files(root: Path) -> dict[str, str]:
+    return {name: (root / name).read_text() for name in OLD_FILES}
+
+
+def _record(root: Path) -> MoveRecord:
+    return new_record(root, source="small", target="big", stores=("files", "lake"))
+
+
+def _move(root: Path, commands: RecordedCommands, *, local: bool = False) -> MoveRecord:
+    record = _record(root)
+    mover = StackMove(root, commands, exec_service="runner")
+    mover.move(record, EDIT, replace=False, local=local)
+    return record
+
+
+def test_a_move_copies_with_both_packages_and_ends_with_the_new_ones(root: Path) -> None:
+    commands = RecordedCommands(root)
+    record = _move(root, commands, local=True)
+    assert commands.steps == [
+        "migrate history save --local --if-any [old packages]",
+        "sync [both]",
+        "migrate stack-check [both]",
+        "services init --force [both]",
+        "runner: phlo migrate stack-copy --history [both]",
+        "services stop [both]",
+        "sync [new packages]",
+        "services init --force [new packages]",
+        "services start [new packages]",
+    ]
+    assert _files(root)["phlo.yaml"] == "new"
+    assert record.status == "completed"
+    assert moves(root) == [record]
+
+
+def test_a_running_stack_is_stopped_before_anything_is_copied(root: Path) -> None:
+    commands = RecordedCommands(root, up=True)
+    _move(root, commands)
+    assert commands.steps[0] == "services stop [old packages]"
+    assert not any("history" in step for step in commands.steps)
+
+
+@pytest.mark.parametrize("was_up", [False, True])
+@pytest.mark.parametrize(
+    "fail_at",
+    [
+        "sync",
+        "migrate stack-check",
+        "services init --force",
+        "runner: phlo migrate stack-copy",
+        "services start",
+    ],
+)
+def test_a_failed_step_puts_the_project_back(root: Path, fail_at: str, was_up: bool) -> None:
+    times = 2 if fail_at == "services start" else 1
+    commands = RecordedCommands(root, up=was_up, fail_at=fail_at, times=times)
+    with pytest.raises(StackMoveError, match="is as it was: .* broke"):
+        _move(root, commands)
+    assert _files(root) == OLD_FILES
+    assert "sync --frozen [old packages]" in commands.steps
+    assert commands.up is was_up
+    assert [move.status for move in moves(root)] == ["failed"]
+
+
+def test_a_slow_first_start_does_not_undo_the_move(root: Path) -> None:
+    commands = RecordedCommands(root, fail_at="services start")
+    assert _move(root, commands).status == "completed"
+    assert [step.split(" [")[0] for step in commands.steps[-2:]] == ["services start"] * 2
+
+
+def test_an_interrupted_move_puts_the_project_back(root: Path) -> None:
+    class Interrupted(RecordedCommands):
+        def run_beside(self, service: str, argv: Sequence[str]) -> None:
+            raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        _move(root, Interrupted(root))
+    assert _files(root) == OLD_FILES
+
+
+def test_a_table_that_differs_fails_the_move_and_names_the_table(root: Path) -> None:
+    commands = RecordedCommands(root)
+    commands.tables.append(_table("raw.items", "failed", "price: other total"))
+    with pytest.raises(StackMoveError, match="raw.items: price: other total") as caught:
+        _move(root, commands)
+    assert "raw.orders" not in str(caught.value)
+    assert _files(root) == OLD_FILES
+
+
+def test_one_reason_is_said_once_for_all_its_tables(root: Path) -> None:
+    commands = RecordedCommands(root)
+    commands.tables = [_table("a", "failed", "no answer"), _table("b", "failed", "no answer")]
+    with pytest.raises(StackMoveError, match="copied: a, b: no answer$"):
+        _move(root, commands)
+
+
+def test_the_next_try_may_replace_only_what_a_failed_move_wrote(root: Path) -> None:
+    commands = RecordedCommands(root, fail_at="services start", times=2)
+    commands.tables.append({**_table("raw.kept", "failed"), "written": False})
+    commands.tables[-1]["state"] = "skipped"
+    with pytest.raises(StackMoveError):
+        _move(root, commands)
+    assert _record(root).copied == ["raw.orders"]
+    _move(root, RecordedCommands(root))
+    assert _record(root).copied == []
+
+
+def test_moving_back_brings_new_loads_to_the_orchestrator_on_this_machine(root: Path) -> None:
+    first = RecordedCommands(root)
+    first.loads = [{"asset": "a", "partition": None, "loaded_at": "2020-01-01T00:00:00+00:00"}]
+    _move(root, first, local=True)
+    back = RecordedCommands(root, up=True)
+    record = new_record(root, source="big", target="small", stores=("lake", "files"))
+    StackMove(root, back, exec_service="runner").move(record, EDIT, replace=True, local=False)
+    assert [step.split(" [")[0] for step in back.steps[-3:]] == [
+        "services start",
+        "migrate history save",
+        "migrate history load --local",
+    ]
+
+
+def test_a_stopped_stack_is_not_taken_for_an_orchestrator_on_this_machine(root: Path) -> None:
+    assert _move(root, RecordedCommands(root), local=True).local is False
+
+
+def test_undo_returns_to_the_old_stack_when_nothing_loaded_since(root: Path) -> None:
+    commands = RecordedCommands(root)
+    commands.loads = [{"asset": "a", "partition": None, "loaded_at": "2020-01-01T00:00:00+00:00"}]
+    record = _move(root, commands)
+    StackMove(root, commands, exec_service="runner").undo(record)
+    assert _files(root) == OLD_FILES
+    assert moves(root)[0].status == "undone"
+    assert _record(root).copied == ["raw.orders"]
+
+
+def test_undo_refuses_to_leave_new_loads_behind(root: Path) -> None:
+    commands = RecordedCommands(root)
+    record = _move(root, commands)
+    commands.loads = [
+        {"asset": "a", "partition": "2026-01-01", "loaded_at": "2999-01-01T00:00:00+00:00"}
+    ]
+    before = _files(root)
+    with pytest.raises(StackMoveError, match="a for 2026-01-01") as caught:
+        StackMove(root, commands, exec_service="runner").undo(record)
+    assert "phlo migrate stack small --replace" in caught.value.suggestions[0]
+    assert _files(root) == before
+
+
+def test_undo_needs_the_stack_up_to_see_what_it_loaded(root: Path) -> None:
+    commands = RecordedCommands(root)
+    record = _move(root, commands)
+    commands.up = False
+    with pytest.raises(StackMoveError, match="not running"):
+        StackMove(root, commands, exec_service="runner").undo(record)

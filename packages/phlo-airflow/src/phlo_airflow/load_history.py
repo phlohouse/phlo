@@ -8,11 +8,12 @@ stored this way queue no DAG run; the API's would, and would carry today's time.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
-from phlo.capabilities.load_history import AssetLoad
+from phlo.capabilities.load_history import AssetLoad, NoLoadHistory
 
 from phlo_airflow import alerting, descriptor, naming
 
@@ -21,6 +22,12 @@ _BATCH = 500
 
 def list_loads() -> list[AssetLoad]:
     """The newest write of every asset and partition Airflow knows."""
+    if not os.environ.keys() & {"AIRFLOW_HOME", "AIRFLOW__DATABASE__SQL_ALCHEMY_CONN"}:
+        # Importing Airflow without its settings would create an empty database.
+        raise NoLoadHistory(
+            message="Airflow is not set up on this machine",
+            suggestions=["Leave out --local to read it from the project's stack"],
+        )
     from airflow.utils.session import create_session
 
     with create_session() as session:

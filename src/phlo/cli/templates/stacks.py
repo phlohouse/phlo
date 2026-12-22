@@ -28,7 +28,15 @@ class ProjectStack:
     name: str
     description: str
     extra: str
+    # The same packages without Dagster, for a project on another orchestrator.
+    core_extra: str
+    # sqlglot's name for the SQL its query engine reads.
+    dialect: str
     capabilities: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def extras(self) -> tuple[str, str]:
+        return self.extra, self.core_extra
 
     def capabilities_block(self) -> str:
         lines = ["capabilities:", "  defaults:"]
@@ -41,14 +49,79 @@ STACKS: dict[str, ProjectStack] = {
         name="lakehouse",
         description="Iceberg tables on MinIO, Nessie catalogue, Trino queries",
         extra="defaults",
+        core_extra="lakehouse-core",
+        dialect="trino",
+        capabilities={"table_store": "iceberg", "catalog": "nessie", "query_engine": "trino"},
     ),
     "ducklake": ProjectStack(
         name="ducklake",
         description="DuckLake tables on local disk, DuckDB queries; no storage services",
         extra="ducklake",
+        core_extra="ducklake-core",
+        dialect="duckdb",
         capabilities={"table_store": "ducklake", "catalog": "ducklake", "query_engine": "duckdb"},
     ),
 }
+
+
+_PHLO_DEPENDENCY = re.compile(r"""(["'])phlo\[([^\]]*)\]([^"']*)\1""")
+
+
+def _phlo_extras(pyproject: str) -> list[str]:
+    match = _PHLO_DEPENDENCY.search(pyproject)
+    return [extra.strip() for extra in match.group(2).split(",")] if match else []
+
+
+def current_stack(pyproject: str) -> ProjectStack | None:
+    """The one stack whose extra the project's pyproject.toml installs."""
+    extras = set(_phlo_extras(pyproject))
+    found = [stack for stack in STACKS.values() if extras & set(stack.extras)]
+    return found[0] if len(found) == 1 else None
+
+
+def switch_extras(
+    pyproject: str, source: ProjectStack, target: ProjectStack, *, keep_source: bool
+) -> str:
+    """Return pyproject.toml text that installs ``target`` (and still ``source``)."""
+    paired = dict(zip(source.extras, target.extras, strict=True))
+    extras: list[str] = []
+    for extra in _phlo_extras(pyproject):
+        if extra in paired:
+            extras += [paired[extra], extra] if keep_source else [paired[extra]]
+        else:
+            extras.append(extra)
+
+    def install(match: re.Match[str]) -> str:
+        quote, version = match.group(1), match.group(3)
+        return f"{quote}phlo[{','.join(dict.fromkeys(extras))}]{version}{quote}"
+
+    return _PHLO_DEPENDENCY.sub(install, pyproject, count=1)
+
+
+def switch_capabilities(config_text: str, source: ProjectStack, target: ProjectStack) -> str:
+    """Return phlo.yaml text that selects ``target``'s providers, comments kept.
+
+    Raises ValueError when the project selects a provider that is not
+    ``source``'s: what it runs on is then not the stack that would be moved.
+    """
+    import copy
+
+    import yaml
+
+    from phlo.config.yaml_blocks import render_changes
+
+    config = yaml.safe_load(config_text) or {}
+    changed = copy.deepcopy(config)
+    selected = changed.setdefault("capabilities", {}).setdefault("defaults", {})
+    for family in {**source.capabilities, **target.capabilities}:
+        chosen = selected.pop(family, None)
+        if chosen is not None and chosen != source.capabilities.get(family):
+            raise ValueError(
+                f"phlo.yaml selects {family}: {chosen}, which is not part of the "
+                f"{source.name} stack"
+            )
+    changed["capabilities"]["defaults"] = {**target.capabilities, **selected}
+    return render_changes(config_text, changed)
 
 
 def apply_stack(project_dir: Path, stack: ProjectStack) -> None:
@@ -140,7 +213,7 @@ ORCHESTRATORS = ("dagster", "airflow", "dbos")
 # An orchestrator that runs assets on this machine rather than in the stack
 # reaches only the stacks whose data is on this machine too. The first is its default.
 _ORCHESTRATOR_STACKS = {"dbos": ("ducklake",)}
-_CORE_EXTRAS = {"defaults": "lakehouse-core", "ducklake": "ducklake-core"}
+_CORE_EXTRAS = {stack.extra: stack.core_extra for stack in STACKS.values()}
 
 
 def _with_env(text: str, key: str, value: str) -> str:

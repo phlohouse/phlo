@@ -19,7 +19,7 @@ import dagster as dg
 from dagster import DagsterEventType, DagsterInstance
 from dagster._core.events import DagsterEvent, StepMaterializationData
 from dagster._core.instance.utils import RUNLESS_JOB_NAME, RUNLESS_RUN_ID
-from phlo.capabilities.load_history import AssetLoad
+from phlo.capabilities.load_history import AssetLoad, NoLoadHistory
 from phlo.config.env import resolve_project_root
 
 from phlo_dagster.cli_dev import dev_dagster_home
@@ -38,9 +38,7 @@ def _instance(*, create: bool) -> Generator[DagsterInstance]:
     home = dev_dagster_home(resolve_project_root())
     if not home.is_dir():
         if not create:
-            from phlo.exceptions import PhloConfigError
-
-            raise PhloConfigError(
+            raise NoLoadHistory(
                 message=f"Dagster has no history on this machine: {home} does not exist",
                 suggestions=[
                     "Set DAGSTER_HOME to the folder Dagster ran with",

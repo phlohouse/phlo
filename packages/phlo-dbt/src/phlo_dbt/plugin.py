@@ -296,6 +296,12 @@ class DbtTransformationProvider(TransformationProviderPlugin):
         """Return a callable that yields dbt transformation asset specs."""
         return build_dbt_asset_specs
 
+    def get_view_builder(self):
+        """Return how to create the dbt models that are views."""
+        from phlo_dbt.views import build_views
+
+        return build_views
+
     def get_model_promotion(self):
         """Return how a notebook query becomes a dbt model (Observatory "promote")."""
         from phlo_dbt.notebook_models import DbtModelPromotion

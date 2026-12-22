@@ -472,7 +472,10 @@ def _run_models(
             )
         require_feature(workspace.binary, settings, "partition_key", "run one partition")
         args.extend(["--partition-key", _partition_date(partition_key)])
-    adapter, environment = adapter_invocation(runtime, settings, binary=workspace.binary)
+    # Without a run there is no orchestrator that has discovered the query engine.
+    adapter, environment = adapter_invocation(
+        runtime, settings, discover=runtime is None, binary=workspace.binary
+    )
     args.extend(["--jobs", str(settings.jobs), *adapter])
     events = RunEvents(workspace, models, runtime, _key_map(workspace, settings.asset_key_mode))
     events.start()

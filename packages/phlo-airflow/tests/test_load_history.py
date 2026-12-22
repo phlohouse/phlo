@@ -5,7 +5,8 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
-from phlo.capabilities.load_history import AssetLoad, LoadHistory
+import pytest
+from phlo.capabilities.load_history import AssetLoad, LoadHistory, NoLoadHistory
 
 from phlo_airflow import descriptor, execution, load_history, naming
 from phlo_airflow.adapter import AirflowOrchestratorAdapter
@@ -104,3 +105,10 @@ def test_readers_show_an_accepted_load_at_its_original_time():
     shown = _materialization(event, {})
     assert shown is not None
     assert (shown.run_id, shown.partition, shown.timestamp) == ("run-a", "2026-01-01", FIRST)
+
+
+def test_a_machine_without_airflow_has_no_history(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("AIRFLOW_HOME", raising=False)
+    monkeypatch.delenv("AIRFLOW__DATABASE__SQL_ALCHEMY_CONN", raising=False)
+    with pytest.raises(NoLoadHistory, match="not set up on this machine"):
+        load_history.list_loads()

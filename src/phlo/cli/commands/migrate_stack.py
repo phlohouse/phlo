@@ -1,0 +1,222 @@
+"""``phlo migrate stack``: what it says and asks; the work is in ``stack_move``."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import click
+
+from phlo.cli.output import echo_json
+from phlo.cli.templates.stacks import (
+    STACKS,
+    ProjectStack,
+    current_stack,
+    switch_capabilities,
+    switch_extras,
+)
+from phlo.config.env import resolve_project_root
+from phlo.operations.stack_checks import sql_problems
+from phlo.operations.stack_move import (
+    MoveRecord,
+    ProjectCommands,
+    StackEdit,
+    StackMove,
+    StackMoveError,
+    moves,
+    new_record,
+    require_uv_project,
+)
+
+
+def _stacks(root: Path, target_name: str) -> tuple[ProjectStack, ProjectStack]:
+    known = ", ".join(STACKS)
+    target = STACKS.get(target_name)
+    if target is None:
+        raise StackMoveError(message=f"No stack named {target_name!r}. Known stacks: {known}")
+    pyproject = root / "pyproject.toml"
+    if not pyproject.is_file() or not (root / "phlo.yaml").is_file():
+        raise StackMoveError(message=f"{root} is not a phlo project")
+    source = current_stack(pyproject.read_text(encoding="utf-8"))
+    if source is None:
+        extras = ", ".join(f"phlo[{stack.extra}]" for stack in STACKS.values())
+        raise StackMoveError(
+            message="Cannot tell which stack this project is on",
+            suggestions=[f"pyproject.toml has to install exactly one of {extras}"],
+        )
+    if source is target:
+        raise StackMoveError(message=f"This project is already on the {target.name} stack")
+    return source, target
+
+
+def _edit(root: Path, source: ProjectStack, target: ProjectStack) -> StackEdit:
+    pyproject = (root / "pyproject.toml").read_text(encoding="utf-8")
+    try:
+        phlo_yaml = switch_capabilities(
+            (root / "phlo.yaml").read_text(encoding="utf-8"), source, target
+        )
+    except ValueError as exc:
+        raise StackMoveError(message=str(exc)) from exc
+    return StackEdit(
+        phlo_yaml=phlo_yaml,
+        pyproject_both=switch_extras(pyproject, source, target, keep_source=True),
+        pyproject_new=switch_extras(pyproject, source, target, keep_source=False),
+    )
+
+
+def _exec_service() -> str:
+    """The service whose container copies the tables, where every store can be reached."""
+    from phlo.orchestrators.selection import get_active_orchestrator
+
+    adapter = get_active_orchestrator()
+    service = adapter.exec_service_name()
+    if service is None:
+        raise StackMoveError(
+            message=(
+                f"{adapter.metadata.name} runs this project's assets on this machine, and phlo "
+                "cannot move such a project to another stack yet"
+            ),
+            suggestions=["Start on the other stack with `phlo init`, and load the data there"],
+        )
+    return service
+
+
+def _mover(root: Path, uv: str, *, quiet: bool) -> tuple[StackMove, ProjectCommands]:
+    commands = ProjectCommands(root, uv)
+    mover = StackMove(
+        root,
+        commands,
+        exec_service=_exec_service(),
+        progress=lambda message: click.echo(f"{message}...", err=quiet),
+    )
+    return mover, commands
+
+
+def run_move(
+    target_name: str,
+    *,
+    check_only: bool,
+    replace: bool,
+    ignore_sql: bool,
+    yes: bool,
+    output_json: bool,
+) -> None:
+    """Check, ask, move and report."""
+    root = resolve_project_root()
+    source, target = _stacks(root, target_name)
+    _exec_service()  # Before anything else: without one there is nothing to check.
+    edit = _edit(root, source, target)
+    found = sql_problems(root, read=source.dialect, write=target.dialect)
+    problems = [problem.text for problem in found if problem.certain]
+    doubts = [problem.text for problem in found if not problem.certain]
+    if not output_json:
+        _echo_list(f"SQL that the {target.name} stack reads differently:", problems)
+        _echo_list("SQL to look at, because its columns' types decide:", doubts)
+    if check_only:
+        _report_check(source, target, problems, doubts, output_json=output_json)
+        return
+    if problems and not ignore_sql:
+        raise StackMoveError(
+            message=f"{len(problems)} SQL problem(s) to fix before moving to {target.name}",
+            suggestions=[
+                *(problems if output_json else []),
+                "Fix them, or pass --ignore-sql when they do not matter",
+            ],
+        )
+    _require_replace(root, target, replace=replace)
+    uv = require_uv_project(root)
+    mover, commands = _mover(root, uv, quiet=output_json)
+    local = not commands.has_containers(mover.exec_service)
+    if not yes:
+        _confirm(source, target, local=local)
+    record = new_record(
+        root,
+        source=source.name,
+        target=target.name,
+        stores=(source.capabilities["table_store"], target.capabilities["table_store"]),
+    )
+    mover.move(record, edit, replace=replace, local=local)
+    _report_move(record, output_json=output_json)
+
+
+def _require_replace(root: Path, target: ProjectStack, *, replace: bool) -> None:
+    was_there = any(
+        move.source == target.name and move.status == "completed" for move in moves(root)
+    )
+    if was_there and not replace:
+        raise StackMoveError(
+            message=f"This project moved away from {target.name}, which still has its old tables",
+            suggestions=["Pass --replace to overwrite them with the current ones"],
+        )
+
+
+def _confirm(source: ProjectStack, target: ProjectStack, *, local: bool) -> None:
+    click.echo(f"This moves the project from {source.name} to {target.name}.")
+    click.echo("Its services stop while the tables are copied. The old tables are not changed.")
+    if local:
+        click.echo("Stop `phlo dev` first, so that nothing loads meanwhile.")
+    click.confirm("Move now?", abort=True)
+
+
+def _echo_list(title: str, items: list[str]) -> None:
+    if items:
+        click.echo(title)
+    for item in items:
+        click.echo(f"  {item}")
+
+
+def _report_check(
+    source: ProjectStack,
+    target: ProjectStack,
+    problems: list[str],
+    doubts: list[str],
+    *,
+    output_json: bool,
+) -> None:
+    if output_json:
+        found = {"problems": problems, "to_look_at": doubts}
+        echo_json({"source": source.name, "target": target.name, **found})
+    elif not problems:
+        click.echo(f"Nothing in the project's SQL stops a move to {target.name}. Nothing changed.")
+        click.echo("What the assets ask of the table store is checked first when you move.")
+    if problems:
+        raise SystemExit(1)
+
+
+def _report_move(record: MoveRecord, *, output_json: bool) -> None:
+    result: dict[str, Any] = record.result
+    if output_json:
+        echo_json(record.to_dict())
+        return
+    tables, views = result.get("tables", []), result.get("views", [])
+    rows = sum(table["target_rows"] or 0 for table in tables)
+    click.echo(f"\nThe project now runs on {record.target}.")
+    click.echo(f"  Tables copied and read back: {len(tables)}, with {rows} rows")
+    # Two stacks in Docker share the record, so there is nothing to hand over.
+    if result.get("history", {}).get("loads"):
+        click.echo(f"  Loads marked as done: {result['history']['loads']}")
+    built = [view["name"] for view in views if not view["error"]]
+    if built:
+        click.echo(f"  Views created: {', '.join(built)}")
+    for view in views:
+        if view["error"]:
+            click.echo(f"  View {view['name']} was not created: {view['error']}", err=True)
+    click.echo(f"The {record.source} tables are still there. `phlo migrate stack --undo` returns")
+    click.echo("to them until the new stack has loaded something.")
+
+
+def run_undo(*, yes: bool, output_json: bool) -> None:
+    """Return to the stack the last completed move left."""
+    root = resolve_project_root()
+    done = [move for move in moves(root) if move.status in {"completed", "undone"}]
+    if not done or done[-1].status == "undone":
+        raise StackMoveError(message="There is no move to undo")
+    record = done[-1]
+    mover, _commands = _mover(root, require_uv_project(root), quiet=output_json)
+    if not yes:
+        click.confirm(f"Return from {record.target} to {record.source}?", abort=True)
+    mover.undo(record)
+    if output_json:
+        echo_json(record.to_dict())
+    else:
+        click.echo(f"The project is back on {record.source}.")

@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol, runtime_checkable
 
+from phlo.exceptions import PhloConfigError
+
 
 @dataclass(frozen=True, slots=True)
 class AssetLoad:
@@ -27,6 +29,10 @@ class AssetLoad:
     def __post_init__(self) -> None:
         if self.loaded_at.tzinfo is None:
             raise ValueError("loaded_at needs a timezone")
+
+
+class NoLoadHistory(PhloConfigError):
+    """The orchestrator never ran where its history was looked for."""
 
 
 @runtime_checkable

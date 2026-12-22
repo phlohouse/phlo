@@ -270,3 +270,55 @@ def test_a_timestamp_column_without_precision_is_reported_for_trino() -> None:
         "select timestamp '2024-01-01 00:00:00' as seen",
     ):
         assert check_sql(clean, read="duckdb", write="trino") == []
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "select substr(name, 1, 1) || '.' from t",
+        "select first || ' ' || last from t",
+        "select cast(date_trunc('day', ordered_at) as date) as day from t",
+    ],
+)
+def test_sql_that_only_lacks_casts_is_something_to_look_at_not_a_problem(sql: str) -> None:
+    (issue,) = check_sql(sql, read="duckdb", write="trino")
+    assert not issue.certain
+    assert "columns already have the types Trino needs" in issue.reason
+    assert issue.target_reading
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "select a // 2 from t",
+        "select a / 2 from t",  # Trino drops the fraction of whole numbers.
+        "select strftime(at, '%Y') || 'x' from t",
+        "select concat(a, 'x') from t",  # DuckDB reads NULL as ''.
+        "select list_value(a) from t",
+    ],
+)
+def test_sql_whose_meaning_differs_is_a_problem(sql: str) -> None:
+    assert [issue.certain for issue in check_sql(sql, read="duckdb", write="trino")] == [True]
+
+
+def test_dividing_whole_numbers_on_the_way_back_is_something_to_look_at() -> None:
+    (issue,) = check_sql("select a / 2 from t", read="trino", write="duckdb")
+    assert not issue.certain
+    assert "drops the fraction" in issue.reason
+    for sql in ("select a / 2.0 from t", "select cast(a as double) / b from t"):
+        assert check_sql(sql, read="trino", write="duckdb") == []
+
+
+@pytest.mark.parametrize(
+    ("read", "write", "call"),
+    [
+        ("trino", "duckdb", "substr(a, 1, 2)"),
+        ("trino", "duckdb", "max_by(a, b)"),
+        ("trino", "duckdb", "split(a, ',')"),
+        ("duckdb", "trino", "substring(a, 1, 2)"),
+        ("duckdb", "trino", "mod(a, b)"),
+        ("duckdb", "trino", "ceiling(a)"),
+    ],
+)
+def test_a_function_both_engines_have_is_not_reported(read: str, write: str, call: str) -> None:
+    assert check_sql(f"select {call} as x from t", read=read, write=write) == []
