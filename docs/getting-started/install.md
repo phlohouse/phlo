@@ -33,7 +33,7 @@ phlo --version
 phlo init --list-templates
 ```
 
-The second command prints the seven project templates that the installed packages provide: `minimal`, `basic`, `dbt-medallion`, `csv-batch`, `api-ingestion`, `observability-demo`, and `sling-replication`. If it prints only `minimal`, the provider packages did not install. Rerun the `uv pip install` command inside the activated environment.
+The second command prints the project templates that the installed packages provide: `minimal`, `basic`, `dbt-medallion`, `csv-batch`, `api-ingestion`, and `observability-demo`. Installing `phlo-sling` adds `sling-replication`. If it prints only `minimal`, the provider packages did not install. Rerun the `uv pip install` command inside the activated environment.
 
 ## Return in a new terminal
 

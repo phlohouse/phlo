@@ -50,7 +50,7 @@ import pandera.pandas as pa
 
 
 class EventsSchema(pa.DataFrameModel):
-    '''CSV demo event records.'''
+    \"\"\"CSV demo event records.\"\"\"
 
     event_id: str
     id: int
@@ -115,7 +115,7 @@ import pandera.pandas as pa
 
 
 class EventsSchema(pa.DataFrameModel):
-    '''API demo event records.'''
+    \"\"\"API demo event records.\"\"\"
 
     event_id: str
     id: int

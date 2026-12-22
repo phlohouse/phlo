@@ -8,13 +8,16 @@ ClickException error handling.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from pathlib import Path
 from subprocess import TimeoutExpired
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import click
+import yaml
 
 from phlo.cli.infrastructure.command import run_command
+from phlo.config.project import get_enabled_disabled_service_names
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDiscovery
 
@@ -84,3 +87,85 @@ def run_compose(
         raise click.ClickException(f"container compose timed out: {' '.join(cmd)}") from exc
     except OSError as exc:
         raise click.ClickException(f"container compose failed unexpectedly: {exc}") from exc
+
+
+def load_compose_services(compose_file: Path) -> dict[str, Any]:
+    """Load the generated Compose services map used by readiness helpers."""
+    try:
+        compose = yaml.safe_load(compose_file.read_text()) or {}
+    except (OSError, yaml.YAMLError) as exc:
+        raise click.ClickException(
+            f"Failed to read readiness contract from {compose_file}: {exc}"
+        ) from exc
+    services = compose.get("services") if isinstance(compose, dict) else None
+    return services if isinstance(services, dict) else {}
+
+
+def default_compose_service_names(
+    compose_file: Path, enabled_names: Collection[str] = ()
+) -> list[str]:
+    """Return the services and dependencies a plain start brings up.
+
+    That is every rendered service without a Compose profile, plus the rendered
+    profile services the project enabled in phlo.yaml (``phlo services init
+    --profile`` and ``phlo services add`` record them there).
+    """
+    services = load_compose_services(compose_file)
+    selected = {
+        name
+        for name, config in services.items()
+        if isinstance(config, dict) and (not config.get("profiles") or name in enabled_names)
+    }
+    pending = list(selected)
+    while pending:
+        name = pending.pop()
+        config = services.get(name)
+        if not isinstance(config, dict):
+            continue
+        dependencies = config.get("depends_on") or {}
+        dependency_names = dependencies if isinstance(dependencies, list) else dependencies.keys()
+        for dependency in dependency_names:
+            if dependency in services and dependency not in selected:
+                selected.add(dependency)
+                pending.append(dependency)
+    return sorted(selected)
+
+
+def default_compose_profiles(
+    compose_file: Path, enabled_names: Collection[str] = ()
+) -> tuple[str, ...]:
+    """Return the Compose profiles a plain start must activate for its selection."""
+    services = load_compose_services(compose_file)
+    profiles: set[str] = set()
+    for name in default_compose_service_names(compose_file, enabled_names):
+        config = services.get(name)
+        if isinstance(config, dict):
+            profiles.update(str(profile) for profile in config.get("profiles") or [])
+    return tuple(sorted(profiles))
+
+
+def load_enabled_service_names(project_root: Path) -> set[str]:
+    """Load enabled service names from project config, tolerating missing/bad files."""
+    return load_service_state_names(project_root)[0]
+
+
+def load_service_state_names(project_root: Path) -> tuple[set[str], set[str]]:
+    """Load enabled and disabled service names, tolerating missing or bad files."""
+    config_file = project_root / "phlo.yaml"
+    if not config_file.exists():
+        return set(), set()
+
+    try:
+        config = yaml.safe_load(config_file.read_text()) or {}
+    except (OSError, yaml.YAMLError):
+        logger.warning(
+            "services_start_config_read_failed",
+            config_file=str(config_file),
+            exc_info=True,
+        )
+        return set(), set()
+
+    enabled_names, disabled_names = get_enabled_disabled_service_names(
+        config if isinstance(config, dict) else {}
+    )
+    return enabled_names - disabled_names, disabled_names

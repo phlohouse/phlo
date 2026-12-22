@@ -59,3 +59,23 @@ def test_durable_mode_fails_closed_without_a_provider(monkeypatch) -> None:
     registry.clear("dataset_state_store")
     with pytest.raises(DatasetStoreResolutionError, match="No durable dataset state store"):
         resolve_dataset_state_store("/projects/demo")
+
+
+def test_dataset_commands_find_the_installed_state_store(monkeypatch) -> None:
+    """The store comes from a package, so the command loads those before asking for it."""
+    from click.testing import CliRunner
+
+    from phlo.cli.commands import dataset as dataset_cli
+
+    order: list[str] = []
+    monkeypatch.setattr(dataset_cli, "discover_capabilities", lambda: order.append("discover"))
+
+    def build(*_args, **_kwargs):
+        order.append("resolve")
+        raise RuntimeError("stop here")
+
+    monkeypatch.setattr(dataset_cli, "build_dataset_authority", build)
+
+    CliRunner().invoke(dataset_cli.dataset_group, ["list"])
+
+    assert order == ["discover", "resolve"]

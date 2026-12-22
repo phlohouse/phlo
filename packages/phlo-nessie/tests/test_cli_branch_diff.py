@@ -14,11 +14,14 @@ from rich.console import Console
 
 from phlo_nessie import cli_branch
 
+TABLE = {"type": "ICEBERG_TABLE", "id": "content"}
+# What Nessie answers for feature -> main: "from" is feature's side.
 DIFF_ENTRIES = [
-    {"key": {"elements": ["raw", "orders"]}, "to": {}},
-    {"key": {"elements": ["raw", "customers"]}, "from": {}, "to": {}},
-    {"key": {"elements": ["staging", "legacy"]}, "from": {}},
-    {"key": {"elements": ["raw", "ignored"]}},
+    {"key": {"elements": ["raw", "orders"]}, "from": TABLE, "to": None},
+    {"key": {"elements": ["raw", "customers"]}, "from": TABLE, "to": TABLE},
+    {"key": {"elements": ["staging", "legacy"]}, "from": None, "to": TABLE},
+    {"key": {"elements": ["staging"]}, "from": {"type": "NAMESPACE"}, "to": None},
+    {"key": {"elements": ["raw", "ignored"]}, "from": None, "to": None},
 ]
 
 
@@ -43,6 +46,8 @@ def nessie(monkeypatch):
         diffs=DIFF_ENTRIES,
         status=200,
         requested=[],
+        params=[],
+        pages=[],
         wrap_refs=False,
         list_error=None,
     )
@@ -53,8 +58,11 @@ def nessie(monkeypatch):
         refs = [SimpleNamespace(name=name) for name in state.refs]
         return SimpleNamespace(references=refs) if state.wrap_refs else refs
 
-    def get(url: str, timeout: int, **_kwargs):
+    def get(url: str, *, params: dict, timeout: int, **_kwargs):
         state.requested.append(url)
+        state.params.append(params)
+        if state.pages:
+            return _Response(state.pages.pop(0), state.status)
         return _Response({"diffs": state.diffs}, state.status)
 
     output = io.StringIO()
@@ -73,9 +81,6 @@ def nessie(monkeypatch):
     )
     monkeypatch.setattr(cli_branch.requests, "get", get)
     monkeypatch.setattr(cli_branch, "console", Console(file=output, width=200, color_system=None))
-    monkeypatch.setattr(
-        cli_branch, "err_console", Console(file=output, width=200, color_system=None)
-    )
     state.console = output
     return state
 
@@ -93,7 +98,7 @@ def test_json_output_classifies_added_modified_and_deleted_tables(nessie) -> Non
         "modified_tables": ["raw.customers"],
         "deleted_tables": ["staging.legacy"],
     }
-    assert nessie.requested == ["http://nessie:19120/api/v1/diffs/feature...main"]
+    assert nessie.requested == ["http://nessie:19120/api/v2/trees/feature/diff/main"]
     assert "Differences:" not in nessie.console.getvalue()
 
 
@@ -120,7 +125,7 @@ def test_target_branch_defaults_to_main(nessie) -> None:
     result = _invoke("feature", "--json")
 
     assert result.exit_code == 0, result.output
-    assert nessie.requested == ["http://nessie:19120/api/v1/diffs/feature...main"]
+    assert nessie.requested == ["http://nessie:19120/api/v2/trees/feature/diff/main"]
 
 
 def test_reports_no_differences_for_identical_branches(nessie) -> None:
@@ -145,27 +150,39 @@ def test_json_output_for_identical_branches_is_empty_lists(nessie) -> None:
     }
 
 
-def test_unsupported_diff_api_is_an_error_for_json(nessie) -> None:
-    nessie.status = 404
+def test_every_page_of_differences_is_read(nessie) -> None:
+    nessie.pages = [
+        {"diffs": DIFF_ENTRIES[:1], "hasMore": True, "token": "next"},
+        {"diffs": DIFF_ENTRIES[1:2], "hasMore": False},
+    ]
 
     result = _invoke("feature", "main", "--json")
 
-    assert result.exit_code == 1
-    assert "diff is not supported by this Nessie version" in result.output
-    assert "Differences:" not in nessie.console.getvalue()
+    assert json.loads(result.output) == {
+        "added_tables": ["raw.orders"],
+        "modified_tables": ["raw.customers"],
+        "deleted_tables": [],
+    }
+    assert nessie.params == [{}, {"page-token": "next"}]
 
 
-def test_unsupported_diff_api_warns_without_rendering_results(nessie) -> None:
+def test_a_branch_name_with_a_slash_stays_one_path_segment(nessie) -> None:
+    nessie.refs = ["feature/orders", "main"]
+
+    result = _invoke("feature/orders", "main", "--json")
+
+    assert result.exit_code == 0, result.output
+    assert nessie.requested == ["http://nessie:19120/api/v2/trees/feature%2Forders/diff/main"]
+
+
+def test_a_refused_diff_is_an_error_not_an_empty_comparison(nessie) -> None:
     nessie.status = 404
 
     result = _invoke("feature", "main")
 
-    assert result.exit_code == 0
-    assert result.output == ""
-    rendered = nessie.console.getvalue()
-    assert "Diff not supported by this Nessie version" in rendered
-    assert "No differences found" not in rendered
-    assert "Branch Differences" not in rendered
+    assert result.exit_code == 1
+    assert "could not compare branches" in result.output
+    assert "No differences found" not in nessie.console.getvalue()
 
 
 @pytest.mark.parametrize("refs", [["main"], ["feature"], []])

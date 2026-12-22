@@ -19,6 +19,7 @@ from typing import Any
 from phlo.config.env import load_project_env
 from phlo.config.network import resolve_url
 from phlo.config.secrets import require_secret
+from phlo.config.tls import ca_file
 from phlo.logging import get_logger
 from phlo.plugins.object_store import object_store_addressing, object_store_clients
 
@@ -41,6 +42,9 @@ def _pyiceberg_catalog_config(ref: str) -> dict[str, Any]:
     env = load_project_env()
     store = object_store_addressing()
     clients = object_store_clients(store)
+    # PyIceberg verifies the REST catalog against the stack's own CA.
+    bundle = ca_file()
+    tls: dict[str, Any] = {"ssl": {"cabundle": bundle}} if bundle else {}
     if clients is not None:
         # A store that is not S3 configures PyIceberg's file access itself.
         return {
@@ -48,6 +52,7 @@ def _pyiceberg_catalog_config(ref: str) -> dict[str, Any]:
             "uri": f"{settings.nessie_iceberg_rest_uri()}/{ref}",
             "warehouse": "warehouse",
             **clients.pyiceberg_properties(),
+            **tls,
         }
     return {
         "type": "rest",
@@ -74,6 +79,7 @@ def _pyiceberg_catalog_config(ref: str) -> dict[str, Any]:
         ),
         "s3.path-style-access": "true" if store.path_style else "false",
         "s3.region": os.environ.get("ICEBERG_S3_REGION") or store.region,
+        **tls,
     }
 
 

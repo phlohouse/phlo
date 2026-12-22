@@ -49,9 +49,11 @@ NODES = [
         ("dlt_orders", ("dlt_orders",)),
         ("group:orders", ("dlt_orders", "stg/orders")),
         ("tag:layer=bronze", ("dlt_orders",)),
-        ("+fct_orders", ("fct_orders", "stg/orders")),
+        ("+fct_orders", ("dlt_orders", "fct_orders", "stg/orders")),
         ("*fct_orders", ("dlt_orders", "fct_orders", "stg/orders")),
-        ("dlt_orders+", ("dlt_orders", "stg/orders")),
+        ("++fct_orders", ("dlt_orders", "fct_orders", "stg/orders")),
+        ("dlt_orders+", ("dlt_orders", "fct_orders", "stg/orders")),
+        ("+stg/orders+", ("dlt_orders", "fct_orders", "stg/orders")),
         ("dlt_orders, fct_orders", ("dlt_orders", "fct_orders")),
     ],
 )

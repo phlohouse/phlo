@@ -51,7 +51,7 @@ Read recent service logs:
 phlo logs --service dagster --tail 100
 ```
 
-Inspect lineage after an asset has run:
+Inspect lineage after an asset has run (`uv add phlo-lineage` adds the command):
 
 ```bash
 phlo lineage status

@@ -6,25 +6,34 @@ Requires an initialized compose project and passes mutation authorization
 before touching running services.
 """
 
+from pathlib import Path
+
 import click
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services.common import (
+    default_compose_profiles,
+    default_compose_service_names,
+    load_enabled_service_names,
     parse_service_args,
     run_compose,
     validate_requested_profiles,
 )
+from phlo.cli.commands.services.start import _wait_for_services_ready
 from phlo.cli.commands.services.utils import (
     ensure_compose_project,
     get_profile_service_names,
     require_container_backend,
 )
 from phlo.cli.infrastructure.compose import compose_base_cmd
+from phlo.cli.infrastructure.container_backend import select_project_container_backend
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import json_option, report
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
+
+RESTART_READINESS_TIMEOUT_SECONDS = 180
 
 
 @click.command("restart", help="Restart Phlo infrastructure services.")
@@ -63,7 +72,8 @@ def restart_cmd(
 ):
     """Restart Phlo infrastructure services.
 
-    Combines stop and start in a single command for convenience.
+    Combines stop and start in a single command for convenience, and returns
+    once the restarted services are ready.
 
     Examples:
         phlo services restart
@@ -106,6 +116,14 @@ def restart_cmd(
         service_count=len(services_list),
         service_names=services_list,
     )
+
+    # A full restart covers the profile services the project enabled in
+    # phlo.yaml too, as `phlo services start` does.
+    compose_file = phlo_dir / "docker-compose.yml"
+    enabled_names = load_enabled_service_names(Path.cwd())
+    targets = services_list or default_compose_service_names(compose_file, enabled_names)
+    if not services_list:
+        profile = default_compose_profiles(compose_file, enabled_names)
 
     if services_list:
         click.echo(f"Restarting services: {', '.join(services_list)}...")
@@ -165,8 +183,9 @@ def restart_cmd(
     if build:
         cmd.append("--build")
 
-    if services_list:
-        cmd.extend(services_list)
+    if services_list or profile:
+        # An active profile must not start the rest of its services.
+        cmd.extend(targets)
     logger.info(
         "services_restart_start_started",
         project_name=project_name,
@@ -177,6 +196,14 @@ def restart_cmd(
 
     result = run_compose(cmd, check=False, capture_output=False)
     if result.returncode == 0:
+        # Compose returns once the containers exist, before their services answer.
+        _wait_for_services_ready(
+            backend=select_project_container_backend(cli_backend=backend_name),
+            project_name=project_name,
+            compose_file=compose_file,
+            service_names=targets,
+            timeout_seconds=RESTART_READINESS_TIMEOUT_SECONDS,
+        )
         logger.info(
             "services_restart_succeeded",
             project_name=project_name,

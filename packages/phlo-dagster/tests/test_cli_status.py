@@ -201,6 +201,30 @@ class TestServiceHealth:
             "nessie": "http://localhost:29120/api/v1/config",
         }
 
+    def test_service_health_uses_https_and_the_stack_ca_when_tls_is_on(
+        self, monkeypatch: pytest.MonkeyPatch
+    ):
+        """With internal TLS the host ports answer HTTPS with the stack's certificate."""
+        monkeypatch.setattr(
+            status_module,
+            "_project_env",
+            lambda: {"PHLO_TLS_ENABLED": "true", "PHLO_TLS_CA_FILE": "/stack/ca.crt"},
+        )
+        seen: list[tuple[str, object]] = []
+
+        def fake_get(url: str, *, timeout: float, verify: object):
+            seen.append((url, verify))
+            return type("Response", (), {"status_code": 200})()
+
+        monkeypatch.setattr(status_module.http_requests, "get", fake_get)
+
+        urls = status_module._service_health_urls()
+        results = [_check_service_health(url, name) for name, url in urls.items()]
+
+        assert {result["status"] for result in results} == {"healthy"}
+        assert seen == [(url, "/stack/ca.crt") for url in urls.values()]
+        assert all(url.startswith("https://localhost:") for url in urls.values())
+
     def test_service_status_skips_services_the_stack_does_not_run(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path
     ):

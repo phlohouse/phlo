@@ -5,6 +5,7 @@ from unittest.mock import Mock
 
 import click
 import pytest
+from click.testing import CliRunner
 
 from phlo_nessie import cli_branch
 
@@ -26,7 +27,7 @@ def merge_client(monkeypatch):
 
 
 @pytest.mark.parametrize("dry_run,keep", [(True, False), (False, True), (False, False)])
-def test_merge_authorization_precedes_mutations(merge_client, dry_run, keep):
+def test_merge_authorization_precedes_mutations(merge_client, monkeypatch, dry_run, keep):
     client, auth, _ = merge_client
 
     def assert_authorized(**kwargs):
@@ -42,6 +43,11 @@ def test_merge_authorization_precedes_mutations(merge_client, dry_run, keep):
             "old_hash": "main-hash",
         }
 
+    monkeypatch.setattr(
+        cli_branch,
+        "_fetch_branch_differences",
+        lambda source, target: {"added_tables": ["raw.orders"]},
+    )
     client.merge.side_effect = assert_authorized
     client.delete_branch.side_effect = lambda **kwargs: auth.assert_any_call(
         "branch.delete", cli_branch.get_nessie_cli_adapter, resource_id="feature"
@@ -130,3 +136,35 @@ def test_merge_click_error_is_preserved(merge_client):
         cli_branch.merge.callback("feature", "main", False, False)
     assert caught.value is error
     logger.error.assert_not_called()
+
+
+def test_a_dry_run_says_which_tables_would_change(merge_client, monkeypatch):
+    monkeypatch.setattr(
+        cli_branch,
+        "_fetch_branch_differences",
+        lambda source, target: {"added_tables": ["raw.orders"], "modified_tables": []},
+    )
+
+    result = CliRunner().invoke(cli_branch.branch, ["merge", "feature", "main", "--dry-run"])
+
+    assert result.exit_code == 0, result.output
+    assert "raw.orders" in result.output
+
+
+# confuse, which pynessie configures itself with, still calls pkgutil.get_loader.
+@pytest.mark.filterwarnings("ignore:.*get_loader:DeprecationWarning")
+@pytest.mark.parametrize("scheme", ["http", "https"])
+def test_the_client_talks_to_the_projects_nessie(monkeypatch, scheme):
+    """The address reaches the real pynessie client, not its localhost default."""
+    pytest.importorskip("pynessie")
+    verify = "/stack/ca.crt" if scheme == "https" else True
+    settings = SimpleNamespace(
+        nessie_api_uri=lambda: f"{scheme}://nessie.example:10003/api/v1",
+        nessie_verify=lambda: verify,
+    )
+    monkeypatch.setattr(cli_branch, "get_nessie_settings", lambda: settings)
+
+    client = cli_branch.get_nessie_client()
+
+    assert client._base_url == f"{scheme}://nessie.example:10003/api/v1"
+    assert client._ssl_verify == verify

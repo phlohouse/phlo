@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from phlo_dagster.operations import _graphql
+from phlo_dagster.selection import selection_terms
 
 ASSET_NODES_QUERY = """
 query PhloWapAssetNodes {
@@ -132,7 +133,7 @@ def resolve_selection_from_nodes(
         return None
 
     graph = dg.Definitions(assets=[_graph]).resolve_asset_graph()
-    terms = [term.strip() for term in selection.split(",") if term.strip()]
+    terms = selection_terms(selection)
     if not terms:
         raise WapSelectionError("The asset selection is empty")
     try:

@@ -79,7 +79,7 @@ phlo dbt compile
 Restart Dagster so it reads the compiled manifest:
 
 ```bash
-phlo services restart --service dagster
+phlo services restart --service dagster-code
 ```
 
 Materialise the model through Dagster:

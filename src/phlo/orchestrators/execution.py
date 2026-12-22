@@ -10,11 +10,11 @@ same policy from one place.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 from phlo.capabilities.runtime import RuntimeContext
-from phlo.capabilities.specs import AssetSpec
+from phlo.capabilities.specs import AssetSpec, MaterializeResult
 from phlo.capabilities.write_scope import table_write_scope
 from phlo.exceptions import PhloConfigError, non_retryable_cause, retry_refusal
 from phlo.wap_approval import requires_approval
@@ -110,6 +110,32 @@ def run_asset_function(
         if cause is None:
             raise
         raise NonRetryableRunError(cause, retry_refusal(cause)) from error
+
+
+def failure_detail(metadata: Mapping[str, Any] | None) -> str | None:
+    """Find the provider's error text in a failed result's metadata (one level deep)."""
+    if not metadata:
+        return None
+    for value in (metadata, *(v for v in metadata.values() if isinstance(v, Mapping))):
+        for key in ("error", "error_message", "message"):
+            text = value.get(key)
+            if isinstance(text, str) and text.strip():
+                return text.strip()
+    return None
+
+
+def measured_work(results: Iterable[Any]) -> dict[str, float]:
+    """How long a grouped build says one asset took, as step attributes.
+
+    The step that reports the asset starts after the build ended, so its own
+    span says nothing about the work.
+    """
+    for result in results:
+        if isinstance(result, MaterializeResult):
+            took = result.metadata.get("transform_duration_ms")
+            if isinstance(took, (int, float)) and took > 0:
+                return {"work_ms": took}
+    return {}
 
 
 def run_group_function(group: Any, runtime: RuntimeContext, selected: frozenset[str]) -> Any:
