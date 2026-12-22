@@ -160,8 +160,10 @@ def _project_yaml_env(phlo_dir: Path) -> dict[str, str]:
     """Return the ``env:`` mapping of the project's phlo.yaml (empty when unreadable)."""
     import yaml
 
+    from phlo.yaml_reader import load_yaml
+
     try:
-        loaded = yaml.safe_load((phlo_dir.parent / "phlo.yaml").read_text(encoding="utf-8")) or {}
+        loaded = load_yaml((phlo_dir.parent / "phlo.yaml").read_text(encoding="utf-8")) or {}
     except (OSError, yaml.YAMLError):
         return {}
     env = loaded.get("env") if isinstance(loaded, dict) else None

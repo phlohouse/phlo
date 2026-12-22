@@ -23,6 +23,7 @@ from phlo.capabilities.model_promotion import (
     ModelPromotionInvalid,
     PromotedFile,
 )
+from phlo.yaml_reader import load_yaml
 
 DBT_ROOT = "workflows/transforms/dbt"
 PROMOTED_DIR = f"{DBT_ROOT}/models/notebooks"
@@ -42,7 +43,7 @@ def _sources(project: Path) -> dict[tuple[str, str], tuple[str, str]]:
         return found
     for file in [*root.rglob("*.yml"), *root.rglob("*.yaml")]:
         try:
-            data: Any = yaml.safe_load(file.read_text())
+            data: Any = load_yaml(file.read_text())
         except (OSError, yaml.YAMLError):
             continue
         for source in (data or {}).get("sources", []) if isinstance(data, dict) else []:

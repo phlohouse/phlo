@@ -13,6 +13,7 @@ import yaml
 
 from phlo.schema_migration import artifacts
 from phlo.schema_migration.planning import SchemaMigrationInstructions
+from phlo.yaml_reader import load_yaml
 
 
 class MigrationInstructionError(ValueError):
@@ -57,7 +58,7 @@ def _load_migration_yaml_renames(path: Path, table_name: str) -> dict[str, str]:
         return {}
 
     try:
-        payload = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        payload = load_yaml(path.read_text(encoding="utf-8")) or {}
     except yaml.YAMLError as exc:
         raise MigrationInstructionError(f"Failed to parse migration file {path}: {exc}") from exc
     except OSError as exc:

@@ -26,6 +26,7 @@ from phlo.security.advisor import (
     not_applicable,
     ok,
 )
+from phlo.yaml_reader import load_yaml
 
 _SECURE_THE_STACK = docs_url("guides/secure-the-stack")
 
@@ -55,7 +56,7 @@ def _published_beyond_loopback(compose: Mapping[str, Any]) -> dict[str, tuple[st
 
 def _read_yaml(path: Path) -> dict[str, Any]:
     try:
-        loaded = yaml.safe_load(path.read_text())
+        loaded = load_yaml(path.read_text())
     except (OSError, yaml.YAMLError):
         return {}
     return loaded if isinstance(loaded, dict) else {}

@@ -100,11 +100,13 @@ def _phlo_yaml(phlo_dir: Path) -> Path:
 def _read_phlo_yaml(phlo_dir: Path) -> dict[str, Any]:
     import yaml
 
+    from phlo.yaml_reader import load_yaml
+
     path = _phlo_yaml(phlo_dir)
     if not path.is_file():
         return {}
     try:
-        loaded = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        loaded = load_yaml(path.read_text(encoding="utf-8")) or {}
     except (OSError, yaml.YAMLError) as exc:
         raise ProjectSecretsError(f"phlo.yaml cannot be read: {exc}") from exc
     return loaded if isinstance(loaded, dict) else {}
@@ -163,9 +165,8 @@ def secret_backend(name: str) -> SecretBackend:
     (or any object with ``name`` and ``provider``), a backend, or a callable
     returning one of those.
     """
-    from importlib.metadata import entry_points
-
     from phlo.capabilities.secrets import SECRET_BACKEND_ENTRY_POINT_GROUP
+    from phlo.installed_packages import entry_points
 
     with _backend_lock:
         if name in _backends:

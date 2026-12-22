@@ -12,11 +12,11 @@ project's active provider for it and writes the planned files with
 from __future__ import annotations
 
 from dataclasses import dataclass
-from importlib.metadata import entry_points
 from pathlib import Path, PurePosixPath
 from typing import Protocol, runtime_checkable
 
 from phlo.config.transformation import active_transformation_provider
+from phlo.installed_packages import entry_points
 
 TRANSFORMATION_PROVIDER_GROUP = "phlo.plugins.transformation_providers"
 # `phlo services init` records the active provider's folder here so the API

@@ -81,6 +81,7 @@ from phlo.plugins.compose.env import missing_generated_secrets, unsupported_env_
 from phlo.plugins.discovery._service_definition import ServicePortRangeError
 from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
+from phlo.yaml_reader import load_yaml
 
 if TYPE_CHECKING:
     from phlo.plugins.compose.native import NativeProcessManager
@@ -323,7 +324,7 @@ def _load_project_config(project_root: Path) -> dict[str, Any]:
         return {}
 
     try:
-        config = yaml.safe_load(config_file.read_text()) or {}
+        config = load_yaml(config_file.read_text()) or {}
     except (OSError, yaml.YAMLError):
         logger.warning(
             "services_start_config_read_failed",
@@ -365,7 +366,7 @@ def _preflight_requested_host_ports(
 ) -> None:
     """Fail early when requested stopped services would collide with local host ports."""
     try:
-        compose_config = yaml.safe_load(plan.compose_file.read_text()) or {}
+        compose_config = load_yaml(plan.compose_file.read_text()) or {}
     except OSError as exc:
         raise click.ClickException(f"Failed to read {plan.compose_file}: {exc}") from exc
     except yaml.YAMLError as exc:
@@ -566,7 +567,7 @@ def _compose_provided_values(phlo_dir: Path) -> dict[str, set[str]]:
     derives (such as the local sign-in issuer) as Compose defaults instead.
     """
     try:
-        document = yaml.safe_load((phlo_dir / "docker-compose.yml").read_text(encoding="utf-8"))
+        document = load_yaml((phlo_dir / "docker-compose.yml").read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError):
         return {}
     services = document.get("services") if isinstance(document, dict) else None
@@ -731,7 +732,7 @@ def _create_bind_mount_sources(phlo_dir: Path) -> None:
     files = [phlo_dir / "docker-compose.yml", *sorted((phlo_dir / "overrides").glob("*.yaml"))]
     for compose_file in files:
         try:
-            document = yaml.safe_load(compose_file.read_text(encoding="utf-8")) or {}
+            document = load_yaml(compose_file.read_text(encoding="utf-8")) or {}
         except (OSError, yaml.YAMLError):
             continue
         services = document.get("services") if isinstance(document, dict) else None

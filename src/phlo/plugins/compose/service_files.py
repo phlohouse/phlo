@@ -27,6 +27,7 @@ from phlo.plugins.compose.image_build import (
     render_dockerfile,
 )
 from phlo.plugins.discovery._service_definition import ServiceDefinition
+from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 _OVERRIDES = TypeAdapter(dict[str, ServiceFileOverride])
@@ -75,7 +76,7 @@ def _merge(default: Any, overlay: Any, path: str = "root") -> Any:
 
 def _parse(content: str, destination: str) -> Any:
     try:
-        return json.loads(content) if destination.endswith(".json") else yaml.safe_load(content)
+        return json.loads(content) if destination.endswith(".json") else load_yaml(content)
     except (ValueError, yaml.YAMLError) as exc:
         # Parser exceptions can include entire lines containing credentials.
         raise ValueError(f"{destination}: invalid YAML/JSON syntax") from exc
@@ -301,7 +302,7 @@ def _apply_image_contributions(
 
 def _project_config(root: Path) -> dict[str, Any]:
     try:
-        loaded = yaml.safe_load((root / "phlo.yaml").read_text(encoding="utf-8"))
+        loaded = load_yaml((root / "phlo.yaml").read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError):
         return {}
     return loaded if isinstance(loaded, dict) else {}

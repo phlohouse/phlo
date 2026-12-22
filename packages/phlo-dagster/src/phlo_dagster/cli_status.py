@@ -46,6 +46,7 @@ from phlo.config.env import load_project_env, resolve_project_root
 from phlo.config.tls import http_scheme, verify_arg
 from phlo.infrastructure.sign_in import gateway_auth_headers
 from phlo.logging import get_logger
+from phlo.yaml_reader import load_yaml
 from requests import exceptions as requests_exceptions
 from rich.console import Console
 from rich.table import Table
@@ -542,7 +543,7 @@ def _stack_services() -> set[str] | None:
     """
     compose_file = resolve_project_root() / ".phlo" / "docker-compose.yml"
     try:
-        document = yaml.safe_load(compose_file.read_text(encoding="utf-8"))
+        document = load_yaml(compose_file.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError):
         return None
     if not isinstance(document, dict) or not isinstance(document.get("services"), dict):

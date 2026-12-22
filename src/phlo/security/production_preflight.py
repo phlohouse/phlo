@@ -47,6 +47,7 @@ import yaml
 from phlo.config.layout import env_secrets_path
 from phlo.config.project_secrets import encrypted_secrets_path, project_env_layers
 from phlo.logging_context import get_logger
+from phlo.yaml_reader import load_yaml
 
 # ---------------------------------------------------------------------------
 # Closed vocabulary
@@ -319,7 +320,7 @@ def _project_config(project_root: Path) -> dict[str, Any]:
     if not config_file.exists():
         return {}
     try:
-        loaded = yaml.safe_load(config_file.read_text()) or {}
+        loaded = load_yaml(config_file.read_text()) or {}
     except (OSError, yaml.YAMLError):
         return {}
     return loaded if isinstance(loaded, dict) else {}
@@ -1394,7 +1395,7 @@ def _check_network_protected_ports(context: _CheckContext) -> ProductionReadines
     source = "generated compose"
     compose_file: Path = context["compose_file"]
     try:
-        compose = yaml.safe_load(compose_file.read_text()) or {}
+        compose = load_yaml(compose_file.read_text()) or {}
     except (OSError, yaml.YAMLError) as exc:
         return ProductionReadinessCheck(
             id=ProductionReadinessCheckId.NETWORK_PROTECTED_PORTS,
@@ -1644,7 +1645,7 @@ def run_production_readiness(
     environment = _resolve_environment_value(environment, effective_env)
 
     try:
-        compose: Any = yaml.safe_load(compose_file.read_text()) or {}
+        compose: Any = load_yaml(compose_file.read_text()) or {}
         compose_error = ""
     except (OSError, yaml.YAMLError) as exc:
         compose, compose_error = None, str(exc)

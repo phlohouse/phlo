@@ -48,6 +48,7 @@ from typing import Any
 
 import requests
 import yaml
+from phlo.yaml_reader import load_yaml
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -153,10 +154,8 @@ class LiveProject:
         source = LiveSettings().compose_overrides
         if not source and not self.compose_layer:
             return
-        generated = yaml.safe_load((self.phlo_dir / "docker-compose.yml").read_text("utf-8"))
-        overrides = (
-            (yaml.safe_load(Path(source).read_text(encoding="utf-8")) or {}) if source else {}
-        )
+        generated = load_yaml((self.phlo_dir / "docker-compose.yml").read_text("utf-8"))
+        overrides = (load_yaml(Path(source).read_text(encoding="utf-8")) or {}) if source else {}
         present = {
             name: dict(config)
             for name, config in (overrides.get("services") or {}).items()
@@ -314,7 +313,7 @@ def live_project(
         _add_dependencies(directory / "pyproject.toml", packages)
     if configure is not None:
         config_path = directory / "phlo.yaml"
-        config = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
+        config = load_yaml(config_path.read_text(encoding="utf-8")) or {}
         configure(config)
         config_path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
     services_init = ["services", "init", *init_args]

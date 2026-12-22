@@ -34,9 +34,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
 
-import yaml
-
 from phlo.operations.run_history import history_dir
+from phlo.yaml_reader import load_yaml
 
 # A stack's first start installs packages in its containers, which takes minutes on
 # a busy machine. Giving up on it would throw the copied tables away.
@@ -419,7 +418,7 @@ class ProjectCommands:
 
     def _composed(self) -> dict[str, Any]:
         """The services of the generated Compose file."""
-        return yaml.safe_load((self.root / _COMPOSE).read_text(encoding="utf-8"))["services"]
+        return load_yaml((self.root / _COMPOSE).read_text(encoding="utf-8"))["services"]
 
     def run_beside(self, service: str, argv: Sequence[str]) -> None:
         """Run a command as ``service``, with the stores it reaches but not itself."""

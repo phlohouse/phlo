@@ -48,6 +48,7 @@ from phlo.security.production_preflight import (
     ProductionReadinessState,
     run_production_readiness,
 )
+from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 
@@ -224,7 +225,7 @@ def _observatory_dev_preflight(
             "message": "Use only a development deployment.",
         }
     )
-    compose = yaml.safe_load((phlo_dir / "docker-compose.yml").read_text())
+    compose = load_yaml((phlo_dir / "docker-compose.yml").read_text())
     published_by = (
         ("gateway",) if "gateway" in compose.get("services", {}) else ("phlo-api", "observatory")
     )
@@ -343,7 +344,7 @@ def _onboarding_services() -> tuple[str, ...]:
 def _rendered_services(compose_file: Path) -> dict:
     """The generated Compose services by name (empty when the file is unreadable)."""
     try:
-        document = yaml.safe_load(compose_file.read_text(encoding="utf-8"))
+        document = load_yaml(compose_file.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError):
         return {}
     services = document.get("services") if isinstance(document, dict) else None
@@ -536,7 +537,7 @@ def published_service_url(services: dict, service: str, port: int) -> tuple[str,
 
 def _project_document(project_root: Path) -> dict:
     try:
-        document = yaml.safe_load((project_root / "phlo.yaml").read_text(encoding="utf-8"))
+        document = load_yaml((project_root / "phlo.yaml").read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError):
         return {}
     return document if isinstance(document, dict) else {}
@@ -756,7 +757,7 @@ def wait_observatory_development(
 def _has_generated_preview(phlo_dir: Path) -> bool:
     """Return whether the generated stack includes the read-only preview Trino."""
     try:
-        document = yaml.safe_load((phlo_dir / "docker-compose.yml").read_text(encoding="utf-8"))
+        document = load_yaml((phlo_dir / "docker-compose.yml").read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError):
         return False
     services = document.get("services") if isinstance(document, dict) else None

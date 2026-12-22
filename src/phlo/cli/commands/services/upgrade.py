@@ -44,6 +44,7 @@ from phlo.infrastructure.container_backend import (
     select_project_container_backend,
 )
 from phlo.infrastructure.sign_in import LOCAL_SIGN_IN_SERVICES, is_no_auth
+from phlo.installed_packages import installed_phlo_packages
 from phlo.logging import get_logger
 from phlo.operations.api_runtime import (
     pending_directories,
@@ -59,7 +60,6 @@ from phlo.operations.generated_stack import (
     checked_path,
     file_digest,
     generation_baseline,
-    installed_distributions,
     plan_generated_stack,
 )
 from phlo.plugins.compose.artifacts import (
@@ -74,6 +74,7 @@ from phlo.plugins.compose.secret_env import wrap_entrypoint, wrapped_entrypoint_
 from phlo.plugins.compose.service_files import prepare_service_files
 from phlo.plugins.discovery._service_definition import ServiceUpgradePolicy
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
+from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 
@@ -158,7 +159,7 @@ def _replace_development_identity(root: Path, config: dict) -> dict[str, tuple[b
     for name in LOCAL_SIGN_IN_SERVICES:
         services.setdefault(name, {})["enabled"] = True
     roles_path = checked_path(root, ".phlo/authorization/roles.yaml")
-    roles = yaml.safe_load(roles_path.read_text(encoding="utf-8")) or {}
+    roles = load_yaml(roles_path.read_text(encoding="utf-8")) or {}
     users = (roles.get("subjects") or {}).get("users") or {}
     if set(users) != {"dev_user"}:
         raise ValueError("Edited development roles require manual review")
@@ -200,7 +201,7 @@ def _activated_config(config: dict, activation: dict[str, tuple[bytes, int]]) ->
     """Return phlo.yaml as the reviewed activation leaves it, to generate that stack."""
     if "phlo.yaml" not in activation:
         return config
-    return yaml.safe_load(activation["phlo.yaml"][0]) or {}
+    return load_yaml(activation["phlo.yaml"][0]) or {}
 
 
 def _candidate_service_names(old: dict, overrides: dict, *, activated: bool) -> list[str]:
@@ -234,9 +235,9 @@ def _candidate(
 ) -> tuple[dict[str, tuple[bytes, int]], tuple, tuple, tuple, dict, frozenset[str]]:
     state = root / ".phlo"
     config = as_current_format(
-        yaml.safe_load(checked_path(root, "phlo.yaml").read_text(encoding="utf-8")) or {}
+        load_yaml(checked_path(root, "phlo.yaml").read_text(encoding="utf-8")) or {}
     )
-    old = yaml.safe_load(checked_path(root, ".phlo/docker-compose.yml").read_text(encoding="utf-8"))
+    old = load_yaml(checked_path(root, ".phlo/docker-compose.yml").read_text(encoding="utf-8"))
     if not isinstance(old, dict) or not isinstance(old.get("services"), dict):
         raise ValueError("Existing Compose must contain services")
     if observatory_dev is None:
@@ -284,7 +285,7 @@ def _candidate(
     file_env = _project_file_env(root, state)
     env.update(file_env)
     generator = ComposeGenerator(discovery, host_identity=project_container_host_identity())
-    rendered = yaml.safe_load(
+    rendered = load_yaml(
         generator.generate_compose(
             services,
             state,
@@ -414,7 +415,7 @@ def _host_overrides(root: Path, host: dict, files: dict[str, tuple[bytes, int]])
         if host["services"]:
             files[name] = (yaml.safe_dump(host).encode(), 0o600)
         return set()
-    current = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    current = load_yaml(path.read_text(encoding="utf-8")) or {}
     merged = merge_host_overrides(current, host)
     content = path.read_bytes()
     if merged != current:
@@ -645,12 +646,10 @@ def build_plan(
         )
         runtime_ownership = plan_api_runtime(root, document)
     else:
-        service = yaml.safe_load(files[".phlo/docker-compose.yml"][0])["services"].get(
-            "phlo-api", {}
-        )
+        service = load_yaml(files[".phlo/docker-compose.yml"][0])["services"].get("phlo-api", {})
         host = files.get(".phlo/overrides/compose.host.yaml")
         if host:
-            service.update(yaml.safe_load(host[0])["services"].get("phlo-api", {}))
+            service.update(load_yaml(host[0])["services"].get("phlo-api", {}))
         if pending_directories(root, service):
             migrations += (
                 "API writable binds require ownership review: stop API and replan with --repair-empty-api-binds; non-empty or custom directories require operator reconciliation",
@@ -695,7 +694,7 @@ def build_plan(
         candidate=files,
         baseline=baseline,
         source_distributions=recorded.get("distributions", {}),
-        distributions=installed_distributions(),
+        distributions=installed_phlo_packages(),
         images=images,
         inputs=inputs,
         new_companions=companions,

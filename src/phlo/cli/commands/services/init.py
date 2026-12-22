@@ -87,6 +87,7 @@ from phlo.plugins.compose.env import unsupported_env_settings
 from phlo.plugins.compose.generator import ComposeGenerator
 from phlo.plugins.compose.service_files import prepare_service_files
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
+from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 
@@ -149,7 +150,7 @@ def _write_project_config(config_file: Path, config: dict) -> None:
 def _load_existing_project_config(config_file: Path) -> dict:
     try:
         with config_file.open() as f:
-            project_config = yaml.safe_load(f) or {}
+            project_config = load_yaml(f) or {}
     except yaml.YAMLError as exc:
         raise user_error(
             "invalid phlo.yaml",

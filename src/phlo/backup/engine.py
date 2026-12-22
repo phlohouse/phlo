@@ -28,7 +28,6 @@ from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from importlib import metadata
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +35,8 @@ import yaml
 
 from phlo.backup import capabilities, pitr, postgres, project_files, volumes
 from phlo.backup.stack import HELPER_LABEL, POSTGRES_SERVICE, ComposeStack, StackError
+from phlo.installed_packages import installed_phlo_packages
+from phlo.yaml_reader import load_yaml
 
 FORMAT = "phlo-backup"
 FORMAT_VERSION = 1
@@ -110,12 +111,7 @@ def _new_id() -> str:
 
 
 def _versions() -> dict[str, str]:
-    versions: dict[str, str] = {}
-    for dist in metadata.distributions():
-        name = (dist.metadata.get("Name") or "").lower()
-        if name == "phlo" or name.startswith("phlo-"):
-            versions[name] = dist.version
-    return dict(sorted(versions.items()))
+    return {name.lower(): version for name, version in installed_phlo_packages().items()}
 
 
 @contextmanager
@@ -401,7 +397,7 @@ def _remove_leftovers(stack: ComposeStack, project_dir: Path, progress: Progress
 def _object_store_outside_stack(project_dir: Path) -> str | None:
     """The location of a project object store that runs outside the stack, if any."""
     try:
-        loaded = yaml.safe_load((project_dir / "phlo.yaml").read_text(encoding="utf-8"))
+        loaded = load_yaml((project_dir / "phlo.yaml").read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError):
         return None
     block = loaded.get("object_store") if isinstance(loaded, dict) else None

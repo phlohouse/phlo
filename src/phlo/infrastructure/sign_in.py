@@ -133,6 +133,7 @@ def gateway_auth_headers(url: str, project_root: Path | None = None) -> dict[str
     import yaml
 
     from phlo.config.env import load_project_env, resolve_project_root
+    from phlo.yaml_reader import load_yaml
 
     host = urlparse(url).hostname or ""
     try:
@@ -143,7 +144,7 @@ def gateway_auth_headers(url: str, project_root: Path | None = None) -> dict[str
         return {}
     try:
         root = resolve_project_root(project_root)
-        compose = yaml.safe_load((root / ".phlo" / "docker-compose.yml").read_text("utf-8"))
+        compose = load_yaml((root / ".phlo" / "docker-compose.yml").read_text("utf-8"))
         services = compose.get("services") or {}
     except (OSError, ValueError, AttributeError, yaml.YAMLError):
         return {}

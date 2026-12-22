@@ -8,12 +8,12 @@ from __future__ import annotations
 
 from typing import Any
 
-import yaml
 from dagster import DefaultRunLauncher, QueuedRunCoordinator
 from dagster._config import validate_config
 from dagster._config.errors import EvaluationError
 from dagster._config.stack import EvaluationStackListItemEntry, EvaluationStackPathEntry
 from dagster._core.instance.config import dagster_instance_config_schema
+from phlo.yaml_reader import load_yaml
 
 
 def _error_location(error: EvaluationError, prefix: str) -> str:
@@ -49,7 +49,7 @@ def validate_service_file(destination: str, content: str) -> None:
     """Validate effective dagster.yaml with native schemas without reading secrets."""
     if destination != "dagster/dagster.yaml":
         return
-    config = yaml.safe_load(content)
+    config = load_yaml(content)
     _validate(dagster_instance_config_schema(), config, destination)
     if "run_queue" in config and "run_coordinator" in config:
         raise ValueError(f"{destination}.run_queue: incompatible with run_coordinator")

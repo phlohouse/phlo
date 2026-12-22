@@ -23,6 +23,7 @@ from pathlib import Path
 import yaml
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
+from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 
@@ -49,7 +50,7 @@ _OWN_SOURCE_MACRO = re.compile(r"{%-?\s*macro\s+source\s*\(")
 
 def _macro_dirs(project_dir: Path) -> list[Path]:
     try:
-        config = yaml.safe_load((project_dir / "dbt_project.yml").read_text(encoding="utf-8"))
+        config = load_yaml((project_dir / "dbt_project.yml").read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError):
         config = None
     paths = (config or {}).get("macro-paths") if isinstance(config, dict) else None
