@@ -154,8 +154,10 @@ def switch_config(
         _services_of(target, orchestrator),
     )
     for block, entries in (("env", env), ("services", services)):
-        if entries or block in changed:
+        if entries:
             changed[block] = entries
+        elif changed.get(block):  # Only the stack's own entries were in it.
+            del changed[block]
     return render_changes(config_text, changed)
 
 
@@ -163,14 +165,18 @@ def _switched(
     chosen: dict[str, object], before: dict[str, str], after: dict[str, str], stack: str
 ) -> dict[str, object]:
     """``chosen`` with one stack's entries replaced by another's; ValueError for other values."""
-    kept = dict(chosen)
-    for name in {**before, **after}:
-        value = kept.pop(name, None)
-        if value is not None and value != before.get(name):
-            raise ValueError(
-                f"phlo.yaml selects {name}: {value}, which is not part of the {stack} stack"
-            )
-    return {**after, **kept}
+    switched: dict[str, object] = {}
+    for name, value in chosen.items():
+        if name in before or name in after:
+            if value is not None and value != before.get(name):
+                raise ValueError(
+                    f"phlo.yaml selects {name}: {value}, which is not part of the {stack} stack"
+                )
+            if name in after:
+                switched[name] = after[name]
+        else:
+            switched[name] = value
+    return {**switched, **{name: value for name, value in after.items() if name not in switched}}
 
 
 def _services_of(stack: ProjectStack, orchestrator: str) -> tuple[str, ...]:

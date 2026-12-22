@@ -558,14 +558,16 @@ class Store:
                 )
             ]
             for load in written:
-                insert = self._insert(loads).values(**load)
-                db.execute(
-                    insert.on_conflict_do_update(
-                        index_elements=["asset", "partition_key"],
-                        set_={name: insert.excluded[name] for name in ("loaded_at", "run_id")},
-                        where=loads.c.loaded_at <= insert.excluded.loaded_at,
-                    )
-                )
+                db.execute(self._newer_load(load))
+
+    def _newer_load(self, load: Mapping[str, Any]) -> Any:
+        """The statement that keeps ``load`` unless a newer one is known."""
+        insert = self._insert(loads).values(**load)
+        return insert.on_conflict_do_update(
+            index_elements=["asset", "partition_key"],
+            set_={name: insert.excluded[name] for name in ("loaded_at", "run_id")},
+            where=loads.c.loaded_at < insert.excluded.loaded_at,
+        )
 
     def loads(self) -> list[dict[str, Any]]:
         """The newest load of every asset and partition."""
@@ -585,13 +587,13 @@ class Store:
             return [_row(row) for row in db.execute(query)]
 
     def accept_loads(self, taken: Iterable[Mapping[str, Any]]) -> int:
-        """Record another orchestrator's loads; returns how many this store did not have."""
+        """Record another orchestrator's loads; returns how many were newer than its own."""
         new = 0
         with self._db.begin() as db:
             for load in taken:
-                insert = self._insert(loads).values(**load).on_conflict_do_nothing()
                 # Not rowcount: psycopg reports -1 for this statement.
-                new += len(db.execute(insert.returning(loads.c.asset)).all())
+                newer = self._newer_load(load).returning(loads.c.asset)
+                new += len(db.execute(newer).all())
         return new
 
     # Cursors

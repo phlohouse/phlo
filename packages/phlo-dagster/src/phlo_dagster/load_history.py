@@ -142,7 +142,7 @@ def list_loads() -> list[AssetLoad]:
 
 
 def accept_loads(loads: Sequence[AssetLoad]) -> int:
-    """Record loads as runless materializations; skips what Dagster already has."""
+    """Record loads as runless materializations; skips those Dagster has as new or newer."""
     by_asset: dict[str, list[AssetLoad]] = {}
     # Dagster takes the event stored last for an asset's newest.
     for load in sorted(loads, key=lambda item: item.loaded_at):
@@ -153,7 +153,8 @@ def accept_loads(loads: Sequence[AssetLoad]) -> int:
             key = dg.AssetKey(asset.split("."))
             known = _newest_loads(instance, key)
             for load in asset_loads:
-                if load.partition in known:
+                mine = known.get(load.partition)
+                if mine is not None and load.loaded_at <= mine.loaded_at:
                     continue
                 _record(instance, key, load)
                 accepted += 1

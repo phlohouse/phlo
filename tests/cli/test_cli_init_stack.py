@@ -252,8 +252,10 @@ def _config(root: Path, stack: str) -> tuple[str, dict[str, object]]:
 def test_a_moved_project_is_set_up_like_a_new_one(tmp_path: Path, source: str, target: str) -> None:
     text, _before = _config(tmp_path, source)
     _text, wanted = _config(tmp_path, target)
-    moved = yaml.safe_load(switch_config(text, STACKS[source], STACKS[target], "dbos"))
-    assert {key: moved.get(key) or None for key in wanted} == wanted
+    switched = switch_config(text, STACKS[source], STACKS[target], "dbos")
+    moved = yaml.safe_load(switched)
+    assert {key: moved.get(key) for key in wanted} == wanted
+    assert "# Secrets belong in the project's secrets" in switched
 
 
 def test_switching_keeps_settings_and_services_the_stack_does_not_decide() -> None:

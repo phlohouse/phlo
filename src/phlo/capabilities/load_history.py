@@ -52,8 +52,8 @@ class LoadHistory(Protocol):
     def accept_loads(self, loads: Sequence[AssetLoad]) -> int:
         """Record ``loads`` as done without running anything; returns how many were new.
 
-        A load is skipped when this orchestrator already has one for the same
-        asset and partition. ``loaded_at`` is kept, so old data does not look
+        A load is skipped when this orchestrator already has one at least as new
+        for the same asset and partition. ``loaded_at`` is kept, so old data does not look
         fresh, and so is ``run_id``.
         """
         ...

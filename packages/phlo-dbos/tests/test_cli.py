@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import signal
@@ -236,5 +237,11 @@ def test_failures_dry_runs_and_status_in_json(project):
         "first": "success",
         "second": None,
     }
+    # Another stack loaded it since, and the project moved back with that load.
+    database = sqlite3.connect(project / ".phlo" / "dbos" / "runs.sqlite")
+    with contextlib.closing(database), database:
+        database.execute("INSERT INTO loads VALUES ('broken', '', ?, 'their-run')", (time.time(),))
+    code, out, _err = _phlo(project, "status", "--json")
+    assert json.loads(out)["data"]["assets"][0]["state"] == "loaded"
     code, _out, err = _phlo(project, "materialize", "nothing")
     assert code == 2 and "nothing" in err
