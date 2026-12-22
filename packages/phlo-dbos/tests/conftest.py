@@ -121,10 +121,15 @@ def _measure_child_processes(tmp_path_factory: pytest.TempPathFactory) -> Iterat
     if data_file is None:
         yield
         return
+    from coverage import Coverage
+
+    measuring = Coverage.current()
+    # Coverage refuses to combine data that has branches with data that has none.
+    branch = measuring is not None and bool(measuring.get_option("run:branch"))
     source = Path(phlo_dbos.__file__).resolve().parent
     config = tmp_path_factory.mktemp("coverage") / "coveragerc"
     config.write_text(
-        f"[run]\nbranch = true\nparallel = true\nsigterm = true\nsource = {source}\n",
+        f"[run]\nbranch = {branch}\nparallel = true\nsigterm = true\nsource = {source}\n",
         encoding="utf-8",
     )
     with pytest.MonkeyPatch.context() as patch:
