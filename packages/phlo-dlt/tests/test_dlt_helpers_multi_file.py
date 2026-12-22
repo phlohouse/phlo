@@ -8,6 +8,7 @@ source-identity normalization that redacts query credentials.
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import Any
 
 import dlt
 import pandas as pd
@@ -318,6 +319,33 @@ def test_every_item_type_stages_the_load_columns_table_stores_require(tmp_path, 
     assert [row["id"] for row in rows] == [1, 2]
     assert {row["_dlt_load_id"] for row in rows} <= set(staged.load_info.loads_ids)
     assert len({row["_dlt_id"] for row in rows}) == 2
+
+
+def test_a_column_removed_from_the_schema_does_not_come_back_on_a_retry(tmp_path, monkeypatch):
+    create_pipeline = dlt.pipeline
+
+    def local_pipeline(**kwargs):
+        kwargs["pipelines_dir"] = str(tmp_path / "pipelines")
+        kwargs["destination"] = dlt.destinations.filesystem(bucket_url=str(tmp_path / "bucket"))
+        return create_pipeline(**kwargs)
+
+    monkeypatch.setattr(dlt, "pipeline", local_pipeline)
+    cursors: list[int] = []
+
+    def load(record_id: int, columns: dict[str, Any]) -> list[str]:
+        @dlt.resource(name="records", columns=columns)
+        def records(cursor=dlt.sources.incremental("id", initial_value=0)):  # noqa: B008
+            cursors.append(cursor.last_value)
+            yield [{"id": record_id}]
+
+        staged = extract_to_parquet(
+            records, pipeline_name="orders", log=get_logger("test-removed-column")
+        )
+        return pq.read_schema(staged.parquet_paths[0]).names
+
+    assert "source" in load(1, {"source": {"data_type": "text", "nullable": True}})
+    assert "source" not in load(2, {})
+    assert cursors == [0, 1]
 
 
 def test_merge_to_table_store_merges_multi_file_load_once_with_unified_columns(tmp_path) -> None:
