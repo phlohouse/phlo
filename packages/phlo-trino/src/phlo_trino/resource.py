@@ -179,9 +179,11 @@ class _ObservedCursor:
             return
         if evt is not None:
             with suppress(Exception):
+                # DB-API reports -1 when the count is unknown, as for a SELECT.
+                row_count = getattr(self._cursor, "rowcount", None)
                 evt.set(
                     query_id=getattr(self._cursor, "query_id", None),
-                    row_count=getattr(self._cursor, "rowcount", None),
+                    row_count=None if row_count is not None and row_count < 0 else row_count,
                     **_query_stats(getattr(self._cursor, "stats", None)),
                 )
         self._exit_scope(scope, exc_info)

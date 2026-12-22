@@ -426,11 +426,11 @@ Things to know:
 - Phlo does not configure Trino authentication, so a Trino user name is whatever the client says and `users` stops nobody who picks another name. Keep Trino's port on loopback (the default) and prefer `except_users`. Earlier releases listed `TRINO_AUTH_TYPE`, `TRINO_LDAP_*`, `TRINO_OAUTH2_*`, `TRINO_HTTPS_ENABLED`, `TRINO_HTTPS_KEYSTORE_PATH` and `TRINO_ACCESS_CONTROL_*` settings that were never applied; setting one now stops `phlo services init` and `phlo services start` with what to use instead (`--tls` for HTTPS, `access_policies` for access control).
 - Policies apply in the query engine only. They do not cover object storage, Nessie or tools that read files directly.
 - Publishing marts with `phlo_trino.publishing` (`publish_marts_to_postgres`, `publish_marts_to_target`) copies a protected table the way the preview server shows it to everyone: masked columns hold their mask and only rows passing the row filter are copied, because readers of the copy (Postgres, Hasura, PostgREST, Superset on Postgres) are users Trino never sees. Pass `apply_access_policies=False` to publish the raw table on purpose. Publishing stops with an error when the policies are invalid, or are written for another selected query engine.
-- File exports read whatever their writer queries. A writer that builds its query with `context.select(table, columns)` gets every mask and the row filter applied ([Export a complete set of files](../guides/export-files.md#read-protected-tables-through-contextselect)); one that writes its own query reads raw data.
+- File exports read whatever their writer queries. A writer that builds its query with `context.select(table, columns)` gets every mask and the row filter applied ([Export files](../guides/export-files.md#why-use-contextselect)); one that writes its own query reads raw data.
 - Observatory's Query page and notebook SQL cells run on the read-only `trino-preview` server as service identities, so there every identity is restricted by every entry, whatever `users` or `except_users` says. The preview entrypoint merges the generated rules (`trino-preview/table-rules.json`) ahead of its own.
 - Observatory's legacy table-preview endpoint reads as the API's own identity, so with an engine that masks per user it refuses a protected table (HTTP 403) and points to the asset page or a notebook, where the masks apply.
 
-With DuckDB (`phlo init --stack ducklake`), nothing is generated: DuckDB runs in-process and has no users, so it applies every entry to everyone where Phlo serves the lake to people, whatever `users` or `except_users` says. That covers the Query page (results, data previews and plans), notebook SQL cells, asset previews and Observatory table previews. Each query is rewritten before it runs so that every reference to a protected table, by any spelling (`customers`, `sales.customers`, `lake.sales.customers`) or through lake views that read it, becomes a subquery that applies `row_filter` to the raw rows and shows each mask in place of its column. Masks and filters are DuckDB SQL; `'***'`, `left(name, 1) || '.'` and `md5(email)` work on both engines. The read path also refuses table functions, a CTE named like a protected table, and any two-part name whose first part is not a schema of the lake (or `information_schema`, `pg_catalog`), such as the DuckLake catalogue `__ducklake_metadata_lake` (which holds inlined rows and column bounds). Pipelines, quality checks and `phlo duckdb query` read the raw tables, as Trino's pipeline identities do, and so does anyone who can open the lake's files. Changes take effect when the API process restarts (`phlo services restart phlo-api`).
+With DuckDB (`phlo init --stack ducklake`), nothing is generated: DuckDB runs in-process and has no users, so it applies every entry to everyone where Phlo serves the lake to people, whatever `users` or `except_users` says. That covers the Query page (results, data previews and plans), notebook SQL cells, asset previews and Observatory table previews. Each query is rewritten before it runs so that every reference to a protected table, by any spelling (`customers`, `sales.customers`, `lake.sales.customers`) or through lake views that read it, becomes a subquery that applies `row_filter` to the raw rows and shows each mask in place of its column. Masks and filters are DuckDB SQL; `'***'` and `substr(name, 1, 1) || '.'` work on both engines, while `left()` does not exist on Trino and `md5()` takes text on DuckDB and bytes on Trino. The read path also refuses table functions, a CTE named like a protected table, and any two-part name whose first part is not a schema of the lake (or `information_schema`, `pg_catalog`), such as the DuckLake catalogue `__ducklake_metadata_lake` (which holds inlined rows and column bounds). Pipelines, quality checks and `phlo duckdb query` read the raw tables, as Trino's pipeline identities do, and so does anyone who can open the lake's files. Changes take effect when the API process restarts (`phlo services restart phlo-api`).
 
 ### Validation and secrets
 
@@ -529,20 +529,16 @@ The default executor runs a run's steps on threads (up to 16 at once), because p
 | `ICEBERG_STAGING_PATH` | `s3://lake/stage` | Staging path. |
 | `ICEBERG_DEFAULT_NAMESPACE` | `raw` | Default namespace. |
 | `ICEBERG_DEFAULT_REF` | `main` | Default Nessie reference. |
-| `PHLO_ICEBERG_S3_ENDPOINT` | `http://minio:10001` | S3 endpoint. |
-| `ICEBERG_S3_ENDPOINT` | `http://minio:10001` | Alias for the S3 endpoint. |
-| `PHLO_ICEBERG_S3_ACCESS_KEY` | `minio` | S3 access key. |
-| `ICEBERG_S3_ACCESS_KEY` | `minio` | Alias for the S3 access key. |
-| `PHLO_ICEBERG_S3_SECRET_KEY` | `MINIO_ROOT_PASSWORD` | S3 secret key. Required; falls back only to the generated MinIO password. |
-| `ICEBERG_S3_SECRET_KEY` | `MINIO_ROOT_PASSWORD` | Alias for the S3 secret key. |
-| `PHLO_ICEBERG_S3_REGION` | `us-east-1` | S3 region. |
-| `ICEBERG_S3_REGION` | `us-east-1` | Alias for the S3 region. |
+| `PHLO_ICEBERG_S3_ENDPOINT` | The object store's address | S3 endpoint. |
+| `ICEBERG_S3_ENDPOINT` | The object store's address | Alias for the S3 endpoint. |
+| `PHLO_ICEBERG_S3_ACCESS_KEY` | The object store's own key | S3 access key. |
+| `ICEBERG_S3_ACCESS_KEY` | The object store's own key | Alias for the S3 access key. |
+| `PHLO_ICEBERG_S3_SECRET_KEY` | The object store's own key | S3 secret key. |
+| `ICEBERG_S3_SECRET_KEY` | The object store's own key | Alias for the S3 secret key. |
+| `PHLO_ICEBERG_S3_REGION` | The object store's region | S3 region. |
+| `ICEBERG_S3_REGION` | The object store's region | Alias for the S3 region. |
 | `PHLO_ICEBERG_CATALOG_URI` | `http://nessie:19120/iceberg` | Iceberg REST catalog URI. |
 | `ICEBERG_CATALOG_URI` | `http://nessie:19120/iceberg` | Alias for the Iceberg REST catalog URI. |
-| `AWS_ACCESS_KEY_ID` | `minio` | Alternate S3 access key. |
-| `AWS_SECRET_ACCESS_KEY` | `MINIO_ROOT_PASSWORD` | Alternate S3 secret key. |
-| `AWS_REGION` | `us-east-1` | Alternate S3 region. |
-| `AWS_DEFAULT_REGION` | `us-east-1` | Alternate S3 region alias. |
 
 #### MinioSettings
 

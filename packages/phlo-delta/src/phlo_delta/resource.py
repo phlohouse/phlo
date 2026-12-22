@@ -17,6 +17,7 @@ phlo.capabilities.interfaces; no repository module imports it directly.
 
 from __future__ import annotations
 
+import hashlib
 import importlib
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -26,7 +27,7 @@ from typing import Any, cast
 
 import pyarrow as pa
 from pandera.pandas import DataFrameModel
-from phlo.capabilities.interfaces import TableStoreSupport
+from phlo.capabilities.interfaces import TableStateObservation, TableStoreSupport
 from phlo.exceptions import PhloConfigError
 from phlo.helpers.io import announce_file_table
 from phlo.logging import get_logger
@@ -186,6 +187,28 @@ class DeltaResource:
         table_uri = _resolve_table_uri(table_name)
         opts = get_settings().get_storage_options()
         return DeltaTable(table_uri, storage_options=opts)
+
+    def observe_table_state(
+        self, *, table_name: str, override_ref: str | None = None
+    ) -> TableStateObservation:
+        """Report whether the table exists, its version and a schema hash.
+
+        Raises any storage error other than a missing table, so an unreachable
+        bucket is never mistaken for one.
+        """
+        from deltalake.exceptions import TableNotFoundError
+
+        _resolve_delta_ref(override_ref)
+        try:
+            table = self.get_table(table_name)
+        except TableNotFoundError:
+            return TableStateObservation(state="absent")
+        return TableStateObservation(
+            state="present",
+            revision=str(table.version()),
+            schema_hash=hashlib.sha256(table.schema().to_json().encode()).hexdigest(),
+            metadata={"table_store": "delta"},
+        )
 
     def schema_from_validation_schema(
         self, validation_schema: type[DataFrameModel] | type[Any]

@@ -14,6 +14,7 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import phlo.telemetry as phlo_observe
+from pyiceberg.table.snapshots import Operation, Summary
 
 from phlo_iceberg import telemetry as iceberg_telemetry
 from phlo_iceberg.tables import (
@@ -127,6 +128,17 @@ def test_finish_commit_records_snapshot_after() -> None:
 
     assert scope.sets == [{"snapshot_id_after": "42"}]
     assert scope.correlations == [{"snapshot_id": "42"}]
+
+
+def test_finish_commit_records_what_was_written() -> None:
+    summary = Summary(Operation.APPEND, **{"added-files-size": "100", "total-files-size": "900"})
+    scope = _RecordingScope()
+    table = MagicMock()
+    table.current_snapshot.return_value = MagicMock(snapshot_id=42, summary=summary)
+
+    _finish_iceberg_commit(scope, table)
+
+    assert scope.sets == [{"snapshot_id_after": "42", "bytes_written": 100, "table_bytes": 900}]
 
 
 def test_finish_commit_skips_when_no_snapshot() -> None:

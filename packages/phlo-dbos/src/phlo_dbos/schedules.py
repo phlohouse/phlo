@@ -1,0 +1,281 @@
+"""Decide what is due: cron schedules, watched sources, alerts and retention.
+
+Each decision writes its launch to the run database first and its cursor
+second. A launch's id is derived from what caused it (the cron slot, the
+source's change), so a worker that dies between the two records the same
+launch again, which the database ignores: every slot and change runs once.
+
+A schedule or watch whose previous launch has not ended starts nothing new.
+Its cursor stays, so once that launch ends the newest slot (or the source's
+newest change) runs, and slots missed meanwhile are not piled up.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+import uuid
+from collections.abc import Callable
+from concurrent.futures import Future, ThreadPoolExecutor
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Any
+
+from phlo.backup import cron
+from phlo.capabilities.alerts import AlertEvent
+from phlo.capabilities.specs import AssetSpec
+from phlo.exceptions import PhloConfigError
+from phlo.logging import get_logger
+from phlo.orchestrators.asset_selection import resolve_selection
+from phlo.orchestrators.partition_windows import scheduled_partition_key
+from phlo.orchestrators.platform_jobs import enforce_retention, freshness_events
+
+from phlo_dbos import reporting
+from phlo_dbos.project import Project, plan_tick
+from phlo_dbos.store import Store
+
+logger = get_logger(__name__)
+
+_NAMESPACE = uuid.UUID("0d5d9d46-0f2e-4bb6-8a0e-3a5f0c1f7a52")
+ALERTS_SECONDS = 60.0
+# Daily, off the hour so it does not queue behind midnight ingestion runs.
+RETENTION_CRON = "17 3 * * *"
+
+
+def _launch_id(*parts: object) -> str:
+    return uuid.uuid5(_NAMESPACE, "\0".join(str(part) for part in parts)).hex
+
+
+def _scheduled(spec: AssetSpec) -> bool:
+    return spec.run is not None and spec.run.isolated_write is None
+
+
+@dataclass
+class Schedules:
+    """What the worker starts by itself for one version of the project."""
+
+    project: Project
+    store: Store
+    say: Callable[[str], None]
+    _crons: dict[str, tuple[cron.CronSchedule, list[str]]] = field(default_factory=dict)
+    _watches: dict[str, list[str]] = field(default_factory=dict)
+    _polls: dict[str, Future[str | None]] = field(default_factory=dict)
+    _next_poll: dict[str, float] = field(default_factory=dict)
+    _jobs: dict[str, threading.Thread] = field(default_factory=dict)
+    _next_alerts: float = 0.0
+    _alerts: bool = False
+    _retention: bool = False
+
+    def __post_init__(self) -> None:
+        from phlo.alerts import alerts_enabled
+        from phlo.retention import collect_policies
+
+        assets = list(self.project.assets.values())
+        runnable = {spec.key for unit in self.project.units for spec in unit}
+        for spec in assets:
+            if not _scheduled(spec):
+                continue
+            assert spec.run is not None
+            if spec.run.cron:
+                try:
+                    schedule = cron.parse(spec.run.cron)
+                except cron.CronError as exc:
+                    raise PhloConfigError(message=f"{spec.key}: {exc}") from exc
+                self._crons.setdefault(schedule.expression, (schedule, []))[1].append(spec.key)
+            if spec.run.watch:
+                selected = [spec.key, *spec.run.watch.with_assets]
+                refused = [key for key in selected if key not in runnable]
+                if refused:
+                    raise PhloConfigError(
+                        message=f"{spec.key} watches with {', '.join(refused)}, which is not an "
+                        "asset phlo can run in this project."
+                    )
+                self._watches[spec.key] = resolve_selection(",".join(selected), assets)
+        self._pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="phlo-watch")
+        self._alerts = alerts_enabled()
+        self._retention = bool(collect_policies())
+
+    def describe(self) -> list[str]:
+        """What will run, one line each, for the worker's log."""
+        now = datetime.now(UTC).replace(tzinfo=None)
+        lines = [
+            f"schedule {text} (UTC), next {schedule.next_after(now):%Y-%m-%d %H:%M}: "
+            + ", ".join(keys)
+            for text, (schedule, keys) in sorted(self._crons.items())
+        ]
+        lines += [f"watch {key}: {', '.join(keys)}" for key, keys in sorted(self._watches.items())]
+        if self._alerts:
+            lines.append("alerts: every minute")
+        if self._retention:
+            lines.append(f"retention: {RETENTION_CRON} (UTC)")
+        return lines
+
+    def tick(self, now: datetime | None = None) -> None:
+        """Start whatever is due at ``now`` (UTC)."""
+        moment = now or datetime.now(UTC)
+        for text, (schedule, keys) in self._crons.items():
+            self._tick_cron(text, schedule, keys, moment)
+        for key, keys in self._watches.items():
+            self._tick_watch(key, keys, moment)
+        if self._alerts and time.monotonic() >= self._next_alerts:
+            self._next_alerts = time.monotonic() + ALERTS_SECONDS
+            self._start_job("alerts", self._send_alerts)
+        if self._retention:
+            slot = self._due_slot("retention", cron.parse(RETENTION_CRON), moment)
+            if slot is not None and self._start_job("retention", enforce_retention):
+                self.store.set_cursor("retention", slot)
+
+    def close(self) -> None:
+        """Stop polling."""
+        self._pool.shutdown(wait=False, cancel_futures=True)
+
+    # Cron
+
+    def _due_slot(self, cursor: str, schedule: cron.CronSchedule, now: datetime) -> str | None:
+        """The newest slot at or before ``now`` that has not run yet."""
+        slot = schedule.previous_at_or_before(now.replace(tzinfo=None)).isoformat()
+        last = self.store.cursor(cursor)
+        if last is None:
+            # First seen now: slots from before the schedule existed do not run.
+            self.store.set_cursor(cursor, slot)
+            return None
+        return slot if slot > last else None
+
+    def _tick_cron(
+        self, text: str, schedule: cron.CronSchedule, keys: list[str], now: datetime
+    ) -> None:
+        source = f"schedule:{text}"
+        slot = self._due_slot(source, schedule, now)
+        if slot is None or self.store.unfinished(source):
+            return
+        at = datetime.fromisoformat(slot).replace(tzinfo=UTC)
+        launch_id = _launch_id(self.store.schema, source, slot)
+        self._launch(
+            launch_id,
+            keys,
+            at,
+            origin="schedule",
+            source=source,
+            job=f"schedule {text}",
+            tags={"phlo/trigger": "schedule", "phlo/scheduled_for": at.isoformat()},
+        )
+        self.store.set_cursor(source, slot)
+
+    def _launch(
+        self,
+        launch_id: str,
+        keys: list[str],
+        moment: datetime,
+        *,
+        origin: str,
+        source: str,
+        job: str,
+        tags: dict[str, str],
+    ) -> None:
+        def partition_for(spec: AssetSpec) -> str | None:
+            return scheduled_partition_key(spec.partitions, moment) if spec.partitions else None
+
+        ordered = resolve_selection(",".join(keys), list(self.project.assets.values()))
+        plan = plan_tick(launch_id, self.project, ordered, partition_for, job=job, tags=tags)
+        if self.store.add_launch(launch_id, plan, origin=origin, source=source):
+            self.say(f"{job}: starting {', '.join(ordered)}")
+
+    # Watches
+
+    def _tick_watch(self, key: str, keys: list[str], now: datetime) -> None:
+        """Poll a source off the main loop, so a slow one delays nothing else."""
+        poll = self._polls.get(key)
+        if poll is not None:
+            if not poll.done():
+                return
+            del self._polls[key]
+            run = self.project.assets[key].run
+            assert run is not None and run.watch is not None
+            self._next_poll[key] = time.monotonic() + run.watch.interval_seconds
+            self._polled(key, keys, poll, now)
+            return
+        if time.monotonic() < self._next_poll.get(key, 0.0):
+            return
+        if self.store.unfinished(f"watch:{key}"):
+            return
+        run = self.project.assets[key].run
+        assert run is not None and run.watch is not None
+        self._polls[key] = self._pool.submit(run.watch.fn)
+
+    def _polled(self, key: str, keys: list[str], poll: Future[str | None], now: datetime) -> None:
+        source = f"watch:{key}"
+        error = poll.exception()
+        if error is not None:
+            logger.warning("dbos_watch_poll_failed", asset_key=key, error=str(error))
+            self.say(f"watch {key}: could not check its source: {error}")
+            return
+        change = poll.result()
+        seen = self.store.cursor(source) or {}
+        if change is None or change == seen.get("change"):
+            return
+        count = int(seen.get("count", 0)) + 1
+        # Counted, since a source may return to a state it had before.
+        self._launch(
+            _launch_id(self.store.schema, source, count, change),
+            keys,
+            now,
+            origin="watch",
+            source=source,
+            job=f"watch {key}",
+            tags={"phlo/trigger": "watch"},
+        )
+        self.store.set_cursor(source, {"change": change, "count": count})
+
+    # phlo's own jobs
+
+    def _start_job(self, name: str, work: Callable[[], Any]) -> bool:
+        """Run a job off the main loop, unless its last run is still going."""
+        running = self._jobs.get(name)
+        if running is not None and running.is_alive():
+            return False
+
+        def target() -> None:
+            try:
+                work()
+            except Exception as exc:
+                logger.exception("dbos_platform_job_failed", job=name)
+                self.say(f"{name}: failed: {exc}")
+                if name != "alerts":
+                    reporting.send(
+                        [
+                            AlertEvent(
+                                kind="run_failed",
+                                key=f"job:{name}:{datetime.now(UTC):%Y-%m-%d}",
+                                title=f"phlo's {name} job failed",
+                                message=str(exc)[:1500],
+                                severity="error",
+                                subject=name,
+                            )
+                        ]
+                    )
+
+        self._jobs[name] = threading.Thread(target=target, name=f"phlo-{name}", daemon=True)
+        self._jobs[name].start()
+        return True
+
+    def _send_alerts(self) -> None:
+        """Send what alert sources report and stale assets; cursors move after delivery."""
+        from phlo.alerts import collect_source_events, notify
+
+        events, state = collect_source_events(self.store.cursor("alert_sources") or {})
+        written = self.store.last_materialized()
+
+        def last(key: str) -> datetime | None:
+            moment = written.get(key)
+            return None if moment is None else datetime.fromtimestamp(moment, UTC)
+
+        stale_events, stale = freshness_events(
+            self.project.assets.values(), datetime.now(UTC), last
+        )
+        # One alert per stale spell, not one a minute.
+        already = set(self.store.cursor("alert_stale") or [])
+        events = [*events, *(event for event in stale_events if event.subject not in already)]
+        if events:
+            notify(events)
+        self.store.set_cursor("alert_sources", state)
+        self.store.set_cursor("alert_stale", sorted(stale))

@@ -29,6 +29,16 @@ def test_resolve_asset_name_keeps_ambiguous_dlt_table_matches_unresolved() -> No
     assert sorted(matches) == ["archive.orders", "raw.orders"]
 
 
+def test_a_dlt_asset_is_its_table_when_the_source_has_the_same_name(monkeypatch) -> None:
+    graph = LineageGraph()
+    graph.add_edge("orders", "raw.orders")
+
+    assert _resolve_asset_name(graph, "dlt_orders") == ("raw.orders", ["raw.orders"])
+
+    monkeypatch.setattr("phlo_lineage.cli_lineage.get_lineage_graph", lambda: graph)
+    assert CliRunner().invoke(show_lineage, ["missing"]).exit_code == 1
+
+
 def test_show_lineage_renders_direction_labels(monkeypatch) -> None:
     graph = LineageGraph()
     graph.add_edge("raw.orders", "stg_orders")

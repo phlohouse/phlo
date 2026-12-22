@@ -1,105 +1,140 @@
-# Ingest bounded data intervals
+# Load records by when they changed
 
-Use interval ingestion to load adjacent time windows, recover late arrivals, and replay history without moving a live extraction cursor.
-The [complete order-ingestion example](../../examples/data_intervals.py) runs through Phlo's provider discovery, Dagster adapter, DLT, and Iceberg.
+Some sources can answer "which records changed between these two times?". Loading that way keeps each run small, picks up records that arrive late, and lets you load any past period again. You name the timestamp column, and phlo works out the start and end of each run.
 
 ## Before you start
 
-Use a source with timezone-aware timestamps and a stable, non-null unique key.
-Interval ingestion requires `merge_strategy="merge"`, which is the default.
-Append and history writes are not supported in interval mode.
-Return one DLT resource, not a multi-resource DLT source or a plain list.
+- You have a project with a running stack, such as the one from [Build your first pipeline](../getting-started/first-pipeline.md).
+- The source has a timestamp that includes a time zone, and a unique key that never changes. Rows are merged on that key.
 
-Intervals use an inclusive start and an exclusive end, written `[start, end)`.
-They describe extraction windows, not Iceberg partition transforms.
-Keep physical table partitioning in `partition_spec`.
+## 1. Add a source to practise on
 
-## Define the source
+Save this as `data/orders.csv`. Look at the times: order 102 changed half an hour before midnight, and order 103 exactly at midnight.
 
-Set `interval_column` on `@phlo.ingest.dlt` and accept `data_interval` instead of `partition_date`.
-Return timestamps as aware Python `datetime` values or timestamp values DLT can convert.
-Use `data_interval.start` and `data_interval.end` as query parameters, with `>=` and `<` respectively.
-The complete example uses a parameterised SQLite query and declares an Iceberg schema.
+```csv
+id,updated_at,amount
+101,2025-01-14T09:30:00+00:00,20
+102,2025-01-14T23:30:00+00:00,35
+103,2025-01-15T00:00:00+00:00,15
+```
+
+Describe the rows in `workflows/schemas/orders.py`. `PhloSchema` stores a `datetime` as a UTC timestamp:
 
 ```python
+from datetime import datetime
+
+from phlo_pandera.schemas import PhloSchema
+
+
+class OrdersSchema(PhloSchema):
+    id: int
+    updated_at: datetime
+    amount: int
+```
+
+## 2. Load one interval at a time
+
+Save this as `workflows/ingestion/orders.py`:
+
+```python
+from datetime import timedelta
+
+import dlt
+import pandas as pd
+import phlo
+from phlo.capabilities import DataInterval
+
+from workflows.schemas.orders import OrdersSchema
+
+
 @phlo.ingest.dlt(
     table_name="orders",
     unique_key="id",
-    group="raw",
-    table_schema=order_schema,
+    group="shop",
+    validation_schema=OrdersSchema,
     interval_column="updated_at",
     interval_lookback=timedelta(hours=2),
-    merge_strategy="merge",
 )
 def orders(data_interval: DataInterval):
-    return bounded_order_resource(data_interval.start, data_interval.end)
+    rows = pd.read_csv("data/orders.csv", parse_dates=["updated_at"])
+    wanted = rows[
+        (rows["updated_at"] >= data_interval.start) & (rows["updated_at"] < data_interval.end)
+    ]
+    print(f"{data_interval.start} to {data_interval.end}: {len(wanted)} rows")
+    return dlt.resource(wanted.to_dict(orient="records"), name="orders")
 ```
 
-Import `DataInterval` from `phlo.capabilities` and `timedelta` from `datetime`.
-Supply your schema and resource, or use the complete runnable example.
-DLT applies the same bounds before Parquet staging, even if your source does not push them into its query.
-Without query pushdown, the source can still read its entire history. The framework does not infer arbitrary API or SQL filtering.
+- `interval_column` turns this on. The function then takes `data_interval` where other sources take `partition_date`.
+- `interval_lookback` starts each run a little early, to catch records that arrived after the last run.
+- The start is included and the end is not, so use `>=` and `<`. A record exactly on the boundary belongs to one run only.
 
-Existing sources that accept `partition_date` need no changes unless you opt into interval ingestion.
+Against a real source, put both times in the request: `?updated_from=...&updated_to=...` for an API, or a `WHERE` clause for a database. Phlo also drops rows outside the interval, but only after the source has sent them, so a source that ignores the times still transfers its whole history every run.
 
-## Select scheduled execution or replay
-
-The Dagster adapter translates its time-window partitions into `runtime.routing.data_interval`.
-Endpoints are UTC instants. Daily calendar windows retain their timezone rules, including 23-hour and 25-hour Europe/London days.
-`PartitionSpec.start_date` and `PartitionSpec.timezone` control translated daily partitions. Existing ingestion assets retain their Europe/London default.
-Non-time partitions do not supply a data interval. Interval ingestion fails before calling the source when no interval is available.
-
-- Scheduled execution is the default. Phlo subtracts `interval_lookback` from the start in elapsed time and keeps the end unchanged.
-- Set the run tag `phlo/interval_mode=replay` for an exact historical window. Replay does not apply lookback.
-- Dagster backfills with the `dagster/backfill` tag select replay automatically.
-- A manual historical partition run still uses scheduled semantics unless you select replay explicitly.
-
-For other orchestrators, supply `RuntimeRouting(data_interval=DataInterval(start, end), interval_mode="replay")` on your runtime context.
-Naive, empty, and reversed intervals are rejected. Unknown interval modes are rejected rather than silently treated as scheduled execution.
-
-## Run the lakehouse example
-
-From a full repository checkout, run `make setup`.
-Configure running Nessie and MinIO services as described in [your first pipeline](../getting-started/first-pipeline.md).
-The example writes a uniquely named `raw.interval_orders_*` table on the configured ref and retains it for inspection.
-Use a disposable development lakehouse, not a production catalogue.
-
-Run from the repository root with your lakehouse connection environment:
+## 3. Run two days
 
 ```bash
-PHLO_OBSERVATORY_SETTINGS_BACKEND=memory uv run --locked python examples/data_intervals.py
+phlo services restart --service dagster-code
+phlo materialize dlt_orders --partition 2025-01-14
+phlo materialize dlt_orders --partition 2025-01-15
 ```
 
-The explicit in-memory setting is for development only. Omit it when you have configured the normal PostgreSQL settings store.
-The example runs two adjacent London days across the spring clock change, adds a late arrival, then replays the first day.
-Its decisive output is:
+The output shows each interval, two hours longer than the day because of the lookback:
 
 ```text
-EXTRACT [2026-03-28T22:00:00+00:00, 2026-03-29T23:00:00+00:00) ids=[101]
-DESTINATION 2026-03-29 scheduled ids=[101]
-EXTRACT [2026-03-29T21:00:00+00:00, 2026-03-30T23:00:00+00:00) ids=[202, 404]
-DESTINATION 2026-03-30 scheduled ids=[101, 202, 404]
-EXTRACT [2026-03-29T00:00:00+00:00, 2026-03-29T23:00:00+00:00) ids=[101, 404]
-DESTINATION 2026-03-29 replay ids=[101, 202, 404]
+2025-01-13 22:00:00+00:00 to 2025-01-15 00:00:00+00:00: 2 rows
+2025-01-14 22:00:00+00:00 to 2025-01-16 00:00:00+00:00: 2 rows
 ```
 
-Record `202` is exactly on the shared boundary. It belongs to the second interval, so no record disappears between exclusive watermark predicates.
-Record `404` arrives late but falls inside the two-hour lookback. Merge writes retain one row per ID after replay.
-Record `303` is on the second interval's exclusive end and is not extracted.
+Order 102 was loaded twice and stored once, because rows merge on `id`:
 
-## Retry without claiming cursor atomicity
+```bash
+phlo trino query "SELECT id, updated_at FROM iceberg.raw.orders ORDER BY id"
+```
 
-Interval ingestion sets DLT's `initial_value`, `end_value`, and closed-start/open-end options before extraction.
-DLT's bounded incremental mode is stateless: it neither consults nor advances the persisted incremental cursor for that resource.
-Both scheduled interval runs and replays preserve an existing live cursor. Custom source code must not update its own progress state.
+```text
+id,updated_at
+101,2025-01-14 09:30:00.000000 UTC
+102,2025-01-14 23:30:00.000000 UTC
+103,2025-01-15 00:00:00.000000 UTC
+```
 
-The scheduler records successful materialisations. There is no additional interval checkpoint store or global contiguous high-water mark.
-DLT staging completion is not evidence of a published table write.
-A failed or uncertain table write remains a failed run. Retry the same interval after inspecting the destination when necessary.
-A commit whose reply is lost can already have changed the table; merge makes a retry idempotent for stable unique keys.
-Multiple staged files can still involve multiple provider commits. Interval mode does not add an atomic batch transaction.
+## 4. Watch a late record arrive
 
-This contract does not make an external cursor and a table commit atomic.
-Legacy unbounded DLT sources retain their existing provider-managed state behaviour, which can advance during staging before table publication.
-Kafka retains its existing snapshot-bound ingestion checkpoint protocol. Time intervals do not reinterpret stream offsets.
-`mark_watermark_committed` remains an immutable dictionary helper, not a durable commit protocol.
+Add an order that belongs to the 14th but reaches the source only now:
+
+```csv
+104,2025-01-14T22:30:00+00:00,50
+```
+
+Run the 15th again. Its interval starts at 22:00 on the 14th, so the order is picked up:
+
+```bash
+phlo materialize dlt_orders --partition 2025-01-15
+```
+
+Choose a lookback longer than your source is usually late. Records that arrive later than that need the older day to be run again:
+
+```bash
+phlo backfill dlt_orders --start-date 2025-01-01 --end-date 2025-01-14
+```
+
+## Load an exact interval, without the lookback
+
+Set the run tag `phlo/interval_mode=replay` when you launch the run in Dagster. Backfills started from the Dagster UI do this for you. Running an old partition from the command line keeps the lookback, which is harmless: it reads a little more and merges the same rows.
+
+## What to know
+
+- **It needs the merge strategy**, which is the default. `append` and `history` are refused.
+- **Return one dlt resource**, not a list or a source with several resources.
+- **Days follow a time zone.** The default is Europe/London, so a day in spring can have 23 hours and one in autumn 25. The interval you receive is always in UTC.
+- **A failed run is safe to repeat.** No position is stored between runs, so nothing can be skipped: the interval comes from the partition each time.
+- **The interval does not decide how the table is stored.** Use `partition_spec` for that. See [Control how rows are written](control-how-rows-are-written.md).
+
+An asset without time partitions has no interval, and the run fails before it calls your function.
+
+## Related
+
+- [`phlo.ingest.dlt` reference](../reference/python-api.md) for every argument.
+- [Ingest data](ingest-data.md) for loading by date.
+- [Assets, partitions, and schedules](../concepts/assets-partitions-and-schedules.md)
+- [`examples/data_intervals.py`](https://github.com/phlohouse/phlo/blob/main/examples/data_intervals.py) runs the same steps across a daylight saving change, without a project.

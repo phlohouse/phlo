@@ -199,6 +199,7 @@ def test_postgres_shell_passthrough(monkeypatch) -> None:
 
     monkeypatch.setattr("phlo_postgres.cli.subprocess.run", _subprocess_run)
 
+    monkeypatch.setattr("phlo_postgres.cli.has_terminal", lambda: True)
     result = CliRunner().invoke(postgres_group, ["--dbname=analytics"])
 
     assert result.exit_code == 0

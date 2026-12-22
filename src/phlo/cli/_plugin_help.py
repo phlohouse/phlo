@@ -59,6 +59,11 @@ _HELP = {
         "materialize": "Materialize assets by running their Airflow DAGs.",
         "status": "Show the latest Airflow run of each phlo asset.",
     },
+    "phlo_dbos.cli_plugin:DbosCliPlugin": {
+        "materialize": "Materialize assets in this process, with DBOS checkpoints.",
+        "status": "Show the latest run of each asset and what is unfinished.",
+        "worker": "Run the project's schedules, watches, alerts and retention.",
+    },
     "phlo_lineage.cli_plugin:LineageCliPlugin": {
         "lineage": "Asset dependency and lineage visualization commands."
     },
@@ -93,6 +98,7 @@ _HELP = {
 _ORCHESTRATOR = {
     "phlo_dagster.cli_plugin:DagsterCliPlugin": "dagster",
     "phlo_airflow.cli_plugin:AirflowCliPlugin": "airflow",
+    "phlo_dbos.cli_plugin:DbosCliPlugin": "dbos",
 }
 
 

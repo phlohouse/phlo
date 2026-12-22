@@ -14,7 +14,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from phlo.capabilities import ConnectEndpointSpec, ObjectStoreSpec, ResourceSpec
-from phlo.config.object_store import ObjectStoreAddressing, ObjectStoreUnreachable
+from phlo.config.object_store import ObjectStoreAddressing, ObjectStoreUnreachable, S3Access
 from phlo.config.secrets import require_secret
 from phlo.connect.context import ConnectContext
 from phlo.connect.model import ConnectCredential, ConnectEndpoint, secret_ref
@@ -55,6 +55,18 @@ class S3ObjectStore:
     def addressing(self) -> ObjectStoreAddressing:
         """Where the data lives, from phlo.yaml."""
         return _project_bucket().addressing()
+
+    def s3_access(self) -> S3Access:
+        """The bucket's address and the project's keys to it."""
+        from phlo.config.env import load_project_env
+
+        env = load_project_env()
+        return S3Access(
+            endpoint=_project_bucket().endpoint,
+            access_key=env.get(ACCESS_KEY_SECRET) or "",
+            secret_key=env.get(SECRET_KEY_SECRET) or "",
+            secret_name=SECRET_KEY_SECRET,
+        )
 
     def to_sling_connection(self) -> dict[str, Any]:
         """A Sling S3 connection to the bucket, with the project's credentials."""

@@ -21,9 +21,8 @@ def _render(value, context):
         body = match[1].strip()
         if " && " in body:
             condition, choices = body.split(" && ")
-            variable, expected = condition.split(" == ")
             yes, no = choices.split(" || ")
-            return (yes if context[variable] == expected.strip("'") else no).strip("'")
+            return (yes if context[condition] else no).strip("'")
         return context[body]
 
     return re.sub(r"\$\{\{\s*(.*?)\s*\}\}", expression, str(value))
@@ -45,7 +44,7 @@ def _setup_steps(steps, context):
             yield from _setup_steps(action["runs"].get("steps", []), nested)
 
 
-def _pr_consumers(python_selected="true", matrix=None):
+def _pr_consumers(python_selected=True, matrix=None):
     """Follow reusable workflows and composite actions, including nested callers."""
     pending = [".github/workflows/pr.yml"]
     seen = set()
@@ -61,7 +60,7 @@ def _pr_consumers(python_selected="true", matrix=None):
             if job.get("uses", "").startswith("./.github/workflows/"):
                 pending.append(job["uses"].removeprefix("./"))
             context = {
-                "needs.ci-config.outputs.python": python_selected,
+                "fromJSON(inputs.selection).python": python_selected,
                 **{f"matrix.{name}": value for name, value in matrix.items()},
                 **{
                     f"env.{name}": value
@@ -79,7 +78,7 @@ def _pr_consumers(python_selected="true", matrix=None):
     return consumers
 
 
-@pytest.mark.parametrize("python_selected", ["true", "false"])
+@pytest.mark.parametrize("python_selected", [True, False])
 def test_partial_installs_cannot_win_the_full_workspace_cache(python_selected):
     consumers = _pr_consumers(python_selected)
     workspace_jobs = {
@@ -90,7 +89,7 @@ def test_partial_installs_cannot_win_the_full_workspace_cache(python_selected):
         ("integration.yml", "api"),
         ("integration.yml", "operations"),
     }
-    if python_selected == "true":
+    if python_selected:
         workspace_jobs.add(("ci.yml", "python-quality"))
 
     # With matching platform, Python and dependency hashes, setup-uv restores

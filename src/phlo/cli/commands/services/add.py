@@ -14,19 +14,26 @@ import yaml
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services.common import (
+    load_compose_service_names,
     parse_service_args,
     run_compose,
     validate_requested_profiles,
 )
-from phlo.cli.commands.services.start import describe_missing_env, missing_required_env_vars
+from phlo.cli.commands.services.start import (
+    _wait_for_services_ready,
+    describe_missing_env,
+    missing_required_env_vars,
+)
 from phlo.cli.commands.services.utils import (
     PHLO_CONFIG_FILE,
     _regenerate_compose,
+    _run_service_hooks,
     get_phlo_dir,
     get_profile_service_names,
     normalize_services_enabled_disabled_config,
 )
 from phlo.cli.infrastructure.compose import compose_base_cmd
+from phlo.cli.infrastructure.container_backend import select_project_container_backend
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import echo_json, json_option, user_error
 from phlo.config.yaml_blocks import render_changes
@@ -300,6 +307,9 @@ def _add_services(
         )
         if installed_packages:
             _restart_project_runtimes(phlo_dir=phlo_dir, project_name=get_project_name())
+        _run_post_start_hooks(
+            phlo_dir=phlo_dir, project_name=get_project_name(), started=services_to_start
+        )
     else:
         click.echo(
             "Services added but not started; run phlo services start once the error is fixed."
@@ -360,6 +370,39 @@ def _refresh_running_services(*, phlo_dir: Path, project_name: str, started: lis
             "run `phlo services start` to apply them.",
             err=True,
         )
+
+
+def _run_post_start_hooks(*, phlo_dir: Path, project_name: str, started: list[str]) -> None:
+    """Finish the setup of the new services, as ``phlo services start`` does.
+
+    A service can need a step once it is ready (PostgREST is pointed at the
+    published schemas, Hasura tracks their tables, Superset gets its database).
+    """
+    compose_file = phlo_dir / "docker-compose.yml"
+    rendered = load_compose_service_names(compose_file)
+    names = [name for name in started if name in rendered]
+    if not names:
+        return
+    try:
+        ready = _wait_for_services_ready(
+            backend=select_project_container_backend(),
+            project_name=project_name,
+            compose_file=compose_file,
+            service_names=names,
+        )
+    except click.ClickException as exc:
+        click.echo(
+            f"Warning: {exc.format_message()}\nThe new services are not set up yet; "
+            "run `phlo services start` once they are healthy.",
+            err=True,
+        )
+        return
+    _run_service_hooks(
+        "post_start",
+        [name for name in names if name in ready],
+        project_name=project_name,
+        project_root=Path.cwd(),
+    )
 
 
 def _restart_project_runtimes(*, phlo_dir: Path, project_name: str) -> None:

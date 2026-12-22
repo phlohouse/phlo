@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from phlo.exceptions import PhloConfigError
 from phlo.helpers.testing import FakeRuntimeContext
+from phlo.telemetry import rows_written
 
 from phlo_airbyte.assets import (
     clear_airbyte_assets,
@@ -81,6 +82,19 @@ def test_asset_run_emits_job_evidence_metadata() -> None:
     assert metadata["output_tables"] == ["bronze.users"]
     assert metadata["source_state"] == {"job_id": "42", "status": "succeeded"}
     assert client.ran == ["conn-1"]
+
+
+def test_asset_run_reports_the_rows_airbyte_synced() -> None:
+    client = FakeClient()
+    client.evidence["rows_synced"] = 120
+    spec = phlo_airbyte_connection(
+        connection_id="conn-1",
+        tables=["bronze.users"],
+        group="ingestion",
+        client_factory=lambda: client,
+    )
+    (result,) = spec.run.fn(_runtime())
+    assert rows_written(result.metadata) == 120
 
 
 def test_asset_run_fails_closed_on_sync_failure() -> None:

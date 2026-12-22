@@ -46,9 +46,10 @@ jobs:
           version: "0.14.0"
           enable-cache: false
       # The queue entry is the PR squashed onto the queue base. When the PR's own
-      # run already passed every configured job on these exact bytes, the queue
-      # reruns only the cheap security and container lanes. Anything unproven
-      # (main moved, a fork, a partial or stale run) gets the full queue run.
+      # run already passed every other configured job on these exact bytes, the
+      # queue runs only the isolated package tests, which PRs leave to it, and the
+      # cheap security and container lanes. Anything unproven (main moved, a
+      # fork, a partial or stale run) gets the full queue run.
       - name: Reuse a PR run that tested this exact tree
         id: reuse
         if: github.event_name == 'merge_group'
@@ -78,7 +79,9 @@ jobs:
               --argjson run_id "$GITHUB_RUN_ID" '{tree: $tree, head: $head, run_id: $run_id}' \
               > "$RUNNER_TEMP/validated-tree.json"
           elif [ "$REUSED" = true ]; then
-            selection='{"groups":[],"python":false,"frontend":false,"integration":false,"docs":false,"mutation":false,"reasons":{"reused":"the PR run passed every configured job on this exact tree"}}'
+            selection="$(python3 scripts/select_ci.py --base HEAD --head HEAD | jq -c '
+              {groups, python: false, frontend: false, integration: false, docs: false, mutation: false,
+               reasons: {reused: "the PR run passed every other configured job on this exact tree"}}')"
           else
             selection="$(python3 scripts/select_ci.py --base HEAD --head HEAD)"
           fi

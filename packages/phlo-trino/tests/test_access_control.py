@@ -165,6 +165,15 @@ def test_invalid_blocks_name_the_key(tables: list, message: str) -> None:
     assert str(error.value).startswith("access_policies")
 
 
+def test_a_mask_trino_cannot_parse_is_refused() -> None:
+    """sqlglot reads left() as Trino SQL; Trino then fails every query on the table."""
+    mask = {"table": "s.t", "users": ["a"], "column_masks": {"name": "left(name, 1) || '.'"}}
+    with pytest.raises(ValueError, match=r"column_masks\.name: .*use substr\(\)"):
+        parse_trino_policies(_block(mask))
+    mask["column_masks"] = {"name": "substr(name, 1, 1) || '.'"}
+    parse_trino_policies(_block(mask))
+
+
 def test_non_list_shapes_name_the_key() -> None:
     with pytest.raises(ValueError, match="access_policies: must be a list"):
         parse_access_policies({"access_policies": {"tables": []}})

@@ -472,3 +472,25 @@ def test_configure_survives_the_sdk_logging_while_it_builds_its_runtime(
     finally:
         root.removeHandler(handler)
     assert result == [True]
+
+
+def test_an_empty_endpoint_sends_events_nowhere(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A stack with no observer passes an empty endpoint, which is not an address."""
+    sdk = phlo_observe._import_optional("phlo_observe")
+    if sdk is None:
+        # reason: the SDK is optional, and without it there is no endpoint to hide.
+        pytest.skip("phlo-observe SDK is not installed")
+    monkeypatch.setenv("OBSERVE_HTTP_ENDPOINT", "")
+    monkeypatch.setenv("PHLO_OBSERVE_PRETTY", "true")
+    seen: list[str | None] = []
+
+    def configure(**_overrides: object) -> object:
+        import os
+
+        seen.append(os.environ.get("OBSERVE_HTTP_ENDPOINT"))
+        raise RuntimeError("configured")
+
+    monkeypatch.setattr(sdk, "configure_phlo", configure)
+    phlo_observe.configure()
+
+    assert seen == [None]

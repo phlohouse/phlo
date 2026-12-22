@@ -5,8 +5,8 @@ name: WAP matrix
 # retries, approval, overlapping runs, cron, watch, backfill, and recovery
 # from interrupted, dead or unprepared launches) on a fresh
 # `phlo init` lakehouse, on Dagster and Airflow, with and without TLS.
-# Nightly calls it; it also runs on demand and on pull requests that change
-# WAP itself, never on every PR.
+# Nightly runs all of it, and is the only run with TLS. A pull request that
+# changes WAP itself runs Dagster, and Airflow when it changes phlo-airflow.
 
 on:
   workflow_call:
@@ -18,23 +18,20 @@ on:
   pull_request:
     paths:
       - scripts/benchmarks/wap_matrix.py
+      - scripts/select_optional_lanes.py
       - .github/workflows/wap-matrix.yml
       - src/phlo/orchestrators/wap/**
       - packages/phlo-dagster/src/phlo_dagster/wap_*.py
       - packages/phlo-airflow/src/phlo_airflow/wap*.py
       - src/phlo/wap_discard.py
       - src/phlo/cli/launcher_link.py
-      - src/phlo/cli/main.py
       - src/phlo/capabilities/orchestrator_reads.py
-      - src/phlo/infrastructure/container_backend.py
       - packages/phlo-dagster/src/phlo_dagster/adapter.py
       - packages/phlo-dagster/src/phlo_dagster/cli_materialize.py
       - packages/phlo-airflow/src/phlo_airflow/read_model.py
       - packages/phlo-airflow/src/phlo_airflow/runs.py
       - packages/phlo-airflow/src/phlo_airflow/dags.py
       - packages/phlo-airflow/src/phlo_airflow/cli.py
-      - packages/phlo-api/src/phlo_api/api/v1_assets.py
-      - packages/phlo-api/src/phlo_api/service.yaml
       - src/phlo/cli/commands/wap.py
 
 permissions:
@@ -45,24 +42,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  matrix:
-    name: wap / ${{ matrix.orchestrator }}${{ matrix.secure && ' (TLS)' || '' }}
+  select:
+    name: wap / select
     # The release PR's service files name images of the next version, which
     # are not pushed until the release publishes; the release rehearsal runs
     # the stack from that PR's built images instead.
     if: github.head_ref != 'relx/release/monorepo/main-release-set'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      include: ${{ steps.select.outputs.include }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          # The checked-out merge commit and its first parent (the current base).
+          fetch-depth: 2
+      - name: Select the matrix entries to run
+        id: select
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+        run: |
+          set -euo pipefail
+          include="$(python3 scripts/select_optional_lanes.py wap ${BASE:+--base "$BASE"})"
+          echo "include=$include" | tee -a "$GITHUB_OUTPUT"
+
+  matrix:
+    name: wap / ${{ matrix.orchestrator }}${{ matrix.secure && ' (TLS)' || '' }}
+    needs: select
+    runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - orchestrator: dagster
-            secure: false
-          - orchestrator: airflow
-            secure: false
-          - orchestrator: dagster
-            secure: true
+        include: ${{ fromJSON(needs.select.outputs.include) }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:

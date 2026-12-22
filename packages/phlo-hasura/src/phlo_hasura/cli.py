@@ -28,7 +28,7 @@ from phlo.logging import get_logger
 from phlo_hasura.client import HasuraClient
 from phlo_hasura.permissions import HasuraPermissionManager
 from phlo_hasura.sync import HasuraMetadataSync
-from phlo_hasura.track import HasuraTableTracker, auto_track
+from phlo_hasura.track import HasuraTableTracker, auto_track, published_schema
 
 logger = get_logger(__name__)
 
@@ -76,7 +76,7 @@ def hasura() -> None:
 
     Example:
         $ phlo hasura --help
-        $ phlo hasura track --schema api
+        $ phlo hasura track
         $ phlo hasura export --output metadata.json
 
     """
@@ -85,8 +85,8 @@ def hasura() -> None:
 @hasura.command()
 @click.option(
     "--schema",
-    default="api",
-    help="Schema to track tables from (default: api)",
+    default=published_schema,
+    help="Schema to track tables from (default: the published schema, marts)",
 )
 @click.option(
     "--exclude",
@@ -105,7 +105,7 @@ def track(schema: str, exclude: tuple, verbose: bool, output_json: bool) -> None
     tables, and print a summary of tracked tables.
 
     Example:
-        $ phlo hasura track --schema api
+        $ phlo hasura track
         $ phlo hasura track --schema marts --exclude staging_table --verbose
 
     """
@@ -141,8 +141,8 @@ def track(schema: str, exclude: tuple, verbose: bool, output_json: bool) -> None
 @hasura.command()
 @click.option(
     "--schema",
-    default="api",
-    help="Schema to set up relationships for (default: api)",
+    default=published_schema,
+    help="Schema to set up relationships for (default: the published schema, marts)",
 )
 @click.option(
     "-v",
@@ -156,7 +156,7 @@ def relationships(schema: str, verbose: bool, output_json: bool) -> None:
     relationships (many-to-one) in Hasura metadata.
 
     Example:
-        $ phlo hasura relationships --schema api
+        $ phlo hasura relationships
         $ phlo hasura relationships --schema marts --verbose
 
     """
@@ -188,8 +188,8 @@ def relationships(schema: str, verbose: bool, output_json: bool) -> None:
 @hasura.command()
 @click.option(
     "--schema",
-    default="api",
-    help="Schema to set up permissions for (default: api)",
+    default=published_schema,
+    help="Schema to set up permissions for (default: the published schema, marts)",
 )
 @click.option(
     "-v",
@@ -199,11 +199,11 @@ def relationships(schema: str, verbose: bool, output_json: bool) -> None:
 )
 @json_option
 def permissions(schema: str, verbose: bool, output_json: bool) -> None:
-    """Create default SELECT permissions for standard roles (anon, analyst,
-    admin) on all tracked tables in the schema.
+    """Create default SELECT permissions for standard roles (anon,
+    analyst) on all tracked tables in the schema.
 
     Example:
-        $ phlo hasura permissions --schema api
+        $ phlo hasura permissions
         $ phlo hasura permissions --schema marts --verbose
 
     """
@@ -235,8 +235,8 @@ def permissions(schema: str, verbose: bool, output_json: bool) -> None:
 @hasura.command()
 @click.option(
     "--schema",
-    default="api",
-    help="Schema to auto-track (default: api)",
+    default=published_schema,
+    help="Schema to auto-track (default: the published schema, marts)",
 )
 @click.option(
     "-v",
@@ -250,7 +250,7 @@ def auto_setup(schema: str, verbose: bool, output_json: bool) -> None:
     setup for a new schema.
 
     Example:
-        $ phlo hasura auto-setup --schema api
+        $ phlo hasura auto-setup
         $ phlo hasura auto-setup --schema marts --verbose
 
     """
@@ -258,6 +258,12 @@ def auto_setup(schema: str, verbose: bool, output_json: bool) -> None:
         results = auto_track(schema, verbose=verbose and not output_json)
         if output_json:
             _echo_item_results({"schema": schema}, results)
+        else:
+            for kind, items in results.items():
+                done = sum(1 for ok in items.values() if ok)
+                click.echo(f"{kind.capitalize()}: {done}/{len(items)} configured in {schema}")
+            for kind, items in results.items():
+                _fail_if_partial(kind, items)
     except Exception as e:
         _log_error_and_raise(
             e,

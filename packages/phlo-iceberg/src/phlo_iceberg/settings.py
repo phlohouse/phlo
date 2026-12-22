@@ -66,15 +66,13 @@ def _stack_url_scheme(url: str) -> str:
 
 class IcebergSettings(BaseConfig):
     """Iceberg catalog and storage configuration for connecting via the
-    Nessie REST catalog and S3-compatible storage (MinIO).
+    Nessie REST catalog and the project's S3-compatible object store.
 
-    Defaults: warehouse path ``s3://lake/warehouse``, staging path
-    ``s3://lake/stage``, default namespace ``raw``, default ref ``main``,
-    S3 endpoint ``http://minio:10001`` with access key ``minio`` in region
-    ``us-east-1``, and catalog URI
-    ``http://nessie:19120/iceberg``. Each value can be overridden through
-    environment variables (``PHLO_ICEBERG_*`` aliases, plus standard AWS
-    variables for S3 credentials and region).
+    Storage locations, endpoint, region and keys follow the selected object
+    store (its addressing and its provider's own keys); default namespace
+    ``raw``, default ref ``main`` and catalog URI ``http://nessie:19120/iceberg``.
+    Each value can be overridden through environment variables (``ICEBERG_*``
+    and ``PHLO_ICEBERG_*`` aliases).
 
     Example:
         Configure via environment::
@@ -111,39 +109,27 @@ class IcebergSettings(BaseConfig):
         default="main", description="Default catalog ref/branch for Iceberg operations"
     )
     iceberg_s3_endpoint: str = Field(
-        default="http://minio:10001",
+        default="",
         validation_alias=AliasChoices(
             "iceberg_s3_endpoint", "PHLO_ICEBERG_S3_ENDPOINT", "ICEBERG_S3_ENDPOINT"
         ),
-        description="S3 endpoint URL for Iceberg I/O",
+        description="S3 endpoint URL for Iceberg I/O (default: the object store's address)",
     )
     iceberg_s3_access_key: str = Field(
-        default="minio",
+        default="",
         validation_alias=AliasChoices(
-            "iceberg_s3_access_key",
-            "PHLO_ICEBERG_S3_ACCESS_KEY",
-            "ICEBERG_S3_ACCESS_KEY",
-            # The s3 object store provider's project secret, so host-side
-            # commands reach the project's bucket with its own credentials.
-            "S3_ACCESS_KEY_ID",
-            "AWS_ACCESS_KEY_ID",
-            "MINIO_ROOT_USER",
+            "iceberg_s3_access_key", "PHLO_ICEBERG_S3_ACCESS_KEY", "ICEBERG_S3_ACCESS_KEY"
         ),
-        description="S3 access key for Iceberg I/O",
+        # Unset, the object store's provider supplies its own key. A shell's
+        # AWS_* keys belong to whatever else it talks to.
+        description="S3 access key for Iceberg I/O (default: the object store's own)",
     )
     iceberg_s3_secret_key: str = Field(
         default="",
         validation_alias=AliasChoices(
-            "iceberg_s3_secret_key",
-            "PHLO_ICEBERG_S3_SECRET_KEY",
-            "ICEBERG_S3_SECRET_KEY",
-            "S3_SECRET_ACCESS_KEY",
-            "AWS_SECRET_ACCESS_KEY",
-            # The bundled object store's generated credential, so host-side
-            # commands work in a project without extra configuration.
-            "MINIO_ROOT_PASSWORD",
+            "iceberg_s3_secret_key", "PHLO_ICEBERG_S3_SECRET_KEY", "ICEBERG_S3_SECRET_KEY"
         ),
-        description="S3 secret key for Iceberg I/O",
+        description="S3 secret key for Iceberg I/O (default: the object store's own)",
     )
     iceberg_s3_region: str = Field(
         default="us-east-1",
@@ -201,7 +187,23 @@ class IcebergSettings(BaseConfig):
     @property
     def s3_endpoint(self) -> str:
         """Object store endpoint URL, reachable from this process."""
-        return self._storage_value("iceberg_s3_endpoint", self.object_store().endpoint)
+        return self.s3_access().endpoint
+
+    def s3_access(self) -> Any:
+        """The endpoint and keys this process reaches the object store with.
+
+        Iceberg settings that were set win; the object store's provider fills in
+        the rest, so a host-side command works with any S3 store the project runs.
+        """
+        from phlo.plugins.object_store import s3_client_access
+
+        endpoint = self._storage_value("iceberg_s3_endpoint", self.object_store().endpoint)
+        return s3_client_access(
+            endpoint=endpoint,
+            access_key=self.iceberg_s3_access_key or None,
+            secret_key=self.iceberg_s3_secret_key or None,
+            secret_name="ICEBERG_S3_SECRET_KEY",
+        )
 
     @property
     def s3_region(self) -> str:
@@ -270,20 +272,16 @@ class IcebergSettings(BaseConfig):
             if tls_enabled() and (bundle := ca_file()):
                 store_config["ssl"] = {"cabundle": bundle}
             return store_config
-        s3_endpoint = _stack_url_scheme(
-            _resolve_service_url(self.s3_endpoint, port_env_var="MINIO_API_PORT")
-        )
+        access = self.s3_access()
         config: dict[str, Any] = {
             "type": "rest",
             "uri": f"{catalog_uri}/{ref}",
             # Nessie's REST catalog uses its configured warehouse identifier here;
             # the physical S3 location remains iceberg_warehouse_path for storage.
             "warehouse": "warehouse",
-            "s3.endpoint": s3_endpoint,
-            "s3.access-key-id": self.iceberg_s3_access_key,
-            "s3.secret-access-key": require_secret(
-                self.iceberg_s3_secret_key, "ICEBERG_S3_SECRET_KEY"
-            ),
+            "s3.endpoint": _stack_url_scheme(access.endpoint),
+            "s3.access-key-id": require_secret(access.access_key, "ICEBERG_S3_ACCESS_KEY"),
+            "s3.secret-access-key": require_secret(access.secret_key, access.secret_name),
             "s3.path-style-access": "true" if self.s3_path_style else "false",
             "s3.region": self.s3_region,
         }

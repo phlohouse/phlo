@@ -22,10 +22,9 @@ from rich.console import Console
 from rich.table import Table
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
-from phlo.cli.output import echo_json, json_option
+from phlo.cli.output import echo_json, json_option, user_error
 from phlo.codemods.decorators_2026_05 import migrate_decorators_2026_05_source
 from phlo.migrations.executor import (
-    MigrationExecutionError,
     MigrationExecutor,
     read_migration_history,
 )
@@ -193,16 +192,20 @@ def validate(spec_file: Path, output_json: bool) -> None:
 )
 @require_mutation_authorization("migrate.run", when=lambda params: not params.get("dry_run"))
 def run(spec_file: Path, dry_run: bool, fmt: str) -> None:
-    """Execute a migration spec."""
+    """Load the source that a migration spec names into its table.
+
+    The table is created when it does not exist. Rows are written in chunks,
+    one commit each, so a chunk that is refused leaves the earlier ones written.
+    """
     try:
         spec = load_migration_spec(spec_file)
         result = MigrationExecutor().execute(
             spec,
             dry_run_override=True if dry_run else None,
         )
-    except (MigrationSpecError, MigrationExecutionError) as exc:
-        console.print(f"[red]{exc}[/red]")
-        sys.exit(1)
+    except Exception as exc:
+        # Also what the table store or the quality schema says about a chunk.
+        raise user_error("the migration failed", details={"Reason": exc}) from exc
 
     if fmt == "json":
         click.echo(json.dumps(asdict(result), indent=2, default=str))
@@ -540,6 +543,7 @@ def migrate_tables_cmd(
             click.echo(f"{len(report.tables)} table(s); nothing was copied.")
         else:
             click.echo(f"{copied} table(s) copied, {failed} failed. Row counts match where copied.")
+        click.echo("Views are not copied: build the models that define them on the new stack.")
     if not report.ok:
         sys.exit(1)
 

@@ -24,6 +24,9 @@ from datetime import timedelta
 from typing import Any, Literal, cast
 
 from phlo.capabilities import AssetSpec, RunResult, RuntimeContext, WatchSpec
+from phlo.capabilities.interfaces import TableStateObserver
+from phlo.capabilities.resolver import resolve_capability
+from phlo.capabilities.runtime import resolve_runtime_ref
 from phlo.contracts import SLA, Consumer
 from phlo.exceptions import PhloConfigError
 from phlo.plugins.base import IngestionProviderPlugin, RowAssetRequest, loads_python_rows
@@ -318,6 +321,31 @@ def files(
     return decorator
 
 
+def _table_missing(runtime: RuntimeContext, table_name: str | None) -> bool:
+    """Whether the table a source loads is known not to exist where this run writes.
+
+    The kept state says which files are loaded, but not into which store. A
+    dropped table, or a project moved to a store its rows were not copied to,
+    would otherwise stay empty while every run reports nothing new.
+    """
+    from phlo.application.discovery import discover_capabilities
+
+    discover_capabilities()
+    resolution = resolve_capability("table_store", runtime=runtime)
+    if table_name is None or resolution is None:
+        return False
+    store = resolution.provider
+    if not isinstance(store, TableStateObserver):
+        return False
+    ref = resolve_runtime_ref(runtime, support=resolution.support)
+    try:
+        observed = store.observe_table_state(table_name=table_name, override_ref=ref)
+    except Exception:  # noqa: BLE001  # reason: the write itself reports a store that is down
+        return False
+    state = observed.get("state") if isinstance(observed, dict) else observed.state
+    return state == "absent"
+
+
 def _own(
     spec: AssetSpec,
     source: FilesSource,
@@ -333,7 +361,9 @@ def _own(
     inner = spec.run.fn
 
     def run(runtime: RuntimeContext) -> Iterator[RunResult]:
-        refresh[part] = runtime.tags.get(FULL_REFRESH_TAG) == spec.key
+        refresh[part] = runtime.tags.get(FULL_REFRESH_TAG) == spec.key or _table_missing(
+            runtime, spec.metadata.get("phlo/relation")
+        )
         succeeded = False
         try:
             yield from inner(runtime)

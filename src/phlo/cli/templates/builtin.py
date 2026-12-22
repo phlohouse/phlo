@@ -11,6 +11,11 @@ from __future__ import annotations
 from pathlib import Path
 
 from phlo.cli.python_support import PROJECT_REQUIRES_PYTHON
+from phlo.cli.templates._readme import (
+    DAGSTER_README_LINE,
+    SERVICES_README_COMMANDS,
+    SERVICES_README_STEPS,
+)
 from phlo.cli.templates.models import TemplateMetadata, TemplateRenderContext
 from phlo.plugins.compose.artifacts import render_shared_gitignore
 
@@ -116,9 +121,7 @@ def _write_project_readme(
     template_commands: tuple[str, ...] = (),
 ) -> None:
     command_lines = [
-        "- `phlo services init` - Generate local runtime files under `.phlo/`",
-        "- `phlo services start` - Start the local stack",
-        "- `phlo services status` - Check generated service state",
+        *SERVICES_README_COMMANDS,
         "- `phlo doctor` - Diagnose setup and service readiness",
         "- `phlo test` - Run project tests",
     ]
@@ -151,34 +154,12 @@ Phlo data workflows for {project_name}.
    uv sync
    ```
 
-2. **Generate local runtime state:**
-   ```bash
-   uv run phlo services init
-   ```
-
-   Commit shared Compose and service configuration files under `.phlo/`.
-   Local defaults live in `.phlo/overrides/.env`; credentials live in
-   `.phlo/secrets/.env`. These directories are ignored by Git. Read or
-   change a credential with `phlo secrets get NAME` and `phlo secrets set
-   NAME`; `phlo secrets encrypt` encrypts them so they can be committed.
-   Optional `.phlo/compose.windows.yaml`, `.phlo/compose.linux.yaml`, and
-   `.phlo/compose.macos.yaml` apply only on that host OS (WSL uses Linux).
-   Personal Compose overrides belong in `.phlo/overrides/compose.yaml`.
-   Relative bind/build paths resolve from `.phlo/`; use `../` for project files.
-   See the sharing lakehouses guide for examples.
-
-3. **Start and inspect the local stack:**
-   ```bash
-   uv run phlo services start
-   uv run phlo services status
-   ```
-
-4. **Verify setup health:**
+{SERVICES_README_STEPS}4. **Verify setup health:**
    ```bash
    uv run phlo doctor
    ```
 
-   Dagster is available at http://localhost:10006 when the default stack is running.
+   {DAGSTER_README_LINE}
 {template_section}
 ## Project Structure
 
@@ -200,8 +181,8 @@ Phlo data workflows for {project_name}.
 
 ## Documentation
 
-- [Phlo Documentation](https://github.com/phlohouse/phlo)
-- [Ingest data guide](https://github.com/phlohouse/phlo/blob/main/docs/guides/ingest-data.md)
+- [Phlo Documentation](https://phlohouse.com/docs)
+- [Ingest data guide](https://phlohouse.com/docs/guides/ingest-data)
 """,
     )
 
@@ -241,16 +222,28 @@ htmlcov/
     _write_project_readme(project_dir, project_name)
     _write_text(
         project_dir / "AGENTS.md",
-        """# Agent Instructions
+        """# Agent instructions
 
-Prefer Phlo MCP tools over shell commands when available:
+This is a phlo lakehouse project. phlo is alpha software, so read the docs instead of answering from memory:
 
-- Inspect assets with `runtime_assets`, `runtime_asset`, `inspect_materialization`, and `get_lineage`.
-- Diagnose failures with `phlo.debug_run`, `get_run_logs`, `get_run_trace_spans`, and `render_run_trace_tree`.
-- Validate authoring changes with `validate_workflow`, `validate_schema`, `lint_project`, and `run_doctor`.
-- For mutations, start with dry runs: `materialize_asset(dry_run=true)` and `backfill_asset(dry_run=true)`.
+- https://phlohouse.com/llms.txt lists every page; add `.md` to a page URL for its Markdown.
+- https://phlohouse.com/llms-full.txt is every page in one file, and https://phlohouse.com/skill.md is an agent skill for phlo.
+- `uv run phlo <command> --help` and `uv run phlo commands --json` describe the installed commands.
 
-Use `lakehouse:read` for inspection, `lakehouse:operate` for materialize/retry/cancel/backfill, and `project:write` for scaffold or validation tools that touch project files.
+## Where things are
+
+- `workflows/` holds the assets and schemas; edit these.
+- `phlo.yaml` configures the stack. `.phlo/` is generated from it and the installed packages.
+- Credentials are in `.phlo/secrets/.env`; read one with `uv run phlo secrets get NAME`.
+
+## Working safely
+
+- Check the stack with `uv run phlo doctor` and `uv run phlo status`.
+- Preview a run with `uv run phlo materialize ASSET --dry-run` before launching it.
+- Debug a run with `uv run phlo logs --run RUN_ID` or `uv run phlo why ASSET`.
+- Ask before deleting data, removing volumes or changing a production lakehouse.
+
+If the Phlo MCP server (`phlo-mcp`) is connected, prefer its tools for inspecting assets, runs and lineage.
 """,
     )
 

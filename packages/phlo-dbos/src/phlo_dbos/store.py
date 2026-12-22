@@ -1,0 +1,451 @@
+"""phlo's own record of launches, runs and the assets they built.
+
+DBOS keeps the checkpoints that let a launch resume. These tables, in the same
+database, hold what phlo needs to know before and after that: the sealed plan
+of each launch, what every run did to every asset (with the write's metadata
+and check results), and small cursors for schedules, watches and alerts.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import time
+from collections.abc import Iterable, Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql, sqlite
+
+UNFINISHED = ("waiting", "running")
+SCHEMA = "phlo_dbos"
+
+metadata = sa.MetaData(schema=SCHEMA)
+
+launches = sa.Table(
+    "launches",
+    metadata,
+    sa.Column("launch_id", sa.Text, primary_key=True),
+    # What started it: cli, schedule or watch.
+    sa.Column("origin", sa.Text, nullable=False),
+    # The schedule or watch it belongs to, so the next one waits for it.
+    sa.Column("source", sa.Text),
+    sa.Column("plan", sa.JSON, nullable=False),
+    sa.Column("state", sa.Text, nullable=False, index=True),
+    sa.Column("created_at", sa.Float, nullable=False),
+    sa.Column("finished_at", sa.Float),
+    # How often a runner started it: more than once means it was resumed.
+    sa.Column("starts", sa.Integer, nullable=False, default=0),
+    # How often one stopped because it was asked to, which is no sign of trouble.
+    sa.Column("stops", sa.Integer, nullable=False, default=0),
+    sa.Column("host", sa.Text),
+    sa.Column("pid", sa.Integer),
+    sa.Column("error", sa.Text),
+)
+
+runs = sa.Table(
+    "runs",
+    metadata,
+    sa.Column("run_id", sa.Text, primary_key=True),
+    sa.Column("launch_id", sa.Text, nullable=False, index=True),
+    sa.Column("position", sa.Integer, nullable=False),
+    sa.Column("job", sa.Text, nullable=False),
+    sa.Column("partition_key", sa.Text),
+    sa.Column("state", sa.Text, nullable=False),
+    sa.Column("started_at", sa.Float),
+    sa.Column("finished_at", sa.Float),
+)
+
+asset_runs = sa.Table(
+    "asset_runs",
+    metadata,
+    sa.Column("run_id", sa.Text, primary_key=True),
+    sa.Column("asset", sa.Text, primary_key=True),
+    sa.Column("launch_id", sa.Text, nullable=False, index=True),
+    sa.Column("unit", sa.Integer, nullable=False),
+    sa.Column("partition_key", sa.Text),
+    # waiting, running, success, failed, skipped or cancelled.
+    sa.Column("state", sa.Text, nullable=False),
+    # How often building it was tried, by every process that ran the launch.
+    sa.Column("tries", sa.Integer, nullable=False, default=0),
+    sa.Column("started_at", sa.Float),
+    sa.Column("finished_at", sa.Float),
+    # When the asset's data was written; checks may fail after it.
+    sa.Column("materialized_at", sa.Float),
+    sa.Column("error", sa.Text),
+    sa.Column("result", sa.JSON),
+    sa.Index("asset_runs_by_asset", "asset", "started_at"),
+)
+
+cursors = sa.Table(
+    "cursors",
+    metadata,
+    sa.Column("name", sa.Text, primary_key=True),
+    sa.Column("value", sa.Text, nullable=False),
+)
+
+
+def _schema_part(project: str) -> str:
+    """A project's name as part of a schema name; no two names give the same one."""
+    plain = re.sub(r"[^a-z0-9]+", "_", project.lower()).strip("_")
+    if plain == project and len(plain) <= 40:
+        return plain
+    return f"{plain[:40]}_{hashlib.sha256(project.encode()).hexdigest()[:8]}"
+
+
+def _row(row: Any) -> dict[str, Any]:
+    return dict(row._mapping)
+
+
+class Store:
+    """The run database."""
+
+    def __init__(self, url: str, project: str = "") -> None:
+        self.url = url
+        # On a shared Postgres every project's records are in a schema of their
+        # own. DBOS's tables are shared: their rows are named by launch.
+        self.schema = f"{SCHEMA}_{_schema_part(project)}" if project else SCHEMA
+        parsed = sa.engine.make_url(url)
+        self.is_sqlite = parsed.get_backend_name() == "sqlite"
+        if self.is_sqlite:
+            if parsed.database:
+                Path(parsed.database).parent.mkdir(parents=True, exist_ok=True)
+            self._insert: Any = sqlite.insert
+            self.engine = sa.create_engine(url, connect_args={"timeout": 30})
+            options: dict[str, Any] = {"schema_translate_map": {SCHEMA: None}}
+        else:
+            self._insert = postgresql.insert
+            self.engine = sa.create_engine(url, pool_pre_ping=True)
+            options = {"schema_translate_map": {SCHEMA: self.schema}}
+        self._db = self.engine.execution_options(**options)
+
+    def create(self) -> None:
+        """Create the tables that are missing."""
+        with self._db.begin() as db:
+            if not self.is_sqlite:
+                # Two processes starting on an empty database would race to create.
+                db.execute(sa.text("SELECT pg_advisory_xact_lock(7450318)"))
+                db.execute(sa.text(f"CREATE SCHEMA IF NOT EXISTS {self.schema}"))
+            for table in metadata.sorted_tables:
+                db.execute(sa.schema.CreateTable(table, if_not_exists=True))
+                for index in table.indexes:
+                    db.execute(sa.schema.CreateIndex(index, if_not_exists=True))
+
+    def close(self) -> None:
+        """Close the store's connections."""
+        self.engine.dispose()
+
+    # Launches
+
+    def add_launch(
+        self, launch_id: str, plan: Mapping[str, Any], *, origin: str, source: str | None = None
+    ) -> bool:
+        """Record a launch and everything it will run; False when it was already recorded."""
+        with self._db.begin() as db:
+            added = db.execute(
+                self._insert(launches)
+                .values(
+                    launch_id=launch_id,
+                    origin=origin,
+                    source=source,
+                    plan=dict(plan),
+                    state="waiting",
+                    created_at=time.time(),
+                    starts=0,
+                    stops=0,
+                )
+                .on_conflict_do_nothing()
+            ).rowcount
+            if not added:
+                return False
+            for position, run in enumerate(plan["runs"]):
+                db.execute(
+                    sa.insert(runs).values(
+                        run_id=run["run_id"],
+                        launch_id=launch_id,
+                        position=position,
+                        job=plan["job"],
+                        partition_key=run["partition"],
+                        state="waiting",
+                    )
+                )
+                db.execute(
+                    sa.insert(asset_runs),
+                    [
+                        {
+                            "run_id": run["run_id"],
+                            "asset": asset,
+                            "launch_id": launch_id,
+                            "unit": number,
+                            "partition_key": unit["partition"],
+                            "state": "waiting",
+                        }
+                        for number, unit in enumerate(run["units"])
+                        for asset in unit["assets"]
+                    ],
+                )
+            return True
+
+    def launch(self, launch_id: str) -> dict[str, Any] | None:
+        """One launch."""
+        with self._db.connect() as db:
+            row = db.execute(
+                sa.select(launches).where(launches.c.launch_id == launch_id)
+            ).one_or_none()
+        return _row(row) if row is not None else None
+
+    def unfinished(self, source: str | None = None) -> list[dict[str, Any]]:
+        """Launches that have not ended, oldest first (of one schedule or watch, if given)."""
+        query = sa.select(launches).where(launches.c.state.in_(UNFINISHED))
+        if source is not None:
+            query = query.where(launches.c.source == source)
+        with self._db.connect() as db:
+            return [_row(row) for row in db.execute(query.order_by(launches.c.created_at))]
+
+    def start_launch(self, launch_id: str, *, host: str, pid: int) -> int:
+        """Note a runner taking the launch; returns how many have, this one included."""
+        with self._db.begin() as db:
+            db.execute(
+                sa.update(launches)
+                .where(launches.c.launch_id == launch_id)
+                .values(state="running", host=host, pid=pid, starts=launches.c.starts + 1)
+            )
+            return int(
+                db.execute(
+                    sa.select(launches.c.starts).where(launches.c.launch_id == launch_id)
+                ).scalar_one()
+            )
+
+    def note_stop(self, launch_id: str) -> None:
+        """Note that the launch's runner is ending because it was asked to."""
+        with self._db.begin() as db:
+            db.execute(
+                sa.update(launches)
+                .where(launches.c.launch_id == launch_id)
+                .values(stops=launches.c.stops + 1)
+            )
+
+    def finish_launch(self, launch_id: str, state: str, error: str | None = None) -> None:
+        """End a launch; anything in it that never ended ends the same way."""
+        now = time.time()
+        left = "cancelled" if state == "cancelled" else "skipped"
+        with self._db.begin() as db:
+            db.execute(
+                sa.update(launches)
+                .where(launches.c.launch_id == launch_id, launches.c.state.in_(UNFINISHED))
+                .values(state=state, finished_at=now, error=error)
+            )
+            for table in (runs, asset_runs):
+                ended = sa.case(
+                    (table.c.state == "running", "failed" if state == "failed" else left),
+                    else_=left,
+                )
+                db.execute(
+                    sa.update(table)
+                    .where(table.c.launch_id == launch_id, table.c.state.in_(UNFINISHED))
+                    .values(state=ended, finished_at=now)
+                )
+
+    def fail_launch(self, launch_id: str, message: str) -> list[dict[str, Any]]:
+        """End a launch nothing will run any more: everything left in it failed for ``message``.
+
+        Returns the runs this ended; those that had ended before are left as they were.
+        """
+        now = time.time()
+        with self._db.begin() as db:
+            left = set(
+                db.execute(
+                    sa.select(runs.c.run_id).where(
+                        runs.c.launch_id == launch_id, runs.c.state.in_(UNFINISHED)
+                    )
+                ).scalars()
+            )
+            for table in (asset_runs, runs):
+                values: dict[str, Any] = {"state": "failed", "finished_at": now}
+                if table is asset_runs:
+                    values["error"] = message
+                db.execute(
+                    sa.update(table)
+                    .where(table.c.launch_id == launch_id, table.c.state.in_(UNFINISHED))
+                    .values(**values)
+                )
+        self.finish_launch(launch_id, "failed", message)
+        return [run for run in self.runs_of(launch_id) if run["run_id"] in left]
+
+    # Runs and assets
+
+    def start_run(self, run_id: str) -> bool:
+        """Mark a run started; False when it ended already.
+
+        A resumed launch goes through its runs from the first one again; a run
+        an earlier process finished keeps its result, and one it started keeps
+        its start time.
+        """
+        with self._db.begin() as db:
+            started = db.execute(
+                sa.update(runs)
+                .where(runs.c.run_id == run_id, runs.c.state.in_(UNFINISHED))
+                .values(
+                    state="running", started_at=sa.func.coalesce(runs.c.started_at, time.time())
+                )
+            )
+        return bool(started.rowcount)
+
+    def finish_run(self, run_id: str, state: str) -> dict[str, Any]:
+        """Mark a run ended and return it."""
+        with self._db.begin() as db:
+            db.execute(
+                sa.update(runs)
+                .where(runs.c.run_id == run_id)
+                .values(state=state, finished_at=sa.func.coalesce(runs.c.finished_at, time.time()))
+            )
+            return _row(db.execute(sa.select(runs).where(runs.c.run_id == run_id)).one())
+
+    def runs_of(self, launch_id: str) -> list[dict[str, Any]]:
+        """A launch's runs in order."""
+        with self._db.connect() as db:
+            return [
+                _row(row)
+                for row in db.execute(
+                    sa.select(runs).where(runs.c.launch_id == launch_id).order_by(runs.c.position)
+                )
+            ]
+
+    def assets_of(self, launch_id: str) -> list[dict[str, Any]]:
+        """What a launch did to each asset, per run."""
+        with self._db.connect() as db:
+            return [
+                _row(row)
+                for row in db.execute(
+                    sa.select(asset_runs)
+                    .where(asset_runs.c.launch_id == launch_id)
+                    .order_by(asset_runs.c.unit, asset_runs.c.asset)
+                )
+            ]
+
+    def update_assets(
+        self, run_id: str, assets: Iterable[str], *, moment: str | None = None, **values: Any
+    ) -> None:
+        """Change the record of some of a run's assets.
+
+        ``moment`` names a time column to set to now, unless an earlier process
+        running the same launch already set it.
+        """
+        if moment is not None:
+            values[moment] = sa.func.coalesce(asset_runs.c[moment], time.time())
+        with self._db.begin() as db:
+            db.execute(
+                sa.update(asset_runs)
+                .where(asset_runs.c.run_id == run_id, asset_runs.c.asset.in_(list(assets)))
+                .values(**values)
+            )
+
+    def start_try(self, run_id: str, assets: Iterable[str]) -> int:
+        """Count another try at a unit's assets; returns which one it is, from 1."""
+        mine = (asset_runs.c.run_id == run_id, asset_runs.c.asset.in_(list(assets)))
+        with self._db.begin() as db:
+            db.execute(sa.update(asset_runs).where(*mine).values(tries=asset_runs.c.tries + 1))
+            return int(
+                db.execute(sa.select(sa.func.max(asset_runs.c.tries)).where(*mine)).scalar_one()
+            )
+
+    def tries(self, run_id: str, asset: str) -> int:
+        """How often an asset was tried in a run."""
+        with self._db.connect() as db:
+            return int(
+                db.execute(
+                    sa.select(asset_runs.c.tries).where(
+                        asset_runs.c.run_id == run_id, asset_runs.c.asset == asset
+                    )
+                ).scalar_one()
+            )
+
+    def latest_assets(self) -> dict[str, dict[str, Any]]:
+        """Each asset's newest run that started, or was skipped."""
+        moment = sa.func.coalesce(asset_runs.c.started_at, asset_runs.c.finished_at)
+        newest = (
+            sa.select(asset_runs.c.asset, sa.func.max(moment).label("moment"))
+            .where(moment.is_not(None))
+            .group_by(asset_runs.c.asset)
+            .subquery()
+        )
+        query = sa.select(asset_runs).join(
+            newest,
+            sa.and_(
+                asset_runs.c.asset == newest.c.asset,
+                moment == newest.c.moment,
+            ),
+        )
+        with self._db.connect() as db:
+            return {row.asset: _row(row) for row in db.execute(query)}
+
+    def last_materialized(self) -> dict[str, float]:
+        """When each asset's data was last written."""
+        query = sa.select(asset_runs.c.asset, sa.func.max(asset_runs.c.materialized_at)).group_by(
+            asset_runs.c.asset
+        )
+        with self._db.connect() as db:
+            return {asset: moment for asset, moment in db.execute(query) if moment is not None}
+
+    # Cursors
+
+    def cursor(self, name: str) -> Any:
+        """A remembered value, or None."""
+        with self._db.connect() as db:
+            value = db.execute(
+                sa.select(cursors.c.value).where(cursors.c.name == name)
+            ).scalar_one_or_none()
+        return None if value is None else json.loads(value)
+
+    def set_cursor(self, name: str, value: Any) -> None:
+        """Remember a value."""
+        text = json.dumps(value)
+        with self._db.begin() as db:
+            db.execute(
+                self._insert(cursors)
+                .values(name=name, value=text)
+                .on_conflict_do_update(index_elements=["name"], set_={"value": text})
+            )
+
+    # History
+
+    def expired(self, days: int) -> list[str]:
+        """Launches that ended more than ``days`` ago and hold no asset's newest write or run."""
+        kept: set[tuple[str, str]] = set()
+        for asset, row in self.latest_assets().items():
+            kept.add((row["run_id"], asset))
+        written = self.last_materialized()
+        with self._db.connect() as db:
+            old = db.execute(
+                sa.select(launches.c.launch_id).where(
+                    launches.c.finished_at < time.time() - days * 86400
+                )
+            ).scalars()
+            candidates = set(old)
+            if not candidates:
+                return []
+            for row in db.execute(sa.select(asset_runs)):
+                if row.launch_id in candidates and (
+                    (row.run_id, row.asset) in kept
+                    or (
+                        row.materialized_at is not None
+                        and written.get(row.asset) == row.materialized_at
+                    )
+                ):
+                    candidates.discard(row.launch_id)
+        return sorted(candidates)
+
+    def delete_launches(self, launch_ids: Sequence[str]) -> None:
+        """Forget launches with their runs, and the DBOS version row each one registered."""
+        versions = "application_versions" if self.is_sqlite else "dbos.application_versions"
+        with self._db.begin() as db:
+            for table in (asset_runs, runs, launches):
+                db.execute(sa.delete(table).where(table.c.launch_id.in_(launch_ids)))
+            db.execute(
+                sa.text(f"DELETE FROM {versions} WHERE version_name IN :names").bindparams(
+                    sa.bindparam("names", expanding=True)
+                ),
+                {"names": list(launch_ids)},
+            )

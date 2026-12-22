@@ -203,7 +203,7 @@ class ServiceUpgradePolicy:
     ``retain_storage`` keeps the running service's volumes, command, entrypoint
     and user across a template upgrade. ``image_change`` says when its image may
     change in place: ``blocked`` (never), ``same-major`` (same major version
-    tag; a major change needs the data dumped and restored) or
+    tag, never downward; a major change needs the data dumped and restored) or
     ``in-place-from:X.Y.Z`` (any version from X.Y.Z upward, never downward).
     ``label`` names the software in messages; ``instructions`` replaces the
     generic message for a blocked change. ``major_change: reload-from-backup``

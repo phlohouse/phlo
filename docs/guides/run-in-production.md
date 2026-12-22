@@ -212,6 +212,6 @@ The presence of an artifact in a registry does not make every tag, digest, or de
 ## Related
 
 - [Secure the stack](secure-the-stack.md) for authorisation and secret handling.
-- [Maintain and recover a deployment](maintain-and-recover.md) for supported runbooks and current recovery limits.
+- [Back up and restore](back-up-and-restore.md), [maintain a table](maintain-a-table.md) and [recover a failed run](recover-a-failed-run.md) for day-to-day operation.
 - [Monitor and debug](monitor-and-debug.md) for runtime diagnosis.
 - [Packages](../reference/packages.md) for package support tiers.

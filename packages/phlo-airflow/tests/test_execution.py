@@ -15,9 +15,10 @@ from phlo.capabilities.specs import (
     PartitionSpec,
     RunSpec,
 )
+from phlo.orchestrators.partition_windows import partition_interval, scheduled_partition_key
 
 from phlo_airflow import execution
-from phlo_airflow.runtime import AirflowRuntime, partition_interval, scheduled_partition_key
+from phlo_airflow.runtime import AirflowRuntime
 
 DAILY = PartitionSpec(kind="daily", timezone="Europe/London")
 
@@ -232,6 +233,36 @@ def test_a_group_dag_run_builds_only_the_assets_it_was_asked_for():
         frozenset({"stg_events"}),
         frozenset({"stg_events", "region_names", "events_incremental"}),
     ]
+
+
+def test_a_groups_step_says_how_each_asset_ended_and_how_long_it_took(monkeypatch):
+    from contextlib import contextmanager
+
+    from phlo.capabilities.specs import RunGroupResult, RunGroupSpec
+
+    noted: dict[str, object] = {}
+
+    @contextmanager
+    def step(_producer, **_attributes):
+        yield SimpleNamespace(set=lambda **attributes: noted.update(attributes))
+
+    monkeypatch.setattr(execution.phlo_observe, "orchestrator_step", step)
+    outcomes = {
+        "stg_events": [MaterializeResult(metadata={"transform_duration_ms": 40})],
+        "orders": [MaterializeResult(status="failure", metadata={"transform_duration_ms": 7})],
+    }
+    group = RunGroupSpec(name="dbt", fn=lambda *_: RunGroupResult(outcomes=outcomes))
+    members = [
+        AssetSpec(key=key, group=None, description=None, run=RunSpec(fn=None, group=group))
+        for key in outcomes
+    ]
+
+    with pytest.raises(execution.AssetRunFailed):
+        execution.run_group(group, members, {}, **_context())
+
+    assert noted["assets"] == ["orders", "stg_events"]
+    assert list(noted["asset_errors"]) == ["orders"]
+    assert noted["asset_work_ms"] == {"stg_events": 40, "orders": 7}
 
 
 def test_a_group_dag_run_refuses_assets_of_another_dag():

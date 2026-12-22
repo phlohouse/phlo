@@ -7,6 +7,7 @@ installs, fixture workflows, and WAP/materialization behavior including
 partition preservation and rejection of single-run WAP.
 """
 
+import errno
 import importlib.util
 import io
 import json
@@ -953,6 +954,23 @@ def test_cleanup_removes_owned_paths_when_compose_down_fails(tmp_path: Path, mon
     assert not config.project_dir.exists()
     assert not wheelhouse.exists()
     assert not operator_env.exists()
+
+
+def test_cleanup_outlasts_a_recorder_that_still_writes(tmp_path: Path, monkeypatch) -> None:
+    config = _config(tmp_path)
+    config.project_dir.mkdir()
+    left = [OSError(errno.ENOTEMPTY, "Directory not empty")] * 2
+
+    def remove(path: Path) -> None:
+        if left:
+            raise left.pop()
+        path.rmdir()
+
+    monkeypatch.setattr(release_golden_path.shutil, "rmtree", remove)
+    monkeypatch.setattr(release_golden_path, "_sleep", lambda _: None)
+
+    assert release_golden_path.cleanup(config, owned_paths={config.project_dir}) == []
+    assert not config.project_dir.exists()
 
 
 def test_cleanup_uses_docker_for_root_owned_generated_files(tmp_path: Path, monkeypatch) -> None:

@@ -22,7 +22,6 @@ INTEGRATION_JOBS = {
     "integration / integration / api-contracts",
     "integration / integration / api-query",
     "integration / integration / operations",
-    "integration / integration / required suites",
 }
 PROVIDER_JOBS = {f"ci / python / installed provider artifacts ({index})" for index in range(2)}
 NODE_JOBS = {"ci / behaviour / JavaScript"}
@@ -193,7 +192,7 @@ def test_queue_evidence_requires_each_parallel_integration_provider_and_node_job
 
 
 def test_emit_waits_for_the_lagging_job_list_to_settle_before_judging(monkeypatch):
-    # The run job list reported `ci / ci / status` as in_progress 38 s after the
+    # The run job list reported a `ci / ` job as in_progress 38 s after the
     # job had completed, so the aggregate rejected a fully green queue run.
     run, expected, jobs, _ = example()
     lagging = [dict(job, status="in_progress", conclusion=None) for job in jobs]
@@ -305,6 +304,7 @@ def test_emitted_queue_manifest_round_trips_through_the_consumer(tmp_path, monke
 HEAD = "c" * 40
 QUEUE = "d" * 40
 TREE = "e" * 40
+ISOLATED = "ci / python / package tests (data, 3.12)"
 
 
 def tree_reuse_setup(tmp_path, monkeypatch, **overrides):
@@ -326,10 +326,11 @@ def tree_reuse_setup(tmp_path, monkeypatch, **overrides):
     pull = {
         "head": {"sha": HEAD, "repo": {"full_name": overrides.pop("head_repo", "phlohouse/phlo")}}
     }
-    expected = {"ci / core", "pr / required"}
+    expected = {"ci / core", "pr / required", ISOLATED}
+    # The PR run left the isolated package tests to the queue.
     jobs = [
         {"name": name, "status": "completed", "conclusion": "success", "head_sha": HEAD}
-        for name in sorted(expected)
+        for name in sorted(expected - {ISOLATED})
     ]
     jobs = overrides.pop("jobs", jobs)
     record = overrides.pop("record", {"tree": TREE, "head": HEAD, "run_id": 88})
@@ -446,7 +447,9 @@ def test_anything_unproven_gets_the_full_queue_run(tmp_path, monkeypatch, overri
     assert decision["reason"]
 
 
-def main_reuse_setup(tmp_path, monkeypatch, *, decision=None, pull=None, jobs=None, record=None):
+def main_reuse_setup(
+    tmp_path, monkeypatch, *, decision=None, pull=None, jobs=None, record=None, isolated="success"
+):
     """Main after a reused queue entry: the queue run is green and names the PR run."""
     queue = {
         "id": 71,
@@ -475,7 +478,7 @@ def main_reuse_setup(tmp_path, monkeypatch, *, decision=None, pull=None, jobs=No
         "run_started_at": datetime.now(UTC).isoformat(),
     }
     pull_run.update(pull or {})
-    expected = {"ci / core", "pr / required"}
+    expected = {"ci / core", "pr / required", ISOLATED}
     files = {
         "tree-reuse.json": decision
         or {"reused": True, "tree": TREE, "head": HEAD, "run_id": 88, "pull_request": 1308},
@@ -506,12 +509,14 @@ def main_reuse_setup(tmp_path, monkeypatch, *, decision=None, pull=None, jobs=No
     monkeypatch.setattr(
         evidence,
         "run_jobs",
-        lambda _run: (
-            jobs
+        lambda run: (
+            [{"name": ISOLATED, "status": "completed", "conclusion": isolated, "head_sha": SHA}]
+            if run is queue
+            else jobs
             if jobs is not None
             else [
                 {"name": name, "status": "completed", "conclusion": "success", "head_sha": HEAD}
-                for name in expected
+                for name in expected - {ISOLATED}
             ]
         ),
     )
@@ -544,8 +549,19 @@ def test_main_reuses_a_queue_entry_that_reused_the_identical_pr_run(tmp_path, mo
         {"pull": {"head_sha": "9" * 40}},
         {"pull": {"head_repository": {"full_name": "fork/phlo"}}},
         {"jobs": []},
+        {"isolated": "failure"},
+        {"isolated": "skipped"},
     ],
-    ids=["other-tree", "pr-tested-other-tree", "red-pr-run", "other-head", "fork", "partial"],
+    ids=[
+        "other-tree",
+        "pr-tested-other-tree",
+        "red-pr-run",
+        "other-head",
+        "fork",
+        "partial",
+        "red-isolated-tests",
+        "skipped-isolated-tests",
+    ],
 )
 def test_main_runs_full_validation_when_the_reused_pr_run_does_not_hold(
     tmp_path, monkeypatch, overrides

@@ -96,7 +96,7 @@ phlo semantic compile -m revenue -b region   # the SQL it runs
 Through the **phlo API**:
 
 ```bash
-curl -X POST "http://localhost:4000/api/v1/semantic/query?env=dev" \
+curl -X POST "http://localhost:4000/api/v1/semantic/query?env=sandbox" \
   -H 'content-type: application/json' \
   -d '{"metrics": ["revenue"], "dimensions": ["region"], "order_by": ["-revenue"]}'
 ```

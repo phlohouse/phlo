@@ -1,0 +1,240 @@
+"""``phlo materialize`` and ``phlo status`` in a real project folder, each in its own process."""
+
+from __future__ import annotations
+
+import json
+import os
+import signal
+import sqlite3
+import subprocess
+import sys
+import time
+
+import pytest
+
+WORKFLOW = """
+import time
+from pathlib import Path
+
+from phlo.capabilities import register_capability
+from phlo.capabilities.specs import AssetSpec, MaterializeResult, PartitionSpec, RunSpec
+
+
+def asset(key, deps=(), body=None, body_with_context=None, partitions=None):
+    def build(context):
+        with open("built.txt", "a") as log:
+            log.write(f"{key} {context.routing.attempt}\\n")
+        if body:
+            body()
+        if body_with_context:
+            body_with_context(context)
+        yield MaterializeResult(metadata={"rows_inserted": 1})
+
+    register_capability(
+        "asset",
+        AssetSpec(
+            key=key,
+            group="g",
+            description=None,
+            deps=list(deps),
+            partitions=partitions,
+            run=RunSpec(fn=build),
+        ),
+    )
+
+
+def wait():
+    while not Path("go").exists():
+        time.sleep(0.05)
+
+
+def fail():
+    raise ValueError("no good")
+
+
+def wait_on_the_second_day(context):
+    if context.partition_key == "2026-01-02":
+        wait()
+
+
+asset("first")
+asset("second", ["first"], wait)
+asset("broken", body=fail)
+asset("daily", body_with_context=wait_on_the_second_day, partitions=PartitionSpec(kind="daily"))
+"""
+
+
+@pytest.fixture
+def project(tmp_path):
+    (tmp_path / "phlo.yaml").write_text("name: shop\n", encoding="utf-8")
+    (tmp_path / "workflows").mkdir()
+    (tmp_path / "workflows" / "shop.py").write_text(WORKFLOW, encoding="utf-8")
+    return tmp_path
+
+
+def _start(project, *arguments: str) -> subprocess.Popen:
+    environment = {**os.environ, "PHLO_ORCHESTRATOR": "dbos", "PHLO_PROJECT_PATH": str(project)}
+    return subprocess.Popen(
+        [sys.executable, "-c", "from phlo.cli.main import main; main()", *arguments],
+        cwd=project,
+        env=environment,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+
+
+def _phlo(project, *arguments: str) -> tuple[int, str, str]:
+    process = _start(project, *arguments)
+    out, err = process.communicate(timeout=120)
+    return process.returncode, out, err
+
+
+def _built(project) -> list[str]:
+    log = project / "built.txt"
+    return log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+
+
+def _until_second_is_running(project) -> None:
+    deadline = time.monotonic() + 90
+    while not any(line.startswith("second") for line in _built(project)):
+        assert time.monotonic() < deadline, "the second asset never started"
+        time.sleep(0.1)
+
+
+def test_a_killed_launch_resumes_without_repeating_finished_work(project):
+    process = _start(project, "materialize", "first+")
+    _until_second_is_running(project)
+    process.kill()
+    process.communicate()
+    (project / "go").touch()
+    code, out, err = _phlo(project, "materialize", "--resume", "--json")
+    assert code == 0, err
+    [run] = json.loads(out)["data"]["runs"]
+    assert [asset["state"] for asset in run["assets"]] == ["success", "success"]
+    assert _built(project) == ["first 1", "second 1", "second 2"]
+
+
+def _killed_on_the_second_day(project) -> str:
+    """Kill a launch of two days in the second one; return the launch's id."""
+    process = _start(project, "materialize", "daily", "--partition-range", "2026-01-01..2026-01-02")
+    deadline = time.monotonic() + 90
+    while len(_built(project)) < 2:
+        assert process.poll() is None and time.monotonic() < deadline, "no second day"
+        time.sleep(0.1)
+    process.kill()
+    process.communicate()
+    (project / "go").touch()
+    _code, out, _err = _phlo(project, "status", "--json")
+    [launch] = json.loads(out)["data"]["interrupted"]
+    return launch
+
+
+def _runner(project, launch: str) -> subprocess.Popen:
+    return subprocess.Popen(
+        [sys.executable, "-m", "phlo_dbos.runner", launch],
+        cwd=project,
+        env={**os.environ, "PHLO_PROJECT_PATH": str(project)},
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+
+
+def _run_as_the_worker_does(project, launch: str) -> tuple[int, str]:
+    runner = _runner(project, launch)
+    _out, err = runner.communicate(timeout=120)
+    return runner.returncode, err
+
+
+def _starts_and_stops(project) -> tuple[int, int]:
+    with sqlite3.connect(project / ".phlo" / "dbos" / "runs.sqlite") as db:
+        return db.execute("SELECT starts, stops FROM launches").fetchone()
+
+
+def _run_states(project) -> list[tuple[str, str]]:
+    with sqlite3.connect(project / "elsewhere.sqlite") as db:
+        return db.execute("SELECT partition_key, state FROM runs ORDER BY position").fetchall()
+
+
+@pytest.mark.parametrize("by", ["resume", "runner"])
+def test_a_day_finished_before_the_kill_keeps_its_result(project, by):
+    # The database is named in phlo.yaml, which every process has to read first.
+    (project / "phlo.yaml").write_text(
+        "name: shop\nenv:\n"
+        f"  PHLO_DBOS_DATABASE_URL: sqlite:///{(project / 'elsewhere.sqlite').as_posix()}\n",
+        encoding="utf-8",
+    )
+    launch = _killed_on_the_second_day(project)
+    if by == "resume":
+        code, _out, err = _phlo(project, "materialize", "--resume")
+    else:
+        code, err = _run_as_the_worker_does(project, launch)
+    assert code == 0, err
+    assert _run_states(project) == [("2026-01-01", "success"), ("2026-01-02", "success")]
+    assert _built(project) == ["daily 1", "daily 1", "daily 2"]
+    assert not (project / ".phlo" / "dbos" / "runs.sqlite").exists()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows ends a process without asking it")
+def test_a_stop_is_told_from_a_death_even_while_the_project_loads(project):
+    process = _start(project, "materialize", "first+")
+    _until_second_is_running(project)
+    process.terminate()
+    process.communicate(timeout=60)
+    assert _starts_and_stops(project) == (1, 1)
+    _code, out, _err = _phlo(project, "status", "--json")
+    [launch] = json.loads(out)["data"]["interrupted"]
+    source = project / "workflows" / "shop.py"
+    working = source.read_text(encoding="utf-8")
+    source.write_text(
+        working + "\nimport pathlib, time\n\npathlib.Path('loading').touch()\ntime.sleep(60)\n",
+        encoding="utf-8",
+    )
+    runner = _runner(project, launch)
+    deadline = time.monotonic() + 60
+    while not (project / "loading").exists():
+        assert time.monotonic() < deadline, "the runner never loaded the project"
+        time.sleep(0.1)
+    runner.terminate()
+    runner.communicate(timeout=30)
+    assert _starts_and_stops(project) == (2, 2)
+    source.write_text(working + "\nimport os\n\nos._exit(9)\n", encoding="utf-8")
+    assert _run_as_the_worker_does(project, launch)[0] == 9
+    assert _starts_and_stops(project) == (3, 2)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows cannot send another process Ctrl-C")
+def test_ctrl_c_cancels_and_leaves_nothing_to_resume(project):
+    process = _start(project, "materialize", "first+")
+    _until_second_is_running(project)
+    process.send_signal(signal.SIGINT)
+    out, _err = process.communicate(timeout=60)
+    assert process.returncode == 130
+    assert "Cancelled" in out
+    code, out, _err = _phlo(project, "materialize", "--resume")
+    assert code == 0 and "Nothing was interrupted" in out
+    for asset, status in (("first", "ok"), ("second", "cancelled")):
+        _code, out, _err = _phlo(project, "why", asset, "--json")
+        assert json.loads(out)["data"]["status"] == status
+
+
+def test_failures_dry_runs_and_status_in_json(project):
+    code, out, _err = _phlo(project, "materialize", "first,broken", "--json")
+    answer = json.loads(out)
+    assert code == 1
+    assert answer["errors"] == [{"message": "broken: ValueError: no good"}] or (
+        "broken: ValueError: no good" in str(answer["errors"])
+    )
+    code, out, _err = _phlo(project, "materialize", "first+", "--dry-run", "--json")
+    assert json.loads(out)["data"]["runs"] == [{"partition": None, "assets": ["first", "second"]}]
+    code, out, _err = _phlo(project, "status", "--json")
+    data = json.loads(out)["data"]
+    assert {row["asset"]: row["state"] for row in data["assets"]} == {
+        "broken": "failed",
+        "daily": None,
+        "first": "success",
+        "second": None,
+    }
+    code, _out, err = _phlo(project, "materialize", "nothing")
+    assert code == 2 and "nothing" in err

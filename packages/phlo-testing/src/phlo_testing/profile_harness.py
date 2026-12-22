@@ -864,11 +864,13 @@ class BundledStackHarness:
 
         """
         result = self.run_phlo(
-            ["metrics", "summary", "--period", "24h"],
+            ["metrics", "summary", "--period", "24h", "--json"],
             timeout=120,
             stream_output=False,
         )
-        assert "Platform Metrics Summary" in result.stdout
+        data = json.loads(result.stdout)["data"]
+        assert data["period_hours"] == 24
+        assert data["runs"] >= data["runs_ok"] + data["runs_failed"]
 
     def verify_alerting_cli(self) -> None:
         """Verify the alerting CLI command works.

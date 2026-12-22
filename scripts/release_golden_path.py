@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import errno
 import hashlib
 import hmac
 import json
@@ -1413,7 +1414,7 @@ def cleanup(
 def remove_tree(path: Path) -> None:
     """Delete a run-owned directory, including files containers wrote as root."""
     try:
-        shutil.rmtree(path)
+        _remove_while_written(path)
     except FileNotFoundError:
         pass
     except PermissionError:
@@ -1433,7 +1434,23 @@ def remove_tree(path: Path) -> None:
             ),
             cwd=path.parent,
         )
-        shutil.rmtree(path)
+        _remove_while_written(path)
+
+
+def _remove_while_written(path: Path, *, attempts: int = 5) -> None:
+    """Delete a directory that the project's service recorder may still write to.
+
+    The recorder is a process of its own that outlives ``compose down`` for a
+    short time, so a file can appear while its folder is being deleted.
+    """
+    for attempt in range(attempts):
+        try:
+            shutil.rmtree(path)
+            return
+        except OSError as exc:
+            if exc.errno != errno.ENOTEMPTY or attempt == attempts - 1:
+                raise
+            _sleep(1.0)
 
 
 # ---------------------------------------------------------------------------

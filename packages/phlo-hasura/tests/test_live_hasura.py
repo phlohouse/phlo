@@ -53,6 +53,16 @@ def test_hasura_serves_a_published_table(project: LiveProject) -> None:
     ]
 
 
+def test_anyone_reads_published_tables_and_nothing_else(project: LiveProject) -> None:
+    project.phlo("hasura", "auto-setup")
+    body = _graphql(project, "{ marts_live_orders(order_by: {id: asc}) { label } }", admin=False)
+    assert body == {"data": {"marts_live_orders": [{"label": "first"}, {"label": "second"}]}}
+
+    fields = _graphql(project, "{ __schema { queryType { fields { name } } } }", admin=True)
+    names = [field["name"] for field in fields["data"]["__schema"]["queryType"]["fields"]]
+    assert all(name.startswith("marts_") for name in names), names
+
+
 def test_hasura_refuses_a_wrong_admin_secret(project: LiveProject) -> None:
     response = requests.post(
         project.url("hasura", "/v1/metadata"),

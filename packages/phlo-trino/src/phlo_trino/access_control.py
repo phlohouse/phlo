@@ -26,6 +26,7 @@ from phlo.security.access_policy import (
     TableAccessPolicy,
     parse_access_policies,
 )
+from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
 ACCESS_CONTROL_PROPERTIES = "trino/access-control.properties"
@@ -45,6 +46,13 @@ def _check_sql(text: str, what: str) -> None:
         raise ValueError(f"{what} {text!r} is not valid Trino SQL: {first}") from None
     if len(parsed) != 1 or parsed[0] is None:
         raise ValueError(f"{what} {text!r} must be a single SQL expression")
+    # sqlglot reads left() and right(), but both are reserved words in Trino: the
+    # rule would load and then fail every query on the table.
+    if parsed[0].find(exp.Left, exp.Right) is not None:
+        raise ValueError(
+            f"{what} {text!r} is not valid Trino SQL: Trino has no left() or right(); "
+            "use substr(), for example substr(name, 1, 1)"
+        )
 
 
 def check_trino_sql(policies: AccessPolicies) -> None:

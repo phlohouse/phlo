@@ -45,8 +45,8 @@ workflow modules into `AssetSpec` objects
 (`src/phlo/capabilities/specs.py`) with a key, group, kinds, dependencies,
 checks, and run behaviour. Orchestrator adapters turn those specs into
 runtime definitions, such as Dagster assets. An asset key names the asset,
-not the table: `@phlo.publish(table="marts.orders")` produces the asset key
-`publish_marts_orders`.
+not the table: `@phlo.ingest.dlt(table_name="orders")` produces the asset key
+`dlt_orders`, which writes the table `raw.orders`.
 
 ### Dataset
 
@@ -57,9 +57,10 @@ promotion a Dataset is a **candidate** with ID `candidate:<table_id>`; after
 promotion its ID is `<table_id>`. Write "Dataset" with a capital D when you
 mean this governed product, and "table" when you mean storage.
 
-`@phlo.publish(table=...)` marks a table as a Dataset surface. The asset it
-produces carries the kinds `publish` and `dataset`. The asset is the work that
-publishes; the Dataset is the governed product.
+`@phlo.publish(table=...)` marks a table as a Dataset. It declares who owns the
+table and who it is for; it does not copy or write anything, and it is not an
+asset you can run. To copy a table to another database, see
+[Expose data](../guides/expose-data.md).
 
 ### Workflow
 

@@ -1,22 +1,24 @@
 name: Release PR
 
+# Updating the release PR starts its full validation and a release rehearsal,
+# about 170 runner minutes. Doing that after every merge kept other pull
+# requests waiting for runners, so it happens once a day, before the nightly
+# rehearsal, and on demand before a release (RELEASING.md).
 on:
-  push:
-    branches: [main, beta]
+  schedule:
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: release-pr
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
   release-pr:
-    if: >-
-      !startsWith(github.event.head_commit.message, 'chore(release):') &&
-      !startsWith(github.event.head_commit.message, 'chore:') &&
-      !startsWith(github.event.head_commit.message, 'docs:') &&
-      !startsWith(github.event.head_commit.message, 'ci:') &&
-      !startsWith(github.event.head_commit.message, 'build:') &&
-      !startsWith(github.event.head_commit.message, 'style:') &&
-      !startsWith(github.event.head_commit.message, 'test:')
+    if: github.repository == 'phlohouse/phlo'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

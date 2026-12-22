@@ -10,7 +10,6 @@ and the Observatory read.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable, Iterable, Mapping
 from contextlib import suppress
 from types import SimpleNamespace
@@ -21,8 +20,6 @@ from phlo.capabilities.refs import is_wap_ref
 from phlo.capabilities.specs import (
     AssetCheckSpec,
     AssetSpec,
-    CheckResult,
-    MaterializeResult,
     RunGroupSpec,
 )
 from phlo.exceptions import PhloConfigError
@@ -30,12 +27,12 @@ from phlo.hooks.step_try import step_try_scope
 from phlo.logging import get_logger, setup_logging
 from phlo.orchestrators.execution import (
     NonRetryableRunError,
-    failure_detail,
     refuse_unapproved_publish,
     run_asset_function,
     run_group_function,
     verify_isolated_write,
 )
+from phlo.orchestrators.results import check_entry, group_step_attributes, summarise_results
 from phlo.runs.capture import capture_user_output, describe_error
 
 from phlo_airflow import alerting, descriptor, naming
@@ -44,7 +41,6 @@ from phlo_airflow.runtime import AirflowRuntime
 logger = get_logger(__name__)
 
 PRODUCER = "airflow"
-_FAILED_STATUSES = {"failure", "failed", "error"}
 
 
 class AssetRunFailed(RuntimeError):
@@ -56,26 +52,6 @@ def _fail_without_retry(message: str) -> BaseException:
     from airflow.sdk.exceptions import AirflowFailException
 
     return AirflowFailException(message)
-
-
-def _json_safe(value: Any) -> Any:
-    try:
-        json.dumps(value)
-    except (TypeError, ValueError):
-        return json.loads(json.dumps(value, default=str))
-    return value
-
-
-def _rows_out(metadata: Mapping[str, Any]) -> int | None:
-    for key in ("dagster/row_count", "row_count", "rows", "rows_out"):
-        value = metadata.get(key)
-        if isinstance(value, int | float) and not isinstance(value, bool):
-            return int(value)
-    return None
-
-
-def _blocking_checks(spec: AssetSpec) -> set[str]:
-    return {check.name for check in spec.checks if check.blocking}
 
 
 def _staged(runtime: AirflowRuntime) -> bool:
@@ -130,74 +106,12 @@ def _gate_run(spec: AssetSpec, runtime: AirflowRuntime) -> None:
         refuse_unapproved_publish(spec)
 
 
-def _report(
-    spec: AssetSpec, runtime: AirflowRuntime, results: Iterable[Any], *, asset_key: str
-) -> dict[str, Any]:
+def _report(spec: AssetSpec, runtime: AirflowRuntime, results: Iterable[Any]) -> dict[str, Any]:
     """Record materializations and in-band checks; fail on a failed status or blocking check."""
-    summary: dict[str, Any] = {"asset": asset_key, "materializations": [], "checks": []}
-    failures: list[str] = []
-    blocking = _blocking_checks(spec)
-    for result in results:
-        if isinstance(result, CheckResult):
-            severity = (result.severity or ("info" if result.passed else "error")).lower()
-            phlo_observe.orchestrator_asset_check(
-                PRODUCER,
-                run_id=runtime.run_id,
-                asset_key=result.asset_key or asset_key,
-                check_name=result.check_name,
-                passed=result.passed,
-                severity=severity,
-            )
-            summary["checks"].append(
-                {
-                    "asset": result.asset_key or asset_key,
-                    "check": result.check_name,
-                    "passed": result.passed,
-                    "severity": severity,
-                    "metadata": _json_safe(dict(result.metadata)),
-                }
-            )
-            if not result.passed and result.check_name in blocking and severity != "warn":
-                failures.append(f"blocking check {result.check_name} failed")
-        elif isinstance(result, MaterializeResult):
-            status = str(result.status or "").lower()
-            if status in _FAILED_STATUSES:
-                detail = failure_detail(result.metadata)
-                failures.append(
-                    f"asset run reported status '{result.status}'"
-                    + (f": {detail}" if detail else "")
-                )
-                continue
-            with phlo_observe.orchestrator_materialization(
-                PRODUCER,
-                run_id=runtime.run_id,
-                asset_key=asset_key,
-                partition_key=runtime.partition_key,
-                rows=_rows_out(result.metadata),
-            ):
-                pass
-            summary["materializations"].append(
-                {
-                    "asset": asset_key,
-                    "partition": runtime.partition_key,
-                    "status": result.status,
-                    "metadata": _json_safe(dict(result.metadata)),
-                }
-            )
-    _record_checks(runtime, asset_key, summary["checks"])
+    summary, failures = summarise_results(PRODUCER, spec, runtime, results)
+    _record_checks(runtime, spec.key, summary["checks"])
     if failures:
-        raise AssetRunFailed(f"{asset_key}: " + "; ".join(failures))
-    if not summary["materializations"]:
-        with phlo_observe.orchestrator_materialization(
-            PRODUCER,
-            run_id=runtime.run_id,
-            asset_key=asset_key,
-            partition_key=runtime.partition_key,
-        ):
-            pass
-        summary["materializations"].append(
-            {"asset": asset_key, "partition": runtime.partition_key, "metadata": {}}
-        )
+        raise AssetRunFailed(f"{spec.key}: " + "; ".join(failures))
     return summary
 
 
@@ -250,17 +164,33 @@ def _record_writes(runtime: AirflowRuntime, summary: Mapping[str, Any]) -> None:
         )
 
 
-def _step(runtime: AirflowRuntime, task_id: str, run: Callable[[], Any]) -> Any:
-    """Run ``run`` inside phlo's run and step telemetry, keeping the project's output."""
+def _step(
+    runtime: AirflowRuntime,
+    task_id: str,
+    run: Callable[[], Any],
+    *,
+    check: str | None = None,
+    notes: Mapping[str, Any] | None = None,
+) -> Any:
+    """Run ``run`` inside phlo's run and step telemetry, keeping the project's output.
+
+    ``notes`` are attributes for the step, which ``run`` may still add to.
+    """
     try:
-        return _observed_step(runtime, task_id, run)
+        return _observed_step(runtime, task_id, run, check, notes or {})
     finally:
         # Airflow ends a task's process without running atexit handlers, so
         # the step's last events (its outcome above all) are delivered here.
         phlo_observe.flush()
 
 
-def _observed_step(runtime: AirflowRuntime, task_id: str, run: Callable[[], Any]) -> Any:
+def _observed_step(
+    runtime: AirflowRuntime,
+    task_id: str,
+    run: Callable[[], Any],
+    check: str | None,
+    notes: Mapping[str, Any],
+) -> Any:
     ti = runtime.context.get("ti")
     retry_number = max(0, int(getattr(ti, "try_number", 1) or 1) - 1)
     with (
@@ -274,7 +204,9 @@ def _observed_step(runtime: AirflowRuntime, task_id: str, run: Callable[[], Any]
         ),
         # A retried task reports its evidence again: not as a replay.
         step_try_scope(retry_number),
-        phlo_observe.orchestrator_step(PRODUCER, name=task_id, airflow_task=task_id) as step,
+        phlo_observe.orchestrator_step(
+            PRODUCER, name=task_id, airflow_task=task_id, check=check, step=notes.get("step")
+        ) as step,
         capture_user_output(),
     ):
         try:
@@ -284,6 +216,9 @@ def _observed_step(runtime: AirflowRuntime, task_id: str, run: Callable[[], Any]
             with suppress(Exception):
                 step.set(**describe_error(exc))
             raise
+        finally:
+            with suppress(Exception):
+                step.set(**notes)
 
 
 def _runtime(spec: AssetSpec, resources: Mapping[str, Any], context: Any) -> AirflowRuntime:
@@ -316,7 +251,7 @@ def run_asset(spec: AssetSpec, resources: Mapping[str, Any], **context: Any) -> 
                 run_id=runtime.run_id,
             )
             raise _fail_without_retry(str(refused)) from refused.__cause__
-        summary = _report(spec, runtime, results, asset_key=spec.key)
+        summary = _report(spec, runtime, results)
         _record_writes(runtime, summary)
         alerting.record_materialized(spec.key)
         return summary
@@ -364,6 +299,7 @@ def run_group(
     except (PhloConfigError, ValueError) as refused:
         raise _fail_without_retry(str(refused)) from refused
     selected = frozenset(spec.key for spec in members)
+    notes = group_step_attributes(selected)
 
     def execute() -> dict[str, Any]:
         result = run_group_function(group, runtime, selected)
@@ -375,12 +311,17 @@ def run_group(
             )
         summaries = []
         failures = []
+        reasons: dict[str, str] = {}
         by_key = {spec.key: spec for spec in members}
         for key, outcomes in result.outcomes.items():
             try:
-                summaries.append(_report(by_key[key], runtime, outcomes, asset_key=key))
+                summaries.append(_report(by_key[key], runtime, outcomes))
             except AssetRunFailed as failed:
                 failures.append(str(failed))
+                reasons[key] = str(failed).removeprefix(f"{key}: ")
+        if reasons or not result.error:
+            built = [summary["asset"] for summary in summaries]
+            notes.update(group_step_attributes(selected, built, reasons, result.outcomes))
         if result.error:
             failures.append(result.error)
         if failures:
@@ -391,7 +332,7 @@ def run_group(
             alerting.record_materialized(spec.key)
         return {"group": group.name, "assets": summaries}
 
-    return _step(runtime, "materialize", execute)
+    return _step(runtime, "materialize", execute, notes=notes)
 
 
 def run_check(
@@ -431,21 +372,9 @@ def run_check(
         severity = (
             result.severity or check.severity or ("info" if result.passed else "error")
         ).lower()
-        phlo_observe.orchestrator_asset_check(
-            PRODUCER,
-            run_id=runtime.run_id,
-            asset_key=check.asset_key,
-            check_name=result.check_name or check.name,
-            passed=result.passed,
-            severity=severity,
+        entry = check_entry(
+            PRODUCER, runtime, check.asset_key, result.check_name or check.name, result, severity
         )
-        entry: dict[str, Any] = {
-            "asset": check.asset_key,
-            "check": result.check_name or check.name,
-            "passed": result.passed,
-            "severity": severity,
-            "metadata": _json_safe(dict(result.metadata)),
-        }
         if candidate.get("phlo/wap_candidate"):
             entry["candidate"] = candidate["phlo/wap_candidate"]
         summary = {**entry, "checks": [entry]}
@@ -459,4 +388,4 @@ def run_check(
             alerting.check_failed(check.asset_key, check.name, runtime.run_id, message)
         return summary
 
-    return _step(runtime, f"check:{check.name}", execute)
+    return _step(runtime, f"check:{check.name}", execute, check=check.name)

@@ -39,6 +39,7 @@ from phlo.cli.output import (
     empty_file_error,
     exclusive_options_error,
     file_read_error,
+    has_terminal,
     missing_query_error,
 )
 from phlo.cli.sql import is_mutating_sql
@@ -120,7 +121,7 @@ def trino_group(ctx: click.Context, trino_args: tuple[str, ...]) -> None:
         )
     _require_container_backend()
     enforce_surface_mutation_authorization("trino", get_trino_cli_adapter)
-    cmd = _trino_exec_base(tty=True)
+    cmd = _trino_exec_base(tty=has_terminal())
     cmd.extend(trino_args)
     result = subprocess.run(cmd, check=False)
     if result.returncode != 0:

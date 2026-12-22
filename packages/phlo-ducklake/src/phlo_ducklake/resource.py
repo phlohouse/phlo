@@ -21,6 +21,7 @@ from typing import Any, Literal
 import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
+from phlo import telemetry
 from phlo.capabilities.change_merge import (
     CURRENT_VIEW_SUFFIX,
     DELETED_AT_COLUMN,
@@ -329,7 +330,10 @@ class DuckLakeResource:
             except Exception:
                 _rollback(conn)
                 raise
-        result = {"rows_inserted": len(incoming), "rows_deleted": rows_deleted}
+            result = {"rows_inserted": len(incoming), "rows_deleted": rows_deleted}
+            _record_commit(
+                conn, self.settings, name, mode, added=len(incoming), removed=rows_deleted
+            )
         logger.info(f"ducklake_{mode}_completed", table_name=str(name), **result)
         return result
 
@@ -573,7 +577,8 @@ class DuckLakeResource:
                 )
                 # A column the additive policy brings in is kept even when no row
                 # changed (it may be hash-excluded); store-only columns are not.
-                if inserted or updated or deleted or view_changed or additions:
+                changed = bool(inserted or updated or deleted or view_changed or additions)
+                if changed:
                     _ensure_snapshot_macro(conn, self.catalog_name)
                     _label_commit(conn, self.catalog_name, name, "merge")
                     conn.execute("COMMIT")
@@ -583,6 +588,10 @@ class DuckLakeResource:
             except Exception:
                 _rollback(conn)
                 raise
+            if changed:
+                _record_commit(
+                    conn, self.settings, name, "merge", added=inserted + updated, removed=deleted
+                )
         result = {
             "rows_inserted": inserted,
             "rows_updated": updated,
@@ -1303,6 +1312,60 @@ def _label_commit(conn: Any, catalog: str, name: TableName, operation: str) -> N
     conn.execute(
         f"CALL {quote_identifier(catalog)}.set_commit_message('phlo', ?, extra_info => ?)",
         [message, json.dumps(info, sort_keys=True)],
+    )
+
+
+def _record_commit(
+    conn: Any,
+    settings: DuckLakeSettings,
+    name: TableName,
+    operation: str,
+    *,
+    added: int,
+    removed: int,
+) -> None:
+    """Record the write this connection just committed in the run it belongs to.
+
+    Small writes are kept inside DuckLake's catalogue instead of in a file;
+    those have no size to report. Nothing here may fail a committed write.
+    """
+    if not telemetry.enabled():
+        return
+    attributes: dict[str, Any] = {
+        "table": str(name),
+        "operation": operation,
+        "rows_added": added,
+        "rows_removed": removed,
+    }
+    try:
+        catalog = quote_identifier(settings.ducklake_catalog_name)
+        metadata = settings.metadata_database()
+        snapshot = int(
+            conn.execute(f"SELECT id FROM {catalog}.last_committed_snapshot()").fetchall()[0][0]
+        )
+        attributes["snapshot_id_after"] = str(snapshot)
+        written, total = conn.execute(
+            "SELECT sum(f.file_size_bytes) FILTER (WHERE f.begin_snapshot = ?), "
+            f"sum(f.file_size_bytes) FROM {metadata}.ducklake_data_file f "
+            f"JOIN {metadata}.ducklake_table t USING (table_id) "
+            f"JOIN {metadata}.ducklake_schema s USING (schema_id) "
+            "WHERE s.schema_name = ? AND t.table_name = ? "
+            "AND t.end_snapshot IS NULL AND s.end_snapshot IS NULL "
+            "AND f.begin_snapshot <= ? AND (f.end_snapshot IS NULL OR f.end_snapshot > ?)",
+            [snapshot, name.namespace, name.table, snapshot, snapshot],
+        ).fetchall()[0]
+        if written is not None:
+            attributes["bytes_written"] = int(written)
+        if total is not None:
+            attributes["table_bytes"] = int(total)
+    except (duckdb.Error, IndexError, TypeError, ValueError):
+        logger.debug("ducklake_commit_size_unavailable", table_name=str(name), exc_info=True)
+    telemetry.emit(
+        "table.commit",
+        category="storage",
+        attributes=attributes,
+        correlation={"table": str(name)},
+        producer="ducklake",
     )
 
 

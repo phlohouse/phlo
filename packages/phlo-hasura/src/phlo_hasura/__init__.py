@@ -19,7 +19,6 @@ Classes:
 Functions:
     track_tables: Auto-track tables in specified schema(s).
     auto_track: Convenience function to auto-track all tables in a schema.
-    auto_track_all: Auto-discover and track all tables in all user schemas.
     export_metadata: Export current Hasura metadata.
     apply_metadata: Apply Hasura metadata from file.
     sync_permissions: Sync permissions from config file.

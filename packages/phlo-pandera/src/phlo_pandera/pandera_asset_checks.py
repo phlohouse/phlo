@@ -65,6 +65,7 @@ from phlo.capabilities.specs import CheckResult
 from phlo.logging import get_logger
 from phlo.operations.parquet_validation import (
     ValidationMode,
+    align_datetime_series,
     evaluate_parquet_contract,
 )
 
@@ -144,11 +145,14 @@ def evaluate_pandera_contract(
             continue
         series = df[column_name]
         if pd.api.types.is_datetime64_any_dtype(series):
+            df[column_name] = align_datetime_series(series, schema.columns[column_name].dtype)
             continue
         if not (pd.api.types.is_object_dtype(series) or pd.api.types.is_string_dtype(series)):
             continue
         with contextlib.suppress(ValueError, TypeError):
-            df[column_name] = pd.to_datetime(series)
+            df[column_name] = align_datetime_series(
+                pd.to_datetime(series), schema.columns[column_name].dtype
+            )
 
     try:
         schema_class.validate(df, lazy=True)

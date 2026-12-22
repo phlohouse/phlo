@@ -14,7 +14,7 @@ Compatibility has more than one audience. A query may continue to parse after a 
 
 ## How Phlo approaches it
 
-Phlo stores schema snapshots in the configured registry database. `phlo contracts snapshot` stores a snapshot for a table, and `phlo contracts check` compares the table with its previous snapshot. Normal materialisation refreshes contracts unless you pass `--no-contract-refresh`.
+Phlo keeps schema snapshots in the project's PostgreSQL. `phlo contracts snapshot` stores one for a table, and `phlo contracts check` compares the newest snapshot with the one before it.
 
 `phlo migrate schema` handles planned changes between quality schemas and storage tables. Its command group includes `diff`, `plan`, `apply`, `history`, contract export, and migration scaffolding. The exact operation depends on whether you are inspecting a difference, preparing a plan, or applying a change.
 
@@ -32,36 +32,48 @@ The normal asset execution path remains Dagster. A contract check is part of the
 
 ## Try it
 
-Create or refresh the contract snapshot for a table:
-
-```bash
-phlo contracts snapshot --table raw.events --schema-file <schema-file>
-phlo contracts check --table raw.events --fail-on breaking
-```
-
-The snapshot command requires `--table` and `--schema-file`. The check command requires `--table` and can use `--fail-on breaking` or `--fail-on warning` when a compatibility result should fail the command.
-
-Inspect the schema migration operations:
+Ask whether the table still matches the schema in your code. In the tutorial project, nothing has changed yet:
 
 ```bash
 phlo migrate schema diff raw.events
-phlo migrate schema plan raw.events
 ```
 
-Prepare a branch for a change:
+```text
+No schema changes detected for raw.events
+```
+
+Record what consumers can rely on today. The first command writes the contract to a file that you can commit, and the second stores it:
 
 ```bash
-phlo branch create feature/schema-change
-phlo branch diff feature/schema-change main
+phlo migrate schema export-contract raw.events --output contracts/events.json
+phlo contracts snapshot --table raw.events --schema-file contracts/events.json
 ```
 
-Run the governance readiness check:
+Now make a change that looks harmless. In `workflows/schemas/csv.py`, change `value: int` to `value: float`, then look again:
 
 ```bash
-phlo governance check
+phlo migrate schema diff raw.events
 ```
 
-Do not apply a migration until you have reviewed its plan and confirmed its target. The migration command changes storage state and should be run only after the compatibility result requires that change.
+```text
+Classification: breaking
+Requires approval: Yes
+
+  Field   Change        Old     New       Classification
+  value   narrow_type   int64   float64   breaking
+```
+
+A `float64` cannot hold every `int64` exactly, so a consumer that joins or groups on `value` could see different results. This is the moment to ask those consumers, while the change is still only in your editor.
+
+Store the new version and compare it with the one before:
+
+```bash
+phlo migrate schema export-contract raw.events --output contracts/events.json --force
+phlo contracts snapshot --table raw.events --schema-file contracts/events.json
+phlo contracts check --table raw.events --fail-on breaking
+```
+
+The check exits with status 1, which is what lets a CI job stop a breaking change from being merged. Change the field back to `int` before you go on.
 
 ## Mental model to keep
 

@@ -73,7 +73,7 @@ def test_reusable_evidence_workflows_do_not_cancel_one_another():
         assert "concurrency" not in definition
 
 
-def test_ci_status_includes_every_installed_provider_artifact_shard():
+def test_ci_runs_every_installed_provider_artifact_shard():
     ci = workflow("ci.yml")["jobs"]
     providers = ci["installed-provider-artifacts"]
     assert providers["strategy"] == {"fail-fast": False, "matrix": {"docker-shard": [0, 1]}}
@@ -84,11 +84,7 @@ def test_ci_status_includes_every_installed_provider_artifact_shard():
     assert "--docker-shard-count 2" in verify["run"]
     assert providers["needs"] == "ci-config"
     assert not providers.get("continue-on-error")
-    assert "installed-provider-artifacts" in ci["ci-status"]["needs"]
-    assert (
-        ci["ci-status"]["steps"][0]["env"]["INSTALLED_PROVIDER_ARTIFACTS"]
-        == "${{ needs.installed-provider-artifacts.result }}"
-    )
+    assert providers["if"] == "fromJSON(inputs.selection).python"
 
 
 def test_release_publishing_requires_a_fresh_all_findings_assessment():

@@ -18,7 +18,7 @@ The `phlo-pandera` package provides Pandera schema validation and quality checks
 
 The provider-neutral rules API can query a materialised table. `not_null`, `unique`, `accepted_values`, `range_between`, and `freshness` describe common expectations. A quality asset can set `blocking=False` when a failed rule should remain visible without preventing completion.
 
-Checks run at different boundaries. Pandera validates the incoming batch while the ingestion asset is preparing rows. Table rules inspect the materialised relation. dbt tests inspect a transformation asset. Dagster brings those results together so you can distinguish a rejected input from a failed downstream model.
+Checks run at different boundaries. Pandera validates the incoming batch while the ingestion asset is preparing rows. Table rules query the table after the write. dbt tests inspect a transformation asset. Dagster brings those results together so you can distinguish a rejected input from a failed downstream model.
 
 Start with the smallest rule that protects a real consumer need. If a report groups by `event_id`, test that the identifier is present and unique. If a status drives a workflow, test its allowed values. If a service needs recent data, add freshness. A long list of generic checks can hide the one rule that should have blocked publication.
 
@@ -30,7 +30,19 @@ The normal path is Dagster. `phlo materialize` runs the asset and records the ch
 
 ## Try it
 
-The tutorial's schema lives in `workflows/schemas/csv.py`. For a table-level rule, reuse the exact declaration from [Add quality checks](../guides/add-quality-checks.md):
+This continues with the tutorial project. First, protect the input. The schema in `workflows/schemas/csv.py` already says which columns a batch must have. Add what their values may be:
+
+```python
+class EventsSchema(pa.DataFrameModel):
+    """CSV demo event records."""
+
+    event_id: str
+    id: int
+    name: str = pa.Field(isin=["alpha", "beta"])
+    value: int = pa.Field(ge=0)
+```
+
+Then protect the result. This rule reads the table after the write. Save it as `workflows/quality/events.py`:
 
 ```python
 import phlo
@@ -42,7 +54,7 @@ from phlo.quality_rules import accepted_values, not_null, unique
     rules=[
         not_null("event_id"),
         unique("event_id"),
-        accepted_values("status", ["open", "closed"]),
+        accepted_values("name", ["alpha", "beta"]),
     ],
     blocking=False,
 )
@@ -50,30 +62,19 @@ def events_quality():
     return None
 ```
 
-Materialise the tutorial asset through Dagster:
+Load the change and run the asset:
 
 ```bash
+phlo services restart --service dagster-code
 phlo materialize dlt_events --partition 2025-01-15
+phlo logs --run last
 ```
 
-Open `http://localhost:10006`, select the `dlt_events` asset, and open the **Checks** pane. A passing run shows a passed check. An invalid row shows a failed check with the check name and violation message.
+The run lists `pandera_contract` under `validate`, before the write, and `events_quality` after it. In Dagster at `http://localhost:10006`, open `dlt_events` and select **Checks** to see the same results.
 
-For an ingestion contract, keep the schema and asset declaration from the guide together. Use `strict_validation=True` when a failure must prevent publication:
+Now add the row `3,gamma,-5` to `data/events.csv` and run the asset again. This time it fails, and `phlo why last-failed` names the two rules that the row broke and confirms that the table did not change. Remove the row before you go on.
 
-```python
-@phlo.ingest.dlt(
-    table_name="events",
-    unique_key="event_id",
-    group="events",
-    validation_schema=EventSchema,
-    strict_validation=False,
-    quality_checks=[no_future_events],
-)
-def events_with_warning(partition_date: str):
-    return load_events(partition_date)
-```
-
-This example is advisory because `strict_validation=False`. Choose the value that matches the consumer risk, then verify the resulting check in Dagster.
+The two checks made different decisions. The schema is blocking, so a bad batch never reaches the table. The rule has `blocking=False`, so it would report a bad table and let the run finish. Decide which one you want by asking what a consumer should do with the data when the check fails.
 
 ## Mental model to keep
 

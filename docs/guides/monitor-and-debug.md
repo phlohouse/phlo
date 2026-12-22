@@ -1,12 +1,12 @@
 # Monitor and debug
 
-This guide uses Phlo's health, status, log, lineage, and metrics commands to narrow a failed run to a service, partition, validation, or catalog problem.
+Find out what is wrong with a project: which run failed, what it was doing, and whether your code, your data or a service caused it.
+
+In a hurry? `phlo why last-failed` names the cause of the most recent failure and the command to run next.
 
 ## Before you start
 
-- You have a project with `.phlo/` initialised and permission to read service logs.
-- The local stack is running, or you have the deployment's Phlo CLI context.
-- You know the asset and partition that failed.
+- You have a project whose stack has been started, and a terminal open in its folder.
 
 ## 1. Check project and service health
 
@@ -18,7 +18,7 @@ phlo status
 phlo services status
 ```
 
-`doctor` summarises environment and live checks, `status` reports assets and runs, and `services status` prints Docker service names, health, and ports. A healthy tutorial stack reports `Summary: 14 ok, 0 warnings, 0 failures, 0 skipped`.
+`doctor` checks your machine, the project and the running services, and prints a fix under each problem. `status` lists every asset with its last run and how fresh it is. `services status` lists the containers, their health and their ports. A healthy project ends `doctor` with `0 warnings, 0 failures`.
 
 ## 2. See what is happening and what is unusual
 
@@ -235,67 +235,56 @@ Naming a service, or passing any of the options below except `--since` and `--fo
 | `--follow` | Keep printing new lines. |
 | `--backend NAME` | Select the container backend (`docker`, `podman`). |
 
-## 5. Inspect lineage, metrics, and the catalog
+## 5. Look at the table and what it feeds
 
-Use metadata commands to establish whether the failure occurred before or after a table commit:
+Check whether the table changed, and which assets read it:
 
 ```bash
-phlo lineage inspect dlt_events
-phlo metrics summary
-phlo tables list
 phlo tables history raw.events
+phlo trino query "SELECT count(*) FROM iceberg.raw.events"
+phlo lineage inspect dlt_events --direction downstream
 ```
 
-`phlo lineage` comes from the `phlo-lineage` package, which `phlo[defaults]` does not include: add it with `uv add phlo-lineage`. Lineage shows upstream and downstream assets, metrics summarises platform measurements, and catalog history proves whether a successful snapshot was committed.
+`phlo tables history` lists every commit to the table with its time, so a run that failed before its write left nothing there.
+
+`phlo lineage` needs one more package: `uv add phlo-lineage`, then `phlo services restart`. It records what each run reads and writes from then on, so an asset appears after its next run.
 
 ## 6. Reproduce one partition
 
-Materialise the failed asset with its exact partition instead of selecting every asset:
+Run the failed asset again for its exact partition:
 
 ```bash
 phlo materialize dlt_events --partition 2025-01-15
 ```
 
-The streamed log identifies the first failing step. A successful retry ends with `Successfully materialized dlt_events` and adds a catalog snapshot.
+The run prints each stage as it happens, and the full tree if it fails. A run that works ends with `Successfully materialized dlt_events`. [Recover a failed run](recover-a-failed-run.md) covers when it is safe to repeat a run, and how to repeat many days.
 
-## 7. Open Observatory when enabled
+## 7. Look in the browser
 
-Observatory is the optional browser surface for asset health, lineage, table previews, quality evidence, and service status. Enable it and regenerate the stack:
-
-```yaml
-infrastructure:
-  services:
-    observatory:
-      enabled: true
-```
+Observatory shows the same runs, plus asset health, table previews and quality results. Add it once:
 
 ```bash
-phlo services init
-phlo services start --service observatory
+phlo services add observatory
 ```
 
-The UI is exposed on port `3001` when the package's default mapping is used. `phlo services ports` is authoritative for a customised deployment.
+Then open `http://localhost:3001`. Dagster at `http://localhost:10006` shows the steps, schedules and asset checks. `phlo services ports` lists the address of everything that is running.
 
-| Failure | First check | Fix |
-| --- | --- | --- |
-| Service unhealthy | `phlo services status` and service logs. | Restart the named service, then inspect its dependency and port mapping. |
-| Partition rejected | Materialisation output and partition format. | Use `--partition YYYY-MM-DD` and confirm the asset declares compatible partitions. |
-| Validation failure | Dagster asset checks and validation log. | Correct the source rows or schema constraint before retrying. |
-| Catalog not found | `phlo tables list` and Nessie/Trino logs. | Start the catalog services and use `phlo trino --catalog iceberg`. |
+## Common problems
 
-## Verify
-
-```bash
-phlo doctor
-phlo metrics summary
-```
-
-The diagnostic summary has no failures, and metrics returns a response rather than an unavailable-backend message.
+| You see | Do this |
+| --- | --- |
+| A service is `unhealthy` or keeps restarting | `phlo logs --all <service> --lines 50`, then `phlo services restart --service <service>`. |
+| A partition is refused | Use `--partition YYYY-MM-DD`, with a date the asset covers. Leave it out for an asset that has no partitions. |
+| Validation failed | `phlo why` names the column and the rule. Fix the data or [the rule](add-quality-checks.md). |
+| `Catalog ... not found` in a query | Name the catalog: `iceberg.raw.events`, not `raw.events`. |
+| Your code change has no effect | `phlo services restart --service dagster-code`. |
+| A new asset does not appear | `phlo doctor`, then `phlo logs --all dagster-code --lines 50` for an import error. |
 
 ## Related
 
+- [Recover a failed run](recover-a-failed-run.md).
+- [Send alerts](send-alerts.md) to hear about a failure without looking.
 - [Test a project](test-a-project.md) for repeatable workflow checks.
 - [Add quality checks](add-quality-checks.md) for validation failures.
-- [Expose data](expose-data.md) for Observatory and API surfaces.
 - [Evidence, audit, and compliance](../concepts/evidence-audit-and-compliance.md) for run records and evidence packs.
 - [Add observability](add-observability.md) for telemetry, logs, metrics, and alerts.

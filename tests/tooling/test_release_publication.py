@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -28,6 +29,8 @@ def test_release_pr_creation_is_preserved_without_tagging_or_rebuild_publication
     assert set(release["jobs"]) == {"release-pr"}
     assert "release pr" in str(release)
     assert "release tag" not in str(release)
+    # A push trigger would rerun the release PR's whole validation after every merge.
+    assert set(release.get("on") or release[True]) == {"schedule", "workflow_dispatch"}
     assert not (WORKFLOWS / "publish.yml").exists()
     assert not (WORKFLOWS / "release-recovery.yml").exists()
 
@@ -418,7 +421,12 @@ def test_rescan_verifies_exact_subject_and_workflow_and_rejects_unsigned_images(
 
 @pytest.mark.parametrize(
     ("branch_change", "rehearses"),
-    [("docs/notes.md", False), ("packages/phlo-x/src/phlo_x/service.yaml", True)],
+    [
+        ("docs/notes.md", False),
+        ("packages/phlo-nessie/src/phlo_nessie/service.yaml", True),
+        ("packages/phlo-trino/src/phlo_trino/audit-service.yaml", True),
+        ("packages/phlo-hasura/src/phlo_hasura/service.yaml", False),
+    ],
 )
 def test_rehearsal_selection_ignores_main_changes_a_stale_branch_lacks(
     tmp_path: Path, branch_change: str, rehearses: bool
@@ -447,7 +455,7 @@ def test_rehearsal_selection_ignores_main_changes_a_stale_branch_lacks(
     git("commit", "-qm", "feature")
     git("checkout", "-q", "main")
     # main moves on with a release-path change the branch has not merged
-    write("packages/phlo-y/src/phlo_y/service.yaml")
+    write("packages/phlo-trino/src/phlo_trino/service.yaml")
     write(".github/workflows/release-build.yml")
     git("add", ".")
     git("commit", "-qm", "main moves")
@@ -469,3 +477,21 @@ def test_rehearsal_selection_ignores_main_changes_a_stale_branch_lacks(
         check=True,
     )
     assert output.read_text().strip() == f"run={str(rehearses).lower()}"
+
+
+def test_rehearsal_selection_covers_every_default_service() -> None:
+    """A package that joins the default install must also start rehearsing its service."""
+    root = WORKFLOWS.parents[1]
+    extras = tomllib.loads((root / "pyproject.toml").read_text())["project"][
+        "optional-dependencies"
+    ]
+    defaults = {re.split(r"[<>=\[ ]", requirement)[0] for requirement in extras["defaults"]}
+    with_services = {path.parts[-4] for path in root.glob("packages/*/src/*/*service.yaml")}
+    select = workflow("release-rehearsal.yml")["jobs"]["select"]
+    script = next(step for step in select["steps"] if step.get("id") == "select")["run"]
+    listed = re.search(r"packages/phlo-\(([^)]+)\)", script)
+    assert listed
+    # Airflow is not a default service, but the release builds its image.
+    assert {f"phlo-{name}" for name in listed[1].split("|")} == (defaults & with_services) | {
+        "phlo-airflow"
+    }

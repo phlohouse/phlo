@@ -8,6 +8,10 @@ release publishes exactly the bytes its own smoke tested.
 
 **Merge the ReleaseX release PR. Nothing else is required.**
 
+**Release PR** (`release.yml`) updates that PR once a day at 01:00 UTC. To
+include what has merged since, run the workflow by hand on `main` first and wait
+for the PR's checks.
+
 Before merging, check that the PR's **Release Rehearsal** is green. It runs the
 same build and artifact golden path as the release, on the release PR itself,
 then signs and verifies every distribution (PEP 740) and image (keyless cosign)
@@ -119,7 +123,7 @@ To release `1.0.0`:
 
 1. Land the reviewed support-manifest change, together with its
    `make docs-reference-generate` output. Do not edit package versions.
-2. The next **Release PR** run proposes `1.0.0` for every workspace package.
+2. The next **Release PR** run (daily, or started by hand) proposes `1.0.0` for every workspace package.
    Confirm that it does and that its Release Rehearsal passes.
 3. Merge the release PR.
 

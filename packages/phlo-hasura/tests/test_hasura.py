@@ -8,16 +8,19 @@ expansion, and metadata import/export diffing.
 
 import json
 import socket
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 import requests
+import yaml
 from phlo.config.secrets import MissingSecretError
 
+import phlo_hasura
 from phlo_hasura.client import HasuraClient
 from phlo_hasura.permissions import HasuraPermissionManager, RoleHierarchy
 from phlo_hasura.sync import HasuraMetadataSync
-from phlo_hasura.track import HasuraTableTracker
+from phlo_hasura.track import DEFAULT_READER_ROLES, HasuraTableTracker, published_schema
 
 
 @pytest.fixture
@@ -146,7 +149,7 @@ class TestHasuraClient:
 
         payload = mock_request.call_args[1]["json"]
         assert payload["type"] == "pg_untrack_table"
-        assert payload["args"] == {"schema": "api", "table": "glucose_readings"}
+        assert payload["args"] == {"table": {"schema": "api", "name": "glucose_readings"}}
 
     @patch("phlo_hasura.client.requests.request")
     def test_create_select_permission(self, mock_request):
@@ -394,6 +397,83 @@ class TestHasuraTableTracker:
 
         assert "glucose_readings" in results
         assert "temp_table" not in results
+
+
+def _hasura_answer(status_code: int, body: dict) -> MagicMock:
+    response = MagicMock(status_code=status_code)
+    response.json.return_value = body
+    return response
+
+
+class TestPublishedTables:
+    """What the post_start hook and ``phlo hasura auto-setup`` leave in Hasura."""
+
+    @patch("phlo_hasura.client.requests.request")
+    def test_select_permission_names_the_schema_and_all_columns(self, mock_request):
+        """Hasura reads a bare table name as public.<name> and ["*"] as a column named *."""
+        mock_request.return_value = _hasura_answer(200, {"message": "success"})
+
+        HasuraClient(admin_secret="test-secret").create_select_permission("marts", "orders", "anon")
+
+        args = mock_request.call_args[1]["json"]["args"]
+        assert args["table"] == {"schema": "marts", "name": "orders"}
+        assert args["permission"]["columns"] == "*"
+        assert args["permission"]["filter"] == {}
+
+    @patch("phlo_hasura.client.requests.request")
+    @patch.object(HasuraTableTracker, "get_foreign_keys", return_value=[])
+    @patch.object(HasuraTableTracker, "get_tables_in_schema", return_value=["orders"])
+    def test_a_second_run_changes_nothing_and_succeeds(self, _tables, _keys, mock_request):
+        mock_request.return_value = _hasura_answer(400, {"code": "already-exists", "error": "x"})
+        tracker = HasuraTableTracker(hasura_client=HasuraClient(admin_secret="test-secret"))
+
+        assert tracker.track_tables("marts", verbose=False) == {"orders": True}
+        assert tracker.setup_default_permissions("marts", verbose=False) == {
+            ("orders", "anon"): True,
+            ("orders", "analyst"): True,
+        }
+
+    @patch("phlo_hasura.client.requests.request")
+    @patch.object(HasuraTableTracker, "get_tables_in_schema", return_value=["orders"])
+    def test_other_errors_are_failures(self, _tables, mock_request):
+        mock_request.return_value = _hasura_answer(400, {"code": "not-exists", "error": "x"})
+        tracker = HasuraTableTracker(hasura_client=HasuraClient(admin_secret="test-secret"))
+
+        assert tracker.track_tables("marts", verbose=False) == {"orders": False}
+
+    @patch("phlo_hasura.client.requests.request")
+    def test_permission_file_replaces_an_existing_permission(self, mock_request):
+        mock_request.side_effect = [
+            _hasura_answer(400, {"code": "already-exists", "error": "x"}),
+            _hasura_answer(200, {"message": "success"}),
+            _hasura_answer(200, {"message": "success"}),
+        ]
+        manager = HasuraPermissionManager(client=HasuraClient(admin_secret="test-secret"))
+
+        results = manager.sync_permissions(
+            {"tables": {"marts.orders": {"select": {"anon": {"columns": ["id"]}}}}}, verbose=False
+        )
+
+        assert results["select"] == {("marts.orders", "anon"): True}
+        assert [call[1]["json"]["type"] for call in mock_request.call_args_list] == [
+            "pg_create_select_permission",
+            "pg_drop_select_permission",
+            "pg_create_select_permission",
+        ]
+
+    def test_callers_without_credentials_act_as_the_role_that_gets_permissions(self):
+        manifest = yaml.safe_load(
+            (Path(phlo_hasura.__file__).parent / "service.yaml").read_text(encoding="utf-8")
+        )
+        role = manifest["compose"]["environment"]["HASURA_GRAPHQL_UNAUTHORIZED_ROLE"]
+        assert role in DEFAULT_READER_ROLES
+
+    def test_only_the_published_schema_is_tracked_by_default(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.delenv("POSTGRES_MART_SCHEMA", raising=False)
+        assert published_schema() == "marts"
+        monkeypatch.setenv("POSTGRES_MART_SCHEMA", "serving")
+        assert published_schema() == "serving"
 
 
 class TestHasuraPermissionManager:

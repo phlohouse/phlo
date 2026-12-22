@@ -2117,7 +2117,7 @@
         "json": true
       },
       "command": "phlo branch diff",
-      "description": "Show differences between branches.",
+      "description": "Show which tables differ between two branches as they are now.",
       "kind": "command",
       "package": "phlo-nessie",
       "parameters": [
@@ -3518,7 +3518,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Path to canonical schema JSON file",
+          "help": "Schema JSON file, such as one from `phlo migrate schema export-contract`",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -5791,9 +5791,9 @@
       "package": "phlo-hasura",
       "parameters": [
         {
-          "default": "api",
+          "default": "<factory:published_schema>",
           "envvar": null,
-          "help": "Schema to auto-track (default: api)",
+          "help": "Schema to auto-track (default: the published schema, marts)",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -5893,14 +5893,14 @@
         "json": true
       },
       "command": "phlo hasura permissions",
-      "description": "Create default SELECT permissions for standard roles (anon, analyst, admin) on all tracked tables in the schema.",
+      "description": "Create default SELECT permissions for standard roles (anon, analyst) on all tracked tables in the schema.",
       "kind": "command",
       "package": "phlo-hasura",
       "parameters": [
         {
-          "default": "api",
+          "default": "<factory:published_schema>",
           "envvar": null,
-          "help": "Schema to set up permissions for (default: api)",
+          "help": "Schema to set up permissions for (default: the published schema, marts)",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -5960,9 +5960,9 @@
       "package": "phlo-hasura",
       "parameters": [
         {
-          "default": "api",
+          "default": "<factory:published_schema>",
           "envvar": null,
-          "help": "Schema to set up relationships for (default: api)",
+          "help": "Schema to set up relationships for (default: the published schema, marts)",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -6096,9 +6096,9 @@
       "package": "phlo-hasura",
       "parameters": [
         {
-          "default": "api",
+          "default": "<factory:published_schema>",
           "envvar": null,
-          "help": "Schema to track tables from (default: api)",
+          "help": "Schema to track tables from (default: the published schema, marts)",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -6265,11 +6265,12 @@
         {
           "choices": [
             "dagster",
-            "airflow"
+            "airflow",
+            "dbos"
           ],
           "default": "dagster",
           "envvar": null,
-          "help": "Orchestrator that runs the project's assets and schedules: dagster, or airflow (Apache Airflow 3 in place of Dagster).",
+          "help": "Orchestrator that runs the project's assets and schedules: dagster, airflow (Apache Airflow 3), or dbos (runs in phlo's own process, no Docker).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -7578,7 +7579,7 @@
         "json": false
       },
       "command": "phlo metrics",
-      "description": "Pipeline and data metrics exposure.",
+      "description": "How recent runs went: counts, durations, and data written.",
       "kind": "group",
       "package": "phlo",
       "parameters": []
@@ -7590,7 +7591,7 @@
         "json": true
       },
       "command": "phlo metrics asset",
-      "description": "Show per-asset metrics.",
+      "description": "Show an asset's recent runs.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -7645,7 +7646,7 @@
         "json": true
       },
       "command": "phlo metrics export",
-      "description": "Export metrics to JSON, CSV, or Prometheus text.",
+      "description": "Export the summary to JSON, CSV, or Prometheus text.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -7689,7 +7690,7 @@
         {
           "default": "24h",
           "envvar": null,
-          "help": "Time period to analyze (e.g., 24h, 7d)",
+          "help": "How far back to look (e.g., 24h, 7d, 2w).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -7727,14 +7728,14 @@
         "json": true
       },
       "command": "phlo metrics summary",
-      "description": "Show key metrics overview.",
+      "description": "Show runs, durations, and data written across the project.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
         {
           "default": "24h",
           "envvar": null,
-          "help": "Time period to analyze (e.g., 24h, 7d)",
+          "help": "How far back to look (e.g., 24h, 7d, 2w).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -8047,7 +8048,7 @@
         "json": true
       },
       "command": "phlo migrate run",
-      "description": "Execute a migration spec.",
+      "description": "Load the source that a migration spec names into its table.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -14990,7 +14991,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Generate coverage report",
+          "help": "Report which lines of workflows/ the tests ran",
           "is_flag": true,
           "kind": "option",
           "multiple": false,

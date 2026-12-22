@@ -49,20 +49,33 @@ grants on them.
 - To serve only chosen models, tag them in dbt (`public`, `analyst`, `admin`)
   and run `phlo postgrest generate-views`. The views land in `api` with
   matching grants.
-- To turn off anonymous reads, set `db-anon-role` in
-  `.phlo/postgrest/conf/postgrest.conf` to a role with no grants. The
-  start hook keeps any role other than the database owner, and ingress
-  (oauth2-proxy) or JWT auth (`phlo postgrest setup-auth`) can then gate
-  access.
+- To turn off anonymous reads, copy `.phlo/postgrest/conf/postgrest.conf` into
+  the project, set its `db-anon-role` to a database role with no grants, and
+  name the copy in `phlo.yaml`. An edit under `.phlo/` itself does not last:
+  `phlo services add` and `phlo services init` write those files again.
+
+  ```yaml
+  infrastructure:
+    services:
+      postgrest:
+        enabled: true
+        files:
+          postgrest/conf/postgrest.conf:
+            source: config/postgrest.conf
+            mode: replace
+  ```
+
+  The sign-in gateway (`phlo services init --auth`) or JWT auth
+  (`phlo postgrest setup-auth`) can then gate access.
 
 ## Usage
 
 ```bash
 # Start with API profile
-phlo services start --profile api
+phlo services add --profile api
 
 # Or start individually
-phlo services start --service postgrest
+phlo services add postgrest
 ```
 
 ## Endpoints

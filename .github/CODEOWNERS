@@ -16,6 +16,7 @@
 
 # Orchestration and transformation
 /packages/phlo-dagster/ @iamgp
+/packages/phlo-dbos/ @iamgp
 /packages/phlo-dbt/ @iamgp
 
 # Storage, catalog, and query

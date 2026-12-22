@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import NoReturn, cast
 
 import click
+from click.core import ParameterSource
 
 import phlo.cli._init_discovery_guard  # noqa: F401
 import phlo.cli._warning_filters  # noqa: F401
@@ -45,7 +46,7 @@ def cli(ctx: click.Context, no_color: bool) -> None:
 
     Build and inspect lakehouse workflows locally with minimal boilerplate.
 
-    Documentation: https://github.com/phlohouse/phlo
+    Documentation: https://phlohouse.com/docs
     """
     if no_color or os.environ.get("NO_COLOR"):
         disable_color(ctx)
@@ -114,7 +115,7 @@ _BUILTIN_COMMANDS = {
     ),
     "metrics": (
         "phlo.cli.commands.metrics:metrics_group",
-        "Pipeline and data metrics exposure.",
+        "How recent runs went: counts, durations, and data written.",
     ),
     "migrate": ("phlo.cli.commands.migrate:migrate_group", "Data migration commands."),
     "operations": (
@@ -291,7 +292,7 @@ def _run_tests_json(command: list[str], *, allow_empty: bool) -> None:
 @cli.command()
 @click.argument("asset_name", required=False)
 @click.option("--local", is_flag=True, help="Run tests locally without Docker")
-@click.option("--coverage", is_flag=True, help="Generate coverage report")
+@click.option("--coverage", is_flag=True, help="Report which lines of workflows/ the tests ran")
 @click.option("-v", "--verbose", is_flag=True, help="Verbose output")
 @click.option("-m", "--marker", help="Run tests with specific pytest marker")
 @json_option
@@ -342,11 +343,13 @@ def test(
         pytest_args.append("-v")
 
     if coverage:
-        pytest_args.extend(["--cov=phlo", "--cov-report=html", "--cov-report=term"])
+        pytest_args.extend(["--cov=workflows", "--cov-report=html", "--cov-report=term"])
 
     command = pytest_args
     if shutil.which("uv") and Path("pyproject.toml").exists():
-        command = ["uv", "run", *pytest_args]
+        # New projects do not declare pytest-cov, so uv adds it for this run only.
+        extra = ["--with", "pytest-cov"] if coverage else []
+        command = ["uv", "run", *extra, *pytest_args]
 
     # Run pytest
     try:
@@ -401,13 +404,22 @@ def _available_service_count() -> int:
         return 0
 
 
-def _render_next_steps(selected_template) -> list[str]:
+def _render_next_steps(selected_template, orchestrator: str = "dagster") -> list[str]:
     """Return the commands that take a new project from files to a running stack.
 
     The generated pyproject depends on ``phlo[defaults]``, so ``uv sync`` installs
     the service plugins and every later command runs in the project environment.
     """
-    template_steps = list(selected_template.metadata.next_steps)
+    from phlo.cli.templates.stacks import runs_here
+
+    template_steps = [
+        step
+        for step in selected_template.metadata.next_steps
+        if orchestrator == "dagster" or "dagster-code" not in step
+    ]
+    if runs_here(orchestrator):
+        own = [step for step in template_steps if not step.startswith("phlo services")]
+        return ["uv sync", *(f"uv run {step}" for step in ["phlo doctor", *own])]
     service_start_steps = [
         step for step in template_steps if step.startswith("phlo services start")
     ] or ["phlo services start"]
@@ -454,7 +466,7 @@ def _has_existing_content(project_dir: Path) -> bool:
     "--stack",
     type=click.Choice(["lakehouse", "ducklake"]),
     default="lakehouse",
-    show_default=True,
+    show_default="lakehouse, or ducklake with --orchestrator dbos",
     help=(
         "Data stack: lakehouse (Iceberg, Nessie, MinIO, Trino) or ducklake "
         "(DuckLake tables on disk, DuckDB queries, no storage services)."
@@ -472,12 +484,12 @@ def _has_existing_content(project_dir: Path) -> bool:
 )
 @click.option(
     "--orchestrator",
-    type=click.Choice(["dagster", "airflow"]),
+    type=click.Choice(["dagster", "airflow", "dbos"]),
     default="dagster",
     show_default=True,
     help=(
-        "Orchestrator that runs the project's assets and schedules: dagster, or "
-        "airflow (Apache Airflow 3 in place of Dagster)."
+        "Orchestrator that runs the project's assets and schedules: dagster, "
+        "airflow (Apache Airflow 3), or dbos (runs in phlo's own process, no Docker)."
     ),
 )
 @click.option(
@@ -525,6 +537,7 @@ def init(
         phlo init notes --stack ducklake   # Tables on local disk, no storage services
         phlo init shop --transform phlo-transform  # SQL models without dbt
         phlo init shop --orchestrator airflow  # Run assets on Apache Airflow
+        phlo init notes --orchestrator dbos  # Tables on local disk and no Docker at all
         phlo init shop --object-store s3://acme-lake/phlo --region eu-west-2
         phlo init shop --object-store gs://acme-lake/phlo   # Google Cloud Storage
         phlo init shop --object-store abfss://lake@acme.dfs.core.windows.net/phlo  # Azure
@@ -566,6 +579,14 @@ def init(
         if not output_json:
             click.echo(f"Creating new project: {project_dir}")
 
+    from phlo.cli.templates.stacks import stack_for
+
+    source = click.get_current_context().get_parameter_source("stack")
+    try:
+        # A default is not a choice: the orchestrator may start on another stack.
+        stack = stack_for(orchestrator, None if source is ParameterSource.DEFAULT else stack)
+    except ValueError as exc:
+        raise click.UsageError(str(exc)) from exc
     _check_object_store_options(stack, object_store, region)
 
     # Check if directory exists and is not empty
@@ -591,7 +612,9 @@ def init(
             region,
             orchestrator=orchestrator,
         )
-        next_steps = _with_object_store_steps(_render_next_steps(selected_template), object_store)
+        next_steps = _with_object_store_steps(
+            _render_next_steps(selected_template, orchestrator), object_store
+        )
 
         if output_json:
             click.echo(
@@ -627,7 +650,7 @@ def init(
             click.echo(f"  {step_number}. {next_step}")
             step_number += 1
 
-        click.echo("\nDocumentation: https://github.com/phlohouse/phlo")
+        click.echo("\nDocumentation: https://phlohouse.com/docs")
 
     except click.ClickException:
         _rollback_failed_init(project_dir, project_existed, before)

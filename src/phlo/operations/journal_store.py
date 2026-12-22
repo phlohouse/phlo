@@ -29,6 +29,7 @@ except ImportError:  # pragma: no cover - exercised by simulating Windows
 else:
     msvcrt = _msvcrt
 
+from phlo.config.process import get_process_settings
 from phlo.operations.journal import (
     OperationJournalEntry,
     OperationJournalState,
@@ -39,6 +40,20 @@ from phlo.operations.journal import (
 )
 
 _MSVCRT_LOCK_SIZE = 1
+
+
+def project_journal_directory() -> Path | None:
+    """Return where this project keeps its operation journal, or None outside a project.
+
+    ``PHLO_OPERATIONS_JOURNAL_DIR`` names it; an initialised project otherwise
+    keeps it in ``.phlo/operations-journal``, which the host and the
+    containers both write to.
+    """
+    settings = get_process_settings()
+    if settings.phlo_operations_journal_dir:
+        return Path(settings.phlo_operations_journal_dir)
+    phlo_dir = Path(settings.get("PHLO_PROJECT_PATH") or ".") / ".phlo"
+    return phlo_dir / "operations-journal" if phlo_dir.is_dir() else None
 
 
 def _lock_exclusive(lock_file: Any) -> None:

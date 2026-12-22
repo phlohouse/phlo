@@ -38,6 +38,7 @@ from phlo.capabilities.specs import CheckResult
 from phlo.exceptions import NonRetryableError
 from phlo.operations.parquet_validation import (
     ValidationMode,
+    align_datetime_series,
     evaluate_parquet_contract,
 )
 
@@ -159,6 +160,8 @@ class PanderaContractEvaluation:
     total_count: int
     sample: list[dict[str, Any]]
     error: str | None = None
+    failed_rows: int | None = None
+    """Rows with at least one failure, or None when a failure is not about one row."""
 
 
 # Not frozen: Python itself sets the traceback and notes of a raised exception,
@@ -196,8 +199,8 @@ class PanderaContractValidationError(NonRetryableError, RuntimeError):
         in ``evaluation``.
         """
         message = "Pandera contract validation failed"
-        failed, total = self.evaluation.failed_count, self.evaluation.total_count
-        if failed > 0 and total > 0:
+        failed, total = self.evaluation.failed_rows, self.evaluation.total_count
+        if failed and total > 0:
             message += f": {failed:,} of {total:,} rows failed"
         rules = _failed_rules(self.evaluation)
         if rules:
@@ -234,6 +237,36 @@ def _nullable_series_for_schema_column(column: Any, size: int) -> pd.Series:
     return pd.Series([None] * size, dtype=dtype)
 
 
+def _evaluate_parquet(
+    paths: Path | list[Path],
+    *,
+    schema_class: type[Any],
+    mode: ValidationMode,
+    batch_size: int,
+    sample_size: int,
+) -> PanderaContractEvaluation:
+    """Validate Parquet frame by frame, adding up the failing rows of each frame."""
+    failed_rows: list[int | None] = []
+
+    def evaluate(frame: pd.DataFrame) -> PanderaContractEvaluation:
+        evaluation = evaluate_pandera_contract(frame, schema_class=schema_class)
+        failed_rows.append(evaluation.failed_rows)
+        return evaluation
+
+    summary = evaluate_parquet_contract(
+        paths,
+        schema_class=schema_class,
+        evaluate=evaluate,
+        mode=mode,
+        batch_size=batch_size,
+        sample_size=sample_size,
+    )
+    known = [rows for rows in failed_rows if rows is not None]
+    return PanderaContractEvaluation(
+        *summary, failed_rows=sum(known) if len(known) == len(failed_rows) else None
+    )
+
+
 def evaluate_pandera_contract_parquet(
     parquet_path: Path,
     *,
@@ -264,15 +297,12 @@ def evaluate_pandera_contract_parquet(
         :func:`evaluate_pandera_contract_parquet_files`: For multiple files.
 
     """
-    return PanderaContractEvaluation(
-        *evaluate_parquet_contract(
-            parquet_path,
-            schema_class=schema_class,
-            evaluate=lambda frame: evaluate_pandera_contract(frame, schema_class=schema_class),
-            mode=mode,
-            batch_size=batch_size,
-            sample_size=sample_size,
-        )
+    return _evaluate_parquet(
+        parquet_path,
+        schema_class=schema_class,
+        mode=mode,
+        batch_size=batch_size,
+        sample_size=sample_size,
     )
 
 
@@ -306,15 +336,12 @@ def evaluate_pandera_contract_parquet_files(
         :func:`evaluate_pandera_contract_parquet`: For single file validation.
 
     """
-    return PanderaContractEvaluation(
-        *evaluate_parquet_contract(
-            parquet_paths,
-            schema_class=schema_class,
-            evaluate=lambda frame: evaluate_pandera_contract(frame, schema_class=schema_class),
-            mode=mode,
-            batch_size=batch_size,
-            sample_size=sample_size,
-        )
+    return _evaluate_parquet(
+        parquet_paths,
+        schema_class=schema_class,
+        mode=mode,
+        batch_size=batch_size,
+        sample_size=sample_size,
     )
 
 
@@ -366,13 +393,20 @@ def evaluate_pandera_contract(
             continue
         series = validated_df[column_name]
         if pd.api.types.is_datetime64_any_dtype(series):
+            aligned = align_datetime_series(series, schema.columns[column_name].dtype)
+            if aligned is not series:
+                if validated_df is df:
+                    validated_df = df.copy()
+                validated_df[column_name] = aligned
             continue
         if not (pd.api.types.is_object_dtype(series) or pd.api.types.is_string_dtype(series)):
             continue
         try:
             if validated_df is df:
                 validated_df = df.copy()
-            validated_df[column_name] = pd.to_datetime(series)
+            validated_df[column_name] = align_datetime_series(
+                pd.to_datetime(series), schema.columns[column_name].dtype
+            )
         except (ValueError, TypeError):
             pass
 
@@ -388,6 +422,11 @@ def evaluate_pandera_contract(
         return PanderaContractEvaluation(
             passed=False,
             failed_count=len(failure_cases),
+            # One row can break several rules, and is still one row. A missing
+            # column has no row index at all.
+            failed_rows=None
+            if failure_cases["index"].isna().any()
+            else int(failure_cases["index"].nunique()),
             total_count=len(validated_df),
             sample=sample,
             error=error_text,
@@ -406,6 +445,7 @@ def evaluate_pandera_contract(
         failed_count=0,
         total_count=len(df),
         sample=[],
+        failed_rows=0,
     )
 
 

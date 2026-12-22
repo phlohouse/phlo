@@ -162,7 +162,19 @@ def test_apply_checks_confirmation_token(provider, tmp_path, expect_success):
         assert "confirmation token does not match the plan token" in result.output
 
 
-def test_apply_fails_closed_without_a_durable_journal(provider, tmp_path) -> None:
+def test_apply_keeps_its_journal_in_the_project(provider, tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".phlo").mkdir()
+    plan = _plan()
+    p = tmp_path / "plan.json"
+    p.write_text(json.dumps(plan))
+    result = _invoke(["apply", "--plan", str(p), "--confirmation-token", plan["plan_token"]])
+    assert result.exit_code == 0, result.output
+    assert list((tmp_path / ".phlo" / "operations-journal").iterdir())
+
+
+def test_apply_fails_closed_without_a_durable_journal(provider, tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
     plan = _plan()
     p = tmp_path / "plan.json"
     p.write_text(json.dumps(plan))

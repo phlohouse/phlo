@@ -298,10 +298,8 @@ def rules(
 
         if kwargs.get("query") is not None:
             raise ValueError("Dataset constraints target named relations, not query overrides")
-        kwargs.setdefault(
-            "asset_key",
-            table.asset_key if isinstance(table, LogicalRelation) else table.split(".")[-1],
-        )
+        if isinstance(table, LogicalRelation):
+            kwargs.setdefault("asset_key", table.asset_key)
         kwargs["query"] = f"SELECT * FROM {_constraint_relation_sql(table)}"
         if isinstance(table, LogicalRelation):
             table = table.relation or ".".join(part for part in (table.schema, table.table) if part)

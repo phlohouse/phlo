@@ -37,6 +37,7 @@ packages = [
     "phlo-clickstack",
     "phlo-core-plugins",
     "phlo-dagster",
+    "phlo-dbos",
     "phlo-dbt",
     "phlo-delta",
     "phlo-dlt",

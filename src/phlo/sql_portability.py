@@ -101,6 +101,8 @@ _GROUP_BY_ALL = frozenset({"bigquery", "clickhouse", "databricks", "duckdb", "sn
 # Dialects whose CAST(text AS DATE) also takes a timestamp string
 # ('2026-01-02 10:00:00'); others, Trino among them, accept only a date.
 _LENIENT_DATE_CAST = frozenset({"duckdb", "postgres", "redshift", "snowflake"})
+# Dialects where a bare TIMESTAMP keeps milliseconds, not microseconds.
+_MILLISECOND_TIMESTAMP = frozenset({"trino"})
 # dbt adapters whose sqlglot dialect has another name.
 _ADAPTER_DIALECTS = {
     "fabric": "tsql",
@@ -371,6 +373,10 @@ def _dcolon_statements(sql: str, read: str) -> set[int]:
 _STAR_MODIFIER_WORDS = frozenset({"EXCLUDE", "EXCEPT", "REPLACE", "RENAME", "ILIKE", "LIKE"})
 
 
+# left(x, 1) and right(x, 1) are calls although both words are join keywords.
+_CALLABLE_TOKENS = frozenset({TokenType.VAR, TokenType.LEFT, TokenType.RIGHT})
+
+
 def _called_names(sql: str, read: str) -> dict[int, set[str]]:
     """Names called as functions in each 1-based statement, as written."""
     found: dict[int, set[str]] = {}
@@ -389,7 +395,7 @@ def _called_names(sql: str, read: str) -> dict[int, set[str]]:
         if token.token_type == TokenType.SEMICOLON:
             statement += 1
         elif (
-            token.token_type == TokenType.VAR
+            token.token_type in _CALLABLE_TOKENS
             and following is not None
             and following.token_type == TokenType.L_PAREN
         ):
@@ -418,6 +424,12 @@ def _syntax_issues(tree: exp.Expr, write: str) -> list[str]:
                     "list the grouping columns"
                 )
                 break
+    if write in _MILLISECOND_TIMESTAMP and _bare_timestamp_columns(tree):
+        reasons.append(
+            f"makes a column with CAST(x AS TIMESTAMP), which keeps only milliseconds on "
+            f"{display_name(write)} and which Iceberg tables and views refuse; "
+            "write TIMESTAMP(6), which both run"
+        )
     for to_char in tree.find_all(exp.ToChar):
         if to_char.args.get("format") is not None and write not in {"snowflake", "oracle"}:
             reasons.append(
@@ -433,6 +445,34 @@ def _syntax_issues(tree: exp.Expr, write: str) -> list[str]:
             )
             break
     return reasons
+
+
+_TIMESTAMP_TYPES = (
+    exp.DataType.Type.TIMESTAMP,
+    exp.DataType.Type.TIMESTAMPNTZ,
+    exp.DataType.Type.TIMESTAMPLTZ,
+    exp.DataType.Type.TIMESTAMPTZ,
+)
+
+
+def _bare_timestamp_columns(tree: exp.Expr) -> list[exp.Cast]:
+    """Casts to TIMESTAMP without a precision whose value is a selected column."""
+    return [
+        cast
+        for select in tree.find_all(exp.Select)
+        for cast in (column.unalias() for column in select.expressions)
+        if isinstance(cast, exp.Cast)
+        and cast.to.is_type(*_TIMESTAMP_TYPES)
+        and not cast.to.expressions
+        and not cast.this.is_string
+    ]
+
+
+def _keep_microseconds(tree: exp.Expr, write: str) -> None:
+    """Spell out microseconds in stored timestamps, in place, where ``write`` needs it."""
+    if write in _MILLISECOND_TIMESTAMP:
+        for cast in _bare_timestamp_columns(tree):
+            cast.to.set("expressions", [exp.DataTypeParam(this=exp.Literal.number(6))])
 
 
 def _config_issues(
@@ -503,7 +543,7 @@ def _statement_issues(
         )
         return issues
     try:
-        target_form = _render(_read_semantics(tree.copy(), read), write)
+        target_form = _render(_read_semantics(tree.copy(), read, write), write)
     except UnsupportedError as exc:
         issues.append(
             PortabilityIssue(source, index, f"{display_name(write)} has no equivalent: {exc}")
@@ -528,6 +568,8 @@ def _statement_issues(
             reparsed = sqlglot.parse_one(_render(tree, read), read=write)
         if isinstance(reparsed, exp.Command) and not isinstance(tree, exp.Command):
             raise ParseError("only read as an opaque command")
+        # Reported by _syntax_issues; the read dialect may also drop a precision given.
+        _keep_microseconds(reparsed, write)
         as_written = _render(reparsed, write)
     except (ParseError, UnsupportedError):
         issues.append(
@@ -566,8 +608,10 @@ def _quiet_sqlglot() -> Generator[None]:
 _PLAIN_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
-def _read_semantics(tree: exp.Expr, read: str) -> exp.Expr:
-    """Make what ``read`` means explicit where other dialects mean something else."""
+def _read_semantics(tree: exp.Expr, read: str, write: str) -> exp.Expr:
+    """Make what ``read`` means explicit where ``write`` means something else."""
+    if read not in _MILLISECOND_TIMESTAMP:
+        _keep_microseconds(tree, write)
     if read not in _LENIENT_DATE_CAST:
         return tree
 
@@ -763,7 +807,7 @@ def port_sql(
         )
     configs = ported
     try:
-        trees = [_read_semantics(tree, read) for tree in _parse(protected, read)]
+        trees = [_read_semantics(tree, read, write) for tree in _parse(protected, read)]
         if any(isinstance(tree, exp.Command) for tree in trees):
             # sqlglot passes statements it cannot read through as text; never rewrite those.
             return PortResult(None, issues)

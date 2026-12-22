@@ -17,6 +17,7 @@ from phlo.capabilities import (
     get_capability_registry,
     register_capability,
 )
+from phlo.capabilities.registry import check_asset_key
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.contracts import SLA, Consumer, normalize_consumers, serialize_sla
 from phlo.logging import get_logger
@@ -103,6 +104,8 @@ def phlo_pandera(
         if not partition_aware:
             full_table = True
 
+        # A guessed key is moved to the asset that writes ``table``, if one does.
+        bind_table = table if asset_key is None else None
         if asset_key is None:
             # Extract table name from fully qualified name
             # e.g., "bronze.weather_observations" -> "weather_observations"
@@ -136,6 +139,7 @@ def phlo_pandera(
             rolling_window_days,
             table,
             contract_tags,
+            bind_table,
         )
 
         _register_quality_checks(
@@ -152,6 +156,7 @@ def phlo_pandera(
             contract_tags,
             blocking,
             warn_threshold,
+            bind_table,
         )
 
         if schema_checks or non_schema_checks:
@@ -176,15 +181,17 @@ def _register_quality_checks(
     contract_tags: dict[str, str],
     blocking: bool,
     warn_threshold: float,
+    bind_table: str | None,
 ) -> None:
     if non_schema_checks:
 
         def quality_check_wrapper(runtime: RuntimeContext) -> CheckResult:
             """Run non-schema checks against the scoped partition, aggregating metadata."""
+            bound_key = check_asset_key(asset_key_value, bind_table)
             partition_key = get_partition_key(runtime)
             partition_key_value = str(partition_key) if partition_key else None
             emitter, telemetry = _make_emitters(
-                runtime, asset_key_value, partition_key_value, "phlo", backend
+                runtime, bound_key, partition_key_value, "phlo", backend
             )
             scope = PartitionScope(
                 partition_key=partition_key,
@@ -199,8 +206,9 @@ def _register_quality_checks(
             try:
                 df = QueryCheckRunner(runtime, final_query, backend, non_schema_checks, scope=scope)
             except Exception as exc:
+                # The run log shows only this message, so it carries the reason.
                 logger.error(
-                    "quality_data_load_failed",
+                    f"quality check could not read {table}: {exc}",
                     table=table,
                     partition_key=partition_key_value,
                     backend=backend,
@@ -227,7 +235,7 @@ def _register_quality_checks(
                 return CheckResult(
                     passed=False,
                     check_name=getattr(func, "__name__", "quality_check"),
-                    asset_key=asset_key_value,
+                    asset_key=bound_key,
                     severity="error",
                     metadata={
                         "reason": "query_failed",
@@ -266,7 +274,7 @@ def _register_quality_checks(
                 return CheckResult(
                     passed=True,
                     check_name=getattr(func, "__name__", "quality_check"),
-                    asset_key=asset_key_value,
+                    asset_key=bound_key,
                     metadata={
                         "rows_validated": 0,
                         "note": "No data available for validation",
@@ -290,7 +298,7 @@ def _register_quality_checks(
                     if not result.passed:
                         all_passed = False
                         logger.warning(
-                            "quality_check_failed",
+                            f"{check.name} failed: {result.failure_message}",
                             check_name=check.name,
                             failure_message=result.failure_message,
                         )
@@ -410,7 +418,7 @@ def _register_quality_checks(
             return CheckResult(
                 passed=all_passed,
                 check_name=getattr(func, "__name__", "quality_check"),
-                asset_key=asset_key_value,
+                asset_key=bound_key,
                 severity=severity,
                 metadata=metadata,
             )
@@ -422,6 +430,7 @@ def _register_quality_checks(
             blocking=blocking,
             description=description,
             tags=dict(contract_tags),
+            table=bind_table,
         )
         register_capability("check", quality_spec)
 
@@ -436,15 +445,17 @@ def _register_schema_checks(
     rolling_window_days: int | None,
     table: str,
     contract_tags: dict[str, str],
+    bind_table: str | None,
 ) -> None:
     if schema_checks:
 
         def pandera_contract_check(runtime: RuntimeContext) -> CheckResult:
             """Run schema-based checks against the scoped partition and emit a CheckResult."""
+            bound_key = check_asset_key(asset_key_value, bind_table)
             partition_key = get_partition_key(runtime)
             partition_key_value = str(partition_key) if partition_key else None
             emitter, telemetry = _make_emitters(
-                runtime, asset_key_value, partition_key_value, "pandera", backend
+                runtime, bound_key, partition_key_value, "pandera", backend
             )
             scope = PartitionScope(
                 partition_key=partition_key,
@@ -459,8 +470,9 @@ def _register_schema_checks(
             try:
                 df = _load_data(runtime, final_query, backend)
             except Exception as exc:
+                # The run log shows only this message, so it carries the reason.
                 logger.error(
-                    "quality_data_load_failed",
+                    f"quality check could not read {table}: {exc}",
                     table=table,
                     partition_key=partition_key_value,
                     backend=backend,
@@ -493,7 +505,7 @@ def _register_schema_checks(
                 return CheckResult(
                     passed=False,
                     check_name=PANDERA_CONTRACT_CHECK_NAME,
-                    asset_key=asset_key_value,
+                    asset_key=bound_key,
                     severity="error",
                     metadata={
                         **contract.to_metadata(),
@@ -532,7 +544,7 @@ def _register_schema_checks(
                 return CheckResult(
                     passed=True,
                     check_name=PANDERA_CONTRACT_CHECK_NAME,
-                    asset_key=asset_key_value,
+                    asset_key=bound_key,
                     metadata={
                         **contract.to_metadata(),
                         "note": "No data available for validation",
@@ -597,7 +609,7 @@ def _register_schema_checks(
             return CheckResult(
                 passed=all_passed,
                 check_name=PANDERA_CONTRACT_CHECK_NAME,
-                asset_key=asset_key_value,
+                asset_key=bound_key,
                 severity=severity,
                 metadata={**contract.to_metadata(), "schemas": schema_names},
             )
@@ -609,6 +621,7 @@ def _register_schema_checks(
             blocking=True,
             description=f"Pandera schema contract for {table}",
             tags=dict(contract_tags),
+            table=bind_table,
         )
         register_capability("check", pandera_spec)
 

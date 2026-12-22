@@ -81,8 +81,8 @@ PHLO_TRANSFORM_WORKSPACE = """# Phlo Transform workspace. SQL models live in tra
 [transform]
 default_materialization = "table"
 
-# Map each source table to the Phlo asset that writes it, so Dagster draws the
-# ingestion -> transform edge. For example:
+# Map each source table to the Phlo asset that writes it, so the orchestrator
+# runs ingestion before the transforms that read it. For example:
 # [phlo_transform.sources]
 # "raw.events" = "dlt_events"
 """
@@ -136,7 +136,10 @@ def apply_transform(project_dir: Path, transform: str) -> None:
 # with each stack's extra; another orchestrator swaps the stack's extra for its
 # orchestrator-free twin (``<stack>-core``) plus the orchestrator's own extra,
 # so only one orchestrator's services join the stack.
-ORCHESTRATORS = ("dagster", "airflow")
+ORCHESTRATORS = ("dagster", "airflow", "dbos")
+# An orchestrator that runs assets on this machine rather than in the stack
+# reaches only the stacks whose data is on this machine too. The first is its default.
+_ORCHESTRATOR_STACKS = {"dbos": ("ducklake",)}
 _CORE_EXTRAS = {"defaults": "lakehouse-core", "ducklake": "ducklake-core"}
 
 
@@ -149,6 +152,54 @@ def _with_env(text: str, key: str, value: str) -> str:
         return text.rstrip("\n") + f"\nenv:\n  {key}: {value}\n"
     line = f"  {key}: {value}\n"
     return text[: block.end()] + "\n" + line + text[block.end() + 1 :]
+
+
+def stack_for(orchestrator: str, stack: str | None) -> str:
+    """The stack to start on: the one asked for, else the orchestrator's default."""
+    stacks = _ORCHESTRATOR_STACKS.get(orchestrator, tuple(STACKS))
+    if stack is None:
+        return stacks[0]
+    if stack not in stacks:
+        raise ValueError(
+            f"{orchestrator} runs assets on this machine, and the {stack} stack's services "
+            f"are reached from inside it; use --stack {stacks[0]}"
+        )
+    return stack
+
+
+def runs_here(orchestrator: str) -> bool:
+    """Whether ``orchestrator`` runs assets on this machine, so a project needs no services."""
+    return orchestrator in _ORCHESTRATOR_STACKS
+
+
+def _rewrite_readme(readme: Path, orchestrator: str) -> None:
+    """Describe the project's own orchestrator where the README describes Dagster."""
+    from phlo.cli.templates._readme import (
+        DAGSTER_README_LINE,
+        SERVICES_README_COMMANDS,
+        SERVICES_README_STEPS,
+    )
+
+    text = readme.read_text(encoding="utf-8") if readme.exists() else ""
+    if DAGSTER_README_LINE not in text or SERVICES_README_STEPS not in text:
+        return  # The template wrote a README of its own.
+    if not runs_here(orchestrator):
+        line = "Airflow is available at http://localhost:10016 when the stack is running."
+        readme.write_text(text.replace(DAGSTER_README_LINE, line), encoding="utf-8")
+        return
+    text = text.replace(SERVICES_README_STEPS, "").replace(
+        DAGSTER_README_LINE,
+        "Assets run on this machine, without Docker. `uv run phlo worker` runs the "
+        "project's schedules\n   for as long as it is up.",
+    )
+    text = text.replace("4. **Verify", "2. **Verify").replace("5. **Run the", "3. **Run the")
+    text = text.replace(
+        "\n".join(SERVICES_README_COMMANDS),
+        "- `phlo materialize ASSET` - Build an asset now\n"
+        "- `phlo worker` - Run the project's schedules\n"
+        "- `phlo status` - Show the latest run of each asset",
+    )
+    readme.write_text(text, encoding="utf-8")
 
 
 def apply_orchestrator(project_dir: Path, orchestrator: str) -> None:
@@ -172,6 +223,7 @@ def apply_orchestrator(project_dir: Path, orchestrator: str) -> None:
         ),
         encoding="utf-8",
     )
+    _rewrite_readme(project_dir / "README.md", orchestrator)
     config = project_dir / "phlo.yaml"
     config.write_text(
         _with_env(config.read_text(encoding="utf-8"), "PHLO_ORCHESTRATOR", orchestrator),

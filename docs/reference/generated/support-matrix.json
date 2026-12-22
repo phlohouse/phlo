@@ -1,5 +1,5 @@
 {
-  "component_count": 127,
+  "component_count": 128,
   "components": [
     {
       "applicable_gates": [
@@ -308,6 +308,15 @@
       "applicable_gates": [],
       "blockers": [],
       "component": "package:phlo-databricks",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "outside_v1",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "package:phlo-dbos",
       "current_maturity": "preview",
       "readiness": "not gated",
       "target_profile": "outside_v1",

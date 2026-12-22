@@ -50,6 +50,27 @@ def get_settings(project_root: Path) -> HasuraClientSettings:
     return HasuraClientSettings()
 
 
+# Hasura's codes for "this is already in the metadata".
+_CONFLICT_CODES = frozenset({"already-tracked", "already-exists"})
+
+
+class HasuraConflictError(requests.RequestException):
+    """The object is already in Hasura's metadata; nothing was changed."""
+
+
+def _error_code(response: requests.Response) -> str | None:
+    try:
+        body = response.json()
+    except ValueError:
+        return None
+    return body.get("code") if isinstance(body, dict) else None
+
+
+def _column_list(columns: list[str] | None) -> list[str] | str:
+    """Return the metadata API's column selection; all columns is the string "*"."""
+    return "*" if not columns or columns == ["*"] else columns
+
+
 def _resolve_hasura_url(url: str) -> str:
     """Resolve a raw Hasura URL to a host-reachable endpoint, applying the
     HASURA_PORT override for Docker-internal hostnames such as 'hasura'.
@@ -150,6 +171,8 @@ class HasuraClient:
             raise
 
         if response.status_code >= 400:
+            if _error_code(response) in _CONFLICT_CODES:
+                raise HasuraConflictError(f"{query_type}: already in Hasura's metadata")
             error_msg = f"Hasura API error ({query_type}): {response.status_code}"
             logger.error(
                 "hasura_metadata_request_failed",
@@ -214,8 +237,7 @@ class HasuraClient:
         data = {
             "type": "pg_untrack_table",
             "args": {
-                "schema": schema,
-                "table": table,
+                "table": {"schema": schema, "name": table},
             },
         }
 
@@ -247,7 +269,7 @@ class HasuraClient:
             filter = {}
 
         permission = {
-            "columns": columns or ["*"],
+            "columns": _column_list(columns),
             "filter": filter,
             "allow_aggregations": True,
         }
@@ -255,8 +277,7 @@ class HasuraClient:
         data = {
             "type": "pg_create_select_permission",
             "args": {
-                "schema": schema,
-                "table": table,
+                "table": {"schema": schema, "name": table},
                 "role": role,
                 "permission": permission,
             },
@@ -290,7 +311,7 @@ class HasuraClient:
             check = {}
 
         permission = {
-            "columns": columns or ["*"],
+            "columns": _column_list(columns),
             "check": check,
         }
 
@@ -300,8 +321,7 @@ class HasuraClient:
         data = {
             "type": "pg_create_insert_permission",
             "args": {
-                "schema": schema,
-                "table": table,
+                "table": {"schema": schema, "name": table},
                 "role": role,
                 "permission": permission,
             },
@@ -329,7 +349,7 @@ class HasuraClient:
             check = {}
 
         permission: dict[str, Any] = {
-            "columns": columns or ["*"],
+            "columns": _column_list(columns),
             "filter": filter,
             "check": check,
         }
@@ -340,8 +360,7 @@ class HasuraClient:
         data = {
             "type": "pg_create_update_permission",
             "args": {
-                "schema": schema,
-                "table": table,
+                "table": {"schema": schema, "name": table},
                 "role": role,
                 "permission": permission,
             },
@@ -365,8 +384,7 @@ class HasuraClient:
         data = {
             "type": "pg_create_delete_permission",
             "args": {
-                "schema": schema,
-                "table": table,
+                "table": {"schema": schema, "name": table},
                 "role": role,
                 "permission": {
                     "filter": filter,
@@ -398,8 +416,7 @@ class HasuraClient:
         data = {
             "type": type_map[permission_type],
             "args": {
-                "schema": schema,
-                "table": table,
+                "table": {"schema": schema, "name": table},
                 "role": role,
             },
         }
@@ -431,8 +448,7 @@ class HasuraClient:
         data = {
             "type": "pg_create_object_relationship",
             "args": {
-                "schema": schema,
-                "table": table,
+                "table": {"schema": schema, "name": table},
                 "name": name,
                 "using": manual_configuration or {},
             },
@@ -471,8 +487,7 @@ class HasuraClient:
         data = {
             "type": "pg_create_array_relationship",
             "args": {
-                "schema": schema,
-                "table": table,
+                "table": {"schema": schema, "name": table},
                 "name": name,
                 "using": manual_configuration or {},
             },

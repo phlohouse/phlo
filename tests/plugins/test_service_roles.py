@@ -413,6 +413,51 @@ def test_without_an_object_store_block_the_bundled_provider_stays() -> None:
     assert services["engine"].depends_on == ["catalog", "minio"]
 
 
+@pytest.mark.parametrize(
+    ("enabled", "disabled", "running"),
+    [
+        (["other-store"], [], "other-store"),
+        (["minio", "other-store"], [], "minio"),
+        # Disabling wins over enabling.
+        (["other-store"], ["other-store"], "minio"),
+        ([], [], "minio"),
+    ],
+)
+def test_enabling_one_object_store_puts_it_in_the_bundled_ones_place(
+    enabled: list[str], disabled: list[str], running: str
+) -> None:
+    other = ServiceDefinition(
+        name="other-store",
+        description="",
+        provides={"object_store": {"endpoint": "http://other:9", "access_key": "k"}},
+    )
+    services = _expand_with_config(
+        [MINIO, MINIO_SETUP, ENGINE],
+        {"services": {"enabled": enabled, "disabled": disabled}},
+        available=(MINIO, MINIO_SETUP, other, ENGINE, CATALOG),
+    )
+    assert services["engine"].depends_on == ["catalog", running]
+    assert ("minio" in services) == (running == "minio")
+    assert ("minio-setup" in services) == (running == "minio")
+
+
+def test_the_api_container_gets_the_selected_stores_address_and_keys() -> None:
+    from phlo.plugins.discovery.services import ServiceDiscovery
+
+    installed = ServiceDiscovery().discover()
+    api = installed.get("phlo-api")
+    if api is None or not {"minio", "rustfs"} <= set(installed):
+        pytest.skip("phlo-api or an object store is not installed")  # reason: optional packages
+    services = _expand_with_config(
+        [api], {"services": {"enabled": ["rustfs"]}}, available=installed.values()
+    )
+    bound = services["phlo-api"]
+    assert "minio" not in services
+    assert "rustfs" in bound.compose["environment"]["ICEBERG_S3_ENDPOINT"]
+    assert bound.secret_env["variables"]["ICEBERG_S3_SECRET_KEY"].startswith("${RUSTFS_SECRET_KEY")
+    assert "ICEBERG_S3_SECRET_KEY" not in bound.compose["environment"]
+
+
 def test_an_object_store_provider_that_is_not_installed_fails_closed() -> None:
     config = {"object_store": {"provider": "nope", "location": "s3://x"}}
     with pytest.raises(ServiceRoleError, match="object_store.provider is 'nope'.*minio"):

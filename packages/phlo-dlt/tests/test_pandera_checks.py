@@ -7,6 +7,8 @@ Int64, datetime64[ns]), and never mutates the input DataFrame.
 
 from __future__ import annotations
 
+from datetime import datetime
+
 import pandas as pd
 import pytest
 from pandera.pandas import DataFrameModel, Field
@@ -120,6 +122,33 @@ def test_a_failed_contract_names_the_columns_and_rules_but_never_the_values(tmp_
     assert "41.25" not in message
 
 
+def test_a_row_that_breaks_two_rules_counts_as_one_failed_row(tmp_path) -> None:
+    class EventSchema(DataFrameModel):
+        name: Series[str] = Field(isin=["alpha", "beta"])
+        value: Series[int] = Field(ge=0)
+
+    path = tmp_path / "events.parquet"
+    pd.DataFrame({"name": ["alpha", "beta", "gamma"], "value": [1, 2, -5]}).to_parquet(path)
+
+    evaluation = evaluate_pandera_contract_parquet_files(
+        [path], schema_class=EventSchema, mode="full", batch_size=2
+    )
+    message = str(PanderaContractValidationError(evaluation=evaluation, parquet_paths=(path,)))
+
+    assert evaluation.failed_count == 2
+    assert "1 of 3 rows failed" in message
+
+
+def test_a_missing_column_is_not_counted_as_a_failed_row() -> None:
+    evaluation = evaluate_pandera_contract(
+        pd.DataFrame({"other": [1, 2]}), schema_class=MultiFileSchema
+    )
+    message = str(PanderaContractValidationError(evaluation=evaluation, parquet_paths=()))
+
+    assert "rows failed" not in message
+    assert "column id is missing" in message
+
+
 def test_a_failed_contract_survives_a_generator_context_manager(tmp_path) -> None:
     """contextlib sets the traceback of an exception passing through it."""
     from contextlib import contextmanager
@@ -177,3 +206,31 @@ def test_full_validation_never_silently_weakens_global_uniqueness(tmp_path) -> N
             mode="full",
             batch_size=2,
         )
+
+
+def test_datetime_column_accepts_staged_utc_microseconds(tmp_path) -> None:
+    """DLT stages every timestamp as UTC microseconds; ``datetime`` means any instant."""
+
+    class Seen(DataFrameModel):
+        at: datetime
+        maybe: datetime = Field(nullable=True)
+
+    path = tmp_path / "seen.parquet"
+    stamp = pd.Timestamp("2025-01-01T12:00:00Z")
+    frame = pd.DataFrame({"at": [stamp, stamp], "maybe": [stamp, None]})
+    frame.astype("datetime64[us, UTC]").to_parquet(path)
+
+    evaluation = evaluate_pandera_contract_parquet_files([path], schema_class=Seen)
+    assert evaluation.passed, evaluation.error
+
+
+def test_datetime_column_keeps_its_instant_for_checks() -> None:
+    """A check on the column sees the UTC wall time, and text still parses."""
+
+    class Seen(DataFrameModel):
+        at: datetime = Field(ge=pd.Timestamp("2025-01-01T10:00:00"))
+
+    aware = pd.DataFrame({"at": pd.to_datetime(["2025-01-01T11:30:00+02:00"])})
+    assert not evaluate_pandera_contract(aware, schema_class=Seen).passed
+    text = pd.DataFrame({"at": ["2025-01-01T10:00:00"]})
+    assert evaluate_pandera_contract(text, schema_class=Seen).passed

@@ -26,6 +26,8 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ".github/workflows/pr.yml"
 SCHEMA = "phlo.merge-validation/v1"
 AGGREGATE = "pr / required"
+# PRs leave these to the merge queue, which runs them even when it reuses a PR run.
+ISOLATED_PREFIX = "ci / python / package tests ("
 
 
 def policy_digest(root: Path = ROOT) -> str:
@@ -62,7 +64,7 @@ def expected_jobs(root: Path = ROOT) -> set[str]:
                 names.add(name)
                 continue
             if "include" in matrix:
-                if matrix["include"] != "${{ fromJSON(needs.ci-config.outputs.groups) }}":
+                if matrix["include"] != "${{ fromJSON(inputs.selection).groups }}":
                     raise ValueError("Unknown dynamic matrix; cannot prove full coverage")
                 entries = groups
             else:
@@ -83,6 +85,14 @@ def expected_jobs(root: Path = ROOT) -> set[str]:
         return names
 
     return expand(WORKFLOW)
+
+
+def queue_only_jobs(expected: set[str]) -> set[str]:
+    """The isolated package tests, which a reused PR run need not have run."""
+    isolated = {name for name in expected if name.startswith(ISOLATED_PREFIX)}
+    if not isolated:
+        raise ValueError("No isolated package tests are configured")
+    return isolated
 
 
 def validate_producer(run: dict, workflow: dict, sha: str) -> None:
@@ -327,7 +337,7 @@ def merged_tree(base: str, head: str) -> str:
 
 
 def tree_reuse(output: Path, *, now: datetime | None = None) -> None:
-    """Reuse a PR run that already proved every configured job on these exact bytes.
+    """Reuse a PR run that proved all but the queue's own jobs on these exact bytes.
 
     The merge queue tests the PR squashed onto the queue base. When the PR's own
     validation ran the full job set on a byte-identical tree, rerunning it proves
@@ -366,6 +376,7 @@ def tree_reuse(output: Path, *, now: datetime | None = None) -> None:
         if record != {"tree": tree, "head": head, "run_id": run["id"]}:
             raise ValueError("The PR run tested a different tree")
         expected = expected_jobs()
+        expected -= queue_only_jobs(expected)
         successful_jobs(settled_jobs(run, expected), expected, head)
         decision.update(
             reused=True,
@@ -400,7 +411,8 @@ def reused_pull_run(queue: dict, workflow: dict, sha: str, destination: Path) ->
     """Main reuses a queue entry that reused a PR run only after re-proving that run.
 
     The queue run itself must be complete and green (dependency risk and container
-    policy ran there against the queue base), and the PR run it named must still
+    policy ran there against the queue base) and have run the isolated package
+    tests itself, and the PR run it named must still
     be the fresh, complete, green run of the identical tree.
     """
     decision = reused_queue_entry(queue, destination / "queue")
@@ -420,7 +432,9 @@ def reused_pull_run(queue: dict, workflow: dict, sha: str, destination: Path) ->
     if record != {"tree": tree, "head": run["head_sha"], "run_id": run["id"]}:
         raise ValueError("The PR run tested a different tree")
     expected = expected_jobs()
-    successful_jobs(run_jobs(run), expected, run["head_sha"])
+    isolated = queue_only_jobs(expected)
+    successful_jobs(run_jobs(run), expected - isolated, run["head_sha"])
+    successful_jobs(run_jobs(queue), isolated, sha)
     assessment_record(queue, destination / "assessment")
     return run["id"]
 

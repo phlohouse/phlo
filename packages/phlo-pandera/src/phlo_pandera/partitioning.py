@@ -17,7 +17,7 @@ Example:
         full_table=False,
     )
     sql = apply_partition_scope("SELECT * FROM events", scope=scope)
-    # Result: SELECT * FROM events\nWHERE _phlo_partition_date = DATE '2024-01-15'
+    # Result: SELECT * FROM events\nWHERE _phlo_partition_date = '2024-01-15'
 
     # Rolling window (last 7 days)
     scope = PartitionScope(
@@ -49,6 +49,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+
+from phlo.helpers.lineage import PHLO_PARTITION_COLUMN
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,7 +145,7 @@ def apply_partition_scope(sql: str, *, scope: PartitionScope) -> str:
             full_table=False,
         )
         result = apply_partition_scope("SELECT * FROM events", scope=scope)
-        # Returns: SELECT * FROM events\nWHERE _phlo_partition_date = DATE '2024-01-15'
+        # Returns: SELECT * FROM events\nWHERE _phlo_partition_date = '2024-01-15'
 
         # Apply rolling window
         scope = PartitionScope(
@@ -163,30 +165,40 @@ def apply_partition_scope(sql: str, *, scope: PartitionScope) -> str:
 
     if scope.partition_key is not None:
         return _append_where(
-            sql, f"{scope.partition_column} = {_date_literal(scope.partition_key)}"
+            sql,
+            f"{scope.partition_column} = {_date_literal(scope.partition_key, scope.partition_column)}",
         )
 
     if scope.rolling_window_days is None:
         return sql
 
     cutoff = datetime.now(UTC).date() - timedelta(days=scope.rolling_window_days)
-    return _append_where(sql, f"{scope.partition_column} >= {_date_literal(cutoff.isoformat())}")
+    literal = _date_literal(cutoff.isoformat(), scope.partition_column)
+    return _append_where(sql, f"{scope.partition_column} >= {literal}")
 
 
-def _date_literal(value: str) -> str:
-    """Format a SQL date literal.
+def _date_literal(value: str, column: str) -> str:
+    """Format an ISO date (YYYY-MM-DD) as the literal ``column`` is compared with.
 
-    Converts an ISO date string (YYYY-MM-DD) to a SQL DATE literal expression.
+    Phlo stores its own ``_phlo_partition_date`` as ISO text, which sorts by date,
+    and Trino refuses to compare text with a DATE. Text also keeps an unpartitioned
+    load in a rolling window: its rows say ``unpartitioned``, which sorts after any
+    date. Any other column is a DATE.
 
     Example:
         ```python
-        _date_literal("2024-01-15")
+        _date_literal("2024-01-15", "_phlo_partition_date")
+        # Returns: "'2024-01-15'"
+        _date_literal("2024-01-15", "event_date")
         # Returns: "DATE '2024-01-15'"
         ```
 
     """
 
-    return f"DATE '{value}'"
+    escaped = value.replace("'", "''")
+    if column.rsplit(".", 1)[-1].strip('"`').lower() == PHLO_PARTITION_COLUMN:
+        return f"'{escaped}'"
+    return f"DATE '{escaped}'"
 
 
 def _append_where(sql: str, condition: str) -> str:

@@ -206,6 +206,8 @@ def explain(root: Path, summary: journal.RunSummary, asset: str | None) -> Answe
     """Build the answer for one run, about one asset when one was named."""
     tree = build_run_tree(summary.run_id, services.run_events(root, summary.run_id))
     cut_off = False
+    # An asset without a result may still be at work, or have been stopped.
+    pending = tree.status in {"running", "cancelled"}
     if asset is not None:
         # Other assets in the same run have their own answer. A run cut off
         # by its container has no step for the asset, only the asset's name.
@@ -213,7 +215,7 @@ def explain(root: Path, summary: journal.RunSummary, asset: str | None) -> Answe
         tree = tree if cut_off else tree.only({asset})
     subject = asset or f"run {short_run_id(tree.run_id)}"
     short = short_run_id(tree.run_id)
-    if asset is not None and not tree.steps and not cut_off:
+    if asset is not None and not tree.steps and not cut_off and not pending:
         return Answer(
             subject=subject,
             status="not_run",
@@ -234,7 +236,7 @@ def explain(root: Path, summary: journal.RunSummary, asset: str | None) -> Answe
         )
     good = earlier_good_runs(root, tree)
     diff = compare(tree, good) if good else None
-    cause = tree.cause()
+    cause = tree.cause(asset)
     since, runs = _failing_since(root, tree, asset)
     attempts = cause.attempts if cause else 1
     answer = Answer(
@@ -269,9 +271,9 @@ def explain(root: Path, summary: journal.RunSummary, asset: str | None) -> Answe
     answer.next_steps = [(f"phlo logs --run {short}", "the full run")]
     if diff is not None:
         answer.next_steps.append((f"phlo logs --run {short} --diff", "against the last good run"))
-    target = asset or (tree.steps[0].key if tree.steps else None)
+    target = asset or (",".join(tree.steps[0].assets) if tree.steps else None)
     if target:
-        key = tree.partitions.get(target)
+        key = tree.partitions.get(target) or (tree.partition if "," in target else None)
         partition = f" --partition {key}" if key else ""
         command = "phlo try run" if tree.private else "phlo materialize"
         answer.next_steps.append((f"{command} {target}{partition}", "try again"))

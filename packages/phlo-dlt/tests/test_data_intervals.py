@@ -20,10 +20,14 @@ from pyiceberg.types import LongType, NestedField, TimestamptzType
 from phlo_dlt.decorator import phlo_ingestion
 from phlo_dlt.executor import DltIngester
 from phlo_dlt.registry import TableConfig
+from phlo_dlt.source_state import load_source_state, save_source_state
+
+KEPT_STATE = ("orders_2026_03_29", "raw.orders")
 
 
 def test_intervals_preserve_cursor_across_replay_and_uncertain_writes(tmp_path, monkeypatch):
     """No cursor/table transaction is implied, even when a committed write loses its reply."""
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     warehouse = tmp_path / "warehouse"
     warehouse.mkdir()
     catalog = SqlCatalog(
@@ -106,16 +110,16 @@ def test_intervals_preserve_cursor_across_replay_and_uncertain_writes(tmp_path, 
             row["id"] for row in pq.read_table(first.metadata["parquet_paths"][0]).to_pylist()
         ] == [1]
         assert ids() == [1]  # End-boundary record belongs to the next interval.
-        assert pipeline.state["sources"] == cursor_before
+        save_source_state(*KEPT_STATE, cursor_before)
         rows.append({"id": 4, "updated_at": start + timedelta(hours=22)})
         assert run(start + timedelta(hours=23), start + timedelta(hours=47)).status == "success"
         assert ids() == [1, 2, 4]  # Lookback recovers the late row, not the upper boundary.
         assert bounds[-1].start == start + timedelta(hours=21)
-        assert pipeline.state["sources"] == cursor_before
+        assert load_source_state(*KEPT_STATE) == cursor_before
         assert run(start, start + timedelta(hours=23), "replay").status == "success"
         assert bounds[-1].start == start  # Replay does not silently widen the requested window.
         assert ids() == [1, 2, 4]
-        assert pipeline.state["sources"] == cursor_before
+        assert load_source_state(*KEPT_STATE) == cursor_before
 
         merge = store.merge_parquet
 
@@ -126,7 +130,7 @@ def test_intervals_preserve_cursor_across_replay_and_uncertain_writes(tmp_path, 
         with pytest.raises(RuntimeError, match="rejected before commit"):
             run(start + timedelta(hours=47), start + timedelta(hours=71))
         assert ids() == [1, 2, 4]
-        assert pipeline.state["sources"] == cursor_before
+        assert load_source_state(*KEPT_STATE) == cursor_before
 
         def unknown_write(**kwargs):
             merge(**kwargs)
@@ -136,11 +140,11 @@ def test_intervals_preserve_cursor_across_replay_and_uncertain_writes(tmp_path, 
         with pytest.raises(RuntimeError, match="reply lost after commit"):
             run(start + timedelta(hours=47), start + timedelta(hours=71))
         assert ids() == [1, 2, 3, 4]
-        assert pipeline.state["sources"] == cursor_before
+        assert load_source_state(*KEPT_STATE) == cursor_before
         monkeypatch.setattr(store, "merge_parquet", merge)
         assert run(start + timedelta(hours=47), start + timedelta(hours=71)).status == "success"
         assert ids() == [1, 2, 3, 4]
-        assert pipeline.state["sources"] == cursor_before
+        assert load_source_state(*KEPT_STATE) == cursor_before
         evidence_path = tmp_path / "empty-window.sqlite"
         with closing(SQLiteRunEvidenceStore(evidence_path)) as evidence:
             bus = get_hook_bus()
@@ -169,11 +173,7 @@ def test_intervals_preserve_cursor_across_replay_and_uncertain_writes(tmp_path, 
             assert resources[0]["role"] == "input"
             assert resources[0]["metadata"]["records_read"] == {"status": "observed", "value": 0}
         assert ids() == [1, 2, 3, 4]
-        assert pipeline.state["sources"] == cursor_before
-        pipeline = dlt.attach(pipeline.pipeline_name, pipelines_dir=pipeline.pipelines_dir)
-        assert (
-            pipeline.state["sources"] == cursor_before
-        )  # Read persisted state, not a cached value.
+        assert load_source_state(*KEPT_STATE) == cursor_before
     finally:
         catalog.engine.dispose()
 

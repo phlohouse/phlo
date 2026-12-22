@@ -15,6 +15,13 @@ DEPENDENCY_PATTERN = re.compile(r"^(phlo(?:-[a-z0-9-]+)?)\b")
 # Supported Python versions; every package test group runs on each one.
 # Images and the runtime baseline ship 3.12 (ADR 0059). 3.13 runs nightly.
 PYTHON_VERSIONS = ("3.12",)
+# Files that can break the isolated tests of any package.
+EVERY_GROUP_INPUTS = {
+    "pyproject.toml",
+    "uv.lock",
+    ".github/ci-package-groups.json",
+    ".github/workflows/ci.yml",
+}
 
 
 def inert_doc(path: str) -> bool:
@@ -33,10 +40,9 @@ def select(paths: set[str], root: Path = ROOT) -> dict[str, object]:
 
     Workspace coverage runs every package's tests on each PR. The isolated
     package groups add a check of each package's declared dependencies. They
-    run for an empty diff (the merge queue, manual runs and nightly), when a
-    dependency manifest changes, and on every broad PR: a broad PR then proves
-    the full job set, so the merge queue can reuse that run for an identical
-    tree instead of repeating it.
+    run for an empty diff (the merge queue, manual runs and nightly) and when a
+    PR changes a dependency manifest or the groups themselves. The merge queue
+    always runs them, also when it reuses a PR run for the other lanes.
     """
     groups = {
         group: packages.split()
@@ -108,12 +114,11 @@ def select(paths: set[str], root: Path = ROOT) -> dict[str, object]:
         or any(path.startswith("packages/") and len(path.split("/")) < 3 for path in paths)
         or any(not path.startswith("packages/") and not inert_doc(path) for path in paths)
     )
-    workspace_manifest = bool({"pyproject.toml", "uv.lock"} & paths)
-    if not paths or workspace_manifest or broad:
+    if not paths or EVERY_GROUP_INPUTS & paths:
         isolated = package_groups(package_names)
         isolated_reason = (
             "empty diff (merge queue, manual or nightly), workspace dependency manifest, "
-            "or a broad change whose full run the merge queue can reuse"
+            "or a change to the package groups"
         )
     else:
         isolated = package_groups(with_dependents(manifests))
@@ -121,7 +126,7 @@ def select(paths: set[str], root: Path = ROOT) -> dict[str, object]:
             "dependency manifests and reverse dependencies: "
             + ", ".join(sorted(with_dependents(manifests)))
             if manifests
-            else "no dependency manifest changes; workspace coverage runs package tests"
+            else "no dependency manifest changes; the merge queue runs the isolated groups"
         )
 
     if broad:
