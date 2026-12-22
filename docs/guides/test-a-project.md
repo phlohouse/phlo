@@ -17,7 +17,7 @@ def test_each_row_gets_an_id_for_its_day():
 ```
 
 ```bash
-phlo test
+uv run phlo test
 ```
 
 A new project has no tests, and `phlo test` says so and passes. From now on it fails when a test fails.
@@ -84,8 +84,8 @@ def test_every_page_is_read():
 Two commands check the parts that Phlo reads, without running anything:
 
 ```bash
-phlo workflow check workflows/ingestion/
-phlo schema validate workflows/schemas/csv.py
+uv run phlo workflow check workflows/ingestion/
+uv run phlo schema validate workflows/schemas/csv.py
 ```
 
 `workflow check` imports each workflow, checks its cron expression and its arguments, and compares it with its schema. `schema validate` checks the fields and constraints of one schema file.

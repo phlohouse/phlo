@@ -59,8 +59,8 @@ The Sling package adds `replication/sling.yaml` and a sample `data/events.csv`. 
 List templates before creating a project when you need to compare their generated package sets.
 
 ```bash
-phlo init --list-templates
-phlo init my-project --template minimal
+uvx --from "phlo[defaults]" phlo init --list-templates
+uvx --from "phlo[defaults]" phlo init my-project --template minimal
 ```
 
 The generated README records template-specific next steps.

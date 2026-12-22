@@ -48,25 +48,25 @@ def csv_events(partition_date: str) -> object:
 Materialise one completed partition through Dagster:
 
 ```bash
-phlo materialize dlt_events --partition 2025-01-15
+uv run phlo materialize dlt_events --partition 2025-01-15
 ```
 
 Inspect the resulting tables:
 
 ```bash
-phlo tables list
+uv run phlo tables list
 ```
 
 Load a range of completed partitions with one Dagster run per partition:
 
 ```bash
-phlo backfill dlt_events --start-date 2025-01-01 --end-date 2025-01-14
+uv run phlo backfill dlt_events --start-date 2025-01-01 --end-date 2025-01-14
 ```
 
 Use `--parallel` when the source and storage can handle concurrent work:
 
 ```bash
-phlo backfill dlt_events --start-date 2025-01-01 --end-date 2025-01-14 --parallel 4
+uv run phlo backfill dlt_events --start-date 2025-01-01 --end-date 2025-01-14 --parallel 4
 ```
 
 The backfill command also accepts `--partitions`, `--resume`, `--dry-run`, `--delay`, and `--json`. Check the command reference when you need one of those options.

@@ -12,7 +12,7 @@ Use this runbook to back up a whole Phlo lakehouse and restore it in place. It w
 ## 1. Create a backup
 
 ```bash
-phlo backup create --reason "before schema change"
+uv run phlo backup create --reason "before schema change"
 ```
 
 The command prints the backup id, for example `20261202T215903Z-5216c0`, and the restore command for it. The set is written to `.phlo/backups/<id>/`.
@@ -20,7 +20,7 @@ The command prints the backup id, for example `20261202T215903Z-5216c0`, and the
 ## 2. Verify it
 
 ```bash
-phlo backup verify <backup-id>
+uv run phlo backup verify <backup-id>
 ```
 
 Verification checks the manifest and the SHA-256 of every file. Copy the set off the host, for example with `rsync -a .phlo/backups/<backup-id> <remote>/`, and verify the copy there too. The set contains your generated secrets. Store it like a secret. In a project that encrypts them with `phlo secrets encrypt`, the set holds only the encrypted `.phlo/secrets.sops.env`, but it still holds the data, so store it carefully. Restoring on another machine needs the project's age key there; see [Manage secrets](manage-secrets.md).
@@ -28,7 +28,7 @@ Verification checks the manifest and the SHA-256 of every file. Copy the set off
 ## 3. See what a restore would replace
 
 ```bash
-phlo restore <backup-id>
+uv run phlo restore <backup-id>
 ```
 
 Without `--confirm` the command only verifies the set and lists the databases, volumes and project paths it would replace, followed by the exact command to run.
@@ -36,7 +36,7 @@ Without `--confirm` the command only verifies the set and lists the databases, v
 ## 4. Restore
 
 ```bash
-phlo restore <backup-id> --confirm <backup-id>
+uv run phlo restore <backup-id> --confirm <backup-id>
 ```
 
 The restore stops the stack, replaces secrets, project state, volumes and every PostgreSQL database, checks row counts and digests against the backup, and then recreates the services that were running. Add `--no-restart` to leave the stack stopped.
@@ -44,7 +44,7 @@ The restore stops the stack, replaces secrets, project state, volumes and every 
 To restore a copied set, pass its path instead of the id:
 
 ```bash
-phlo restore /path/to/<backup-id> --confirm <backup-id>
+uv run phlo restore /path/to/<backup-id> --confirm <backup-id>
 ```
 
 ## Send sets to an S3 bucket
@@ -70,10 +70,10 @@ BACKUP_REMOTE_SECRET_KEY=...
 Now `phlo backup create` uploads each finished set as well. Then:
 
 ```bash
-phlo backup list --remote                       # sets in the bucket
-phlo backup verify <backup-id> --remote         # downloads it if needed, then checks every digest
-phlo restore <backup-id> --remote --confirm <backup-id>
-phlo backup push <backup-id>                    # retry an upload that failed
+uv run phlo backup list --remote                       # sets in the bucket
+uv run phlo backup verify <backup-id> --remote         # downloads it if needed, then checks every digest
+uv run phlo restore <backup-id> --remote --confirm <backup-id>
+uv run phlo backup push <backup-id>                    # retry an upload that failed
 ```
 
 Things to know:
@@ -103,10 +103,10 @@ or pass `--online` once. PostgreSQL is dumped while everything runs, then the ob
 Off by default. One command installs a nightly backup in your machine's scheduler (cron on Linux and macOS, Task Scheduler on Windows) and records it in `phlo.yaml`:
 
 ```bash
-phlo backup schedule enable                 # 02:00 every night, host local time
-phlo backup schedule enable --cron "0 */6 * * *"
-phlo backup schedule status                 # next run, last run, any problem
-phlo backup schedule disable
+uv run phlo backup schedule enable                 # 02:00 every night, host local time
+uv run phlo backup schedule enable --cron "0 */6 * * *"
+uv run phlo backup schedule status                 # next run, last run, any problem
+uv run phlo backup schedule disable
 ```
 
 Each run is `phlo backup run`: create a set (online if `backup.online` is set), upload it if `backup.remote` is set, and prune if `backup.retention` is set. Output goes to `.phlo/logs/backup-schedule.log`. `phlo doctor` reports a failed or missed run. The machine must be on and Docker running at the scheduled time. On macOS, a project under `~/Documents`, `~/Desktop` or `~/Downloads` needs Full Disk Access for `cron`; elsewhere it works as is.
@@ -124,8 +124,8 @@ backup:
 ```
 
 ```bash
-phlo backup prune           # what would be deleted
-phlo backup prune --apply   # delete it
+uv run phlo backup prune           # what would be deleted
+uv run phlo backup prune --apply   # delete it
 ```
 
 A set is kept if any rule keeps it. The newest set and any set an upgrade can roll back to are always kept. Scheduled runs prune automatically.
@@ -135,16 +135,16 @@ A set is kept if any rule keeps it. The newest set and any set an upgrade can ro
 Off by default. Point-in-time recovery takes PostgreSQL's databases (the Nessie catalogue, Dagster and the API) back to any moment, for example just before a bad deploy dropped a table.
 
 ```bash
-phlo backup pitr enable     # archive PostgreSQL's WAL; recreates PostgreSQL
-phlo backup create          # a base backup to recover from
-phlo backup pitr status     # how far back you can go
+uv run phlo backup pitr enable     # archive PostgreSQL's WAL; recreates PostgreSQL
+uv run phlo backup create          # a base backup to recover from
+uv run phlo backup pitr status     # how far back you can go
 ```
 
 To recover:
 
 ```bash
-phlo restore --to 2026-12-08T14:30:00Z                # shows the base backup it will use
-phlo restore --to 2026-12-08T14:30:00Z --confirm <base-backup-id>
+uv run phlo restore --to 2026-12-08T14:30:00Z                # shows the base backup it will use
+uv run phlo restore --to 2026-12-08T14:30:00Z --confirm <base-backup-id>
 ```
 
 The stack stops, the current PostgreSQL data is kept as a volume named `<volume>-before-pitr-<time>`, and PostgreSQL replays its archive up to that time. Only PostgreSQL changes: the object store keeps its files, so an Iceberg table comes back to the snapshot it had at that time. Recover to a moment within your snapshot retention window, since files that snapshot expiry removed later cannot come back. Keep scheduled backups running: recovery reaches back only to the oldest kept base backup.

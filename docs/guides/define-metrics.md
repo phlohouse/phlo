@@ -59,8 +59,8 @@ metrics:
 Check the definitions:
 
 ```bash
-phlo semantic validate
-phlo semantic list
+uv run phlo semantic validate
+uv run phlo semantic list
 ```
 
 ## 2. Ask for metrics
@@ -87,8 +87,8 @@ The select list names metrics and dimensions (`AS` renames them), `GROUP BY` is 
 From the **command line**:
 
 ```bash
-phlo semantic query -m revenue -m average_order_value -b region -b ordered_at__month --limit 20
-phlo semantic compile -m revenue -b region   # the SQL it runs
+uv run phlo semantic query -m revenue -m average_order_value -b region -b ordered_at__month --limit 20
+uv run phlo semantic compile -m revenue -b region   # the SQL it runs
 ```
 
 `phlo semantic query` runs inside the service that is the query engine's client (phlo-api in a standard stack), where the engine's credentials are. `--local` runs it in your shell instead.
@@ -108,8 +108,8 @@ On the Observatory **Metrics** page, the Semantic layer view lists the metrics. 
 ## 3. Publish to BI tools
 
 ```bash
-phlo semantic publish            # every installed BI tool that takes semantic models
-phlo semantic publish --dry-run  # what would change
+uv run phlo semantic publish            # every installed BI tool that takes semantic models
+uv run phlo semantic publish --dry-run  # what would change
 ```
 
 With Superset, each semantic model becomes a dataset of the same name on the database that points at the query engine. The dataset exposes every dimension the model can reach as a column, marks time dimensions as temporal, and carries the model's metrics as saved metrics. `phlo services start` publishes them too, so a fresh stack has them. Phlo only changes or removes datasets it published itself. If a dataset with the same name already exists, publishing stops and says so. Metrics you add to a published dataset in Superset stay there: phlo updates and removes only the metrics it wrote.

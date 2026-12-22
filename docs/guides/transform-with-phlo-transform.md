@@ -9,10 +9,10 @@ phlo-transform is a supported alternative to dbt on both stacks: Trino on Iceber
 ## Start a project on phlo-transform
 
 ```bash
-phlo init shop --transform phlo-transform            # Trino, Iceberg, Nessie
-phlo init notes --stack ducklake --transform phlo-transform
+uvx --from "phlo[defaults]" phlo init shop --transform phlo-transform            # Trino, Iceberg, Nessie
+uvx --from "phlo[defaults]" phlo init notes --stack ducklake --transform phlo-transform
 cd shop && uv sync
-phlo services init && phlo services start
+uv run phlo services init && uv run phlo services start
 ```
 
 `--transform phlo-transform` adds the `phlo[transform]` extra, selects phlo-transform as the transformation provider in `phlo.yaml`, and writes an empty `phlo.toml` workspace with a `transforms/` folder for models.
@@ -40,8 +40,8 @@ A model declared `-- @incremental partition=<column>` with one date column becom
 On the command line:
 
 ```bash
-phlo transform run --select analytics.daily_orders --partition-key 2026-09-10
-phlo transform run --select analytics.orders --full-refresh
+uv run phlo transform run --select analytics.daily_orders --partition-key 2026-09-10
+uv run phlo transform run --select analytics.orders --full-refresh
 ```
 
 ### Engine on the host
@@ -104,16 +104,16 @@ This provider-owned table is ignored by the engine. It keeps the ingestion to tr
 ## 3. Verify locally, then materialise
 
 ```bash
-phlo transform check
-phlo transform plan --select analytics.orders
-phlo transform run --select analytics.orders --adapter duckdb
-phlo transform test --select analytics.orders --adapter duckdb
+uv run phlo transform check
+uv run phlo transform plan --select analytics.orders
+uv run phlo transform run --select analytics.orders --adapter duckdb
+uv run phlo transform test --select analytics.orders --adapter duckdb
 ```
 
 `--adapter duckdb` without a DuckLake project builds into a local scratch DuckDB file, which needs no services. Without `--adapter`, the CLI targets the project's query engine, as orchestrated runs do:
 
 ```bash
-phlo transform run --select analytics.orders
+uv run phlo transform run --select analytics.orders
 ```
 
 In orchestrated runs the provider asks the active query engine for its session (`SessionQueryEngine`); a non-main ref is provisioned through `RefQueryCatalogManager` before the engine runs.
@@ -121,8 +121,8 @@ In orchestrated runs the provider asks the active query engine for its session (
 Materialise the assets through Dagster:
 
 ```bash
-phlo materialize stg_orders
-phlo materialize orders
+uv run phlo materialize stg_orders
+uv run phlo materialize orders
 ```
 
 Each model becomes one asset. The engine's run report supplies the materialization metadata, and each workspace test becomes an asset check on the model it targets. A failing model or test fails the asset run.
@@ -132,8 +132,8 @@ Each model becomes one asset. The engine's run report supplies the materializati
 Keep the dbt project where it is and translate it into a native workspace:
 
 ```bash
-phlo transform translate --from dbt --check
-phlo transform translate --from dbt --out workflows/transforms/native
+uv run phlo transform translate --from dbt --check
+uv run phlo transform translate --from dbt --out workflows/transforms/native
 ```
 
 `--check` writes nothing and classifies every model, source, and test. `--out` writes the smallest equivalent native workspace; `--overwrite` replaces existing files and `--verify` compile-checks the result. The translation manifest lands at `.phlo/migration/dbt-translation.json`.
@@ -145,12 +145,12 @@ Then carry the source bindings across. If the dbt sources already declare `meta.
 A project can carry both representations. Select which one owns the transform graph:
 
 ```bash
-phlo transform use phlo-transform
-phlo services restart --service dagster-code
+uv run phlo transform use phlo-transform
+uv run phlo services restart --service dagster-code
 
-phlo transform status
-phlo transform use dbt
-phlo transform use --unset
+uv run phlo transform status
+uv run phlo transform use dbt
+uv run phlo transform use --unset
 ```
 
 `phlo transform use` validates that the provider is installed and writes `.phlo/transformation-provider`. `PHLO_TRANSFORMATION_PROVIDER` overrides the marker for one process. With neither set, dbt owns the graph when a dbt project exists, and the native workspace owns it otherwise.

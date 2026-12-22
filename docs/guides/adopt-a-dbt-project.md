@@ -13,7 +13,7 @@ This guide moves an existing dbt project, written for Snowflake, BigQuery, Datab
 Run a dry run from the Phlo project folder:
 
 ```bash
-phlo dbt adopt ../analytics-dbt --source-schema raw --dry-run
+uv run phlo dbt adopt ../analytics-dbt --source-schema raw --dry-run
 ```
 
 Phlo reads which warehouse the project was written for from the adapter `type` in its own dbt profile (`profiles.yml` next to the project, in `DBT_PROFILES_DIR` or in `~/.dbt`). Only the adapter type and schema are read; no credential is copied. Pass `--from snowflake` (or `bigquery`, `databricks`, `postgres` ...) when no profile is available. The target is the engine Phlo runs dbt on, so a `--stack ducklake` project ports to DuckDB and the default stack ports to Trino. `--to` overrides it.
@@ -21,7 +21,7 @@ Phlo reads which warehouse the project was written for from the adapter `type` i
 ## 2. Adopt the project
 
 ```bash
-phlo dbt adopt ../analytics-dbt --source-schema raw
+uv run phlo dbt adopt ../analytics-dbt --source-schema raw
 ```
 
 The command copies the project into `workflows/transforms/dbt` (`--into` picks another folder) and then:
@@ -56,20 +56,20 @@ sources:
 `phlo dbt portability` checks the project's SQL against the lakehouse's engine and exits non-zero while anything would not run unchanged:
 
 ```bash
-phlo dbt portability
+uv run phlo dbt portability
 ```
 
 After `phlo dbt compile`, `--compiled` checks the SQL dbt produced, with every macro expanded for the target adapter:
 
 ```bash
-phlo dbt compile
-phlo dbt portability --compiled
+uv run phlo dbt compile
+uv run phlo dbt portability --compiled
 ```
 
 `--from` and `--to` check against other engines, and `--to` can be repeated. A project on the local DuckDB stack that may later move to Trino checks both:
 
 ```bash
-phlo dbt portability --from duckdb --to duckdb --to trino
+uv run phlo dbt portability --from duckdb --to duckdb --to trino
 ```
 
 The check is static. It reads each statement the way the source dialect does and the way the target does, and reports a statement when the readings differ or the target cannot read it. It cannot see column types, so a function that exists on both engines but behaves differently for one type is only found when the model runs.
@@ -77,8 +77,8 @@ The check is static. It reads each statement the way the source dialect does and
 ## 4. Build it
 
 ```bash
-phlo services restart --service dagster-code
-phlo materialize --select '*'
+uv run phlo services restart --service dagster-code
+uv run phlo materialize --select '*'
 ```
 
 dbt models, seeds and snapshots become Dagster assets and dbt tests become asset checks, as in [Transform with dbt](transform-with-dbt.md). Phlo refuses to load a dbt project whose model would write over a table one of its sources reads, naming the model and the table, instead of replacing the ingested rows.

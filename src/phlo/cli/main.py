@@ -362,7 +362,7 @@ def test(
         sys.exit(result.returncode)
     except FileNotFoundError:
         logger.error("pytest_binary_not_found")
-        click.echo("Error: pytest not found. Install with: pip install pytest", err=True)
+        click.echo("Error: pytest not found. Install with: uv add --dev pytest", err=True)
         sys.exit(1)
 
 
@@ -750,10 +750,10 @@ def _create_project_structure(
         ) from exc
     missing = missing_required_packages(selected_template)
     if missing:
-        packages = " ".join(missing)
+        with_packages = " ".join(f"--with {package}" for package in missing)
         raise click.ClickException(
             f"Template '{template}' requires missing package(s): {', '.join(missing)}. "
-            f"Install with: uv pip install {packages}"
+            f"Run it with: uvx --from 'phlo[defaults]' {with_packages} phlo init --template {template}"
         )
     selected_template.render(
         TemplateRenderContext(project_dir=project_dir, project_name=project_name)

@@ -43,7 +43,7 @@ If you have not created the project, use the complete [Build your first pipeline
 Create a project and install its workflow package:
 
 ```bash
-phlo init my-lakehouse --template csv-batch
+uvx --from "phlo[defaults]" phlo init my-lakehouse --template csv-batch
 cd my-lakehouse
 uv sync
 ```
@@ -60,13 +60,13 @@ uv run phlo doctor
 Inspect what Dagster would launch for the completed partition before executing it:
 
 ```bash
-phlo materialize dlt_events --partition 2025-01-15 --dry-run
+uv run phlo materialize dlt_events --partition 2025-01-15 --dry-run
 ```
 
 The dry run shows the command without launching a run. When the services are healthy, remove `--dry-run` to launch the Dagster run:
 
 ```bash
-phlo materialize dlt_events --partition 2025-01-15
+uv run phlo materialize dlt_events --partition 2025-01-15
 ```
 
 Open `http://localhost:10006` and select the `dlt_events` asset. The asset graph shows the asset, and the Runs view shows the run and its step log after materialisation.

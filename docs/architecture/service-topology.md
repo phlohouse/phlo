@@ -85,8 +85,8 @@ Swapping a provider is a selection change. To store the lake in RustFS instead
 of MinIO:
 
 ```bash
-phlo services remove minio
-phlo services add --service rustfs
+uv run phlo services remove minio
+uv run phlo services add --service rustfs
 ```
 
 Trino, Nessie, Polaris and Dagster then use RustFS without edits.

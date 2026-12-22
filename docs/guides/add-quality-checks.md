@@ -92,9 +92,9 @@ The function only gives the check its name, so its body stays empty. Phlo finds 
 ## 4. Run them
 
 ```bash
-phlo services restart --service dagster-code
-phlo materialize dlt_events --partition 2025-01-15
-phlo logs --run RUN_ID
+uv run phlo services restart --service dagster-code
+uv run phlo materialize dlt_events --partition 2025-01-15
+uv run phlo logs --run RUN_ID
 ```
 
 `phlo materialize` prints the run id. The run's log has a line for each check:

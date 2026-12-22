@@ -7,7 +7,7 @@ Use it for one machine or a small team. It is a supported stack: a nightly CI la
 ## 1. Create the project
 
 ```bash
-phlo init my-project --stack ducklake --template csv-batch
+uvx --from "phlo[defaults]" phlo init my-project --stack ducklake --template csv-batch
 cd my-project
 uv sync
 ```
@@ -27,8 +27,8 @@ An existing project switches with `uv add "phlo[ducklake]"` and the same capabil
 ## 2. Start the services
 
 ```bash
-phlo services init
-phlo services start
+uv run phlo services init
+uv run phlo services start
 ```
 
 Only PostgreSQL, Dagster, the API and Observatory are rendered. The API image gets the `ducklake` and `duckdb` extras instead of Iceberg, Nessie and Trino.
@@ -36,7 +36,7 @@ Only PostgreSQL, Dagster, the API and Observatory are rendered. The API image ge
 ## 3. Ingest and transform
 
 ```bash
-phlo materialize dlt_events --partition 2025-01-15
+uv run phlo materialize dlt_events --partition 2025-01-15
 ```
 
 Add dbt models under `workflows/transforms/dbt/models` as usual (sources name the schema, for example `raw`) and materialize them the same way. dbt runs on DuckDB with the lake attached; phlo writes the dbt profile from the engine, so `profiles.yml` needs no edits.
@@ -44,8 +44,8 @@ Add dbt models under `workflows/transforms/dbt/models` as usual (sources name th
 ## 4. Query
 
 ```bash
-phlo duckdb tables
-phlo duckdb query "select * from raw.events limit 10"
+uv run phlo duckdb tables
+uv run phlo duckdb query "select * from raw.events limit 10"
 ```
 
 Observatory shows row counts, schemas, snapshots and previews for DuckLake tables. The Query page and notebook SQL cells run on DuckDB, read only, with no file access: the Query page lists schemas, tables, views and columns, shows table definitions and comments, and explains plans.
@@ -85,14 +85,14 @@ services:
 ```
 
 ```bash
-phlo services init
-phlo services start
+uv run phlo services init
+uv run phlo services start
 ```
 
 SeaweedFS (preview) also runs without Docker. Install its `weed` program, then start it as a process on this machine:
 
 ```bash
-phlo services start --native --service seaweedfs
+uv run phlo services start --native --service seaweedfs
 ```
 
 A lake that already has tables on disk is refused after the switch, because its files are not in the store. Either keep them on disk (`DUCKLAKE_DATA_PATH: .phlo/ducklake/data` under `env:`), or copy the contents of `.phlo/ducklake/data/` to `s3://lake/ducklake/` with the same folders and remove the local copy.
@@ -104,8 +104,8 @@ The Parquet data can live in any S3-compatible bucket: AWS S3, Cloudflare R2, Mi
 Point the data path at the bucket and store the keys as project secrets. For Cloudflare R2:
 
 ```bash
-phlo secrets set DUCKLAKE_S3_ACCESS_KEY_ID
-phlo secrets set DUCKLAKE_S3_SECRET_ACCESS_KEY
+uv run phlo secrets set DUCKLAKE_S3_ACCESS_KEY_ID
+uv run phlo secrets set DUCKLAKE_S3_SECRET_ACCESS_KEY
 ```
 
 ```yaml
@@ -158,8 +158,8 @@ DuckLake supports the `change_tracking` ingestion argument: unchanged rows are n
 One command moves the project, so nothing has to be read from your sources again:
 
 ```bash
-phlo migrate stack lakehouse --check   # reports SQL that Trino reads differently
-phlo migrate stack lakehouse
+uv run phlo migrate stack lakehouse --check   # reports SQL that Trino reads differently
+uv run phlo migrate stack lakehouse
 ```
 
 It needs Docker and a project that uv installs, on Dagster or Airflow; it refuses a project on [DBOS](run-phlo-on-dbos.md). Stop `phlo dev` first. The command then:
@@ -196,13 +196,13 @@ Iceberg has no `change_tracking`, and the move stops when an ingestion asset use
 ### Go back
 
 ```bash
-phlo migrate stack --undo
+uv run phlo migrate stack --undo
 ```
 
 This returns to the DuckLake tables as you left them. It is refused once the new stack has loaded something, because those rows are not in DuckLake. Move back with them instead, which overwrites the old tables:
 
 ```bash
-phlo migrate stack ducklake --replace
+uv run phlo migrate stack ducklake --replace
 ```
 
 If you used `phlo dev` before, its Dagster on your machine is told about the new loads too.
@@ -232,7 +232,7 @@ Use these steps when uv does not install your project, or to copy only some tabl
 3. Save which days are loaded and the run evidence, while the old stack's record can still be read:
 
    ```bash
-   phlo migrate history save --local
+   uv run phlo migrate history save --local
    ```
 
    `--local` is for Dagster on this machine (`phlo dev`). Leave it out when Dagster already runs in the project's Docker stack.
@@ -240,15 +240,15 @@ Use these steps when uv does not install your project, or to copy only some tabl
 4. Regenerate and start the services:
 
    ```bash
-   phlo services init --force
-   phlo services start
+   uv run phlo services init --force
+   uv run phlo services start
    ```
 
 5. Copy the tables. Run it in the Dagster code container, which reaches MinIO and Nessie by their service names and sees the project's `.phlo/ducklake` folder:
 
    ```bash
-   phlo services exec dagster-code -- phlo migrate tables --from ducklake --dry-run
-   phlo services exec dagster-code -- phlo migrate tables --from ducklake
+   uv run phlo services exec dagster-code -- phlo migrate tables --from ducklake --dry-run
+   uv run phlo services exec dagster-code -- phlo migrate tables --from ducklake
    ```
 
    Each table is exported, imported in one commit and its row count checked on both sides. A table that already has rows in Iceberg is refused unless you pass `--replace`; `--table raw.events` copies one table. A failed table is reported, the rest still run, and the command exits non-zero.
@@ -256,7 +256,7 @@ Use these steps when uv does not install your project, or to copy only some tabl
 6. Give the saved history to the new stack, so that it shows those days as loaded:
 
    ```bash
-   phlo migrate history load
+   uv run phlo migrate history load
    ```
 
    Nothing runs. Each load keeps the time it really happened, so freshness checks don't take old data for new, and loading the history twice adds nothing.
@@ -270,7 +270,7 @@ Load the history before you backfill. Without it the new Dagster shows every day
 To go back by hand, copy while the lakehouse services still run, because the DuckLake stack does not include them:
 
 ```bash
-phlo services exec dagster-code -- phlo migrate tables --from iceberg --to ducklake --replace
+uv run phlo services exec dagster-code -- phlo migrate tables --from iceberg --to ducklake --replace
 ```
 
 `--replace` overwrites what an earlier move left in the lake. Save the history there too, with `phlo migrate history save`. Then select the DuckLake capabilities in `phlo.yaml`, uninstall the lakehouse packages (`phlo services init` renders the services of every installed package, whichever are selected) and run `phlo services init --force`. Finish with `phlo migrate history load`, with `--local` if you go back to `phlo dev`.

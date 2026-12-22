@@ -7,10 +7,10 @@ phlo-dbos is a preview package. What it does not do is listed under [Limits](#li
 ## Start a project
 
 ```bash
-phlo init notes --orchestrator dbos --template csv-batch
+uvx --from "phlo[defaults]" phlo init notes --orchestrator dbos --template csv-batch
 cd notes && uv sync
-phlo materialize dlt_events
-phlo duckdb query "select * from lake.raw.events limit 10"
+uv run phlo materialize dlt_events
+uv run phlo duckdb query "select * from lake.raw.events limit 10"
 ```
 
 `--orchestrator dbos` starts on the DuckLake stack, depends on `phlo[ducklake-core,dbos]` and writes `PHLO_ORCHESTRATOR: dbos` to `phlo.yaml`. The Iceberg lakehouse stack needs its services, which are reached from inside Docker, so `phlo init` refuses `--stack lakehouse` with DBOS.
@@ -18,13 +18,13 @@ phlo duckdb query "select * from lake.raw.events limit 10"
 ## Run assets
 
 ```bash
-phlo materialize dlt_orders                  # one asset
-phlo materialize "+daily_revenue"            # and everything upstream
-phlo materialize "dlt_orders+" -p 2026-12-01,2026-12-02
-phlo materialize --select group:shop --partition-range 2026-12-01..2026-12-07 --keep-going
-phlo materialize "+daily_revenue" --dry-run  # what would run
-phlo status                                  # latest run of each asset
-phlo logs --run 17b17440                     # what a run did, and why it failed
+uv run phlo materialize dlt_orders                  # one asset
+uv run phlo materialize "+daily_revenue"            # and everything upstream
+uv run phlo materialize "dlt_orders+" -p 2026-12-01,2026-12-02
+uv run phlo materialize --select group:shop --partition-range 2026-12-01..2026-12-07 --keep-going
+uv run phlo materialize "+daily_revenue" --dry-run  # what would run
+uv run phlo status                                  # latest run of each asset
+uv run phlo logs --run 17b17440                     # what a run did, and why it failed
 ```
 
 Assets run in the command's own process. Those that do not depend on each other run side by side, up to `PHLO_DBOS_MAX_CONCURRENCY` (8) at once. An asset whose upstream failed is skipped and the others carry on.
@@ -45,7 +45,7 @@ Press Ctrl-C to cancel a run.
 Each finished step is saved. If the process is killed or the machine restarts, carry on with:
 
 ```bash
-phlo materialize --resume
+uv run phlo materialize --resume
 ```
 
 Finished assets are not built again. The one that was running starts over, as it would on a retry. A running `phlo worker` does this by itself for the runs it started, and for runs you started in a terminal within the last day.
@@ -57,7 +57,7 @@ A resumed run does what was asked when it started. If the project has changed so
 Cron schedules, `watch=`, freshness alerts and retention policies need one process that stays up:
 
 ```bash
-phlo worker
+uv run phlo worker
 ```
 
 ```text
@@ -111,7 +111,7 @@ Set these under `env:` in `phlo.yaml`, or as project secrets.
 SQLite is enough for one machine. Use Postgres when the project runs from several machines, so that they see each other's runs and never write one asset at once:
 
 ```bash
-phlo secrets set PHLO_DBOS_DATABASE_URL   # postgresql://user:password@host/database
+uv run phlo secrets set PHLO_DBOS_DATABASE_URL   # postgresql://user:password@host/database
 ```
 
 The database user needs to be able to create schemas. Several projects can share the database: each has its own schema, named after the project. The lake must be shared too: see [Run locally with DuckLake and DuckDB](run-locally-with-ducklake.md) for a Postgres catalogue and data in a bucket.

@@ -13,7 +13,7 @@ Supported today: Amazon S3 and S3-compatible services (`phlo-s3`), Google Cloud 
 ## 1. Create the project
 
 ```bash
-phlo init my-lake --object-store s3://acme-lake/phlo --region eu-west-2
+uvx --from "phlo[defaults]" phlo init my-lake --object-store s3://acme-lake/phlo --region eu-west-2
 cd my-lake
 uv sync
 uv run phlo secrets set S3_ACCESS_KEY_ID
@@ -75,7 +75,7 @@ The endpoint must be reachable from the stack's containers. An endpoint that onl
 ## Google Cloud Storage
 
 ```bash
-phlo init my-lake --object-store gs://acme-lake/phlo
+uvx --from "phlo[defaults]" phlo init my-lake --object-store gs://acme-lake/phlo
 cd my-lake
 uv sync
 jq -c . service-account-key.json | uv run phlo secrets set GCS_SERVICE_ACCOUNT_KEY --stdin
@@ -110,7 +110,7 @@ What differs from S3:
 ## Azure Storage
 
 ```bash
-phlo init my-lake --object-store abfss://lake@acmedata.dfs.core.windows.net/phlo
+uvx --from "phlo[defaults]" phlo init my-lake --object-store abfss://lake@acmedata.dfs.core.windows.net/phlo
 cd my-lake
 uv sync
 az storage account keys list --account-name acmedata --query '[0].value' -o tsv \

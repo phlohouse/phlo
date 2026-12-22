@@ -77,14 +77,14 @@ Register it with the verified service entry-point group:
 mydb = "my_phlo_service.plugin:MyDbServicePlugin"
 ```
 
-Install the package and inspect the discovered plugins:
+In the project that uses the plugin, add the package by its path and check that Phlo finds it:
 
 ```bash
-uv pip install -e .
-phlo plugin list
-phlo plugin inspect mydb
-phlo plugin check
-phlo services list
+uv add --editable ../my-phlo-service
+uv run phlo plugin list
+uv run phlo plugin inspect mydb
+uv run phlo plugin check
+uv run phlo services list
 ```
 
 The plugin guide also shows how to scaffold a project-local plugin. Use [Hooks and events](../reference/hooks-and-events.md) when the extension observes events instead of creating a service.

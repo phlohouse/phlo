@@ -67,7 +67,7 @@ A policy with an unknown key, a missing `column` or `keep`, or a malformed durat
 ## 2. Preview it
 
 ```bash
-phlo retention run --dry-run
+uv run phlo retention run --dry-run
 ```
 
 The report lists each table with the rows older than the window and the cutoff used. A dry run changes nothing, including history.
@@ -75,7 +75,7 @@ The report lists each table with the rows older than the window and the cutoff u
 ## 3. Run it
 
 ```bash
-phlo retention run
+uv run phlo retention run
 ```
 
 Nothing else is needed for the default schedule: once any policy is configured, a Dagster job `phlo_retention` and a daily schedule `phlo_retention_daily` exist (running by default, at 03:17). Each run records, per table, the rows deleted in the run's output metadata and as an observation on the asset that declared the policy. Pass `--json` for a structured result. Use `--local` to run in the current process instead of the orchestrator's container.

@@ -13,8 +13,8 @@ phlo does not run Airbyte. Airbyte runs only on Kubernetes, so you install it th
 Store the client id and secret as project secrets. phlo has no default for either.
 
 ```bash
-phlo secrets set AIRBYTE_CLIENT_ID
-phlo secrets set AIRBYTE_CLIENT_SECRET
+uv run phlo secrets set AIRBYTE_CLIENT_ID
+uv run phlo secrets set AIRBYTE_CLIENT_SECRET
 ```
 
 ## 1. Point phlo at your Airbyte
@@ -40,8 +40,8 @@ services:
 Then `phlo services start`. `phlo airbyte` commands on your machine reach the same Airbyte on `localhost:8000`.
 
 ```bash
-phlo airbyte status
-phlo airbyte connections
+uv run phlo airbyte status
+uv run phlo airbyte connections
 ```
 
 ## 2. Land the data in the lakehouse
@@ -73,7 +73,7 @@ phlo.ingest.airbyte(
 The asset is `airbyte/crm`. Run it once:
 
 ```bash
-phlo materialize --select airbyte/crm
+uv run phlo materialize --select airbyte/crm
 ```
 
 Set the connection's schedule to manual in Airbyte, or Airbyte keeps syncing on its own as well.

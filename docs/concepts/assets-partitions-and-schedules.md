@@ -35,10 +35,10 @@ The `--no-contract-refresh` option skips the automatic schema contract refresh b
 The `--select` value is forwarded to Dagster's [asset selection syntax](https://docs.dagster.io/guides/build/assets/asset-selection-syntax). Dagster accepts `*`, `tag:<tag>`, an asset key, and graph clauses: a `+` before or after an asset key adds every asset upstream or downstream of it.
 
 ```bash
-phlo materialize --select "tag:provider=dlt"
-phlo materialize --select "dlt_orders"
-phlo materialize --select "*"
-phlo materialize --select "+event_summary"
+uv run phlo materialize --select "tag:provider=dlt"
+uv run phlo materialize --select "dlt_orders"
+uv run phlo materialize --select "*"
+uv run phlo materialize --select "+event_summary"
 ```
 
 `+event_summary` selects `event_summary` and everything upstream of it, however many layers away. `++event_summary` stops after two layers. Comma-separated terms combine, as in `--select "dlt_orders,dlt_customers"`. The `--dry-run` option prints the Dagster command without launching a run. With WAP, the selection is resolved to asset keys before the branch is created. Unpartitioned assets can sit in the same selection as partitioned ones and are rebuilt whole in the same run; the partitioned assets must share one partitioning.

@@ -11,7 +11,7 @@ This guide connects tools that run outside the stack (Power BI, Tableau, Looker,
 ## 1. See what can connect
 
 ```bash
-phlo connect
+uv run phlo connect
 ```
 
 The list shows each endpoint (the Trino SQL endpoint, the Iceberg REST catalogue, the object store, or a DuckLake catalogue), who can sign in and whether they can change data, and the tools that can use them. A tool that cannot connect says why.
@@ -19,8 +19,8 @@ The list shows each endpoint (the Trino SQL endpoint, the Iceberg REST catalogue
 ## 2. Get the steps for a tool
 
 ```bash
-phlo connect powerbi
-phlo connect duckdb --show-secrets
+uv run phlo connect powerbi
+uv run phlo connect duckdb --show-secrets
 ```
 
 Recipes name each password or key (for example `<TRINO_READER_PASSWORD>`) and never print it. `--show-secrets` fills them in from the project's secrets, on this machine only. Observatory never shows secret values.
@@ -32,7 +32,7 @@ BI tools and SQL clients go through Trino. Engines read Iceberg tables directly:
 Without query sign-in, Trino checks no password and every tool can change every table. With it on, tools sign in as `admin` until you add a read-only identity:
 
 ```bash
-phlo connect --reader on
+uv run phlo connect --reader on
 ```
 
 This records `connect: {reader: true}` in `phlo.yaml`, generates `TRINO_READER_PASSWORD`, and recreates Trino so tools can sign in as `phlo-reader`, which can run `SELECT` and nothing else. `phlo connect --reader off` removes it. `phlo secrets rotate TRINO_READER_PASSWORD` changes the password.
@@ -42,7 +42,7 @@ This records `connect: {reader: true}` in `phlo.yaml`, generates `TRINO_READER_P
 Iceberg clients such as Spark and PyIceberg read table files at the object store address the catalogue gives them, and the stack's own catalogue gives its internal one (`minio:9000`), which no machine outside the stack can reach. Turn on the read-only catalogue:
 
 ```bash
-phlo connect --catalog on
+uv run phlo connect --catalog on
 ```
 
 This records `connect: {catalog: true}` and starts `nessie-reader`: a second Nessie server on the same catalogue (port 10013 by default), whose rules allow only reads, and which gives tools the address the object store publishes on the host. Engine recipes use it as soon as it runs. `phlo connect --catalog off` removes it.

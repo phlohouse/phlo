@@ -7,9 +7,9 @@ phlo-airflow is a preview package. What it does not do yet is listed under [Limi
 ## Start a project on Airflow
 
 ```bash
-phlo init shop --orchestrator airflow
+uvx --from "phlo[defaults]" phlo init shop --orchestrator airflow
 cd shop && uv sync
-phlo services init && phlo services start
+uv run phlo services init && uv run phlo services start
 ```
 
 `--orchestrator airflow` depends on `phlo[lakehouse-core,airflow]` (the default stack without Dagster) and writes `PHLO_ORCHESTRATOR: airflow` to `phlo.yaml`. `--stack ducklake --orchestrator airflow` does the same for the DuckLake stack.
@@ -44,11 +44,11 @@ Each DAG allows one run at a time, so two runs never write one table at once. Er
 ## Run assets
 
 ```bash
-phlo materialize dlt_orders                  # one asset
-phlo materialize "+daily_revenue"            # and everything upstream
-phlo materialize "dlt_orders+" -p 2026-12-01,2026-12-02
-phlo materialize --select group:shop --partition-range 2026-12-01..2026-12-07 --keep-going
-phlo status                                  # latest run of each asset
+uv run phlo materialize dlt_orders                  # one asset
+uv run phlo materialize "+daily_revenue"            # and everything upstream
+uv run phlo materialize "dlt_orders+" -p 2026-12-01,2026-12-02
+uv run phlo materialize --select group:shop --partition-range 2026-12-01..2026-12-07 --keep-going
+uv run phlo status                                  # latest run of each asset
 ```
 
 Selections take asset keys separated by commas or spaces, `key+` (and downstream), `+key` (and upstream), `group:<name>`, `kind:<kind>` and `tag:<key>=<value>`. Runs go upstream first and each is awaited before the next starts. Partitioned assets run once per partition; an omitted `--partition` builds the latest complete day, as on Dagster.
@@ -120,9 +120,9 @@ The batch's state lives in the project's `.phlo/wap-reports` folder, which `phlo
 Airflow doesn't know what Dagster loaded, so every day would look missing. Carry the record over:
 
 ```bash
-phlo migrate history save    # while the project still runs on Dagster
+uv run phlo migrate history save    # while the project still runs on Dagster
 # select Airflow, regenerate and start the services, then:
-phlo migrate history load
+uv run phlo migrate history load
 ```
 
 Airflow then shows each asset and partition as loaded at the time it really happened. No DAG runs because of it. The same two commands move a project back.

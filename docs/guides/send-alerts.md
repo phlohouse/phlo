@@ -19,7 +19,7 @@ Phlo sends no alerts until you ask. One line in `phlo.yaml` turns alerting on, a
 Destination URLs usually carry a credential, so keep the URL in the project's secrets rather than in `phlo.yaml`:
 
 ```bash
-phlo secrets set ALERTS_URL
+uv run phlo secrets set ALERTS_URL
 ```
 
 Paste the URL at the prompt. Any form below works:
@@ -44,8 +44,8 @@ alerts: ${ALERTS_URL}
 Then regenerate and restart the services so the stack picks it up:
 
 ```bash
-phlo services init
-phlo services restart
+uv run phlo services init
+uv run phlo services restart
 ```
 
 `phlo services init` adds `alerts-docker`, a small read-only proxy that lets the alert watcher see container health. It sits on an internal network that only Dagster and the Phlo API join, and passes only the container list (names, labels and states), never a container's environment, logs or any change. Without the `alerts` key it is not part of the stack.
@@ -53,7 +53,7 @@ phlo services restart
 ## 3. Check it works
 
 ```bash
-phlo alerts test
+uv run phlo alerts test
 ```
 
 This sends a test alert to every destination and fails if any of them did not accept it. `phlo alerts status` lists the destinations without sending anything.

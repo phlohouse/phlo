@@ -29,49 +29,49 @@ The normal data path still runs through Dagster. An asset run writes its table s
 List the tables in the tutorial project's catalogue:
 
 ```bash
-phlo tables list
+uv run phlo tables list
 ```
 
 List the Nessie branches:
 
 ```bash
-phlo branch list
+uv run phlo branch list
 ```
 
 Create a branch from `main` for an isolated experiment:
 
 ```bash
-phlo branch create feature/new-model
+uv run phlo branch create feature/new-model
 ```
 
 Create one from another reference when you need a different starting point:
 
 ```bash
-phlo branch create feature/experiment --from dev
+uv run phlo branch create feature/experiment --from dev
 ```
 
 Compare two branches:
 
 ```bash
-phlo branch diff feature/new-model main
+uv run phlo branch diff feature/new-model main
 ```
 
 Preview a merge before applying it:
 
 ```bash
-phlo branch merge feature/new-model main --dry-run
+uv run phlo branch merge feature/new-model main --dry-run
 ```
 
 The merge command accepts `--no-delete-source` when you need to retain the source branch after the merge. Branch deletion is destructive. Confirm the branch name and its contents before running:
 
 ```bash
-phlo branch delete feature/new-model
+uv run phlo branch delete feature/new-model
 ```
 
 Query an Iceberg table through Trino:
 
 ```bash
-phlo trino --catalog iceberg
+uv run phlo trino --catalog iceberg
 ```
 
 Then run a query such as:

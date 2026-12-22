@@ -343,8 +343,10 @@ A Phlo {plugin_type} plugin.
 
 ## Installation
 
+From the project that uses the plugin, with the path to this folder:
+
 ```bash
-pip install -e .
+uv add --editable path/to/this/folder
 ```
 
 ## Usage
@@ -362,20 +364,15 @@ registered_plugin = get_plugin("{internal_type}", "{plugin_name}")
 
 ## Development
 
-Install development dependencies:
-```bash
-pip install -e ".[dev]"
-```
+From this folder:
 
-Run tests:
 ```bash
-pytest tests/
+uv run --extra dev pytest tests/
 ```
 
 Run linting:
 ```bash
-ruff check .
-basedpyright .
+uv run --extra dev ruff check --fix .
 ```
 
 ## License

@@ -21,7 +21,7 @@ Use `phlo-clickstack` instead of the Loki and Prometheus storage path when you c
 Generate service files after installing the packages.
 
 ```bash
-phlo services init --profile observability
+uv run phlo services init --profile observability
 ```
 
 Alloy uses `ALLOY_PORT` with default `12345`. Loki uses `LOKI_PORT` with default `3100`. Prometheus uses `PROMETHEUS_PORT` with default `9090`. Grafana uses `GRAFANA_PORT` with default `3003`.
@@ -33,9 +33,9 @@ ClickStack uses `CLICKSTACK_PORT` with default `18080`, `CLICKSTACK_HTTP_PORT` w
 Start only the services you selected in the generated configuration.
 
 ```bash
-phlo services start
-phlo services start --profile observability
-phlo services status
+uv run phlo services start
+uv run phlo services start --profile observability
+uv run phlo services status
 ```
 
 The service manifests define the observability profile and service dependencies. They do not make preview services part of the blessed-core default extra.
@@ -79,8 +79,8 @@ The `phlo-otel` provider reads `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME
 Alerts do not need the observability profile. Add one line to `phlo.yaml`, such as `alerts: ${ALERTS_URL}` after `phlo secrets set ALERTS_URL`, and the stack alerts on failed runs and checks, held approvals, failed backups and unhealthy services. See [Send alerts](send-alerts.md).
 
 ```bash
-phlo alerts status
-phlo alerts test
+uv run phlo alerts status
+uv run phlo alerts test
 ```
 
 ## Verify

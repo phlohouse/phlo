@@ -40,20 +40,20 @@ The same discipline applies to maintenance. A compaction plan is useful when it 
 Record the current asset run and inspect its duration in Dagster. Then inspect the asset and service state:
 
 ```bash
-phlo status --assets
-phlo status --services
+uv run phlo status --assets
+uv run phlo status --services
 ```
 
 Preview the work for a backfill:
 
 ```bash
-phlo backfill dlt_events --start-date 2025-01-01 --end-date 2025-01-14 --parallel 4 --dry-run
+uv run phlo backfill dlt_events --start-date 2025-01-01 --end-date 2025-01-14 --parallel 4 --dry-run
 ```
 
 Create a read-only maintenance plan for a table:
 
 ```bash
-phlo operations maintenance plan --operation compact --table raw.events
+uv run phlo operations maintenance plan --operation compact --table raw.events
 ```
 
 The plan records the table and operation without mutating it. Review the plan before applying any maintenance action. Maintenance changes table state and should be performed during an approved window with a recovery path.
@@ -61,7 +61,7 @@ The plan records the table and operation without mutating it. Review the plan be
 Query only the columns needed for a comparison:
 
 ```bash
-phlo trino --catalog iceberg
+uv run phlo trino --catalog iceberg
 ```
 
 ```sql

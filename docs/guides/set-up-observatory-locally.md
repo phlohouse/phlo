@@ -14,7 +14,7 @@ API behind sign-in, add `--auth`; see [Require sign-in](#require-sign-in).
 1. Initialise the services configuration:
 
    ```bash
-   phlo services init
+   uv run phlo services init
    ```
 
    In development, with `phlo-api` and `observatory` installed (both are in
@@ -49,7 +49,7 @@ API behind sign-in, add `--auth`; see [Require sign-in](#require-sign-in).
 2. Start the configured stack:
 
    ```bash
-   phlo services start
+   uv run phlo services start
    ```
 
    No repeated development flag is needed. The saved authentication provider and
@@ -81,7 +81,7 @@ API behind sign-in, add `--auth`; see [Require sign-in](#require-sign-in).
 3. To inspect setup without starting services:
 
    ```bash
-   phlo services preflight --observatory-dev --json
+   uv run phlo services preflight --observatory-dev --json
    ```
 
    A successful JSON envelope has `data.passed: true` and
@@ -199,8 +199,8 @@ installed query engine, ingestion and transformation provider (for example
 reads through (Dagster, MinIO, ClickStack). Install the package, then rebuild:
 
 ```bash
-phlo services init
-phlo services start --build
+uv run phlo services init
+uv run phlo services start --build
 ```
 
 To choose the extras yourself, set `PHLO_API_EXTRAS` in `phlo.yaml` `env:`;
@@ -224,7 +224,7 @@ SHA256:
 ```bash
 export PHLO_TRANSFORM_BINARY=bin/phlo-transform
 export PHLO_TRANSFORM_SHA256=REPLACE_WITH_VERIFIED_EXECUTABLE_SHA256
-phlo services start --build
+uv run phlo services start --build
 ```
 
 Use the executable's checksum, not its download archive's checksum. Select an
@@ -332,8 +332,8 @@ run.
 run from the project directory:
 
 ```bash
-phlo migrate database status
-phlo migrate database apply
+uv run phlo migrate database status
+uv run phlo migrate database apply
 ```
 
 `apply` takes and verifies a lakehouse backup, stops the stack, applies every
@@ -357,8 +357,8 @@ reverting schema and data. Reverting code alone does not undo the migration.
 ## Require sign-in
 
 ```bash
-phlo services init --auth
-phlo services start
+uv run phlo services init --auth
+uv run phlo services start
 ```
 
 `--auth` puts every web UI and the API behind sign-in. A small identity

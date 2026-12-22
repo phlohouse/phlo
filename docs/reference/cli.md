@@ -3512,7 +3512,7 @@ Create scaffolding for a new plugin.
 Examples:
     phlo plugin create my-source              # Create source connector plugin
     phlo plugin create my-check --type quality # Create quality check plugin
-    phlo plugin create my-assets --type assets --path ./plugins/
+    phlo plugin create my-assets --type assets --path plugins/my-assets
 ```
 
 ```console
@@ -3525,7 +3525,7 @@ Supports `--json`.
 | --- | --- | --- |
 | `PLUGIN_NAME` | Required. |  |
 | `--type` `CHOICE` | Type of plugin to create. One of `sources`, `source`, `quality`, `service`, `hook`, `catalog`, `assets`, `resources`, `orchestrator`. | `sources` |
-| `--path` `PATH` | Path for new plugin package (default: `./phlo-plugin-{name}`). |  |
+| `--path` `PATH` | Folder to create for the plugin package (default: `./phlo-plugin-{name}`). |  |
 | `--json` | Emit machine-readable JSON. |  |
 
 ## `phlo plugin inspect`

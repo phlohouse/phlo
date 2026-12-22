@@ -249,9 +249,9 @@ The CLI requires an existing provider-accepted bearer access token in
 HTTPS is required except on loopback; redirects are not followed.
 
 ```bash
-phlo authz identity --api-url https://api.example.com roles
-phlo authz identity --api-url https://api.example.com members
-phlo authz identity --api-url https://api.example.com assign user-subject
+uv run phlo authz identity --api-url https://api.example.com roles
+uv run phlo authz identity --api-url https://api.example.com members
+uv run phlo authz identity --api-url https://api.example.com assign user-subject
 ```
 
 `assign` prompts for a comma-separated complete role set, defaulting to all current
@@ -261,7 +261,7 @@ explicit role set and `--justification`. The command displays the operation ID
 and expected version before it writes.
 
 ```bash
-phlo authz identity --api-url https://api.example.com assign user-subject \
+uv run phlo authz identity --api-url https://api.example.com assign user-subject \
   --role analyst --role viewer --expected-version 3 \
   --operation-id reviewed-access-change-4 \
   --justification 'Approved analytical access' --yes
@@ -277,7 +277,7 @@ specific action and resource identity through the runtime enforcement path.
 The CLI equivalent is:
 
 ```bash
-phlo authz identity --api-url https://api.example.com \
+uv run phlo authz identity --api-url https://api.example.com \
   permissions dataset.query dataset sales.orders
 ```
 

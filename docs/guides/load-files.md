@@ -28,7 +28,7 @@ A relative `location` is a folder inside the project, so `inbox/` works with no 
 
 ```bash
 mkdir -p inbox && cp ~/Downloads/*.pdf ~/Downloads/*.xlsx inbox/
-phlo materialize --select "files_documents+"
+uv run phlo materialize --select "files_documents+"
 ```
 
 From now on the change sensor checks the folder every minute and runs both assets when something changed. Nobody needs to start a run.

@@ -1,90 +1,92 @@
 # Install Phlo
 
-This page gets the `phlo` command working on your machine. When you finish, continue with [Build your first pipeline](first-pipeline.md).
+This page gets your machine ready and checks that Phlo runs. When you finish, [build your first pipeline](first-pipeline.md).
 
-## Prerequisites
+## Before you start
 
-- Python 3.12 to 3.14, all tested in CI. Python 3.15 is not supported yet: some
-  dependencies have no 3.15 wheels. `phlo init` projects pick a supported Python
-  through uv even when your default is newer.
-- [uv](https://docs.astral.sh/uv/getting-started/installation/).
-- Docker with Compose v2, or Podman (see [Use Podman instead of Docker](#use-podman-instead-of-docker)). Linux on x86-64 and arm64 and macOS are tested nightly. On macOS, Colima, Docker Desktop and Podman machines all work; every image ships for both `linux/amd64` and `linux/arm64`, so Apple Silicon runs them natively.
-- 8 GB of RAM and 20 GB of disk for the local stack.
+You need:
 
-On Windows, run Phlo inside a WSL 2 distribution and keep your project under the Linux filesystem, for example `~/projects`. Paths under `/mnt/c` make container bind mounts slow and unreliable.
+- [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs Phlo and the right Python for it.
+- Docker with Compose v2. On macOS, both Docker Desktop and Colima work. You can also [use Podman](#use-podman-instead-of-docker).
+- 8 GB of RAM and 20 GB of free disk space.
 
-## Install the CLI
+Phlo is tested on Linux and macOS, on Intel and ARM machines. On Windows, run it inside WSL 2 and keep your project in the Linux filesystem, for example `~/projects`. Containers are slow and unreliable with files under `/mnt/c`.
 
-Create a virtual environment and install Phlo with the default local stack:
+## Check that Phlo runs
 
-```bash
-mkdir phlo-workspace && cd phlo-workspace
-uv venv
-source .venv/bin/activate
-uv pip install "phlo[defaults]"
-```
-
-The `defaults` extra installs the packages that the local stack needs: `phlo-dagster`, `phlo-dlt`, `phlo-pandera`, `phlo-dbt`, `phlo-iceberg`, `phlo-nessie`, `phlo-minio`, `phlo-trino`, `phlo-postgres`, `phlo-api`, `phlo-observatory`, `phlo-observe-plugin`, and `phlo-core-plugins`.
-
-Check the install:
+There is nothing to install by hand. `uvx` downloads Phlo and runs it:
 
 ```bash
-phlo --version
-phlo init --list-templates
+uvx --from "phlo[defaults]" phlo --version
 ```
 
-The second command prints the project templates that the installed packages provide: `minimal`, `basic`, `dbt-medallion`, `csv-batch`, `api-ingestion`, and `observability-demo`. Installing `phlo-sling` adds `sling-replication`. If it prints only `minimal`, the provider packages did not install. Rerun the `uv pip install` command inside the activated environment.
+The first run takes a minute or two while it downloads. Phlo supports Python 3.12 to 3.14. If your default Python is newer and the command fails, add `--python 3.14` after `uvx`.
 
-## Return in a new terminal
+## How you run Phlo from here
 
-The CLI environment lives in `phlo-workspace/.venv`. In each new terminal, reactivate it before running bare `phlo` commands:
+You use `uvx` once, to create a project. The project then has its own copy of Phlo, and you run every other command from the project directory with `uv run`:
 
 ```bash
-cd phlo-workspace
-source .venv/bin/activate
-phlo --version
+uvx --from "phlo[defaults]" phlo init my-lakehouse
+cd my-lakehouse
+uv sync
+uv run phlo --help
 ```
 
-On PowerShell inside a native Windows environment, activation is `.venv\\Scripts\\Activate.ps1`; the supported Windows route for the local stack remains WSL 2. If you prefer not to activate the environment, prefix commands with `uv run`, for example `uv run phlo --version`.
+You never have to activate a virtual environment.
 
-## Install fewer packages
+`phlo[defaults]` includes everything the default stack needs: Dagster, dlt, dbt, Pandera, Iceberg, Nessie, MinIO, Trino, PostgreSQL and Observatory.
 
-To install only the core and pick providers yourself, install `phlo` and then the packages you want:
+## Add or remove packages
+
+Each integration is a separate package. Add one from the project directory:
 
 ```bash
-uv pip install phlo phlo-dagster phlo-dlt phlo-pandera phlo-iceberg phlo-nessie phlo-minio phlo-trino
+uv add phlo-clickhouse
 ```
 
-[Choose your stack](../guides/choose-your-stack.md) lists the providers for each layer and their support tier. [Packages](../reference/packages.md) lists every package.
+Use `uv add`, not `uv pip install`. `uv add` records the package in `pyproject.toml`. Without that record, the next `uv sync` removes the package.
+
+For a project with fewer packages than the default, replace `phlo[defaults]` in `pyproject.toml` with the ones you want. [Choose your stack](../guides/choose-your-stack.md) shows how, and [Packages](../reference/packages.md) lists them all.
 
 ## Use Podman instead of Docker
 
-Tell Phlo to use Podman:
+1. Install `docker-compose`. Podman needs it to start a stack of several containers.
+2. Start Podman. On Linux:
 
-```bash
-export PHLO_CONTAINER_BACKEND=podman
-```
+   ```bash
+   systemctl --user enable --now podman.socket
+   ```
 
-Or set it for one project in `phlo.yaml`:
+   On macOS:
 
-```yaml
-infrastructure:
-  container_backend: podman
-```
+   ```bash
+   podman machine start
+   ```
 
-`phlo services` runs `podman compose`, which hands the work to a compose provider. With `docker-compose` as the provider (the tested setup), it talks to the Podman API socket, so start that first:
+3. In your project's `phlo.yaml`, choose Podman:
 
-- Linux, rootless: `systemctl --user enable --now podman.socket`
-- macOS and Windows: `podman machine start`
+   ```yaml
+   infrastructure:
+     container_backend: podman
+   ```
 
-`phlo services start` stops with this hint when the socket is not running. Rootless Podman with `docker-compose` on Linux is tested nightly; `podman-compose` as the provider is not.
+4. Check that Phlo can reach it:
+
+   ```bash
+   uv run phlo doctor
+   ```
+
+The setting in step 3 applies to one project. To use Podman for every project on your machine, put `export PHLO_CONTAINER_BACKEND=podman` in your shell profile instead. If both are set, the environment variable wins.
+
+`podman-compose` is a different tool from `docker-compose`, and Phlo is not tested with it.
 
 ## Uninstall
 
-Inside a project, stop the stack and delete its volumes:
+Phlo lives in your project, so removing the project removes Phlo. First stop the stack and delete its data, from the project directory:
 
 ```bash
-phlo services stop --volumes --yes
+uv run phlo services stop --volumes --yes
 ```
 
-Then delete the project directory and the virtual environment.
+Then delete the project directory.

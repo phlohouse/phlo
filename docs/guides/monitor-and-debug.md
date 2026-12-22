@@ -13,9 +13,9 @@ In a hurry? `phlo why last-failed` names the cause of the most recent failure an
 Start with the diagnostic commands before reading individual logs:
 
 ```bash
-phlo doctor
-phlo status
-phlo services status
+uv run phlo doctor
+uv run phlo status
+uv run phlo services status
 ```
 
 `doctor` checks your machine, the project and the running services, and prints a fix under each problem. `status` lists every asset with its last run and how fresh it is. `services status` lists the containers, their health and their ports. A healthy project ends `doctor` with `0 warnings, 0 failures`.
@@ -25,7 +25,7 @@ phlo services status
 `phlo logs` with nothing else answers two questions: what is running now, and what is not as it normally is.
 
 ```bash
-phlo logs
+uv run phlo logs
 ```
 
 ```text
@@ -65,9 +65,9 @@ Not reported: a container that ran and exited cleanly, and a service you stopped
 Every run is recorded in the project, and `phlo logs` reads it back as a tree:
 
 ```bash
-phlo logs --runs
-phlo logs --run last-failed
-phlo logs --run 4e09d3ba --attempt 1
+uv run phlo logs --runs
+uv run phlo logs --run last-failed
+uv run phlo logs --run 4e09d3ba --attempt 1
 ```
 
 `--run` takes a run id, the start of one, `last` or `last-failed`. The tree shows each step, every attempt at it, the stages inside the attempt, and under each stage the log lines, queries and commits that happened there. A failed run ends with its cause: the error, the stage it happened in, the line of your code that raised it, whether every attempt failed the same way, and which stages never ran.
@@ -104,7 +104,7 @@ You do not need to run a failed step again with debug logging switched on. While
 ```
 
 ```bash
-phlo logs --run last-failed --verbose
+uv run phlo logs --run last-failed --verbose
 ```
 
 ```text
@@ -121,8 +121,8 @@ Each line sits under the stage it was written in, with its original time. `--lev
 `phlo why` answers for an asset (its most recent run) or a run:
 
 ```bash
-phlo why dlt_events
-phlo why last-failed
+uv run phlo why dlt_events
+uv run phlo why last-failed
 ```
 
 ```text
@@ -147,7 +147,7 @@ dlt_events has failed since 2026-12-10 02:00 (1 attempt in the last run, 1 run).
 ### Compare with the last good run
 
 ```bash
-phlo logs --run last-failed --diff
+uv run phlo logs --run last-failed --diff
 ```
 
 ```text
@@ -161,6 +161,17 @@ numbers are judged against the last 3 good runs
 ```
 
 The run is compared with the last successful run of the same steps. A number is listed as changed only when it is well outside the range of up to ten earlier good runs. `new` holds work and messages that no earlier good run had; `missing` holds work the last good run did and this one did not. Both commands take `--json`.
+
+### See how recent runs went
+
+To see whether one failure is part of a pattern, look at the totals:
+
+```bash
+uv run phlo metrics summary
+uv run phlo metrics asset dlt_events
+```
+
+`summary` counts the project's recent runs, how many failed, how long they took and how much they wrote. `asset` lists the recent runs of one asset. Both read the records Phlo keeps of each run, so no service has to be running. A number that no run recorded shows as "not recorded".
 
 ### See what the services did during the run
 
@@ -220,8 +231,8 @@ Dagster at `http://localhost:10006` shows the same runs with its own step logs a
 When the question is about a service rather than a run, read what the containers wrote:
 
 ```bash
-phlo logs --all --lines 100 --timestamps
-phlo logs --all trino --since 10m
+uv run phlo logs --all --lines 100 --timestamps
+uv run phlo logs --all trino --since 10m
 ```
 
 Naming a service, or passing any of the options below except `--since` and `--follow`, also gives raw output, as does `phlo services logs`.
@@ -240,9 +251,9 @@ Naming a service, or passing any of the options below except `--since` and `--fo
 Check whether the table changed, and which assets read it:
 
 ```bash
-phlo tables history raw.events
-phlo trino query "SELECT count(*) FROM iceberg.raw.events"
-phlo lineage inspect dlt_events --direction downstream
+uv run phlo tables history raw.events
+uv run phlo trino query "SELECT count(*) FROM iceberg.raw.events"
+uv run phlo lineage inspect dlt_events --direction downstream
 ```
 
 `phlo tables history` lists every commit to the table with its time, so a run that failed before its write left nothing there.
@@ -254,7 +265,7 @@ phlo lineage inspect dlt_events --direction downstream
 Run the failed asset again for its exact partition:
 
 ```bash
-phlo materialize dlt_events --partition 2025-01-15
+uv run phlo materialize dlt_events --partition 2025-01-15
 ```
 
 The run prints each stage as it happens, and the full tree if it fails. A run that works ends with `Successfully materialized dlt_events`. [Recover a failed run](recover-a-failed-run.md) covers when it is safe to repeat a run, and how to repeat many days.
@@ -264,7 +275,7 @@ The run prints each stage as it happens, and the full tree if it fails. A run th
 Observatory shows the same runs, plus asset health, table previews and quality results. Add it once:
 
 ```bash
-phlo services add observatory
+uv run phlo services add observatory
 ```
 
 Then open `http://localhost:3001`. Dagster at `http://localhost:10006` shows the steps, schedules and asset checks. `phlo services ports` lists the address of everything that is running.

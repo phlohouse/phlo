@@ -14,7 +14,7 @@ This deployment model does not provide high availability or multi-region operati
 ## 1. Check the support contract
 
 ```bash
-phlo support status
+uv run phlo support status
 ```
 
 The command reads the bundled contract without contacting a registry. Confirm that `Compatible` is `True`, then review every package version and release gate in the output. `Production ready` is a claim about the release: it is `True` only once every release gate has passed on a release candidate (ADR 0053), and the output lists the gates still open. Whether your own deployment is ready is what `phlo services preflight --production` checks (step 2).
@@ -24,9 +24,9 @@ A package tier does not promise high availability, multi-region operation, or a 
 ## 2. Render and inspect the deployment
 
 ```bash
-phlo services init
+uv run phlo services init
 export PHLO_ENVIRONMENT=production
-phlo services preflight --production --json --output .phlo/preflight.json
+uv run phlo services preflight --production --json --output .phlo/preflight.json
 ```
 
 Phlo renders the selected services into `.phlo/docker-compose.yml`. Review the images, published ports, volume mounts, health checks, and environment files before starting the stack.
@@ -39,8 +39,8 @@ Replace every development credential with `phlo secrets set NAME`. To keep them 
 
 ```bash
 chmod 600 .phlo/secrets/.env
-phlo services start
-phlo services ports
+uv run phlo services start
+uv run phlo services ports
 ```
 
 Use `phlo services ports` to confirm the actual host exposure. Keep the stateful service volumes on durable storage and include their capacity in monitoring.
@@ -146,11 +146,11 @@ Before accepting traffic, document and test:
 ## 6. Monitor the deployment
 
 ```bash
-phlo doctor
-phlo status
-phlo services status
-phlo logs --lines 200 --timestamps
-phlo metrics summary
+uv run phlo doctor
+uv run phlo status
+uv run phlo services status
+uv run phlo logs --lines 200 --timestamps
+uv run phlo metrics summary
 ```
 
 Turn on [alerts](send-alerts.md) so failed runs and checks, held approvals, failed backups and unhealthy services reach you without watching for them. The alert watcher runs inside the stack, so also check from outside that the stack is up.
@@ -160,15 +160,15 @@ Monitor storage capacity, catalog health, query failures, API authorisation fail
 ## Verify readiness
 
 ```bash
-phlo services preflight --production --json
-phlo doctor
-phlo services status
+uv run phlo services preflight --production --json
+uv run phlo doctor
+uv run phlo services status
 ```
 
 Preflight checks only the hardening the project turned on (sign-in, TLS, signed audit, managed backend grants, workload identities) and lists the rest as `not_enabled`; see [Secure the stack](secure-the-stack.md#what-production-readiness-checks) for what turns each on. Once the stack is up, run the live stage from a host that can reach the identity provider and the backends:
 
 ```bash
-phlo services preflight --production --live --json
+uv run phlo services preflight --production --live --json
 ```
 
 Do not accept traffic until preflight returns `"passed": true`, doctor reports no live service failures, every required service is healthy, and the operator has completed a restore test.

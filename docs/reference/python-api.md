@@ -446,7 +446,7 @@ The dormant `phlo.backfill` and `phlo.schedule` decorators were removed in
 CLI:
 
 ```bash
-phlo backfill daily_sales --start-date 2025-01-01 --end-date 2025-01-07
+uv run phlo backfill daily_sales --start-date 2025-01-01 --end-date 2025-01-07
 ```
 
 Schedule assets through a provider decorator's `cron` argument or native

@@ -21,8 +21,8 @@ export PHLO_RUN_EVIDENCE_DB_URL=postgresql://<user>:<password>@<host>:<port>/<da
 Query or tail the JSONL operation records.
 
 ```bash
-phlo audit query --since 1h
-phlo audit tail --limit 20
+uv run phlo audit query --since 1h
+uv run phlo audit tail --limit 20
 ```
 
 The records are written to `.phlo/audit/operations.jsonl`. Add `--operation` to filter a query, or add `--json` when another tool consumes the result.
@@ -40,7 +40,7 @@ export PHLO_EVIDENCE_HMAC_KEY=<key-material>
 Before exporting, confirm that the output path is new or that replacing it is intentional. The export writes a ZIP archive containing audit records, signatures, and system manifest data.
 
 ```bash
-phlo compliance export-evidence --output evidence.zip --created-by <operator-id>
+uv run phlo compliance export-evidence --output evidence.zip --created-by <operator-id>
 ```
 
 The command requires `--output` and `--created-by`. You can also provide `--domain`, `--description`, `--audit-records`, `--signatures`, and `--manifest`.
@@ -50,7 +50,7 @@ The command requires `--output` and `--created-by`. You can also provide `--doma
 Before verification, confirm that the archive is the evidence pack you intend to submit.
 
 ```bash
-phlo compliance verify-evidence evidence.zip
+uv run phlo compliance verify-evidence evidence.zip
 ```
 
 Verification checks the HMAC-SHA256 signature over canonical `checksums.json` bytes. A pack can contain internally consistent checksums and still fail verification when its external key material is missing or incorrect.

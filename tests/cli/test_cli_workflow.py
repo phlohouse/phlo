@@ -476,7 +476,7 @@ def test_workflow_check_missing_pandera_dependency_is_actionable(tmp_path, monke
         assert result.exit_code == 1
         assert "workflow_validation capability is unavailable" in result.output
         assert "Install a provider that supplies workflow validation." in result.output
-        assert 'Run: uv pip install "phlo-pandera"' in result.output
+        assert "Run: uv add phlo-pandera" in result.output
         assert "Traceback" not in result.output
     finally:
         clear_capabilities("workflow_validation")

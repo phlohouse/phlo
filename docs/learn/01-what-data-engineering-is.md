@@ -34,11 +34,11 @@ Phlo also treats correctness, freshness, and cost as a connected trade-off. A re
 
 ## Try it
 
-From any shell where Phlo is installed, inspect the top-level command and the available project templates:
+With [uv](https://docs.astral.sh/uv/) installed, look at the top-level command and the available project templates:
 
 ```bash
-phlo --help
-phlo init --list-templates
+uvx --from "phlo[defaults]" phlo --help
+uvx --from "phlo[defaults]" phlo init --list-templates
 ```
 
 The first command lists the platform entry points. The second lists the built-in project starters, including `csv-batch`, `dbt-medallion`, and `observability-demo`. These commands do not start a service or create a project.

@@ -19,8 +19,8 @@ REST and GraphQL read copies in Postgres, which answers many small lookups faste
 ## Connect a BI tool or SQL client
 
 ```bash
-phlo connect
-phlo connect metabase
+uv run phlo connect
+uv run phlo connect metabase
 ```
 
 The first command lists every tool phlo knows how to connect: Power BI, Tableau, Looker, Metabase, DBeaver, JDBC, DuckDB, Snowflake and others. The second prints the values to type into one of them:
@@ -61,8 +61,8 @@ def publish_marts(context):
 `tables_to_publish` maps the name in Postgres to the table in Trino. `deps` names the assets that build those tables, so the copy is made after them.
 
 ```bash
-phlo services restart --service dagster-code
-phlo materialize publish_marts
+uv run phlo services restart --service dagster-code
+uv run phlo materialize publish_marts
 ```
 
 Each run replaces the copy. If the table has an [access policy](../reference/configuration.md#column-masks-and-row-filters-access_policies), the copy holds masked columns and only the rows that pass the filter, because Postgres readers are people Trino never sees.
@@ -70,7 +70,7 @@ Each run replaces the copy. If the table has an [access policy](../reference/con
 ## Serve tables over REST
 
 ```bash
-phlo services add postgrest
+uv run phlo services add postgrest
 curl "http://localhost:3002/event_summary?name=eq.alpha&select=event_id,value"
 ```
 
@@ -84,13 +84,13 @@ Every published table is a path. Filters, ordering and paging are query paramete
 PostgREST keeps a list of tables in memory. After you publish a table under a new name, refresh it:
 
 ```bash
-phlo postgrest reload-schema
+uv run phlo postgrest reload-schema
 ```
 
 ## Serve tables over GraphQL
 
 ```bash
-phlo services add hasura
+uv run phlo services add hasura
 curl http://localhost:8082/v1/graphql \
   -d '{"query": "{ marts_event_summary(limit: 2) { event_id value } }"}'
 ```
@@ -102,7 +102,7 @@ curl http://localhost:8082/v1/graphql \
 A field is named after its schema and table. After you publish a table under a new name, add it to the API:
 
 ```bash
-phlo hasura auto-setup
+uv run phlo hasura auto-setup
 ```
 
 To give a role fewer columns or rows, describe its permissions in a file and run `phlo hasura sync-permissions --config permissions.yaml`.

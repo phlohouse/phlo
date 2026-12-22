@@ -9,7 +9,7 @@ Notebooks are a preview feature. They are off until you add them.
 In a project that already runs [Observatory](set-up-observatory-locally.md):
 
 ```bash
-phlo services add notebooks
+uv run phlo services add notebooks
 ```
 
 This starts one more service, `phlo-notebook-kernels`, which runs the Python cells, and rebuilds the API with notebook support. In local development there is nothing else to set.

@@ -13,8 +13,8 @@ This needs the Nessie catalogue, which the default stack uses. A new branch copi
 Create a small table on `main` first, so there is something to drop later:
 
 ```bash
-phlo trino --catalog iceberg --execute "create table raw.watering as select 1 as id"
-phlo branch create dev
+uv run phlo trino --catalog iceberg --execute "create table raw.watering as select 1 as id"
+uv run phlo branch create dev
 ```
 
 The `iceberg_dev` catalogue in Trino always reads and writes the branch called `dev`; `iceberg` reads and writes `main`. For a branch with another name, use the tools that take a branch themselves, such as `phlo tables list --ref <branch>`.
@@ -24,9 +24,9 @@ If `dev` already exists, `phlo branch list` shows it. Delete it first for a clea
 ### 2. Change tables on it
 
 ```bash
-phlo trino --catalog iceberg_dev --execute \
+uv run phlo trino --catalog iceberg_dev --execute \
   "create table raw.targets as select 1 as id, 'alpha' as name, 12 as target"
-phlo trino --catalog iceberg_dev --execute "drop table raw.watering"
+uv run phlo trino --catalog iceberg_dev --execute "drop table raw.watering"
 ```
 
 Nothing on `main` has changed. Anyone who reads `raw.watering` there still finds it.
@@ -34,7 +34,7 @@ Nothing on `main` has changed. Anyone who reads `raw.watering` there still finds
 ### 3. See what a merge would do
 
 ```bash
-phlo branch merge dev --dry-run
+uv run phlo branch merge dev --dry-run
 ```
 
 ```text
@@ -53,13 +53,13 @@ The list holds what changed on `dev` since you created it. `phlo branch diff dev
 ### 4. Merge it, or throw it away
 
 ```bash
-phlo branch merge dev
+uv run phlo branch merge dev
 ```
 
 All of the branch's changes appear on `main` in one step, and the branch is deleted. Add `--no-delete-source` to keep it. To drop the changes instead:
 
 ```bash
-phlo branch delete dev
+uv run phlo branch delete dev
 ```
 
 This deletes every change that was made only on the branch. It asks first; `--yes` skips the question in a script.
@@ -134,8 +134,8 @@ options:
 ### 3. Check it, then run it
 
 ```bash
-phlo migrate validate migrations/targets.yaml
-phlo migrate run migrations/targets.yaml --dry-run
+uv run phlo migrate validate migrations/targets.yaml
+uv run phlo migrate run migrations/targets.yaml --dry-run
 ```
 
 The dry run reads the whole file and applies the schema, but writes nothing. A bad row stops it:
@@ -149,7 +149,7 @@ Reason: Column 'target' failed element-wise validator number 0: greater_than_or_
 Then run it:
 
 ```bash
-phlo migrate run migrations/targets.yaml
+uv run phlo migrate run migrations/targets.yaml
 ```
 
 ```text

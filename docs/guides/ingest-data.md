@@ -79,8 +79,8 @@ Tables land in the `raw` namespace. Set `DLT_DEFAULT_NAMESPACE` in `.phlo/overri
 Restart the code server so that Dagster loads the new file, then materialise one day:
 
 ```bash
-phlo services restart --service dagster-code
-phlo materialize dlt_users --partition 2025-01-15
+uv run phlo services restart --service dagster-code
+uv run phlo materialize dlt_users --partition 2025-01-15
 ```
 
 The command streams the run and ends with `Successfully materialized dlt_users`. If it fails, the output names the step, the cause, and the command that shows more.
@@ -90,9 +90,9 @@ The partition must be a day that has ended. Without `--partition`, Phlo loads th
 ## 4. Look at the table
 
 ```bash
-phlo tables inspect raw.users
-phlo tables history raw.users
-phlo trino --catalog iceberg --execute "SELECT id, email, plan FROM raw.users LIMIT 10"
+uv run phlo tables inspect raw.users
+uv run phlo tables history raw.users
+uv run phlo trino --catalog iceberg --execute "SELECT id, email, plan FROM raw.users LIMIT 10"
 ```
 
 Besides your own columns, every row records where it came from:
@@ -112,13 +112,13 @@ Besides your own columns, every row records where it came from:
 `phlo backfill` starts one run for each day in a range, several at a time if you ask:
 
 ```bash
-phlo backfill dlt_users --start-date 2025-01-01 --end-date 2025-01-14 --parallel 4
+uv run phlo backfill dlt_users --start-date 2025-01-01 --end-date 2025-01-14 --parallel 4
 ```
 
 If some days fail, the command lists each with its error. Fix the cause, then load only what is missing:
 
 ```bash
-phlo backfill --resume
+uv run phlo backfill --resume
 ```
 
 ## Read from other sources

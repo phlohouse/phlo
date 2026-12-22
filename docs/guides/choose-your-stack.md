@@ -4,17 +4,18 @@ This guide selects capability providers, installs the matching packages, and reg
 
 ## Before you start
 
-- You have a project created with `phlo init` and can edit `phlo.yaml`.
 - You know whether the project needs the default Iceberg lakehouse or another installed provider.
-- You can install packages into the same environment that runs the `phlo` command.
+- You have a Phlo project. If not, step 1 creates one.
 
 ## 1. Start from a template
 
-List the templates provided by the installed packages, then choose the closest starting point:
+Skip this step if you already have a project. Otherwise list the templates and start from the closest one:
 
 ```bash
-phlo init --help
-phlo init demo --template dbt-medallion
+uvx --from "phlo[defaults]" phlo init --list-templates
+uvx --from "phlo[defaults]" phlo init demo --template dbt-medallion
+cd demo
+uv sync
 ```
 
 The current template set includes `minimal`, `basic`, `dbt-medallion`, `csv-batch`, `api-ingestion`, and `observability-demo`; `phlo-sling` adds `sling-replication`. The initialiser creates the workflow tree and the service configuration that the template declares.
@@ -34,15 +35,17 @@ Providers register against neutral capability types rather than making asset cod
 | `quality_provider` | `pandera` | `phlo-pandera` |
 | `transformation` | `dbt` | `phlo-dbt` |
 
-## 3. Install a provider set
+## 3. Install the packages
 
-Install the packages for the capabilities used by the workflows:
+The default stack comes with `phlo[defaults]`, which new projects already depend on. Add any other package from the project directory:
 
 ```bash
-uv pip install phlo-dagster phlo-dlt phlo-pandera phlo-iceberg phlo-nessie phlo-minio phlo-trino
+uv add phlo-clickhouse
 ```
 
-Installation makes the entry points discoverable. It does not change the generated Compose file until services are initialised again.
+To install less than the default, replace `phlo[defaults]` in `pyproject.toml` with `phlo` and the packages from the table that you use, then run `uv sync`.
+
+Phlo finds an installed package by itself. If the package brings a service, run `uv run phlo services init` again to add it to the stack.
 
 ## 4. Select a non-default provider
 
@@ -60,7 +63,7 @@ A stack can run more than one query engine over the same tables. Add DuckDB to t
 
 ```bash
 uv add phlo-duckdb
-phlo duckdb query "SELECT count(*) FROM iceberg.raw.events"
+uv run phlo duckdb query "SELECT count(*) FROM iceberg.raw.events"
 ```
 
 DuckDB names the catalog `iceberg`, as Trino does, so a fully qualified name reads the same table on both engines, and `raw.events` resolves too. It reads the catalog's default branch and only reads: pipelines and dbt keep writing with Trino and PyIceberg, so `query_engine` stays `trino`. Notebook SQL and previews that run on DuckDB apply `access_policies` to everyone, as on the DuckLake stack.
@@ -79,9 +82,9 @@ infrastructure:
 ```
 
 ```bash
-phlo services init
-phlo services list
-phlo services start
+uv run phlo services init
+uv run phlo services list
+uv run phlo services start
 ```
 
 `services init` renders the installed service definitions and overrides into `.phlo/`. `services list` shows which service plugins are available before Docker starts.
@@ -89,8 +92,8 @@ phlo services start
 ## Verify
 
 ```bash
-phlo doctor
-phlo services status
+uv run phlo doctor
+uv run phlo services status
 ```
 
 The doctor report shows discovered providers and the status table shows only the enabled services as running or healthy. A capability conflict is an installation or default-selection problem, not a workflow-code problem.
