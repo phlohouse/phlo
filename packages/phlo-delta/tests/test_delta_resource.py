@@ -7,6 +7,7 @@ PhloConfigError on anything else.
 """
 
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pyarrow as pa
@@ -196,6 +197,10 @@ def test_delta_resource_observes_present_and_absent_tables(
 ) -> None:
     monkeypatch.setattr(
         "phlo_delta.tables._resolve_table_uri", lambda name: str(tmp_path / name.replace(".", "/"))
+    )
+    monkeypatch.setattr(
+        "phlo_delta.resource.get_settings",
+        lambda: SimpleNamespace(get_storage_options=dict),
     )
     resource = DeltaResource()
     assert isinstance(resource, TableStateObserver)
