@@ -4,59 +4,46 @@ The Python provider is a thin adapter over the Rust engine: every semantic
 answer comes from the binary's JSON reports rather than a reimplementation.
 The binary is looked up in ``PHLO_TRANSFORM_BIN``, then ``.phlo/bin``, then
 ``PATH``. A project binary built for another operating system (a macOS
-``.phlo/bin`` seen from a Linux container) is skipped. ``phlo transform
-install`` builds the pinned engine revision from source into ``.phlo/bin``
-(or downloads a named release), and service images compile the same revision
-in, so the host and the stack run one engine.
+``.phlo/bin`` seen from a Linux container) is skipped. Outside the stack the
+pinned engine revision is downloaded into ``.phlo/bin`` when it is first
+needed, from the image that service images copy it from, so the host and the
+stack run one engine.
 """
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import platform
 import shutil
 import subprocess
-import tarfile
 import tempfile
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.request import urlopen
 
+from phlo.config.network import inside_container
 from phlo.exceptions import PhloCapabilitySetupError
 from phlo.logging import get_logger
 
+from phlo_transform.engine_download import download_engine, machine
 from phlo_transform.settings import TransformSettings
 
 logger = get_logger(__name__)
 
-RELEASE_BASE_URL = "https://github.com/phlohouse/phlo-transform/releases/download"
 SOURCE_REPOSITORY = "https://github.com/phlohouse/phlo-transform"
 BINARY_NAME = "phlo-transform"
 # The engine revision this package is tested against. Service images copy its
-# published image (ENGINE_IMAGE) and `phlo transform install` builds it. Its bundled
+# published image (ENGINE_IMAGE) and `phlo transform install` downloads it. Its bundled
 # DuckDB must match the DuckDB phlo projects resolve, because DuckLake catalogs
 # refuse readers of another format version.
 ENGINE_REVISION = "61566a5db58aaf81805347f978299b0c7e032ee7"
-# The engine repository publishes each main commit's Linux binary as an image
-# (linux/amd64 and linux/arm64). Service images copy the engine from it by
-# digest instead of compiling Rust.
+# The engine repository publishes each main commit's binaries as an image, for
+# Linux, macOS and Windows. Service images copy the engine from it by digest and
+# the host downloads its own, so neither compiles Rust.
 ENGINE_IMAGE_REPOSITORY = "ghcr.io/phlohouse/phlo-transform-engine"
 ENGINE_IMAGE_DIGEST = "sha256:010c908516c124534c5f0d9871dfe0cb96a02d41d5268de0458b64360ae9c9f0"
 ENGINE_IMAGE = f"{ENGINE_IMAGE_REPOSITORY}:{ENGINE_REVISION}@{ENGINE_IMAGE_DIGEST}"
-
-_TARGETS = {
-    ("linux", "x86_64"): "x86_64-unknown-linux-gnu",
-    ("linux", "amd64"): "x86_64-unknown-linux-gnu",
-    ("linux", "aarch64"): "aarch64-unknown-linux-gnu",
-    ("linux", "arm64"): "aarch64-unknown-linux-gnu",
-    ("darwin", "x86_64"): "x86_64-apple-darwin",
-    ("darwin", "arm64"): "aarch64-apple-darwin",
-    ("windows", "amd64"): "x86_64-pc-windows-msvc",
-    ("windows", "x86_64"): "x86_64-pc-windows-msvc",
-}
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,30 +80,24 @@ def binary_name() -> str:
     return f"{BINARY_NAME}.exe" if platform.system().lower() == "windows" else BINARY_NAME
 
 
-def release_target() -> str:
-    """Return the release target triple for the current platform."""
-
-    system = platform.system().lower()
-    machine = platform.machine().lower()
-    target = _TARGETS.get((system, machine))
-    if target is None:
-        raise PhloCapabilitySetupError(
-            capability="transform",
-            required=True,
-            message=f"phlo-transform has no portable release for {system}/{machine}",
-            suggestions=[
-                "Build the engine from source: cargo install --path crates/phlo-transform-cli",
-                "Point PHLO_TRANSFORM_BIN at an existing phlo-transform executable",
-            ],
-        )
-    return target
-
-
 _EXECUTABLE_MAGIC = {
     "linux": (b"\x7fELF",),
     "darwin": (b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xca\xfe\xba\xbe"),
     "windows": (b"MZ",),
 }
+
+
+def downloaded_binary(project_root: Path) -> Path:
+    """Where this machine's copy of the pinned engine goes.
+
+    The name carries the platform and revision: a project mounted in a container
+    keeps both systems' engines apart, and a newer phlo downloads a newer engine.
+    """
+
+    system, architecture = machine()
+    suffix = ".exe" if system == "windows" else ""
+    name = f"{BINARY_NAME}-{ENGINE_REVISION[:12]}-{system}-{architecture}{suffix}"
+    return project_root / ".phlo" / "bin" / name
 
 
 def runs_here(path: Path) -> bool:
@@ -146,7 +127,10 @@ def find_binary(project_root: Path, settings: TransformSettings) -> Path | None:
         configured = configured if configured.is_absolute() else project_root / configured
         # An explicitly configured binary is used as given; a wrong one fails loudly.
         return configured if configured.is_file() else None
-    candidates = [project_root / ".phlo" / "bin" / binary_name()]
+    candidates = [
+        project_root / ".phlo" / "bin" / binary_name(),
+        downloaded_binary(project_root),
+    ]
     on_path = shutil.which(BINARY_NAME)
     if on_path:
         candidates.append(Path(on_path))
@@ -161,11 +145,17 @@ def find_binary(project_root: Path, settings: TransformSettings) -> Path | None:
 
 
 def require_binary(project_root: Path, settings: TransformSettings) -> Path:
-    """Return the installed binary or raise actionable setup guidance."""
+    """Return the installed binary, downloading the pinned engine when there is none.
+
+    Inside the stack the images carry the engine, so a missing one there means
+    they were built without it, which a download would only hide.
+    """
 
     binary = find_binary(project_root, settings)
     if binary is not None:
         return binary
+    if not settings.binary and not inside_container():
+        return install_binary(project_root)
     raise PhloCapabilitySetupError(
         capability="transform",
         required=True,
@@ -368,32 +358,6 @@ def run_json(
     return invocation.json(), invocation
 
 
-def _download(url: str, timeout: float) -> bytes:
-    # reason: the URL is a fixed GitHub release asset built by this package.
-    with urlopen(url, timeout=timeout) as response:  # noqa: S310 - fixed GitHub release URL
-        return response.read()
-
-
-def _sha256(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
-
-
-def _safe_extract(archive: Path, destination: Path) -> list[Path]:
-    """Extract a release archive without path traversal and return members."""
-
-    extracted: list[Path] = []
-    with tarfile.open(archive, "r:gz") as tar:
-        for member in tar.getmembers():
-            target = (destination / member.name).resolve()
-            if not target.is_relative_to(destination.resolve()):
-                raise ValueError(f"archive member escapes the destination: {member.name}")
-            if not member.isfile():
-                continue
-            tar.extract(member, path=destination, filter="data")
-            extracted.append(target)
-    return extracted
-
-
 def install_from_source(
     project_root: Path,
     settings: TransformSettings,
@@ -414,8 +378,8 @@ def install_from_source(
             required=True,
             message="Building the phlo-transform engine needs Rust's cargo on PATH",
             suggestions=[
-                "Install Rust from https://rustup.rs, then run phlo transform install again",
-                "Or download a published release: phlo transform install --release 0.1.0",
+                "Install Rust from https://rustup.rs, then run phlo transform install --from-source again",
+                "Or download the published engine: phlo transform install",
             ],
         )
     rev = revision or ENGINE_REVISION
@@ -452,68 +416,13 @@ def install_from_source(
     return target_path
 
 
-def install_binary(
-    project_root: Path,
-    settings: TransformSettings,
-    *,
-    version: str | None = None,
-    force: bool = False,
-) -> Path:
-    """Download the pinned release binary into ``.phlo/bin`` and return it."""
+def install_binary(project_root: Path, *, force: bool = False) -> Path:
+    """Download the pinned engine for this machine into ``.phlo/bin`` and return it."""
 
-    destination = project_root / ".phlo" / "bin"
-    destination.mkdir(parents=True, exist_ok=True)
-    target_path = destination / binary_name()
-    if target_path.exists() and not force:
-        return target_path
-
-    release = version or settings.release_version
-    target = release_target()
-    archive_url = f"{RELEASE_BASE_URL}/v{release}/{BINARY_NAME}-{target}.tar.gz"
-    archive_bytes = _download(archive_url, timeout=max(settings.timeout_seconds, 60.0))
-    checksum_bytes = _download(f"{archive_url}.sha256", timeout=max(settings.timeout_seconds, 60.0))
-    expected = checksum_bytes.decode("utf-8").split()[0].strip().lower()
-    actual = _sha256(archive_bytes)
-    if actual != expected:
-        raise PhloCapabilitySetupError(
-            capability="transform",
-            required=True,
-            message=(
-                f"phlo-transform {release} checksum mismatch for {target}: "
-                f"expected {expected}, got {actual}"
-            ),
-            suggestions=[
-                "Retry phlo transform install",
-                "Pin a different PHLO_TRANSFORM_RELEASE_VERSION",
-            ],
-        )
-
-    with tempfile.TemporaryDirectory(dir=destination) as temporary:
-        archive = Path(temporary) / "release.tar.gz"
-        archive.write_bytes(archive_bytes)
-        extracted = _safe_extract(archive, Path(temporary))
-        candidate = next(
-            (path for path in extracted if path.name in {BINARY_NAME, f"{BINARY_NAME}.exe"}),
-            None,
-        )
-        if candidate is None:
-            raise PhloCapabilitySetupError(
-                capability="transform",
-                required=True,
-                message=f"release archive {archive_url} does not contain {BINARY_NAME}",
-                suggestions=["Report the broken release or pin another version"],
-            )
-        staged = destination / f".{binary_name()}.tmp"
-        shutil.copyfile(candidate, staged)
-    staged.chmod(0o755)
-    staged.replace(target_path)
-    logger.info(
-        "phlo_transform_binary_installed",
-        version=release,
-        target=target,
-        path=str(target_path),
-    )
-    return target_path
+    target = downloaded_binary(project_root)
+    if target.is_file() and not force:
+        return target
+    return download_engine(ENGINE_IMAGE_REPOSITORY, ENGINE_IMAGE_DIGEST, binary_name(), target)
 
 
 __all__ = [
@@ -522,15 +431,14 @@ __all__ = [
     "ENGINE_IMAGE",
     "ENGINE_REVISION",
     "SOURCE_REPOSITORY",
-    "RELEASE_BASE_URL",
     "Invocation",
     "binary_capabilities",
     "binary_name",
     "binary_version",
+    "downloaded_binary",
     "find_binary",
     "install_binary",
     "install_from_source",
-    "release_target",
     "require_binary",
     "require_feature",
     "run_cli",
