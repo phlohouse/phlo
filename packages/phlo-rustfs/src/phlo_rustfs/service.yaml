@@ -2,7 +2,10 @@ name: rustfs
 description: S3-compatible object storage for data lake (RustFS)
 upgrade:
   retain_storage: true
-  image_change: blocked
+  # RustFS keeps its on-disk format within a major version, so a minor or
+  # patch release swaps in place; 1.0.0-beta.11 data reads back under 1.1.0.
+  image_change: same-major
+  label: RustFS
 category: core
 default: false
 
@@ -25,14 +28,14 @@ provides:
     access_key: ${RUSTFS_ACCESS_KEY:-rustfsadmin}
     secret_key: ${RUSTFS_SECRET_KEY:?Run phlo services init to generate RUSTFS_SECRET_KEY}
 
-image: rustfs/rustfs:1.0.0-beta.11@sha256:84ce557a0245a06a9aae5516f55ee0f007fca78d41df356f419306fdc0cb168c
+image: rustfs/rustfs:1.1.0@sha256:2b7ab5b97481d4670de29826b09999ec809ad94e1825cec39642023477742620
 
 compose:
   mem_limit: 1g
   # The image's own command, explicit so the secret_env wrapper can run it.
   command: ["rustfs"]
   # The image's own entrypoint, explicit so the secret_env wrapper can run it.
-  entrypoint: ["/entrypoint.sh"]
+  entrypoint: ["/etc/rustfs/entrypoint.sh"]
   restart: unless-stopped
   user: "10001:10001"
   environment:
@@ -49,7 +52,8 @@ compose:
   volumes:
     - rustfs-data:/data
   healthcheck:
-    test: ["CMD", "curl", "-f", "http://localhost:9000/health"]
+    # Ready only once storage has read and write quorum and IAM is loaded.
+    test: ["CMD", "curl", "-f", "http://localhost:9000/health/ready"]
     interval: 10s
     timeout: 5s
     retries: 10

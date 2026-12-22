@@ -796,6 +796,21 @@ def test_rustfs_keeps_its_objects_like_minio() -> None:
     assert candidate["services"]["rustfs"]["volumes"] == ["rustfs-data:/d"]
 
 
+def test_rustfs_takes_a_newer_release_of_the_same_major_in_place() -> None:
+    old = {"services": {"rustfs": {"image": "rustfs/rustfs:1.0.0-beta.11@sha256:a"}}}
+    candidate = {"services": {"rustfs": {"image": "rustfs/rustfs:1.1.0@sha256:b"}}}
+    assert upgrade_module._retain_storage(old, candidate) == ()
+
+
+@pytest.mark.parametrize("by_upgrade", [False, True])
+def test_rustfs_refuses_a_new_major_even_under_phlo_upgrade(by_upgrade: bool) -> None:
+    # Nothing reloads RustFS objects across a major version, unlike PostgreSQL.
+    old = {"services": {"rustfs": {"image": "rustfs/rustfs:1.1.0"}}}
+    candidate = {"services": {"rustfs": {"image": "rustfs/rustfs:2.0.0"}}}
+    (blocker,) = upgrade_module._retain_storage(old, candidate, by_upgrade)
+    assert blocker.startswith("rustfs: RustFS 1 -> 2 changes its on-disk format")
+
+
 @pytest.mark.parametrize(
     "value",
     [
