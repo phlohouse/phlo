@@ -17,6 +17,7 @@ history a WAP-launched run should leave for the observer:
 
 from __future__ import annotations
 
+import statistics
 import time
 from typing import Any
 
@@ -320,25 +321,28 @@ def test_observability_overhead_enabled_vs_disabled(captured: Any) -> None:
                 correlation={"run_id": run},
             )
 
-    start = time.perf_counter()
-    for i in range(n):
-        _one_operation(f"phys-enabled-{i}")
-    enabled_ms = (time.perf_counter() - start) * 1000
+    def _median_ms(leg: str) -> float:
+        """Blocking work slows every operation; a busy CI runner only stalls a few."""
+        times = []
+        for i in range(n):
+            start = time.perf_counter()
+            _one_operation(f"phys-{leg}-{i}")
+            times.append((time.perf_counter() - start) * 1000)
+        return statistics.median(times)
+
+    enabled_ms = _median_ms("enabled")
 
     phlo_observe.reset_for_tests()
     assert phlo_observe.configure(enabled=False, drains=[], service_name="phlo-test")
-    start = time.perf_counter()
-    for i in range(n):
-        _one_operation(f"phys-disabled-{i}")
-    disabled_ms = (time.perf_counter() - start) * 1000
+    disabled_ms = _median_ms("disabled")
 
-    overhead_ms = (enabled_ms - disabled_ms) / n
+    overhead_ms = enabled_ms - disabled_ms
     # This is a blocking-work smoke test, not a microbenchmark. Allow 5ms
     # per operation (several events) for shared CI runner timing variation,
     # while still catching blocking drains or synchronous network I/O.
     assert overhead_ms < 5.0, (
         f"observability added {overhead_ms:.3f}ms/operation "
-        f"(enabled={enabled_ms:.1f}ms disabled={disabled_ms:.1f}ms over {n} ops)"
+        f"(median enabled={enabled_ms:.3f}ms disabled={disabled_ms:.3f}ms over {n} ops)"
     )
 
 
