@@ -150,6 +150,64 @@ def test_assets_built_by_one_step_are_told_apart(journal: Journal) -> None:
     assert (refunds.runs[0].status, refunds.runs[0].duration_seconds) == ("failed", None)
 
 
+def _group_step(journal: Journal, run: str, *, error: bool = True, **about: Any) -> None:
+    from phlo.orchestrators.results import group_step_attributes
+
+    outcome = "failure" if error else "success"
+    attributes = group_step_attributes(["orders", "refunds", "later"], **about)
+    at = _ago(hours=1)
+    journal.event(
+        run, "pipeline.step", at, outcome=outcome, duration_ms=9000, attributes=attributes
+    )
+    journal.event(run, "pipeline.run", at, outcome=outcome, duration_ms=9000)
+
+
+def test_an_asset_its_group_left_out_has_no_run(journal: Journal) -> None:
+    journal.event("g", "pipeline.step", _ago(hours=1), asset="orders", duration_ms=40)
+    _group_step(journal, "g", built=["orders"], failed={"refunds": "no refunds"})
+
+    summary = collect_summary(journal.root, now=NOW)
+    orders = collect_asset(journal.root, "orders")
+    refunds = collect_asset(journal.root, "refunds")
+
+    assert (summary.assets, summary.assets_ok, summary.assets_failed) == (2, 1, 1)
+    assert orders is not None and refunds is not None
+    assert (orders.runs[0].status, orders.runs[0].duration_seconds) == ("ok", 0.04)
+    # The step took nine seconds; nothing says how much of that was this asset's.
+    assert (refunds.runs[0].status, refunds.runs[0].duration_seconds) == ("failed", None)
+    assert collect_asset(journal.root, "later") is None
+
+
+def test_a_group_that_failed_as_a_whole_fails_each_asset(journal: Journal) -> None:
+    _group_step(journal, "g")
+    summary = collect_summary(journal.root, now=NOW)
+    assert (summary.assets, summary.assets_failed) == (3, 3)
+
+
+def test_a_step_cut_off_by_a_cancel_did_not_fail(journal: Journal) -> None:
+    at = _ago(hours=1)
+    stopped = {"step": "materialize", "stopped": True}
+    journal.event("c", "pipeline.step", at, asset="orders", outcome="failure", attributes=stopped)
+    journal.event("c", "pipeline.run", at, outcome="cancelled")
+
+    orders = collect_asset(journal.root, "orders")
+
+    assert orders is not None and orders.runs[0].status == "cancelled"
+    assert collect_summary(journal.root, now=NOW).assets_failed == 0
+
+
+def test_a_check_with_its_own_step_adds_no_build_time(journal: Journal) -> None:
+    at = _ago(hours=1)
+    for spent, attributes in ((2000, {"step": "materialize"}), (500, {"check": "sane"})):
+        journal.event(
+            "k", "pipeline.step", at, asset="orders", duration_ms=spent, attributes=attributes
+        )
+
+    orders = collect_asset(journal.root, "orders")
+
+    assert orders is not None and orders.runs[0].duration_seconds == 2.0
+
+
 def test_summary_counts_runs_rows_bytes_and_durations(journal: Journal) -> None:
     journal.run("a", _ago(hours=3), seconds=1, rows=10, size=100)
     journal.run("b", _ago(hours=2), seconds=3, rows=5, size=50)

@@ -9,7 +9,12 @@ from __future__ import annotations
 import json
 import re
 import shlex
+from importlib.metadata import entry_points
 from pathlib import Path
+
+import click
+
+from phlo.cli.commands.commands import describe_commands
 
 ROOT = Path(__file__).resolve().parents[2]
 # Records of past decisions and working notes name commands as they were then.
@@ -72,15 +77,38 @@ def _problem(command: str, contract: dict[str, dict]) -> str | None:
     return None
 
 
-def test_documented_commands_exist() -> None:
+def _problem_everywhere(command: str, contracts: list[dict[str, dict]]) -> str | None:
+    """Return the first problem when no orchestrator's commands accept the line."""
+    problems = [_problem(command, contract) for contract in contracts]
+    return problems[0] if all(problems) else None
+
+
+def _contracts() -> list[dict[str, dict]]:
+    """Return the commands of a default project, then those of each orchestrator.
+
+    ``phlo`` only has the commands of the orchestrator a project runs on, so the
+    generated contract cannot hold them all.
+    """
     reference = ROOT / "docs/reference/generated/cli.json"
-    contract = {item["command"]: item for item in json.loads(reference.read_text())["commands"]}
+    default = {item["command"]: item for item in json.loads(reference.read_text())["commands"]}
+    contracts = [default]
+    for entry_point in entry_points(group="phlo.plugins.cli"):
+        plugin = entry_point.load()()
+        if getattr(plugin, "orchestrator", None):
+            commands = {command.name: command for command in plugin.get_cli_commands()}
+            described = describe_commands(click.Group("phlo", commands=commands))
+            contracts.append(default | {item["command"]: item for item in described})
+    return contracts
+
+
+def test_documented_commands_exist() -> None:
+    contracts = _contracts()
     pages = [ROOT / "README.md", *sorted((ROOT / "docs").rglob("*.md"))]
     problems = [
         f"{page.relative_to(ROOT)}:{number}: {problem}"
         for page in pages
         if not page.relative_to(ROOT).as_posix().removeprefix("docs/").startswith(HISTORICAL)
         for number, command in _documented_commands(page)
-        if (problem := _problem(command, contract))
+        if (problem := _problem_everywhere(command, contracts))
     ]
     assert not problems, "\n".join(problems)
