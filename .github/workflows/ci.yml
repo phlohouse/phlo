@@ -122,7 +122,6 @@ jobs:
       - name: Verify installed provider artifacts
         id: installed_provider_artifacts
         shell: bash
-        env:
         run: |
           mkdir -p provider-artifacts
           python3 scripts/verify_installed_provider_artifacts.py \
