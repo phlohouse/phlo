@@ -1557,7 +1557,7 @@ def start(config: golden.RunConfig, *, legacy: bool = False) -> None:
         raise golden.CandidateError("Installed startup must not have a build fallback")
     # Pull output names only images and registries; show it so a registry
     # failure is diagnosable instead of a bare CalledProcessError.
-    compose(config, "--profile", "api", "pull", capture=False)
+    golden.pull_with_retries(lambda: compose(config, "--profile", "api", "pull", capture=False))
     golden.run(
         golden.command(str(config.operator_bin), "services", "start"),
         cwd=config.project_dir,

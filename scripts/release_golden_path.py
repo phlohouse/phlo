@@ -1903,13 +1903,32 @@ def pin_candidate_images(config: RunConfig) -> tuple[dict[str, object], list[dic
     )
 
 
+def pull_with_retries(pull: Callable[[], object], *, attempts: int = 3) -> None:
+    """Pull images by digest, trying again when a registry drops a request.
+
+    The digests are fixed, so another attempt can only fetch the same images.
+    """
+    for attempt in range(1, attempts + 1):
+        try:
+            pull()
+            return
+        except subprocess.CalledProcessError as exc:
+            reason = "\n".join((exc.stderr or "").strip().splitlines()[-5:])
+            print(f"Image pull {attempt} of {attempts} failed. {reason}", flush=True)
+            if attempt == attempts:
+                raise
+            _sleep(10.0 * attempt)
+
+
 def start_stack_candidate(config: RunConfig) -> None:
     """Pull exact digests and start the stack without any build fallback."""
     try:
-        run(
-            compose_command(config, "--profile", "api", "pull"),
-            cwd=config.project_dir,
-            capture_output=True,
+        pull_with_retries(
+            lambda: run(
+                compose_command(config, "--profile", "api", "pull"),
+                cwd=config.project_dir,
+                capture_output=True,
+            )
         )
         run(
             compose_command(config, "--profile", "api", "up", "--detach", "--no-build"),
