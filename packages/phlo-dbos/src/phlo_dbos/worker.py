@@ -87,7 +87,9 @@ def project_files(root: Path) -> dict[str, tuple[int, int]]:
             path
             for path in (root / folder).rglob("*")
             # dbt and Python write these while assets run.
-            if not {"target", "logs", "dbt_packages", "__pycache__"}.intersection(path.parts)
+            if not {"target", "logs", "dbt_packages", "__pycache__"}.intersection(
+                path.relative_to(root).parts
+            )
         ]
     for path in candidates:
         try:
@@ -232,7 +234,7 @@ def main() -> int:
 
     from phlo_dbos import engine
     from phlo_dbos.locks import acquire_within
-    from phlo_dbos.project import load_project
+    from phlo_dbos.project import load_environment, load_project
     from phlo_dbos.schedules import Schedules
     from phlo_dbos.settings import get_settings
 
@@ -241,7 +243,13 @@ def main() -> int:
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), lambda _number, _frame: stopping.set())
     root = resolve_project_root(None)
-    settings = get_settings()
+    files = project_files(root)
+    try:
+        load_environment()  # It can say where the run database is.
+        settings = get_settings()
+    except Exception as exc:  # noqa: BLE001  # reason: shown, and tried again once a file changes
+        _say(f"The project's settings could not be read; nothing runs until they change:\n{exc}")
+        return _wait_for_change(root, files, stopping)
     store = _open_store(settings, stopping)
     if store is None:
         return 0
@@ -249,7 +257,6 @@ def main() -> int:
     if not acquire_within(locks, WORKER_LOCK, 5.0):
         click.echo("A worker is already running for this project.", err=True)
         return 1
-    files = project_files(root)
     launcher = Launcher(store, locks, settings.phlo_dbos_max_launches)
     try:
         try:

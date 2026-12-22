@@ -36,10 +36,11 @@ from dbos import DBOS, DBOSConfig, SetWorkflowID
 from dbos import error as dbos_error
 from phlo.exceptions import PhloInfrastructureError
 from phlo.logging import get_logger
+from phlo.orchestrators.asset_selection import reachable
 from sqlalchemy.exc import OperationalError
 
 from phlo_dbos import reporting, steps
-from phlo_dbos.calls import Calls, StepFailed
+from phlo_dbos.calls import Calls, GroupFailed, StepFailed
 from phlo_dbos.locks import FileLocks, Locks, PostgresLocks, acquire_within
 from phlo_dbos.project import Project
 from phlo_dbos.settings import DbosSettings, get_settings
@@ -127,11 +128,28 @@ class Session:
     def remember_finished_units(self) -> None:
         """Take over the outcomes of units an earlier process finished."""
         by_run = {run["run_id"]: number for number, run in enumerate(self.plan["runs"])}
+        states: dict[tuple[int, int], set[str]] = {}
         for row in self.store.assets_of(self.launch_id):
-            if row["state"] in {SUCCESS, FAILED, SKIPPED}:
-                future = self.outcome(by_run[row["run_id"]], row["unit"])
-                if not future.done():
-                    future.set_result(row["state"])
+            states.setdefault((by_run[row["run_id"]], row["unit"]), set()).add(row["state"])
+        for (run, unit), ended in states.items():
+            # A group whose record was only half written is finished first.
+            if ended <= {SUCCESS, FAILED, SKIPPED}:
+                self.outcome(run, unit).set_result(FAILED if FAILED in ended else SUCCESS)
+
+    def missing_upstream(self, run: int, unit: int) -> str | None:
+        """Why a unit cannot be built, when an asset it needs was not built in its run."""
+        planned = self.plan["runs"][run]
+        edges = {key: set(spec.deps) for key, spec in self.project.assets.items()}
+        assets = set(planned["units"][unit]["assets"])
+        needed = reachable(assets, edges) - assets
+        states = {
+            row["state"]
+            for row in self.store.assets_of(self.launch_id)
+            if row["run_id"] == planned["run_id"] and row["asset"] in needed
+        }
+        if FAILED in states:
+            return "an asset upstream of it failed"
+        return "an asset upstream of it was skipped" if states - {SUCCESS} else None
 
     @contextmanager
     def writing(self, assets: list[str], label: str) -> Generator[None]:
@@ -176,6 +194,8 @@ def _step(name: str, function: Callable[..., Any], *args: Any, **options: Any) -
         return DBOS.run_step({"name": name, **options}, function, *args)
     except dbos_error.DBOSMaxStepRetriesExceeded as exhausted:
         last = exhausted.errors[-1] if exhausted.errors else exhausted
+        if isinstance(last, StepFailed):
+            raise last from exhausted
         raise StepFailed(str(last)) from exhausted
 
 
@@ -268,18 +288,34 @@ def _build(session: Session, run: int, unit: int) -> str:
     session.emit("started", run_id=run_id, unit=label, partition=work["partition"])
     try:
         summaries = _step("materialize", _materialize, run, unit, **_retry_options(session, work))
+        reasons: dict[str, str] = {}
+    except GroupFailed as partly:
+        summaries, reasons = partly.built, partly.failed
     except StepFailed as failed:
-        session.store.update_assets(
-            run_id, assets, state=FAILED, finished_at=time.time(), error=str(failed)
-        )
-        session.emit("finished", run_id=run_id, unit=label, state=FAILED, message=str(failed))
-        return FAILED
+        summaries, reasons = [], dict.fromkeys(assets, str(failed))
     results = {summary["asset"]: summary for summary in summaries}
-    session.store.update_assets(run_id, assets, moment="materialized_at")
+    built = [asset for asset in assets if asset in results]
+    left_out = [asset for asset in assets if asset not in results and asset not in reasons]
+    if built:
+        session.store.update_assets(run_id, built, moment="materialized_at")
+    for asset, reason in reasons.items():
+        session.store.update_assets(
+            run_id, [asset], state=FAILED, finished_at=time.time(), error=reason
+        )
+    if left_out:
+        session.store.update_assets(
+            run_id,
+            left_out,
+            state=SKIPPED,
+            finished_at=time.time(),
+            error="its group left it out" + (" after another asset failed" if reasons else ""),
+        )
 
     blocked: dict[str, list[str]] = {}
     for number, check in enumerate(work["checks"]):
         asset, name = check["asset"], check["name"]
+        if asset not in results:
+            continue
         try:
             entry = _step(f"check:{asset}:{name}", _check, run, unit, number)
         except StepFailed as failed:
@@ -292,7 +328,6 @@ def _build(session: Session, run: int, unit: int) -> str:
                 "error": str(failed),
                 "blocked": _is_blocking(session, check),
             }
-        results.setdefault(asset, {"asset": asset, "materializations": [], "checks": []})
         results[asset]["checks"].append(entry)
         session.emit(
             "check",
@@ -306,7 +341,7 @@ def _build(session: Session, run: int, unit: int) -> str:
         if entry["blocked"]:
             blocked.setdefault(asset, []).append(name)
 
-    for asset in assets:
+    for asset in built:
         failed_checks = blocked.get(asset)
         session.store.update_assets(
             run_id,
@@ -314,11 +349,12 @@ def _build(session: Session, run: int, unit: int) -> str:
             state=FAILED if failed_checks else SUCCESS,
             finished_at=time.time(),
             error=f"blocking check {', '.join(failed_checks)} failed" if failed_checks else None,
-            result=results.get(asset),
+            result=results[asset],
         )
-    state = FAILED if blocked else SUCCESS
+    state = FAILED if blocked or reasons else SUCCESS
     message = "; ".join(
-        f"blocking check {', '.join(names)} failed on {asset}" for asset, names in blocked.items()
+        [f"{asset}: {reason}" for asset, reason in reasons.items()]
+        + [f"blocking check {', '.join(names)} failed on {key}" for key, names in blocked.items()]
     )
     session.emit(
         "finished",
@@ -326,7 +362,8 @@ def _build(session: Session, run: int, unit: int) -> str:
         unit=label,
         state=state,
         message=message or None,
-        results=[results[asset] for asset in assets if asset in results],
+        results=[results[asset] for asset in built],
+        skipped=left_out,
     )
     return state
 
@@ -338,22 +375,24 @@ def unit_workflow(launch_id: str, run: int, unit: int) -> str:
     session = _current()
     planned = session.plan["runs"][run]
     work = planned["units"][unit]
-    waiting = [session.outcome(run, upstream).result() for upstream in work["upstream"]]
-    if any(state != SUCCESS for state in waiting):
+    for upstream in work["upstream"]:
+        session.outcome(run, upstream).result()
+    missing = session.missing_upstream(run, unit)
+    if missing:
         state = SKIPPED
         session.store.update_assets(
             planned["run_id"],
             work["assets"],
             state=SKIPPED,
             finished_at=time.time(),
-            error="an asset upstream of it failed",
+            error=missing,
         )
         session.emit(
             "finished",
             run_id=planned["run_id"],
             unit=", ".join(work["assets"]),
             state=SKIPPED,
-            message="an asset upstream of it failed",
+            message=missing,
         )
     else:
         with session.writing(work["assets"], ", ".join(work["assets"])):
@@ -378,19 +417,21 @@ def launch_workflow(launch_id: str) -> str:
     session = _current()
     ended = SUCCESS
     for number, run in enumerate(session.plan["runs"]):
-        session.store.start_run(run["run_id"])
-        session.emit(
-            "run_started",
-            run_id=run["run_id"],
-            partition=run["partition"],
-            assets=[asset for unit in run["units"] for asset in unit["assets"]],
-        )
+        if session.store.start_run(run["run_id"]):
+            session.emit(
+                "run_started",
+                run_id=run["run_id"],
+                partition=run["partition"],
+                assets=[asset for unit in run["units"] for asset in unit["assets"]],
+            )
         handles = []
         for unit in range(len(run["units"])):
             with SetWorkflowID(f"{run['run_id']}:{unit}"):
                 handles.append(DBOS.start_workflow(unit_workflow, launch_id, number, unit))
         states = [handle.get_result() for handle in handles]
-        state = SUCCESS if all(s == SUCCESS for s in states) else FAILED
+        # A unit is skipped after a failure in this run, or because a group left
+        # out what it needs; only the first makes the run a failed one.
+        state = FAILED if FAILED in states else SUCCESS
         _step("finish_run", _finish_run, number, state)
         session.emit("run_finished", run_id=run["run_id"], state=state)
         if state == FAILED:

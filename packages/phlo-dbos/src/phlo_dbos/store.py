@@ -253,16 +253,22 @@ class Store:
 
     # Runs and assets
 
-    def start_run(self, run_id: str) -> None:
-        """Mark a run started (a resumed run keeps its first start time)."""
+    def start_run(self, run_id: str) -> bool:
+        """Mark a run started; False when it ended already.
+
+        A resumed launch goes through its runs from the first one again; a run
+        an earlier process finished keeps its result, and one it started keeps
+        its start time.
+        """
         with self._db.begin() as db:
-            db.execute(
+            started = db.execute(
                 sa.update(runs)
-                .where(runs.c.run_id == run_id)
+                .where(runs.c.run_id == run_id, runs.c.state.in_(UNFINISHED))
                 .values(
                     state="running", started_at=sa.func.coalesce(runs.c.started_at, time.time())
                 )
             )
+        return bool(started.rowcount)
 
     def finish_run(self, run_id: str, state: str) -> dict[str, Any]:
         """Mark a run ended and return it."""

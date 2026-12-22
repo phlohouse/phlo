@@ -6,7 +6,14 @@ import threading
 import time
 
 import pytest
-from phlo.capabilities.specs import AssetCheckSpec, CheckResult, PartitionSpec
+from phlo.capabilities.specs import (
+    AssetCheckSpec,
+    CheckResult,
+    MaterializeResult,
+    PartitionSpec,
+    RunGroupResult,
+    RunGroupSpec,
+)
 from phlo.exceptions import RetryableError
 
 from phlo_dbos import engine
@@ -85,6 +92,57 @@ def test_a_check_that_raises_blocks_and_says_why(shop, asset):
     assert shop.run(launch) == "failed"
     [checked] = [event for event in shop.events if event["event"] == "check"]
     assert checked["message"] == "KeyError: 'column'"
+
+
+def _group(outcomes, error=None):
+    """A provider that builds several assets at once and answers with ``outcomes``."""
+    built = {
+        key: [MaterializeResult(status=status, metadata={"rows_inserted": 1})]
+        for key, status in outcomes.items()
+    }
+    return RunGroupSpec(name="tool", fn=lambda _runtime, _keys: RunGroupResult(built, error))
+
+
+def test_a_group_records_what_happened_to_each_of_its_assets(shop, asset):
+    group = _group({"good": "success", "bad": "failed"}, error="the tool ended with 1")
+    shop.add(
+        *(asset(key, group=group) for key in ("good", "bad", "untouched")),
+        asset("after_good", ("good",)),
+        asset("after_bad", ("bad",)),
+    )
+    launch = shop.plan("good", "bad", "untouched", "after_good", "after_bad")
+    assert shop.run(launch) == "failed"
+    assert shop.states(launch) == {
+        "good": "success",
+        "bad": "failed",
+        "untouched": "skipped",
+        "after_good": "success",
+        "after_bad": "skipped",
+    }
+    assert "reported status 'failed'" in shop.errors(launch)["bad"]
+    rows = {row["asset"]: row for row in shop.store.assets_of(launch)}
+    assert rows["good"]["materialized_at"] and rows["good"]["result"]["materializations"]
+    assert rows["bad"]["materialized_at"] is None and rows["untouched"]["materialized_at"] is None
+
+
+def test_an_asset_its_group_left_out_is_skipped_without_failing_the_run(shop, asset):
+    group = _group({"good": "success"})
+    shop.add(
+        asset("good", group=group),
+        asset("left_out", group=group, checks=(_check("left_out", False),)),
+        asset("after", ("left_out",)),
+    )
+    launch = shop.plan("good", "left_out", "after")
+    assert shop.run(launch) == "success"
+    assert shop.states(launch) == {"good": "success", "left_out": "skipped", "after": "skipped"}
+
+
+def test_a_groups_error_without_a_failed_asset_fails_all_of_it(shop, asset):
+    group = _group({"a": "success"}, error="the tool broke")
+    shop.add(asset("a", group=group), asset("b", group=group))
+    launch = shop.plan("a", "b")
+    assert shop.run(launch) == "failed"
+    assert shop.states(launch) == {"a": "failed", "b": "failed"}
 
 
 def test_an_asset_over_its_time_limit_is_stopped(shop, asset):

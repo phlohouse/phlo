@@ -63,7 +63,9 @@ def test_an_interrupted_launch_goes_on_unless_it_is_old_or_keeps_dying(shop, lau
     assert shop.store.launch(old)["state"] == "running"
 
 
-def test_only_the_projects_own_files_count_as_a_change(tmp_path):
+@pytest.mark.parametrize("folder", ["shop", "logs/target"])
+def test_only_the_projects_own_files_count_as_a_change(tmp_path, folder):
+    tmp_path = tmp_path / folder
     (tmp_path / "workflows" / "dbt" / "target").mkdir(parents=True)
     (tmp_path / "workflows" / "a.py").write_text("x = 1", encoding="utf-8")
     before = worker.project_files(tmp_path)

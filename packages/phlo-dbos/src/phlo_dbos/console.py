@@ -68,6 +68,8 @@ def _finished(record: dict[str, Any]) -> str:
             notes.append(_count(sum(rows), "row"))
         if checks:
             notes.append(_count(checks, "check"))
+        if record.get("skipped"):
+            notes.append(f"skipped: {', '.join(record['skipped'])}")
         return f"  {record['unit']}: done" + (f" ({', '.join(notes)})" if notes else "")
     # The failed attempt was printed with its message when it happened.
     if record["state"] == "skipped":

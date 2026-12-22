@@ -26,7 +26,7 @@ from phlo.orchestrators.execution import (
 from phlo.orchestrators.results import check_entry, summarise_results
 from phlo.runs.capture import capture_user_output, describe_error
 
-from phlo_dbos.calls import StepFailed, stoppable
+from phlo_dbos.calls import GroupFailed, StepFailed, stoppable
 from phlo_dbos.project import Project, refuse_wap
 from phlo_dbos.runtime import DbosRuntime
 
@@ -131,7 +131,11 @@ def materialize(
     unit: Mapping[str, Any],
     attempt: int,
 ) -> list[dict[str, Any]]:
-    """Build a unit's assets and return one summary per asset."""
+    """Build a unit's assets and return a summary of each one that was built.
+
+    A group may leave out assets, which are then skipped. When some of a
+    group's assets fail, :class:`~phlo_dbos.calls.GroupFailed` says which.
+    """
     specs = _specs(project, unit)
     runtime = _runtime(project, plan, run, unit, specs[0].key, attempt, group=unit["group"])
 
@@ -155,15 +159,23 @@ def materialize(
         else:
             outcomes = {specs[0].key: run_asset_function(specs[0], runtime) or []}
             group_error = []
-        summaries, failures = [], []
+        summaries: list[dict[str, Any]] = []
+        failures: list[str] = []
+        reasons: dict[str, str] = {}
         for key, results in outcomes.items():
             summary, failed = summarise_results(PRODUCER, project.assets[key], runtime, results)
-            summaries.append(summary)
-            failures += [f"{key}: {failure}" for failure in failed]
+            if failed:
+                reasons[key] = "\n".join(failed)
+                failures += [f"{key}: {failure}" for failure in failed]
+            else:
+                summaries.append(summary)
         # Which asset failed first; the group's own error may be a whole tool's output.
         failures += group_error
         if failures:
-            raise StepFailed("\n".join(failures))
+            message = "\n".join(failures)
+            if reasons and unit["group"]:
+                raise GroupFailed.of(message, summaries, reasons)
+            raise StepFailed(message)
         return summaries
 
     return _observed(runtime, unit, "materialize", work)

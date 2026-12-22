@@ -6,7 +6,7 @@ import contextlib
 import sys
 
 import click
-from phlo.exceptions import PhloInfrastructureError
+from phlo.exceptions import PhloConfigError, PhloInfrastructureError
 
 from phlo_dbos.store import Store
 
@@ -28,12 +28,13 @@ def main(argv: list[str]) -> int:
     """Run the launch; 0 when it succeeded or another process has it."""
     from phlo_dbos import engine
     from phlo_dbos.console import LaunchPrinter
-    from phlo_dbos.project import load_project
+    from phlo_dbos.project import load_environment, load_project
 
     launch_id = argv[0]
     try:
+        load_environment()  # It can say where the run database is.
         store = engine.open_store()
-    except PhloInfrastructureError as error:
+    except (PhloConfigError, PhloInfrastructureError) as error:
         # Still recorded as waiting, so the worker tries it again.
         click.echo(str(error), err=True)
         return engine.EXIT_INTERRUPTED

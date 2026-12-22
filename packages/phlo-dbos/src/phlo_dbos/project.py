@@ -71,12 +71,12 @@ def refuse_wap() -> None:
         )
 
 
-def load_project() -> Project:
-    """Import the project's workflows in this process, with the project's environment."""
-    from phlo import telemetry
+def load_environment() -> Path:
+    """Put the project's environment in this process; returns the project's folder.
+
+    Settings are read from it, so this comes before the run database is opened.
+    """
     from phlo.config.env import load_project_env, resolve_project_root
-    from phlo.logging import setup_logging
-    from phlo.orchestrators.workflows import load_workflow_specs
 
     root: Path = resolve_project_root(None)
     os.environ.setdefault("PHLO_PROJECT_PATH", str(root))
@@ -84,6 +84,16 @@ def load_project() -> Project:
     # here the project's code runs in this process and finds them the same way.
     for name, value in load_project_env(root, include_os=False).items():
         os.environ.setdefault(name, value)
+    return root
+
+
+def load_project() -> Project:
+    """Import the project's workflows in this process, with the project's environment."""
+    from phlo import telemetry
+    from phlo.logging import setup_logging
+    from phlo.orchestrators.workflows import load_workflow_specs
+
+    root = load_environment()
     # The services of other orchestrators set this; `phlo logs` reads the journal.
     os.environ.setdefault("PHLO_RUN_JOURNAL", "true")
     setup_logging()

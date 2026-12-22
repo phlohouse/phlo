@@ -274,8 +274,9 @@ def _mention_interrupted(store: Any, locks: Any) -> None:
 
 def _resume(*, output_json: bool, dry_run: bool) -> tuple[str | None, int]:
     from phlo_dbos import engine
-    from phlo_dbos.project import load_project
+    from phlo_dbos.project import load_environment, load_project
 
+    load_environment()  # It can say where the run database is.
     store = engine.open_store()
     locks = engine.open_locks(store, on_lost=engine.database_lost)
     try:

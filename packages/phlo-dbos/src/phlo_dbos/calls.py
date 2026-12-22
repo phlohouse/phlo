@@ -44,6 +44,21 @@ class StepFailed(RuntimeError):
         return self.message
 
 
+class GroupFailed(StepFailed):
+    """Some of a provider group's assets failed; the others were built or left out."""
+
+    # Set after creation: DBOS restores an error from its two arguments and attributes.
+    built: list[dict[str, Any]]
+    failed: dict[str, str]
+
+    @classmethod
+    def of(cls, message: str, built: list[dict[str, Any]], failed: dict[str, str]) -> GroupFailed:
+        """The failure of a group that built ``built``, with each failed asset's reason."""
+        error = cls(message)
+        error.built, error.failed = built, failed
+        return error
+
+
 class TimeLimitExceeded(StepFailed):
     """The project's code ran longer than the asset allows."""
 

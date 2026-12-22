@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import signal
+import sqlite3
 import subprocess
 import sys
 import time
@@ -16,20 +17,29 @@ import time
 from pathlib import Path
 
 from phlo.capabilities import register_capability
-from phlo.capabilities.specs import AssetSpec, MaterializeResult, RunSpec
+from phlo.capabilities.specs import AssetSpec, MaterializeResult, PartitionSpec, RunSpec
 
 
-def asset(key, deps=(), body=None):
+def asset(key, deps=(), body=None, body_with_context=None, partitions=None):
     def build(context):
         with open("built.txt", "a") as log:
             log.write(f"{key} {context.routing.attempt}\\n")
         if body:
             body()
+        if body_with_context:
+            body_with_context(context)
         yield MaterializeResult(metadata={"rows_inserted": 1})
 
     register_capability(
         "asset",
-        AssetSpec(key=key, group="g", description=None, deps=list(deps), run=RunSpec(fn=build)),
+        AssetSpec(
+            key=key,
+            group="g",
+            description=None,
+            deps=list(deps),
+            partitions=partitions,
+            run=RunSpec(fn=build),
+        ),
     )
 
 
@@ -42,9 +52,15 @@ def fail():
     raise ValueError("no good")
 
 
+def wait_on_the_second_day(context):
+    if context.partition_key == "2026-01-02":
+        wait()
+
+
 asset("first")
 asset("second", ["first"], wait)
 asset("broken", body=fail)
+asset("daily", body_with_context=wait_on_the_second_day, partitions=PartitionSpec(kind="daily"))
 """
 
 
@@ -99,6 +115,55 @@ def test_a_killed_launch_resumes_without_repeating_finished_work(project):
     assert _built(project) == ["first 1", "second 1", "second 2"]
 
 
+def _killed_on_the_second_day(project) -> str:
+    """Kill a launch of two days in the second one; return the launch's id."""
+    process = _start(project, "materialize", "daily", "--partition-range", "2026-01-01..2026-01-02")
+    deadline = time.monotonic() + 90
+    while len(_built(project)) < 2:
+        assert process.poll() is None and time.monotonic() < deadline, "no second day"
+        time.sleep(0.1)
+    process.kill()
+    process.communicate()
+    (project / "go").touch()
+    _code, out, _err = _phlo(project, "status", "--json")
+    [launch] = json.loads(out)["data"]["interrupted"]
+    return launch
+
+
+def _run_states(project) -> list[tuple[str, str]]:
+    with sqlite3.connect(project / "elsewhere.sqlite") as db:
+        return db.execute("SELECT partition_key, state FROM runs ORDER BY position").fetchall()
+
+
+@pytest.mark.parametrize("by", ["resume", "runner"])
+def test_a_day_finished_before_the_kill_keeps_its_result(project, by):
+    # The database is named in phlo.yaml, which every process has to read first.
+    (project / "phlo.yaml").write_text(
+        "name: shop\nenv:\n"
+        f"  PHLO_DBOS_DATABASE_URL: sqlite:///{(project / 'elsewhere.sqlite').as_posix()}\n",
+        encoding="utf-8",
+    )
+    launch = _killed_on_the_second_day(project)
+    if by == "resume":
+        code, _out, err = _phlo(project, "materialize", "--resume")
+    else:
+        environment = {**os.environ, "PHLO_PROJECT_PATH": str(project)}
+        ran = subprocess.run(
+            [sys.executable, "-m", "phlo_dbos.runner", launch],
+            cwd=project,
+            env=environment,
+            capture_output=True,
+            text=True,
+            timeout=120,
+            check=False,
+        )
+        code, err = ran.returncode, ran.stderr
+    assert code == 0, err
+    assert _run_states(project) == [("2026-01-01", "success"), ("2026-01-02", "success")]
+    assert _built(project) == ["daily 1", "daily 1", "daily 2"]
+    assert not (project / ".phlo" / "dbos" / "runs.sqlite").exists()
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows cannot send another process Ctrl-C")
 def test_ctrl_c_cancels_and_leaves_nothing_to_resume(project):
     process = _start(project, "materialize", "first+")
@@ -124,6 +189,7 @@ def test_failures_dry_runs_and_status_in_json(project):
     data = json.loads(out)["data"]
     assert {row["asset"]: row["state"] for row in data["assets"]} == {
         "broken": "failed",
+        "daily": None,
         "first": "success",
         "second": None,
     }
