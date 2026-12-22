@@ -163,6 +163,30 @@ def test_pii_and_retention_route_to_the_table_with_the_column(lakehouse):
     }
 
 
+def test_every_file_is_loaded_again_when_the_table_is_gone(lakehouse, monkeypatch):
+    """The state must not keep a table empty after a drop or a move to another store."""
+    from phlo_iceberg.resource import IcebergResource
+
+    store = SimpleNamespace(provider=IcebergResource(), support=None)
+    discovered: list[bool] = []
+    monkeypatch.setattr(
+        "phlo.application.discovery.discover_capabilities", lambda **_k: discovered.append(True)
+    )
+    monkeypatch.setattr(
+        "phlo_files.decorator.resolve_capability", lambda *_a, **_k: store if discovered else None
+    )
+    declare()
+    run("files_docs")
+    before = len(rows(lakehouse, "docs_files"))
+    namespace = next(iter(lakehouse.list_namespaces()))[0]
+    lakehouse.drop_table(f"{namespace}.docs_files")
+
+    discovered.clear()  # the next run is a new process, which has discovered nothing yet
+    [*_, result] = run("files_docs")
+    assert result.status == "success"
+    assert len(rows(lakehouse, "docs_files")) == before
+
+
 def test_full_refresh_tag_reads_every_file_again(lakehouse):
     declare()
     run("files_docs")

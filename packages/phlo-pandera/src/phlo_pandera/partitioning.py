@@ -50,7 +50,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-PHLO_PARTITION_COLUMN = "_phlo_partition_date"
+from phlo.helpers.lineage import PHLO_PARTITION_COLUMN
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,7 +181,9 @@ def _date_literal(value: str, column: str) -> str:
     """Format an ISO date (YYYY-MM-DD) as the literal ``column`` is compared with.
 
     Phlo stores its own ``_phlo_partition_date`` as ISO text, which sorts by date,
-    and Trino refuses to compare text with a DATE. Any other column is a DATE.
+    and Trino refuses to compare text with a DATE. Text also keeps an unpartitioned
+    load in a rolling window: its rows say ``unpartitioned``, which sorts after any
+    date. Any other column is a DATE.
 
     Example:
         ```python
@@ -193,9 +195,10 @@ def _date_literal(value: str, column: str) -> str:
 
     """
 
-    if column.strip('"`').lower() == PHLO_PARTITION_COLUMN:
-        return f"'{value}'"
-    return f"DATE '{value}'"
+    escaped = value.replace("'", "''")
+    if column.rsplit(".", 1)[-1].strip('"`').lower() == PHLO_PARTITION_COLUMN:
+        return f"'{escaped}'"
+    return f"DATE '{escaped}'"
 
 
 def _append_where(sql: str, condition: str) -> str:

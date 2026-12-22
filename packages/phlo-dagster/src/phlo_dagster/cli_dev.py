@@ -13,7 +13,8 @@ Features:
     - Process lifecycle logging
 
 Environment Setup:
-    Sets PHLO_WORKFLOWS_PATH to enable framework definitions discovery.
+    Sets PHLO_WORKFLOWS_PATH to enable framework definitions discovery, and
+    keeps runs in .phlo/state/dagster unless DAGSTER_HOME is already set.
     Validates project structure before starting server.
 
 Requirements:
@@ -89,6 +90,12 @@ def dev(host: str, port: int, workflows_path: str) -> None:
     child_env["WORKFLOWS_PATH"] = workflows_path
     child_env.setdefault("PHLO_DAGSTER_DEV", "1")
     child_env["PHLO_PROJECT_PATH"] = str(project_root)
+    if not child_env.get("DAGSTER_HOME"):
+        # Without a home, Dagster keeps runs and loaded partitions in a
+        # temporary folder and deletes it when the server stops.
+        dagster_home = project_root / ".phlo" / "state" / "dagster"
+        dagster_home.mkdir(parents=True, exist_ok=True)
+        child_env["DAGSTER_HOME"] = str(dagster_home)
 
     click.echo(f"Workflows directory: {workflows_path}")
     click.echo(f"Starting server at http://{host}:{port}\n")

@@ -24,6 +24,8 @@ Native mode starts only services whose manifest has a `dev.command`. The current
 phlo services start --native
 ```
 
+Runs and loaded partitions are kept in `.phlo/state/dagster/`, so they are still there after a restart. Set `DAGSTER_HOME` to keep them somewhere else. The Compose Dagster keeps its own history in PostgreSQL and does not see these runs.
+
 ## 3. Keep service dependencies available
 
 Start the storage, catalog, query, and object-store services that your workflows require. `phlo dev` changes where Dagster runs, but it does not replace PostgreSQL, MinIO, Nessie, Trino, or other services without a native `dev.command`.

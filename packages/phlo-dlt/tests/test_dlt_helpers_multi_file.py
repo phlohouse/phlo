@@ -331,6 +331,7 @@ def test_a_column_removed_from_the_schema_does_not_come_back_on_a_retry(tmp_path
 
     monkeypatch.setattr(dlt, "pipeline", local_pipeline)
     cursors: list[int] = []
+    kept: dict[str, Any] = {}
 
     def load(record_id: int, columns: dict[str, Any]) -> list[str]:
         @dlt.resource(name="records", columns=columns)
@@ -340,8 +341,12 @@ def test_a_column_removed_from_the_schema_does_not_come_back_on_a_retry(tmp_path
             yield [{"id": record_id}]
 
         staged = extract_to_parquet(
-            records, pipeline_name="orders", log=get_logger("test-removed-column")
+            records,
+            pipeline_name="orders",
+            log=get_logger("test-removed-column"),
+            source_state=dict(kept),
         )
+        kept.update(staged.source_state)
         return pq.read_schema(staged.parquet_paths[0]).names
 
     assert "source" in load(1, {"source": {"data_type": "text", "nullable": True}})

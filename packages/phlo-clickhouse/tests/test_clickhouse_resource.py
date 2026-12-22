@@ -246,3 +246,21 @@ def test_clickhouse_describes_a_session_other_tools_open(monkeypatch):
     assert session.catalog is None
     assert dict(session.options) == {"database": "analytics"}
     assert ClickHouseResource(secure=True).engine_session().endpoint.startswith("https://")
+
+
+def test_observe_table_state_tells_absent_from_unreadable():
+    """A missing table is absent; a refused question is an error, not an absence."""
+    resource, client = _recording_resource()
+    client.command.return_value = 0
+    assert resource.observe_table_state(table_name="raw.events").state == "absent"
+    client.command.assert_called_once_with("EXISTS TABLE `raw`.`events`")
+
+    client.command.return_value = 1
+    client.query.return_value.result_rows = [("id", "Int64", "", "")]
+    observed = resource.observe_table_state(table_name="raw.events", override_ref="main")
+    assert observed.state == "present"
+    assert observed.schema_hash
+
+    client.command.side_effect = RuntimeError("Not enough privileges")
+    with pytest.raises(RuntimeError, match="privileges"):
+        resource.observe_table_state(table_name="raw.events")

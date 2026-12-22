@@ -8,6 +8,7 @@ By default an ingestion asset updates rows it has seen before, inserts the rest,
 | Sends events that never change | [`merge_strategy="append"`](#append-events-that-never-change) |
 | Has no dates to load by | [`partitioned=False`](#load-a-source-without-partitions) |
 | Returns nothing on some days | [`allow_empty`](#days-with-no-data) |
+| Can be asked for new rows only | [`dlt.sources.incremental`](#read-only-new-rows) |
 | Returns every record on every call | [`change_tracking`](#write-only-what-changed) |
 | Publishes numbered versions you must keep | [`merge_strategy="history"`](#preserve-immutable-versions) |
 | Adds or changes columns | [`on_schema_change`](#decide-what-happens-when-the-source-schema-changes) |
@@ -58,6 +59,14 @@ A partitioned source that returns no rows for a day, such as a weekend, succeeds
 - To decide per asset, add a check. `quality_checks` receive an empty frame that has the table's columns, so `lambda frame: None if len(frame) else "no rows"` fails an empty day.
 
 An asset with `partitioned=False` fails on no rows unless you set `allow_empty=True`, because an empty reference table is usually a broken source.
+
+## Read only new rows
+
+A source that uses `dlt.sources.incremental` continues from the last value it loaded. Phlo keeps that cursor in `.phlo/state/dlt/`, one file per table and partition, and moves it only after the table was written. A load that fails validation is read again on the next run.
+
+- To start over, delete the file. A cursor file that cannot be read fails the run.
+- If the table no longer exists, the cursors of all its partitions are dropped and the source is read from its start.
+- If a [WAP](govern-a-dataset.md) candidate was rejected, delete the file too. The cursor has already moved past the rows that were never published.
 
 ## Write only what changed
 

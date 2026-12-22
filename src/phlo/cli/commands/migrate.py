@@ -543,6 +543,7 @@ def migrate_tables_cmd(
             click.echo(f"{len(report.tables)} table(s); nothing was copied.")
         else:
             click.echo(f"{copied} table(s) copied, {failed} failed. Row counts match where copied.")
+        click.echo("Views are not copied: build the models that define them on the new stack.")
     if not report.ok:
         sys.exit(1)
 

@@ -19,6 +19,8 @@ on the capability contracts in phlo.capabilities.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import time
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -34,6 +36,7 @@ from phlo.capabilities.interfaces import (
     EngineSession,
     QueryPreviewResult,
     QueryRows,
+    TableStateObservation,
     TableStore,
 )
 from phlo.exceptions import PhloConfigError
@@ -322,6 +325,27 @@ class ClickHouseResource(TableStore):
         sql = f"CREATE TABLE IF NOT EXISTS {database}.{table} ({columns_def}) ENGINE = MergeTree() {partition_by} ORDER BY tuple()"
 
         return self.command(sql)
+
+    def observe_table_state(
+        self, *, table_name: str, override_ref: str | None = None
+    ) -> TableStateObservation:
+        """Report whether the table exists and a hash of its columns.
+
+        ``EXISTS`` fails without permission to see the table, where the system
+        tables would show nothing, so a hidden table never looks absent.
+        ClickHouse keeps no table versions, so there is no revision.
+        """
+        database, table = self._resolve_target(table_name)
+        if not int(self.command(f"EXISTS TABLE {database}.{table}")):
+            return TableStateObservation(state="absent")
+        columns = [list(row[:2]) for row in self.query(f"DESCRIBE TABLE {database}.{table}").rows]
+        return TableStateObservation(
+            state="present",
+            schema_hash=hashlib.sha256(
+                json.dumps(columns, separators=(",", ":")).encode()
+            ).hexdigest(),
+            metadata={"table_store": "clickhouse"},
+        )
 
     def append_parquet(
         self,

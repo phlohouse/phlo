@@ -27,6 +27,27 @@ class ContractEvaluation(Protocol):
     def error(self) -> str | None: ...
 
 
+def align_datetime_series(series: pd.Series, column_dtype: Any) -> pd.Series:
+    """Return a datetime column in the unit and time zone its contract declares.
+
+    ``created_at: datetime`` means a point in time, not one storage layout, but
+    Pandera compares the exact pandas dtype: nanoseconds without a zone. Staged
+    Parquet holds UTC microseconds, so every such column would fail. Aware values
+    keep their instant; naive ones read as UTC, as the table stores do.
+    """
+    import pandas as pd
+
+    declared = getattr(column_dtype, "type", None)
+    if declared is None or series.dtype == declared:
+        return series
+    aware = isinstance(series.dtype, pd.DatetimeTZDtype)
+    if isinstance(declared, pd.DatetimeTZDtype):
+        utc = series if aware else series.dt.tz_localize("UTC")
+        return utc.dt.tz_convert(declared.tz).astype(declared)
+    naive = series.dt.tz_convert("UTC").dt.tz_localize(None) if aware else series
+    return naive.astype(declared)
+
+
 def _validate_batch_contract(schema: Any) -> None:
     """Reject contracts whose meaning changes when the dataset is split."""
     if schema.checks or schema.unique or schema.index is not None or schema.parsers:

@@ -245,3 +245,28 @@ def test_hooks_written_as_sql_entries_in_config_are_checked() -> None:
     )
     issues = check_sql(sql, read="snowflake", write="trino", source="m.sql")
     assert [issue.source for issue in issues] == ["m.sql (pre_hook)"]
+
+
+def test_left_and_right_calls_are_reported_for_trino() -> None:
+    """Both are reserved words there, so the model would not even parse."""
+    [issue] = check_sql("select left(a, 1) as b from t", read="duckdb", write="trino")
+    assert "calls LEFT" in issue.reason
+    assert issue.target_reading == "SELECT SUBSTR(a, 1, 1) AS b FROM t"
+    joined = "select t.a from t left join (select 1 as a) as u on t.a = u.a"
+    assert check_sql(joined, read="duckdb", write="trino") == []
+
+
+def test_a_timestamp_column_without_precision_is_reported_for_trino() -> None:
+    """timestamp(3) loses microseconds and Iceberg refuses to store it."""
+    sql = "select cast(a as timestamp) as seen from t"
+    issues = check_sql(sql, read="duckdb", write="trino")
+    assert "TIMESTAMP(6)" in issues[0].reason
+    ported = port_sql(sql, read="duckdb", write="trino").sql
+    assert ported is not None and "CAST(a AS TIMESTAMP(6)) AS seen" in ported
+    # Values that are not stored keep whatever precision they have.
+    for clean in (
+        "select cast(a as timestamp(6)) as seen from t",
+        "select a from t where a > cast(b as timestamp)",
+        "select timestamp '2024-01-01 00:00:00' as seen",
+    ):
+        assert check_sql(clean, read="duckdb", write="trino") == []
