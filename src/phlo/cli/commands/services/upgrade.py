@@ -477,6 +477,32 @@ def _version(image: str | None) -> tuple[int, ...] | None:
     return (*(int(part) for part in tag.split(".")), 0, 0)[:3]
 
 
+_PRERELEASE_RANKS = {"alpha": 0, "beta": 1, "preview": 1, "rc": 2}
+
+
+def _is_older(after: str | None, before: str | None) -> bool:
+    """Whether ``after`` is certainly an older release than ``before``.
+
+    A pre-release comes before its release (1.0.0-beta.11 before 1.0.0). A
+    floating tag (``18`` next to ``18.4``) is compared only as far as both go,
+    and other suffixes (``-alpine3.24``) say nothing about the release.
+    """
+    releases = []
+    for image in (after, before):
+        tag = (image or "").split("@", 1)[0].rpartition(":")[2]
+        match = re.match(r"(\d+(?:\.\d+)*)(?:-(alpha|beta|preview|rc)[.\-]?(\d*))?", tag)
+        if match is None:
+            return False
+        numbers = tuple(int(part) for part in match[1].split("."))
+        rank = _PRERELEASE_RANKS.get(match[2] or "", len(_PRERELEASE_RANKS))
+        releases.append((numbers, (rank, int(match[3] or 0))))
+    (new, new_stage), (old, old_stage) = releases
+    shared = min(len(new), len(old))
+    if new[:shared] != old[:shared]:
+        return new[:shared] < old[:shared]
+    return len(new) == len(old) and new_stage < old_stage
+
+
 def _image_change_blocker(
     name: str,
     policy: ServiceUpgradePolicy,
@@ -490,7 +516,13 @@ def _image_change_blocker(
     if rule == "same-major":
         old_major, new_major = image_major(before), image_major(after)
         if old_major is not None and old_major == new_major:
-            return None  # Minor releases share the on-disk format.
+            if _is_older(after, before):
+                return (
+                    f"{name}: {before} -> {after} goes back to an older {label} release, "
+                    "which may not read data the newer one wrote; keep the newer image, or "
+                    "restore a backup taken before the upgrade"
+                )
+            return None  # Newer minor releases read the same on-disk format.
         if old_major is not None and new_major is not None and new_major > old_major:
             if policy.major_change is None:
                 # Nothing reloads this service's data, so `phlo upgrade` cannot either.

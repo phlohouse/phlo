@@ -4,3 +4,4 @@
 ### Fixed
 - phlo-iceberg, phlo-delta, phlo-nessie, phlo-polaris: commands run on the host reach table files on any S3 object store. The endpoint and keys come from the selected store's provider instead of MinIO's setting names, and the address a catalogue server returns for the stack's own network no longer replaces the host's
 - phlo-api: the API container gets the selected object store's address and keys, so it reads table files on RustFS or a bucket outside the stack, not only on MinIO
+- phlo: `phlo services upgrade` and `phlo upgrade` refuse to move a service with `image_change: same-major` (PostgreSQL, RustFS) back to an older release, which may not read data the newer one wrote

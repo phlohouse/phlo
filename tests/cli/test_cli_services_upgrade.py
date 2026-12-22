@@ -802,6 +802,30 @@ def test_rustfs_takes_a_newer_release_of_the_same_major_in_place() -> None:
     assert upgrade_module._retain_storage(old, candidate) == ()
 
 
+@pytest.mark.parametrize(
+    ("service", "before", "after", "allowed"),
+    [
+        ("rustfs", "1.1.0", "1.0.0-beta.11", False),
+        ("rustfs", "1.0.0", "1.0.0-beta.11", False),
+        ("rustfs", "1.0.0-beta.11", "1.0.0-beta.9", False),
+        ("rustfs", "1.0.0-beta.9", "1.0.0-beta.11", True),
+        ("rustfs", "1.0.0-rc.1", "1.0.0", True),
+        ("postgres", "18.4-alpine3.24", "18.3-alpine3.24", False),
+        ("postgres", "18.4-alpine3.24", "18.4-alpine3.23", True),
+        # A floating tag names no exact release, so it is not known to be older.
+        ("postgres", "18.4", "18", True),
+    ],
+)
+def test_a_same_major_change_never_goes_back_to_an_older_release(
+    service: str, before: str, after: str, allowed: bool
+) -> None:
+    old = {"services": {service: {"image": f"repo/{service}:{before}@sha256:a"}}}
+    candidate = {"services": {service: {"image": f"repo/{service}:{after}@sha256:b"}}}
+    blockers = upgrade_module._retain_storage(old, candidate, True)
+    assert (blockers == ()) == allowed
+    assert all("goes back to an older" in blocker for blocker in blockers)
+
+
 @pytest.mark.parametrize("by_upgrade", [False, True])
 def test_rustfs_refuses_a_new_major_even_under_phlo_upgrade(by_upgrade: bool) -> None:
     # Nothing reloads RustFS objects across a major version, unlike PostgreSQL.

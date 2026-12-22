@@ -55,7 +55,7 @@ services:
 ## Upgrades
 
 `phlo services upgrade` swaps the RustFS image in place within a major version (its on-disk
-format is kept); a different major version is refused.
+format is kept). A different major version or an older release is refused.
 
 ## Entry Points
 
