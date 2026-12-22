@@ -17,6 +17,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from phlo.runs.journal import PRIVATE_RUN_EVENT
 from phlo.runs.services import (
     SERVICE_EVENTS,
     ServiceEvent,
@@ -178,6 +179,8 @@ class RunTree:
     ended_at: str = ""
     duration_ms: float | None = None
     partition: str | None = None
+    # Built on a private copy of the lake (``phlo try``), not on the live tables.
+    private: bool = False
     # Each asset's own partition: an unpartitioned one in the run has none.
     partitions: dict[str, str] = field(default_factory=dict)
     job: str | None = None
@@ -255,6 +258,7 @@ class RunTree:
             ended_at=self.ended_at,
             duration_ms=self.duration_ms,
             partition=self.partition,
+            private=self.private,
             partitions={key: value for key, value in self.partitions.items() if key in keys},
             job=self.job,
             finished=self.finished,
@@ -327,6 +331,7 @@ class RunTree:
             "ended_at": self.ended_at,
             "duration_ms": self.duration_ms,
             "partition": self.partition,
+            "private": self.private,
             "job": self.job,
             "cause": cause.to_dict() if cause else None,
             "services": self.services.to_dict(),
@@ -567,12 +572,17 @@ def _file_nodes(
 def build_run_tree(run_id: str, events: Iterable[Mapping[str, Any]]) -> RunTree:
     """Build the tree of one run from its events."""
     everything = list(events)
+    private = any(e.get("event") == PRIVATE_RUN_EVENT for e in everything)
     about_services = [e for e in everything if e.get("event") in SERVICE_EVENTS]
     ordered = sorted(
-        (e for e in everything if e.get("event") not in SERVICE_EVENTS),
+        (
+            e
+            for e in everything
+            if e.get("event") not in SERVICE_EVENTS and e.get("event") != PRIVATE_RUN_EVENT
+        ),
         key=lambda e: (_time(e), str(e.get("event_id") or "")),
     )
-    tree = RunTree(run_id=run_id, services=report_from_events(about_services))
+    tree = RunTree(run_id=run_id, private=private, services=report_from_events(about_services))
     owners: dict[str, Node] = {}
     owner_events: dict[str, Mapping[str, Any]] = {}
     nodes: list[tuple[Mapping[str, Any], Node]] = []

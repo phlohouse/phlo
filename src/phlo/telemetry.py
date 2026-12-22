@@ -321,6 +321,22 @@ def configure(**overrides: Any) -> bool:
     return True
 
 
+def configure_run_journal() -> bool:
+    """Configure telemetry with this process's run journal attached. Returns success.
+
+    A command that loads its project's settings itself may have logged before
+    that (``PHLO_LOG_LEVEL=DEBUG``), which configured telemetry without the
+    journal the project asks for. That configuration is delivered and replaced.
+    Call it from the main thread, before any run starts.
+    """
+    global _configured, _configure_failed, _pretty_drain_attached, _pretty_attach_attempted
+    if _configured and _journal_drain is None and _journal_root() is not None:
+        _shutdown_runtime()
+        _configured = _configure_failed = False
+        _pretty_drain_attached = _pretty_attach_attempted = False
+    return configure()
+
+
 def _flush_when_worker_exits() -> None:
     """In a ``multiprocessing`` worker, deliver queued events before it exits.
 

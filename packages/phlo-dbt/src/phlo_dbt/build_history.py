@@ -17,6 +17,8 @@ from pathlib import Path
 from typing import Any
 
 from phlo.capabilities import BuildSnapshotStore, resolve_capability
+from phlo.capabilities.refs import is_try_ref
+from phlo.capabilities.runtime import routing_from_context
 from phlo.logging import get_logger, log_event
 
 logger = get_logger(__name__)
@@ -27,6 +29,9 @@ def build_history_store(runtime: Any) -> BuildSnapshotStore | None:
     from phlo_dbt.settings import get_settings
 
     if get_settings().dbt_keep_build_snapshots:
+        return None
+    if runtime is not None and is_try_ref(routing_from_context(runtime).ref):
+        # The build writes a private copy: the live tables' history is not its to squash.
         return None
     try:
         resolution = resolve_capability("table_store", runtime=runtime)

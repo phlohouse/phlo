@@ -275,5 +275,6 @@ def explain(root: Path, summary: journal.RunSummary, asset: str | None) -> Answe
     if target:
         key = tree.partitions.get(target) or (tree.partition if "," in target else None)
         partition = f" --partition {key}" if key else ""
-        answer.next_steps.append((f"phlo materialize {target}{partition}", "try again"))
+        command = "phlo try run" if tree.private else "phlo materialize"
+        answer.next_steps.append((f"{command} {target}{partition}", "try again"))
     return answer

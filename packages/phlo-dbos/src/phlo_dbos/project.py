@@ -101,7 +101,7 @@ def load_project() -> Project:
         (root / ".phlo").mkdir(exist_ok=True)
     setup_logging()
     # Steps run on threads, and only the main thread may set telemetry up.
-    telemetry.configure()
+    telemetry.configure_run_journal()
     refuse_wap()
     specs = load_workflow_specs(root / "workflows")
     return Project.from_specs(specs.assets, specs.checks, specs.resources)

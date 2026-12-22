@@ -16,6 +16,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import phlo.telemetry as phlo_observe
+from phlo.capabilities.refs import is_wap_ref
 from phlo.capabilities.specs import (
     AssetCheckSpec,
     AssetSpec,
@@ -60,7 +61,7 @@ def _staged(runtime: AirflowRuntime) -> bool:
     return bool(
         load_wap_config().enabled
         or runtime.tags.get("phlo/wap_branch")
-        or runtime.tags.get("phlo/ref", "").startswith("pipeline-run-")
+        or is_wap_ref(runtime.tags.get("phlo/ref"))
     )
 
 

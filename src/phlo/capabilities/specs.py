@@ -52,6 +52,7 @@ from phlo.capabilities.interfaces import (
     WorkflowValidator,
 )
 from phlo.capabilities.read_only_query import ReadOnlyQueryEngine
+from phlo.capabilities.refs import is_owned_ref
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.capabilities.secrets import SecretBackend
 from phlo.capabilities.support import CapabilitySupport
@@ -167,7 +168,7 @@ class IsolatedWriteSpec:
             not self.ref.strip()
             or self.ref != self.ref.strip()
             or self.ref == "main"
-            or self.ref.startswith("pipeline-run-")
+            or is_owned_ref(self.ref)
             or not self.actor.strip()
             or self.actor != self.actor.strip()
         ):

@@ -361,6 +361,8 @@ def render_tree(
         head.append(("in " if tree.status == "ok" else "after ") + took)
     if tree.partition:
         head.append(f"partition {tree.partition}")
+    if tree.private:
+        head.append("on a private copy")
     started = clock(tree.started_at)
     if started:
         head.append(f"started {started}")
@@ -421,8 +423,9 @@ def render_runs(runs: list[RunSummary], *, style: Style = plain) -> list[str]:
         when = _started(run.started_at)
         assets = ", ".join(run.assets[:3]) + (" ..." if len(run.assets) > 3 else "")
         partition = f"  partition {run.partition}" if run.partition else ""
+        private = "  (on a private copy)" if run.private else ""
         lines.append(
-            f"{short_run_id(run.run_id)}  {status}  {when:<19}  {assets or '-'}{partition}"
+            f"{short_run_id(run.run_id)}  {status}  {when:<19}  {assets or '-'}{partition}{private}"
         )
     return lines
 

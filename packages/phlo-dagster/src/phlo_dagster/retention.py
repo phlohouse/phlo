@@ -18,7 +18,7 @@ from phlo.logging import get_logger
 from phlo.plugins.base import PluginMetadata
 from phlo.retention import RetentionReport, TablePolicy, collect_policies, run_retention
 
-from phlo_dagster.adapter import _asset_key_from_string
+from phlo_dagster.adapter import asset_key_from_string
 from phlo_dagster.dagster_ext import DagsterExtensionPlugin
 
 logger = get_logger(__name__)
@@ -37,7 +37,7 @@ def enforce_retention_op(context) -> Iterator[Any]:
     for outcome in report.outcomes:
         if outcome.asset_key:
             yield dg.AssetObservation(
-                asset_key=_asset_key_from_string(outcome.asset_key),
+                asset_key=asset_key_from_string(outcome.asset_key),
                 metadata={"phlo/retention_run": dg.MetadataValue.json(outcome.to_dict())},
             )
     context.log.info(
