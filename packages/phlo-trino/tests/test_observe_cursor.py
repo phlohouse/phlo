@@ -120,6 +120,21 @@ def test_execute_emits_trino_query_with_run_entity(monkeypatch) -> None:
     assert [v for kind, v in sink if kind == "exit"] == [None]
 
 
+def test_unknown_row_count_is_not_reported_as_minus_one(monkeypatch) -> None:
+    sink: list[tuple[str, Any]] = []
+    monkeypatch.setattr(trino_telemetry, "trino_query", lambda **kw: _RecordingScope(sink))
+    monkeypatch.setattr(phlo_observe, "bind_run_entity", lambda _e: None)
+    inner = MagicMock()
+    inner.query_id = "q"
+    inner.rowcount = -1
+    cursor = _ObservedCursor(inner, catalog="lake", schema="silver")
+
+    cursor.execute("select 1")
+    cursor.fetchall()
+
+    assert ("set", {"query_id": "q", "row_count": None}) in sink
+
+
 def test_execute_returns_proxy_so_chained_calls_stay_observed(monkeypatch) -> None:
     """``execute()`` must return the proxy, not the inner cursor: DB-API
     callers chain ``.execute(...)``, and handing back the inner cursor would
