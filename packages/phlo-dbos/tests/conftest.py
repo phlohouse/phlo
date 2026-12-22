@@ -124,8 +124,7 @@ def _measure_child_processes(tmp_path_factory: pytest.TempPathFactory) -> Iterat
     source = Path(phlo_dbos.__file__).resolve().parent
     config = tmp_path_factory.mktemp("coverage") / "coveragerc"
     config.write_text(
-        "[run]\nbranch = true\nparallel = true\nsigterm = true\n"
-        f"source = {source}\n",
+        f"[run]\nbranch = true\nparallel = true\nsigterm = true\nsource = {source}\n",
         encoding="utf-8",
     )
     with pytest.MonkeyPatch.context() as patch:
