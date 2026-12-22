@@ -94,7 +94,7 @@ def _read(store, project_id: str) -> dict[str, object]:
 def postgres_dsn() -> str:
     dsn = os.environ.get("PHLO_RUN_EVIDENCE_TEST_POSTGRES_DSN")
     if not dsn:
-        # The CI integration job sets it; nothing in a unit run offers PostgreSQL.
+        # reason: the CI integration job sets it; a unit run has no PostgreSQL.
         pytest.skip("set PHLO_RUN_EVIDENCE_TEST_POSTGRES_DSN to copy through PostgreSQL")
     return dsn
 
