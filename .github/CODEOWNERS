@@ -32,6 +32,7 @@
 /packages/phlo-airflow/ @iamgp
 /packages/phlo-minio/ @iamgp
 /packages/phlo-rustfs/ @iamgp
+/packages/phlo-seaweedfs/ @iamgp
 /packages/phlo-s3/ @iamgp
 /packages/phlo-gcs/ @iamgp
 /packages/phlo-azure/ @iamgp

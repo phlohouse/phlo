@@ -71,6 +71,7 @@ packages = [
     "phlo-postgrest",
     "phlo-prometheus",
     "phlo-rustfs",
+    "phlo-seaweedfs",
     "phlo-gcs",
     "phlo-azure",
     "phlo-s3",
@@ -387,6 +388,12 @@ range = ">={version},<{next_minor}"
 
 [[workspace.dependencies.rules]]
 dependency = "phlo-rustfs"
+dependents = ["packages/phlo-api"]
+when = "dependency_selected"
+range = ">={version},<{next_minor}"
+
+[[workspace.dependencies.rules]]
+dependency = "phlo-seaweedfs"
 dependents = ["packages/phlo-api"]
 when = "dependency_selected"
 range = ">={version},<{next_minor}"

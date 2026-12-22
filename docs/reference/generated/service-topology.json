@@ -909,6 +909,27 @@
       "source": "packages/phlo-rustfs/src/phlo_rustfs/rustfs-volume-setup.yaml"
     },
     {
+      "default": false,
+      "depends_on": [],
+      "name": "seaweedfs",
+      "package": "phlo-seaweedfs",
+      "ports": [
+        {
+          "container_port": 8333,
+          "env_var": "SEAWEEDFS_S3_PORT",
+          "host_ip": null,
+          "host_port": 8333,
+          "protocol": "tcp"
+        }
+      ],
+      "profile": null,
+      "provides": [
+        "object_store"
+      ],
+      "requires": [],
+      "source": "packages/phlo-seaweedfs/src/phlo_seaweedfs/service.yaml"
+    },
+    {
       "default": true,
       "depends_on": [
         "postgres",

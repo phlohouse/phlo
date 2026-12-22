@@ -58,6 +58,7 @@ Roles are bound at selection time: a service that requires a role starts after, 
 | `rustfs` | [phlo-rustfs](../../packages/phlo-rustfs/src/phlo_rustfs/service.yaml) | `rustfs-volume-setup` | none | `object_store` | 9000 → 9000/tcp (RUSTFS_API_PORT); 9001 → 9001/tcp (RUSTFS_CONSOLE_PORT) | none | false |
 | `rustfs-setup` | [phlo-rustfs](../../packages/phlo-rustfs/src/phlo_rustfs/rustfs-setup.yaml) | `rustfs` | none | none | none | none | false |
 | `rustfs-volume-setup` | [phlo-rustfs](../../packages/phlo-rustfs/src/phlo_rustfs/rustfs-volume-setup.yaml) | none | none | none | none | none | false |
+| `seaweedfs` | [phlo-seaweedfs](../../packages/phlo-seaweedfs/src/phlo_seaweedfs/service.yaml) | none | none | `object_store` | 8333 → 8333/tcp (SEAWEEDFS_S3_PORT) | none | false |
 | `superset` | [phlo-superset](../../packages/phlo-superset/src/phlo_superset/service.yaml) | `postgres`, `trino` | none | none | 10007 → 8088/tcp (SUPERSET_PORT) | none | true |
 | `traefik` | [phlo-traefik](../../packages/phlo-traefik/src/phlo_traefik/service.yaml) | `traefik-docker` | none | none | 80 → 80/tcp (TRAEFIK_HTTP_PORT) | proxy | false |
 | `traefik-docker` | [phlo-traefik](../../packages/phlo-traefik/src/phlo_traefik/traefik-docker-daemon.yaml) | none | none | none | none | proxy | false |

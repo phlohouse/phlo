@@ -264,7 +264,10 @@ def _apply_configured_roles(
     """
     from phlo.config.project import configured_role_providers
 
-    choices = configured_role_providers(project_config)
+    choices = {
+        **_enabled_role_providers(service_by_name, project_config),
+        **configured_role_providers(project_config),
+    }
     if not choices:
         return services, excluded
     dropped = set(excluded)
@@ -301,6 +304,32 @@ def _apply_configured_roles(
         if all(service.name != name for service in services):
             services = [*services, chosen]
     return [service for service in services if service.name not in dropped], frozenset(dropped)
+
+
+# Roles a project picks by switching on the service that provides it.
+_ROLES_PICKED_BY_ENABLING = ("object_store",)
+
+
+def _enabled_role_providers(
+    service_by_name: Mapping[str, ServiceDefinition],
+    project_config: Mapping[str, Any] | None,
+) -> dict[str, str]:
+    """Return the provider of each role that phlo.yaml switches on by name, when just one is.
+
+    ``services.enabled: [seaweedfs]`` swaps the bundled MinIO for SeaweedFS,
+    as an ``object_store`` block swaps it for a bucket outside the stack.
+    """
+    enabled = _enabled_names(project_config) or frozenset()
+    picked: dict[str, str] = {}
+    for role in _ROLES_PICKED_BY_ENABLING:
+        names = sorted(
+            name
+            for name in enabled
+            if name in service_by_name and role in service_by_name[name].provides
+        )
+        if len(names) == 1:
+            picked[role] = names[0]
+    return picked
 
 
 def _with_generated_roles(

@@ -7,7 +7,10 @@ from dataclasses import replace
 import pytest
 
 from phlo.plugins.discovery._service_definition import ServiceDefinition
-from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
+from phlo.plugins.discovery.service_manifest import (
+    ServiceManifestResolver,
+    _apply_configured_roles,
+)
 from phlo.plugins.discovery.service_roles import RoleBinder, ServiceRoleError
 
 
@@ -512,3 +515,45 @@ def test_a_required_key_the_provider_lacks_still_fails() -> None:
     )
     with pytest.raises(ServiceRoleError, match="does not declare 'region'"):
         ServiceManifestResolver.expand_dependencies([strict], available_services=[KEYED, strict])
+
+
+@pytest.mark.parametrize(
+    ("enabled", "stores"),
+    [
+        ([], {"minio"}),
+        (["rustfs"], {"rustfs"}),
+        (["minio"], {"minio"}),
+        # Two stores switched on is a project running both: the default stays bound.
+        (["minio", "rustfs"], {"minio", "rustfs"}),
+    ],
+)
+def test_enabling_an_object_store_puts_it_in_place_of_the_bundled_one(
+    enabled: list[str], stores: set[str]
+) -> None:
+    by_name = {service.name: service for service in AVAILABLE}
+    services = [ENGINE, MINIO, *(by_name[name] for name in enabled if name != "minio")]
+    kept, _ = _apply_configured_roles(services, by_name, (), {"services": {"enabled": enabled}})
+    assert {service.name for service in kept if "object_store" in service.provides} == stores
+
+
+@pytest.mark.parametrize(
+    ("enabled", "selected"),
+    [([], "false"), (["rustfs"], "true"), (["minio"], "true"), (["minio", "rustfs"], "false")],
+)
+def test_consumers_are_told_whether_the_project_chose_the_store(
+    enabled: list[str], selected: str
+) -> None:
+    """A lake that may stay on disk must not move into a store the stack merely includes."""
+    lake = ServiceDefinition(
+        name="lake",
+        description="",
+        uses=["object_store"],
+        compose={"environment": {"CHOSEN": "{{object_store.selected}}"}},
+    )
+    services = ServiceManifestResolver.expand_dependencies(
+        [lake, MINIO, *([RUSTFS] if "rustfs" in enabled else [])],
+        available_services=[*AVAILABLE, lake],
+        project_config={"services": {"enabled": enabled}},
+    )
+    (bound,) = [service for service in services if service.name == "lake"]
+    assert bound.compose["environment"]["CHOSEN"] == selected

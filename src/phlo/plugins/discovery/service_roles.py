@@ -65,6 +65,11 @@ and ``{{object_store.gcs_project_id?}}`` for a Google Cloud Storage one. A
 plain ``{{role.key}}`` the provider does not declare still fails, so a
 consumer that only works with one kind of provider refuses the others.
 
+Every role also has a ``selected`` key that phlo fills in: ``true`` when the
+project switched on that provider by name and no other, ``false`` when the
+stack merely includes it. A lake that may stay on local disk uses it to tell a
+store the project chose from a bundled one.
+
 Selecting two providers of one role is ambiguous and fails; so does a required
 role with no provider, or a placeholder for a role the service neither requires
 nor uses.
@@ -135,6 +140,15 @@ class RoleBinder:
         self._bound[role] = selected[0]
         return selected[0]
 
+    def _selected(self, role: str, provider: ServiceDefinition) -> str:
+        """Whether phlo.yaml switches on ``provider``, and no other, for ``role``."""
+        enabled = {
+            service.name
+            for service in (*self._requested, *self._available)
+            if role in service.provides and service.name in (self._enabled or ())
+        }
+        return "true" if enabled == {provider.name} else "false"
+
     def has_provider(self, role: str) -> bool:
         """True when ``role`` would bind: a provider is enabled, or a default one installed."""
         return (
@@ -166,7 +180,7 @@ class RoleBinder:
                 ),
                 None,
             ) or self.provider(role, service.name)
-            values[role] = provider.provides[role]
+            values[role] = {**provider.provides[role], "selected": self._selected(role, provider)}
             providers[role] = provider.name
             # An external provider (a cloud bucket) runs outside the stack:
             # nothing in Compose can wait for it.

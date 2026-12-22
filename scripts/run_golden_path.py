@@ -223,6 +223,8 @@ class GoldenPathRun:
     trino_port: int = 8080
     postgres_port: int = 5432
     dagster_port: int = 3000
+    # Which OBJECT_STORES entry the core stack runs on.
+    object_store: str = "minio"
 
     @property
     def phlo_dir(self) -> Path:
@@ -563,9 +565,13 @@ def _resolve_ports(run: GoldenPathRun) -> None:
     env_updates: dict[str, str] = {"PHLO_API_PORT": str(resolve_port("Phlo API", 54000))}
     for key, default_port in _CORE_PORT_DEFAULTS.items():
         env_updates[key] = str(resolve_port(key, default_port))
+    store = OBJECT_STORES[run.object_store]
+    if store.port_env not in env_updates:
+        env_updates[store.port_env] = str(resolve_port(store.port_env, store.default_port))
     if args.mode == "dev":
         # Force Dagster containers to install local workspace packages from /opt/phlo-dev.
-        env_updates["PHLO_DEV_EXTRA_PACKAGES"] = ",".join(_DEV_EXTRA_PACKAGES)
+        extra = [*_DEV_EXTRA_PACKAGES, OBJECT_STORES[run.object_store].package]
+        env_updates["PHLO_DEV_EXTRA_PACKAGES"] = ",".join(dict.fromkeys(extra))
     for flag, ports in _OPTIONAL_PORTS.items():
         if getattr(args, flag):
             for key, name, default_port in ports:
@@ -735,27 +741,57 @@ def _create_workflow(run: GoldenPathRun) -> None:
     _write_workflow_files(run.project_dir, run.env_vars)
 
 
-_CORE_SERVICES = ["postgres", "minio", "minio-setup", "nessie", "trino", "dagster"]
+@dataclass(frozen=True)
+class ObjectStoreUnderTest:
+    """An object store the core stack can run on, and how to tell it is ready."""
+
+    title: str
+    package: str
+    services: tuple[str, ...]
+    port_env: str
+    default_port: int
+    health_path: str
+
+
+OBJECT_STORES = {
+    "minio": ObjectStoreUnderTest(
+        "MinIO",
+        "phlo-minio",
+        ("minio", "minio-setup"),
+        "MINIO_API_PORT",
+        9000,
+        "/minio/health/live",
+    ),
+    "seaweedfs": ObjectStoreUnderTest(
+        "SeaweedFS", "phlo-seaweedfs", ("seaweedfs",), "SEAWEEDFS_S3_PORT", 8333, "/healthz"
+    ),
+}
+
+
+def _core_services(run: GoldenPathRun) -> list[str]:
+    store = OBJECT_STORES[run.object_store]
+    return ["postgres", *store.services, "nessie", "trino", "dagster"]
 
 
 def _start_core_services(run: GoldenPathRun) -> None:
     """Step 4: start the core stack and wait until every service answers."""
     log_step("Step 4: Start Core Services")
-    run.start_services(_CORE_SERVICES, timeout=600)
+    run.start_services(_core_services(run), timeout=600)
     log_success("Core services started")
 
     env_vars = run.reload_env()
     run.dagster_port = int(env_vars.get("DAGSTER_PORT", "3000"))
     run.trino_port = int(env_vars.get("TRINO_PORT", "8080"))
     run.postgres_port = int(env_vars.get("POSTGRES_PORT", "5432"))
-    minio_port = int(env_vars.get("MINIO_API_PORT", "9000"))
+    store = OBJECT_STORES[run.object_store]
+    store_port = int(env_vars.get(store.port_env, str(store.default_port)))
     nessie_port = int(env_vars.get("NESSIE_PORT", "19120"))
 
     ready = (
         wait_for_tcp("127.0.0.1", run.dagster_port, name="Dagster", timeout=120)
         and wait_for_http(
-            f"http://127.0.0.1:{minio_port}/minio/health/live",
-            name="MinIO",
+            f"http://127.0.0.1:{store_port}{store.health_path}",
+            name=store.title,
             timeout=60,
         )
         and wait_for_http(f"http://127.0.0.1:{run.trino_port}/v1/info", name="Trino", timeout=120)

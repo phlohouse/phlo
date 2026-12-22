@@ -70,6 +70,33 @@ env:
 
 Set it before the first pull: a lake made in one schema is not found from another. A SQLite catalogue has no schemas, so Phlo refuses the setting there.
 
+## Keep the data in an object store on this machine
+
+Enable an object store service and the lake's data goes into it, under `s3://lake/ducklake/`. The address and the generated keys come from the store, so there is nothing else to set:
+
+```bash
+uv add phlo-seaweedfs
+```
+
+```yaml
+# phlo.yaml
+services:
+  enabled: [seaweedfs]   # or rustfs, or minio
+```
+
+```bash
+phlo services init
+phlo services start
+```
+
+SeaweedFS (preview) also runs without Docker. Install its `weed` program, then start it as a process on this machine:
+
+```bash
+phlo services start --native --service seaweedfs
+```
+
+A lake that already has tables on disk is refused after the switch, because its files are not in the store. Either keep them on disk (`DUCKLAKE_DATA_PATH: .phlo/ducklake/data` under `env:`), or copy the contents of `.phlo/ducklake/data/` to `s3://lake/ducklake/` with the same folders and remove the local copy.
+
 ## Keep the data in a bucket
 
 The Parquet data can live in any S3-compatible bucket: AWS S3, Cloudflare R2, MinIO, RustFS or Tigris. The catalogue stays a database (SQLite by default, or Postgres for several machines). Every pull then adds snapshots to the same lake in the bucket.
@@ -93,8 +120,8 @@ Then run `phlo services init` so the stack's containers get the settings.
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `DUCKLAKE_S3_ACCESS_KEY_ID` | the `S3_ACCESS_KEY_ID` secret | Access key |
-| `DUCKLAKE_S3_SECRET_ACCESS_KEY` | the `S3_SECRET_ACCESS_KEY` secret | Secret key |
+| `DUCKLAKE_S3_ACCESS_KEY_ID` | the enabled store's, or the `S3_ACCESS_KEY_ID` secret | Access key |
+| `DUCKLAKE_S3_SECRET_ACCESS_KEY` | the enabled store's, or the `S3_SECRET_ACCESS_KEY` secret | Secret key. Set both or neither |
 | `DUCKLAKE_S3_ENDPOINT` | AWS | Endpoint of an S3-compatible service. `http://` turns TLS off |
 | `DUCKLAKE_S3_REGION` | DuckDB's (`us-east-1`) | Bucket region; `auto` for R2 |
 | `DUCKLAKE_S3_URL_STYLE` | `path` with an endpoint, else `vhost` | `path` or `vhost` addressing |

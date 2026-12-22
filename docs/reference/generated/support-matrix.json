@@ -1,5 +1,5 @@
 {
-  "component_count": 125,
+  "component_count": 127,
   "components": [
     {
       "applicable_gates": [
@@ -672,6 +672,15 @@
     {
       "applicable_gates": [],
       "blockers": [],
+      "component": "package:phlo-seaweedfs",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "preview"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
       "component": "package:phlo-sling",
       "current_maturity": "alpha",
       "readiness": "not gated",
@@ -1293,6 +1302,15 @@
       "readiness": "not gated",
       "target_profile": "optional",
       "target_status": "supported"
+    },
+    {
+      "applicable_gates": [],
+      "blockers": [],
+      "component": "service:seaweedfs",
+      "current_maturity": "preview",
+      "readiness": "not gated",
+      "target_profile": "optional",
+      "target_status": "preview"
     },
     {
       "applicable_gates": [],

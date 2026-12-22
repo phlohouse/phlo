@@ -93,3 +93,28 @@ def test_a_metadata_schema_reaches_the_duckdb_recipe(tmp_path: Path) -> None:
     assert endpoint.properties["metadata_schema"] == "ducklake"
     snippet = _duckdb(endpoint, {}).snippet
     assert "METADATA_SCHEMA 'ducklake', READ_ONLY" in snippet
+
+
+def test_a_lake_in_the_stacks_own_store_names_that_stores_secret(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from phlo.config.object_store import ObjectStoreAddressing, S3Access
+    from phlo.connect.clients import _duckdb
+
+    class Store:
+        def addressing(self) -> ObjectStoreAddressing:
+            return ObjectStoreAddressing("s3://lake", "http://store:8333", "us-east-1", True)
+
+        def s3_access(self) -> S3Access:
+            return S3Access("http://localhost:8333", "phloadmin", "do-not-print", "STORE_KEY")
+
+    monkeypatch.setattr("phlo.plugins.object_store.enabled_object_store", Store)
+    endpoint = DuckLakeConnectEndpoint().describe(
+        ConnectContext(project_root=tmp_path, config=DUCKLAKE)
+    )
+    assert endpoint is not None
+    snippet = _duckdb(endpoint, {}).snippet
+    assert "KEY_ID 'phloadmin'" in snippet
+    assert "SECRET '{{secret:STORE_KEY}}'" in snippet
+    assert "ENDPOINT 'localhost:8333'" in snippet
+    assert "do-not-print" not in snippet

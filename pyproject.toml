@@ -55,6 +55,7 @@ dev = [
     "phlo-postgrest>=0.1.0",
     "phlo-prometheus>=0.1.0",
     "phlo-rustfs>=0.1.0",
+    "phlo-seaweedfs>=0.1.0",
     "phlo-gcs>=0.1.0",
     "phlo-azure>=0.1.0",
     "phlo-s3>=0.1.0",
@@ -304,6 +305,7 @@ root_packages = [
     "phlo_postgrest",
     "phlo_prometheus",
     "phlo_rustfs",
+    "phlo_seaweedfs",
     "phlo_gcs",
     "phlo_azure",
     "phlo_s3",
@@ -428,6 +430,7 @@ modules = [
     "phlo_postgrest",
     "phlo_prometheus",
     "phlo_rustfs",
+    "phlo_seaweedfs",
     "phlo_gcs",
     "phlo_azure",
     "phlo_s3",
@@ -486,6 +489,7 @@ forbidden_modules = [
     "phlo_postgrest",
     "phlo_prometheus",
     "phlo_rustfs",
+    "phlo_seaweedfs",
     "phlo_gcs",
     "phlo_azure",
     "phlo_s3",
@@ -549,6 +553,7 @@ source_modules = [
     "phlo_postgrest",
     "phlo_prometheus",
     "phlo_rustfs",
+    "phlo_seaweedfs",
     "phlo_s3",
     "phlo_sling",
     "phlo_snowflake",
@@ -706,6 +711,7 @@ extra-paths = [
     "packages/phlo-prometheus/src",
     "packages/phlo-pandera/src",
     "packages/phlo-rustfs/src",
+    "packages/phlo-seaweedfs/src",
     "packages/phlo-gcs/src",
     "packages/phlo-azure/src",
     "packages/phlo-s3/src",
@@ -876,6 +882,9 @@ workspace = true
 workspace = true
 
 [tool.uv.sources.phlo-rustfs]
+workspace = true
+
+[tool.uv.sources.phlo-seaweedfs]
 workspace = true
 
 [tool.uv.sources.phlo-gcs]

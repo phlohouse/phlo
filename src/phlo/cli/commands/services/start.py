@@ -1618,6 +1618,9 @@ def _start_native_processes(
         dev_manager,
     )
     _report_native_start(project_name, native_to_start, started, failed)
+    _run_service_hooks(
+        "post_start", list(started), project_name=project_name, project_root=project_root
+    )
 
     if skip_docker_compose:
         if detach or not native_to_start:

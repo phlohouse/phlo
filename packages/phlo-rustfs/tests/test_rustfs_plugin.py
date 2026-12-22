@@ -156,3 +156,17 @@ def test_object_store_addressing_is_the_lake_bucket_inside_the_stack() -> None:
     assert store.endpoint == "http://rustfs:9000"
     assert store.path_style is True
     assert store.region
+
+
+def test_clients_get_the_published_address_and_the_stores_own_keys(monkeypatch) -> None:
+    """A client in this process gets RustFS's own keys, never another store's."""
+    from phlo_rustfs.plugin import RustfsObjectStoreProvider
+    from phlo_rustfs.settings import RustfsSettings
+
+    settings = RustfsSettings(rustfs_access_key="lake-user", rustfs_secret_key="generated")
+    monkeypatch.setattr("phlo_rustfs.settings.get_settings", lambda: settings)
+    access = RustfsObjectStoreProvider().s3_access()
+    assert access.endpoint == f"http://{settings.rustfs_endpoint()}"
+    assert (access.access_key, access.secret_key) == ("lake-user", "generated")
+    assert access.secret_name == "RUSTFS_SECRET_KEY"
+    assert "generated" not in repr(access)

@@ -388,3 +388,89 @@ def test_stop_service_escalates_after_leader_exits_but_child_ignores_sigterm(
             os.killpg(leader_pid, signal.SIGKILL)
         native_process.process.wait(timeout=5)
         native_process.close_log_file()
+
+
+class TestDevEnvironment:
+    """The dev environment reads project values, and the project's values win."""
+
+    def test_dev_environment_expands_project_values_under_another_name(
+        self, tmp_path: Path
+    ) -> None:
+        """A project secret reaches the process under the name the program reads."""
+        mgr = NativeProcessManager(tmp_path)
+        svc = _svc(
+            "store",
+            dev={
+                "command": ["weed", "mini"],
+                "environment": {"AWS_SECRET_ACCESS_KEY": "${STORE_SECRET_KEY}"},
+            },
+        )
+        prepared = mgr._prepare_service_start(svc, {"STORE_SECRET_KEY": "generated"})
+        assert prepared is not None
+        _, env, _ = prepared
+        assert env["AWS_SECRET_ACCESS_KEY"] == "generated"
+        assert env["STORE_SECRET_KEY"] == "generated"
+
+    def test_project_values_win_over_dev_environment(self, tmp_path: Path) -> None:
+        """A value the project sets is not replaced by the manifest's dev value."""
+        mgr = NativeProcessManager(tmp_path)
+        svc = _svc("api", dev={"command": ["api"], "environment": {"PORT": "3000"}})
+        prepared = mgr._prepare_service_start(svc, {"PORT": "4100"})
+        assert prepared is not None
+        assert prepared[1]["PORT"] == "4100"
+
+    def test_unset_required_value_refuses_to_start(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A dev variable with no value and no default stops the start (fail closed)."""
+        monkeypatch.delenv("STORE_SECRET_KEY", raising=False)
+        mgr = NativeProcessManager(tmp_path)
+        svc = _svc(
+            "store",
+            dev={
+                "command": ["weed", "mini"],
+                "environment": {"AWS_SECRET_ACCESS_KEY": "${STORE_SECRET_KEY}"},
+            },
+        )
+        assert asyncio.run(mgr.start_service(svc, {})) is None
+
+    def test_empty_required_value_refuses_to_start(self, tmp_path: Path) -> None:
+        """An empty secret must not start a store with no key at all."""
+        mgr = NativeProcessManager(tmp_path)
+        svc = _svc(
+            "store",
+            dev={
+                "command": ["weed", "mini"],
+                "environment": {"AWS_SECRET_ACCESS_KEY": "${STORE_SECRET_KEY:?set it}"},
+            },
+        )
+        assert asyncio.run(mgr.start_service(svc, {"STORE_SECRET_KEY": ""})) is None
+
+    def test_empty_value_uses_the_default(self, tmp_path: Path) -> None:
+        """An empty value falls back to the default, as it does in Compose."""
+        mgr = NativeProcessManager(tmp_path)
+        assert mgr._expand_env_vars("${PORT:-8333}", {"PORT": ""}) == "8333"
+        assert mgr._expand_env_vars("a${NOTE}b", {"NOTE": ""}) == "ab"
+
+    @pytest.mark.parametrize(
+        ("dev", "overrides"),
+        [
+            ({"command": ["store", "--port=${STORE_PORT}"]}, {}),
+            ({"command": ["store"], "health_check": "http://127.0.0.1:${STORE_PORT}/"}, {}),
+            ({"command": ["store"]}, {"URL": "http://${STORE_PORT}"}),
+        ],
+    )
+    def test_unset_value_anywhere_in_dev_refuses_before_launch(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        dev: dict,
+        overrides: dict[str, str],
+    ) -> None:
+        """Command, health check and project values fail the same way, with nothing launched."""
+        monkeypatch.delenv("STORE_PORT", raising=False)
+        mgr = NativeProcessManager(tmp_path)
+        launched: list[object] = []
+        monkeypatch.setattr(mgr, "_launch_service_process", lambda *args: launched.append(args))
+        assert asyncio.run(mgr.start_service(_svc("store", dev=dev), overrides)) is None
+        assert launched == []

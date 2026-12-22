@@ -827,7 +827,55 @@ def run_scenarios(
         print(f"[crash-recovery] {name}: {'ok' if outcome.passed else outcome.error}", flush=True)
 
 
-def start_stack(project_dir: Path, rows: int, *, skip_preflight: bool) -> Any:
+def with_object_store(
+    scenarios: Sequence[tuple[str, str, tuple[str, ...], str]], services: tuple[str, ...]
+) -> list[tuple[str, str, tuple[str, ...], str]]:
+    """Return the scenarios with the object store's services in place of MinIO's."""
+    swapped: list[tuple[str, str, tuple[str, ...], str]] = []
+    for name, stage, killed, method in scenarios:
+        if OBJECT_STORE[0] in killed:
+            killed = tuple(s for s in killed if s not in OBJECT_STORE) + services
+        swapped.append((name, stage, killed, method))
+    return swapped
+
+
+def _use_object_store(services: tuple[str, ...]) -> None:
+    """Restart the object store's services, not MinIO's, after every crash."""
+    # reason: every scenario reads the stack's service set from this module global.
+    global ALL_SERVICES  # noqa: PLW0603
+    ALL_SERVICES = (*CATALOG, *services, *QUERY_ENGINE, *ORCHESTRATOR)
+
+
+def _swap_object_store(run: Any, golden: Any, object_store: str) -> None:
+    """Move a fresh project from MinIO to ``object_store``, as a user would in phlo.yaml."""
+    store = golden.OBJECT_STORES[object_store]
+    run.object_store = object_store
+    subprocess.run(
+        [
+            "uv",
+            "pip",
+            "install",
+            "--python",
+            str(run.project_python),
+            "-e",
+            str(run.phlo_source / "packages" / store.package),
+        ],
+        check=True,
+        cwd=run.project_dir,
+    )
+    config = run.project_dir / "phlo.yaml"
+    with config.open("a", encoding="utf-8") as handle:
+        handle.write(f"\nservices:\n  enabled: [{store.services[0]}]\n  disabled: [minio]\n")
+    run.phlo(
+        ["services", "init", "--dev", "--phlo-source", str(run.phlo_source), "--force"],
+        timeout=180,
+    )
+    run.reload_env()
+
+
+def start_stack(
+    project_dir: Path, rows: int, *, skip_preflight: bool, object_store: str = "minio"
+) -> Any:
     """Scaffold a fresh project, write the workload into it and start its core stack."""
     sys.path.insert(0, str(SCRIPTS_DIR))
     import run_golden_path as golden
@@ -840,6 +888,8 @@ def start_stack(project_dir: Path, rows: int, *, skip_preflight: bool) -> Any:
     if not golden._prepare_host(run):
         raise CrashRecoveryError("host preflight failed")
     golden._init_project(run)
+    if object_store != "minio":
+        _swap_object_store(run, golden, object_store)
     golden._resolve_ports(run)
     write_workload(run.project_dir, rows)
     golden._start_core_services(run)
@@ -859,6 +909,12 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--output", type=Path, help="Write the JSON result here.")
     parser.add_argument(
         "--only", action="append", default=[], help="Run only scenarios whose name contains this."
+    )
+    parser.add_argument(
+        "--object-store",
+        choices=("minio", "seaweedfs"),
+        default="minio",
+        help="Object store the stack runs on (default: minio, the default stack's).",
     )
     parser.add_argument("--keep-running", action="store_true")
     parser.add_argument("--skip-preflight", action="store_true")
@@ -887,8 +943,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         if not scenarios:
             raise CrashRecoveryError(f"no scenario matches {args.only}")
         run = start_stack(
-            args.project_dir.expanduser(), args.rows, skip_preflight=args.skip_preflight
+            args.project_dir.expanduser(),
+            args.rows,
+            skip_preflight=args.skip_preflight,
+            object_store=args.object_store,
         )
+        if args.object_store != "minio":
+            import run_golden_path as golden
+
+            services = golden.OBJECT_STORES[args.object_store].services
+            scenarios = with_object_store(scenarios, services)
+            _use_object_store(services)
         first = datetime.now(UTC).date() - timedelta(days=1)
         run_scenarios(Stack(run), report, scenarios, first)
     except Exception as exc:

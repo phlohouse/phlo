@@ -1,5 +1,5 @@
 {
-  "package_count": 54,
+  "package_count": 55,
   "packages": [
     {
       "current_maturity": "alpha",
@@ -431,6 +431,15 @@
       "name": "phlo-s3",
       "scope": "optional",
       "status": "supported",
+      "version": "0.1.0"
+    },
+    {
+      "current_maturity": "preview",
+      "default_install": false,
+      "description": "SeaweedFS service plugin for Phlo",
+      "name": "phlo-seaweedfs",
+      "scope": "optional",
+      "status": "preview",
       "version": "0.1.0"
     },
     {
