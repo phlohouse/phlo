@@ -68,6 +68,31 @@ def test_a_day_the_new_instance_loaded_itself_is_kept(home) -> None:
         assert [load.run_id for load in adapter.list_loads()] == [result.run_id]
 
 
+def test_a_staged_batch_is_a_load_only_once_published(home, tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    reports = tmp_path / ".phlo" / "wap-reports"
+    reports.mkdir(parents=True)
+    (reports / "good.json").write_text('{"status": "promoted", "merge_state": "merged"}')
+    (reports / "held.json").write_text('{"status": "promotion_blocked"}')
+
+    def load(day: str, batch: str, instance: dg.DagsterInstance) -> str:
+        tags = {"phlo/wap_branch": f"pipeline-run-{batch}"}
+        return dg.materialize([orders], partition_key=day, instance=instance, tags=tags).run_id
+
+    adapter = DagsterOrchestratorAdapter()
+    with home("old") as old:
+        published = load("2026-01-01", "good", old)
+        for batch in ("held", "unknown"):
+            load("2026-01-01", batch, old)
+        load("2026-01-02", "held", old)
+        assert [(load.partition, load.run_id) for load in adapter.list_loads()] == [
+            ("2026-01-01", published)
+        ]
+        # A day that is only staged here still takes the load of another stack.
+        moved = AssetLoad("orders", "2026-01-02", datetime(2026, 1, 3, tzinfo=UTC), "other")
+        assert adapter.accept_loads([moved]) == 1
+
+
 def test_accepted_loads_start_no_cron_run(home) -> None:
     now = datetime.now(UTC)
     condition = dg.AutomationCondition.on_cron("0 0 * * *")

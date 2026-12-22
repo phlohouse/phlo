@@ -93,12 +93,13 @@ def save_history(orchestrator: str | None = None, *, if_any: bool = False) -> Hi
 
     name, history = load_history_of(orchestrator)
     project_id = _project_id()
+    ran = True
     try:
         loads = history.list_loads()
     except NoLoadHistory:
         if not if_any:
             raise
-        loads = []
+        ran, loads = False, []
     target = history_dir()
     target.parent.mkdir(parents=True, exist_ok=True)
     # Complete before it takes the old save's place, so a failure keeps that one.
@@ -113,6 +114,7 @@ def save_history(orchestrator: str | None = None, *, if_any: bool = False) -> Hi
             "format": FORMAT,
             "project": project_id,
             "orchestrator": name,
+            "ran": ran,
             "saved_at": datetime.now(UTC).isoformat(),
             "loads": [_to_json(load) for load in loads],
         }

@@ -14,6 +14,8 @@ from datetime import datetime
 from typing import Any
 
 from phlo.capabilities.load_history import AssetLoad, NoLoadHistory
+from phlo.config.env import resolve_project_root
+from phlo.wap_evidence import WapEvidence
 
 from phlo_airflow import alerting, descriptor, naming
 
@@ -74,6 +76,7 @@ def _event_loads(session: Any) -> list[AssetLoad]:
     from airflow.models.asset import AssetEvent, AssetModel
     from sqlalchemy import select
 
+    evidence = WapEvidence(resolve_project_root())
     rows = session.execute(
         select(
             AssetModel.name,
@@ -93,6 +96,8 @@ def _event_loads(session: Any) -> list[AssetLoad]:
         accepted = descriptor.accepted_run_id(written)
         if accepted is None and not (dag_id and dag_run_id):
             continue  # Someone reported this event by hand; phlo wrote no data for it.
+        if evidence.is_unpublished(written.get("ref")):
+            continue
         loads.append(
             AssetLoad(
                 asset=name,

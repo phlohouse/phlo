@@ -7,6 +7,15 @@ from types import SimpleNamespace
 
 import pytest
 from phlo.capabilities.load_history import AssetLoad, LoadHistory, NoLoadHistory
+from phlo.capabilities.specs import (
+    AssetCheckSpec,
+    AssetSpec,
+    CheckResult,
+    MaterializeResult,
+    RunGroupResult,
+    RunGroupSpec,
+    RunSpec,
+)
 
 from phlo_airflow import descriptor, execution, load_history, naming
 from phlo_airflow.adapter import AirflowOrchestratorAdapter
@@ -74,6 +83,10 @@ def test_freshness_counts_from_the_original_write(airflow_db):
     assert datetime.fromisoformat(row.val) == LATER
 
 
+def _failed_check(asset):
+    return CheckResult(check_name="rows", passed=False, asset_key=asset)
+
+
 def _runtime(ref, pushed):
     ti = SimpleNamespace(xcom_push=lambda key, value: pushed.update({key: value}))
     return SimpleNamespace(context={"ti": ti}, tags={"phlo/ref": ref})
@@ -94,6 +107,53 @@ def test_a_failed_batch_that_was_never_published_is_not_a_load():
         _runtime("pipeline-run-1", pushed), [{"asset": "orders", "partition": None}]
     )
     assert pushed == {}
+
+
+def test_a_staged_batch_is_a_load_only_once_published(airflow_db, tmp_path, monkeypatch):
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    reports = tmp_path / ".phlo" / "wap-reports"
+    reports.mkdir(parents=True)
+    (reports / "good.json").write_text('{"status": "promoted", "merge_state": "merged"}')
+    (reports / "held.json").write_text('{"status": "promotion_blocked"}')
+    for run, at in (("good", FIRST), ("held", LATER)):
+        extra = descriptor.write_extra(
+            metadata={}, partition="2026-01-01", ref=f"pipeline-run-{run}"
+        )
+        _event(
+            airflow_db, "orders", at, source_dag_id="phlo_orders", source_run_id=run, extra=extra
+        )
+    assert load_history.list_loads() == [AssetLoad("orders", "2026-01-01", FIRST, "good")]
+
+
+def test_a_failed_group_keeps_every_members_writes(monkeypatch):
+    outcomes = {
+        "stored": [MaterializeResult()],
+        "checked": [MaterializeResult(), _failed_check("checked")],
+        "also_checked": [MaterializeResult(), _failed_check("also_checked")],
+    }
+    group = RunGroupSpec(name="dbt", fn=lambda *_: RunGroupResult(outcomes=outcomes))
+    members = [
+        AssetSpec(
+            key=key,
+            group=None,
+            description=None,
+            run=RunSpec(fn=None, group=group),
+            checks=[AssetCheckSpec(name="rows", asset_key=key, fn=None, blocking=True)],
+        )
+        for key in outcomes
+    ]
+    pushed = {}
+    runtime = _runtime("main", pushed)
+    monkeypatch.setattr(execution, "_gate_run", lambda *_: None)
+    context = {
+        "ti": SimpleNamespace(xcom_push=runtime.context["ti"].xcom_push, try_number=1),
+        "dag_run": SimpleNamespace(run_id="r1", conf={}),
+        "run_id": "r1",
+    }
+    with pytest.raises(execution.AssetRunFailed, match="checked: blocking check rows failed"):
+        execution.run_group(group, members, {}, **context)
+    written = pushed[naming.FAILED_WRITES_XCOM_KEY]
+    assert [write["asset"] for write in written] == ["stored", "checked", "also_checked"]
 
 
 def test_readers_show_an_accepted_load_at_its_original_time():

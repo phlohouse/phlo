@@ -20,7 +20,9 @@ from dagster import DagsterEventType, DagsterInstance
 from dagster._core.events import DagsterEvent, StepMaterializationData
 from dagster._core.instance.utils import RUNLESS_JOB_NAME, RUNLESS_RUN_ID
 from phlo.capabilities.load_history import AssetLoad, NoLoadHistory
+from phlo.capabilities.runtime import runtime_ref_from_tags
 from phlo.config.env import resolve_project_root
+from phlo.wap_evidence import WapEvidence
 
 from phlo_dagster.cli_dev import dev_dagster_home
 
@@ -75,23 +77,67 @@ def _load(asset: str, partition: str | None, record: Any) -> AssetLoad:
     )
 
 
+def _unpublished(instance: DagsterInstance, records: Sequence[Any]) -> set[str]:
+    """Runs of these materializations whose staged batch was never published."""
+    evidence = WapEvidence(resolve_project_root())
+    run_ids = sorted({record.run_id for record in records} - {RUNLESS_RUN_ID})
+    runs = instance.get_runs(filters=dg.RunsFilter(run_ids=run_ids)) if run_ids else []
+    return {run.run_id for run in runs if evidence.is_unpublished(runtime_ref_from_tags(run.tags))}
+
+
+def _earlier(
+    instance: DagsterInstance, key: dg.AssetKey, partition: str | None, before: int
+) -> Any | None:
+    """The newest write older than storage id ``before`` that readers can see."""
+    while True:
+        records = instance.fetch_materializations(
+            dg.AssetRecordsFilter(
+                asset_key=key,
+                asset_partitions=[partition] if partition is not None else None,
+                before_storage_id=before,
+            ),
+            limit=_BATCH,
+        ).records
+        if not records:
+            return None
+        hidden = _unpublished(instance, records)
+        for record in records:
+            if record.run_id not in hidden:
+                return record
+        before = records[-1].storage_id
+
+
+def _newest_loads(instance: DagsterInstance, key: dg.AssetKey) -> dict[str | None, AssetLoad]:
+    """The newest published write of every partition (None: unpartitioned)."""
+    by_id = {storage: partition for partition, storage in _newest_ids(instance, key).items()}
+    ids = sorted(by_id)
+    found: dict[str | None, AssetLoad] = {}
+    for start in range(0, len(ids), _BATCH):
+        batch = ids[start : start + _BATCH]
+        records = instance.fetch_materializations(
+            dg.AssetRecordsFilter(asset_key=key, storage_ids=batch), limit=len(batch)
+        ).records
+        hidden = _unpublished(instance, records)
+        for newest in records:
+            partition = by_id[newest.storage_id]
+            record = (
+                _earlier(instance, key, partition, newest.storage_id)
+                if newest.run_id in hidden
+                else newest
+            )
+            if record is not None:
+                found[partition] = _load(".".join(key.path), partition, record)
+    return found
+
+
 def list_loads() -> list[AssetLoad]:
-    """The newest materialization of every asset and partition Dagster knows."""
-    loads: list[AssetLoad] = []
+    """The newest published materialization of every asset and partition Dagster knows."""
     with _instance(create=False) as instance:
-        for key in instance.all_asset_keys():
-            newest = _newest_ids(instance, key)
-            by_id = {storage_id: partition for partition, storage_id in newest.items()}
-            ids = sorted(by_id)
-            for start in range(0, len(ids), _BATCH):
-                batch = ids[start : start + _BATCH]
-                result = instance.fetch_materializations(
-                    dg.AssetRecordsFilter(asset_key=key, storage_ids=batch), limit=len(batch)
-                )
-                loads.extend(
-                    _load(".".join(key.path), by_id[record.storage_id], record)
-                    for record in result.records
-                )
+        loads = [
+            load
+            for key in instance.all_asset_keys()
+            for load in _newest_loads(instance, key).values()
+        ]
     return sorted(loads, key=lambda load: (load.asset, load.partition or ""))
 
 
@@ -105,7 +151,7 @@ def accept_loads(loads: Sequence[AssetLoad]) -> int:
     with _instance(create=True) as instance:
         for asset, asset_loads in by_asset.items():
             key = dg.AssetKey(asset.split("."))
-            known = _newest_ids(instance, key)
+            known = _newest_loads(instance, key)
             for load in asset_loads:
                 if load.partition in known:
                     continue

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +37,8 @@ class RecordedCommands:
         self.steps: list[str] = []
         self.tables: list[dict[str, Any]] = [_table("raw.orders")]
         self.loads: list[dict[str, Any]] = []
+        self.ran = True
+        self.load_at_start = False
 
     def _step(self, step: str) -> None:
         packages = (self.root / "pyproject.toml").read_text()
@@ -48,12 +51,15 @@ class RecordedCommands:
         self._step(" ".join(args))
         if args[:2] == ("services", "start"):
             self.up = True
+            if self.load_at_start:
+                now = datetime.now(UTC).isoformat()
+                self.loads = [{"asset": "a", "partition": None, "loaded_at": now}]
         elif args[:2] == ("services", "stop"):
             self.up = False
         elif args[:3] == ("migrate", "history", "save"):
             folder = history_dir(self.root)
             folder.mkdir(parents=True, exist_ok=True)
-            (folder / "loads.json").write_text(json.dumps({"loads": self.loads}))
+            (folder / "loads.json").write_text(json.dumps({"ran": self.ran, "loads": self.loads}))
         return ""
 
     def sync(self, *, frozen: bool) -> None:
@@ -192,9 +198,8 @@ def test_the_next_try_may_replace_only_what_a_failed_move_wrote(root: Path) -> N
 
 
 def test_moving_back_brings_new_loads_to_the_orchestrator_on_this_machine(root: Path) -> None:
-    first = RecordedCommands(root)
-    first.loads = [{"asset": "a", "partition": None, "loaded_at": "2020-01-01T00:00:00+00:00"}]
-    _move(root, first, local=True)
+    # It ran there, though it had not loaded anything yet.
+    _move(root, RecordedCommands(root), local=True)
     back = RecordedCommands(root, up=True)
     record = new_record(root, source="big", target="small", stores=("lake", "files"))
     StackMove(root, back, exec_service="runner").move(record, EDIT, replace=True, local=False)
@@ -206,7 +211,9 @@ def test_moving_back_brings_new_loads_to_the_orchestrator_on_this_machine(root: 
 
 
 def test_a_stopped_stack_is_not_taken_for_an_orchestrator_on_this_machine(root: Path) -> None:
-    assert _move(root, RecordedCommands(root), local=True).local is False
+    commands = RecordedCommands(root)
+    commands.ran = False
+    assert _move(root, commands, local=True).local is False
 
 
 def test_undo_returns_to_the_old_stack_when_nothing_loaded_since(root: Path) -> None:
@@ -230,6 +237,14 @@ def test_undo_refuses_to_leave_new_loads_behind(root: Path) -> None:
         StackMove(root, commands, exec_service="runner").undo(record)
     assert "phlo migrate stack small --replace" in caught.value.suggestions[0]
     assert _files(root) == before
+
+
+def test_undo_sees_what_the_new_stack_loaded_while_it_started(root: Path) -> None:
+    commands = RecordedCommands(root)
+    commands.load_at_start = True
+    record = _move(root, commands)
+    with pytest.raises(StackMoveError, match="has loaded data since the move"):
+        StackMove(root, commands, exec_service="runner").undo(record)
 
 
 def test_undo_needs_the_stack_up_to_see_what_it_loaded(root: Path) -> None:

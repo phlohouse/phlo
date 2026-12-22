@@ -82,7 +82,8 @@ class MoveRecord:
     source_store: str
     target_store: str
     status: str = "started"  # started | copied | completed | failed | undone
-    completed_at: str | None = None
+    # Set once the tables are copied, before the new stack can load anything.
+    copied_at: str | None = None
     copied: list[str] = field(default_factory=list)
     was_running: bool = False
     # The old stack's orchestrator ran on this machine and kept its own record.
@@ -144,7 +145,7 @@ class StackMove:
                 if record.copied
                 else [],
             ) from exc
-        record.status, record.completed_at = "completed", _now()
+        record.status = "completed"
         self._save(record)
 
     def _forward(
@@ -154,7 +155,7 @@ class StackMove:
             self.progress("Saving which days are loaded")
             self.commands.phlo("migrate", "history", "save", "--local", "--if-any")
             # A stopped stack has no containers either, but no record here.
-            record.local = bool(self._saved_loads())
+            record.local = self._saved_history()["ran"]
         self._stop()
         self.progress(f"Installing the {record.target} packages")
         self._write("phlo.yaml", edit.phlo_yaml)
@@ -165,7 +166,7 @@ class StackMove:
         self.commands.phlo("services", "init", "--force")
         self.progress("Copying tables and reading them back")
         self._copy(record, service, replace=replace, history=local)
-        record.status = "copied"
+        record.status, record.copied_at = "copied", _now()
         self._save(record)
         self._stop()
         self.progress(f"Removing the {record.source} packages")
@@ -217,14 +218,14 @@ class StackMove:
 
     def undo(self, record: MoveRecord) -> None:
         """Return to the stack the project came from; its tables never changed."""
-        if record.status != "completed" or record.completed_at is None:
+        if record.status != "completed" or record.copied_at is None:
             raise StackMoveError(message=f"The move to {record.target} was not completed")
         if not self.commands.running():
             raise StackMoveError(
                 message="The stack is not running, so phlo cannot tell whether it loaded anything",
                 suggestions=["Run `phlo services start`, then try again"],
             )
-        newer = self._loads_since(datetime.fromisoformat(record.completed_at))
+        newer = self._loads_since(datetime.fromisoformat(record.copied_at))
         if newer:
             raise StackMoveError(
                 message=(
@@ -245,13 +246,12 @@ class StackMove:
         self.commands.phlo("migrate", "history", "save")
         return [
             load["asset"] + (f" for {load['partition']}" if load["partition"] else "")
-            for load in self._saved_loads()
+            for load in self._saved_history()["loads"]
             if datetime.fromisoformat(load["loaded_at"]) > moment
         ]
 
-    def _saved_loads(self) -> list[dict[str, Any]]:
-        saved = json.loads((history_dir(self.root) / "loads.json").read_text(encoding="utf-8"))
-        return saved["loads"]
+    def _saved_history(self) -> dict[str, Any]:
+        return json.loads((history_dir(self.root) / "loads.json").read_text(encoding="utf-8"))
 
     def _back(self, record: MoveRecord) -> None:
         self._stop()
