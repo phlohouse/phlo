@@ -312,27 +312,47 @@ def test_docs_reusable_without_duplicate_pr_trigger_or_queue_deployment() -> Non
     assert build["permissions"] == {"contents": "read"}
 
 
-@pytest.mark.parametrize("frontend", [False, True])
-@pytest.mark.parametrize("result", ["success", "failure", "skipped", "cancelled", ""])
-def test_node_gate_requires_exactly_selected_consumers(tmp_path, frontend, result):
-    jobs = workflow("ci.yml")["jobs"]
-    aggregate = jobs["ci-status"]
-    assert aggregate["if"] == "always()"
-    step = aggregate["steps"][0]
-    env = dict(os.environ, **dict.fromkeys(step["env"], "skipped"))
-    env.update(
-        CI_CONFIG="success",
-        PYTHON_QUALITY="success",
-        SELECT_PYTHON="false",
-        SELECT_GROUPS="[]",
-        GITHUB_STEP_SUMMARY=str(tmp_path / "summary"),
-    )
-    assert jobs["frontend"]["if"] == "needs.ci-config.outputs.frontend == 'true'"
-    assert "frontend" in aggregate["needs"]
-    assert step["env"]["FRONTEND"] == "${{ needs.frontend.result }}"
-    env.update(SELECT_FRONTEND=str(frontend).lower(), FRONTEND=result)
-    actual = subprocess.run(["bash", "-c", step["run"]], env=env, capture_output=True)
-    assert (actual.returncode == 0) == (result == ("success" if frontend else "skipped"))
+# The conditions that may skip a job inside the reusable PR lanes. A skipped job
+# does not fail its workflow, so every other reason to skip would be a hole.
+SELECTED = {
+    ("ci.yml", "installed-provider-artifacts"): "fromJSON(inputs.selection).python",
+    ("ci.yml", "python-package-tests"): "toJSON(fromJSON(inputs.selection).groups) != '[]'",
+    ("ci.yml", "python-coverage-workspace"): "fromJSON(inputs.selection).python",
+    ("ci.yml", "python-coverage-postgres"): "fromJSON(inputs.selection).python",
+    ("ci.yml", "python-coverage"): "always() && fromJSON(inputs.selection).python",
+    ("ci.yml", "frontend"): "fromJSON(inputs.selection).frontend",
+}
+
+
+@pytest.mark.parametrize("name", ["ci.yml", "integration.yml"])
+def test_reusable_lanes_fail_when_any_job_fails(name) -> None:
+    """The caller gates on the workflow's own result, so no job may hide its outcome."""
+    definition = workflow(name)
+    for job_id, job in definition["jobs"].items():
+        assert not job.get("continue-on-error"), job_id
+        assert job.get("if") == SELECTED.get((name, job_id)), job_id
+    if name == "ci.yml":
+        inputs = (definition.get("on") or definition[True])["workflow_call"]["inputs"]
+        assert inputs["selection"]["required"] is True
+
+
+def test_the_pr_gate_waits_for_at_most_four_runners_in_a_row() -> None:
+    """Each link in a chain of jobs waits for a runner again when GitHub is busy."""
+
+    def depth(name, key, below) -> int:
+        jobs = workflow(name)["jobs"]
+        job = jobs[key]
+        needs = job.get("needs", [])
+        start = max(
+            (depth(name, need, below) for need in ([needs] if isinstance(needs, str) else needs)),
+            default=below,
+        )
+        if "uses" in job:
+            called = Path(job["uses"]).name
+            return max(depth(called, child, start) for child in workflow(called)["jobs"])
+        return start + 1
+
+    assert depth("pr.yml", "required", 0) == 4
 
 
 def test_independent_jobs_preserve_named_checks_and_single_setup():
@@ -348,7 +368,7 @@ def test_independent_jobs_preserve_named_checks_and_single_setup():
         },
     }.items():
         assert checks <= {step.get("name") for step in jobs[name]["steps"]}
-        assert jobs[name]["needs"] == "ci-config"
+        assert "needs" not in jobs[name]
         assert jobs[name]["timeout-minutes"] == 15
     assert jobs["frontend"]["name"] == "behaviour / JavaScript"
     quality_names = {step.get("name") for step in quality["steps"]}
@@ -422,24 +442,6 @@ def test_measured_coverage_requires_every_successful_producer(producer, result):
     assert (actual.returncode == 0) == (result == "success")
 
 
-@pytest.mark.parametrize("lane", ["PYTHON_COVERAGE", "INSTALLED_PROVIDER_ARTIFACTS"])
-@pytest.mark.parametrize("result", ["success", "failure", "cancelled", "skipped", ""])
-def test_ci_status_rejects_missing_required_python_lanes(tmp_path, lane, result):
-    step = workflow("ci.yml")["jobs"]["ci-status"]["steps"][0]
-    env = dict(os.environ, **dict.fromkeys(step["env"], "success"))
-    env.update(
-        SELECT_PYTHON="true",
-        SELECT_GROUPS="[]",
-        SELECT_FRONTEND="false",
-        PYTHON_PACKAGE_TESTS="skipped",
-        FRONTEND="skipped",
-        GITHUB_STEP_SUMMARY=str(tmp_path / "summary"),
-    )
-    env[lane] = result
-    actual = subprocess.run(["bash", "-c", step["run"]], env=env, capture_output=True)
-    assert (actual.returncode == 0) == (result == "success")
-
-
 @pytest.mark.parametrize("first_fails", [False, True])
 def test_container_lint_attempts_all_selected_files_and_preserves_failure(tmp_path, first_fails):
     job = workflow("container-security.yml")["jobs"]["checks"]
@@ -489,7 +491,7 @@ def test_supported_python_versions_run_on_prs_or_nightly() -> None:
     ci = workflow("ci.yml")["jobs"]
     assert "python-core-tests" not in ci
     assert ci["python-package-tests"]["strategy"]["matrix"] == {
-        "include": "${{ fromJSON(needs.ci-config.outputs.groups) }}"
+        "include": "${{ fromJSON(inputs.selection).groups }}"
     }
     selection_spec = importlib.util.spec_from_file_location(
         "select_ci", ROOT / "scripts/select_ci.py"

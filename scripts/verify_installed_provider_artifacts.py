@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import tomllib
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from time import monotonic
@@ -350,6 +351,30 @@ print(json.dumps(container_backend._compose_base_cmd(
     return [str(executable(environment, "phlo")), "secrets", "exec", "--", *command]
 
 
+def build_family(config: dict[str, Any]) -> str:
+    """Return the key shared by services that build the same image the same way."""
+    return json.dumps({"image": config.get("image"), "build": config["build"]}, sort_keys=True)
+
+
+def buildable_dependencies(
+    compose: dict[str, Any], names: list[str]
+) -> list[tuple[str, dict[str, Any]]]:
+    """Return the built services that ``names`` depend on, directly or not, without ``names``."""
+    services = compose.get("services") or {}
+    seen = set(names)
+    pending = list(names)
+    found = []
+    while pending:
+        for dependency in services[pending.pop()].get("depends_on") or ():
+            if dependency in seen or dependency not in services:
+                continue
+            seen.add(dependency)
+            pending.append(dependency)
+            if services[dependency].get("build"):
+                found.append((dependency, services[dependency]))
+    return found
+
+
 def select_buildable_services(
     compose: dict[str, Any], *, shard_index: int, shard_count: int
 ) -> list[tuple[str, dict[str, Any]]]:
@@ -359,10 +384,7 @@ def select_buildable_services(
     families: dict[str, list[tuple[str, dict[str, Any]]]] = {}
     for name, config in (compose.get("services") or {}).items():
         if config.get("build"):
-            key = json.dumps(
-                {"image": config.get("image"), "build": config["build"]}, sort_keys=True
-            )
-            families.setdefault(key, []).append((name, config))
+            families.setdefault(build_family(config), []).append((name, config))
     # Keep complete families together, including aliases separated in Compose.
     # Contiguous groups pair the expensive MinIO family with the small API
     # family in CI, leaving Observatory and Dagster on the second runner.
@@ -383,13 +405,11 @@ def build_shard(
 ) -> list[dict[str, Any]]:
     """Docker-compose-build this shard's buildable services and report pass/fail per service."""
     selected = select_buildable_services(compose, shard_index=shard_index, shard_count=shard_count)
-    results = []
-    command = (
-        installed_compose_command(environment=environment, consumer=consumer, env=env)
-        if selected
-        else []
-    )
-    for name, config in selected:
+    if not selected:
+        return []
+    command = installed_compose_command(environment=environment, consumer=consumer, env=env)
+
+    def build(name: str, config: dict[str, Any]) -> dict[str, Any]:
         started = monotonic()
         completed = subprocess.run(
             [*command, "build", name],
@@ -399,18 +419,28 @@ def build_shard(
             capture_output=True,
         )
         elapsed_seconds = monotonic() - started
-        results.append(
-            {
-                "service": name,
-                "build": config["build"],
-                "status": "passed" if completed.returncode == 0 else "failed",
-                "detail": completed.stderr[-4000:],
-                "stdout": completed.stdout,
-                "stderr": completed.stderr,
-                "elapsed_seconds": elapsed_seconds,
-            }
-        )
-    return results
+        return {
+            "service": name,
+            "build": config["build"],
+            "status": "passed" if completed.returncode == 0 else "failed",
+            "detail": completed.stderr[-4000:],
+            "stdout": completed.stdout,
+            "stderr": completed.stderr,
+            "elapsed_seconds": elapsed_seconds,
+        }
+
+    # Image families build side by side; aliases of one image build in turn, so
+    # they reuse the layers of the first. The health checks start dependencies
+    # from other shards too, so those images build here as well instead of one
+    # by one later; their own shard reports them.
+    dependencies = buildable_dependencies(compose, [name for name, _config in selected])
+    families: dict[str, list[tuple[str, dict[str, Any]]]] = {}
+    for name, config in [*selected, *dependencies]:
+        families.setdefault(build_family(config), []).append((name, config))
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        built = pool.map(lambda family: [build(*service) for service in family], families.values())
+        results = {entry["service"]: entry for family in built for entry in family}
+    return [results[name] for name, _config in selected]
 
 
 def health_shard(

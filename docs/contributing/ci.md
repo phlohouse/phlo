@@ -47,6 +47,24 @@ scheduled Nightly and Release Rehearsal instead, and mutation tests run weekly
 as a report. A new upstream CVE is not a defect in a PR, and none of these lanes
 caught a PR-specific regression that the remaining lanes missed.
 
+### Runner limit
+
+GitHub runs at most 20 jobs at once for the whole `phlohouse` organisation on
+its Free plan, and one complete PR run alone has 27. When several PRs are open,
+jobs queue. Two rules keep that wait short:
+
+- Every job waits for a runner of its own, so each link in a chain of jobs adds
+  one queue wait. `pr / required` waits for at most four in a row, and a test
+  holds it there. Do not add a job that only collects the results of others: a
+  reusable workflow already fails when any of its jobs fails.
+- Optional lanes run only what the PR can break
+  (`scripts/select_optional_lanes.py`). **Live packages** runs the packages whose
+  live test changed, four at a time, or all of them when the shared harness
+  changes. **WAP matrix** runs Dagster, and Airflow when `phlo-airflow` changes.
+  Nightly runs every live package and the whole WAP matrix, TLS included. Neither
+  lane is part of `pr / required`. To run one in full for a branch, start its
+  workflow by hand.
+
 ### Check buckets and stages
 
 Checks share setup within four buckets. Named steps retain individual failure
@@ -96,6 +114,8 @@ the image build families into consecutive groups, keeping services with identica
 image and build settings together. A second service using the same image can
 reuse its runner's build cache. This limits concurrent provider runners while
 retaining a build result and applicable health check for every buildable service.
+Each runner builds its image families, and the images its health checks depend
+on, side by side.
 Local image scans use the resulting image IDs. Uploaded build evidence retains
 complete standard output, standard error and elapsed time for each service.
 
@@ -115,8 +135,8 @@ nightly checks and release qualification.
 
 The API groups keep whole test modules together and provision their own services.
 PostgreSQL concurrency, quickstart and recovery run in the `operations` job
-using the same checkout-built MinIO image. The final integration result requires every producer to succeed and
-retains the combined `integration-results` artifact.
+using the same checkout-built MinIO image. The integration workflow fails when
+any of them fails, and each keeps its own `integration-results-*` artifact.
 
 Integration provisions disposable PostgreSQL, MinIO and Nessie. Named contract
 suites reject missing tests, skips and expected failures through
@@ -233,8 +253,9 @@ without publishing anything. It builds the distributions and images exactly as
 the release does, pins them in a BOM under `rehearsal-<sha>` image tags, and
 runs the artifact golden path against those bytes. The upgrade baseline is the
 latest published release. It runs on the ReleaseX PR, on PRs that change
-release machinery (release workflows and scripts, Dockerfiles, `service.yaml`
-files, `relx.toml` and the support manifest), and nightly on main.
+release machinery (release workflows and scripts, Dockerfiles, the
+`service.yaml` files of the default services and of Airflow, `relx.toml` and the
+support manifest), and nightly on main.
 
 A rehearsal BOM records `"rehearsal": true`, and publishing refuses it. The
 amd64 golden path must pass. PR rehearsals run the golden path on amd64 only;

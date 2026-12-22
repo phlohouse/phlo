@@ -1,27 +1,24 @@
 name: CI
 
+# Every job waits in the queue for a runner on its own, so a chain of jobs costs
+# one queue wait per link. Lanes therefore read the caller's selection directly,
+# and only a job that uses another job's output depends on it.
 on:
-  workflow_dispatch:
   workflow_call:
     inputs:
       selection:
-        description: JSON selection from the PR change detector; empty means full CI
+        description: JSON selection from scripts/select_ci.py
         type: string
-        required: false
-        default: ""
+        required: true
 
 permissions:
   contents: read
 
 jobs:
   ci-config:
-    name: ci / prepare selection and wheels
+    name: ci / workflow checks and wheels
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    outputs:
-      groups: ${{ steps.groups.outputs.groups }}
-      python: ${{ steps.groups.outputs.python }}
-      frontend: ${{ steps.groups.outputs.frontend }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -45,18 +42,6 @@ jobs:
       - name: Check example lock consistency
         run: make check-example-locks
 
-      - name: Select package matrix
-        id: groups
-        env:
-          SELECTION: ${{ inputs.selection }}
-        run: |
-          if [ -z "$SELECTION" ]; then
-            SELECTION="$(python3 scripts/select_ci.py --base HEAD --head HEAD)"
-          fi
-          for key in groups python frontend; do
-            echo "$key=$(jq -c ".$key" <<< "$SELECTION")" >> "$GITHUB_OUTPUT"
-          done
-
       - name: Validate v1 support boundary
         run: python3 scripts/validate_support_manifest.py
 
@@ -73,21 +58,21 @@ jobs:
           "$RUNNER_TEMP/harness-venv/bin/python" -m pytest tests/scripts/test_release_golden_path.py -q
 
       # phlo-monitor's screen is a Go program compiled into its wheel.
-      - if: steps.groups.outputs.python == 'true'
+      - if: fromJSON(inputs.selection).python
         uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
         with:
           go-version-file: packages/phlo-monitor/go/go.mod
           cache-dependency-path: packages/phlo-monitor/go/go.sum
 
       - name: Build wheels and export locked external constraints once
-        if: steps.groups.outputs.python == 'true'
+        if: fromJSON(inputs.selection).python
         run: |
           uv build --all-packages --wheel --out-dir provider-wheelhouse
           python3 scripts/check_monitor_wheel.py provider-wheelhouse
           uv export --all-packages --no-dev --locked --no-emit-workspace --no-hashes \
             --output-file provider-wheelhouse/constraints.txt
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: steps.groups.outputs.python == 'true'
+        if: fromJSON(inputs.selection).python
         with:
           name: provider-wheelhouse
           path: provider-wheelhouse/
@@ -96,7 +81,7 @@ jobs:
   installed-provider-artifacts:
     name: python / installed provider artifacts (${{ matrix.docker-shard }})
     needs: ci-config
-    if: needs.ci-config.outputs.python == 'true'
+    if: fromJSON(inputs.selection).python
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -148,7 +133,6 @@ jobs:
 
   python-quality:
     name: quality / source and file contracts
-    needs: ci-config
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -160,9 +144,9 @@ jobs:
       - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
         with:
           version: "0.14.0"
-          cache-suffix: ${{ needs.ci-config.outputs.python == 'true' && 'workspace-dev-3.12' || 'source-contract-tools' }}
+          cache-suffix: ${{ fromJSON(inputs.selection).python && 'workspace-dev-3.12' || 'source-contract-tools' }}
       - name: Install Python workspace
-        if: needs.ci-config.outputs.python == 'true'
+        if: fromJSON(inputs.selection).python
         run: |
           uv python install 3.12
           uv sync --python 3.12 --dev --locked
@@ -186,35 +170,35 @@ jobs:
         run: make zizmor
 
       - name: Validate fresh release package versions
-        if: needs.ci-config.outputs.python == 'true'
+        if: fromJSON(inputs.selection).python
         run: |
           baseline="$(git describe --tags --match 'v[0-9]*' --abbrev=0 HEAD^)"
           uv run --locked python scripts/release_identity.py candidate --base-ref "$baseline"
 
       - name: Lint with ruff
-        if: needs.ci-config.outputs.python == 'true'
+        if: fromJSON(inputs.selection).python
         run: |
           uv run --locked ruff check .
           uv run --locked ruff check --config pyproject.toml --select C901 .
 
       - name: Check import layering
-        if: needs.ci-config.outputs.python == 'true'
+        if: fromJSON(inputs.selection).python
         run: uv run --locked python scripts/check_imports.py
 
       - name: Check Python formatting
-        if: needs.ci-config.outputs.python == 'true'
+        if: fromJSON(inputs.selection).python
         run: uv run --locked ruff format --check .
 
       - name: Check generated reference documentation
-        if: needs.ci-config.outputs.python == 'true'
+        if: fromJSON(inputs.selection).python
         run: make docs-reference-check
 
       - name: Type check with ty
-        if: needs.ci-config.outputs.python == 'true'
+        if: fromJSON(inputs.selection).python
         run: make typecheck-python
 
       - name: Lint SQL with sqlfluff
-        if: needs.ci-config.outputs.python == 'true'
+        if: fromJSON(inputs.selection).python
         run: |
           set -euo pipefail
           if [ -d "workflows/transforms/dbt" ]; then
@@ -225,14 +209,13 @@ jobs:
 
   python-package-tests:
     name: python / package tests (${{ matrix.group }}, ${{ matrix.python-version }})
-    needs: ci-config
-    if: needs.ci-config.outputs.groups != '[]'
+    if: toJSON(fromJSON(inputs.selection).groups) != '[]'
     timeout-minutes: 15
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.ci-config.outputs.groups) }}
+        include: ${{ fromJSON(inputs.selection).groups }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -312,8 +295,7 @@ jobs:
 
   python-coverage-workspace:
     name: python / workspace coverage (shard ${{ matrix.shard }})
-    needs: ci-config
-    if: needs.ci-config.outputs.python == 'true'
+    if: fromJSON(inputs.selection).python
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -343,8 +325,7 @@ jobs:
 
   python-coverage-postgres:
     name: python / PostgreSQL coverage
-    needs: ci-config
-    if: needs.ci-config.outputs.python == 'true'
+    if: fromJSON(inputs.selection).python
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -366,8 +347,8 @@ jobs:
 
   python-coverage:
     name: python / measured coverage floors
-    needs: [ci-config, python-coverage-workspace, python-coverage-postgres]
-    if: always() && needs.ci-config.outputs.python == 'true'
+    needs: [python-coverage-workspace, python-coverage-postgres]
+    if: always() && fromJSON(inputs.selection).python
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -413,8 +394,7 @@ jobs:
 
   frontend:
     name: behaviour / JavaScript
-    needs: ci-config
-    if: needs.ci-config.outputs.frontend == 'true'
+    if: fromJSON(inputs.selection).frontend
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -493,58 +473,3 @@ jobs:
           name: built-observatory-browser-smoke
           path: test-results/browser/
           if-no-files-found: error
-
-  ci-status:
-    name: ci / status
-    runs-on: ubuntu-latest
-    if: always()
-    timeout-minutes: 5
-    needs:
-      - ci-config
-      - installed-provider-artifacts
-      - python-quality
-      - python-package-tests
-      - python-coverage
-      - frontend
-    steps:
-      - name: Summarize CI lane results
-        shell: bash
-        env:
-          CI_CONFIG: ${{ needs.ci-config.result }}
-          INSTALLED_PROVIDER_ARTIFACTS: ${{ needs.installed-provider-artifacts.result }}
-          PYTHON_QUALITY: ${{ needs.python-quality.result }}
-          PYTHON_PACKAGE_TESTS: ${{ needs.python-package-tests.result }}
-          PYTHON_COVERAGE: ${{ needs.python-coverage.result }}
-          FRONTEND: ${{ needs.frontend.result }}
-          SELECT_PYTHON: ${{ needs.ci-config.outputs.python }}
-          SELECT_GROUPS: ${{ needs.ci-config.outputs.groups }}
-          SELECT_FRONTEND: ${{ needs.ci-config.outputs.frontend }}
-        run: |
-          set -euo pipefail
-
-          {
-            echo "### CI summary"
-            echo ""
-            echo "| Lane | Result |"
-            echo "|---|---|"
-            echo "| ci / config | ${CI_CONFIG} |"
-            echo "| python / installed provider artifacts | ${INSTALLED_PROVIDER_ARTIFACTS} |"
-            echo "| quality / source and file contracts | ${PYTHON_QUALITY} |"
-            echo "| python / package tests | ${PYTHON_PACKAGE_TESTS} |"
-            echo "| python / line and branch floors | ${PYTHON_COVERAGE} |"
-            echo "| behaviour / JavaScript | ${FRONTEND} |"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-          test "$CI_CONFIG" = success
-          test "$PYTHON_QUALITY" = success
-          expected_python=skipped
-          expected_groups=skipped
-          expected_frontend=skipped
-          if [ "$SELECT_PYTHON" = true ]; then expected_python=success; fi
-          if [ "$SELECT_GROUPS" != '[]' ]; then expected_groups=success; fi
-          if [ "$SELECT_FRONTEND" = true ]; then expected_frontend=success; fi
-          for result in "$INSTALLED_PROVIDER_ARTIFACTS" "$PYTHON_COVERAGE"; do
-            test "$result" = "$expected_python"
-          done
-          test "$PYTHON_PACKAGE_TESTS" = "$expected_groups"
-          test "$FRONTEND" = "$expected_frontend"

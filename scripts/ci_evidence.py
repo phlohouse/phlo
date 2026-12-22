@@ -62,7 +62,7 @@ def expected_jobs(root: Path = ROOT) -> set[str]:
                 names.add(name)
                 continue
             if "include" in matrix:
-                if matrix["include"] != "${{ fromJSON(needs.ci-config.outputs.groups) }}":
+                if matrix["include"] != "${{ fromJSON(inputs.selection).groups }}":
                     raise ValueError("Unknown dynamic matrix; cannot prove full coverage")
                 entries = groups
             else:

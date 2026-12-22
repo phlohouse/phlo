@@ -22,7 +22,6 @@ INTEGRATION_JOBS = {
     "integration / integration / api-contracts",
     "integration / integration / api-query",
     "integration / integration / operations",
-    "integration / integration / required suites",
 }
 PROVIDER_JOBS = {f"ci / python / installed provider artifacts ({index})" for index in range(2)}
 NODE_JOBS = {"ci / behaviour / JavaScript"}
@@ -193,7 +192,7 @@ def test_queue_evidence_requires_each_parallel_integration_provider_and_node_job
 
 
 def test_emit_waits_for_the_lagging_job_list_to_settle_before_judging(monkeypatch):
-    # The run job list reported `ci / ci / status` as in_progress 38 s after the
+    # The run job list reported a `ci / ` job as in_progress 38 s after the
     # job had completed, so the aggregate rejected a fully green queue run.
     run, expected, jobs, _ = example()
     lagging = [dict(job, status="in_progress", conclusion=None) for job in jobs]

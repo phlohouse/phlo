@@ -58,7 +58,9 @@ jobs:
           # commit a stale branch lacked, so a PR behind main rehearsed for
           # main's release-path changes.
           changed="$(git diff --name-only HEAD^1 HEAD)"
-          pattern='^(\.github/workflows/(release-|build-)|\.github/actions/|scripts/(release_|github_api|check_published_extras|generated_image_matrix|golden_path_common|run_golden_path)|security/container-waivers\.yml|relx\.toml|registry/support/|.*Dockerfile[^/]*$|.*/service\.yaml$)'
+          # Of the service files, only those of packages the release images or a
+          # default project install: the rehearsal starts no other service.
+          pattern='^(\.github/workflows/(release-|build-)|\.github/actions/|scripts/(release_|github_api|check_published_extras|generated_image_matrix|golden_path_common|run_golden_path)|security/container-waivers\.yml|relx\.toml|registry/support/|.*Dockerfile[^/]*$|packages/phlo-(airflow|api|dagster|minio|nessie|oauth2-proxy|observatory|observe-plugin|postgres|trino)/.*service\.yaml$)'
           if grep -Eq "$pattern" <<< "$changed"; then
             echo 'run=true' >> "$GITHUB_OUTPUT"
           else

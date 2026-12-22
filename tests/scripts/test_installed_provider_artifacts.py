@@ -275,6 +275,44 @@ def test_same_image_with_different_build_inputs_keeps_separate_families(differen
     assert selected == [["first", "alias"], ["second"], ["other-image"]]
 
 
+def test_build_shard_also_builds_the_images_its_health_checks_start(tmp_path, monkeypatch):
+    """Dependencies from another shard are built early but reported by their own shard."""
+    import json
+    import subprocess
+
+    compose = {
+        "services": {
+            "store": {"image": "example/store:1", "build": {"context": "store"}},
+            "catalog": {"image": "example/catalog:1", "depends_on": {"store": {}}},
+            "dagster": {
+                "image": "example/dagster:1",
+                "build": {"context": "dagster"},
+                "depends_on": {"catalog": {}, "not-rendered": {}},
+            },
+            "unrelated": {"image": "example/unrelated:1", "build": {"context": "unrelated"}},
+        }
+    }
+    built = []
+    monkeypatch.setattr(HARNESS, "_run", lambda *_a, **_k: json.dumps(["docker", "compose"]))
+
+    def run_container(command, **_kwargs):
+        built.append(command[-1])
+        return subprocess.CompletedProcess(command, int(command[-1] == "store"), "", "")
+
+    monkeypatch.setattr(HARNESS.subprocess, "run", run_container)
+    results = HARNESS.build_shard(
+        compose,
+        consumer=tmp_path,
+        environment=tmp_path / "environment",
+        shard_index=1,
+        shard_count=3,
+        env={},
+    )
+
+    assert sorted(built) == ["dagster", "store"]
+    assert [(entry["service"], entry["status"]) for entry in results] == [("dagster", "passed")]
+
+
 @pytest.mark.parametrize("shard_count", [1, 2, 4, 5])
 def test_family_shards_retain_every_build_and_health_result_after_failures(
     tmp_path, monkeypatch, family_compose, shard_count

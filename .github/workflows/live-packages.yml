@@ -5,8 +5,9 @@ name: Live packages
 # dependency, real containers started with `phlo services start`, and the
 # running service asked to do its job. Every package with a test module
 # marked `pytest.mark.live` gets its own job, so a new live test needs no
-# change here. Nightly calls it; it also runs on demand and on pull requests
-# that change the lanes, the harness or a live test, never on every PR.
+# change here. Nightly runs every package. A pull request runs only the
+# packages whose live test it changes, or all of them when it changes the
+# shared harness, and a few at a time so other pull requests get runners.
 
 on:
   workflow_call:
@@ -17,7 +18,7 @@ on:
       - packages/phlo-testing/src/phlo_testing/live.py
       - packages/phlo-testing/src/phlo_testing/warehouse_emulators/**
       - packages/*/tests/test_live_*.py
-      - registry/support/v1.json
+      - scripts/select_optional_lanes.py
 
 permissions:
   contents: read
@@ -41,19 +42,24 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
-      - name: List the packages that ship a live test
+          # The checked-out merge commit and its first parent (the current base).
+          fetch-depth: 2
+      - name: Select the packages to run
         id: packages
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
         run: |
           set -euo pipefail
-          packages="$(grep -l "pytest.mark.live" packages/*/tests/*.py | cut -d/ -f2 | sort -u | jq -R . | jq -sc .)"
-          test "$(jq length <<< "$packages")" -gt 0
-          echo "packages=$packages" >> "$GITHUB_OUTPUT"
+          packages="$(python3 scripts/select_optional_lanes.py live ${BASE:+--base "$BASE"})"
+          echo "packages=$packages" | tee -a "$GITHUB_OUTPUT"
 
   live:
     name: live / ${{ matrix.package }}
     needs: select
+    if: needs.select.outputs.packages != '[]'
     strategy:
       fail-fast: false
+      max-parallel: ${{ github.event_name == 'pull_request' && 4 || 20 }}
       matrix:
         package: ${{ fromJSON(needs.select.outputs.packages) }}
     runs-on: ubuntu-latest
@@ -105,5 +111,14 @@ jobs:
     steps:
       - name: Require every live package run to succeed
         env:
+          SELECT: ${{ needs.select.result }}
+          PACKAGES: ${{ needs.select.outputs.packages }}
           LIVE: ${{ needs.live.result }}
-        run: test "$LIVE" = success
+        run: |
+          set -euo pipefail
+          test "$SELECT" = success
+          if [ "$PACKAGES" = '[]' ]; then
+            test "$LIVE" = skipped
+          else
+            test "$LIVE" = success
+          fi

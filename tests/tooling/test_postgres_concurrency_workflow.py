@@ -332,59 +332,17 @@ def test_image_consumer_requires_successful_load_and_exact_image_id(
     assert (result.returncode == 0) == accepted, result.stderr.decode()
 
 
-def test_integration_aggregate_requires_every_job_and_retains_combined_results() -> None:
+def test_integration_suites_all_run_and_keep_their_reports() -> None:
+    # The PR gate reads this workflow's own result, which any failed job fails
+    # (tests/tooling/test_pr_validation.py checks that none can hide a failure).
     jobs = _parse_yaml(WORKFLOW_ROOT / INTEGRATION_WORKFLOW)["jobs"]
-    gate = jobs[GATE_JOB]
-    assert gate["name"] == "integration / required suites"
-    assert gate["if"] == "always()"
-    assert set(gate["needs"]) == set(jobs) - {GATE_JOB}
+    assert set(jobs) == {"minio-image", "contracts", "api", "operations"}
     assert jobs["api"]["strategy"]["fail-fast"] is False
     assert jobs["api"]["strategy"]["matrix"] == {"group": list(API_GROUPS)}
     assert jobs["api"]["env"]["CONTRACT_GROUP"] == "${{ matrix.group }}"
-    producers = _step_named(gate, "Require every integration producer")
-    assert producers["env"] == {
-        "MINIO_IMAGE": "${{ needs.minio-image.result }}",
-        "CONTRACTS": "${{ needs.contracts.result }}",
-        "API": "${{ needs.api.result }}",
-        "OPERATIONS": "${{ needs.operations.result }}",
-    }
-    assert _steps(gate)[0] == producers
-    assert all(not step.get("continue-on-error", False) for step in _steps(gate))
-    download = _step_named(gate, "Collect every named contract report")
-    assert download["with"]["pattern"] == "integration-results-*"
-    assert download["with"]["path"] == "test-results/integration/"
-    assert download["with"]["merge-multiple"] is True
-    assert "if" not in download, (
-        "combined reports are collected only after the producer gate passes"
-    )
-    upload = _step_named(gate, "Upload required suite results")
-    assert upload["with"]["name"] == "integration-results"
-    assert upload["with"]["path"] == "test-results/integration/"
-    assert upload["with"]["if-no-files-found"] == "error"
-
-
-@pytest.mark.parametrize("producer", ["MINIO_IMAGE", "CONTRACTS", "API", "OPERATIONS"])
-@pytest.mark.parametrize("outcome", ["failure", "cancelled", "skipped", "", None])
-def test_integration_aggregate_rejects_any_unsuccessful_producer(
-    producer: str, outcome: str | None
-) -> None:
-    job = _parse_yaml(WORKFLOW_ROOT / INTEGRATION_WORKFLOW)["jobs"][GATE_JOB]
-    gate = _step_named(job, "Require every integration producer")
-    env = dict(os.environ, **dict.fromkeys(gate["env"], "success"))
-    if outcome is None:
-        env.pop(producer)
-    else:
-        env[producer] = outcome
-    result = subprocess.run(["bash", "-c", gate["run"]], env=env, capture_output=True, timeout=5)
-    assert result.returncode != 0, f"accepted {producer}={outcome!r}"
-
-
-def test_integration_aggregate_accepts_all_successful_producers() -> None:
-    job = _parse_yaml(WORKFLOW_ROOT / INTEGRATION_WORKFLOW)["jobs"][GATE_JOB]
-    gate = _step_named(job, "Require every integration producer")
-    env = dict(os.environ, **dict.fromkeys(gate["env"], "success"))
-    result = subprocess.run(["bash", "-c", gate["run"]], env=env, capture_output=True, timeout=5)
-    assert result.returncode == 0, result.stderr.decode()
+    for name in ("contracts", "api"):
+        upload = _step_named(jobs[name], "Upload required suite results")
+        assert upload["with"]["if-no-files-found"] == "error"
 
 
 def test_nightly_keeps_its_scheduled_cron_trigger() -> None:
