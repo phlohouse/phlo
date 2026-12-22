@@ -193,7 +193,9 @@ def _run_dbt_model(
     unless this run is its full refresh; its tests still run.
     """
     if unique_id is not None:
-        refuse_live_writes(runtime, manifest, [unique_id])
+        refuse_live_writes(
+            runtime, manifest, [unique_id], project_dir=project_dir, profiles_dir=profiles_dir
+        )
     target = resolve_dbt_target_name(runtime)
     partition_key = runtime.partition_key
     full_refresh = runtime.tags.get("phlo/full_refresh_asset") == asset_key

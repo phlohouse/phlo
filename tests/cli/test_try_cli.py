@@ -78,6 +78,9 @@ def test_json_is_one_document_and_a_failure_exits_1(orchestrator: Orchestrator) 
     )
     assert payload["errors"] == ["bad SQL"]
 
+    seen = _phlo("inspect", payload["data"]["try"]["name"], "--local", "--json")
+    assert (seen.exit_code, json.loads(seen.stdout)["status"]) == (1, "error")
+
 
 def test_list_inspect_and_discard(lake: Lake) -> None:  # noqa: F811  # reason: fixture
     assert "There are no tries" in _phlo("list").output

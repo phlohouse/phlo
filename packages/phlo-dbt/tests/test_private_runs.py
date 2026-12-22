@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -12,7 +13,7 @@ from phlo.exceptions import PhloConfigError
 
 import phlo_dbt.runtime_config as runtime_config
 from phlo_dbt.build_history import build_history_store
-from phlo_dbt.private_runs import live_writes, model_unique_key
+from phlo_dbt.private_runs import live_writes, model_unique_key, refuse_live_writes
 from phlo_dbt.runtime_config import resolve_dbt_runtime_config, run_dbt_profile
 from phlo_dbt.seeds import seed_record_key
 
@@ -156,3 +157,50 @@ def test_a_profile_for_another_warehouse_is_refused(
 def test_a_private_build_leaves_no_mark_on_the_live_tables() -> None:
     assert seed_record_key(_runtime(), "dev") is None
     assert build_history_store(_runtime()) is None
+
+
+LIVE_TARGET = "{{ config(database=target.database, post_hook='analyze ' ~ this) }} select 1 as id"
+LIVE_NAME = "{{ config(database='iceberg') }} select 1 as id"
+
+
+@pytest.fixture
+def project(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    _select(monkeypatch, _Engine())
+    (tmp_path / "models").mkdir()
+    (tmp_path / "dbt_project.yml").write_text(
+        yaml.safe_dump({"name": "shop", "version": "1.0.0", "profile": "phlo"})
+    )
+    (tmp_path / "models" / "follows.sql").write_text(LIVE_TARGET)
+    (tmp_path / "models" / "fixed.sql").write_text(LIVE_NAME)
+    return tmp_path
+
+
+def _live_manifest(project: Path) -> dict[str, Any]:
+    from phlo_dbt.transformer import ensure_compiled
+
+    assert ensure_compiled(project, project)
+    return json.loads((project / "target" / "manifest.json").read_text())
+
+
+def test_a_config_that_follows_the_target_is_judged_as_this_build_renders_it(
+    project: Path,
+) -> None:
+    manifest = _live_manifest(project)
+    before = (project / "target" / "manifest.json").read_text()
+    # The live manifest holds the live name, although the config follows the target.
+    assert manifest["nodes"]["model.shop.follows"]["config"]["database"] == "iceberg"
+
+    def check(model: str) -> None:
+        refuse_live_writes(
+            _runtime(), manifest, [f"model.shop.{model}"], project_dir=project, profiles_dir=project
+        )
+
+    check("follows")
+    with pytest.raises(PhloConfigError, match="model fixed sets database: iceberg"):
+        check("fixed")
+    assert (project / "target" / "manifest.json").read_text() == before
+
+    # A project dbt can no longer parse stays refused.
+    (project / "models" / "follows.sql").write_text("{{ config( }}")
+    with pytest.raises(PhloConfigError, match="model follows sets database"):
+        check("follows")

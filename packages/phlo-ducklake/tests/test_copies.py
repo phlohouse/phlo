@@ -12,7 +12,7 @@ from phlo.capabilities.refs import new_try_ref
 from phlo.exceptions import PhloConfigError
 
 from phlo_ducklake import copies
-from phlo_ducklake.connection import lake_connection
+from phlo_ducklake.connection import attach_options_sql, lake_connection, quote_literal
 from phlo_ducklake.resource import DuckLakeResource
 
 ROWS = 5000
@@ -71,6 +71,31 @@ def test_neither_side_sees_the_others_writes(lake: DuckLakeResource, ref: str) -
     assert _count(lake, ref) == ROWS - 100
     assert _count(lake, ref, "order_ids") == ROWS - 100, "a copied view reads the copy"
     assert lake.list_lake_copies() == [ref]
+
+
+def test_a_copied_view_reads_the_copy_with_the_live_lake_attached_too(
+    lake: DuckLakeResource, ref: str
+) -> None:
+    """DuckDB stores a view without its catalog name, however the view was written."""
+    with lake.connect() as conn:
+        conn.execute("CREATE VIEW lake.raw.named AS SELECT * FROM lake.raw.orders")
+    lake.create_lake_copy(ref, source="main")
+    _run(
+        lake,
+        ref,
+        "DELETE FROM lake.raw.orders WHERE id < 100",
+        "CREATE VIEW lake.raw.made_by_the_try AS SELECT * FROM lake.raw.orders",
+    )
+
+    with lake_connection(lake.settings, read_only=True) as conn:
+        copy = lake.engine_attachment("duckdb", ref=ref)
+        assert copy is not None
+        options = attach_options_sql(copy.options)
+        conn.execute(f"ATTACH {quote_literal(copy.path)} AS other{options}")
+        for view in ("named", "order_ids", "made_by_the_try"):
+            count = conn.execute(f"SELECT count(*) FROM other.raw.{view}").fetchone()
+            assert count == (ROWS - 100,), view
+        assert conn.execute("SELECT count(*) FROM lake.raw.named").fetchone() == (ROWS,)
 
 
 def test_a_copy_of_a_copy_is_the_same_moment(lake: DuckLakeResource, ref: str) -> None:

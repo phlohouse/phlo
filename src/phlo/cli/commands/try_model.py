@@ -351,8 +351,7 @@ def _inspect_local(name: str, table: str | None, rows: int, output_json: bool) -
         record.comparisons = matches
         record.warnings = []
     samples = sample_try(record, limit=rows)
-    _emit(record, samples, output_json, every_row=table is not None)
-    return 0
+    return _emit(record, samples, output_json, every_row=table is not None)
 
 
 @try_group.command("inspect", cls=PhloCommand)
