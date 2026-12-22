@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from phlo.config.env import load_project_env
 from phlo.config.secrets import require_secret
 from phlo.logging import get_logger
 
@@ -64,7 +65,7 @@ def _load_source_catalog() -> Any:
             "s3.access-key-id": require_secret(access.access_key, "ICEBERG_S3_ACCESS_KEY"),
             "s3.secret-access-key": require_secret(access.secret_key, access.secret_name),
             "s3.path-style-access": "true" if store.path_style else "false",
-            "s3.region": os.environ.get("ICEBERG_S3_REGION") or store.region,
+            "s3.region": load_project_env().get("ICEBERG_S3_REGION") or store.region,
         },
     )
     return keep_client_storage_address(catalog)

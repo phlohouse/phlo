@@ -84,3 +84,25 @@ def test_catalog_name_matches_nessie_default(monkeypatch) -> None:
     plugin = TrinoPolarisIcebergCatalogPlugin()
     assert plugin.catalog_name == "iceberg"
     assert plugin.targets == ["trino"]
+
+
+def test_the_projects_env_file_sets_endpoint_region_and_keys_together(
+    tmp_path, monkeypatch
+) -> None:
+    for name in ("ENDPOINT", "REGION", "ACCESS_KEY", "SECRET_KEY"):
+        monkeypatch.delenv(f"ICEBERG_S3_{name}", raising=False)
+    (tmp_path / "phlo.yaml").write_text(
+        "name: p\nenv:\n  ICEBERG_S3_ENDPOINT: http://127.0.0.1:7000\n  ICEBERG_S3_REGION: r1\n"
+        "  ICEBERG_S3_ACCESS_KEY: mine\n  ICEBERG_S3_SECRET_KEY: my-secret\n"
+    )
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.setenv("POLARIS_WRITER_CLIENT_ID", "writer")
+    monkeypatch.setenv("POLARIS_WRITER_CLIENT_SECRET", "writer-secret")
+    from phlo_polaris import catalog_backend
+
+    config = catalog_backend._pyiceberg_catalog_config()
+
+    assert config["s3.endpoint"] == "http://127.0.0.1:7000"
+    assert config["s3.region"] == "r1"
+    assert config["s3.access-key-id"] == "mine"
+    assert config["s3.secret-access-key"] == "my-secret"

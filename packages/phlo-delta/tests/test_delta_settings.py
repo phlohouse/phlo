@@ -85,3 +85,12 @@ def test_a_missing_key_is_refused_by_the_stores_own_secret_name(monkeypatch, tmp
     settings = DeltaSettings()
     with pytest.raises(MissingSecretError, match="MINIO_ROOT_PASSWORD"):
         getattr(settings, use)()
+
+
+@pytest.mark.parametrize("use", ["get_storage_options", "to_sling_connection"])
+def test_a_missing_access_key_alone_is_refused(monkeypatch, use) -> None:
+    monkeypatch.setenv("DELTA_S3_SECRET_KEY", "secret")
+    settings = DeltaSettings()
+    object.__setattr__(settings, "delta_s3_access_key", "")
+    with pytest.raises(MissingSecretError, match="DELTA_S3_ACCESS_KEY"):
+        getattr(settings, use)()

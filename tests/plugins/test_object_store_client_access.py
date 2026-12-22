@@ -67,6 +67,8 @@ def test_the_store_supplies_its_published_address_and_keys(
         # Another server on the store's host is not the store.
         ("http://teststore:4566", "http://localhost:4566"),
         ("https://teststore", "https://localhost:443"),
+        # TLS that the project asked for is never dropped.
+        ("https://teststore:9000", "https://localhost:9000"),
     ],
 )
 def test_the_callers_own_settings_win(

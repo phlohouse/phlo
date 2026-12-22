@@ -187,7 +187,7 @@ def s3_client_access(
         if isinstance(provider, S3AccessibleObjectStore):
             own = provider.s3_access()
             if not endpoint or (
-                not inside_container() and _same_address(endpoint, provider.addressing().endpoint)
+                not inside_container() and _same_server(endpoint, provider.addressing().endpoint)
             ):
                 endpoint = own.endpoint
             access_key = access_key or own.access_key
@@ -230,6 +230,11 @@ def keep_client_storage_address(catalog: Any) -> Any:
 
     catalog._load_file_io = _load_file_io
     return catalog
+
+
+def _same_server(url: str, other: str) -> bool:
+    """Whether two URLs reach one server the same way: scheme, host and port."""
+    return urlsplit(url).scheme == urlsplit(other).scheme and _same_address(url, other)
 
 
 def _same_address(url: str, other: str) -> bool:

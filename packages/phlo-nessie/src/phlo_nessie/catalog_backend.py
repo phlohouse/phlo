@@ -12,7 +12,6 @@ Example:
 
 from __future__ import annotations
 
-import os
 from functools import lru_cache
 from typing import Any
 
@@ -61,7 +60,7 @@ def _pyiceberg_catalog_config(ref: str) -> dict[str, Any]:
     # Iceberg's own settings win; the object store's provider fills in the
     # rest, so host-side catalog access works with any S3 store.
     access = s3_client_access(
-        endpoint=os.environ.get("ICEBERG_S3_ENDPOINT"),
+        endpoint=env.get("ICEBERG_S3_ENDPOINT"),
         access_key=env.get("ICEBERG_S3_ACCESS_KEY"),
         secret_key=env.get("ICEBERG_S3_SECRET_KEY"),
         secret_name="ICEBERG_S3_SECRET_KEY",
@@ -76,7 +75,7 @@ def _pyiceberg_catalog_config(ref: str) -> dict[str, Any]:
         "s3.access-key-id": require_secret(access.access_key, "ICEBERG_S3_ACCESS_KEY"),
         "s3.secret-access-key": require_secret(access.secret_key, access.secret_name),
         "s3.path-style-access": "true" if store.path_style else "false",
-        "s3.region": os.environ.get("ICEBERG_S3_REGION") or store.region,
+        "s3.region": env.get("ICEBERG_S3_REGION") or store.region,
         **tls,
     }
 

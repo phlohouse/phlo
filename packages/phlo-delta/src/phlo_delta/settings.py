@@ -176,7 +176,7 @@ class DeltaSettings(BaseConfig):
                 "type": "s3",
                 "bucket": bucket,
                 "endpoint": self.delta_s3_endpoint,
-                "access_key": self.delta_s3_access_key,
+                "access_key": require_secret(self.delta_s3_access_key, "DELTA_S3_ACCESS_KEY"),
                 "secret": require_secret(self.delta_s3_secret_key, self._missing_key_setting),
                 "region": self.delta_s3_region,
             }

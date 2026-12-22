@@ -36,7 +36,6 @@ def _mock_settings(monkeypatch):
     monkeypatch.setenv("ICEBERG_NESSIE_URI", "http://localhost:19120/api/v1")
     monkeypatch.setenv("ICEBERG_S3_ENDPOINT", "http://localhost:9000")
     monkeypatch.setenv("ICEBERG_S3_ACCESS_KEY", "test")
-    monkeypatch.setenv("ICEBERG_S3_ACCESS_KEY", "phlo")
     monkeypatch.setenv("ICEBERG_S3_SECRET_KEY", "test")
     monkeypatch.setenv("ICEBERG_WAREHOUSE", "s3://test/warehouse")
     # Clear cached settings so env vars take effect

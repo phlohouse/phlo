@@ -8,10 +8,10 @@ prefer Polaris credential vending over static keys).
 
 from __future__ import annotations
 
-import os
 from functools import lru_cache
 from typing import Any
 
+from phlo.config.env import load_project_env
 from phlo.config.secrets import require_secret
 
 from phlo_polaris.settings import get_settings
@@ -38,12 +38,11 @@ def s3_access() -> Any:
     The provider fills what ``ICEBERG_S3_*`` leaves unset, so host-side
     commands work with any S3 store the project runs.
     """
-    from phlo.config.env import load_project_env
     from phlo.plugins.object_store import s3_client_access
 
     env = load_project_env()
     return s3_client_access(
-        endpoint=os.environ.get("ICEBERG_S3_ENDPOINT"),
+        endpoint=env.get("ICEBERG_S3_ENDPOINT"),
         access_key=env.get("ICEBERG_S3_ACCESS_KEY"),
         secret_key=env.get("ICEBERG_S3_SECRET_KEY"),
         secret_name="ICEBERG_S3_SECRET_KEY",
@@ -56,6 +55,7 @@ def _pyiceberg_catalog_config() -> dict[str, Any]:
     settings = get_settings()
     store = object_store_addressing()
     access = s3_access()
+    env = load_project_env()
     return {
         "type": "rest",
         "warehouse": settings.polaris_catalog,
@@ -67,7 +67,7 @@ def _pyiceberg_catalog_config() -> dict[str, Any]:
         "s3.access-key-id": require_secret(access.access_key, "ICEBERG_S3_ACCESS_KEY"),
         "s3.secret-access-key": require_secret(access.secret_key, access.secret_name),
         "s3.path-style-access": "true" if store.path_style else "false",
-        "s3.region": os.environ.get("ICEBERG_S3_REGION") or store.region,
+        "s3.region": env.get("ICEBERG_S3_REGION") or store.region,
     }
 
 
