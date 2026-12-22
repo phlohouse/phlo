@@ -6,11 +6,17 @@ traceback.
 """
 
 import json
+import os
+from pathlib import Path
 
 import click
 
 from phlo.cli.commands.services.common import parse_service_args, run_compose
-from phlo.cli.commands.services.utils import ensure_compose_project, require_container_backend
+from phlo.cli.commands.services.utils import (
+    _load_native_state,
+    ensure_compose_project,
+    require_container_backend,
+)
 from phlo.cli.contract import PhloCommand
 from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.utils import get_project_name
@@ -41,10 +47,15 @@ def status_cmd(backend_name: str | None, output_json: bool, service: tuple[str, 
         phlo services status
         phlo services status --json
     """
-    require_container_backend(backend_name)
     phlo_dir = ensure_compose_project()
     project_name = get_project_name()
     services_list = parse_service_args(service)
+    native = _running_native_services(Path.cwd(), services_list)
+    if native and not _container_backend_available(backend_name):
+        # A stack run with --native alone needs no container runtime.
+        _report_native_only(native, output_json)
+        return
+    require_container_backend(backend_name)
     logger.info(
         "services_status_requested",
         project_name=project_name,
@@ -78,7 +89,7 @@ def status_cmd(backend_name: str | None, output_json: bool, service: tuple[str, 
         )
     if output_json:
         try:
-            services = _parse_compose_json_status(result.stdout or "")
+            services = _parse_compose_json_status(result.stdout or "") + native
         except json.JSONDecodeError as exc:
             raise user_error(
                 "Could not parse container status output.", reason_code="invalid_container_status"
@@ -99,7 +110,9 @@ def status_cmd(backend_name: str | None, output_json: bool, service: tuple[str, 
     if result.stdout:
         click.echo(result.stdout, nl=False)
     lines = [line for line in (result.stdout or "").splitlines() if line.strip()]
-    if len(lines) <= 1:
+    if native:
+        _echo_native(native, header=not lines)
+    if len(lines) <= 1 and not native:
         click.echo("\nNo services are running.")
         click.echo("Run: phlo services start")
     logger.info("services_status_succeeded", project_name=project_name)
@@ -136,3 +149,61 @@ def _parse_compose_json_status(stdout: str) -> list[dict[str, object]]:
             }
         )
     return services
+
+
+def _pid_running(pid: object) -> bool:
+    if not isinstance(pid, int):
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _running_native_services(
+    project_root: Path, services_list: list[str]
+) -> list[dict[str, object]]:
+    """Services started with ``--native`` whose process is still alive."""
+    rows: list[dict[str, object]] = []
+    for name, entry in sorted(_load_native_state(project_root).items()):
+        if services_list and name not in services_list:
+            continue
+        pid = entry.get("pid") if isinstance(entry, dict) else None
+        if not _pid_running(pid):
+            continue
+        rows.append(
+            {
+                "service": name,
+                "name": f"native pid {pid}",
+                "state": "running",
+                "status": f"Up (native, pid {pid})",
+                "ports": [],
+                "native": True,
+            }
+        )
+    return rows
+
+
+def _container_backend_available(backend_name: str | None) -> bool:
+    try:
+        require_container_backend(backend_name)
+    except click.ClickException:
+        return False
+    return True
+
+
+def _echo_native(native: list[dict[str, object]], *, header: bool) -> None:
+    if header:
+        click.echo("SERVICE\tSTATUS")
+    for row in native:
+        click.echo(f"{row['service']}\t{row['status']}")
+
+
+def _report_native_only(native: list[dict[str, object]], output_json: bool) -> None:
+    if output_json:
+        click.echo(json_envelope(data=native, next_steps=[]))
+        return
+    _echo_native(native, header=True)

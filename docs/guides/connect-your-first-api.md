@@ -109,7 +109,7 @@ Start the stack, reload Dagster after adding the module, and materialise a date 
 
 ```bash
 uv run phlo services start
-uv run phlo services restart --service dagster-code
+uv run phlo services restart --service dagster
 uv run phlo materialize dlt_users --partition 2025-01-15
 ```
 

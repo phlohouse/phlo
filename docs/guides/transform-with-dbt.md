@@ -8,7 +8,7 @@ In Phlo, dbt models are not run with the dbt CLI. `phlo-dbt` reads the dbt manif
 
 - You have the `my-lakehouse` project from [Your first pipeline](../getting-started/first-pipeline.md), the stack is running, and `dlt_events` has been materialised so `iceberg.raw.events` exists.
 - You know whether the model should be a view, table, or incremental model.
-- The project can install packages from its configured Python index.
+- The project can install packages from its configured Python index. The `csv-batch` template does not include `phlo-dbt`.
 
 To bring in a dbt project you already run on a warehouse, see [Adopt a dbt project](adopt-a-dbt-project.md).
 
@@ -16,7 +16,7 @@ If you prefer to start from a dbt-first project, `phlo init --template dbt-medal
 
 ## 1. Add the dbt project
 
-If the project does not depend on `phlo[defaults]`, add `phlo-dbt` to it:
+Add `phlo-dbt` to the project dependencies in `pyproject.toml`, then update the project environment:
 
 ```bash
 uv add phlo-dbt
@@ -111,7 +111,7 @@ Compile the project so the manifest exists, then restart Dagster so it picks up 
 
 ```bash
 phlo dbt compile
-phlo services restart --service dagster-code
+phlo services restart --service dagster
 ```
 
 Open `http://localhost:10006` and search for `event_summary`. The asset has `dlt_events` upstream and two asset checks.

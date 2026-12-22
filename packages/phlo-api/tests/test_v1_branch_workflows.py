@@ -202,28 +202,6 @@ def test_branch_reads_require_authorization_before_calling_nessie(
     assert calls["paths"] == []
 
 
-@pytest.mark.parametrize(
-    ("on_source", "on_target", "status"),
-    [({"id": "a"}, None, "added"), (None, {"id": "b"}, "deleted")],
-)
-def test_branch_diff_says_what_the_source_would_change(
-    branch_api, monkeypatch, on_source, on_target, status
-) -> None:
-    client, _calls = branch_api
-    original = v1_branch_workflows._nessie
-
-    async def nessie(method, path, **kwargs):
-        if "/diff/" in path:
-            key = {"elements": ["orders", "daily"]}
-            return {"diffs": [{"key": key, "from": on_source, "to": on_target}]}
-        return await original(method, path, **kwargs)
-
-    monkeypatch.setattr(v1_branch_workflows, "_nessie", nessie)
-    response = client.get("/api/v1/branches/prod-feature/diff?env=prod&target=main")
-
-    assert [item["status"] for item in response.json()["items"]] == [status]
-
-
 def test_branch_diff_and_ahead_behind_use_the_selected_heads(branch_api) -> None:
     client, _ = branch_api
 

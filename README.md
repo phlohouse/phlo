@@ -98,7 +98,7 @@ Each part of the stack is a named capability. Phlo resolves it to an installed p
 | Transformation | `phlo-dbt` | `phlo-transform` |
 | Table format | `phlo-iceberg` | `phlo-delta`, `phlo-ducklake` (local disk) |
 | Catalog | `phlo-nessie` | `phlo-polaris`, `phlo-ducklake`, `phlo-openmetadata` (metadata sync) |
-| Object storage | `phlo-minio` | `phlo-rustfs` |
+| Object storage | `phlo-minio` | `phlo-rustfs`, `phlo-seaweedfs` |
 | Query | `phlo-trino` | `phlo-clickhouse`, `phlo-duckdb` |
 | Serving and BI | | `phlo-postgrest`, `phlo-hasura`, `phlo-superset`, `phlo-pgweb` |
 | Observability | `phlo-observatory`, `phlo-observe-plugin` | `phlo-otel`, `phlo-prometheus`, `phlo-loki`, `phlo-grafana`, `phlo-alloy`, `phlo-clickstack`, `phlo-alerting` |
@@ -131,7 +131,7 @@ The packages don't all carry the same promise. `phlo[defaults]` installs the cor
 | --- | --- |
 | **Core** (`phlo[defaults]`, the v1 target) | `phlo-dagster`, `phlo-dlt`, `phlo-dbt`, `phlo-pandera`, `phlo-iceberg`, `phlo-nessie`, `phlo-trino`, `phlo-minio`, `phlo-postgres`, `phlo-api`, `phlo-observatory`, `phlo-observe-plugin`, `phlo-core-plugins`, `phlo-monitor` |
 | **Supported optional** | `phlo-sling`, `phlo-hasura`, `phlo-postgrest`, `phlo-lineage`, `phlo-alerting`, `phlo-otel`, `phlo-oauth2-proxy`, `phlo-traefik` |
-| **Preview** (works, no v1 guarantee) | `phlo-airbyte`, `phlo-kafka`, `phlo-delta`, `phlo-ducklake`, `phlo-duckdb`, `phlo-polaris`, `phlo-clickhouse`, `phlo-clickstack`, `phlo-rustfs`, `phlo-openmetadata`, `phlo-superset`, `phlo-grafana`, `phlo-loki`, `phlo-prometheus`, `phlo-alloy`, `phlo-mcp` |
+| **Preview** (works, no v1 guarantee) | `phlo-airbyte`, `phlo-kafka`, `phlo-delta`, `phlo-ducklake`, `phlo-duckdb`, `phlo-polaris`, `phlo-clickhouse`, `phlo-clickstack`, `phlo-rustfs`, `phlo-seaweedfs`, `phlo-openmetadata`, `phlo-superset`, `phlo-grafana`, `phlo-loki`, `phlo-prometheus`, `phlo-alloy`, `phlo-mcp` |
 | **Development only** | `phlo-testing`, `phlo-transform`, `phlo-pgweb`, `phlo-observatory-example` |
 
 The [support matrix](docs/reference/support-matrix.md) and the machine-readable [support manifest](registry/support/v1.json) are the source of truth. `phlo support status` compares what you have installed against it.

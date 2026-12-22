@@ -38,8 +38,6 @@ Ported from ``phlo`` core as a capability plugin.
 from __future__ import annotations
 
 import contextlib
-import random
-import time
 import warnings
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -212,16 +210,6 @@ def _snapshot_stamp() -> dict[str, Any]:
     return {"snapshot_properties": {f"phlo.{key}": value for key, value in stamp.items()}}
 
 
-# How often a write that lost the race to commit is rebuilt before it fails.
-# Parallel partitions of one backfill all commit to the same table.
-_MAX_WRITE_ATTEMPTS = 10
-
-
-def _wait_for_the_other_writer(attempt: int) -> None:
-    """Wait a random moment, so writers that collided once don't collide again in step."""
-    time.sleep(random.uniform(0, min(2.0, 0.1 * 2**attempt)))
-
-
 def _write_arrow_table(
     table: Table,
     arrow_table: pa.Table,
@@ -234,7 +222,7 @@ def _write_arrow_table(
     """Publish staged schema and data together; reconcile competing additions."""
     from pyiceberg.expressions import Reference
 
-    # Conflicts fail the commit and phlo rebuilds the complete write itself.
+    # Conflicts fail here and phlo retries the complete write itself.
     transaction, aligned, additions = prepare_arrow_write(
         without_commit_retries(table),
         arrow_table,
@@ -250,7 +238,7 @@ def _write_arrow_table(
     # The snapshot says which run and step wrote it, so the table's own
     # history answers "what produced this" without a lookup elsewhere.
     stamp = _snapshot_stamp()
-    for attempt in range(_MAX_WRITE_ATTEMPTS):
+    for attempt in range(3):
         rows_deleted = 0
         try:
             with transaction as writer:
@@ -275,21 +263,10 @@ def _write_arrow_table(
                     writer.append(aligned, **stamp)
             return rows_deleted
         except CommitFailedException as exc:
-            # Another writer committed first and nothing of this write landed.
-            # An append adds rows and a merge replaces the rows of its own
-            # keys, so either gives the same result rebuilt on the new
-            # revision. An overwrite would discard what the other writer just
-            # published, so only an additive schema race repeats that.
-            last = _MAX_WRITE_ATTEMPTS if operation != "overwrite" else 3 if additions else 1
-            if attempt + 1 >= last:
+            # Ordinary data conflicts remain explicit failures as in #1064. Only
+            # additive schema races retry, always rebuilding the complete write.
+            if not additions or attempt == 2:
                 raise
-            logger.info(
-                "iceberg_table_write_conflict_retried",
-                table_name=table_name,
-                operation=operation,
-                attempt=attempt + 1,
-            )
-            _wait_for_the_other_writer(attempt)
             table.refresh()
             refreshed = schema_to_pyarrow(table.schema())
             for field in additions:
@@ -299,9 +276,7 @@ def _write_arrow_table(
                         raise ValueError(
                             f"Conflicting concurrent definition for {table_name}.{field.name}"
                         ) from exc
-            # What is still to add decides whether a next conflict may repeat an
-            # overwrite: once the other writer added the columns, it may not.
-            transaction, aligned, additions = prepare_arrow_write(
+            transaction, aligned, _ = prepare_arrow_write(
                 without_commit_retries(table),
                 arrow_table,
                 table_name=table_name,

@@ -102,12 +102,8 @@ class ServiceReport:
     def went_down(self) -> list[ServiceEvent]:
         """One entry per service that went down, by its most telling event."""
         best: dict[str, ServiceEvent] = {}
-        killed = {event.service for event in self.events if event.action == "killed"}
         for event in self.events:
             if event.action not in DOWN_ACTIONS:
-                continue
-            if event.action == "died" and event.exit_code == 0 and event.service not in killed:
-                # A setup job that finished its work, not a service that went away.
                 continue
             current = best.get(event.service)
             if current is None or DOWN_ACTIONS.index(event.action) < DOWN_ACTIONS.index(

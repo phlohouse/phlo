@@ -12,8 +12,7 @@ from typing import Any
 import httpx
 
 
-# Not frozen: Python sets the traceback and notes of a raised exception itself.
-@dataclass(eq=False)
+@dataclass(frozen=True)
 class PhloMcpError(Exception):
     """Structured MCP error with machine-readable code and optional guidance."""
 

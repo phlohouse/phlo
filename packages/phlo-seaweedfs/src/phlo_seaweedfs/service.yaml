@@ -1,0 +1,113 @@
+name: seaweedfs
+description: S3-compatible object storage for data lake (SeaweedFS)
+upgrade:
+  retain_storage: true
+  image_change: blocked
+category: core
+default: false
+
+# The object-store role. Enable seaweedfs and disable minio to move every
+# object-store consumer (Trino, Nessie, Dagster, ...) onto SeaweedFS.
+provides:
+  object_store:
+    # Where phlo keeps tables (root/warehouse) and staged files (root/stage),
+    # and how S3 clients address it.
+    protocol: s3
+    root: s3://lake
+    region: us-east-1
+    path_style: "true"
+    endpoint: http://seaweedfs:8333
+    # The address the API is published on, for tools outside the stack.
+    host_endpoint: http://localhost:${SEAWEEDFS_S3_PORT:-8333}
+    access_key: ${SEAWEEDFS_ACCESS_KEY:-phloadmin}
+    secret_key: ${SEAWEEDFS_SECRET_KEY:?Run phlo services init to generate SEAWEEDFS_SECRET_KEY}
+
+image: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
+
+compose:
+  mem_limit: 1g
+  # The image's own entrypoint, explicit so the secret_env wrapper can run it.
+  # It starts as root, hands /data to the image's seaweed user and drops to it.
+  entrypoint: ["/entrypoint.sh"]
+  # `weed mini` runs the master, volume server, filer and S3 gateway in one
+  # process. Only the S3 gateway is published: the filer and master APIs have
+  # no sign-in, so they stay on the stack's network. Extras phlo does not use
+  # (WebDAV, message queue, vector search, its own Iceberg and Lance catalogues,
+  # the admin UI) are off, and so is SeaweedFS's anonymous usage reporting.
+  command:
+    - mini
+    - -dir=/data
+    - -bucket=lake
+    - -ip=127.0.0.1
+    - -ip.bind=0.0.0.0
+    - -s3.port=8333
+    - -webdav=false
+    - -mq.broker=false
+    - -vector=false
+    - -admin.ui=false
+    - -admin.port.legacy=0
+    - -s3.port.iceberg=0
+    - -s3.port.lance=0
+    - -master.telemetry=false
+  restart: unless-stopped
+  labels:
+    phlo.metrics.enabled: "false"
+  environment:
+    # weed mini signs every S3 request against this identity; without one it
+    # would accept anonymous requests.
+    AWS_ACCESS_KEY_ID: ${SEAWEEDFS_ACCESS_KEY:-phloadmin}
+  ports:
+    - "${SEAWEEDFS_S3_PORT:-8333}:8333"
+  volumes:
+    - seaweedfs-data:/data
+  healthcheck:
+    test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8333/healthz"]
+    interval: 10s
+    timeout: 5s
+    retries: 10
+
+# `phlo services start --native` runs the same `weed mini` on this machine,
+# with no container: install the `weed` binary first
+# (https://github.com/seaweedfs/seaweedfs/releases, or `brew install seaweedfs`).
+# Data lives in .phlo/seaweedfs and every port listens on 127.0.0.1 only.
+dev:
+  cwd: "{project_root}"
+  command:
+    - weed
+    - mini
+    - -dir=.phlo/seaweedfs
+    - -bucket=lake
+    - -ip=127.0.0.1
+    - -ip.bind=127.0.0.1
+    - -s3.port=${SEAWEEDFS_S3_PORT:-8333}
+    - -webdav=false
+    - -mq.broker=false
+    - -vector=false
+    - -admin.ui=false
+    - -admin.port.legacy=0
+    - -s3.port.iceberg=0
+    - -s3.port.lance=0
+    - -master.telemetry=false
+  environment:
+    AWS_ACCESS_KEY_ID: ${SEAWEEDFS_ACCESS_KEY:-phloadmin}
+    AWS_SECRET_ACCESS_KEY: ${SEAWEEDFS_SECRET_KEY}
+  health_check: http://127.0.0.1:${SEAWEEDFS_S3_PORT:-8333}/healthz
+
+env_vars:
+  SEAWEEDFS_ACCESS_KEY:
+    default: phloadmin
+    description: SeaweedFS S3 access key
+  SEAWEEDFS_SECRET_KEY:
+    description: SeaweedFS S3 secret key
+    secret: true
+    # SeaweedFS reads its S3 identity when it starts.
+    rotate: restart
+  SEAWEEDFS_S3_PORT:
+    default: 8333
+    description: SeaweedFS S3 API host port
+
+# Credentials reach the process from a file only its user can read, not
+# from the container configuration (docs/guides/secure-the-stack.md).
+secret_env:
+  variables:
+    AWS_SECRET_ACCESS_KEY: ${SEAWEEDFS_SECRET_KEY:?Run phlo services init to generate SEAWEEDFS_SECRET_KEY}

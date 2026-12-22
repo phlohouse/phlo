@@ -198,12 +198,12 @@ def test_declared_check_task():
 
 def test_failure_detail_reads_nested_provider_error() -> None:
     """A failed result names the provider's error, not only its status."""
-    from phlo.orchestrators.execution import failure_detail
+    from phlo_airflow.execution import _failure_detail
 
-    assert failure_detail({"dbt_metadata": {"error": " boom "}}) == "boom"
-    assert failure_detail({"error": "top"}) == "top"
-    assert failure_detail({"status": "failure"}) is None
-    assert failure_detail(None) is None
+    assert _failure_detail({"dbt_metadata": {"error": " boom "}}) == "boom"
+    assert _failure_detail({"error": "top"}) == "top"
+    assert _failure_detail({"status": "failure"}) is None
+    assert _failure_detail(None) is None
 
 
 def _group_members(seen: list[frozenset[str]]):

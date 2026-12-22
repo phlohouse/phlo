@@ -26,7 +26,6 @@ Commands:
 import builtins
 import json
 from typing import Protocol
-from urllib.parse import quote
 
 import click
 import requests
@@ -40,6 +39,7 @@ from phlo_nessie.authorization import get_nessie_cli_adapter
 from phlo_nessie.settings import get_settings as get_nessie_settings
 
 console = Console()
+err_console = Console(stderr=True)
 logger = get_logger(__name__)
 
 
@@ -101,13 +101,7 @@ def get_nessie_client():
     try:
         from pynessie import init
 
-        settings = get_nessie_settings()
-        # init()'s first positional argument is a config directory, not a URL:
-        # passing the address there silently fell back to localhost:19120.
-        client = init(config_dict={"endpoint": settings.nessie_api_uri()})
-        # pynessie's config only takes a boolean here, while requests also takes
-        # the path of the stack's own CA.
-        client._ssl_verify = settings.nessie_verify()
+        client = init(get_nessie_settings().nessie_uri())
         logger.debug("nessie_branch_client_init_succeeded")
         return client
     except ImportError as e:
@@ -583,7 +577,6 @@ def merge(
         source_hash, target_hash = _merge_hashes(client, source_branch, target_branch)
 
         if dry_run:
-            differences = _fetch_branch_differences(source_branch, target_branch)
             logger.info(
                 "nessie_branch_merge_dry_run",
                 source_branch=source_branch,
@@ -600,14 +593,12 @@ def merge(
                         "target_hash": target_hash[:8],
                         "dry_run": True,
                         "merged": False,
-                        **differences,
                     }
                 )
                 return
             console.print(f"\n[bold]Dry-run: Merge {source_branch} into {target_branch}[/bold]")
             console.print(f"Source hash: {source_hash[:8]}")
             console.print(f"Target hash: {target_hash[:8]}")
-            _render_differences(differences, "table")
             console.print("[yellow]No changes will be made (--dry-run)[/yellow]")
             return
 
@@ -720,12 +711,17 @@ def _require_branches(client, source_branch: str, target_branch: str) -> None:
     )
 
 
-def _classify_diff_entries(entries: builtins.list[dict]) -> dict[str, builtins.list[str]]:
-    """Group Nessie diff entries by how the source differs from the target.
+_DIFF_CATEGORIES = {
+    (False, True): "added_tables",
+    (True, False): "deleted_tables",
+    (True, True): "modified_tables",
+}
 
-    ``from`` is the source branch's side of an entry and ``to`` the target's;
-    Nessie sends the missing side as null. Namespaces are not tables, and
-    entries with neither side say nothing, so both are ignored.
+
+def _classify_diff_entries(entries: builtins.list[dict]) -> dict[str, builtins.list[str]]:
+    """Group Nessie diff entries into added, modified and deleted table names.
+
+    Entries carrying neither a ``from`` nor a ``to`` side are ignored.
     """
     differences: dict[str, builtins.list[str]] = {
         "added_tables": [],
@@ -733,40 +729,34 @@ def _classify_diff_entries(entries: builtins.list[dict]) -> dict[str, builtins.l
         "deleted_tables": [],
     }
     for entry in entries:
-        source, target = entry.get("from"), entry.get("to")
-        content = source if source is not None else target
-        if content is None or content.get("type") == "NAMESPACE":
-            continue
-        if target is None:
-            category = "added_tables"
-        elif source is None:
-            category = "deleted_tables"
-        else:
-            category = "modified_tables"
-        differences[category].append(".".join(entry.get("key", {}).get("elements", [])))
+        category = _DIFF_CATEGORIES.get(("from" in entry, "to" in entry))
+        if category:
+            differences[category].append(".".join(entry.get("key", {}).get("elements", [])))
     return differences
 
 
 def _fetch_branch_differences(
     source_branch: str, target_branch: str
-) -> dict[str, builtins.list[str]]:
-    """Fetch every table difference from the Nessie diff API, page by page."""
+) -> dict[str, builtins.list[str]] | None:
+    """Fetch table differences from the Nessie diff API; return None when unsupported."""
     settings = get_nessie_settings()
-    # Branch names such as feature/new-model must stay one path segment.
     diff_url = (
         f"{settings.nessie_scheme()}://{settings.nessie_host}:{settings.nessie_port}"
-        f"/api/v2/trees/{quote(source_branch, safe='')}/diff/{quote(target_branch, safe='')}"
+        f"/api/v1/diffs/{source_branch}...{target_branch}"
     )
-    entries: builtins.list[dict] = []
-    params: dict[str, str] = {}
-    while True:
-        resp = requests.get(diff_url, params=params, timeout=10, verify=settings.nessie_verify())
+    try:
+        resp = requests.get(diff_url, timeout=10, verify=settings.nessie_verify())
         resp.raise_for_status()
-        page = resp.json()
-        entries.extend(page.get("diffs", []))
-        if not page.get("hasMore") or not page.get("token"):
-            return _classify_diff_entries(entries)
-        params = {"page-token": page["token"]}
+        return _classify_diff_entries(resp.json().get("diffs", []))
+    except Exception:
+        logger.warning(
+            "nessie_branch_diff_api_fallback",
+            source_branch=source_branch,
+            target_branch=target_branch,
+            exc_info=True,
+        )
+        err_console.print("[yellow]Diff not supported by this Nessie version[/yellow]")
+        return None
 
 
 def _render_differences(differences: dict[str, builtins.list[str]], format: str) -> None:
@@ -795,8 +785,7 @@ def _render_differences(differences: dict[str, builtins.list[str]], format: str)
 def diff(source_branch: str, target_branch: str, format: str):
     """Show differences between branches.
 
-    Added tables exist only on the source, deleted tables only on the target,
-    and modified tables differ between the two.
+    Lists tables that were added, modified, or deleted.
 
     Examples:
         phlo branch diff feature/new-model main
@@ -816,6 +805,14 @@ def diff(source_branch: str, target_branch: str, format: str):
             console.print(f"\n[bold]Differences: {source_branch} -> {target_branch}[/bold]")
 
         differences = _fetch_branch_differences(source_branch, target_branch)
+        if differences is None:
+            if format == "json":
+                raise user_error(
+                    "diff is not supported by this Nessie version",
+                    reason_code="diff_unsupported",
+                    run="phlo branch list",
+                )
+            return
         _render_differences(differences, format)
         logger.info(
             "nessie_branch_diff_rendered",

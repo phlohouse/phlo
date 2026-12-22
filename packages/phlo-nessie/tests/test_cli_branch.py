@@ -28,10 +28,11 @@ def test_diff_skips_empty_render_when_api_falls_back(monkeypatch) -> None:
     )
     monkeypatch.setattr(cli_branch.requests, "get", MagicMock(side_effect=RuntimeError("boom")))
     monkeypatch.setattr(cli_branch.console, "print", print_spy)
+    monkeypatch.setattr(cli_branch.err_console, "print", print_spy)
 
     result = CliRunner().invoke(cli_branch.branch, ["diff", "feature", "main"])
 
-    assert result.exit_code == 1
-    assert "could not compare branches" in result.output
+    assert result.exit_code == 0
     rendered_messages = [call.args[0] for call in print_spy.call_args_list]
+    assert "[yellow]Diff not supported by this Nessie version[/yellow]" in rendered_messages
     assert "[yellow]No differences found[/yellow]" not in rendered_messages

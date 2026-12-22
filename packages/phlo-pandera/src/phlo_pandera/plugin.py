@@ -316,13 +316,12 @@ Pandera schemas for {domain} domain.
 Extend this schema with additional fields as you stabilize the source contract.
 """
 
-{type_imports}import pandera as pa
+import pandera as pa
 from pandera.typing import Series
 from phlo_pandera.schemas import PhloSchema
 
-
-class {schema_class}(PhloSchema):
-    """Raw {schema_class.removeprefix("Raw")} records from {domain}."""
+{type_imports}class {schema_class}(PhloSchema):
+    """Raw {domain} {schema_class} records."""
 
 {schema_fields}
 

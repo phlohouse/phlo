@@ -16,7 +16,6 @@ from pyiceberg.schema import Schema
 from pyiceberg.table import Transaction
 from pyiceberg.types import LongType, NestedField, StringType
 
-from phlo_iceberg import tables
 from phlo_iceberg.resource import IcebergResource
 from phlo_iceberg.tables import merge_to_table
 
@@ -167,40 +166,35 @@ def test_alignment_and_key_cast_precede_matching(local_catalog, tmp_path, status
     assert _rows(local_catalog) == expected
 
 
-def test_real_commit_conflict_rebuilds_the_merge_on_the_new_revision(
+def test_real_commit_conflict_fails_without_partial_merge_and_can_be_retried(
     local_catalog, batch, monkeypatch
 ):
+    before = _rows(local_catalog)
     commit = local_catalog.commit_table
+    concurrent_snapshot = None
 
     def race_commit(table, requirements, updates):
+        nonlocal concurrent_snapshot
         monkeypatch.setattr(local_catalog, "commit_table", commit)
         concurrent = local_catalog.load_table(TABLE)
         concurrent.append(
             pa.Table.from_pylist([{"id": 2000, "status": "concurrent"}]).cast(SCHEMA.as_arrow())
         )
+        concurrent_snapshot = _snapshot(local_catalog)
         return commit(table, requirements, updates)
 
     monkeypatch.setattr(local_catalog, "commit_table", race_commit)
-    monkeypatch.setattr(tables, "_wait_for_the_other_writer", lambda _attempt: None)
-    assert merge_to_table(TABLE, batch, "id") == {"rows_deleted": 1003, "rows_inserted": 1003}
+    with pytest.raises(CommitFailedException):
+        merge_to_table(TABLE, batch, "id")
+    assert _rows(local_catalog) == before + [{"id": 2000, "status": "concurrent"}]
+    assert _snapshot(local_catalog) == concurrent_snapshot
+
+    assert merge_to_table(TABLE, batch, "id")["rows_inserted"] == 1003
     assert _rows(local_catalog) == [
         *[{"id": i, "status": "new"} for i in range(1003)],
         {"id": 1003, "status": "old"},
         {"id": 2000, "status": "concurrent"},
     ]
-
-
-def test_a_conflict_that_never_clears_fails_without_a_partial_merge(
-    local_catalog, batch, monkeypatch
-):
-    before = _rows(local_catalog)
-    attempts = MagicMock(side_effect=CommitFailedException("another writer was first"))
-    monkeypatch.setattr(local_catalog, "commit_table", attempts)
-    monkeypatch.setattr(tables, "_wait_for_the_other_writer", lambda _attempt: None)
-    with pytest.raises(CommitFailedException):
-        merge_to_table(TABLE, batch, "id")
-    assert attempts.call_count == 10
-    assert _rows(local_catalog) == before
 
 
 @pytest.mark.parametrize("fail", [False, True])

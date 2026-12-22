@@ -62,9 +62,7 @@ Example:
 
 from __future__ import annotations
 
-import ast
 import re
-import sys
 from dataclasses import dataclass
 from importlib.metadata import entry_points
 from pathlib import Path
@@ -243,9 +241,8 @@ Extend this schema with additional fields as you stabilize the source contract.
 from pandera.typing import Series
 from {schema_base_module} import {schema_base_name}
 
-
 class {schema_class}({schema_base_name}):
-    """Raw {schema_class.removeprefix("Raw")} records from {domain}."""
+    """Raw {domain} {schema_class} records."""
 
 {schema_fields}
 
@@ -264,7 +261,7 @@ def _render_schema_class_block(
 ) -> str:
     """Render one schema class block for an existing schema module."""
     return f"""class {schema_class}({schema_base_name}):
-    \"\"\"Raw {schema_class.removeprefix("Raw")} records from {domain}.\"\"\"
+    \"\"\"Raw {domain} {schema_class} records.\"\"\"
 
 {schema_fields}
 
@@ -275,63 +272,21 @@ def _render_schema_class_block(
 
 
 def _append_missing_imports(path: Path, import_lines: str) -> None:
-    """Append missing imports to an existing generated schema module.
-
-    Names from a module it already imports join that line; other standard
-    library imports go above the first import and the rest below the last one,
-    which keeps the module's imports sorted.
-    """
+    """Append missing type imports to an existing generated schema module."""
+    if not import_lines:
+        return
     content = path.read_text()
+    missing = [line for line in import_lines.splitlines() if line and line not in content]
+    if not missing:
+        return
+    insertion = "\n".join(missing) + "\n"
     lines = content.splitlines(keepends=True)
-    for wanted in import_lines.splitlines():
-        match = _FROM_IMPORT.match(wanted)
-        if match is None:
-            continue
-        module, names = match["module"], _imported_names(match)
-        # Parsed again each time: an import can span lines, and the previous
-        # one moved everything below it.
-        body = ast.parse("".join(lines)).body
-        imports = [node for node in body if isinstance(node, ast.Import | ast.ImportFrom)]
-        future = [node for node in imports if _imported_package(node) == "__future__"]
-        others = [node for node in imports if node not in future]
-        existing = next(
-            (
-                (node.lineno - 1, found)
-                for node in others
-                if (found := _FROM_IMPORT.match(lines[node.lineno - 1]))
-                and found["module"] == module
-            ),
-            None,
-        )
-        # Below the docstring and any __future__ import, which must stay first.
-        header = future or (body[:1] if ast.get_docstring(ast.Module(body, [])) else [])
-        top = header[-1].end_lineno or 0 if header else 0
-        if existing is not None:
-            index, found = existing
-            merged = sorted({*_imported_names(found), *names})
-            lines[index] = f"from {module} import {', '.join(merged)}\n"
-        elif not others:
-            lines.insert(top, f"\n{wanted}\n" if top else f"{wanted}\n")
-        elif module.partition(".")[0] in sys.stdlib_module_names:
-            separator = "" if _imported_package(others[0]) in sys.stdlib_module_names else "\n"
-            lines.insert(others[0].lineno - 1, f"{wanted}\n{separator}")
-        else:
-            lines.insert(others[-1].end_lineno or 0, f"{wanted}\n")
-    updated = "".join(lines)
-    if updated != content:
-        path.write_text(updated)
-
-
-_FROM_IMPORT = re.compile(r"from (?P<module>[\w.]+) import (?P<names>[\w, ]+)\s*$")
-
-
-def _imported_names(match: re.Match[str]) -> list[str]:
-    return [name.strip() for name in match["names"].split(",") if name.strip()]
-
-
-def _imported_package(node: ast.Import | ast.ImportFrom) -> str:
-    name = node.module or "" if isinstance(node, ast.ImportFrom) else node.names[0].name
-    return name.partition(".")[0]
+    insert_at = 0
+    for index, line in enumerate(lines):
+        if line.startswith(("import ", "from ")):
+            insert_at = index + 1
+    lines.insert(insert_at, insertion)
+    path.write_text("".join(lines))
 
 
 def _schema_runtime_imports(schema_base_module: str, schema_base_name: str) -> str:
@@ -349,7 +304,8 @@ def _append_schema_class(path: Path, schema_class: str, class_block: str) -> Non
     content = path.read_text()
     if re.search(rf"^class\s+{re.escape(schema_class)}\b", content, flags=re.MULTILINE):
         raise FileExistsError(f"Schema class already exists: {schema_class}")
-    path.write_text(f"{content.rstrip()}\n\n\n{class_block}")
+    separator = "\n\n" if content.endswith("\n") else "\n\n\n"
+    path.write_text(f"{content.rstrip()}{separator}{class_block}")
 
 
 def _provided_by_phlo_extras(body: str) -> set[str]:
@@ -429,26 +385,19 @@ def _render_rest_api_asset_template(
     schema_class: str,
 ) -> str:
     """Render a REST API ingestion asset scaffold."""
-    base_url = f'    base_url = "{base_url_literal}"'
-    if not base_url_literal:
-        base_url += """
-    if not base_url:
-        raise RuntimeError(
-            "Missing API base URL. Re-run scaffold with --api-base-url or set it in the asset."
-        )"""
     return f'''"""
 {domain.capitalize()} {table_name} ingestion asset.
 
 Ingests {table_name} from a REST API via `dlt.sources.rest_api`.
 """
 
-import phlo
 from dlt.sources.rest_api import rest_api
+from phlo_dlt import phlo_ingestion
 
 from {schema_import_path} import {schema_class}
 
 
-@phlo.ingest.dlt(
+@phlo_ingestion(
     table_name="{table_snake}",
     unique_key="{unique_key_normalized}",
     validation_schema={schema_class},
@@ -460,7 +409,11 @@ def {table_snake}(partition_date: str):
     start_time = f"{{partition_date}}T00:00:00.000Z"
     end_time = f"{{partition_date}}T23:59:59.999Z"
 
-{base_url}
+    base_url = "{base_url_literal}"
+    if not base_url:
+        raise RuntimeError(
+            "Missing API base URL. Re-run scaffold with --api-base-url or set it in the asset."
+        )
 
     return rest_api(
         client={{
@@ -503,11 +456,11 @@ Ingests {table_name} from SQL using a partition window.
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-import phlo
 from phlo_dlt import (
-    PartitionedSqlConfig,
     PartitionWindow,
+    PartitionedSqlConfig,
     partitioned_sql_resource,
+    phlo_ingestion,
 )
 
 from {schema_import_path} import {schema_class}
@@ -517,7 +470,7 @@ def connect_source():
     raise RuntimeError("Configure the source database connection for {domain_snake}.{table_snake}.")
 
 
-@phlo.ingest.dlt(
+@phlo_ingestion(
     table_name="{table_snake}",
     unique_key="{unique_key_normalized}",
     validation_schema={schema_class},
@@ -534,9 +487,10 @@ def {table_snake}(partition_date: str):
         end=partition_end,
     )
 
-    sql_dir = Path(__file__).resolve().parents[2] / "sql" / "{domain_snake}"
     config = PartitionedSqlConfig(
-        sql_template_path=str(sql_dir / "{table_snake}.sql"),
+        sql_template_path=str(
+            Path(__file__).resolve().parents[2] / "sql" / "{domain_snake}" / "{table_snake}.sql"
+        ),
         row_defaults={{"source_system": "{domain_snake}"}},
         fetch_size=1000,
     )
@@ -700,14 +654,14 @@ def create_ingestion_workflow(
     if not domain_init.exists():
         domain_init.write_text(f'"""Domain: {domain}"""\n')
 
-    type_symbols: dict[str, set[str]] = {}
-    for field in field_specs:
-        if imported := _TYPE_IMPORTS[field.type_name]:
-            type_symbols.setdefault(imported[0], set()).add(imported[1])
-    type_imports = "\n".join(
-        f"from {module} import {', '.join(sorted(symbols))}"
-        for module, symbols in sorted(type_symbols.items())
+    type_import_lines = sorted(
+        {
+            f"from {mod} import {sym}"
+            for f in field_specs
+            if (imp := _TYPE_IMPORTS[f.type_name]) and (mod := imp[0]) and (sym := imp[1])
+        }
     )
+    type_imports = "\n".join(type_import_lines)
     if type_imports:
         type_imports = f"{type_imports}\n\n"
 
@@ -808,12 +762,14 @@ def create_ingestion_workflow(
 
     asset_file.write_text(asset_content)
 
-    other_fields_lines = [
-        f'                "{field.name}": {_minimal_test_value(field.type_name)},'
+    extra_required_fields_lines = [
+        f'        "{field.name}": {_minimal_test_value(field.type_name)},'
         for field in field_specs
-        if field.name != unique_key_normalized
+        if not field.nullable and field.name != unique_key_normalized
     ]
-    other_fields = "\n".join(["", *other_fields_lines])
+    extra_required_fields = "\n".join(extra_required_fields_lines)
+    if extra_required_fields:
+        extra_required_fields = "\n" + extra_required_fields
 
     test_content = f'''"""
 Tests for {domain} {table_name} scaffolded workflow.
@@ -833,7 +789,7 @@ def test_schema_validates_minimal_row() -> None:
     df = pd.DataFrame(
         [
             {{
-                "{unique_key_normalized}": {_minimal_test_value(unique_key_type)},{other_fields}
+                "{unique_key_normalized}": {_minimal_test_value(unique_key_type)},{extra_required_fields}
             }}
         ]
     )

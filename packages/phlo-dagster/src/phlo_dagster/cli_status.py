@@ -43,7 +43,6 @@ import yaml
 from phlo.cli.contract import PhloCommand
 from phlo.cli.output import json_envelope
 from phlo.config.env import load_project_env, resolve_project_root
-from phlo.config.tls import http_scheme, verify_arg
 from phlo.infrastructure.sign_in import gateway_auth_headers
 from phlo.logging import get_logger
 from requests import exceptions as requests_exceptions
@@ -99,12 +98,10 @@ def _service_health_urls() -> dict[str, str]:
     trino_port = _project_port(env, "TRINO_PORT", DEFAULT_SERVICE_PORTS["trino"])
     minio_port = _project_port(env, "MINIO_API_PORT", DEFAULT_SERVICE_PORTS["minio"])
     nessie_port = _project_port(env, "NESSIE_PORT", DEFAULT_SERVICE_PORTS["nessie"])
-    # The host ports serve HTTPS once the project turns on internal TLS.
-    scheme = http_scheme(env)
     return {
-        "trino": f"{scheme}://localhost:{trino_port}/v1/info",
-        "minio": f"{scheme}://localhost:{minio_port}/minio/health/ready",
-        "nessie": f"{scheme}://localhost:{nessie_port}/api/v1/config",
+        "trino": f"http://localhost:{trino_port}/v1/info",
+        "minio": f"http://localhost:{minio_port}/minio/health/ready",
+        "nessie": f"http://localhost:{nessie_port}/api/v1/config",
     }
 
 
@@ -634,7 +631,7 @@ def _check_service_health(
     """Check if a service is healthy."""
     try:
         start = time.time()
-        response = http_requests.get(url, timeout=2, verify=verify_arg(_project_env()))
+        response = http_requests.get(url, timeout=2)
         latency = (time.time() - start) * 1000  # Convert to ms
 
         is_healthy = 200 <= response.status_code < 300

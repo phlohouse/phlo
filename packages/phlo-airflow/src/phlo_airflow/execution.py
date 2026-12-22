@@ -29,13 +29,12 @@ from phlo.hooks.step_try import step_try_scope
 from phlo.logging import get_logger, setup_logging
 from phlo.orchestrators.execution import (
     NonRetryableRunError,
-    failure_detail,
     refuse_unapproved_publish,
     run_asset_function,
     run_group_function,
     verify_isolated_write,
 )
-from phlo.runs.capture import capture_user_output, describe_error
+from phlo.runs.capture import capture_user_output, user_error_location
 
 from phlo_airflow import alerting, descriptor, naming
 from phlo_airflow.runtime import AirflowRuntime
@@ -129,6 +128,18 @@ def _gate_run(spec: AssetSpec, runtime: AirflowRuntime) -> None:
         refuse_unapproved_publish(spec)
 
 
+def _failure_detail(metadata: Mapping[str, Any] | None) -> str | None:
+    """Find the provider's error text in a failed result's metadata (one level deep)."""
+    if not metadata:
+        return None
+    for value in (metadata, *(v for v in metadata.values() if isinstance(v, Mapping))):
+        for key in ("error", "error_message", "message"):
+            text = value.get(key)
+            if isinstance(text, str) and text.strip():
+                return text.strip()
+    return None
+
+
 def _report(
     spec: AssetSpec, runtime: AirflowRuntime, results: Iterable[Any], *, asset_key: str
 ) -> dict[str, Any]:
@@ -161,7 +172,7 @@ def _report(
         elif isinstance(result, MaterializeResult):
             status = str(result.status or "").lower()
             if status in _FAILED_STATUSES:
-                detail = failure_detail(result.metadata)
+                detail = _failure_detail(result.metadata)
                 failures.append(
                     f"asset run reported status '{result.status}'"
                     + (f": {detail}" if detail else "")
@@ -281,7 +292,7 @@ def _observed_step(runtime: AirflowRuntime, task_id: str, run: Callable[[], Any]
         except Exception as exc:
             # Annotating the step must never replace the error itself.
             with suppress(Exception):
-                step.set(**describe_error(exc))
+                step.set(**user_error_location(exc))
             raise
 
 

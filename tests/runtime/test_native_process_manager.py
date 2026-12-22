@@ -388,3 +388,48 @@ def test_stop_service_escalates_after_leader_exits_but_child_ignores_sigterm(
             os.killpg(leader_pid, signal.SIGKILL)
         native_process.process.wait(timeout=5)
         native_process.close_log_file()
+
+
+class TestDevEnvironment:
+    """The dev environment reads project values, and the project's values win."""
+
+    def test_dev_environment_expands_project_values_under_another_name(
+        self, tmp_path: Path
+    ) -> None:
+        """A project secret reaches the process under the name the program reads."""
+        mgr = NativeProcessManager(tmp_path)
+        svc = _svc(
+            "store",
+            dev={
+                "command": ["weed", "mini"],
+                "environment": {"AWS_SECRET_ACCESS_KEY": "${STORE_SECRET_KEY}"},
+            },
+        )
+        prepared = mgr._prepare_service_start(svc, {"STORE_SECRET_KEY": "generated"})
+        assert prepared is not None
+        _, env, _ = prepared
+        assert env["AWS_SECRET_ACCESS_KEY"] == "generated"
+        assert env["STORE_SECRET_KEY"] == "generated"
+
+    def test_project_values_win_over_dev_environment(self, tmp_path: Path) -> None:
+        """A value the project sets is not replaced by the manifest's dev value."""
+        mgr = NativeProcessManager(tmp_path)
+        svc = _svc("api", dev={"command": ["api"], "environment": {"PORT": "3000"}})
+        prepared = mgr._prepare_service_start(svc, {"PORT": "4100"})
+        assert prepared is not None
+        assert prepared[1]["PORT"] == "4100"
+
+    def test_unset_required_value_refuses_to_start(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A dev variable with no value and no default stops the start (fail closed)."""
+        monkeypatch.delenv("STORE_SECRET_KEY", raising=False)
+        mgr = NativeProcessManager(tmp_path)
+        svc = _svc(
+            "store",
+            dev={
+                "command": ["weed", "mini"],
+                "environment": {"AWS_SECRET_ACCESS_KEY": "${STORE_SECRET_KEY}"},
+            },
+        )
+        assert mgr._prepare_service_start(svc, {}) is None

@@ -171,17 +171,31 @@ class NativeProcessManager:
             logger.error("service_missing_dev_command", service_name=service.name)
             return None
 
-        # Build environment
+        # Build environment. The manifest's dev environment is expanded against
+        # the project's values too, so it can hand a project secret to a process
+        # under another name (SEAWEEDFS_SECRET_KEY as AWS_SECRET_ACCESS_KEY);
+        # the project's values still win over it.
         env = os.environ.copy()
-        if dev_env := dev_config.get("environment"):
-            env.update(
-                {
-                    k: self._expand_env_vars(v, env) if isinstance(v, str) else str(v)
-                    for k, v in dev_env.items()
-                }
-            )
+        overrides: dict[str, str] = {}
         if env_overrides:
-            env.update({k: self._expand_env_vars(v, env) for k, v in env_overrides.items()})
+            overrides = {k: self._expand_env_vars(v, env) for k, v in env_overrides.items()}
+        if dev_env := dev_config.get("environment"):
+            context = {**env, **overrides}
+            try:
+                env.update(
+                    {
+                        k: self._expand_env_vars(v, context) if isinstance(v, str) else str(v)
+                        for k, v in dev_env.items()
+                    }
+                )
+            except KeyError as missing:
+                logger.error(
+                    "service_dev_environment_unset",
+                    service_name=service.name,
+                    variable=missing.args[0],
+                )
+                return None
+        env.update(overrides)
 
         project_venv = self.project_root / ".venv"
         project_venv_bin = project_venv / "bin"

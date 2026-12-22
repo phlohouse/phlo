@@ -37,7 +37,6 @@ import yaml
 
 from phlo.config import project_secrets as store
 from phlo.plugins.discovery._service_definition import SecretRotation
-from phlo.runs.recorder import Asked
 from phlo.upgrade.engine import CommandResult, ComposeStack, subprocess_runner
 
 PREVIOUS_PREFIX = store.ROTATION_PREVIOUS_PREFIX
@@ -340,19 +339,18 @@ class RotationStack(ComposeStack):
         """
         if not services:
             return
-        with Asked("restart", list(services)):
-            result = self._run_input(
-                self._compose(
-                    self.profiles_for(services),
-                    "up",
-                    "-d",
-                    "--no-build",
-                    "--no-deps",
-                    "--force-recreate",
-                    *services,
-                ),
-                None,
-            )
+        result = self._run_input(
+            self._compose(
+                self.profiles_for(services),
+                "up",
+                "-d",
+                "--no-build",
+                "--no-deps",
+                "--force-recreate",
+                *services,
+            ),
+            None,
+        )
         if result.returncode != 0:
             raise RotationError(f"could not restart {', '.join(services)}:\n{result.tail()}")
 
@@ -360,11 +358,10 @@ class RotationStack(ComposeStack):
         """Bring ``services`` up with what they depend on (certificates, setup jobs)."""
         if not services:
             return
-        with Asked("restart", list(services)):
-            result = self._run_input(
-                self._compose(self.profiles_for(services), "up", "-d", "--no-build", *services),
-                None,
-            )
+        result = self._run_input(
+            self._compose(self.profiles_for(services), "up", "-d", "--no-build", *services),
+            None,
+        )
         if result.returncode != 0:
             raise RotationError(f"could not start {', '.join(services)}:\n{result.tail()}")
 

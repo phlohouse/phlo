@@ -52,8 +52,7 @@ def _redact_command_args(cmd: tuple[str, ...]) -> tuple[str, ...]:
     return tuple(redacted)
 
 
-# Not frozen: Python sets the traceback and notes of a raised exception itself.
-@dataclass(slots=True, eq=False)
+@dataclass(frozen=True, slots=True)
 class CommandError(RuntimeError):
     """Error raised when a subprocess command exits with a non-zero status.
 

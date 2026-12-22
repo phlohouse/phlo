@@ -22,10 +22,6 @@ from pydantic import ValidationError
 
 from phlo.application.access_policies import check_access_policies
 from phlo.cli.authorization_wrappers import require_mutation_authorization
-from phlo.cli.commands.services.common import (
-    default_compose_service_names,
-    load_enabled_service_names,
-)
 from phlo.cli.commands.services.planner import ServiceSelectionPlan, build_service_selection_plan
 from phlo.cli.commands.services.utils import (
     PHLO_CONFIG_FILE,
@@ -234,13 +230,16 @@ def _production_env_overrides(
 
 
 def _echo_rendered_services(
-    compose_file: Path, project_root: Path, services_to_install: Sequence[Any]
+    default_services: Iterable[Any], services_to_install: Sequence[Any]
 ) -> None:
-    """List the services a plain start runs, and any the project uses outside the stack."""
-    # Jobs that prepare a volume and exit are not services anyone looks for.
-    lasting = {s.name for s in services_to_install if s.compose.get("restart") != "no"}
-    started = default_compose_service_names(compose_file, load_enabled_service_names(project_root))
-    click.echo(f"Services: {', '.join(sorted(lasting & set(started)))}")
+    """List the default services the project runs, and any it uses outside the stack.
+
+    A provider phlo.yaml puts in place of a default one (``object_store``: an
+    outside bucket instead of MinIO) replaces it, so only rendered ones count.
+    """
+    rendered = {service.name for service in services_to_install}
+    default_names = sorted(s.name for s in default_services if s.name in rendered)
+    click.echo(f"Default services: {', '.join(default_names)}")
     outside = sorted(service.name for service in services_to_install if service.external)
     if outside:
         click.echo(f"Outside the stack: {', '.join(outside)}")
@@ -661,8 +660,7 @@ def init_cmd(
     click.echo("")
 
     _echo_rendered_services(
-        phlo_dir / "docker-compose.yml",
-        Path.cwd(),
+        discovery.get_default_services(disabled_services=set(selection_plan.disabled_names)),
         services_to_install,
     )
 

@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy' and sys_platform != 'emscripten'",
@@ -1247,7 +1247,7 @@ dependencies = [
     { name = "giturlparse" },
     { name = "humanize" },
     { name = "jsonpath-ng" },
-    { name = "orjson", marker = "python_full_version >= '3.14' or (platform_python_implementation != 'PyPy' and sys_platform != 'emscripten')" },
+    { name = "orjson", marker = "(python_full_version >= '3.14' and platform_python_implementation == 'PyPy') or (python_full_version >= '3.14' and sys_platform == 'emscripten') or (platform_python_implementation != 'PyPy' and sys_platform != 'emscripten')" },
     { name = "packaging" },
     { name = "pathvalidate" },
     { name = "pendulum" },
@@ -2894,6 +2894,7 @@ dev = [
     { name = "phlo-prometheus", editable = "../../../packages/phlo-prometheus" },
     { name = "phlo-rustfs", editable = "../../../packages/phlo-rustfs" },
     { name = "phlo-s3", editable = "../../../packages/phlo-s3" },
+    { name = "phlo-seaweedfs", editable = "../../../packages/phlo-seaweedfs" },
     { name = "phlo-sling", editable = "../../../packages/phlo-sling" },
     { name = "phlo-snowflake", editable = "../../../packages/phlo-snowflake" },
     { name = "phlo-superset", editable = "../../../packages/phlo-superset" },
@@ -2991,6 +2992,7 @@ requires-dist = [
     { name = "phlo-prometheus", marker = "extra == 'prometheus'", editable = "../../../packages/phlo-prometheus" },
     { name = "phlo-rustfs", marker = "extra == 'rustfs'", editable = "../../../packages/phlo-rustfs" },
     { name = "phlo-s3", marker = "extra == 's3'", editable = "../../../packages/phlo-s3" },
+    { name = "phlo-seaweedfs", marker = "extra == 'seaweedfs'", editable = "../../../packages/phlo-seaweedfs" },
     { name = "phlo-sling", marker = "extra == 'sling'", editable = "../../../packages/phlo-sling" },
     { name = "phlo-snowflake", marker = "extra == 'snowflake'", editable = "../../../packages/phlo-snowflake" },
     { name = "phlo-transform", marker = "extra == 'transform'", editable = "../../../packages/phlo-transform" },
@@ -3004,7 +3006,7 @@ requires-dist = [
     { name = "uvicorn", specifier = ">=0.38.0" },
     { name = "websockets", marker = "extra == 'notebooks'", specifier = ">=15.0" },
 ]
-provides-extras = ["airflow", "clickhouse", "clickstack", "dagster", "dbt", "dev", "dlt", "duckdb", "ducklake", "files", "fivetran", "gcs", "azure", "grafana", "iceberg", "lineage", "loki", "minio", "nessie", "notebook-host", "notebooks", "prometheus", "rustfs", "s3", "sling", "snowflake", "transform", "trino"]
+provides-extras = ["airflow", "clickhouse", "clickstack", "dagster", "dbt", "dev", "dlt", "duckdb", "ducklake", "files", "fivetran", "gcs", "azure", "grafana", "iceberg", "lineage", "loki", "minio", "nessie", "notebook-host", "notebooks", "prometheus", "rustfs", "seaweedfs", "s3", "sling", "snowflake", "transform", "trino"]
 
 [[package]]
 name = "phlo-clickhouse"

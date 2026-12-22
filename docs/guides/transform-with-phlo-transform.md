@@ -146,7 +146,7 @@ A project can carry both representations. Select which one owns the transform gr
 
 ```bash
 phlo transform use phlo-transform
-phlo services restart --service dagster-code
+phlo services restart dagster
 
 phlo transform status
 phlo transform use dbt

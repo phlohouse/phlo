@@ -16,7 +16,7 @@ import signal
 import socket
 import subprocess
 import time
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Collection, Coroutine
 from dataclasses import replace
 from pathlib import Path
 from time import monotonic as _readiness_monotonic
@@ -29,12 +29,7 @@ import yaml
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services.common import (
-    default_compose_profiles,
-    default_compose_service_names,
     load_compose_service_names,
-    load_compose_services,
-    load_enabled_service_names,
-    load_service_state_names,
     parse_service_args,
     validate_requested_profiles,
 )
@@ -52,6 +47,7 @@ from phlo.cli.commands.services.utils import (
     _save_native_state,
     _stop_native_processes,
     ensure_phlo_dir,
+    get_enabled_disabled_service_names,
     get_profile_service_names,
     inline_service_definitions,
     prepare_api_runtime_directories,
@@ -91,6 +87,18 @@ READINESS_TIMEOUT_SECONDS = 60
 READINESS_POLL_SECONDS = 1
 
 
+def _load_compose_services(compose_file: Path) -> dict[str, Any]:
+    """Load the generated Compose services map used by readiness helpers."""
+    try:
+        compose = yaml.safe_load(compose_file.read_text()) or {}
+    except (OSError, yaml.YAMLError) as exc:
+        raise click.ClickException(
+            f"Failed to read readiness contract from {compose_file}: {exc}"
+        ) from exc
+    services = compose.get("services") if isinstance(compose, dict) else None
+    return services if isinstance(services, dict) else {}
+
+
 def _declared_healthcheck_services(compose_file: Path, service_names: list[str]) -> set[str]:
     """Return selected services that declare a Compose healthcheck.
 
@@ -98,7 +106,7 @@ def _declared_healthcheck_services(compose_file: Path, service_names: list[str])
     than a backend-specific convention.  ``healthcheck: {disable: true}`` is
     an explicit opt-out and uses the stable-running-state condition instead.
     """
-    services = load_compose_services(compose_file)
+    services = _load_compose_services(compose_file)
     return {
         name
         for name in service_names
@@ -120,7 +128,7 @@ def _declared_completed_successfully_services(
     completion edge. Both forms avoid treating an arbitrary exited service as
     ready.
     """
-    services = load_compose_services(compose_file)
+    services = _load_compose_services(compose_file)
     selected_services = set(service_names)
     completed_successfully = {
         name
@@ -143,6 +151,49 @@ def _declared_completed_successfully_services(
             ):
                 completed_successfully.add(dependency)
     return completed_successfully
+
+
+def _default_compose_service_names(
+    compose_file: Path, enabled_names: Collection[str] = ()
+) -> list[str]:
+    """Return the services and dependencies a plain start brings up.
+
+    That is every rendered service without a Compose profile, plus the rendered
+    profile services the project enabled in phlo.yaml (``phlo services init
+    --profile`` and ``phlo services add`` record them there).
+    """
+    services = _load_compose_services(compose_file)
+    selected = {
+        name
+        for name, config in services.items()
+        if isinstance(config, dict) and (not config.get("profiles") or name in enabled_names)
+    }
+    pending = list(selected)
+    while pending:
+        name = pending.pop()
+        config = services.get(name)
+        if not isinstance(config, dict):
+            continue
+        dependencies = config.get("depends_on") or {}
+        dependency_names = dependencies if isinstance(dependencies, list) else dependencies.keys()
+        for dependency in dependency_names:
+            if dependency in services and dependency not in selected:
+                selected.add(dependency)
+                pending.append(dependency)
+    return sorted(selected)
+
+
+def _default_compose_profiles(
+    compose_file: Path, enabled_names: Collection[str] = ()
+) -> tuple[str, ...]:
+    """Return the Compose profiles a plain start must activate for its selection."""
+    services = _load_compose_services(compose_file)
+    profiles: set[str] = set()
+    for name in _default_compose_service_names(compose_file, enabled_names):
+        config = services.get(name)
+        if isinstance(config, dict):
+            profiles.update(str(profile) for profile in config.get("profiles") or [])
+    return tuple(sorted(profiles))
 
 
 def _project_service_statuses(
@@ -313,7 +364,34 @@ def _native_service_environment(project_root: Path) -> dict[str, dict[str, str]]
 
 def _load_disabled_service_names(project_root: Path) -> set[str]:
     """Load disabled service names from project config, tolerating missing/bad files."""
-    return load_service_state_names(project_root)[1]
+    return _load_service_state_names(project_root)[1]
+
+
+def _load_enabled_service_names(project_root: Path) -> set[str]:
+    """Load enabled service names from project config, tolerating missing/bad files."""
+    return _load_service_state_names(project_root)[0]
+
+
+def _load_service_state_names(project_root: Path) -> tuple[set[str], set[str]]:
+    """Load enabled and disabled service names, tolerating missing or bad files."""
+    config_file = project_root / "phlo.yaml"
+    if not config_file.exists():
+        return set(), set()
+
+    try:
+        config = yaml.safe_load(config_file.read_text()) or {}
+    except (OSError, yaml.YAMLError):
+        logger.warning(
+            "services_start_config_read_failed",
+            config_file=str(config_file),
+            exc_info=True,
+        )
+        return set(), set()
+
+    enabled_names, disabled_names = get_enabled_disabled_service_names(
+        config if isinstance(config, dict) else {}
+    )
+    return enabled_names - disabled_names, disabled_names
 
 
 def _load_project_config(project_root: Path) -> dict[str, Any]:
@@ -482,7 +560,7 @@ def _expand_requested_services(
     discovered_services = dict(discovery.discover())
     inline_services = inline_service_definitions(_load_project_config(Path.cwd()))
     discovered_services.update({service.name: service for service in inline_services})
-    compose_services = load_compose_services(compose_file)
+    compose_services = _load_compose_services(compose_file)
     all_services: dict[str, ServiceDefinition] = {}
     for name, config in compose_services.items():
         if not isinstance(config, dict):
@@ -493,8 +571,8 @@ def _expand_requested_services(
         definition = discovered_services.get(name) or ServiceDefinition(name=name, description=name)
         all_services[name] = replace(definition, depends_on=list(config.get("depends_on") or []))
     if not service_names:
-        service_names = default_compose_service_names(
-            compose_file, load_enabled_service_names(Path.cwd())
+        service_names = _default_compose_service_names(
+            compose_file, _load_enabled_service_names(Path.cwd())
         )
         # Compose owns the implicit selection. Installed optional services that
         # are absent from this project must not become native startup targets.
@@ -503,7 +581,7 @@ def _expand_requested_services(
         }
     unknown_services = [name for name in service_names if name not in all_services]
     uninstalled = sorted(
-        set(unknown_services) & load_enabled_service_names(Path.cwd()) - set(discovered_services)
+        set(unknown_services) & _load_enabled_service_names(Path.cwd()) - set(discovered_services)
     )
     if uninstalled:
         # A package stopped shipping the service, or was uninstalled, while
@@ -997,9 +1075,9 @@ def start_cmd(
     services_list = _resolve_start_targets(profile, services_list, project_name)
     # A plain start also brings up the profile services the project enabled
     # (`phlo services init --profile`, `phlo services add`), not just Compose defaults.
-    enabled_names = load_enabled_service_names(Path.cwd())
+    enabled_names = _load_enabled_service_names(Path.cwd())
     compose_profiles = profile or (
-        () if services_list else default_compose_profiles(compose_file, enabled_names)
+        () if services_list else _default_compose_profiles(compose_file, enabled_names)
     )
 
     if services_list:
@@ -1088,13 +1166,9 @@ def start_cmd(
             no_deps=native,
         )
 
-    from phlo.runs.recorder import Asked
-
     try:
         if not skip_docker_compose:
-            # A start replaces the containers whose configuration changed.
-            with Asked("start", docker_service_names):
-                result = run_command(cmd, check=False, capture_output=False)
+            result = run_command(cmd, check=False, capture_output=False)
             if result.returncode != 0:
                 logger.error(
                     "services_start_docker_failed",
@@ -1345,8 +1419,8 @@ def _wait_and_report_start(
                 name for name in docker_services_list if name in compose_service_names
             ]
         else:
-            selected_services = default_compose_service_names(
-                compose_file, load_enabled_service_names(Path.cwd())
+            selected_services = _default_compose_service_names(
+                compose_file, _load_enabled_service_names(Path.cwd())
             )
         backend = select_project_container_backend(cli_backend=backend_name)
         started_services = _wait_for_services_ready(

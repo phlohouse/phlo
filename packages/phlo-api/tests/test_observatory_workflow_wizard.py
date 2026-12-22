@@ -393,19 +393,3 @@ def test_workflow_wizard_uses_a_contribution_scaffold(
     assert "transforms/staging/orders_clean.sql" in {item["path"] for item in proposal["files"]}
     assert seen[0].table_name == "orders"
     assert seen[0].values == {"model_name": "orders_clean"}
-
-
-@pytest.mark.parametrize(
-    ("auth", "secret"),
-    [("bearer-token", "SHOP_API_TOKEN"), ("api-key-header", "SHOP_API_KEY"), ("none", None)],
-)
-def test_generated_dlt_asset_reads_its_credential_from_the_environment(auth, secret) -> None:
-    from phlo_api.observatory_api.observatory_workflow_wizard import _render_dlt_asset
-
-    source = _render_dlt_asset(
-        "shop", "orders", "id", "https://shop.example", "0 1 * * *", "", "none", auth
-    )
-
-    compile(source, "orders.py", "exec")
-    assert "${" not in source
-    assert (secret in source) if secret else ("os.environ" not in source)

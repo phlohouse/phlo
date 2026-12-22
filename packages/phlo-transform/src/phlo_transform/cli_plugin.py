@@ -397,7 +397,7 @@ def use_cmd(output_json: bool, provider: str | None, unset: bool) -> None:
     click.echo(f"Active transformation provider: {canonical}")
     click.echo(f"Wrote {path}")
     click.echo(
-        "Restart Dagster (phlo services restart --service dagster-code) for the orchestrated graph to reload."
+        "Restart Dagster (phlo services restart dagster) for the orchestrated graph to reload."
     )
 
 

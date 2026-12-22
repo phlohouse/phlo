@@ -32,7 +32,6 @@ from phlo.cli.output import echo_json, json_option, user_error
 from phlo.config.yaml_blocks import render_changes
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDiscovery
-from phlo.runs.recorder import Asked
 
 logger = get_logger(__name__)
 
@@ -99,8 +98,7 @@ def _start_services(
     )
     cmd.extend(["up", "-d", *service_names])
     try:
-        with Asked("start", service_names):
-            result = run_compose(cmd, check=False, capture_output=False)
+        result = run_compose(cmd, check=False, capture_output=False)
     except click.ClickException:
         logger.error(
             "services_add_start_exception",
@@ -349,9 +347,10 @@ def _refresh_running_services(*, phlo_dir: Path, project_name: str, started: lis
     if not running:
         return
     try:
-        with Asked("restart", running):
-            result = run_compose([*base, "up", "-d", "--no-deps", *running], capture_output=False)
-        applied = result.returncode == 0
+        applied = (
+            run_compose([*base, "up", "-d", "--no-deps", *running], capture_output=False).returncode
+            == 0
+        )
     except click.ClickException:
         applied = False
     if not applied:

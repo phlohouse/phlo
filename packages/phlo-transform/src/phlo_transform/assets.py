@@ -522,21 +522,6 @@ def _partition_date(partition_key: str) -> str:
     return partition_key.strip()[:10]
 
 
-def _failure_text(
-    status: str, model_report: dict, results: list[MaterializeResult | CheckResult]
-) -> dict[str, str]:
-    """The failed result's ``error``: the model's own failure, else its failed tests."""
-    if status not in {"passed", "skipped", "cached"}:
-        reason = model_report.get("failure") or f"the engine reported status {status!r}"
-        return {"error": str(reason)}
-    failed = [
-        f"{result.check_name} failed ({result.metadata.get('error') or result.metadata['status']})"
-        for result in results
-        if isinstance(result, CheckResult) and not result.passed
-    ]
-    return {"error": "; ".join(failed)} if failed else {}
-
-
 def _model_results(
     workspace: TransformWorkspace,
     model: WorkspaceModel,
@@ -608,7 +593,6 @@ def _model_results(
                 "transform_sql_hash": model_report.get("sql_hash"),
                 "transform_counts": payload.get("counts") or {},
                 "transform_failure": model_report.get("failure"),
-                **_failure_text(status, model_report, results),
                 "transform_duration_ms": model_report.get("duration_ms"),
                 "transform_query_id": model_report.get("query_id"),
                 "transform_tests": len(workspace.tests_for(model.name)),

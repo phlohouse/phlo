@@ -17,7 +17,6 @@ Wired into the phlo CLI command tree by src/phlo/cli/main.py.
 from __future__ import annotations
 
 import sys
-from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -286,19 +285,6 @@ def _bring_up(services: list[str], *, output_json: bool, new: bool = False) -> N
         raise click.ClickException(f"{', '.join(unhealthy)} did not become healthy")
 
 
-def _never_started(services: Mapping[str, Mapping[str, Any]], names: Sequence[str]) -> list[str]:
-    """What ``names`` depend on that has no container yet, setup jobs included."""
-    stack = _stack()
-    pending, seen = list(names), set(names)
-    while pending:
-        needs = (services.get(pending.pop()) or {}).get("depends_on") or ()
-        for name in needs:
-            if name not in seen:
-                seen.add(name)
-                pending.append(name)
-    return sorted(seen - set(stack.created_services()))
-
-
 def _apply_reader(config: dict[str, Any], *, restart: bool, output_json: bool) -> None:
     """Regenerate the stack so the query engine gets the identities, then recreate it.
 
@@ -326,11 +312,6 @@ def _apply_reader(config: dict[str, Any], *, restart: bool, output_json: bool) -
         if not output_json:
             click.echo(f"Recreate {', '.join(running)} to apply: phlo services restart")
         return
-    if _never_started(context.services, running):
-        # The stack was set up again since it started (query sign-in was just
-        # turned on, say): bring all of it up to date, or the engine starts
-        # without its certificates and speaks HTTPS to services still on HTTP.
-        _bring_up(sorted(_stack().running_services()), output_json=output_json, new=True)
     _bring_up(running, output_json=output_json)
 
 

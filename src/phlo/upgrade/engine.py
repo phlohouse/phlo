@@ -1406,13 +1406,6 @@ class ComposeStack:
             sorted({item.service for item in self._containers() if item.state == "running"})
         )
 
-    def created_services(self) -> tuple[str, ...]:
-        """Every service with a container, finished setup jobs included."""
-        statuses = self._backend().project_service_statuses(
-            self._project_name(), deadline=time.monotonic() + 30
-        )
-        return tuple(sorted({item.service for item in statuses}))
-
     def profiles_for(self, services: Sequence[str]) -> tuple[str, ...]:
         compose = yaml.safe_load(
             (self.root / ".phlo" / "docker-compose.yml").read_text(encoding="utf-8")

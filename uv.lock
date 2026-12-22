@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy' and sys_platform == 'win32'",
@@ -77,6 +77,7 @@ members = [
     "phlo-prometheus",
     "phlo-rustfs",
     "phlo-s3",
+    "phlo-seaweedfs",
     "phlo-sling",
     "phlo-snowflake",
     "phlo-superset",
@@ -5546,6 +5547,7 @@ dev = [
     { name = "phlo-prometheus" },
     { name = "phlo-rustfs" },
     { name = "phlo-s3" },
+    { name = "phlo-seaweedfs" },
     { name = "phlo-sling" },
     { name = "phlo-snowflake" },
     { name = "phlo-superset" },
@@ -5737,6 +5739,7 @@ dev = [
     { name = "phlo-prometheus", editable = "packages/phlo-prometheus" },
     { name = "phlo-rustfs", editable = "packages/phlo-rustfs" },
     { name = "phlo-s3", editable = "packages/phlo-s3" },
+    { name = "phlo-seaweedfs", editable = "packages/phlo-seaweedfs" },
     { name = "phlo-sling", editable = "packages/phlo-sling" },
     { name = "phlo-snowflake", editable = "packages/phlo-snowflake" },
     { name = "phlo-superset", editable = "packages/phlo-superset" },
@@ -5962,6 +5965,9 @@ rustfs = [
 s3 = [
     { name = "phlo-s3" },
 ]
+seaweedfs = [
+    { name = "phlo-seaweedfs" },
+]
 sling = [
     { name = "phlo-sling" },
 ]
@@ -6010,6 +6016,7 @@ requires-dist = [
     { name = "phlo-prometheus", marker = "extra == 'prometheus'", editable = "packages/phlo-prometheus" },
     { name = "phlo-rustfs", marker = "extra == 'rustfs'", editable = "packages/phlo-rustfs" },
     { name = "phlo-s3", marker = "extra == 's3'", editable = "packages/phlo-s3" },
+    { name = "phlo-seaweedfs", marker = "extra == 'seaweedfs'", editable = "packages/phlo-seaweedfs" },
     { name = "phlo-sling", marker = "extra == 'sling'", editable = "packages/phlo-sling" },
     { name = "phlo-snowflake", marker = "extra == 'snowflake'", editable = "packages/phlo-snowflake" },
     { name = "phlo-transform", marker = "extra == 'transform'", editable = "packages/phlo-transform" },
@@ -6023,7 +6030,7 @@ requires-dist = [
     { name = "uvicorn", specifier = ">=0.38.0" },
     { name = "websockets", marker = "extra == 'notebooks'", specifier = ">=15.0" },
 ]
-provides-extras = ["airflow", "clickhouse", "clickstack", "dagster", "dbt", "dev", "dlt", "duckdb", "ducklake", "files", "fivetran", "gcs", "azure", "grafana", "iceberg", "lineage", "loki", "minio", "nessie", "notebook-host", "notebooks", "prometheus", "rustfs", "s3", "sling", "snowflake", "transform", "trino"]
+provides-extras = ["airflow", "clickhouse", "clickstack", "dagster", "dbt", "dev", "dlt", "duckdb", "ducklake", "files", "fivetran", "gcs", "azure", "grafana", "iceberg", "lineage", "loki", "minio", "nessie", "notebook-host", "notebooks", "prometheus", "rustfs", "seaweedfs", "s3", "sling", "snowflake", "transform", "trino"]
 
 [[package]]
 name = "phlo-azure"
@@ -7286,6 +7293,28 @@ requires-dist = [
     { name = "phlo", editable = "." },
     { name = "s3fs", specifier = ">=2026.6.0" },
 ]
+
+[[package]]
+name = "phlo-seaweedfs"
+version = "0.1.0"
+source = { editable = "packages/phlo-seaweedfs" }
+dependencies = [
+    { name = "phlo" },
+]
+
+[package.optional-dependencies]
+dev = [
+    { name = "pytest" },
+    { name = "ruff" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "phlo", editable = "." },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
+]
+provides-extras = ["dev"]
 
 [[package]]
 name = "phlo-sling"

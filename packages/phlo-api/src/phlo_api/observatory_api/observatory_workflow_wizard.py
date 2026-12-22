@@ -1632,28 +1632,22 @@ def _render_dlt_asset(
     elif pagination == "page-number":
         pagination_line = ', "paginator": {"type": "page_number", "base_page": 1}'
     auth_lines = ""
-    # The secret itself comes from `phlo secrets set <name>`, never from the code.
-    env_prefix = domain.upper()
-    os_import = "import os\n\n"
     if auth == "bearer-token":
-        auth_lines = (
-            f'\n    token = os.environ["{env_prefix}_API_TOKEN"]'
-            '\n    headers = {"Authorization": f"Bearer {token}"}'
-        )
+        auth_lines = '\n    headers = {"Authorization": "Bearer ${TOKEN}"}'
     elif auth == "api-key-header":
-        auth_lines = f'\n    headers = {{"X-API-Key": os.environ["{env_prefix}_API_KEY"]}}'
+        auth_lines = '\n    headers = {"X-API-Key": "${API_KEY}"}'
     else:
         auth_lines = "\n    headers = {}"
-        os_import = ""
+    phlo_dlt_import = "from phlo_dlt import phlo_ingestion"
     return f'''"""Generated DLT ingestion asset for {_safe_doc(domain)}.{_safe_doc(table_name)}."""
 
-{os_import}import phlo
 from dlt.sources.rest_api import rest_api
+{phlo_dlt_import}
 
 from workflows.schemas.{domain} import {class_name}
 
 
-@phlo.ingest.dlt(
+@phlo_ingestion(
     table_name="{table_name}",
     unique_key="{unique_key}",
     validation_schema={class_name},

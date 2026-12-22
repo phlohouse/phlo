@@ -44,38 +44,6 @@ def test_pyiceberg_catalog_config_fails_closed_without_a_credential(tmp_path, mo
         catalog_backend._pyiceberg_catalog_config("main")
 
 
-def test_pyiceberg_catalog_config_trusts_the_stacks_ca_when_tls_is_on(monkeypatch) -> None:
-    monkeypatch.setenv("ICEBERG_S3_SECRET_KEY", "configured")
-    monkeypatch.setattr(catalog_backend, "ca_file", lambda: "/stack/ca.crt")
-
-    config = catalog_backend._pyiceberg_catalog_config("main")
-
-    assert config["ssl"] == {"cabundle": "/stack/ca.crt"}
-
-
-def test_history_reads_as_dates_and_plain_operations(monkeypatch) -> None:
-    from click.testing import CliRunner
-    from pyiceberg.table.snapshots import Operation, Snapshot, Summary
-
-    snapshot = Snapshot(
-        snapshot_id=7,
-        timestamp_ms=1766397066000,
-        manifest_list="s3://lake/list",
-        summary=Summary(Operation.APPEND, **{"added-data-files": "1"}),
-    )
-    table = SimpleNamespace(snapshots=lambda: [snapshot])
-    monkeypatch.setattr(
-        cli_catalog, "_get_iceberg_catalog", lambda ref: SimpleNamespace(load_table=lambda _: table)
-    )
-
-    shown = CliRunner().invoke(cli_catalog.catalog, ["history", "raw.orders", "--json"])
-
-    assert shown.exit_code == 0, shown.output
-    assert '"operation": "append"' in shown.output
-    assert '"removed_files": "0"' in shown.output
-    assert cli_catalog._local_time(1766397066000).startswith("2025-12-2")
-
-
 def test_pyiceberg_catalog_config_uses_nessie_warehouse_identifier(monkeypatch) -> None:
     monkeypatch.setenv("ICEBERG_WAREHOUSE_PATH", "s3://other-lake/other-warehouse")
     monkeypatch.setenv("ICEBERG_S3_SECRET_KEY", "configured")

@@ -1,6 +1,6 @@
 {
-  "field_count": 405,
-  "model_count": 59,
+  "field_count": 410,
+  "model_count": 60,
   "models": [
     {
       "class": "BaseConfig",
@@ -4477,6 +4477,71 @@
       "module": "phlo_rustfs.settings",
       "package": "phlo-rustfs",
       "source": "packages/phlo-rustfs/src/phlo_rustfs/settings.py",
+      "status": "introspected"
+    },
+    {
+      "class": "SeaweedfsSettings",
+      "fields": [
+        {
+          "alias": "s3_region",
+          "annotation": "<class 'str'>",
+          "default": "us-east-1",
+          "description": "S3 region",
+          "environment_names": [
+            "S3_REGION"
+          ],
+          "name": "s3_region",
+          "required": false
+        },
+        {
+          "alias": "seaweedfs_access_key",
+          "annotation": "<class 'str'>",
+          "default": "phloadmin",
+          "description": "SeaweedFS S3 access key",
+          "environment_names": [
+            "SEAWEEDFS_ACCESS_KEY"
+          ],
+          "name": "seaweedfs_access_key",
+          "required": false
+        },
+        {
+          "alias": "seaweedfs_host",
+          "annotation": "<class 'str'>",
+          "default": "seaweedfs",
+          "description": "SeaweedFS service hostname",
+          "environment_names": [
+            "SEAWEEDFS_HOST"
+          ],
+          "name": "seaweedfs_host",
+          "required": false
+        },
+        {
+          "alias": "seaweedfs_s3_port",
+          "annotation": "<class 'int'>",
+          "default": 8333,
+          "description": "SeaweedFS S3 API port",
+          "environment_names": [
+            "SEAWEEDFS_S3_PORT"
+          ],
+          "name": "seaweedfs_s3_port",
+          "required": false
+        },
+        {
+          "alias": "seaweedfs_secret_key",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "SeaweedFS S3 secret key",
+          "environment_names": [
+            "SEAWEEDFS_SECRET_KEY"
+          ],
+          "name": "seaweedfs_secret_key",
+          "required": false
+        }
+      ],
+      "inherited_fields": {},
+      "module": "phlo_seaweedfs.settings",
+      "package": "phlo-seaweedfs",
+      "source": "packages/phlo-seaweedfs/src/phlo_seaweedfs/settings.py",
       "status": "introspected"
     },
     {

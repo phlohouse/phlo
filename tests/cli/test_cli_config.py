@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 
-import click
 import pytest
 import yaml
 from click.testing import CliRunner
@@ -268,33 +267,3 @@ def test_public_config_validate_rejects_invalid_canonical_files(
     assert result.exit_code == 1, result.output
     assert _envelope(result)["errors"]
     assert "files" in result.stderr
-
-
-@pytest.mark.parametrize("as_json", [False, True])
-def test_a_wrong_phlo_yaml_value_is_named_without_a_traceback(
-    monkeypatch, tmp_path, capsys, as_json
-) -> None:
-    from phlo.cli import main as cli_main
-
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / "phlo.yaml").write_text("name: demo\nwap:\n  enabled: maybe\n")
-    args = ["wap-check", *(["--json"] if as_json else [])]
-
-    @click.command("wap-check")
-    @click.option("--json", "output_json", is_flag=True)
-    def wap_check(output_json: bool) -> None:
-        from phlo.infrastructure import load_wap_config
-
-        load_wap_config()
-
-    monkeypatch.setitem(cli_main.cli.commands, "wap-check", wap_check)
-    monkeypatch.setattr("sys.argv", ["phlo", *args])
-
-    with pytest.raises(SystemExit) as exited:
-        cli_main.main()
-
-    assert exited.value.code == 1
-    shown = capsys.readouterr().err
-    assert "wap.enabled" in shown
-    assert "Traceback" not in shown
-    assert "Unexpected command failure" not in shown

@@ -56,6 +56,7 @@
       {"name": "phlo-postgrest", "version": "0.17.0"},
       {"name": "phlo-prometheus", "version": "0.17.0"},
       {"name": "phlo-rustfs", "version": "0.17.0"},
+      {"name": "phlo-seaweedfs", "version": "0.1.0"},
       {"name": "phlo-gcs", "version": "0.1.0"},
       {"name": "phlo-azure", "version": "0.1.0"},
       {"name": "phlo-s3", "version": "0.1.0"},
@@ -206,6 +207,8 @@
         "package:phlo-openmetadata",
         "package:phlo-polaris",
         "package:phlo-prometheus",
+        "package:phlo-seaweedfs",
+        "service:seaweedfs",
         "service:polaris",
         "service:polaris-bootstrap",
         "service:kafka",
@@ -786,6 +789,17 @@
       ]
     },
     {
+      "name": "phlo-seaweedfs",
+      "scope": "optional",
+      "target_status": "preview",
+      "current_maturity": "preview",
+      "reason": "Trial: a nightly live run runs the default pipeline in a fresh project with SeaweedFS in place of MinIO and kills the store mid-stack; the native (no container) mode has no automated run yet.",
+      "evidence": [
+        "packages/phlo-seaweedfs/pyproject.toml",
+        "packages/phlo-seaweedfs/tests"
+      ]
+    },
+    {
       "name": "phlo-s3",
       "scope": "optional",
       "target_status": "supported",
@@ -1219,6 +1233,18 @@
       "evidence": [
         "packages/phlo-clickhouse/src/phlo_clickhouse/clickhouse-setup.yaml",
         "packages/phlo-clickhouse/tests/test_live_clickhouse.py"
+      ]
+    },
+    {
+      "name": "seaweedfs",
+      "package": "phlo-seaweedfs",
+      "source": "packages/phlo-seaweedfs/src/phlo_seaweedfs/service.yaml",
+      "scope": "optional",
+      "target_status": "preview",
+      "current_maturity": "preview",
+      "reason": "Generated service exists, but its v1 support remains preview or outside the approved core.",
+      "evidence": [
+        "packages/phlo-seaweedfs/src/phlo_seaweedfs/service.yaml"
       ]
     },
     {

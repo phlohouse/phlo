@@ -87,7 +87,6 @@ from phlo.runs.live import (
     with_service_activity,
 )
 from phlo.runs.tree import RunTree
-from phlo.wap_approval import AWAITING_REASONS
 
 from phlo_dagster.containers import find_dagster_container
 from phlo_dagster.materialization_command import build_materialization_command
@@ -744,24 +743,13 @@ def _report_wap_outcome(
     details = [f"Reason: {outcome.reason_code} (run status {outcome.status})"]
     if outcome.message:
         details.append(outcome.message)
-    if outcome.reason_code in AWAITING_REASONS:
-        # Nothing failed: the audited data waits for a person's decision.
-        changed = (
-            " again: it changed since it was approved" if "stale" in outcome.reason_code else ""
-        )
-        raise user_error(
-            f"{what} passed its checks and is waiting for approval{changed}, "
-            "so it is not published yet.",
-            details=[f"Turn it down with: phlo wap reject {outcome.logical_run_id} --reason '...'"],
-            run=f"phlo wap approve {outcome.logical_run_id}",
-            reason_code=outcome.reason_code,
-        )
-    raise command_failed_error(
-        "WAP publication",
-        exit_code=1,
-        details=details,
-        run=f"phlo logs --run {outcome.run_id[:8]}",
+    # A run held for approval needs a decision, anything else its record.
+    next_step = (
+        "phlo wap list"
+        if outcome.reason_code.startswith("approval_")
+        else f"phlo logs --run {outcome.run_id[:8]}"
     )
+    raise command_failed_error("WAP publication", exit_code=1, details=details, run=next_step)
 
 
 def _materialize_container(

@@ -22,7 +22,6 @@ Commands:
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
 
 import click
 from phlo.cli.output import user_error
@@ -38,12 +37,6 @@ logger = get_logger(__name__)
 def _value_or_call(value):
     """Return an attribute value across PyIceberg property/method API versions."""
     return value() if callable(value) else value
-
-
-def _local_time(epoch_ms: int) -> str:
-    """A snapshot's epoch milliseconds as the reader's local time."""
-    moment = datetime.fromtimestamp(epoch_ms / 1000, UTC).astimezone()
-    return moment.strftime("%Y-%m-%d %H:%M:%S")
 
 
 def _schema_field_display(field) -> tuple[str, str, str]:
@@ -362,15 +355,13 @@ def history(table_name: str, limit: int, ref: str, output_format: str) -> None:
         snapshots = []
         for snapshot in table.snapshots():
             summary = snapshot.summary or {}
-            operation = summary.get("operation", "")
             snapshots.append(
                 {
                     "id": snapshot.snapshot_id,
                     "timestamp": snapshot.timestamp_ms,
-                    # pyiceberg gives an enum here, whose str() names the class.
-                    "operation": getattr(operation, "value", operation),
-                    "added_files": summary.get("added-data-files") or "0",
-                    "removed_files": summary.get("deleted-data-files") or "0",
+                    "operation": summary.get("operation", ""),
+                    "added_files": summary.get("added-data-files", ""),
+                    "removed_files": summary.get("deleted-data-files", ""),
                 }
             )
 
@@ -389,7 +380,7 @@ def history(table_name: str, limit: int, ref: str, output_format: str) -> None:
 
         table_out = Table(title=f"Snapshot History: {table_name} (ref: {ref})")
         table_out.add_column("Snapshot ID", style="cyan")
-        table_out.add_column("Written", style="green")
+        table_out.add_column("Timestamp (ms)", style="green")
         table_out.add_column("Operation")
         table_out.add_column("Added Files")
         table_out.add_column("Removed Files")
@@ -397,7 +388,7 @@ def history(table_name: str, limit: int, ref: str, output_format: str) -> None:
         for s in snapshots:
             table_out.add_row(
                 str(s["id"]),
-                _local_time(int(s["timestamp"])),
+                str(s["timestamp"]),
                 str(s["operation"]),
                 str(s["added_files"]),
                 str(s["removed_files"]),

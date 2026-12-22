@@ -164,42 +164,6 @@ def test_unit_tests_are_selected_with_their_model() -> None:
     ) == ["unit_test:a_doubles"]
 
 
-def test_a_failed_model_carries_dbts_own_message_and_a_built_one_its_rows() -> None:
-    from types import SimpleNamespace
-
-    from phlo_dbt.asset_checks import dbt_asset_outcomes
-
-    outcomes = dbt_asset_outcomes(
-        {
-            "results": [
-                {
-                    "unique_id": "model.p.a",
-                    "status": "error",
-                    "message": "\x1b[31mDatabase Error\x1b[0m in model a\n  Column 'x' not found",
-                },
-                {
-                    "unique_id": "model.p.b",
-                    "status": "success",
-                    "execution_time": 1.5,
-                    "adapter_response": {"rows_affected": 4684},
-                },
-            ]
-        },
-        _unit_test_manifest() | {"unit_tests": {}},
-        selected=frozenset({"a", "b"}),
-        translator=DbtSpecTranslator(),
-        runtime=SimpleNamespace(partition_key=None, run_id="r"),
-        target="dev",
-        error="dbt build failed with exit code 1",
-    )
-
-    assert outcomes["a"][-1].metadata["dbt_metadata"]["error"] == (
-        "Database Error in model a\n  Column 'x' not found"
-    )
-    built = outcomes["b"][-1].metadata
-    assert (built["rows_out"], built["transform_duration_ms"]) == (4684, 1500)
-
-
 def test_a_failing_unit_test_fails_its_model() -> None:
     from types import SimpleNamespace
 

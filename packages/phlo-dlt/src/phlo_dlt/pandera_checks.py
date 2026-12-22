@@ -81,39 +81,6 @@ def _dlt_normalization_hint(failure_cases: pd.DataFrame, schema: Any) -> str | N
     return None
 
 
-_MAX_FAILED_RULES = 5
-# Pandera's names for its own checks, in words.
-_RULE_WORDS = {
-    "not_nullable": "has empty values",
-    "field_uniqueness": "has repeated values",
-}
-
-
-def _failed_rules(evaluation: PanderaContractEvaluation) -> list[str]:
-    """Name each column and the rule it broke, without the failing values.
-
-    Read from the kept failure cases, so counts are given only when every
-    failure was kept.
-    """
-    counts: dict[str, int] = {}
-    for case in evaluation.sample:
-        if "check" not in case:
-            continue
-        check = str(case["check"])
-        if check == "column_in_dataframe":
-            # The "failing value" of this check is the missing column's name.
-            rule = f"column {case.get('failure_case')} is missing"
-        else:
-            column = case.get("column")
-            words = _RULE_WORDS.get(check, f"fails {check}")
-            rule = f"{column} {words}" if column else words
-        counts[rule] = counts.get(rule, 0) + 1
-    counted = evaluation.failed_count <= len(evaluation.sample)
-    named = [f"{rule} ({count:,})" if counted else rule for rule, count in counts.items()]
-    hidden = len(named) - _MAX_FAILED_RULES
-    return [*named[:_MAX_FAILED_RULES], *([f"and {hidden} more"] if hidden > 0 else [])]
-
-
 def _pandera_schema_errors() -> type[Exception]:
     """Return Pandera's lazy validation exception class."""
     try:
@@ -161,9 +128,7 @@ class PanderaContractEvaluation:
     error: str | None = None
 
 
-# Not frozen: Python itself sets the traceback and notes of a raised exception,
-# and a frozen one answers with a TypeError that hides the validation failure.
-@dataclass(slots=True, eq=False)
+@dataclass(frozen=True, slots=True)
 class PanderaContractValidationError(NonRetryableError, RuntimeError):
     """Raised when strict Pandera validation fails before a visible write.
 
@@ -192,16 +157,12 @@ class PanderaContractValidationError(NonRetryableError, RuntimeError):
     def __post_init__(self) -> None:
         """Initialize the RuntimeError base class with a message that counts the failures.
 
-        Only columns, rules and counts are included: the failing values stay
-        in ``evaluation``.
+        Only counts are included: the failing values stay in ``evaluation``.
         """
         message = "Pandera contract validation failed"
         failed, total = self.evaluation.failed_count, self.evaluation.total_count
         if failed > 0 and total > 0:
             message += f": {failed:,} of {total:,} rows failed"
-        rules = _failed_rules(self.evaluation)
-        if rules:
-            message += f": {'; '.join(rules)}"
         RuntimeError.__init__(self, message)
 
 
