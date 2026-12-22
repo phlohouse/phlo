@@ -268,7 +268,7 @@ def _period_text(hours: int) -> str:
 def _written(amount: str | None, reported: int, writes: int) -> str:
     """An amount, saying so when only some of the writes reported one."""
     if amount is None:
-        return _UNKNOWN if writes else "0"
+        return _UNKNOWN
     if reported == writes:
         return amount
     return f"{amount} (from {reported:,} of {writes:,} asset writes; the rest reported none)"

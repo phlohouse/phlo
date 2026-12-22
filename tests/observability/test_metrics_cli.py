@@ -73,6 +73,22 @@ def test_summary_prints_recorded_runs(recorded: Path) -> None:
     assert "not recorded" in result.output
 
 
+def test_summary_of_only_failed_runs_prints_no_recorded_zero(recorded: Path) -> None:
+    (journal,) = (recorded / ".phlo" / "runs" / "journal").glob("*/*.jsonl")
+    failed = [
+        json.loads(line) | {"outcome": "failure"}
+        for line in journal.read_text().splitlines()
+        if "asset.materialize" not in line
+    ]
+    journal.write_text("".join(json.dumps(event) + "\n" for event in failed))
+
+    lines = _run("summary").output.splitlines()
+
+    for label in ("Rows written", "Data written"):
+        (line,) = [line for line in lines if label in line]
+        assert "not recorded" in line
+
+
 def test_summary_says_when_nothing_ran(project: Path) -> None:
     result = _run("summary")
     assert result.exit_code == 0, result.output
