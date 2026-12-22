@@ -55,7 +55,8 @@ def test_a_puddle_needs_no_containers() -> None:
 @pytest.fixture(scope="module")
 def pond() -> Iterator[LiveProject]:
     with live_project("pond", template="csv-batch", stack="pond", dev=True) as project:
-        project.start(build=True, ready_timeout=900)
+        # The workspace has every package installed; these are a pond's own services.
+        project.start("seaweedfs", "dbos-worker", "phlo-api", build=True, ready_timeout=900)
         _build(project)
         yield project
 
