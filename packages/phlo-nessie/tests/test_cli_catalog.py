@@ -44,6 +44,19 @@ def test_pyiceberg_catalog_config_fails_closed_without_a_credential(tmp_path, mo
         catalog_backend._pyiceberg_catalog_config("main")
 
 
+def test_a_shells_s3_endpoint_never_gets_the_projects_keys(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.delenv("ICEBERG_S3_ENDPOINT", raising=False)
+    monkeypatch.setenv("ICEBERG_S3_SECRET_KEY", "generated")
+    monkeypatch.setenv("S3_ENDPOINT", "http://elsewhere:9000")
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "shell-key")
+
+    config = catalog_backend._pyiceberg_catalog_config("main")
+
+    assert config["s3.endpoint"] == "http://localhost:10001"
+    assert config["s3.access-key-id"] == "minio"
+
+
 def test_pyiceberg_catalog_config_trusts_the_stacks_ca_when_tls_is_on(monkeypatch) -> None:
     monkeypatch.setenv("ICEBERG_S3_SECRET_KEY", "configured")
     monkeypatch.setattr(catalog_backend, "ca_file", lambda: "/stack/ca.crt")

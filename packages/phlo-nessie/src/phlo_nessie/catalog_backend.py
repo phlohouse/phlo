@@ -61,7 +61,7 @@ def _pyiceberg_catalog_config(ref: str) -> dict[str, Any]:
     # Iceberg's own settings win; the object store's provider fills in the
     # rest, so host-side catalog access works with any S3 store.
     access = s3_client_access(
-        endpoint=os.environ.get("ICEBERG_S3_ENDPOINT") or os.environ.get("S3_ENDPOINT"),
+        endpoint=os.environ.get("ICEBERG_S3_ENDPOINT"),
         access_key=env.get("ICEBERG_S3_ACCESS_KEY"),
         secret_key=env.get("ICEBERG_S3_SECRET_KEY"),
         secret_name="ICEBERG_S3_SECRET_KEY",

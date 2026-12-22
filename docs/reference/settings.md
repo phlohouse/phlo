@@ -463,11 +463,11 @@ Source: `packages/phlo-delta/src/phlo_delta/settings.py`
 | Field | Environment names | Type | Required | Default | Description |
 | --- | --- | --- | --- | --- | --- |
 | `delta_default_namespace` | `["DELTA_DEFAULT_NAMESPACE"]` | `<class 'str'>` | false | `raw` | Default namespace/schema for Delta tables |
-| `delta_s3_access_key` | `["DELTA_S3_ACCESS_KEY", "AWS_ACCESS_KEY_ID"]` | `<class 'str'>` | false | `""` | S3 access key for Delta I/O (default: the object store's own) |
+| `delta_s3_access_key` | `["DELTA_S3_ACCESS_KEY"]` | `<class 'str'>` | false | `""` | S3 access key for Delta I/O (default: the object store's own) |
 | `delta_s3_allow_unsafe_rename` | `["DELTA_S3_ALLOW_UNSAFE_RENAME"]` | `<class 'bool'>` | false | `true` | Allow unsafe rename for S3 (non-HDFS) backends |
-| `delta_s3_endpoint` | `["DELTA_S3_ENDPOINT", "AWS_S3_ENDPOINT"]` | `str \| None` | false | `http://localhost:9000` | S3 endpoint URL for Delta I/O |
-| `delta_s3_region` | `["DELTA_S3_REGION", "AWS_REGION"]` | `<class 'str'>` | false | `us-east-1` | S3 region for Delta I/O |
-| `delta_s3_secret_key` | `["DELTA_S3_SECRET_KEY", "AWS_SECRET_ACCESS_KEY"]` | `<class 'str'>` | false | `""` | S3 secret key for Delta I/O (default: the object store's own) |
+| `delta_s3_endpoint` | `["DELTA_S3_ENDPOINT"]` | `str \| None` | false | `none` | S3 endpoint URL for Delta I/O (default: the object store's address) |
+| `delta_s3_region` | `["DELTA_S3_REGION"]` | `<class 'str'>` | false | `us-east-1` | S3 region for Delta I/O (default: the object store's region) |
+| `delta_s3_secret_key` | `["DELTA_S3_SECRET_KEY"]` | `<class 'str'>` | false | `""` | S3 secret key for Delta I/O (default: the object store's own) |
 | `delta_staging_path` | `["DELTA_STAGING_PATH"]` | `<class 'str'>` | false | `s3://lake/stage` | S3 path for staging parquet files |
 | `delta_warehouse_path` | `["DELTA_WAREHOUSE_PATH"]` | `<class 'str'>` | false | `s3://lake/warehouse/delta` | S3 path for Delta tables |
 
@@ -552,7 +552,7 @@ Source: `packages/phlo-iceberg/src/phlo_iceberg/settings.py`
 | `iceberg_default_namespace` | `["ICEBERG_DEFAULT_NAMESPACE"]` | `<class 'str'>` | false | `raw` | Default namespace/schema for Iceberg tables |
 | `iceberg_default_ref` | `["ICEBERG_DEFAULT_REF"]` | `<class 'str'>` | false | `main` | Default catalog ref/branch for Iceberg operations |
 | `iceberg_s3_access_key` | `["ICEBERG_S3_ACCESS_KEY", "PHLO_ICEBERG_S3_ACCESS_KEY", "ICEBERG_S3_ACCESS_KEY"]` | `<class 'str'>` | false | `""` | S3 access key for Iceberg I/O (default: the object store's own) |
-| `iceberg_s3_endpoint` | `["ICEBERG_S3_ENDPOINT", "PHLO_ICEBERG_S3_ENDPOINT", "ICEBERG_S3_ENDPOINT"]` | `<class 'str'>` | false | `http://minio:10001` | S3 endpoint URL for Iceberg I/O |
+| `iceberg_s3_endpoint` | `["ICEBERG_S3_ENDPOINT", "PHLO_ICEBERG_S3_ENDPOINT", "ICEBERG_S3_ENDPOINT"]` | `<class 'str'>` | false | `""` | S3 endpoint URL for Iceberg I/O (default: the object store's address) |
 | `iceberg_s3_path_style` | `["ICEBERG_S3_PATH_STYLE", "PHLO_ICEBERG_S3_PATH_STYLE", "S3_PATH_STYLE_ACCESS"]` | `<class 'bool'>` | false | `true` | Address the object store with path-style requests (bucket in the path) |
 | `iceberg_s3_region` | `["ICEBERG_S3_REGION", "PHLO_ICEBERG_S3_REGION", "ICEBERG_S3_REGION"]` | `<class 'str'>` | false | `us-east-1` | S3 region for Iceberg I/O (default: the object store's region) |
 | `iceberg_s3_secret_key` | `["ICEBERG_S3_SECRET_KEY", "PHLO_ICEBERG_S3_SECRET_KEY", "ICEBERG_S3_SECRET_KEY"]` | `<class 'str'>` | false | `""` | S3 secret key for Iceberg I/O (default: the object store's own) |

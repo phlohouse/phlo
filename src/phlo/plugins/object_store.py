@@ -30,6 +30,7 @@ from phlo.capabilities.resolver import (
 )
 from phlo.config.network import inside_container, resolve_url
 from phlo.config.object_store import (
+    BUNDLED_ENDPOINT,
     AddressableObjectStore,
     ObjectStoreAddressing,
     ObjectStoreClients,
@@ -38,6 +39,7 @@ from phlo.config.object_store import (
     addressing_from_environment,
     bundled_addressing,
     selected_store_from_environment,
+    stack_access_from_environment,
 )
 from phlo.exceptions import PhloConfigError
 
@@ -165,7 +167,8 @@ def s3_client_access(
     """Fill in how this process reaches the project's S3 object store.
 
     Values the caller has (its own settings, which a generated container sets)
-    win. The rest come from the store's provider, so a command on the host
+    win. In a generated container the rest come from the stack's environment,
+    and elsewhere from the store's provider, so a command on the host
     reaches MinIO, RustFS or a bucket outside the stack at its published address
     with its own keys, without naming any store. The address the stack's
     services use for that store means nothing on the host, so there it is
@@ -173,6 +176,12 @@ def s3_client_access(
     refuses to go on without it, naming ``secret_name``: the store's own secret
     when a provider answers, else the caller's setting passed here.
     """
+    stack = stack_access_from_environment(os.environ)
+    if stack is not None:
+        endpoint = endpoint or stack.endpoint
+        access_key = access_key or stack.access_key
+        if not secret_key and stack.secret_key:
+            secret_key, secret_name = stack.secret_key, stack.secret_name
     if not (endpoint and access_key and secret_key and inside_container()):
         provider = _resolved_provider()
         if isinstance(provider, S3AccessibleObjectStore):
@@ -184,8 +193,11 @@ def s3_client_access(
             access_key = access_key or own.access_key
             if not secret_key:
                 secret_key, secret_name = own.secret_key, own.secret_name
+    endpoint = endpoint or object_store_addressing().endpoint
+    # The bundled layout applies without a provider that knows its published port.
+    bundled = _same_address(endpoint, BUNDLED_ENDPOINT)
     return S3Access(
-        endpoint=resolve_url(endpoint or object_store_addressing().endpoint),
+        endpoint=resolve_url(endpoint, port_env_var="MINIO_API_PORT" if bundled else None),
         access_key=access_key or "",
         secret_key=secret_key or "",
         secret_name=secret_name,
@@ -221,9 +233,12 @@ def keep_client_storage_address(catalog: Any) -> Any:
 
 
 def _same_address(url: str, other: str) -> bool:
-    """Whether two URLs name one host and port; TLS changes only the scheme."""
-    first, second = urlsplit(url), urlsplit(other)
-    return (first.hostname, first.port) == (second.hostname, second.port)
+    """Whether two URLs name one host and port, a port left out being the scheme's."""
+    first, second = (
+        (parts.hostname, parts.port or (443 if parts.scheme == "https" else 80))
+        for parts in (urlsplit(url), urlsplit(other))
+    )
+    return first == second
 
 
 __all__ = [

@@ -109,11 +109,11 @@ class IcebergSettings(BaseConfig):
         default="main", description="Default catalog ref/branch for Iceberg operations"
     )
     iceberg_s3_endpoint: str = Field(
-        default="http://minio:10001",
+        default="",
         validation_alias=AliasChoices(
             "iceberg_s3_endpoint", "PHLO_ICEBERG_S3_ENDPOINT", "ICEBERG_S3_ENDPOINT"
         ),
-        description="S3 endpoint URL for Iceberg I/O",
+        description="S3 endpoint URL for Iceberg I/O (default: the object store's address)",
     )
     iceberg_s3_access_key: str = Field(
         default="",

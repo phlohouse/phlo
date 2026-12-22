@@ -66,6 +66,7 @@ def test_the_store_supplies_its_published_address_and_keys(
         ("http://127.0.0.1:7000", "http://127.0.0.1:7000"),
         # Another server on the store's host is not the store.
         ("http://teststore:4566", "http://localhost:4566"),
+        ("https://teststore", "https://localhost:443"),
     ],
 )
 def test_the_callers_own_settings_win(
@@ -76,6 +77,31 @@ def test_the_callers_own_settings_win(
         endpoint=own, access_key="mine", secret_key="my-secret", secret_name="X"
     )
     assert access == S3Access(reached, "mine", "my-secret", "X")
+
+
+def test_the_bundled_store_is_found_at_its_published_port_without_a_provider(
+    monkeypatch: pytest.MonkeyPatch, on_host: None
+) -> None:
+    monkeypatch.setattr(object_store, "_resolved_provider", lambda: None)
+    monkeypatch.setenv("MINIO_API_PORT", "19123")
+    access = object_store.s3_client_access(access_key="k", secret_key="s", secret_name="X")
+    assert access == S3Access("http://localhost:19123", "k", "s", "X")
+
+
+def test_a_generated_container_needs_no_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(object_store, "inside_container", lambda: True)
+    monkeypatch.setattr("phlo.config.network.inside_container", lambda: True)
+    monkeypatch.setattr(object_store, "_resolved_provider", lambda: None)
+    for name, value in {
+        "PHLO_OBJECT_STORE_ROOT": "s3://lake",
+        "S3_ENDPOINT": "http://teststore:9000",
+        "AWS_ACCESS_KEY_ID": "stack-key",
+        "AWS_SECRET_ACCESS_KEY": "stack-secret",
+    }.items():
+        monkeypatch.setenv(name, value)
+    assert object_store.s3_client_access(secret_name="X") == S3Access(
+        "http://teststore:9000", "stack-key", "stack-secret", "AWS_SECRET_ACCESS_KEY"
+    )
 
 
 def test_a_key_nobody_has_stays_empty(monkeypatch: pytest.MonkeyPatch, on_host: None) -> None:
