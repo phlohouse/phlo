@@ -1098,9 +1098,7 @@ def _dagster_console_loggers(context: Any) -> list[logging.Logger]:
     streams = {sys.stderr, sys.stdout, sys.__stderr__, sys.__stdout__}
 
     def _collect(candidate: Any) -> None:
-        # type(), not isinstance(): isinstance reads ``__class__``, which lazy
-        # proxies swept up by gc (Airflow's operators) resolve by importing.
-        if not issubclass(type(candidate), logging.Logger) or candidate.name != "dagster":
+        if candidate.name != "dagster":
             return
         if id(candidate) in seen:
             return
@@ -1110,10 +1108,20 @@ def _dagster_console_loggers(context: Any) -> list[logging.Logger]:
 
     dagster_handler = getattr(getattr(context, "log", None), "_dagster_handler", None)
     for run_logger in getattr(dagster_handler, "_loggers", ()) or ():
-        _collect(run_logger)
-    for obj in gc.get_objects():
-        _collect(obj)
+        if isinstance(run_logger, logging.Logger):
+            _collect(run_logger)
+    # This runs for every step over every live object, so it compares exact types.
+    # isinstance would also read ``__class__``, which lazy proxies swept up by gc
+    # (Airflow's operators) resolve by importing.
+    logger_types = _with_subclasses(logging.Logger)
+    for logger in [obj for obj in gc.get_objects() if type(obj) in logger_types]:
+        _collect(logger)
     return found
+
+
+def _with_subclasses(cls: type) -> set[type]:
+    """Return a class and every class derived from it."""
+    return {cls}.union(*(_with_subclasses(sub) for sub in cls.__subclasses__()))
 
 
 def _caller_console_level(context: Any) -> int | None:
