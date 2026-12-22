@@ -5,8 +5,8 @@ either stack: the images copy the pinned engine image in, dlt ingests the
 csv-batch events, Dagster materialises a Phlo Transform model through the real
 binary (Trino on Iceberg/Nessie, or DuckDB on DuckLake), the workspace tests
 run as asset checks, a re-run is skipped as unchanged, the mart is read back
-through the API's query endpoint, a daily-partitioned model rebuilds one day
-at a time, and a backup restores the tables together with the engine's state.
+through the API's query endpoint, a model reads another in the default
+namespace, a daily-partitioned model rebuilds one day at a time, and a backup restores the tables together with the engine's state.
 """
 
 from __future__ import annotations
@@ -53,6 +53,13 @@ select cast(substr(event_id, length(event_id) - 9) as date) as event_date,
 from raw.events
 group by 1, 2
 """
+# Two models at the top of transforms/, one reading the other. They land in the
+# namespace ``default``, a reserved word in DuckDB, so this only runs when the
+# engine quotes the reference it writes.
+STAGING_SQL = f"select name, value from raw.events where event_id like '%-{PARTITION}'\n"
+CHAINED_SQL = "select name, sum(value) as total_value from stg_events group by name\n"
+CHAINED = '"default".events_by_name'
+EXPECTED_CHAINED = [("alpha", 10), ("beta", 20)]
 # The mart after the restore check changes its SQL: values doubled.
 CHANGED_MART = [{**row, "total_value": row["total_value"] * 2} for row in EXPECTED_MART]
 SUMMARY_SQL = """
@@ -111,6 +118,8 @@ def _write_workspace(project_dir: Path) -> None:
     )
     _write_summary(project_dir, factor="")
     write_file(project_dir / "transforms" / "marts" / "events_daily.sql", DAILY_SQL.lstrip())
+    write_file(project_dir / "transforms" / "stg_events.sql", STAGING_SQL)
+    write_file(project_dir / "transforms" / "events_by_name.sql", CHAINED_SQL)
     write_file(
         project_dir / "tests" / "events_summary_name_present.sql",
         "select * from marts.events_summary where name is null\n",
@@ -315,7 +324,15 @@ def _run_pipeline(run: GoldenPathRun) -> None:
     _expect(rows == EXPECTED_MART, f"re-run left {MART} as {rows}")
     log_success("Re-run kept the mart unchanged")
 
-    log_step(f"Step 9: {DAILY} builds one day per partition run")
+    log_step("Step 9: A model reads another model in the default namespace")
+    _materialize(run, "stg_events")
+    _materialize(run, "events_by_name")
+    session = _query(run, env, f"SELECT name, total_value FROM {CHAINED} ORDER BY name")
+    chained = [(row["name"], int(row["total_value"])) for row in session["result"]["rows"]]
+    _expect(chained == EXPECTED_CHAINED, f"{CHAINED} is {chained}, expected {EXPECTED_CHAINED}")
+    log_success("events_by_name built from stg_events")
+
+    log_step(f"Step 10: {DAILY} builds one day per partition run")
     _materialize(run, "events_daily", partition=PARTITION)
     rows = _daily_rows(run, env)
     _expect(rows == _expected_daily(PARTITION), f"{DAILY} after {PARTITION}: {rows}")
@@ -336,7 +353,7 @@ def _backup_and_restore(run: GoldenPathRun, env: str) -> None:
     the old table back, and the engine must rebuild it again: had its state
     stayed at the newer version, it would skip the model as up to date.
     """
-    log_step("Step 10: Back up, change the mart, restore, rebuild")
+    log_step("Step 11: Back up, change the mart, restore, rebuild")
     created = run.phlo(
         ["backup", "create", "--reason", "golden-path", "--json"], timeout=1800, stream_output=False
     )
