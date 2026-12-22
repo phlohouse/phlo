@@ -522,6 +522,27 @@ def _stop(session: Session, number: int) -> None:
     _leave(EXIT_CANCELLED if cancel else EXIT_INTERRUPTED)
 
 
+@contextmanager
+def stopping_at_once(store: Store, launch_id: str) -> Generator[None]:
+    """Until :func:`run_launch` watches for signals, let one end the process as a stop.
+
+    Importing a project takes seconds, and dying of the signal would read as a crash.
+    """
+
+    def leave(_number: int, _frame: Any) -> None:
+        with suppress(OperationalError):
+            store.note_stop(launch_id)
+        _leave(EXIT_INTERRUPTED)
+
+    numbers = [getattr(signal, name) for name in ("SIGTERM", "SIGHUP") if hasattr(signal, name)]
+    previous = {number: signal.signal(number, leave) for number in numbers}
+    try:
+        yield
+    finally:
+        for number, handler in previous.items():
+            signal.signal(number, handler)
+
+
 def note_start(store: Store, launch_id: str) -> int:
     """Record this process as the launch's runner; returns how many it has had."""
     return store.start_launch(launch_id, host=socket.gethostname(), pid=os.getpid())

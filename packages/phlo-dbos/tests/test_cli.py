@@ -130,17 +130,21 @@ def _killed_on_the_second_day(project) -> str:
     return launch
 
 
-def _run_as_the_worker_does(project, launch: str) -> tuple[int, str]:
-    ran = subprocess.run(
+def _runner(project, launch: str) -> subprocess.Popen:
+    return subprocess.Popen(
         [sys.executable, "-m", "phlo_dbos.runner", launch],
         cwd=project,
         env={**os.environ, "PHLO_PROJECT_PATH": str(project)},
-        capture_output=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
         text=True,
-        timeout=120,
-        check=False,
     )
-    return ran.returncode, ran.stderr
+
+
+def _run_as_the_worker_does(project, launch: str) -> tuple[int, str]:
+    runner = _runner(project, launch)
+    _out, err = runner.communicate(timeout=120)
+    return runner.returncode, err
 
 
 def _starts_and_stops(project) -> tuple[int, int]:
@@ -181,10 +185,23 @@ def test_a_stop_is_told_from_a_death_even_while_the_project_loads(project):
     assert _starts_and_stops(project) == (1, 1)
     _code, out, _err = _phlo(project, "status", "--json")
     [launch] = json.loads(out)["data"]["interrupted"]
-    with (project / "workflows" / "shop.py").open("a", encoding="utf-8") as workflow:
-        workflow.write("\nimport os\n\nos._exit(9)\n")
+    source = project / "workflows" / "shop.py"
+    working = source.read_text(encoding="utf-8")
+    source.write_text(
+        working + "\nimport pathlib, time\n\npathlib.Path('loading').touch()\ntime.sleep(60)\n",
+        encoding="utf-8",
+    )
+    runner = _runner(project, launch)
+    deadline = time.monotonic() + 60
+    while not (project / "loading").exists():
+        assert time.monotonic() < deadline, "the runner never loaded the project"
+        time.sleep(0.1)
+    runner.terminate()
+    runner.communicate(timeout=30)
+    assert _starts_and_stops(project) == (2, 2)
+    source.write_text(working + "\nimport os\n\nos._exit(9)\n", encoding="utf-8")
     assert _run_as_the_worker_does(project, launch)[0] == 9
-    assert _starts_and_stops(project) == (2, 1)
+    assert _starts_and_stops(project) == (3, 2)
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows cannot send another process Ctrl-C")

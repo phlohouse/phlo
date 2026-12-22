@@ -49,18 +49,19 @@ def main(argv: list[str]) -> int:
             if launch and launch["finished_at"] is None:
                 # Counted before the project loads: that can be what kills it.
                 starts = engine.note_start(store, launch_id)
-            try:
-                project = load_project()
-            except Exception as exc:  # noqa: BLE001  # reason: recorded as the launch's failure
-                return _could_not_load(store, launch_id, job, exc)
-            state = engine.run_launch(
-                launch_id,
-                project=project,
-                store=store,
-                locks=locks,
-                starts=starts,
-                emit=LaunchPrinter(lambda line: click.echo(line), prefix=f"[{job}] "),
-            )
+            with engine.stopping_at_once(store, launch_id):
+                try:
+                    project = load_project()
+                except Exception as exc:  # noqa: BLE001  # reason: recorded as the launch's failure
+                    return _could_not_load(store, launch_id, job, exc)
+                state = engine.run_launch(
+                    launch_id,
+                    project=project,
+                    store=store,
+                    locks=locks,
+                    starts=starts,
+                    emit=LaunchPrinter(lambda line: click.echo(line), prefix=f"[{job}] "),
+                )
         return 0 if state == "success" else 1
     except engine.LaunchBusy as busy:
         click.echo(str(busy), err=True)
