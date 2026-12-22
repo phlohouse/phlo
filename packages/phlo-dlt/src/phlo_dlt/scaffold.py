@@ -62,6 +62,7 @@ Example:
 
 from __future__ import annotations
 
+import ast
 import re
 import sys
 from dataclasses import dataclass
@@ -287,25 +288,35 @@ def _append_missing_imports(path: Path, import_lines: str) -> None:
         if match is None:
             continue
         module, names = match["module"], _imported_names(match)
-        imports = [i for i, line in enumerate(lines) if line.startswith(("import ", "from "))]
+        # Parsed again each time: an import can span lines, and the previous
+        # one moved everything below it.
+        body = ast.parse("".join(lines)).body
+        imports = [node for node in body if isinstance(node, ast.Import | ast.ImportFrom)]
+        future = [node for node in imports if _imported_package(node) == "__future__"]
+        others = [node for node in imports if node not in future]
         existing = next(
             (
-                (i, found)
-                for i in imports
-                if (found := _FROM_IMPORT.match(lines[i])) and found["module"] == module
+                (node.lineno - 1, found)
+                for node in others
+                if (found := _FROM_IMPORT.match(lines[node.lineno - 1]))
+                and found["module"] == module
             ),
             None,
         )
+        # Below the docstring and any __future__ import, which must stay first.
+        header = future or (body[:1] if ast.get_docstring(ast.Module(body, [])) else [])
+        top = header[-1].end_lineno or 0 if header else 0
         if existing is not None:
             index, found = existing
             merged = sorted({*_imported_names(found), *names})
             lines[index] = f"from {module} import {', '.join(merged)}\n"
+        elif not others:
+            lines.insert(top, f"\n{wanted}\n" if top else f"{wanted}\n")
         elif module.partition(".")[0] in sys.stdlib_module_names:
-            first = imports[0] if imports else 0
-            separator = "" if imports and _is_stdlib_import(lines[first]) else "\n"
-            lines.insert(first, f"{wanted}\n{separator}")
+            separator = "" if _imported_package(others[0]) in sys.stdlib_module_names else "\n"
+            lines.insert(others[0].lineno - 1, f"{wanted}\n{separator}")
         else:
-            lines.insert(imports[-1] + 1 if imports else 0, f"{wanted}\n")
+            lines.insert(others[-1].end_lineno or 0, f"{wanted}\n")
     updated = "".join(lines)
     if updated != content:
         path.write_text(updated)
@@ -318,8 +329,9 @@ def _imported_names(match: re.Match[str]) -> list[str]:
     return [name.strip() for name in match["names"].split(",") if name.strip()]
 
 
-def _is_stdlib_import(line: str) -> bool:
-    return line.split()[1].partition(".")[0] in sys.stdlib_module_names
+def _imported_package(node: ast.Import | ast.ImportFrom) -> str:
+    name = node.module or "" if isinstance(node, ast.ImportFrom) else node.names[0].name
+    return name.partition(".")[0]
 
 
 def _schema_runtime_imports(schema_base_module: str, schema_base_name: str) -> str:

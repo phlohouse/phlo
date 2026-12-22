@@ -435,3 +435,30 @@ def test_generated_code_passes_the_projects_own_lint_and_tests(
         env={**os.environ, "PYTHONPATH": str(tmp_path)},
     )
     assert tests.returncode == 0, tests.stdout
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        '"""Shop schemas."""\n\nfrom __future__ import annotations\n\nimport pandera as pa\n',
+        "from __future__ import annotations\n",
+        '"""Shop schemas."""\n',
+        "from pandera.typing import (\n    DataFrame,\n)\n",
+        "",
+    ],
+)
+def test_imports_added_to_an_existing_module_leave_it_valid(tmp_path: Path, header: str) -> None:
+    from phlo_dlt.scaffold import _append_missing_imports
+
+    path = tmp_path / "shop.py"
+    path.write_text(f"{header}\nLIMIT = 1\n")
+    _append_missing_imports(
+        path, "from datetime import datetime\nfrom phlo_pandera.schemas import PhloSchema\n"
+    )
+
+    source = path.read_text()
+    compile(source, "shop.py", "exec")
+    assert "from datetime import datetime\n" in source
+    assert "from phlo_pandera.schemas import PhloSchema\n" in source
+    if header.startswith('"""'):
+        assert source.startswith('"""')
