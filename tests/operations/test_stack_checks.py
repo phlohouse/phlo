@@ -125,7 +125,16 @@ def test_the_copy_runs_beside_the_stores_and_not_beside_opt_in_services(
         SimpleNamespace(run_oneoff=lambda *_args: SimpleNamespace(returncode=0)),
     )
     commands.run_beside("runner", ["phlo", "copy"])
-    assert ran[-1] == ("services", "start", "--service", "catalogue", "--service", "database")
+    assert ran[-1] == (
+        "services",
+        "start",
+        "--ready-timeout",
+        "300",
+        "--service",
+        "catalogue",
+        "--service",
+        "database",
+    )
 
 
 def test_workflows_are_loaded_without_the_engines_that_build_models(

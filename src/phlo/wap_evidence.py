@@ -18,7 +18,6 @@ from typing import Annotated, Any, Literal
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from phlo._attempt import normalize_attempt
-from phlo.capabilities.refs import WAP_REF_PREFIX, is_try_ref, is_wap_ref
 
 _LIMIT = 2 * 1024 * 1024
 _ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
@@ -189,6 +188,9 @@ class WapEvidence:
         Data written on any other ref is already where readers look. A missing
         or unreadable report proves no publication, so it counts as none.
         """
+        # Reading evidence loads nothing but this module (see its docstring).
+        from phlo.capabilities.refs import WAP_REF_PREFIX, is_try_ref, is_wap_ref
+
         if is_try_ref(ref):
             return True
         if not is_wap_ref(ref):
