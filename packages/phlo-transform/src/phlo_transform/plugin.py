@@ -10,6 +10,7 @@ from phlo.capabilities import (
     WorkflowWizardContribution,
 )
 from phlo.plugins.base import AssetProviderPlugin, PluginMetadata, TransformationProviderPlugin
+from phlo.plugins.base.transformation_provider import ViewBuilder
 
 from phlo_transform import __version__
 from phlo_transform.assets import build_transform_asset_specs
@@ -61,6 +62,12 @@ class TransformProvider(TransformationProviderPlugin):
         """Return the function that builds transform asset specs."""
 
         return build_transform_asset_specs
+
+    def get_view_builder(self) -> ViewBuilder:
+        """Return how to create the workspace's models that are views."""
+        from phlo_transform.views import build_views
+
+        return build_views
 
     def get_cli_plugin(self) -> type:
         """Return the ``phlo transform`` command plugin."""

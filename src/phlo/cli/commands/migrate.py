@@ -548,6 +548,199 @@ def migrate_tables_cmd(
         sys.exit(1)
 
 
+@migrate_group.group("history")
+def migrate_history_group() -> None:
+    """Carry run history to another stack: loaded days and run evidence.
+
+    A new stack's orchestrator does not know what the old one loaded, so it
+    shows every day as missing, and loading a day again adds its rows a second
+    time to a table that appends. Run `phlo migrate history save` before you
+    change stack and `phlo migrate history load` once the new one runs.
+    """
+
+
+_history_options = (
+    click.option(
+        "--orchestrator",
+        default=None,
+        help="Orchestrator whose history it is. Defaults to the project's own.",
+    ),
+    click.option(
+        "--local",
+        is_flag=True,
+        help="Work in this process, for an orchestrator that runs on this machine (phlo dev).",
+    ),
+    click.option("--json", "output_json", is_flag=True, help="Emit machine-readable results."),
+)
+
+
+def _with_history_options(function: Any) -> Any:
+    for option in reversed(_history_options):
+        function = option(function)
+    return function
+
+
+def _run_history(
+    action: str,
+    orchestrator: str | None,
+    local: bool,
+    output_json: bool,
+    *,
+    if_any: bool = False,
+) -> None:
+    """Save or load the history where the orchestrator's record can be reached."""
+    from phlo.exceptions import PhloConfigError
+    from phlo.operations.run_history import restore_history, save_history
+
+    if not local:
+        from phlo.cli.commands.exports import run_in_orchestrator
+
+        child = ["phlo", "migrate", "history", action, "--local"]
+        if orchestrator:
+            child += ["--orchestrator", orchestrator]
+        if output_json:
+            child.append("--json")
+        if if_any:
+            child.append("--if-any")
+        status = run_in_orchestrator(child, orchestrator=orchestrator)
+        if status is not None:
+            if status and not output_json:
+                click.echo(
+                    "If the orchestrator runs on this machine (phlo dev), add --local.", err=True
+                )
+            sys.exit(status)
+    try:
+        if action == "save":
+            report = save_history(orchestrator, if_any=if_any)
+        else:
+            report = restore_history(orchestrator)
+    except PhloConfigError as exc:
+        raise click.ClickException(str(exc)) from exc
+    if output_json:
+        echo_json(report.to_dict())
+    elif action == "save":
+        click.echo(
+            f"Saved {report.loads} loads of {report.assets} assets from {report.orchestrator}, "
+            f"and the evidence of {report.runs} runs, in {report.path}."
+        )
+    else:
+        click.echo(
+            f"Gave {report.orchestrator} {report.new_loads} of {report.loads} saved loads"
+            + ("; it already had the rest" if report.new_loads < report.loads else "")
+            + f". Added {report.new_records} evidence records of {report.runs} runs."
+        )
+
+
+@migrate_history_group.command("save")
+@_with_history_options
+@click.option(
+    "--if-any", is_flag=True, help="Save an empty history when the orchestrator never ran."
+)
+@require_mutation_authorization("migrate.history")
+def migrate_history_save_cmd(
+    orchestrator: str | None, local: bool, output_json: bool, if_any: bool
+) -> None:
+    """Save which days are loaded, and the run evidence, in the project's files.
+
+    Run it on the stack you are leaving, while its orchestrator is still
+    there. It replaces an earlier save and changes nothing else.
+    """
+    _run_history("save", orchestrator, local, output_json, if_any=if_any)
+
+
+@migrate_history_group.command("load")
+@_with_history_options
+@require_mutation_authorization("migrate.history")
+def migrate_history_load_cmd(orchestrator: str | None, local: bool, output_json: bool) -> None:
+    """Give the saved history to the stack this project runs on now.
+
+    The orchestrator records each load as done, at the time it really
+    happened, without running anything. What it already has stays, so running
+    this twice is harmless.
+    """
+    _run_history("load", orchestrator, local, output_json)
+
+
+@migrate_group.command("stack")
+@click.argument("target", required=False)
+@click.option("--check", "check_only", is_flag=True, help="Say what would change; change nothing.")
+@click.option("--undo", is_flag=True, help="Return to the stack of the last move.")
+@click.option(
+    "--replace", is_flag=True, help="Replace tables the new stack already has from an earlier move."
+)
+@click.option(
+    "--ignore-sql", is_flag=True, help="Move although some SQL reads differently on the new engine."
+)
+@click.option("--yes", "-y", is_flag=True, help="Do not ask before moving.")
+@click.option("--json", "output_json", is_flag=True, help="Emit machine-readable results.")
+@require_mutation_authorization("migrate.stack", when=lambda params: not params.get("check_only"))
+def migrate_stack_cmd(
+    target: str | None,
+    check_only: bool,
+    undo: bool,
+    replace: bool,
+    ignore_sql: bool,
+    yes: bool,
+    output_json: bool,
+) -> None:
+    """Move this project to another stack: its tables, loaded days and views.
+
+    TARGET is a stack `phlo init --stack` knows. The command checks that your
+    SQL and settings work there, installs its packages, copies every table and
+    reads it back, tells the new orchestrator which days are loaded, creates
+    the views and starts the new stack. If a step fails, the project is put
+    back as it was.
+
+    The old stack's data is never changed, so `--undo` returns to it until the
+    new stack has loaded something. After that, move back with this command.
+    """
+    from phlo.cli.commands.migrate_stack import run_move, run_undo
+    from phlo.operations.stack_move import StackMoveError
+
+    if undo == bool(target):
+        raise click.UsageError("Name the stack to move to, or pass --undo.")
+    try:
+        if undo:
+            run_undo(yes=yes, output_json=output_json)
+        else:
+            run_move(
+                str(target),
+                check_only=check_only,
+                replace=replace,
+                ignore_sql=ignore_sql,
+                yes=yes,
+                output_json=output_json,
+            )
+    except StackMoveError as exc:
+        raise click.ClickException("\n".join([str(exc), *exc.suggestions])) from exc
+
+
+@migrate_group.command("stack-check", hidden=True)
+def migrate_stack_check_cmd() -> None:
+    """Check that the selected providers can do what the assets ask for."""
+    from phlo.config.env import resolve_project_root
+    from phlo.operations.stack_checks import unsupported_policies
+
+    problems = unsupported_policies(resolve_project_root())
+    if problems:
+        raise click.ClickException("\n".join(problems))
+
+
+@migrate_group.command("stack-copy", hidden=True)
+@click.argument("move_id")
+@click.option("--replace", is_flag=True)
+@click.option("--history", is_flag=True)
+@require_mutation_authorization("migrate.stack")
+def migrate_stack_copy_cmd(move_id: str, replace: bool, history: bool) -> None:
+    """Copy a move's tables, history and views; runs beside the stores."""
+    from phlo.config.env import resolve_project_root
+    from phlo.operations.stack_move import copy_into_new_stack
+
+    result = copy_into_new_stack(resolve_project_root(), move_id, replace=replace, history=history)
+    if any(table["state"] == "failed" for table in result["tables"]):
+        sys.exit(1)
+
+
 def _add_schema_migrations() -> None:
     from phlo.cli.commands.schema_migrate import schema_migrate_group
 

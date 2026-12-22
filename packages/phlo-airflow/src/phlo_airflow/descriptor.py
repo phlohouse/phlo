@@ -24,6 +24,8 @@ from phlo.capabilities.specs import AssetCheckSpec, AssetSpec
 from phlo_airflow import naming
 
 EXTRA_KEY = "phlo"
+# On the event of a load another orchestrator did: the run that did it, or "".
+_ACCEPTED_RUN = "accepted_run_id"
 DESCRIPTOR_VERSION = 1
 
 
@@ -97,3 +99,27 @@ def write_extra(
             "ref": ref,
         }
     }
+
+
+def accepted_extra(*, partition: str | None, run_id: str | None) -> dict[str, Any]:
+    """The ``extra`` of the event for a load another orchestrator did."""
+    extra = write_extra(metadata={}, partition=partition, ref=None)
+    extra[EXTRA_KEY][_ACCEPTED_RUN] = run_id or ""
+    return extra
+
+
+def written(extra: Any) -> dict[str, Any]:
+    """What phlo recorded in an asset event's ``extra``."""
+    value = extra.get(EXTRA_KEY) if isinstance(extra, Mapping) else None
+    return value if isinstance(value, dict) else {}
+
+
+def accepted_run_id(write: Mapping[str, Any]) -> str | None:
+    """The run of an accepted load ("" when unknown), or None for Airflow's own write."""
+    run_id = write.get(_ACCEPTED_RUN)
+    return run_id if isinstance(run_id, str) else None
+
+
+def stored_json(value: Any) -> Any:
+    """A JSON column's value, which some of Airflow's tables hold as encoded text."""
+    return json.loads(value) if isinstance(value, str) else value

@@ -9,8 +9,8 @@ import yaml
 from click.testing import CliRunner
 
 import phlo.config.project as project_config
-from phlo.cli.commands.services.utils import PHLO_CONFIG_TEMPLATE
 from phlo.cli.main import cli
+from phlo.cli.templates.project_config import PHLO_CONFIG_TEMPLATE
 from phlo.config.migrations import (
     CURRENT_FORMAT_VERSION,
     STEPS,

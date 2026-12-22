@@ -106,13 +106,13 @@ def _gate_run(spec: AssetSpec, runtime: AirflowRuntime) -> None:
         refuse_unapproved_publish(spec)
 
 
-def _report(spec: AssetSpec, runtime: AirflowRuntime, results: Iterable[Any]) -> dict[str, Any]:
-    """Record materializations and in-band checks; fail on a failed status or blocking check."""
+def _report(
+    spec: AssetSpec, runtime: AirflowRuntime, results: Iterable[Any]
+) -> tuple[dict[str, Any], list[str]]:
+    """Record materializations and in-band checks; return them and what failed."""
     summary, failures = summarise_results(PRODUCER, spec, runtime, results)
     _record_checks(runtime, spec.key, summary["checks"])
-    if failures:
-        raise AssetRunFailed(f"{spec.key}: " + "; ".join(failures))
-    return summary
+    return summary, failures
 
 
 def _record_checks(runtime: AirflowRuntime, asset_key: str, checks: list[dict[str, Any]]) -> None:
@@ -134,6 +134,21 @@ def _record_checks(runtime: AirflowRuntime, asset_key: str, checks: list[dict[st
             }
             for entry in checks
         ],
+    )
+
+
+def _record_failed_writes(runtime: AirflowRuntime, writes: list[dict[str, Any]]) -> None:
+    """Keep what a failing task did write, for which Airflow records no asset event.
+
+    The rows are in the table, so ``phlo migrate history`` has to know them.
+    A staged batch is not: its rows wait on a ref that is never published.
+    """
+    task_instance = runtime.context.get("ti")
+    if task_instance is None or not writes or _staged(runtime):
+        return
+    task_instance.xcom_push(
+        key=naming.FAILED_WRITES_XCOM_KEY,
+        value=[{"asset": write["asset"], "partition": write["partition"]} for write in writes],
     )
 
 
@@ -251,7 +266,10 @@ def run_asset(spec: AssetSpec, resources: Mapping[str, Any], **context: Any) -> 
                 run_id=runtime.run_id,
             )
             raise _fail_without_retry(str(refused)) from refused.__cause__
-        summary = _report(spec, runtime, results)
+        summary, failures = _report(spec, runtime, results)
+        if failures:
+            _record_failed_writes(runtime, summary["materializations"])
+            raise AssetRunFailed(f"{spec.key}: " + "; ".join(failures))
         _record_writes(runtime, summary)
         alerting.record_materialized(spec.key)
         return summary
@@ -310,21 +328,25 @@ def run_group(
                 f"{sorted(unexpected)}"
             )
         summaries = []
+        writes: list[dict[str, Any]] = []
         failures = []
         reasons: dict[str, str] = {}
         by_key = {spec.key: spec for spec in members}
         for key, outcomes in result.outcomes.items():
-            try:
-                summaries.append(_report(by_key[key], runtime, outcomes))
-            except AssetRunFailed as failed:
-                failures.append(str(failed))
-                reasons[key] = str(failed).removeprefix(f"{key}: ")
+            summary, problems = _report(by_key[key], runtime, outcomes)
+            writes.extend(summary["materializations"])
+            if problems:
+                reasons[key] = "; ".join(problems)
+                failures.append(f"{key}: {reasons[key]}")
+            else:
+                summaries.append(summary)
         if reasons or not result.error:
             built = [summary["asset"] for summary in summaries]
             notes.update(group_step_attributes(selected, built, reasons, result.outcomes))
         if result.error:
             failures.append(result.error)
         if failures:
+            _record_failed_writes(runtime, writes)
             raise AssetRunFailed("; ".join(failures))
         for summary in summaries:
             _record_writes(runtime, summary)

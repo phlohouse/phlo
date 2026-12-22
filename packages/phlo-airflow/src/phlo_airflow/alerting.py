@@ -108,6 +108,17 @@ def record_materialized(asset_key: str, at: datetime | None = None) -> None:
         logger.warning("airflow_materialized_record_failed", asset_key=asset_key, error=str(exc))
 
 
+def store_materialized(session: Any, asset_key: str, at: datetime) -> None:
+    """:func:`record_materialized` for code that runs outside an Airflow task."""
+    from airflow.models.variable import Variable
+
+    Variable.set(
+        _variable_key(_MATERIALIZED_PREFIX, asset_key),
+        at.astimezone(UTC).isoformat(),
+        session=session,
+    )
+
+
 def last_materialized(asset_key: str) -> datetime | None:
     """When ``asset_key`` last materialized on Airflow, if it has."""
     from airflow.sdk import Variable

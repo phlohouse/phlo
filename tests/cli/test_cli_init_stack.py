@@ -14,6 +14,12 @@ from phlo.cli.commands.services.utils import (
     installed_query_engines,
 )
 from phlo.cli.main import cli
+from phlo.cli.templates.stacks import (
+    STACKS,
+    current_stack,
+    switch_capabilities,
+    switch_extras,
+)
 
 
 @pytest.mark.parametrize("template", ["minimal", "basic", "csv-batch"])
@@ -126,3 +132,54 @@ def test_dbos_refuses_a_stack_reached_from_inside_docker(tmp_path: Path) -> None
     )
     assert result.exit_code == 2
     assert "use --stack ducklake" in result.output
+
+
+def _pyproject(extras: str) -> str:
+    return f'[project]\nname = "x"\ndependencies = ["phlo[{extras}]>=0.20", "phlo-dlt"]\n'
+
+
+@pytest.mark.parametrize("extras", ["ducklake,files", "airflow,ducklake-core"])
+def test_switching_extras_there_and_back_leaves_the_text_as_it_was(extras: str) -> None:
+    small, big = STACKS["ducklake"], STACKS["lakehouse"]
+    text = _pyproject(extras)
+    assert current_stack(text) is small
+    both = switch_extras(text, small, big, keep_source=True)
+    assert current_stack(both) is None
+    moved = switch_extras(text, small, big, keep_source=False)
+    assert current_stack(moved) is big
+    assert ">=0.20" in moved and "phlo-dlt" in moved
+    assert switch_extras(moved, big, small, keep_source=False) == text
+
+
+def test_switching_providers_keeps_comments_and_other_choices() -> None:
+    small, big = STACKS["ducklake"], STACKS["lakehouse"]
+    text = (
+        "name: shop  # ours\n"
+        "capabilities:\n"
+        "  defaults:\n"
+        "    table_store: ducklake\n"
+        "    catalog: ducklake\n"
+        "    query_engine: duckdb\n"
+        "    orchestrator: airflow\n"
+        "# keep me\n"
+        "schedules: {}\n"
+    )
+    moved = switch_capabilities(text, small, big)
+    assert "# ours" in moved and "# keep me" in moved
+    assert yaml.safe_load(moved)["capabilities"]["defaults"] == {
+        **big.capabilities,
+        "orchestrator": "airflow",
+    }
+    assert yaml.safe_load(switch_capabilities(moved, big, small)) == yaml.safe_load(text)
+
+
+def test_switching_a_project_that_chose_no_providers_selects_the_new_ones() -> None:
+    small, big = STACKS["ducklake"], STACKS["lakehouse"]
+    moved = switch_capabilities("name: shop\n", big, small)
+    assert yaml.safe_load(moved)["capabilities"]["defaults"] == small.capabilities
+
+
+def test_switching_refuses_a_provider_of_another_stack() -> None:
+    text = "capabilities:\n  defaults:\n    table_store: delta\n"
+    with pytest.raises(ValueError, match="table_store: delta"):
+        switch_capabilities(text, STACKS["lakehouse"], STACKS["ducklake"])

@@ -38,7 +38,7 @@ def _emit_error(message: str, output_json: bool, reason: str = "configuration_er
     return 1
 
 
-def run_in_orchestrator(child: list[str]) -> int | None:
+def run_in_orchestrator(child: list[str], *, orchestrator: str | None = None) -> int | None:
     """Run ``child`` in the orchestrator's service container; None when there is no stack."""
     from phlo.cli.commands.services.utils import ensure_phlo_dir
     from phlo.cli.infrastructure.compose import compose_base_cmd, host_identity_exec_args
@@ -50,7 +50,7 @@ def run_in_orchestrator(child: list[str]) -> int | None:
         phlo_dir = ensure_phlo_dir()
     except (SystemExit, click.ClickException):
         return None
-    service = get_active_orchestrator().exec_service_name()
+    service = get_active_orchestrator(orchestrator).exec_service_name()
     if not service:
         return None
     command = [

@@ -29,7 +29,6 @@ from phlo.cli.commands.services.common import (
 from phlo.cli.commands.services.planner import ServiceSelectionPlan, build_service_selection_plan
 from phlo.cli.commands.services.utils import (
     PHLO_CONFIG_FILE,
-    PHLO_CONFIG_TEMPLATE,
     UV_LOCK_METADATA_FILES,
     _get_env_overrides,
     _get_service_overrides,
@@ -56,6 +55,7 @@ from phlo.cli.commands.services.utils import (
 from phlo.cli.infrastructure.secure_files import write_sensitive_file
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import json_option, json_result, user_error
+from phlo.cli.templates.project_config import PHLO_CONFIG_TEMPLATE
 from phlo.config import age_keys
 from phlo.config.layout import SHARED_LAYOUT_MARKER, env_defaults_path, env_secrets_path
 from phlo.config.project import get_enabled_disabled_service_names

@@ -46,6 +46,11 @@ from phlo.logging import get_logger
 logger = get_logger(__name__)
 
 
+def dev_dagster_home(project_root: Path) -> Path:
+    """Where ``phlo dev`` keeps Dagster's runs and loaded partitions."""
+    return project_root / ".phlo" / "state" / "dagster"
+
+
 @refuses_json("it runs until you stop it")
 @click.command("dev")
 @click.option("--host", default="127.0.0.1", help="Host to bind to")
@@ -90,12 +95,14 @@ def dev(host: str, port: int, workflows_path: str) -> None:
     child_env["WORKFLOWS_PATH"] = workflows_path
     child_env.setdefault("PHLO_DAGSTER_DEV", "1")
     child_env["PHLO_PROJECT_PATH"] = str(project_root)
+    # The journal behind `phlo logs`, which the stack's containers keep too.
+    child_env.setdefault("PHLO_RUN_JOURNAL", "true")
     if not child_env.get("DAGSTER_HOME"):
         # Without a home, Dagster keeps runs and loaded partitions in a
         # temporary folder and deletes it when the server stops.
-        dagster_home = project_root / ".phlo" / "state" / "dagster"
-        dagster_home.mkdir(parents=True, exist_ok=True)
-        child_env["DAGSTER_HOME"] = str(dagster_home)
+        home = dev_dagster_home(project_root)
+        home.mkdir(parents=True, exist_ok=True)
+        child_env["DAGSTER_HOME"] = str(home)
 
     click.echo(f"Workflows directory: {workflows_path}")
     click.echo(f"Starting server at http://{host}:{port}\n")
