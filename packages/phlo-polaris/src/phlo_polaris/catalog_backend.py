@@ -12,6 +12,8 @@ import os
 from functools import lru_cache
 from typing import Any
 
+from phlo.config.secrets import require_secret
+
 from phlo_polaris.settings import get_settings
 
 
@@ -30,11 +32,30 @@ def _writer_credential() -> str:
     return get_settings().writer_credential()
 
 
+def s3_access() -> Any:
+    """How this process reaches the object store: Iceberg settings, then the store's own.
+
+    The provider fills what ``ICEBERG_S3_*`` leaves unset, so host-side
+    commands work with any S3 store the project runs.
+    """
+    from phlo.config.env import load_project_env
+    from phlo.plugins.object_store import s3_client_access
+
+    env = load_project_env()
+    return s3_client_access(
+        endpoint=os.environ.get("ICEBERG_S3_ENDPOINT"),
+        access_key=env.get("ICEBERG_S3_ACCESS_KEY"),
+        secret_key=env.get("ICEBERG_S3_SECRET_KEY"),
+        secret_name="ICEBERG_S3_SECRET_KEY",
+    )
+
+
 def _pyiceberg_catalog_config() -> dict[str, Any]:
     from phlo.plugins.object_store import object_store_addressing
 
     settings = get_settings()
     store = object_store_addressing()
+    access = s3_access()
     return {
         "type": "rest",
         "warehouse": settings.polaris_catalog,
@@ -42,13 +63,9 @@ def _pyiceberg_catalog_config() -> dict[str, Any]:
         "credential": _writer_credential(),
         "scope": "PRINCIPAL_ROLE:ALL",
         "oauth2-server-uri": settings.oauth_token_uri(),
-        "s3.endpoint": os.environ.get("ICEBERG_S3_ENDPOINT") or store.endpoint,
-        "s3.access-key-id": os.environ.get("ICEBERG_S3_ACCESS_KEY")
-        or os.environ.get("S3_ACCESS_KEY_ID")
-        or os.environ.get("MINIO_ROOT_USER", "minio"),
-        "s3.secret-access-key": os.environ.get("ICEBERG_S3_SECRET_KEY")
-        or os.environ.get("S3_SECRET_ACCESS_KEY")
-        or os.environ.get("MINIO_ROOT_PASSWORD", ""),
+        "s3.endpoint": access.endpoint,
+        "s3.access-key-id": require_secret(access.access_key, "ICEBERG_S3_ACCESS_KEY"),
+        "s3.secret-access-key": require_secret(access.secret_key, access.secret_name),
         "s3.path-style-access": "true" if store.path_style else "false",
         "s3.region": os.environ.get("ICEBERG_S3_REGION") or store.region,
     }
@@ -60,4 +77,8 @@ def load_pyiceberg_catalog():
     from pyiceberg.catalog import load_catalog
 
     config = _pyiceberg_catalog_config()
-    return load_catalog(name=f"polaris_{config['warehouse']}", **config)
+    from phlo.plugins.object_store import keep_client_storage_address
+
+    return keep_client_storage_address(
+        load_catalog(name=f"polaris_{config['warehouse']}", **config)
+    )

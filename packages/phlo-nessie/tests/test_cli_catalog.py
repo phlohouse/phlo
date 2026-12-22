@@ -40,7 +40,7 @@ def test_pyiceberg_catalog_config_fails_closed_without_a_credential(tmp_path, mo
     monkeypatch.delenv("ICEBERG_S3_SECRET_KEY", raising=False)
     monkeypatch.delenv("MINIO_ROOT_PASSWORD", raising=False)
 
-    with pytest.raises(MissingSecretError, match="ICEBERG_S3_SECRET_KEY"):
+    with pytest.raises(MissingSecretError, match="MINIO_ROOT_PASSWORD"):
         catalog_backend._pyiceberg_catalog_config("main")
 
 
@@ -78,6 +78,7 @@ def test_history_reads_as_dates_and_plain_operations(monkeypatch) -> None:
 
 def test_pyiceberg_catalog_config_uses_nessie_warehouse_identifier(monkeypatch) -> None:
     monkeypatch.setenv("ICEBERG_WAREHOUSE_PATH", "s3://other-lake/other-warehouse")
+    monkeypatch.setenv("ICEBERG_S3_ACCESS_KEY", "phlo")
     monkeypatch.setenv("ICEBERG_S3_SECRET_KEY", "configured")
 
     config = catalog_backend._pyiceberg_catalog_config("main")

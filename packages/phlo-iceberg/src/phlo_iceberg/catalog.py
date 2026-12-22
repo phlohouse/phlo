@@ -33,6 +33,7 @@ from __future__ import annotations
 from functools import lru_cache
 
 from phlo.logging import get_logger
+from phlo.plugins.object_store import keep_client_storage_address
 from pyiceberg.catalog import load_catalog
 
 from phlo_iceberg.settings import get_settings
@@ -80,7 +81,7 @@ def get_catalog(ref: str = "main"):
     )
     catalog_config = get_settings().get_pyiceberg_catalog_config(ref=ref)
     try:
-        catalog = load_catalog(name=f"iceberg_{ref}", **catalog_config)
+        catalog = keep_client_storage_address(load_catalog(name=f"iceberg_{ref}", **catalog_config))
     except Exception:
         logger.error(
             "iceberg_catalog_get_failed",

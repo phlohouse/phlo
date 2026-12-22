@@ -52,21 +52,15 @@ class DeltaSettings(BaseConfig):
         description="S3 endpoint URL for Delta I/O",
     )
     delta_s3_access_key: str = Field(
-        default="minio",
-        validation_alias=AliasChoices(
-            "DELTA_S3_ACCESS_KEY", "S3_ACCESS_KEY_ID", "AWS_ACCESS_KEY_ID", "MINIO_ROOT_USER"
-        ),
-        description="S3 access key for Delta I/O",
+        default="",
+        validation_alias=AliasChoices("DELTA_S3_ACCESS_KEY", "AWS_ACCESS_KEY_ID"),
+        # Unset, the object store's provider supplies its own key.
+        description="S3 access key for Delta I/O (default: the object store's own)",
     )
     delta_s3_secret_key: str = Field(
         default="",
-        validation_alias=AliasChoices(
-            "DELTA_S3_SECRET_KEY",
-            "S3_SECRET_ACCESS_KEY",
-            "AWS_SECRET_ACCESS_KEY",
-            "MINIO_ROOT_PASSWORD",
-        ),
-        description="S3 secret key for Delta I/O",
+        validation_alias=AliasChoices("DELTA_S3_SECRET_KEY", "AWS_SECRET_ACCESS_KEY"),
+        description="S3 secret key for Delta I/O (default: the object store's own)",
     )
     delta_s3_region: str = Field(
         default="us-east-1",
@@ -117,9 +111,22 @@ class DeltaSettings(BaseConfig):
                 from phlo.plugins.object_store import object_store_clients
 
                 self._clients = object_store_clients(store)
-        if self.delta_s3_endpoint:
-            resolved = resolve_url(self.delta_s3_endpoint, port_env_var="MINIO_API_PORT")
-            object.__setattr__(self, "delta_s3_endpoint", resolved)
+        if self._clients is None and str(self.delta_warehouse_path).startswith(("s3://", "s3a://")):
+            # The object store's provider fills the endpoint and keys left unset,
+            # at the address this process reaches it, whichever store it is.
+            from phlo.plugins.object_store import s3_client_access
+
+            access = s3_client_access(
+                endpoint=self.delta_s3_endpoint,
+                access_key=self.delta_s3_access_key,
+                secret_key=self.delta_s3_secret_key,
+                secret_name="DELTA_S3_SECRET_KEY",
+            )
+            object.__setattr__(self, "delta_s3_endpoint", access.endpoint)
+            object.__setattr__(self, "delta_s3_access_key", access.access_key)
+            object.__setattr__(self, "delta_s3_secret_key", access.secret_key)
+        elif self.delta_s3_endpoint:
+            object.__setattr__(self, "delta_s3_endpoint", resolve_url(self.delta_s3_endpoint))
 
     def get_storage_options(self) -> dict[str, str]:
         """Build deltalake storage options dict for S3 access.
@@ -137,7 +144,7 @@ class DeltaSettings(BaseConfig):
         if self._clients is not None:
             return self._clients.delta_storage_options()
         opts: dict[str, str] = {
-            "AWS_ACCESS_KEY_ID": self.delta_s3_access_key,
+            "AWS_ACCESS_KEY_ID": require_secret(self.delta_s3_access_key, "DELTA_S3_ACCESS_KEY"),
             "AWS_SECRET_ACCESS_KEY": require_secret(
                 self.delta_s3_secret_key, "DELTA_S3_SECRET_KEY"
             ),

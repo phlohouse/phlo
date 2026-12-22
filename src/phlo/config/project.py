@@ -13,6 +13,7 @@ import yaml
 from pydantic import TypeAdapter, ValidationError
 
 from phlo.config.cache import project_root_cached
+from phlo.config.env import resolve_project_root
 from phlo.config.process import get_process_settings
 from phlo.config_schema import (
     ApiAuthorizationConfig,
@@ -271,6 +272,15 @@ def get_capability_defaults_from_config(project_root: Path | None = None) -> dic
     if model.object_store is not None:
         defaults["object_store"] = model.object_store.provider
     return defaults
+
+
+def get_service_selection_from_config(
+    project_root: Path | None = None,
+) -> tuple[set[str], set[str]]:
+    """Return the service names the active project's phlo.yaml switches on and off."""
+    return get_enabled_disabled_service_names(
+        load_project_config(resolve_project_root(project_root))
+    )
 
 
 def configured_role_providers(config: Mapping[str, Any] | None) -> dict[str, str]:

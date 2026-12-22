@@ -17,11 +17,15 @@ from functools import lru_cache
 from typing import Any
 
 from phlo.config.env import load_project_env
-from phlo.config.network import resolve_url
 from phlo.config.secrets import require_secret
 from phlo.config.tls import ca_file
 from phlo.logging import get_logger
-from phlo.plugins.object_store import object_store_addressing, object_store_clients
+from phlo.plugins.object_store import (
+    keep_client_storage_address,
+    object_store_addressing,
+    object_store_clients,
+    s3_client_access,
+)
 
 from phlo_nessie.settings import get_settings
 
@@ -54,29 +58,23 @@ def _pyiceberg_catalog_config(ref: str) -> dict[str, Any]:
             **clients.pyiceberg_properties(),
             **tls,
         }
+    # Iceberg's own settings win; the object store's provider fills in the
+    # rest, so host-side catalog access works with any S3 store.
+    access = s3_client_access(
+        endpoint=os.environ.get("ICEBERG_S3_ENDPOINT") or os.environ.get("S3_ENDPOINT"),
+        access_key=env.get("ICEBERG_S3_ACCESS_KEY"),
+        secret_key=env.get("ICEBERG_S3_SECRET_KEY"),
+        secret_name="ICEBERG_S3_SECRET_KEY",
+    )
     return {
         "type": "rest",
         "uri": f"{settings.nessie_iceberg_rest_uri()}/{ref}",
         # Nessie REST catalog endpoints expect the configured warehouse identifier,
         # not its physical S3 location.  The local Nessie service names it "warehouse".
         "warehouse": "warehouse",
-        "s3.endpoint": resolve_url(
-            os.environ.get("ICEBERG_S3_ENDPOINT")
-            or os.environ.get("S3_ENDPOINT")
-            or store.endpoint,
-            port_env_var="MINIO_API_PORT",
-        ),
-        "s3.access-key-id": env.get("ICEBERG_S3_ACCESS_KEY")
-        or env.get("S3_ACCESS_KEY_ID")
-        or env.get("MINIO_ROOT_USER", "minio"),
-        # Fall back to the bundled object store's generated credential, never a
-        # well-known one, so host-side catalog access works in a fresh project.
-        "s3.secret-access-key": require_secret(
-            env.get("ICEBERG_S3_SECRET_KEY")
-            or env.get("S3_SECRET_ACCESS_KEY")
-            or env.get("MINIO_ROOT_PASSWORD"),
-            "ICEBERG_S3_SECRET_KEY",
-        ),
+        "s3.endpoint": access.endpoint,
+        "s3.access-key-id": require_secret(access.access_key, "ICEBERG_S3_ACCESS_KEY"),
+        "s3.secret-access-key": require_secret(access.secret_key, access.secret_name),
         "s3.path-style-access": "true" if store.path_style else "false",
         "s3.region": os.environ.get("ICEBERG_S3_REGION") or store.region,
         **tls,
@@ -103,4 +101,6 @@ def load_pyiceberg_catalog(ref: str = "main"):
         ) from exc
 
     logger.debug("nessie_pyiceberg_catalog_load_requested", ref=ref)
-    return load_catalog(name=f"iceberg_{ref}", **_pyiceberg_catalog_config(ref))
+    return keep_client_storage_address(
+        load_catalog(name=f"iceberg_{ref}", **_pyiceberg_catalog_config(ref))
+    )

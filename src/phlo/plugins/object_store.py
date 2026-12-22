@@ -7,7 +7,7 @@
    selected ``object_store`` capability answers through ``addressing()``.
    phlo.yaml selects it with ``capabilities.defaults.object_store``, an
    ``object_store`` block, or by enabling the service that provides it
-   (``services.enabled: [seaweedfs]``, as in-stack services are bound).
+   (``services.enabled: [rustfs]``, as in-stack services are bound).
 3. Without either, the bundled MinIO layout applies, as it always has.
 
 A provider that phlo.yaml selects but this process cannot load is an error,
@@ -20,13 +20,21 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping
 from typing import Any
+from urllib.parse import urlsplit
 
 from phlo.capabilities.registry import get_capability_registry, register_capability
-from phlo.capabilities.resolver import configured_capability_name, resolve_capability
+from phlo.capabilities.resolver import (
+    configured_capability_name,
+    enabled_provider_name,
+    resolve_capability,
+)
+from phlo.config.network import inside_container, resolve_url
 from phlo.config.object_store import (
     AddressableObjectStore,
     ObjectStoreAddressing,
     ObjectStoreClients,
+    S3Access,
+    S3AccessibleObjectStore,
     addressing_from_environment,
     bundled_addressing,
     selected_store_from_environment,
@@ -72,40 +80,21 @@ def _refuse_missing_selection() -> None:
         )
 
 
-def _enabled_store_name() -> str | None:
-    """The object store whose service phlo.yaml enables, when exactly one is.
-
-    Enabling a store's service (and disabling MinIO) is how a project swaps its
-    in-stack store, and every in-stack service follows it. Clients outside the
-    stack must follow it too, not the installed default.
-    """
-    from phlo.config.project import load_project_config
-
-    try:
-        services = load_project_config().get("services")
-    except Exception:  # an unreadable phlo.yaml is reported where it is loaded
-        return None
-    if not isinstance(services, Mapping):
-        return None
-    enabled = services.get("enabled") or []
-    disabled = set(services.get("disabled") or [])
-    if not isinstance(enabled, list):
-        return None
-    if not get_capability_registry().list("object_store"):
-        _register_object_stores()
-    stores = {spec.name for spec in get_capability_registry().list("object_store")}
-    names = [name for name in enabled if name in stores and name not in disabled]
-    return names[0] if len(set(names)) == 1 else None
-
-
 def _resolved_provider() -> Any | None:
     if not get_capability_registry().list("object_store"):
         _register_object_stores()
-    name = None if configured_capability_name("object_store") else _enabled_store_name()
-    resolution = resolve_capability("object_store", name)
+    resolution = resolve_capability("object_store")
     if resolution is None:
         _refuse_missing_selection()
     return resolution.provider if resolution else None
+
+
+def _enabled_store_name() -> str | None:
+    """The in-stack store phlo.yaml switches on by name, when just one is."""
+    if not get_capability_registry().list("object_store"):
+        _register_object_stores()
+    stores = [spec.name for spec in get_capability_registry().list("object_store")]
+    return enabled_provider_name("object_store", stores)
 
 
 def selected_object_store() -> Any | None:
@@ -166,9 +155,80 @@ def object_store_clients(
     )
 
 
+def s3_client_access(
+    *,
+    endpoint: str | None = None,
+    access_key: str | None = None,
+    secret_key: str | None = None,
+    secret_name: str,
+) -> S3Access:
+    """Fill in how this process reaches the project's S3 object store.
+
+    Values the caller has (its own settings, which a generated container sets)
+    win. The rest come from the store's provider, so a command on the host
+    reaches MinIO, RustFS or a bucket outside the stack at its published address
+    with its own keys, without naming any store. The address the stack's
+    services use for that store means nothing on the host, so there it is
+    replaced by the provider's too. A key nobody has is empty, and the caller
+    refuses to go on without it, naming ``secret_name``: the store's own secret
+    when a provider answers, else the caller's setting passed here.
+    """
+    if not (endpoint and access_key and secret_key and inside_container()):
+        provider = _resolved_provider()
+        if isinstance(provider, S3AccessibleObjectStore):
+            own = provider.s3_access()
+            if not endpoint or (
+                not inside_container() and _same_host(endpoint, provider.addressing().endpoint)
+            ):
+                endpoint = own.endpoint
+            access_key = access_key or own.access_key
+            if not secret_key:
+                secret_key, secret_name = own.secret_key, own.secret_name
+    return S3Access(
+        endpoint=resolve_url(endpoint or object_store_addressing().endpoint),
+        access_key=access_key or "",
+        secret_key=secret_key or "",
+        secret_name=secret_name,
+    )
+
+
+# Storage addresses a REST catalog server may hand back with each table.
+_CLIENT_ADDRESS_KEYS = ("s3.endpoint",)
+
+
+def keep_client_storage_address(catalog: Any) -> Any:
+    """Make a PyIceberg REST catalog read table files at this process's address.
+
+    A REST catalog server (Nessie, Polaris) returns, with every table, the
+    object store address the stack's services use, and PyIceberg prefers it to
+    the client's own. On the host that address does not resolve, so table reads
+    from a host-side command fail. The client's address is the one that is
+    right for this process, inside the stack or not, so it is kept.
+    """
+    properties = getattr(catalog, "properties", None)
+    if not isinstance(properties, Mapping):
+        return catalog
+    pinned = {key: properties[key] for key in _CLIENT_ADDRESS_KEYS if properties.get(key)}
+    load_file_io = getattr(catalog, "_load_file_io", None)
+    if not pinned or not callable(load_file_io):
+        return catalog
+
+    def _load_file_io(properties: Mapping[str, Any] | None = None, location: str | None = None):
+        return load_file_io({**(properties or {}), **pinned}, location)
+
+    catalog._load_file_io = _load_file_io
+    return catalog
+
+
+def _same_host(url: str, other: str) -> bool:
+    return (urlsplit(url).hostname or "") == (urlsplit(other).hostname or "")
+
+
 __all__ = [
     "enabled_object_store",
+    "keep_client_storage_address",
     "object_store_addressing",
     "object_store_clients",
+    "s3_client_access",
     "selected_object_store",
 ]

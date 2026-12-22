@@ -28,7 +28,8 @@ depends_on:
 client_of: [query_engine, telemetry, observability]
 
 # Optional: with a data catalogue service enabled, /api/v1/catalog proxies to it.
-uses: [data_catalog]
+# The API reads table files itself, from whichever object store the stack runs.
+uses: [data_catalog, object_store]
 
 # With the sign-in gateway in the stack, the Phlo API is published through it
 # and only after sign-in.
@@ -68,6 +69,16 @@ compose:
         PHLO_V1_ENVIRONMENTS: ${PHLO_V1_ENVIRONMENTS:-}
         # Dropped unless a data_catalog service (phlo-catalog) is enabled.
         PHLO_CATALOG_URL: "{{data_catalog.url}}"
+        AWS_REGION: "{{object_store.region?}}"
+        S3_ENDPOINT: "{{object_store.endpoint}}"
+        S3_PATH_STYLE_ACCESS: "{{object_store.path_style?}}"
+        AWS_ACCESS_KEY_ID: "{{object_store.access_key?}}"
+        ICEBERG_S3_ACCESS_KEY: "{{object_store.access_key?}}"
+        ICEBERG_S3_ENDPOINT: "{{object_store.endpoint}}"
+        ICEBERG_S3_REGION: "{{object_store.region?}}"
+        PHLO_OBJECT_STORE_ROOT: "{{object_store.root}}"
+        PHLO_OBJECT_STORE_SELECTED: "{{object_store.selected}}"
+        ICEBERG_WAREHOUSE_PATH: "{{object_store.root}}/warehouse"
         PHLO_V1_MAINTENANCE_WINDOWS: ${PHLO_V1_MAINTENANCE_WINDOWS:-}
         PHLO_V1_PREVIEW_SERVER_LIMITS_CONFIGURED: ${PHLO_V1_PREVIEW_SERVER_LIMITS_CONFIGURED:-}
         PHLO_V1_PREVIEW_CATALOGS: ${PHLO_V1_PREVIEW_CATALOGS:-}
@@ -487,6 +498,8 @@ dev:
 secret_env:
     user: "999:999"
     variables:
+        AWS_SECRET_ACCESS_KEY: "{{object_store.secret_key?}}"
+        ICEBERG_S3_SECRET_KEY: "{{object_store.secret_key?}}"
         PHLO_AUTH_JWT_SECRET: ${PHLO_AUTH_JWT_SECRET:-}
         PHLO_AUDIT_HMAC_KEY: ${PHLO_AUDIT_HMAC_KEY:-}
         PHLO_SIGNATURE_HMAC_KEY: ${PHLO_SIGNATURE_HMAC_KEY:-}
@@ -522,5 +535,7 @@ tls:
     client: true
     compose:
         environment:
+            S3_ENDPOINT: "{{object_store.tls_endpoint}}"
+            ICEBERG_S3_ENDPOINT: "{{object_store.tls_endpoint}}"
             TRINO_URL: ${TRINO_URL:-https://trino:8080}
             NESSIE_URL: ${NESSIE_URL:-https://nessie:19120/api/v2}

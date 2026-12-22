@@ -50,6 +50,9 @@ def test_trino_and_pyiceberg_use_saved_oauth_identity_not_principal_name(monkeyp
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     monkeypatch.setenv("POLARIS_WRITER_CLIENT_ID", "writer")
     monkeypatch.setenv("POLARIS_WRITER_CLIENT_SECRET", "unused-generated-env-secret")
+    # Object store keys fail closed, so a project must have generated one.
+    monkeypatch.setenv("ICEBERG_S3_ACCESS_KEY", "phlo")
+    monkeypatch.setenv("ICEBERG_S3_SECRET_KEY", "generated")
     path = tmp_path / ".phlo" / "polaris-principals.json"
     path.parent.mkdir()
     path.write_text(json.dumps({"writer": "issued-oauth-id:issued-oauth-secret"}))

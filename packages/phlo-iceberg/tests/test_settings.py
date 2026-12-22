@@ -6,6 +6,7 @@ from __future__ import annotations
 import socket
 
 import pytest
+from phlo_minio.settings import get_settings as get_minio_settings
 
 from phlo_iceberg.settings import IcebergSettings
 
@@ -13,7 +14,10 @@ from phlo_iceberg.settings import IcebergSettings
 @pytest.fixture(autouse=True)
 def _generated_s3_secret(monkeypatch: pytest.MonkeyPatch) -> None:
     # `phlo services init` generates this; tests stand in for it.
+    monkeypatch.setenv("ICEBERG_S3_ACCESS_KEY", "phlo")
     monkeypatch.setenv("ICEBERG_S3_SECRET_KEY", "generated")
+    # Read each test's own ports, not those an earlier test's settings cached.
+    get_minio_settings.cache_clear()
 
 
 def test_get_pyiceberg_catalog_config_resolves_host_service_urls(monkeypatch) -> None:
