@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import runpy
+import sys
 from typing import Any
 
 import pytest
@@ -116,3 +118,13 @@ def test_the_client_signs_for_the_projects_gateway(monkeypatch) -> None:
     monkeypatch.setattr("phlo_seaweedfs.settings.get_settings", lambda: settings)
     monkeypatch.setattr(hooks, "get_settings", lambda: settings)
     assert hooks._client().meta.endpoint_url == f"http://{settings.seaweedfs_endpoint()}"
+
+
+def test_the_module_runs_as_the_manifests_hook_command(monkeypatch, capsys) -> None:
+    """``python -m phlo_seaweedfs.hooks`` hands its arguments to ``main``."""
+    monkeypatch.delitem(sys.modules, "phlo_seaweedfs.hooks")
+    monkeypatch.setattr(sys, "argv", ["hooks", "other"])
+    with pytest.raises(SystemExit) as stopped:
+        runpy.run_module("phlo_seaweedfs.hooks", run_name="__main__")
+    assert stopped.value.code == 2
+    assert "usage" in capsys.readouterr().err

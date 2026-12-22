@@ -83,3 +83,16 @@ def test_minio_resource_provider_exposes_object_store(monkeypatch) -> None:
     assert store.metadata["type"] == "s3"
     assert store.metadata["storage_system"] == "s3"
     assert store.metadata["endpoint"] == store.provider.to_sling_connection()["endpoint"]
+
+
+def test_clients_get_the_published_address_and_the_stores_own_keys(monkeypatch) -> None:
+    """A client in this process gets MinIO's root keys and the published address."""
+    from phlo_minio.settings import MinioSettings
+
+    settings = MinioSettings(minio_root_user="lake-user", minio_root_password="generated")
+    monkeypatch.setattr("phlo_minio.settings.get_settings", lambda: settings)
+    access = MinioObjectStoreProvider().s3_access()
+    assert access.endpoint == settings.minio_url()
+    assert (access.access_key, access.secret_key) == ("lake-user", "generated")
+    assert access.secret_name == "MINIO_ROOT_PASSWORD"
+    assert "generated" not in repr(access)
