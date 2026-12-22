@@ -459,6 +459,24 @@
       "replacement": "phlo schema list --json",
       "decision": "Every command takes --json; --format json was retired with no users, before 1.0.0.",
       "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo init --stack",
+      "change": "changed",
+      "replacement": "ducklake is now puddle and lakehouse is now lake.",
+      "decision": "Maintainer decision 2026-12-22 (ADR 0140): the stacks are puddle, pond and lake. Pre-1.0 with no users outside the maintainer, so the old names went outright, with no aliases.",
+      "without_deprecation": true,
+      "changed_in": "0.21.0"
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo init --transform",
+      "change": "changed",
+      "replacement": "Its default follows the stack: pass --transform dbt to keep dbt on a puddle.",
+      "decision": "Maintainer decision 2026-12-22 (ADR 0140): each stack starts on its own SQL engine.",
+      "without_deprecation": true,
+      "changed_in": "0.21.0"
     }
   ]
 }
