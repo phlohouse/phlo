@@ -4,9 +4,9 @@ name: WAP matrix
 # mixing dlt, dbt, seeds and exports, incremental models, failing checks,
 # retries, approval, overlapping runs, cron, watch, backfill, and recovery
 # from interrupted, dead or unprepared launches) on a fresh
-# `phlo init` lakehouse, on Dagster and Airflow, with and without TLS.
+# `phlo init` lakehouse, on Dagster (with and without TLS), Airflow and DBOS.
 # Nightly runs all of it, and is the only run with TLS. A pull request that
-# changes WAP itself runs Dagster, and Airflow when it changes phlo-airflow.
+# changes WAP itself runs Dagster, and Airflow or DBOS when it changes theirs.
 
 on:
   workflow_call:
@@ -23,6 +23,8 @@ on:
       - src/phlo/orchestrators/wap/**
       - packages/phlo-dagster/src/phlo_dagster/wap_*.py
       - packages/phlo-airflow/src/phlo_airflow/wap*.py
+      - packages/phlo-dbos/src/phlo_dbos/wap.py
+      - packages/phlo-dbos/src/phlo_dbos/engine.py
       - src/phlo/wap_discard.py
       - src/phlo/cli/launcher_link.py
       - src/phlo/capabilities/orchestrator_reads.py

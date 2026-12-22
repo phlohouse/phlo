@@ -100,6 +100,7 @@ def run_row(run: OrchestratorRun) -> dict[str, Any]:
     return {
         "__typename": "Run",
         "runId": run.run_id,
+        "launchRunId": run.launch_run_id,
         "status": run.status,
         "creationTime": _seconds(run.created_at),
         "startTime": _seconds(run.started_at),
@@ -259,6 +260,7 @@ def check_execution(item: OrchestratorCheckExecution) -> dict[str, Any]:
         },
         "run": {
             "runId": item.run_id,
+            "launchRunId": item.run.launch_run_id if item.run else None,
             "tags": tag_list(item.run.tags if item.run else {}),
             "repositoryOrigin": {
                 "repositoryLocationName": item.run.location if item.run else "",

@@ -39,6 +39,8 @@ class StepFailed(RuntimeError):
         super().__init__(message, retryable)
         self.message = message
         self.retryable = retryable
+        # What assets that failed had reported: writes that happened, and check results.
+        self.reported: list[dict[str, Any]] = []
 
     def __str__(self) -> str:
         return self.message

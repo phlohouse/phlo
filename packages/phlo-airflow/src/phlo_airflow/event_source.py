@@ -9,52 +9,11 @@ does not wait on the one it does not run.
 
 from __future__ import annotations
 
-from typing import Any
-
 from phlo.capabilities import CapabilitySupport, EventSourceSpec
-from phlo.capabilities.events import EventSourceInvalid, EventSourceUnavailable
-from phlo.capabilities.orchestrator_reads import (
-    OrchestratorActionRefused,
-    OrchestratorInvalid,
-    OrchestratorUnavailable,
-)
+from phlo.orchestrators.read_model_support import ReadModelEventSource
 from phlo.plugins.base import PluginMetadata, ResourceProviderPlugin
 
 from phlo_airflow.read_model import AirflowReadModel
-
-
-def run_row(run: Any) -> dict[str, Any]:
-    """One run in the shared run-row shape."""
-    return {
-        "runId": run.run_id,
-        "status": run.status,
-        "tags": [{"key": key, "value": value} for key, value in sorted(run.tags.items())],
-        "repositoryOrigin": {"repositoryLocationName": run.location},
-    }
-
-
-class AirflowEventSource:
-    """Lists Airflow's location and recent runs for the environment feed."""
-
-    def __init__(self, model: AirflowReadModel | None = None) -> None:
-        self._model = model or AirflowReadModel()
-
-    async def locations(self) -> set[str]:
-        try:
-            return await self._model.locations()
-        except (OrchestratorUnavailable, OrchestratorActionRefused) as exc:
-            raise EventSourceUnavailable(str(exc)) from exc
-        except OrchestratorInvalid as exc:
-            raise EventSourceInvalid(str(exc)) from exc
-
-    async def list_runs(self, limit: int) -> list[dict[str, Any]]:
-        try:
-            page = await self._model.list_runs(limit=limit)
-        except (OrchestratorUnavailable, OrchestratorActionRefused) as exc:
-            raise EventSourceUnavailable(str(exc)) from exc
-        except OrchestratorInvalid as exc:
-            raise EventSourceInvalid(str(exc)) from exc
-        return [run_row(run) for run in page.runs]
 
 
 class AirflowEventSourceProvider(ResourceProviderPlugin):
@@ -80,7 +39,7 @@ class AirflowEventSourceProvider(ResourceProviderPlugin):
         return [
             EventSourceSpec(
                 name="airflow",
-                provider=AirflowEventSource(),
+                provider=ReadModelEventSource(AirflowReadModel()),
                 metadata={"service_id": "airflow"},
                 support=CapabilitySupport(),
             )

@@ -1,4 +1,4 @@
-"""Decide what is due: cron schedules, watched sources, alerts and retention.
+"""Decide what is due: cron schedules, watched sources, alerts, retention and publishing.
 
 Each decision writes its launch to the run database first and its cursor
 second. A launch's id is derived from what caused it (the cron slot, the
@@ -30,7 +30,8 @@ from phlo.orchestrators.asset_selection import resolve_selection
 from phlo.orchestrators.partition_windows import scheduled_partition_key
 from phlo.orchestrators.platform_jobs import enforce_retention, freshness_events
 
-from phlo_dbos import reporting
+from phlo_dbos import reporting, wap
+from phlo_dbos.locks import Locks
 from phlo_dbos.project import Project, plan_tick
 from phlo_dbos.store import Store
 
@@ -40,6 +41,24 @@ _NAMESPACE = uuid.UUID("0d5d9d46-0f2e-4bb6-8a0e-3a5f0c1f7a52")
 ALERTS_SECONDS = 60.0
 # Daily, off the hour so it does not queue behind midnight ingestion runs.
 RETENTION_CRON = "17 3 * * *"
+# Launches publish themselves; this catches approvals and launches whose process died.
+PUBLISH_SECONDS = 15.0
+WAP_CLEANUP_CRON = "7 * * * *"
+
+
+def schedule_job(expression: str) -> str:
+    """The job name of the runs a cron schedule starts."""
+    return f"schedule {expression}"
+
+
+def watch_job(key: str) -> str:
+    """The job name of the runs a watched source starts."""
+    return f"watch {key}"
+
+
+def stopped_cursor(job: str) -> str:
+    """The cursor that is true while someone stopped a schedule or watch."""
+    return f"stopped:{job}"
 
 
 def _launch_id(*parts: object) -> str:
@@ -56,6 +75,7 @@ class Schedules:
 
     project: Project
     store: Store
+    locks: Locks
     say: Callable[[str], None]
     _crons: dict[str, tuple[cron.CronSchedule, list[str]]] = field(default_factory=dict)
     _watches: dict[str, list[str]] = field(default_factory=dict)
@@ -65,6 +85,8 @@ class Schedules:
     _next_alerts: float = 0.0
     _alerts: bool = False
     _retention: bool = False
+    _wap: bool = False
+    _next_publish: float = 0.0
 
     def __post_init__(self) -> None:
         from phlo.alerts import alerts_enabled
@@ -94,6 +116,7 @@ class Schedules:
         self._pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="phlo-watch")
         self._alerts = alerts_enabled()
         self._retention = bool(collect_policies())
+        self._wap = wap.enabled()
 
     def describe(self) -> list[str]:
         """What will run, one line each, for the worker's log."""
@@ -108,7 +131,19 @@ class Schedules:
             lines.append("alerts: every minute")
         if self._retention:
             lines.append(f"retention: {RETENTION_CRON} (UTC)")
+        if self._wap:
+            lines.append(f"publishing staged runs: every {PUBLISH_SECONDS:g} seconds")
         return lines
+
+    def jobs(self) -> list[dict[str, Any]]:
+        """Each schedule and watch as the job its runs carry, for readers of the run database."""
+        return [
+            {"name": schedule_job(text), "cron": text, "assets": keys}
+            for text, (_schedule, keys) in sorted(self._crons.items())
+        ] + [
+            {"name": watch_job(key), "cron": None, "assets": keys}
+            for key, keys in sorted(self._watches.items())
+        ]
 
     def tick(self, now: datetime | None = None) -> None:
         """Start whatever is due at ``now`` (UTC)."""
@@ -124,6 +159,27 @@ class Schedules:
             slot = self._due_slot("retention", cron.parse(RETENTION_CRON), moment)
             if slot is not None and self._start_job("retention", enforce_retention):
                 self.store.set_cursor("retention", slot)
+        if self._wap:
+            self._tick_wap(moment)
+
+    def _tick_wap(self, now: datetime) -> None:
+        self._start_job(
+            "staging requests", lambda: wap.take_requests(self.store, self.project, self.say)
+        )
+        if time.monotonic() >= self._next_publish:
+            self._next_publish = time.monotonic() + PUBLISH_SECONDS
+            self._start_job("publishing", self._publish_staged)
+        slot = self._due_slot("wap_cleanup", cron.parse(WAP_CLEANUP_CRON), now)
+        if slot is not None and self._start_job(
+            "staging cleanup", lambda: wap.clean(self.store, self.locks)
+        ):
+            self.store.set_cursor("wap_cleanup", slot)
+
+    def _publish_staged(self) -> None:
+        cursor = self.store.cursor("wap_promotion")
+        reached = wap.publish(self.store, self.locks, self.project, cursor=cursor, wait=60.0)
+        if reached and reached != cursor:
+            self.store.set_cursor("wap_promotion", reached)
 
     def close(self) -> None:
         """Stop polling."""
@@ -146,6 +202,10 @@ class Schedules:
     ) -> None:
         source = f"schedule:{text}"
         slot = self._due_slot(source, schedule, now)
+        if slot is not None and self.store.cursor(stopped_cursor(schedule_job(text))):
+            # Slots of a stopped schedule are gone: it starts again from its next one.
+            self.store.set_cursor(source, slot)
+            return
         if slot is None or self.store.unfinished(source):
             return
         at = datetime.fromisoformat(slot).replace(tzinfo=UTC)
@@ -156,8 +216,12 @@ class Schedules:
             at,
             origin="schedule",
             source=source,
-            job=f"schedule {text}",
-            tags={"phlo/trigger": "schedule", "phlo/scheduled_for": at.isoformat()},
+            job=schedule_job(text),
+            tags={
+                "phlo/trigger": "schedule",
+                "phlo/schedule_name": schedule_job(text),
+                "phlo/scheduled_for": at.isoformat(),
+            },
         )
         self.store.set_cursor(source, slot)
 
@@ -196,7 +260,9 @@ class Schedules:
             return
         if time.monotonic() < self._next_poll.get(key, 0.0):
             return
-        if self.store.unfinished(f"watch:{key}"):
+        if self.store.unfinished(f"watch:{key}") or self.store.cursor(
+            stopped_cursor(watch_job(key))
+        ):
             return
         run = self.project.assets[key].run
         assert run is not None and run.watch is not None
@@ -221,8 +287,8 @@ class Schedules:
             now,
             origin="watch",
             source=source,
-            job=f"watch {key}",
-            tags={"phlo/trigger": "watch"},
+            job=watch_job(key),
+            tags={"phlo/trigger": "watch", "phlo/sensor_name": watch_job(key)},
         )
         self.store.set_cursor(source, {"change": change, "count": count})
 
@@ -263,7 +329,7 @@ class Schedules:
         from phlo.alerts import collect_source_events, notify
 
         events, state = collect_source_events(self.store.cursor("alert_sources") or {})
-        written = self.store.last_materialized()
+        written = self.store.last_loaded()
 
         def last(key: str) -> datetime | None:
             moment = written.get(key)

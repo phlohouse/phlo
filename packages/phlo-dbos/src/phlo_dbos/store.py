@@ -28,7 +28,7 @@ launches = sa.Table(
     "launches",
     metadata,
     sa.Column("launch_id", sa.Text, primary_key=True),
-    # What started it: cli, schedule or watch.
+    # What started it: cli, schedule, watch or observatory.
     sa.Column("origin", sa.Text, nullable=False),
     # The schedule or watch it belongs to, so the next one waits for it.
     sa.Column("source", sa.Text),
@@ -42,6 +42,8 @@ launches = sa.Table(
     sa.Column("stops", sa.Integer, nullable=False, default=0),
     sa.Column("host", sa.Text),
     sa.Column("pid", sa.Integer),
+    # Set by whoever wants it cancelled; the process running it looks for this.
+    sa.Column("cancel_requested", sa.Text),
     sa.Column("error", sa.Text),
 )
 
@@ -79,6 +81,19 @@ asset_runs = sa.Table(
     sa.Index("asset_runs_by_asset", "asset", "started_at"),
 )
 
+# The newest write of each asset and partition, which outlives the record of the run
+# that made it: a day that looks unloaded would be loaded, and appended, twice.
+loads = sa.Table(
+    "loads",
+    metadata,
+    sa.Column("asset", sa.Text, primary_key=True),
+    # Empty for an asset without partitions: a key cannot hold NULL.
+    sa.Column("partition_key", sa.Text, primary_key=True),
+    sa.Column("loaded_at", sa.Float, nullable=False),
+    # Another orchestrator's when the load was taken over (phlo migrate history).
+    sa.Column("run_id", sa.Text),
+)
+
 cursors = sa.Table(
     "cursors",
     metadata,
@@ -93,6 +108,14 @@ def _schema_part(project: str) -> str:
     if plain == project and len(plain) <= 40:
         return plain
     return f"{plain[:40]}_{hashlib.sha256(project.encode()).hexdigest()[:8]}"
+
+
+def has_database(url: str) -> bool:
+    """Whether a run database can be there; only a missing SQLite file says no."""
+    parsed = sa.engine.make_url(url)
+    if parsed.get_backend_name() != "sqlite":
+        return True
+    return bool(parsed.database) and Path(str(parsed.database)).is_file()
 
 
 def _row(row: Any) -> dict[str, Any]:
@@ -204,6 +227,19 @@ class Store:
         with self._db.connect() as db:
             return [_row(row) for row in db.execute(query.order_by(launches.c.created_at))]
 
+    def ended_after(self, moment: float) -> list[dict[str, Any]]:
+        """Launches that ended after ``moment``, oldest first."""
+        query = sa.select(launches).where(launches.c.finished_at > moment)
+        with self._db.connect() as db:
+            return [_row(row) for row in db.execute(query.order_by(launches.c.finished_at))]
+
+    def set_tags(self, launch_id: str, tags: Mapping[str, str]) -> None:
+        """Replace the tags a launch's runs carry."""
+        this = launches.c.launch_id == launch_id
+        with self._db.begin() as db:
+            plan = db.execute(sa.select(launches.c.plan).where(this)).scalar_one()
+            db.execute(sa.update(launches).where(this).values(plan={**plan, "tags": dict(tags)}))
+
     def start_launch(self, launch_id: str, *, host: str, pid: int) -> int:
         """Note a runner taking the launch; returns how many have, this one included."""
         with self._db.begin() as db:
@@ -226,6 +262,23 @@ class Store:
                 .where(launches.c.launch_id == launch_id)
                 .values(stops=launches.c.stops + 1)
             )
+
+    def request_cancel(self, launch_id: str, reason: str) -> bool:
+        """Ask for a launch to be cancelled; False when it had ended."""
+        with self._db.begin() as db:
+            asked = db.execute(
+                sa.update(launches)
+                .where(launches.c.launch_id == launch_id, launches.c.state.in_(UNFINISHED))
+                .values(cancel_requested=sa.func.coalesce(launches.c.cancel_requested, reason))
+            )
+        return bool(asked.rowcount)
+
+    def cancel_requested(self, launch_id: str) -> str | None:
+        """Why the launch is to be cancelled, when someone asked for that."""
+        with self._db.connect() as db:
+            return db.execute(
+                sa.select(launches.c.cancel_requested).where(launches.c.launch_id == launch_id)
+            ).scalar_one_or_none()
 
     def finish_launch(self, launch_id: str, state: str, error: str | None = None) -> None:
         """End a launch; anything in it that never ended ends the same way."""
@@ -302,6 +355,88 @@ class Store:
                 .values(state=state, finished_at=sa.func.coalesce(runs.c.finished_at, time.time()))
             )
             return _row(db.execute(sa.select(runs).where(runs.c.run_id == run_id)).one())
+
+    def list_runs(
+        self,
+        *,
+        limit: int,
+        offset: int = 0,
+        job: str | None = None,
+        states: Sequence[str] = (),
+        cancelling: bool | None = None,
+        run_ids: Sequence[str] | None = None,
+    ) -> list[dict[str, Any]]:
+        """Runs newest first, each with its launch's ``created_at``, ``tags`` and ``cancelling``.
+
+        ``cancelling`` keeps only runs whose launch was (or was not) asked to cancel.
+        """
+        query = sa.select(
+            runs,
+            launches.c.created_at,
+            launches.c.plan,
+            launches.c.cancel_requested,
+        ).join(launches, launches.c.launch_id == runs.c.launch_id)
+        if job is not None:
+            query = query.where(runs.c.job == job)
+        if states:
+            query = query.where(runs.c.state.in_(states))
+        if cancelling is not None:
+            asked = launches.c.cancel_requested
+            query = query.where(asked.is_not(None) if cancelling else asked.is_(None))
+        if run_ids is not None:
+            query = query.where(runs.c.run_id.in_(run_ids))
+        query = query.order_by(
+            launches.c.created_at.desc(), launches.c.launch_id, runs.c.position.desc()
+        )
+        with self._db.connect() as db:
+            found = [_row(row) for row in db.execute(query.limit(limit).offset(offset))]
+        for row in found:
+            row["tags"] = row.pop("plan")["tags"]
+        return found
+
+    def assets_in(self, run_ids: Sequence[str]) -> dict[str, list[dict[str, Any]]]:
+        """What each of the runs did to its assets, in the order it built them."""
+        found: dict[str, list[dict[str, Any]]] = {run_id: [] for run_id in run_ids}
+        query = (
+            sa.select(asset_runs)
+            .where(asset_runs.c.run_id.in_(run_ids))
+            .order_by(asset_runs.c.unit, asset_runs.c.asset)
+        )
+        with self._db.connect() as db:
+            for row in db.execute(query):
+                found[row.run_id].append(_row(row))
+        return found
+
+    def writes(self, assets: Sequence[str], *, per_asset: int) -> list[dict[str, Any]]:
+        """The newest ``per_asset`` writes of each asset, newest first."""
+        return self._newest(assets, asset_runs.c.materialized_at, per_asset)
+
+    def ended_builds(self, asset: str, *, limit: int) -> list[dict[str, Any]]:
+        """The newest builds of an asset that ended with a result, which holds its checks."""
+        rows = self._newest([asset], asset_runs.c.finished_at, limit, asset_runs.c.result)
+        return [row for row in rows if row["result"]]
+
+    def _newest(
+        self, assets: Sequence[str], moment: Any, per_asset: int, needs: Any = None
+    ) -> list[dict[str, Any]]:
+        rank = (
+            sa.func.row_number()
+            .over(partition_by=asset_runs.c.asset, order_by=moment.desc())
+            .label("newest")
+        )
+        ranked = sa.select(asset_runs, rank).where(
+            asset_runs.c.asset.in_(assets), moment.is_not(None)
+        )
+        if needs is not None:
+            ranked = ranked.where(needs.is_not(None))
+        inner = ranked.subquery()
+        query = (
+            sa.select(inner)
+            .where(inner.c.newest <= per_asset)
+            .order_by(inner.c[moment.name].desc())
+        )
+        with self._db.connect() as db:
+            return [_row(row) for row in db.execute(query)]
 
     def runs_of(self, launch_id: str) -> list[dict[str, Any]]:
         """A launch's runs in order."""
@@ -382,12 +517,81 @@ class Store:
             return {row.asset: _row(row) for row in db.execute(query)}
 
     def last_materialized(self) -> dict[str, float]:
-        """When each asset's data was last written."""
+        """When each asset's data was last written, by a run of this store."""
         query = sa.select(asset_runs.c.asset, sa.func.max(asset_runs.c.materialized_at)).group_by(
             asset_runs.c.asset
         )
         with self._db.connect() as db:
             return {asset: moment for asset, moment in db.execute(query) if moment is not None}
+
+    def last_loaded(self) -> dict[str, float]:
+        """When each asset's data was last written, also before the project came here."""
+        newest = sa.func.max(loads.c.loaded_at).label("moment")
+        query = sa.select(loads.c.asset, newest).group_by(loads.c.asset)
+        with self._db.connect() as db:
+            moments = {row.asset: row.moment for row in db.execute(query)}
+        for asset, moment in self.last_materialized().items():
+            moments[asset] = max(moment, moments.get(asset, moment))
+        return moments
+
+    # Loads
+
+    def note_loads(self, run_id: str, assets: Iterable[str]) -> None:
+        """Record what a run wrote of these assets as the newest load of its partition."""
+        self._note_loads(asset_runs.c.run_id == run_id, asset_runs.c.asset.in_(list(assets)))
+
+    def note_launch_loads(self, launch_id: str) -> None:
+        """Record everything a launch wrote, once it is where readers look."""
+        self._note_loads(asset_runs.c.launch_id == launch_id)
+
+    def _note_loads(self, *which: Any) -> None:
+        with self._db.begin() as db:
+            written = [
+                {
+                    "asset": row.asset,
+                    "partition_key": row.partition_key or "",
+                    "loaded_at": row.materialized_at,
+                    "run_id": row.run_id,
+                }
+                for row in db.execute(
+                    sa.select(asset_runs).where(*which, asset_runs.c.materialized_at.is_not(None))
+                )
+            ]
+            for load in written:
+                insert = self._insert(loads).values(**load)
+                db.execute(
+                    insert.on_conflict_do_update(
+                        index_elements=["asset", "partition_key"],
+                        set_={name: insert.excluded[name] for name in ("loaded_at", "run_id")},
+                        where=loads.c.loaded_at <= insert.excluded.loaded_at,
+                    )
+                )
+
+    def loads(self) -> list[dict[str, Any]]:
+        """The newest load of every asset and partition."""
+        query = sa.select(loads).order_by(loads.c.asset, loads.c.partition_key)
+        with self._db.connect() as db:
+            return [_row(row) for row in db.execute(query)]
+
+    def loads_without_run(self, assets: Sequence[str]) -> list[dict[str, Any]]:
+        """The loads of these assets whose run was forgotten, or was never in this store."""
+        run = sa.and_(asset_runs.c.run_id == loads.c.run_id, asset_runs.c.asset == loads.c.asset)
+        query = (
+            sa.select(loads)
+            .outerjoin_from(loads, asset_runs, run)
+            .where(loads.c.asset.in_(assets), asset_runs.c.run_id.is_(None))
+        )
+        with self._db.connect() as db:
+            return [_row(row) for row in db.execute(query)]
+
+    def accept_loads(self, taken: Iterable[Mapping[str, Any]]) -> int:
+        """Record another orchestrator's loads; returns how many this store did not have."""
+        new = 0
+        with self._db.begin() as db:
+            for load in taken:
+                insert = self._insert(loads).values(**load).on_conflict_do_nothing()
+                new += db.execute(insert).rowcount
+        return new
 
     # Cursors
 

@@ -197,6 +197,7 @@
         "service:airflow-scheduler",
         "service:airflow-dag-processor",
         "package:phlo-dbos",
+        "service:dbos-worker",
         "package:phlo-fivetran",
         "package:phlo-snowflake",
         "package:phlo-bigquery",
@@ -478,7 +479,7 @@
       "scope": "outside_v1",
       "target_status": "preview",
       "current_maturity": "preview",
-      "reason": "Apache Airflow as the orchestrator instead of Dagster, chosen with `phlo init --orchestrator airflow`: each asset (or provider group) becomes a DAG with its checks, schedule, partitions, retries and lineage, and `phlo materialize`/`phlo status` go through it. Write-Audit-Publish runs and approve= holds are refused on Airflow.",
+      "reason": "Apache Airflow as the orchestrator instead of Dagster, chosen with `phlo init --orchestrator airflow`: each asset (or provider group) becomes a DAG with its checks, schedule, partitions, retries and lineage, and `phlo materialize`/`phlo status` go through it. Write-Audit-Publish runs, approve= holds and the Observatory's run pages work on it.",
       "evidence": [
         "packages/phlo-airflow/pyproject.toml",
         "packages/phlo-airflow/tests",
@@ -490,7 +491,7 @@
       "scope": "outside_v1",
       "target_status": "preview",
       "current_maturity": "preview",
-      "reason": "Runs a project's assets on this machine without a server or Docker, chosen with `phlo init --orchestrator dbos` on the DuckLake stack: `phlo materialize` runs them side by side as checkpointed DBOS workflows that resume after a crash, and `phlo worker` runs schedules, watches, alerts and retention. Write-Audit-Publish runs, approve= holds and the Observatory's run pages are not available on DBOS.",
+      "reason": "Runs a project's assets as checkpointed DBOS workflows that resume after a crash, chosen with `phlo init --orchestrator dbos`: on this machine without a server or Docker on the DuckLake stack, or in one `dbos-worker` service on the lakehouse stack. `phlo worker` runs schedules, watches, alerts and retention. Write-Audit-Publish, approve= holds and the Observatory's run pages work on the lakehouse stack.",
       "evidence": [
         "packages/phlo-dbos/pyproject.toml",
         "packages/phlo-dbos/tests",
@@ -1467,6 +1468,18 @@
       "reason": "Generated service exists, but its v1 support remains preview or outside the approved core.",
       "evidence": [
         "packages/phlo-airflow/src/phlo_airflow/airflow-dag-processor.yaml"
+      ]
+    },
+    {
+      "name": "dbos-worker",
+      "package": "phlo-dbos",
+      "source": "packages/phlo-dbos/src/phlo_dbos/service.yaml",
+      "scope": "outside_v1",
+      "target_status": "preview",
+      "current_maturity": "preview",
+      "reason": "Generated service exists, but its v1 support remains preview or outside the approved core.",
+      "evidence": [
+        "packages/phlo-dbos/src/phlo_dbos/service.yaml"
       ]
     },
     {

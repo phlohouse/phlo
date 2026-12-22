@@ -2237,7 +2237,7 @@ Supports `--json`.
 | `--template` `TEXT` | Project template to use. | `minimal` |
 | `--stack` `CHOICE` | Data stack: lakehouse (Iceberg, Nessie, MinIO, Trino) or ducklake (DuckLake tables on disk, DuckDB queries, no storage services). One of `lakehouse`, `ducklake`. | `lakehouse` |
 | `--transform` `CHOICE` | SQL transformation engine: dbt, or phlo-transform (a phlo.toml workspace run by the Phlo Transform engine). One of `dbt`, `phlo-transform`. | `dbt` |
-| `--orchestrator` `CHOICE` | Orchestrator that runs the project's assets and schedules: dagster, airflow (Apache Airflow 3), or dbos (runs in phlo's own process, no Docker). One of `dagster`, `airflow`, `dbos`. | `dagster` |
+| `--orchestrator` `CHOICE` | Orchestrator that runs the project's assets and schedules: dagster, airflow (Apache Airflow 3), or dbos (a library: no server, and no Docker on the ducklake stack). One of `dagster`, `airflow`, `dbos`. | `dagster` |
 | `--object-store` `TEXT` | Keep tables in your own bucket instead of the bundled MinIO, for example s3://acme-lake/phlo, gs://acme-lake/phlo or abfss://lake@acme.dfs.core.windows.net/phlo. The bucket must exist. |  |
 | `--region` `TEXT` | Region of the --object-store bucket (S3), for example eu-west-2. |  |
 | `--force` | Initialize in non-empty directory. |  |

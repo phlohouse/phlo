@@ -438,6 +438,7 @@ class TestNessieIntegrationReal:
         catalog = nessie_client
         prefix = f"wap-rebase-{uuid.uuid4().hex[:8]}"
         target, run, other_run = f"{prefix}-qa", f"{prefix}-run", f"{prefix}-run2"
+        idle = f"{prefix}-idle"
 
         def put_table(branch, key, location):
             current = requests.get(
@@ -470,6 +471,8 @@ class TestNessieIntegrationReal:
             put_table(target, f"{prefix}_shared", "s3://bucket/shared-0.json")
             assert catalog.create_branch(run, target)
             assert catalog.create_branch(other_run, target)
+            assert catalog.create_branch(idle, target)
+            unchanged = catalog.get_branch_hash(idle)
             staged = put_table(run, f"{prefix}_events", "s3://bucket/events-1.json")
             moved = put_table(target, f"{prefix}_orders", "s3://bucket/orders-1.json")
 
@@ -495,8 +498,17 @@ class TestNessieIntegrationReal:
             )
             assert catalog.get_branch_hash(other_run) == other_staged
             assert not catalog.get_branch_hash(f"phlo-rebase-{other_run}")
+
+            # A run that wrote nothing has nothing to combine: it is where the target is.
+            assert (
+                catalog.rebase_branch(
+                    idle, onto=target, expected_hash=unchanged, onto_hash=moved_again
+                )
+                == moved_again
+            )
+            assert catalog.get_branch_hash(idle) == moved_again
         finally:
-            for name in (target, run, other_run):
+            for name in (target, run, other_run, idle):
                 if catalog.get_branch_hash(name):
                     catalog.delete_branch(name)
 

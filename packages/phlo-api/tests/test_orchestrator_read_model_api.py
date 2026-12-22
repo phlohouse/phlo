@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import replace
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -247,18 +249,19 @@ def test_actions_go_to_the_model(airflowish):
     )
     assert paused.status_code == 200, paused.text
     assert model.schedule_running is False
-    model.run = _run("STARTED")
-    cancelled = http.post(
-        f"/api/v1/runs/{RUN_ID}/cancel?env=prod",
-        json={
-            "idempotency_key": "cancel-1",
-            "expected_status": "STARTED",
-            "dry_run": False,
-            "confirmed": True,
-        },
-    )
-    assert cancelled.status_code == 200, cancelled.text
-    assert model.run.status == "CANCELED"
+    for status in ("QUEUED", "STARTED"):
+        model.run = _run(status)
+        cancelled = http.post(
+            f"/api/v1/runs/{RUN_ID}/cancel?env=prod",
+            json={
+                "idempotency_key": f"cancel-{status}",
+                "expected_status": status,
+                "dry_run": False,
+                "confirmed": True,
+            },
+        )
+        assert cancelled.status_code == 200, cancelled.text
+        assert model.run.status == "CANCELED"
     model.run = _run("FAILURE")
     retried = http.post(
         f"/api/v1/runs/{RUN_ID}/retry?env=prod",
@@ -271,6 +274,62 @@ def test_actions_go_to_the_model(airflowish):
     )
     assert retried.status_code == 200, retried.text
     assert model.run.status == "QUEUED"
+
+
+def test_an_asset_several_jobs_can_run_uses_the_first_of_them(airflowish, monkeypatch):
+    http, model = airflowish
+    [orders] = asyncio.run(model.list_assets())
+    [job] = asyncio.run(model.list_jobs())
+
+    async def assets():
+        return [replace(orders, job_ids=("phlo_orders", "nightly"))]
+
+    async def jobs():
+        return [replace(job, job_id="nightly"), job]
+
+    async def main_branch(name):
+        return {"name": name, "type": "BRANCH", "hash": "h1"}
+
+    monkeypatch.setattr(v1_branch_workflows, "_reference", main_branch)
+    monkeypatch.setattr(model, "list_assets", assets)
+    monkeypatch.setattr(model, "list_jobs", jobs)
+    estimate = http.get("/api/v1/assets/orders/materialization-estimate?env=prod&mode=latest")
+    assert estimate.status_code == 200, estimate.text
+    assert estimate.json()["job_name"] == "phlo_orders"
+
+
+def test_a_table_store_without_branches_launches_on_its_live_tables(airflowish, monkeypatch):
+    http, model = airflowish
+
+    async def no_nessie(*_args, **_kwargs):
+        raise AssertionError("a project without branches has no Nessie to ask")
+
+    monkeypatch.setattr(v1_branch_workflows, "_nessie", no_nessie)
+    monkeypatch.setattr(
+        v1_branch_workflows,
+        "resolve_capability",
+        lambda _kind: SimpleNamespace(support=SimpleNamespace(supports_refs=False)),
+    )
+    assert http.get("/api/v1/branches/refs?env=prod").json()["items"] == []
+    path = "/api/v1/assets/orders/materialization-estimate?env=prod&mode="
+    estimate = http.get(f"{path}latest")
+    assert estimate.status_code == 200, estimate.text
+    assert (estimate.json()["nessie_ref"], estimate.json()["ref_hash"]) == ("main", None)
+    launched = http.post(
+        "/api/v1/assets/orders/materialize?env=prod",
+        json={
+            "idempotency_key": "no-branches",
+            "mode": "latest",
+            "plan_hash": estimate.json()["plan_hash"],
+            "dry_run": False,
+            "confirmed": True,
+        },
+    )
+    assert launched.status_code == 200, launched.text
+    assert "phlo/ref_hash" not in model.launched[0]["tags"]
+    # Nothing isolates these writes, so they are refused rather than sent to the live tables.
+    assert http.get(f"{path}latest&write_ref=prod-work").status_code == 422
+    assert http.get(f"{path}full").status_code == 403
 
 
 def test_refusals_leave_the_action_free_to_retry(airflowish):

@@ -491,7 +491,8 @@ def test_rehearsal_selection_covers_every_default_service() -> None:
     script = next(step for step in select["steps"] if step.get("id") == "select")["run"]
     listed = re.search(r"packages/phlo-\(([^)]+)\)", script)
     assert listed
-    # Airflow is not a default service, but the release builds its image.
+    # Airflow and DBOS are not default services, but the release builds their images.
     assert {f"phlo-{name}" for name in listed[1].split("|")} == (defaults & with_services) | {
-        "phlo-airflow"
+        "phlo-airflow",
+        "phlo-dbos",
     }

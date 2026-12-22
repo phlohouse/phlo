@@ -120,6 +120,7 @@ def test_only_the_projects_own_files_count_as_a_change(tmp_path, folder):
     (tmp_path / "workflows" / "a.py").write_text("x = 1", encoding="utf-8")
     before = worker.project_files(tmp_path)
     (tmp_path / "workflows" / "dbt" / "target" / "manifest.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "workflows" / "dbt" / "profiles.yml").write_text("{}", encoding="utf-8")
     assert worker.project_files(tmp_path) == before
     (tmp_path / "workflows" / "a.py").write_text("x = 22", encoding="utf-8")
     assert worker.project_files(tmp_path) != before

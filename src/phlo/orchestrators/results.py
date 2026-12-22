@@ -38,6 +38,20 @@ def json_safe(value: Any) -> Any:
     return str(value)
 
 
+# A check that failed with one of these stops nothing, neither its run nor publishing.
+NOT_BLOCKING = frozenset({"warn", "warning", "info"})
+
+
+def check_severity(result: CheckResult, declared: str | None = None, *, blocking: bool) -> str:
+    """How bad a check result is: what the result says, else its check, else what it blocks.
+
+    A failure nobody gave a severity is an error, or a warning when its check
+    is declared not blocking, so it does not keep a staged run from publishing.
+    """
+    unsaid = "info" if result.passed else "error" if blocking else "warning"
+    return str(result.severity or declared or unsaid).lower()
+
+
 def check_entry(
     producer: str,
     runtime: RuntimeContext,
@@ -95,10 +109,10 @@ def summarise_results(
     """
     summary: dict[str, Any] = {"asset": spec.key, "materializations": [], "checks": []}
     failures: list[str] = []
-    blocking = {check.name for check in spec.checks if check.blocking}
+    blocks = {check.name: check.blocking for check in spec.checks}
     for result in results:
         if isinstance(result, CheckResult):
-            severity = (result.severity or ("info" if result.passed else "error")).lower()
+            severity = check_severity(result, blocking=blocks.get(result.check_name, True))
             summary["checks"].append(
                 check_entry(
                     producer,
@@ -109,7 +123,7 @@ def summarise_results(
                     severity,
                 )
             )
-            if not result.passed and result.check_name in blocking and severity != "warn":
+            if not result.passed and blocks.get(result.check_name) and severity not in NOT_BLOCKING:
                 failures.append(f"blocking check {result.check_name} failed")
         elif isinstance(result, MaterializeResult):
             if str(result.status or "").lower() in _FAILED_STATUSES:

@@ -176,6 +176,13 @@ def _step(
     _step_error(step, lines, style, told=told)
 
 
+def render_step(step: Step) -> list[str]:
+    """One step's last attempt as plain lines, with its error when it failed."""
+    lines: list[str] = []
+    _step(step, lines, plain, attempt=None, verbose=False, min_level=20, told=False)
+    return lines
+
+
 def _step_error(step: Step, lines: list[str], style: Style, *, told: bool) -> None:
     """Say why a step failed, unless the end of the listing does."""
     if told or not step.failed:

@@ -864,14 +864,12 @@ def check_live_services(*, verbose: bool = False) -> list[DiagnosticResult]:
             )
         ]
     services = compose.get("services") if isinstance(compose, dict) else None
-    # One-shot setup jobs exit by design; profile services start only on request.
-    expected = sorted(
-        name
+    # One-shot setup jobs exit by design.
+    long_running = {
+        name: config
         for name, config in (services or {}).items()
-        if isinstance(config, dict)
-        and str(config.get("restart", "")).lower() != "no"
-        and not config.get("profiles")
-    )
+        if isinstance(config, dict) and str(config.get("restart", "")).lower() != "no"
+    }
     try:
         from phlo.infrastructure.container_backend import select_project_container_backend
 
@@ -897,6 +895,13 @@ def check_live_services(*, verbose: bool = False) -> list[DiagnosticResult]:
                 "Run phlo services start.",
             )
         ]
+    # A profile service starts only on request, so one without a container was not asked for.
+    created = {status.service for status in statuses}
+    expected = sorted(
+        name
+        for name, config in long_running.items()
+        if not config.get("profiles") or name in created
+    )
     running = {status.service for status in statuses if status.state.lower() == "running"}
     unhealthy = {
         status.service for status in statuses if (status.health or "").lower() == "unhealthy"

@@ -109,6 +109,16 @@ def _write_report(root: Path, row: dict, strategy="branch", context=None, **over
     return launch_path
 
 
+def test_a_launch_of_several_runs_is_listed_once(wap_api):
+    """Its report names the launch, which each of its runs carries."""
+    client, runs, _references, root, _calls = wap_api
+    _write_report(root, {**runs[0], "runId": "launch-one"})
+    newest = {**runs[0], "runId": "launch-one-b", "launchRunId": "launch-one"}
+    runs[:] = [newest, {**newest, "runId": "launch-one-a"}]
+    [item] = client.get("/api/v1/wap/runs?env=prod").json()["items"]
+    assert (item["run_id"], item["report_state"]) == ("launch-one-b", "verified")
+
+
 def test_environment_inventory_excludes_foreign_and_uncorrelated_refs(wap_api):
     client, runs, references, root, calls = wap_api
     _write_report(root, runs[0])

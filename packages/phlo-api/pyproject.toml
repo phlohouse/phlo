@@ -49,6 +49,8 @@ airflow = ["phlo-airflow>=0.1.0"]
 clickhouse = ["phlo-clickhouse>=0.17.0,<0.18"]
 clickstack = ["phlo-clickstack>=0.17.0,<0.18"]
 dagster = ["phlo-dagster>=0.3.2"]
+# Reads and drives runs through the run database.
+dbos = ["phlo-dbos>=0.1.0"]
 dbt = ["phlo-dbt>=0.19.0,<0.20"]
 dev = [
     "pytest>=7.0",

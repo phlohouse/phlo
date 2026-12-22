@@ -28,6 +28,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 from phlo.logging import get_logger
+from phlo.orchestrators.results import NOT_BLOCKING
 from phlo.orchestrators.wap.launch import (
     WAP_RUN_ID_TAG,
     WapLaunch,
@@ -328,7 +329,7 @@ class AirflowWapRunStore:
                     if not isinstance(check, dict):
                         continue
                     severity = str(check.get("severity") or "error").lower()
-                    warn = severity in {"warn", "warning"}
+                    warn = not check.get("passed") and severity in NOT_BLOCKING
                     record: dict[str, Any] = {
                         "event_id": f"airflow-quality:{dag_id}:{dag_run_id}:{task_id}:{index}",
                         "passed": bool(check.get("passed")),

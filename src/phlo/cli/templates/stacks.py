@@ -210,9 +210,11 @@ def apply_transform(project_dir: Path, transform: str) -> None:
 # orchestrator-free twin (``<stack>-core``) plus the orchestrator's own extra,
 # so only one orchestrator's services join the stack.
 ORCHESTRATORS = ("dagster", "airflow", "dbos")
-# An orchestrator that runs assets on this machine rather than in the stack
-# reaches only the stacks whose data is on this machine too. The first is its default.
-_ORCHESTRATOR_STACKS = {"dbos": ("ducklake",)}
+# An orchestrator that runs assets on this machine, by the stack it does that on (its
+# default): the one whose data is on this machine too. Other stacks' services are reached
+# from inside Docker, so there the project enables the orchestrator's service.
+_RUNS_HERE = {"dbos": "ducklake"}
+_STACK_SERVICES = {"dbos": "dbos-worker"}
 _CORE_EXTRAS = {stack.extra: stack.core_extra for stack in STACKS.values()}
 
 
@@ -229,23 +231,36 @@ def _with_env(text: str, key: str, value: str) -> str:
 
 def stack_for(orchestrator: str, stack: str | None) -> str:
     """The stack to start on: the one asked for, else the orchestrator's default."""
-    stacks = _ORCHESTRATOR_STACKS.get(orchestrator, tuple(STACKS))
-    if stack is None:
-        return stacks[0]
-    if stack not in stacks:
-        raise ValueError(
-            f"{orchestrator} runs assets on this machine, and the {stack} stack's services "
-            f"are reached from inside it; use --stack {stacks[0]}"
+    return stack or _RUNS_HERE.get(orchestrator, next(iter(STACKS)))
+
+
+def runs_here(orchestrator: str, stack: str) -> bool:
+    """Whether assets run on this machine, so a project needs no services."""
+    return _RUNS_HERE.get(orchestrator) == stack
+
+
+def _enable_service(text: str, service: str) -> str:
+    """Return phlo.yaml text that adds ``service`` to the project's stack."""
+    entry = f"  {service}:\n    enabled: true\n"
+    block = re.search(r"^services:[ \t]*(\{\}[ \t]*)?(#.*)?$", text, re.MULTILINE)
+    if block is None:
+        if re.search(r"^services:", text, re.MULTILINE):
+            raise ValueError("The template's phlo.yaml has an inline services: value")
+        return (
+            text.rstrip("\n")
+            + f"\n\n# Runs the project's assets and schedules.\nservices:\n{entry}"
         )
-    return stack
+    return text[: block.start()] + "services:\n" + entry + text[block.end() + 1 :]
 
 
-def runs_here(orchestrator: str) -> bool:
-    """Whether ``orchestrator`` runs assets on this machine, so a project needs no services."""
-    return orchestrator in _ORCHESTRATOR_STACKS
+_STACK_README_LINES = {
+    "airflow": "Airflow is available at http://localhost:10016 when the stack is running.",
+    "dbos": "Assets and schedules run in the stack's `dbos-worker` container; follow it with "
+    "`uv run phlo services logs dbos-worker`.",
+}
 
 
-def _rewrite_readme(readme: Path, orchestrator: str) -> None:
+def _rewrite_readme(readme: Path, orchestrator: str, stack: str) -> None:
     """Describe the project's own orchestrator where the README describes Dagster."""
     from phlo.cli.templates._readme import (
         DAGSTER_README_LINE,
@@ -256,8 +271,8 @@ def _rewrite_readme(readme: Path, orchestrator: str) -> None:
     text = readme.read_text(encoding="utf-8") if readme.exists() else ""
     if DAGSTER_README_LINE not in text or SERVICES_README_STEPS not in text:
         return  # The template wrote a README of its own.
-    if not runs_here(orchestrator):
-        line = "Airflow is available at http://localhost:10016 when the stack is running."
+    if not runs_here(orchestrator, stack):
+        line = _STACK_README_LINES[orchestrator]
         readme.write_text(text.replace(DAGSTER_README_LINE, line), encoding="utf-8")
         return
     text = text.replace(SERVICES_README_STEPS, "").replace(
@@ -275,7 +290,7 @@ def _rewrite_readme(readme: Path, orchestrator: str) -> None:
     readme.write_text(text, encoding="utf-8")
 
 
-def apply_orchestrator(project_dir: Path, orchestrator: str) -> None:
+def apply_orchestrator(project_dir: Path, orchestrator: str, stack: str = "lakehouse") -> None:
     """Set a freshly rendered project up to run on ``orchestrator``."""
     if orchestrator == "dagster":
         return
@@ -296,12 +311,12 @@ def apply_orchestrator(project_dir: Path, orchestrator: str) -> None:
         ),
         encoding="utf-8",
     )
-    _rewrite_readme(project_dir / "README.md", orchestrator)
+    _rewrite_readme(project_dir / "README.md", orchestrator, stack)
     config = project_dir / "phlo.yaml"
-    config.write_text(
-        _with_env(config.read_text(encoding="utf-8"), "PHLO_ORCHESTRATOR", orchestrator),
-        encoding="utf-8",
-    )
+    text = _with_env(config.read_text(encoding="utf-8"), "PHLO_ORCHESTRATOR", orchestrator)
+    if orchestrator in _STACK_SERVICES and not runs_here(orchestrator, stack):
+        text = _enable_service(text, _STACK_SERVICES[orchestrator])
+    config.write_text(text, encoding="utf-8")
 
 
 # Object stores outside the stack a new project can start on, by URL scheme:

@@ -1015,9 +1015,20 @@ def _selected_providers(config: Mapping[str, object] | None) -> list[str]:
 
 def api_extras(services: Sequence[object], config: Mapping[str, object] | None) -> str:
     """Return every phlo-api extra the project needs, in a stable order."""
+    from phlo.orchestrators.selection import active_orchestrator_name
+    from phlo.plugins.discovery._plugin_loading import discover_plugins
+    from phlo.plugins.discovery.registry import get_global_registry
+
+    name = active_orchestrator_name()
+    discover_plugins(plugin_type="orchestrator", auto_register=True)
+    adapter = get_global_registry().get("orchestrator", name)
+    # The API reads runs with the package of an orchestrator that has a read model,
+    # whose services need not be named after it, or be there at all.
+    reads = getattr(adapter, "get_orchestrator_read_models", None)
+    orchestrator = {name} & published_api_extras() if reads is not None and reads() else set()
     return _with_extras(
         api_provider_extras(config, installed_api_extras()),
-        selected_service_extras(services, config),
+        sorted({*selected_service_extras(services, config), *orchestrator}),
     )
 
 

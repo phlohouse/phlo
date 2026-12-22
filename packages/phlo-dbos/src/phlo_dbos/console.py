@@ -43,11 +43,36 @@ class LaunchPrinter:
             return [f"  {record['asset']}: check {record['check']} {effect}{why}"]
         if kind == "finished":
             return [_finished(record)]
+        if kind == "wap_waiting":
+            return [f"Waiting for earlier runs of these assets: {', '.join(record['waiting_for'])}"]
+        if kind == "wap_staged":
+            return [f"Staging on {record['ref']}"]
+        if kind == "wap_outcome":
+            return outcome_lines(record["outcome"])
         if kind == "stopping":
             return ["Stopping..."]
         if kind == "stopped":
             return ["Cancelled" if record["cancelled"] else "Stopped; the launch can be resumed"]
         return []
+
+
+def outcome_lines(outcome: dict[str, Any] | None) -> list[str]:
+    """What became of a staged launch."""
+    if outcome is None:
+        return ["Staged, not published yet: phlo worker publishes it"]
+    if outcome["published"]:
+        return [f"Published to {outcome['target_ref']} at {outcome['commit_hash']}"]
+    name = outcome["logical_run_id"]
+    if outcome["reason_code"].startswith("approval"):
+        return [
+            f"Staged, waiting for approval ({outcome['reason_code']})",
+            f"  Next: phlo wap approve {name}",
+        ]
+    message = f": {outcome['message']}" if outcome.get("message") else ""
+    return [
+        f"Not published: {outcome['reason_code']}{message}",
+        f"  More: .phlo/wap-reports/{name}.json",
+    ]
 
 
 def _count(number: int, noun: str) -> str:

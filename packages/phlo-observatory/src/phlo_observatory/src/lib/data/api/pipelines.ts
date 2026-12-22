@@ -354,36 +354,49 @@ export const changeSchedule = createServerFn({ method: 'POST' })
     },
   )
 
+/** The states a run can be cancelled in: waiting for its turn, or at work. */
+const cancellableStatusSchema = z.enum(['QUEUED', 'STARTING', 'STARTED'])
+
+export const cancellableStatus = (status: string) =>
+  cancellableStatusSchema.safeParse(status).data ?? null
+
 export const cancelRun = createServerFn({ method: 'POST' })
-  .validator(operationRequest.extend({ run_id: z.string().min(1) }))
-  .handler(async ({ data: { env, run_id, idempotency_key } }) => {
-    const response = await phloApi(
-      `api/v1/runs/${encodeURIComponent(run_id)}/cancel?env=${env}`,
-      actionSchema.extend({
-        result: z.union([
-          z.object({ accepted: z.boolean() }),
-          skippedActionSchema,
-        ]),
-      }),
-      {
-        env,
-        body: {
-          idempotency_key,
-          expected_status: 'STARTED',
-          dry_run: false,
-          confirmed: true,
-          reason: 'Canceled by an operator in Phlo Observatory.',
+  .validator(
+    operationRequest.extend({
+      run_id: z.string().min(1),
+      expected_status: cancellableStatusSchema,
+    }),
+  )
+  .handler(
+    async ({ data: { env, run_id, expected_status, idempotency_key } }) => {
+      const response = await phloApi(
+        `api/v1/runs/${encodeURIComponent(run_id)}/cancel?env=${env}`,
+        actionSchema.extend({
+          result: z.union([
+            z.object({ accepted: z.boolean() }),
+            skippedActionSchema,
+          ]),
+        }),
+        {
+          env,
+          body: {
+            idempotency_key,
+            expected_status,
+            dry_run: false,
+            confirmed: true,
+            reason: 'Canceled by an operator in Phlo Observatory.',
+          },
         },
-      },
-    )
-    if (
-      response.status !== 'accepted' ||
-      !('accepted' in response.result) ||
-      !response.result.accepted
-    )
-      throw new Error('The orchestrator did not accept the cancellation.')
-    return { accepted: true }
-  })
+      )
+      if (
+        response.status !== 'accepted' ||
+        !('accepted' in response.result) ||
+        !response.result.accepted
+      )
+        throw new Error('The orchestrator did not accept the cancellation.')
+      return { accepted: true }
+    },
+  )
 
 export const retryRun = createServerFn({ method: 'POST' })
   .validator(

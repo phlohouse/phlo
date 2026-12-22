@@ -16,6 +16,9 @@ phlo status
 phlo worker      # cron schedules, watches, alerts and retention
 ```
 
-Preview. Write-Audit-Publish, `approve=` holds and the Observatory's run pages
-are not available on DBOS. See the [guide](../../docs/guides/run-phlo-on-dbos.md)
-and [ADR 0136](../../docs/architecture/decisions/0136-dbos-as-an-orchestrator-without-services.md).
+A project on the lakehouse stack (`--stack lakehouse`) runs the same worker as one
+service, `dbos-worker`, with Write-Audit-Publish, `approve=` holds and the Observatory.
+
+Preview. See the [guide](../../docs/guides/run-phlo-on-dbos.md),
+[ADR 0136](../../docs/architecture/decisions/0136-dbos-as-an-orchestrator-without-services.md) and
+[ADR 0139](../../docs/architecture/decisions/0139-dbos-worker-in-the-lakehouse-stack.md).

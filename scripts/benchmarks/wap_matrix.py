@@ -2,7 +2,7 @@
 """Run every Write-Audit-Publish path a real lakehouse uses, live, and check the data.
 
 The WAP matrix scaffolds a fresh ``phlo init`` lakehouse (csv-batch template,
-Dagster or Airflow), adds a fixture that touches every kind of asset WAP
+Dagster, Airflow or DBOS), adds a fixture that touches every kind of asset WAP
 publishes and starts the project's own stack with ``wap.enabled: true``.
 Then it runs one scenario at a time:
 
@@ -65,6 +65,14 @@ def _scheduled(logical: str, report: dict[str, Any]) -> bool:
         return True
     tags = report.get("airflow_batch_tags") or report.get("launch_tags") or {}
     return isinstance(tags, dict) and tags.get("phlo/trigger") in {"cron", "watch"}
+
+
+# The service that prepares WAP launches, per orchestrator.
+LAUNCHER_SERVICES = {
+    "dagster": "dagster",
+    "airflow": "airflow-scheduler",
+    "dbos": "dbos-worker",
+}
 
 
 class MatrixError(RuntimeError):
@@ -527,7 +535,7 @@ class Lakehouse:
     @property
     def launcher_service(self) -> str:
         """The stack service ``phlo materialize`` launches WAP runs from."""
-        return "airflow-scheduler" if self.orchestrator == "airflow" else "dagster"
+        return LAUNCHER_SERVICES[self.orchestrator]
 
     def stack_python(self, code: str, *, timeout: int = 300) -> str:
         """Run Python where WAP launches are prepared: in the orchestrator's container."""
@@ -610,6 +618,8 @@ def _trigger(logical: str, report: dict[str, Any]) -> str | None:
     trigger = (report.get("airflow_batch_tags") or {}).get("phlo/trigger")
     if trigger:
         return str(trigger)
+    if logical.startswith("dbos-") and any("inbox" in key for key in _selection(report)):
+        return "watch"  # Nothing else here builds the watched folder's asset.
     # Dagster's logical run IDs say what started them.
     kind = logical.split("-", 1)[0]
     return kind if kind in {"cron", "watch"} else None
@@ -852,7 +862,7 @@ class Scenarios:
     def backfill(self, outcome: Outcome) -> None:
         start, end = self.partition(5), self.partition(4)
         before = set(self.lake.reports())
-        if self.lake.orchestrator == "airflow":
+        if self.lake.orchestrator != "dagster":
             args = [
                 "materialize",
                 "--select",
@@ -1329,7 +1339,7 @@ def start_lakehouse(args: argparse.Namespace) -> Lakehouse:
         shutil.rmtree(project_dir)
     project_dir.parent.mkdir(parents=True, exist_ok=True)
     lake = Lakehouse(project_dir, args.orchestrator)
-    init = ["init", project_dir.name, "--template", "csv-batch"]
+    init = ["init", project_dir.name, "--template", "csv-batch", "--stack", "lakehouse"]
     if args.orchestrator != "dagster":
         init += ["--orchestrator", args.orchestrator]
     subprocess.run([lake.phlo_bin, *init], cwd=project_dir.parent, check=True, timeout=300)
@@ -1365,7 +1375,7 @@ def _start_stack(lake: Lakehouse) -> None:
 
 def require_running(lake: Lakehouse, timeout: float = 900) -> None:
     """Fail setup, not every scenario, when the orchestrator never came up."""
-    service = "airflow-scheduler" if lake.orchestrator == "airflow" else "dagster"
+    service = lake.launcher_service
     deadline = time.monotonic() + timeout
     while True:
         running = subprocess.run(
@@ -1409,7 +1419,7 @@ def run_scenarios(lake: Lakehouse, report: Report, names: Sequence[tuple[str, st
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--orchestrator", choices=("dagster", "airflow"), default="dagster")
+    parser.add_argument("--orchestrator", choices=tuple(LAUNCHER_SERVICES), default="dagster")
     parser.add_argument(
         "--project-dir",
         type=Path,
@@ -1442,6 +1452,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         for scenario in SCENARIOS
         if not args.only or any(term.lower() in scenario[0].lower() for term in args.only)
     ]
+    if args.orchestrator == "dbos":
+        # DBOS has no UI of its own that could start a run behind phlo's back.
+        names = [scenario for scenario in names if scenario[1] != "unprepared_run"]
     lake = None
     try:
         lake = start_lakehouse(args)
