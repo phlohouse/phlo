@@ -75,7 +75,7 @@ To stop bad data from reaching readers in the first place, publish through [writ
 The phlo API retries and cancels runs, for an incident tool or a coding agent. A call without `"dry_run": false` only checks the request:
 
 ```bash
-curl -X POST "http://localhost:4000/api/v1/runs/<run-id>/retry?env=dev" \
+curl -X POST "http://localhost:4000/api/v1/runs/<run-id>/retry?env=sandbox" \
   -H "content-type: application/json" \
   -d '{
     "idempotency_key": "incident-42",
@@ -86,7 +86,7 @@ curl -X POST "http://localhost:4000/api/v1/runs/<run-id>/retry?env=dev" \
   }'
 ```
 
-`expected_status` protects you from acting on a run that has moved on, and a repeated `idempotency_key` returns the first answer instead of starting a second run. The retry continues from the steps that failed. Use `/cancel` in the same way to stop a run. `<run-id>` is the full id, which `GET /api/v1/runs?env=dev` lists, and `env` is an environment from `phlo.yaml`.
+`expected_status` protects you from acting on a run that has moved on, and a repeated `idempotency_key` returns the first answer instead of starting a second run. The retry continues from the steps that failed. Use `/cancel` in the same way to stop a run. `<run-id>` is the full id, which `GET /api/v1/runs?env=sandbox` lists, and `env` is an environment from `phlo.yaml`: `sandbox` in a new project.
 
 ## Related
 

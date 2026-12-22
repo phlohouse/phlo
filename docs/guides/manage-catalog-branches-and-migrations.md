@@ -10,7 +10,10 @@ This needs the Nessie catalogue, which the default stack uses. A new branch copi
 
 ### 1. Create the branch
 
+Create a small table on `main` first, so there is something to drop later:
+
 ```bash
+phlo trino --catalog iceberg --execute "create table raw.watering as select 1 as id"
 phlo branch create dev
 ```
 

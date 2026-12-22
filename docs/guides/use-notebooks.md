@@ -133,11 +133,7 @@ notebooks:
 | `lakehouse` | The stack's own services on the Compose network by name (`trino:8080`, MinIO's S3 API, Nessie, Postgres) and Docker's DNS, but not the internet, loopback or the Docker host. | Notebooks that should query or read the lakehouse directly. |
 | `open` | Whatever the container can: the internet and every service on the network. | Notebooks you trust, such as calling external APIs. |
 
-After changing it, run `phlo services add notebooks` to re-render the stack (or
-`phlo services init --profile notebooks` in a project you have not started
-yet), then `phlo services start`, which recreates the kernel host with the new
-policy. An unknown value stops either command with the allowed values. A bare
-`phlo services init` does not re-render notebook settings.
+After changing it, run `phlo services init` and `phlo services start`, which recreates the kernel host with the new policy. An unknown value stops the command and lists the allowed ones.
 
 What each mode does and does not do:
 
