@@ -165,6 +165,7 @@ class ObserveHookPlugin(HookPlugin):
                 hook_name="observe_events",
                 handler=self._handle,
                 failure_policy=FailurePolicy.LOG,
+                private_runs=True,
             ),
         ]
 

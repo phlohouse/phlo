@@ -11,6 +11,7 @@
     "data-intervals",
     "add-quality-checks",
     "transform-with-dbt",
+    "try-a-model-change",
     "adopt-a-dbt-project",
     "adopt-history-table",
     "transform-with-phlo-transform",

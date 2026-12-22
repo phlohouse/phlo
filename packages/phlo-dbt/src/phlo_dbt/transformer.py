@@ -65,7 +65,7 @@ from phlo_dbt.lineage_import import (
     load_dbt_manifest,
 )
 from phlo_dbt.locking import exclusive_lock
-from phlo_dbt.runtime_config import ensure_dbt_profile
+from phlo_dbt.runtime_config import ensure_dbt_profile, run_dbt_profile
 from phlo_dbt.settings import get_settings as get_dbt_settings
 from phlo_dbt.source_routing import LAKEHOUSE_CATALOG_VAR, ensure_source_routing
 from phlo_dbt.translator import DbtSpecTranslator
@@ -464,9 +464,44 @@ class DbtTransformer(BaseTransformer):
             check=False,
         )
 
-    def _build_args(self, parameters: dict[str, Any], partition_key: str | None) -> list[str]:
+    def _artifact_args(self, artifact_path: Path) -> list[str]:
+        """Send a run's artifacts to its own directory; the project's target is dbt's default."""
+        if artifact_path == self.project_dir / "target":
+            return []
+        return ["--target-path", str(artifact_path), "--log-path", str(artifact_path / "logs")]
+
+    def _run_ref(self) -> str | None:
+        """The ref this run builds on, None for the live tables."""
+        ref = routing_from_context(self.context).ref if self.context is not None else None
+        return ref if ref != "main" else None
+
+    def _profiles_for(self, ref: str | None, artifact_path: Path) -> Path:
+        """Write the run's dbt profile and return its directory.
+
+        The live build uses the project's own; a run on another ref gets one of
+        its own, so neither can send the other's models to the wrong tables.
+        """
+        if ref:
+            return run_dbt_profile(
+                self.profiles_dir,
+                artifact_path,
+                runtime=self.context,
+                target=self.target,
+                project_dir=self.project_dir,
+            )
+        ensure_dbt_profile(
+            self.profiles_dir,
+            runtime=self.context,
+            target=self.target,
+            project_dir=self.project_dir,
+        )
+        return self.profiles_dir
+
+    def _build_args(
+        self, parameters: dict[str, Any], partition_key: str | None, profiles_dir: Path
+    ) -> list[str]:
         """Build the dbt selection arguments and log partition execution."""
-        build_args = ["build", "--profiles-dir", str(self.profiles_dir), "--target", self.target]
+        build_args = ["build", "--profiles-dir", str(profiles_dir), "--target", self.target]
         dbt_vars: dict[str, str] = {LAKEHOUSE_CATALOG_VAR: get_dbt_settings().dbt_query_catalog}
         if partition_key:
             dbt_vars["partition_date_str"] = partition_key
@@ -505,19 +540,10 @@ class DbtTransformer(BaseTransformer):
         self.build_run_results = None
         select_args = parameters.get("select", [])
         skip_build = parameters.get("skip_build", False)
-        ensure_dbt_profile(
-            self.profiles_dir,
-            runtime=self.context,
-            target=self.target,
-            project_dir=self.project_dir,
-        )
-
         # On a branch (a WAP run) sources pinned to the lakehouse catalog must
         # read the branch, or models are built from the published tables.
-        ref = routing_from_context(self.context).ref if self.context is not None else None
-        ensure_source_routing(self.project_dir, required=bool(ref and ref != "main"))
-        build_args = self._build_args(parameters, partition_key)
-
+        ref = self._run_ref()
+        ensure_source_routing(self.project_dir, required=bool(ref))
         # Model names for event context are approximated from --select; the
         # resolved dbt selection is not known before the build runs.
         model_names = select_args if select_args else ["all"]
@@ -547,9 +573,9 @@ class DbtTransformer(BaseTransformer):
                 str(parameters.get("execution_key") or resolved_asset_key or "run"),
             )
             artifact_path = artifact_path / "runs" / safe_run_id / safe_asset_key
-            build_args.extend(
-                ["--target-path", str(artifact_path), "--log-path", str(artifact_path / "logs")]
-            )
+        profiles_dir = self._profiles_for(ref, artifact_path)
+        build_args = self._build_args(parameters, partition_key, profiles_dir)
+        build_args.extend(self._artifact_args(artifact_path))
         correlation = HookCorrelation(
             run_id=evidence_run_id,
             project_id=project_id,
@@ -676,19 +702,11 @@ class DbtTransformer(BaseTransformer):
                     "docs",
                     "generate",
                     "--profiles-dir",
-                    str(self.profiles_dir),
+                    str(profiles_dir),
                     "--target",
                     self.target,
                 ]
-                if run_id:
-                    docs_args.extend(
-                        [
-                            "--target-path",
-                            str(artifact_path),
-                            "--log-path",
-                            str(artifact_path / "logs"),
-                        ]
-                    )
+                docs_args.extend(self._artifact_args(artifact_path))
                 self._run_command(docs_args)
 
             if skip_build:

@@ -390,7 +390,7 @@ def test_run_transform_selection_and_docs_artifacts(monkeypatch, tmp_path, full_
 
 
 def test_run_transform_writes_canonical_profile(tmp_path: Path) -> None:
-    """Verifies runtime execution materializes canonical `profiles.yml` before dbt runs."""
+    """A run on another ref gets a profile of its own, and dbt is told to read it."""
     transformer = DbtTransformer(
         context=SimpleNamespace(
             run_id="run-1",
@@ -404,7 +404,10 @@ def test_run_transform_writes_canonical_profile(tmp_path: Path) -> None:
         target="ci",
     )
 
+    used: list[str] = []
+
     def fake_run_command(args: list[str], env: dict[str, str] | None = None):
+        used.append(args[args.index("--profiles-dir") + 1])
         return subprocess.CompletedProcess(
             args=["dbt"] + args,
             returncode=0,
@@ -417,9 +420,11 @@ def test_run_transform_writes_canonical_profile(tmp_path: Path) -> None:
     result = transformer.run_transform(parameters={"generate_docs": False})
 
     assert result.status == "success"
-    profile_payload = (tmp_path / "profiles" / "profiles.yml").read_text(encoding="utf-8")
+    profile_payload = (Path(used[0]) / "profiles.yml").read_text(encoding="utf-8")
     assert "target: ci" in profile_payload
     assert "catalog: iceberg_feature_orders" in profile_payload
+    # The profile a live build reads is not touched.
+    assert not (tmp_path / "profiles" / "profiles.yml").exists()
 
 
 def test_run_transform_counts_models_and_tests_from_run_results(tmp_path: Path) -> None:
