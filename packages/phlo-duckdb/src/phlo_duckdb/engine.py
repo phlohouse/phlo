@@ -12,6 +12,7 @@ import os
 import re
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +25,7 @@ from phlo.capabilities.interfaces import (
     QueryPreviewResult,
     QueryRows,
 )
+from phlo.capabilities.refs import is_owned_ref
 from phlo.exceptions import PhloConfigError
 
 from phlo_duckdb.settings import get_settings
@@ -120,8 +122,13 @@ def dbt_secret(index: int, secret: EngineSecret) -> dict[str, Any]:
     return entry
 
 
-def table_store_attachment(*, read_only: bool, runtime: Any = None) -> EngineAttachment:
-    """Return how DuckDB attaches the selected table store, or raise PhloConfigError."""
+def table_store_attachment(
+    *, read_only: bool, runtime: Any = None, ref: str | None = None
+) -> EngineAttachment:
+    """Return how DuckDB attaches the selected table store, or raise PhloConfigError.
+
+    ``ref`` names a private copy of the tables; the live ones are attached without it.
+    """
     from phlo.capabilities import resolve_capability
 
     resolution = resolve_capability("table_store", runtime=runtime)
@@ -137,8 +144,9 @@ def table_store_attachment(*, read_only: bool, runtime: Any = None) -> EngineAtt
             suggestions=["Install phlo-ducklake and set capabilities.defaults.table_store"],
         )
     provider = resolution.provider
+    on_ref = {"ref": ref} if ref else {}
     attachment = (
-        provider.engine_attachment(ENGINE_NAME, read_only=read_only)
+        provider.engine_attachment(ENGINE_NAME, read_only=read_only, **on_ref)
         if isinstance(provider, EngineAttachableTableStore)
         else None
     )
@@ -146,7 +154,7 @@ def table_store_attachment(*, read_only: bool, runtime: Any = None) -> EngineAtt
         attachment is None
         and not read_only
         and isinstance(provider, EngineAttachableTableStore)
-        and provider.engine_attachment(ENGINE_NAME, read_only=True) is not None
+        and provider.engine_attachment(ENGINE_NAME, read_only=True, **on_ref) is not None
     ):
         raise PhloConfigError(
             message=(f"DuckDB reads the {resolution.name!r} table store but cannot write it"),
@@ -308,6 +316,26 @@ class DuckDBEngine:
 
     def __init__(self, *, read_only: bool = False) -> None:
         self.read_only = read_only
+        # Catalog name of each private copy this process reads next to the live tables.
+        self._ref_catalogs: dict[str, str] = {}
+
+    def provision_ref_query_catalog(self, ref: str) -> str:
+        """Attach the private copy ``ref`` to this engine's queries, read only.
+
+        DuckDB runs in the caller's process, so the catalog is an ``ATTACH``
+        each later connection makes, and lasts as long as this engine does.
+        """
+        if not is_owned_ref(ref):
+            raise ValueError("Only private copies phlo made can be attached")
+        attachment = table_store_attachment(read_only=True, ref=ref)
+        self._ref_catalogs[ref] = f"{attachment.alias}_{ref}"
+        return self._ref_catalogs[ref]
+
+    def drop_ref_query_catalog(self, ref: str) -> None:
+        """Stop attaching the private copy ``ref``."""
+        if not is_owned_ref(ref):
+            raise ValueError("Only private copies phlo made can be detached")
+        self._ref_catalogs.pop(ref, None)
 
     @property
     def catalog(self) -> str:
@@ -323,6 +351,9 @@ class DuckDBEngine:
         )
         conn = open_connection(attachment)
         try:
+            for ref, alias in list(self._ref_catalogs.items()):
+                copy = table_store_attachment(read_only=True, ref=ref)
+                conn.execute(attach_sql(replace(copy, alias=alias)))
             yield conn
         finally:
             conn.close()
@@ -351,6 +382,17 @@ class DuckDBEngine:
 
     def is_nan(self, expression: str) -> str:
         return f"isnan({expression})"
+
+    def relation_columns(self, catalog: str, schema: str, table: str) -> list[tuple[str, str]]:
+        """Return ``(name, type)`` per column of a table or view, empty when it is absent."""
+        with self.connect(read_only=True) as conn:
+            rows = conn.execute(
+                "SELECT column_name, data_type FROM information_schema.columns "
+                "WHERE table_catalog = ? AND lower(table_schema) = lower(?) "
+                "AND lower(table_name) = lower(?) ORDER BY ordinal_position",
+                [catalog, schema, table],
+            ).fetchall()
+        return [(str(name), str(data_type)) for name, data_type in rows]
 
     def preview(
         self, relation: str, *, limit: int, offset: int = 0, schema: str | None = None
@@ -412,9 +454,15 @@ class DuckDBEngine:
             rows = conn.execute("SELECT DISTINCT upper(function_name) FROM duckdb_functions()")
             return frozenset(str(row[0]) for row in rows.fetchall())
 
-    def dbt_profile_output(self, *, schema: str, threads: int | None = None) -> dict[str, Any]:
-        """Return a dbt-duckdb output that attaches the table store and builds into it."""
-        attachment = table_store_attachment(read_only=False)
+    def dbt_profile_output(
+        self, *, schema: str, threads: int | None = None, ref: str | None = None
+    ) -> dict[str, Any]:
+        """Return a dbt-duckdb output that attaches the table store and builds into it.
+
+        For a private copy (``ref``) only the copy is attached, under the live
+        catalog's name: whatever a model names, it cannot reach the live tables.
+        """
+        attachment = table_store_attachment(read_only=False, ref=ref)
         settings = get_settings()
         options = {
             key: value

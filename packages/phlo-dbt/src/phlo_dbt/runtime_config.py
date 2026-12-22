@@ -19,6 +19,7 @@ Example:
 from __future__ import annotations
 
 import copy
+import shutil
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -34,8 +35,10 @@ from phlo.capabilities import (
     resolve_runtime_ref,
     routing_from_context,
 )
+from phlo.capabilities.refs import is_owned_ref, is_try_ref
 from phlo.config.tls import ca_file, tls_enabled
 from phlo.config.yaml_blocks import render_changes
+from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 
 from phlo_dbt.discovery import read_dbt_project_name
@@ -46,7 +49,6 @@ logger = get_logger(__name__)
 DEFAULT_DBT_TARGET = "dev"
 DBT_QUERY_ENGINE_SUPPORT = CapabilitySupport(supports_refs=True)
 DEFAULT_DBT_PROFILE_NAME = "phlo"
-OWNED_WAP_REF_PREFIX = "pipeline-run-"
 
 
 @dataclass(frozen=True, slots=True)
@@ -206,23 +208,35 @@ def resolve_dbt_runtime_config(
     ):
         schema = f"{read_dbt_project_name(project_dir)}_{schema}"
     ref = resolve_runtime_ref(runtime, support=DBT_QUERY_ENGINE_SUPPORT, default_ref="main")
-    # Non-main refs run against an isolated catalog. Refs owned by a
-    # pipeline run (OWNED_WAP_REF_PREFIX) get their catalog provisioned by
-    # the query engine when it implements RefQueryCatalogManager; any other
-    # ref falls back to the plain "<catalog>_<ref>" name.
+    # Non-main refs run against an isolated catalog. A ref phlo made for one
+    # run (a WAP run, a try) gets its catalog provisioned by the query engine
+    # when it implements RefQueryCatalogManager; any other ref falls back to
+    # the plain "<catalog>_<ref>" name.
     if ref and ref != "main":
         catalog = f"{catalog}_{ref}"
-        if ref.startswith(OWNED_WAP_REF_PREFIX):
+        if is_owned_ref(ref):
             query_engine = resolve_capability("query_engine", runtime=runtime)
             if query_engine is not None and isinstance(
                 query_engine.provider, RefQueryCatalogManager
             ):
                 catalog = query_engine.provider.provision_ref_query_catalog(ref)
+            elif is_try_ref(ref):
+                raise PhloConfigError(
+                    message="The project's query engine cannot build dbt models on a private copy",
+                    suggestions=["Nothing was built, and the live tables were not touched"],
+                )
 
     engine_type, host, port = _query_engine_connection(runtime, settings)
     engine_output = _engine_supplied_output(
-        runtime, settings, engine_type, schema=schema, threads=settings.dbt_query_threads
+        runtime,
+        settings,
+        engine_type,
+        schema=schema,
+        threads=settings.dbt_query_threads,
+        ref=ref if is_try_ref(ref) else None,
     )
+    if is_try_ref(ref):
+        _require_selected_engine(runtime, engine_type)
     # Internal TLS: the stack's Trino serves HTTPS, verified against the stack CA.
     # An explicit DBT_QUERY_HTTP_SCHEME other than the default http wins.
     http_scheme = settings.dbt_query_http_scheme
@@ -282,13 +296,41 @@ def _engine_sign_in(
     return None
 
 
+def _require_selected_engine(runtime: RuntimeContext | None, engine_type: str) -> None:
+    """Refuse a private copy when dbt is pointed at an engine that did not make its catalog.
+
+    ``DBT_QUERY_*`` settings can send dbt to another warehouse, where the
+    copy does not exist and a build would write that warehouse's live tables.
+    """
+    resolution = resolve_capability("query_engine", runtime=runtime)
+    selected = resolution.name if resolution is not None else None
+    if selected is None or selected.lower() != engine_type.lower():
+        raise PhloConfigError(
+            message=(
+                f"dbt runs on {engine_type!r}, but the private copy is served by the project's "
+                f"query engine {selected!r}"
+            ),
+            suggestions=[
+                "Unset DBT_QUERY_ENGINE_TYPE so dbt uses the project's query engine",
+                "Nothing was built, and the live tables were not touched",
+            ],
+        )
+
+
 def _engine_supplied_output(
-    runtime: RuntimeContext | None, settings: Any, engine_type: str, *, schema: str, threads: int
+    runtime: RuntimeContext | None,
+    settings: Any,
+    engine_type: str,
+    *,
+    schema: str,
+    threads: int,
+    ref: str | None = None,
 ) -> dict[str, Any]:
     """Return the dbt output the selected query engine builds itself, if it offers one.
 
     An engine provider with ``dbt_profile_output(schema=..., threads=...)`` owns its
-    whole connection block. Explicit ``DBT_QUERY_*`` connection settings for
+    whole connection block; ``ref`` is passed on when the run builds a private
+    copy of the tables. Explicit ``DBT_QUERY_*`` connection settings for
     another engine still win.
     """
     explicit = getattr(settings, "model_fields_set", None) or set()
@@ -302,7 +344,11 @@ def _engine_supplied_output(
     if not callable(builder) or "dbt_query_host" in explicit:
         return {}
     # Only an explicit thread count overrides the engine's own default.
-    output = builder(schema=schema, threads=threads if "dbt_query_threads" in explicit else None)
+    output = builder(
+        schema=schema,
+        threads=threads if "dbt_query_threads" in explicit else None,
+        **({"ref": ref} if ref else {}),
+    )
     return dict(output) if isinstance(output, dict) else {}
 
 
@@ -535,3 +581,42 @@ def ensure_dbt_profile(
         resolve_dbt_runtime_config(runtime, target=target, project_dir=project_dir),
         profiles_dir,
     )
+
+
+def run_dbt_profile(
+    profiles_dir: Path,
+    run_dir: Path,
+    *,
+    runtime: RuntimeContext,
+    target: str | None = None,
+    project_dir: Path | None = None,
+) -> Path:
+    """Write a profile for one run on another ref, and return its directory.
+
+    The project's ``profiles.yml`` is shared by every dbt process in it. A run
+    on a branch or a private copy that wrote its catalog there would redirect a
+    live build starting at the same moment, and the other way round. So such a
+    run gets a file of its own, which starts from the project's.
+    """
+    directory = run_dir / "profiles"
+    directory.mkdir(parents=True, exist_ok=True)
+    shared = profiles_dir / "profiles.yml"
+    own = directory / "profiles.yml"
+    if shared.is_file():
+        shutil.copyfile(shared, own)
+    config = resolve_dbt_runtime_config(runtime, target=target, project_dir=project_dir)
+    write_dbt_profile(config, directory)
+    written = yaml.safe_load(own.read_text(encoding="utf-8")) or {}
+    expected = config.to_profile_payload()[config.profile_name]["outputs"][config.target_name]
+    outputs = (written.get(config.profile_name) or {}).get("outputs") or {}
+    if outputs.get(config.target_name) != expected:
+        # A profile the project wrote for another engine is left alone, and
+        # would build into whatever tables it names.
+        raise PhloConfigError(
+            message=(
+                f"{shared} is the project's own profile for another engine, so dbt cannot build "
+                "on this run's branch or copy"
+            ),
+            suggestions=["Remove it so phlo writes the profile of the project's query engine"],
+        )
+    return directory

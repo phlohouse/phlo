@@ -29,7 +29,14 @@ from phlo.capabilities import (
     RunGroupSpec,
     RunSpec,
 )
-from phlo.capabilities.asset_roles import ASSET_TYPE_TAG, FULL_REFRESH_TAG, SUPPORTED, TRANSFORM
+from phlo.capabilities.asset_roles import (
+    ASSET_TYPE_TAG,
+    FULL_REFRESH_TAG,
+    PRIVATE_RUN_TAG,
+    SUPPORTED,
+    TRANSFORM,
+    UNIQUE_KEY_METADATA,
+)
 from phlo.capabilities.external_refs import EXTERNAL_DEPS_METADATA_KEY
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.config.transformation import active_transformation_provider
@@ -45,6 +52,7 @@ from phlo_dbt.asset_checks import (
 from phlo_dbt.discovery import read_dbt_project_name
 from phlo_dbt.evidence import EVIDENCE_PROVIDER
 from phlo_dbt.grouped import run_dbt_group
+from phlo_dbt.private_runs import model_unique_key, refuse_live_writes
 from phlo_dbt.runtime_config import resolve_dbt_target_name
 from phlo_dbt.seeds import (
     loaded_seeds,
@@ -184,6 +192,10 @@ def _run_dbt_model(
     A seed whose last load still matches its file and config is not reloaded
     unless this run is its full refresh; its tests still run.
     """
+    if unique_id is not None:
+        refuse_live_writes(
+            runtime, manifest, [unique_id], project_dir=project_dir, profiles_dir=profiles_dir
+        )
     target = resolve_dbt_target_name(runtime)
     partition_key = runtime.partition_key
     full_refresh = runtime.tags.get("phlo/full_refresh_asset") == asset_key
@@ -441,16 +453,20 @@ def _build_project_asset_specs(
         group = translator.get_group_name(props)
         kinds = translator.get_kinds(props)
         metadata = translator.get_metadata(props)
-        # dbt models are transforms and can rebuild their whole table on request.
+        # dbt models are transforms, can rebuild their whole table on request, and
+        # build wherever the run's profile points.
         tags = {
             "tool": "dbt",
             ASSET_TYPE_TAG: TRANSFORM,
             FULL_REFRESH_TAG: SUPPORTED,
+            PRIVATE_RUN_TAG: SUPPORTED,
             **_model_approval(props),
             **evidence_providers_tag(EVIDENCE_PROVIDER),
         }
         if key_prefix:
             metadata = {**metadata, "dbt_project": project_name}
+        if key_columns := model_unique_key(str(unique_id), props, nodes):
+            metadata = {**metadata, UNIQUE_KEY_METADATA: key_columns}
 
         checks = checks_by_asset.get(asset_key, [])
         if resource_type == "model":

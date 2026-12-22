@@ -73,16 +73,15 @@ def seed_record_key(runtime: Any, target: str) -> str | None:
     """Where seed loads of this run are recorded, or None when they are not.
 
     The dbt target on the main ref, the target and ref on another long-lived
-    ref, and None on a run's own WAP branch.
+    ref, and None on a WAP run's own branch or a private copy.
     """
+    from phlo.capabilities.refs import is_owned_ref
     from phlo.capabilities.runtime import routing_from_context
-
-    from phlo_dbt.runtime_config import OWNED_WAP_REF_PREFIX
 
     ref = routing_from_context(runtime).ref if runtime is not None else None
     if not ref or ref == "main":
         return target
-    if ref.startswith(OWNED_WAP_REF_PREFIX):
+    if is_owned_ref(ref):
         return None
     return f"{target}@{ref}"
 

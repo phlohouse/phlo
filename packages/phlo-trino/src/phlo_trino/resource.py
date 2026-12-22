@@ -47,6 +47,7 @@ from phlo.capabilities import (
     RuntimeContext,
     resolve_runtime_ref,
 )
+from phlo.capabilities.refs import is_owned_ref, is_try_ref, is_wap_ref
 from phlo.config.tls import http_scheme
 from phlo.logging import get_logger
 from phlo.references import LogicalRelation, quote_identifier
@@ -62,7 +63,6 @@ logger = get_logger(__name__)
 
 _MAINTENANCE_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _CATALOG_IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*$")
-_OWNED_WAP_REF_PREFIX = "pipeline-run-"
 _CREATE_VIEW = re.compile(r"^\s*CREATE\s+VIEW\b", re.IGNORECASE)
 
 
@@ -438,21 +438,17 @@ class TrinoResource:
             bootstrap.close()
 
     def _provision_resolved_catalog(self) -> None:
-        """Provision the active WAP catalog before connecting to it."""
+        """Provision the active run's or try's catalog before connecting to it."""
         base_catalog = self.catalog or config.trino_catalog
         ref = self._resolved_ref()
-        if (
-            base_catalog != config.trino_catalog
-            or ref is None
-            or not ref.startswith(_OWNED_WAP_REF_PREFIX)
-        ):
+        if base_catalog != config.trino_catalog or ref is None or not is_owned_ref(ref):
             return
         self.provision_ref_query_catalog(ref)
 
     def provision_ref_query_catalog(self, ref: str) -> str:
-        """Provision the deterministic query catalog owned by a WAP run ref."""
-        if not ref.startswith(_OWNED_WAP_REF_PREFIX):
-            raise ValueError("Only owned pipeline-run catalogs can be provisioned")
+        """Provision the deterministic query catalog of a WAP run or a try."""
+        if not is_owned_ref(ref):
+            raise ValueError("Only the catalogs of WAP runs and tries can be provisioned")
         base_catalog = self.catalog or config.trino_catalog
         if base_catalog != config.trino_catalog:
             raise ValueError("Only the configured Nessie catalog can be provisioned")
@@ -461,14 +457,14 @@ class TrinoResource:
         return catalog
 
     def drop_ref_query_catalog(self, ref: str) -> None:
-        """Remove this resource's owned WAP query catalog after explicit cleanup.
+        """Remove a WAP run's or a try's query catalog after explicit cleanup.
 
         The deterministic name must be derived from this resource and the
-        supplied WAP ref, so callers cannot drop the shared main catalog or an
+        supplied ref, so callers cannot drop the shared main catalog or an
         unrelated catalog.
         """
-        if not ref.startswith(_OWNED_WAP_REF_PREFIX):
-            raise ValueError("Only owned pipeline-run catalogs can be removed")
+        if not is_owned_ref(ref):
+            raise ValueError("Only the catalogs of WAP runs and tries can be removed")
         base_catalog = self.catalog or config.trino_catalog
         if base_catalog != config.trino_catalog:
             raise ValueError("Only the configured Nessie catalog can be removed")
@@ -497,11 +493,16 @@ class TrinoResource:
         the target catalog whose definition names the run catalog is replaced
         by the same definition naming the target catalog. Idempotent: a view
         already rebound no longer names the run catalog.
+
+        A try is the other way round: its copy starts with the live views,
+        which name the live catalog, and they must read the copy instead.
         """
-        if not ref.startswith(_OWNED_WAP_REF_PREFIX):
-            raise ValueError("Only views published from pipeline-run refs can be rebound")
+        if not (is_wap_ref(ref) or is_try_ref(target_ref)):
+            raise ValueError(
+                "Only views published from a WAP run or copied to a try can be rebound"
+            )
         base_catalog = self.catalog or config.trino_catalog
-        source = f"{base_catalog}_{ref}"
+        source = base_catalog if ref == "main" else f"{base_catalog}_{ref}"
         target = base_catalog if target_ref == "main" else f"{base_catalog}_{target_ref}"
         self._quote_catalog_identifier(source)
         quoted_target = self._quote_catalog_identifier(target)
@@ -743,6 +744,16 @@ class TrinoResource:
     def is_nan(self, expression: str) -> str:
         """Trino's NaN predicate."""
         return f"is_nan({expression})"
+
+    def relation_columns(self, catalog: str, schema: str, table: str) -> list[tuple[str, str]]:
+        """Return ``(name, type)`` per column of a table or view, empty when it is absent."""
+        rows = self.execute(
+            f"SELECT column_name, data_type FROM {self._quote_catalog_identifier(catalog)}"
+            ".information_schema.columns WHERE table_schema = ? AND table_name = ? "
+            "ORDER BY ordinal_position",
+            [schema.lower(), table.lower()],
+        )
+        return [(str(name), str(data_type)) for name, data_type in rows]
 
     def preview(
         self, relation: str, *, limit: int, offset: int = 0, schema: str | None = None

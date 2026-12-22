@@ -432,3 +432,27 @@ def test_provider_whose_hooks_fail_is_tried_again_without_duplicates(
 
     assert calls == ["flaky"]
     assert [hook.hook_name for hook in bus._hooks].count("flaky") == 1
+
+
+def test_a_private_run_reaches_only_hooks_that_declare_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    """On a private copy, a hook that acts on the live project is not called."""
+    bus = MockHookBus()
+    calls: list[str] = []
+    for name, private in (("records", True), ("alerts", False)):
+        bus.register(
+            HookRegistration(
+                hook_name=name,
+                handler=lambda _event, name=name: calls.append(name),
+                private_runs=private,
+            ),
+            plugin_name=name,
+        )
+    event = TelemetryEvent(event_type="telemetry.log", name="x")
+
+    monkeypatch.setenv("PHLO_PRIVATE_RUN", "true")
+    bus.emit(event)
+    assert calls == ["records"]
+
+    monkeypatch.delenv("PHLO_PRIVATE_RUN")
+    bus.emit(event)
+    assert sorted(calls) == ["alerts", "records", "records"]

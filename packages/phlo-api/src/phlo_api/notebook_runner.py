@@ -323,8 +323,10 @@ class NotebookScheduler:
             due = previous_due(schedule.cron, now)
             if due is None or now - due > _CATCH_UP:
                 continue
-            if schedule.since is not None and due.timestamp() < schedule.since:
-                continue  # that slot came before the schedule was set
+            if schedule.since is not None and due.timestamp() <= schedule.since:
+                # That slot had begun when the schedule was set (``since`` is
+                # the whole second it was set in).
+                continue
             last = next(
                 (
                     run
