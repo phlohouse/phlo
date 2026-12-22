@@ -14,7 +14,7 @@ engine names no store: it resolves both by their capability names.
 from __future__ import annotations
 
 import tempfile
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -32,6 +32,7 @@ class TableMigrationResult:
     source_rows: int | None = None
     target_rows: int | None = None
     files: int = 0
+    written: bool = False  # whether this copy put rows in the target, checked or not
     message: str = ""
 
 
@@ -100,8 +101,9 @@ def migrate_tables(
     source_name: str,
     target_name: str,
     tables: Sequence[str] = (),
-    replace: bool = False,
+    replace: bool | Collection[str] = False,
     dry_run: bool = False,
+    verify_values: bool = False,
     source_ref: str | None = None,
     target_ref: str | None = None,
     workdir: Path | None = None,
@@ -110,7 +112,8 @@ def migrate_tables(
     """Copy ``tables`` (every table when empty) from ``source`` into ``target``.
 
     A table that fails is reported and the rest still run; nothing is deleted
-    from the source.
+    from the source. ``replace`` may name the only tables that may be replaced.
+    ``verify_values`` reads each copied table back and compares its columns.
     """
     if source_name == target_name:
         raise PhloConfigError(message="The source and target table stores are the same")
@@ -128,8 +131,9 @@ def migrate_tables(
             source,
             target,
             table_name,
-            replace=replace,
+            replace=replace if isinstance(replace, bool) else table_name in replace,
             dry_run=dry_run,
+            verify_values=verify_values,
             source_ref=source_ref,
             target_ref=target_ref,
             workdir=workdir,
@@ -147,6 +151,7 @@ def _migrate_one(
     *,
     replace: bool,
     dry_run: bool,
+    verify_values: bool,
     source_ref: str | None,
     target_ref: str | None,
     workdir: Path | None,
@@ -167,6 +172,9 @@ def _migrate_one(
                     f"{result.source_rows}; it changed while copying"
                 )
             target.import_table(export=export, replace=replace, override_ref=target_ref)
+            result.written = True
+            if verify_values:
+                _verify_values(target, export, Path(scratch), override_ref=target_ref)
         result.target_rows = target.count_rows(table_name=table_name, override_ref=target_ref)
         if result.target_rows != result.source_rows:
             raise RuntimeError(
@@ -177,3 +185,19 @@ def _migrate_one(
         result.state = "failed"
         result.message = str(exc) or type(exc).__name__
     return result
+
+
+def _verify_values(
+    target: TableTransferStore, export: Any, scratch: Path, *, override_ref: str | None
+) -> None:
+    """Read the copied table back and raise when a column does not match."""
+    from phlo.operations.table_comparison import differences, summarise_export
+
+    directory = scratch / "read-back"
+    directory.mkdir()
+    copied = target.export_table(
+        table_name=export.table_name, directory=directory, override_ref=override_ref
+    )
+    found = differences(summarise_export(export), summarise_export(copied))
+    if found:
+        raise RuntimeError("the copied values differ: " + "; ".join(found[:5]))

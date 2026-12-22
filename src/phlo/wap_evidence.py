@@ -182,6 +182,22 @@ class WapEvidence:
         snapshot = self.read_report_snapshot(logical_id)
         return snapshot[1] if snapshot is not None else None
 
+    def is_unpublished(self, ref: str | None) -> bool:
+        """Whether ``ref`` stages data that is not known to have reached its target.
+
+        Data written on any other ref is already where readers look. A missing
+        or unreadable report proves no publication, so it counts as none.
+        """
+        # Reading evidence loads nothing but this module (see its docstring).
+        from phlo.capabilities.refs import WAP_REF_PREFIX, is_try_ref, is_wap_ref
+
+        if is_try_ref(ref):
+            return True
+        if not is_wap_ref(ref):
+            return False
+        report = self.read_report(str(ref).removeprefix(WAP_REF_PREFIX)) or {}
+        return report.get("merge_state") != "merged" and report.get("status") != "promoted"
+
     def pending_publication_run_ids(self) -> list[str]:
         """Enumerate durable pending work independently of run discovery time."""
         run_ids: set[str] = set()

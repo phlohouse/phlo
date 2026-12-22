@@ -11,9 +11,21 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 
 from phlo.plugins.base.plugin import Plugin, PluginMetadata
+
+
+@dataclass(frozen=True, slots=True)
+class BuiltView:
+    """One view the provider tried to create; ``error`` says why it could not."""
+
+    name: str
+    error: str | None = None
+
+
+ViewBuilder = Callable[[], list[BuiltView]]
 
 
 class TransformationProviderPlugin(Plugin, ABC):
@@ -76,6 +88,15 @@ class TransformationProviderPlugin(Plugin, ABC):
 
     def get_manifest_loader(self) -> Any | None:
         """Return a manifest loader function, or None if not available."""
+        return None
+
+    def get_view_builder(self) -> ViewBuilder | None:
+        """Return how to create the project's views without a run of its assets, or None.
+
+        Views do not move between table stores, so ``phlo migrate stack`` calls
+        it on the new stack. It creates every model that is a view, in
+        dependency order, on the selected query engine.
+        """
         return None
 
     def get_model_promotion(self) -> Any | None:

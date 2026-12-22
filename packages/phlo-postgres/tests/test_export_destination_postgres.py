@@ -28,7 +28,10 @@ PASSWORD = "test"
 
 @pytest.fixture(scope="module")
 def server() -> Iterator[str]:
-    with PostgresContainer("postgres:18-alpine", password=PASSWORD) as postgres:
+    # In memory: these tests wait on short timeouts, which a slow disk would use up.
+    with PostgresContainer("postgres:18-alpine", password=PASSWORD).with_tmpfs_mount(
+        "/var/lib/postgresql"
+    ) as postgres:
         yield postgres.get_connection_url(driver=None)
 
 

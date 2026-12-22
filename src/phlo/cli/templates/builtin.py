@@ -247,7 +247,7 @@ If the Phlo MCP server (`phlo-mcp`) is connected, prefer its tools for inspectin
 """,
     )
 
-    from phlo.cli.commands.services.utils import PHLO_CONFIG_TEMPLATE
+    from phlo.cli.templates.project_config import PHLO_CONFIG_TEMPLATE
 
     _write_text(
         project_dir / "phlo.yaml",

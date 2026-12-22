@@ -74,10 +74,13 @@ def test_phlo_dev_keeps_runs_in_the_project_unless_a_home_is_set(monkeypatch, tm
     (tmp_path / "pyproject.toml").write_text("[project]\nname = 'demo'\nversion = '0.1.0'\n")
     (tmp_path / "workflows").mkdir()
     monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("PHLO_RUN_JOURNAL", raising=False)
     homes: list[str] = []
+    journals: list[str] = []
 
     def fake_run(cmd: list[str], check: bool, env: dict[str, str]) -> CompletedProcess[str]:
         homes.append(env["DAGSTER_HOME"])
+        journals.append(env["PHLO_RUN_JOURNAL"])
         return CompletedProcess(cmd, 0)
 
     monkeypatch.setattr("phlo_dagster.cli_dev.subprocess.run", fake_run)
@@ -90,3 +93,4 @@ def test_phlo_dev_keeps_runs_in_the_project_unless_a_home_is_set(monkeypatch, tm
     kept = tmp_path / ".phlo" / "state" / "dagster"
     assert homes == [str(kept), "/chosen/home"]
     assert kept.is_dir()
+    assert journals == ["true", "true"]

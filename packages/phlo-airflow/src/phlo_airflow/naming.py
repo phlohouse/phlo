@@ -59,6 +59,8 @@ def asset_uri(asset_key: str) -> str:
 
 
 MATERIALIZE_TASK = "materialize"
+# The XCom of a materialize task that wrote its data and then failed on a check.
+FAILED_WRITES_XCOM_KEY = "phlo_failed_writes"
 
 
 def check_results_xcom_key(asset_key: str) -> str:

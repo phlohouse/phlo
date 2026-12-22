@@ -7,9 +7,10 @@ DAG file Airflow parses puts them in its globals (see :mod:`phlo_airflow.loader`
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from typing import Any
 
+from phlo.capabilities.load_history import AssetLoad
 from phlo.capabilities.orchestrator_reads import OrchestratorReadModelSpec
 from phlo.capabilities.specs import (
     AssetCheckSpec,
@@ -38,6 +39,18 @@ class AirflowOrchestratorAdapter(OrchestratorAdapterPlugin):
     def exec_service_name(self) -> str | None:
         """The scheduler runs tasks (LocalExecutor), so it holds the project's runtime."""
         return SCHEDULER_SERVICE
+
+    def list_loads(self) -> list[AssetLoad]:
+        """The newest write of every asset and partition (``LoadHistory``)."""
+        from phlo_airflow.load_history import list_loads
+
+        return list_loads()
+
+    def accept_loads(self, loads: Sequence[AssetLoad]) -> int:
+        """Record another orchestrator's loads without running anything (``LoadHistory``)."""
+        from phlo_airflow.load_history import accept_loads
+
+        return accept_loads(loads)
 
     def run_ref_tag_services(self) -> frozenset[str]:
         """Runs keep the ``phlo/ref`` tag they were launched with in their conf.

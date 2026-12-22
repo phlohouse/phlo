@@ -464,7 +464,10 @@ def test_maintenance_http_key_binds_equal_revisions_to_the_exact_ref(
 def maintenance_postgres_dsn():
     from testcontainers.community.postgres import PostgresContainer
 
-    with PostgresContainer("postgres:16", password="test") as postgres:
+    # In memory: these tests wait on short timeouts, which a slow disk would use up.
+    with PostgresContainer("postgres:16", password="test").with_tmpfs_mount(
+        "/var/lib/postgresql/data"
+    ) as postgres:
         yield postgres.get_connection_url(driver=None)
 
 

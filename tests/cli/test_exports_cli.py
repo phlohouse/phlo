@@ -148,7 +148,7 @@ def test_json_from_the_orchestrator_container_is_the_commands_result(monkeypatch
     )
     monkeypatch.setattr(
         "phlo.orchestrators.selection.get_active_orchestrator",
-        lambda: SimpleNamespace(exec_service_name=lambda: "dagster"),
+        lambda name=None: SimpleNamespace(exec_service_name=lambda: "dagster"),
     )
     monkeypatch.setattr("phlo.plugins.compose.secret_env.with_secret_env", lambda child: child)
 

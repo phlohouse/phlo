@@ -29,6 +29,7 @@ from __future__ import annotations
 import ast
 import logging
 import re
+from collections import Counter
 from collections.abc import Callable, Collection, Generator, Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -54,12 +55,17 @@ __all__ = [
 
 @dataclass(frozen=True, slots=True)
 class PortabilityIssue:
-    """One statement that does not run the same way on the target engine."""
+    """One statement that does not run the same way on the target engine.
+
+    ``certain`` is False when only the types of its columns, which the SQL does
+    not say, decide whether it does.
+    """
 
     source: str
     statement: int
     reason: str
     target_reading: str | None = None
+    certain: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,6 +109,30 @@ _GROUP_BY_ALL = frozenset({"bigquery", "clickhouse", "databricks", "duckdb", "sn
 _LENIENT_DATE_CAST = frozenset({"duckdb", "postgres", "redshift", "snowflake"})
 # Dialects where a bare TIMESTAMP keeps milliseconds, not microseconds.
 _MILLISECOND_TIMESTAMP = frozenset({"trino"})
+# Functions an engine takes under this name too, with the same meaning, where
+# sqlglot writes only the other one. Taken from each engine's own function list.
+_ALSO_NAMED = {
+    "duckdb": frozenset(
+        [
+            "ARBITRARY",
+            "ARRAY_DISTINCT",
+            "CEILING",
+            "CHAR_LENGTH",
+            "CHARACTER_LENGTH",
+            "LOG10",
+            "LOG2",
+            "MAX_BY",
+            "MIN_BY",
+            "MOD",
+            "POW",
+            "SPLIT",
+            "SUBSTR",
+            "VAR_SAMP",
+            "WEEK",
+        ]
+    ),
+    "trino": frozenset(["CEILING", "LOG10", "LOG2", "MOD", "POW", "SUBSTRING", "VAR_SAMP"]),
+}
 # dbt adapters whose sqlglot dialect has another name.
 _ADAPTER_DIALECTS = {
     "fabric": "tsql",
@@ -532,6 +562,16 @@ def _statement_issues(
     known: Collection[str] = (),
 ) -> list[PortabilityIssue]:
     issues = [PortabilityIssue(source, index, reason) for reason in _syntax_issues(tree, write)]
+    if _divides_whole_numbers(tree, read, write):
+        issues.append(
+            PortabilityIssue(
+                source,
+                index,
+                f"divides; {display_name(read)} drops the fraction when both sides are whole "
+                f"numbers and {display_name(write)} keeps it",
+                certain=False,
+            )
+        )
     if isinstance(tree, exp.Command) and read != write:
         issues.append(
             PortabilityIssue(
@@ -551,7 +591,8 @@ def _statement_issues(
         return issues
     if read == write:
         return issues
-    missing = sorted(set(called) - _called_names(target_form, write).get(1, set()) - set(known))
+    accepted = _called_names(target_form, write).get(1, set()) | _ALSO_NAMED.get(write, frozenset())
+    missing = sorted(set(called) - accepted - set(known))
     if missing:
         issues.append(
             PortabilityIssue(
@@ -581,7 +622,18 @@ def _statement_issues(
             )
         )
         return issues
-    if as_written != target_form:
+    if as_written != target_form and _only_adds_casts(as_written, target_form, write):
+        issues.append(
+            PortabilityIssue(
+                source,
+                index,
+                f"works only when its columns already have the types {display_name(write)} "
+                f"needs; the {display_name(write)} form shown converts them",
+                target_reading=_shown(target_form),
+                certain=False,
+            )
+        )
+    elif as_written != target_form:
         issues.append(
             PortabilityIssue(
                 source,
@@ -591,6 +643,61 @@ def _statement_issues(
             )
         )
     return issues
+
+
+def _divides_whole_numbers(tree: exp.Expr, read: str, write: str) -> bool:
+    """Whether a division may lose its rounding, which sqlglot does not report."""
+    typed = [sqlglot.Dialect.get_or_raise(name).TYPED_DIVISION for name in (read, write)]
+    if typed != [True, False]:
+        return False
+    fractions = (*exp.DataType.REAL_TYPES,)
+    for division in tree.find_all(exp.Div):
+        sides = [division.this.unnest(), division.expression.unnest()]
+        if not any(
+            (isinstance(side, exp.Cast) and side.to.this in fractions)
+            or (isinstance(side, exp.Literal) and not side.is_int)
+            for side in sides
+        ):
+            return True
+    return False
+
+
+def _only_adds_casts(as_written: str, target_form: str, write: str) -> bool:
+    """Whether the target's form differs from the SQL as written by added casts alone."""
+    try:
+        written = sqlglot.parse_one(as_written, read=write)
+        target = sqlglot.parse_one(target_form, read=write)
+    except ParseError:
+        return False
+    casts = [
+        Counter(node.to.sql(write) for node in tree.find_all(exp.Cast) if type(node) is exp.Cast)
+        for tree in (written, target)
+    ]
+    # A cast of the author's own that changed is not an added one.
+    return casts[0] <= casts[1] and _without_casts(written) == _without_casts(target)
+
+
+def _without_casts(tree: exp.Expr) -> exp.Expr:
+    """``tree`` without its casts, and with every way to join strings written alike."""
+    root = exp.Tuple(expressions=[tree.copy()])
+    for node in reversed([*root.dfs()]):  # Children first.
+        if type(node) is exp.Cast:
+            # Under a division a cast is no formality: whole numbers divide differently.
+            if not isinstance(node.parent, exp.Div):
+                node.replace(node.this)
+        elif isinstance(node, exp.DPipe):
+            parts = [node.this, node.expression]
+            node.replace(exp.Concat(expressions=_joined(parts)))
+        elif isinstance(node, exp.Concat):
+            node.replace(exp.Concat(expressions=_joined(node.expressions)))
+    return root
+
+
+def _joined(parts: Sequence[exp.Expr]) -> list[exp.Expr]:
+    found: list[exp.Expr] = []
+    for part in parts:
+        found.extend(part.expressions if isinstance(part, exp.Concat) else [part])
+    return [part.copy() for part in found]
 
 
 @contextmanager
@@ -874,4 +981,5 @@ def describe(issue: PortabilityIssue) -> dict[str, Any]:
         "statement": issue.statement,
         "reason": issue.reason,
         "target_reading": issue.target_reading,
+        "certain": issue.certain,
     }

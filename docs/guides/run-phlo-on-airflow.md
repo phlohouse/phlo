@@ -115,6 +115,18 @@ A batch's logical run ID derives from its trigger (the DAG and tick, or the DAG 
 
 The batch's state lives in the project's `.phlo/wap-reports` folder, which `phlo materialize`, the tasks and the WAP DAGs all read and write. On your own Airflow, give the workers the same project folder (a shared volume), not a copy.
 
+## Move a project from Dagster
+
+Airflow doesn't know what Dagster loaded, so every day would look missing. Carry the record over:
+
+```bash
+uv run phlo migrate history save    # while the project still runs on Dagster
+# select Airflow, regenerate and start the services, then:
+uv run phlo migrate history load
+```
+
+Airflow then shows each asset and partition as loaded at the time it really happened. No DAG runs because of it. The same two commands move a project back.
+
 ## Limits
 
 - Until phlo-airflow is released, the Airflow image is built locally from the package.

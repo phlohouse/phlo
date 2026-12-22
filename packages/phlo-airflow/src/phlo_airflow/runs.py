@@ -95,7 +95,7 @@ def _trigger(run: PlannedRun, tags: dict[str, str]) -> None:
 def _observe(run: PlannedRun) -> None:
     from airflow.models.dagrun import DagRun
     from airflow.models.taskinstance import TaskInstance
-    from airflow.models.xcom import XComModel
+    from airflow.models.xcom import XComModel, xcom_entity
     from airflow.utils.session import create_session
 
     with create_session() as session:
@@ -112,14 +112,14 @@ def _observe(run: PlannedRun) -> None:
         ):
             run.tasks[ti.task_id] = str(getattr(ti.state, "value", ti.state) or "queued")
         if run.state in TERMINAL_STATES and run.run_id is not None:
-            row = session.execute(
-                XComModel.get_many(
-                    run_id=run.run_id,
-                    key="return_value",
-                    task_ids="materialize",
-                    dag_ids=run.dag_id,
-                ).with_only_columns(XComModel.value)
-            ).first()
+            returned = XComModel.get_many(
+                run_id=run.run_id,
+                key="return_value",
+                task_ids="materialize",
+                dag_ids=run.dag_id,
+            )
+            # The query reads an alias: XComModel's own column would join every XCom in Airflow.
+            row = session.execute(returned.with_only_columns(xcom_entity(returned).value)).first()
             if row is not None:
                 value = row[0]
                 run.summary = json.loads(value) if isinstance(value, str | bytes) else value

@@ -57,6 +57,7 @@ import phlo.telemetry as phlo_observe
 from phlo._correlation import resolve_project_identity
 from phlo.capabilities.asset_roles import supports_private_run
 from phlo.capabilities.interfaces import PrivateRunResult
+from phlo.capabilities.load_history import AssetLoad
 from phlo.capabilities.refs import is_try_ref, is_wap_ref
 from phlo.capabilities.runtime import (
     DataInterval,
@@ -364,6 +365,18 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
     def exec_service_name(self) -> str | None:
         """Return the service container used for orchestrator-scoped CLI execution."""
         return "dagster"
+
+    def list_loads(self) -> list[AssetLoad]:
+        """The newest materialization of every asset and partition (``LoadHistory``)."""
+        from phlo_dagster.load_history import list_loads
+
+        return list_loads()
+
+    def accept_loads(self, loads: Sequence[AssetLoad]) -> int:
+        """Record another orchestrator's loads without running anything (``LoadHistory``)."""
+        from phlo_dagster.load_history import accept_loads
+
+        return accept_loads(loads)
 
     def run_ref_tag_services(self) -> frozenset[str]:
         """The generated run coordinator (daemon) keeps each run's ``phlo/ref`` tag."""
