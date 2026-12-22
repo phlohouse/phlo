@@ -15,3 +15,5 @@
 ### Fixed
 - phlo-dbt: give a run on a branch its own `profiles.yml`, so it cannot redirect a live build that
   starts at the same moment, and refuse it when the project's profile is for another engine
+- phlo-api: a notebook schedule set in the very second one of its slots begins waits for the next slot
+  instead of running at once
