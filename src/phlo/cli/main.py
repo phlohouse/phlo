@@ -287,7 +287,7 @@ def _run_tests_json(command: list[str], *, allow_empty: bool) -> None:
 @cli.command()
 @click.argument("asset_name", required=False)
 @click.option("--local", is_flag=True, help="Run tests locally without Docker")
-@click.option("--coverage", is_flag=True, help="Generate coverage report")
+@click.option("--coverage", is_flag=True, help="Report which lines of workflows/ the tests ran")
 @click.option("-v", "--verbose", is_flag=True, help="Verbose output")
 @click.option("-m", "--marker", help="Run tests with specific pytest marker")
 @json_option
@@ -338,11 +338,13 @@ def test(
         pytest_args.append("-v")
 
     if coverage:
-        pytest_args.extend(["--cov=phlo", "--cov-report=html", "--cov-report=term"])
+        pytest_args.extend(["--cov=workflows", "--cov-report=html", "--cov-report=term"])
 
     command = pytest_args
     if shutil.which("uv") and Path("pyproject.toml").exists():
-        command = ["uv", "run", *pytest_args]
+        # New projects do not declare pytest-cov, so uv adds it for this run only.
+        extra = ["--with", "pytest-cov"] if coverage else []
+        command = ["uv", "run", *extra, *pytest_args]
 
     # Run pytest
     try:
