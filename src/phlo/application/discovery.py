@@ -107,6 +107,17 @@ def discover_capabilities(*, authentication: bool = True) -> None:
         _last_discovery = (_discovery_inputs(authentication), get_capability_registry().revision)
 
 
+def discover_resources() -> None:
+    """Register only what resource providers offer: engines, stores, catalogues.
+
+    For a command that needs the selected query engine but must also work while
+    the project's assets do not load, such as ``phlo dbt compile``.
+    """
+    with _DISCOVERY_LOCK:
+        discover_plugins(plugin_type="resource_provider", auto_register=True)
+        _register_capabilities_for_plugin_type(get_global_registry(), "resource_provider")
+
+
 def capabilities_discovered() -> bool:
     """Whether this process has discovered capabilities (and so may hold resolved providers)."""
     return _last_discovery is not None

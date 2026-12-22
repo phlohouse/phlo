@@ -648,6 +648,34 @@ def test_a_run_stopped_mid_step_says_where_it_ended() -> None:
     assert render_tree(tree)[-1] == "No step finished; it ended during dlt_orders > extract."
 
 
+@pytest.mark.parametrize(
+    ("error", "stopped"), [(KeyboardInterrupt(), True), (ValueError("bad row"), None)]
+)
+def test_a_step_someone_stopped_is_told_from_one_that_failed(
+    error: BaseException, stopped: bool | None
+) -> None:
+    from contextlib import suppress
+
+    from phlo.telemetry import _Announced
+
+    noted: dict[str, Any] = {}
+
+    class Scope:
+        def __enter__(self) -> Scope:
+            return self
+
+        def __exit__(self, *_raised: Any) -> None:
+            return None
+
+        def set(self, **attributes: Any) -> None:
+            noted.update(attributes)
+
+    with suppress(type(error)), _Announced(Scope(), "step", "orders"):
+        raise error
+
+    assert noted.get("stopped") is stopped
+
+
 def test_the_orchestrators_failure_wrapper_is_not_named_as_the_error() -> None:
     from phlo.runs.tree import Node, _error_text
 
@@ -714,47 +742,137 @@ def test_a_cause_of_several_lines_stays_under_its_heading() -> None:
     assert second.index("Column") == first.index("Database")
 
 
-def test_assets_built_by_one_task_are_steps_of_their_own() -> None:
-    failed = {"message": "no such table", "exception_type": "AssetRunFailed"}
-    tree = build_run_tree(
-        RUN,
-        [
-            _event(
-                "pipeline.step",
-                at="01.000",
-                span="group",
-                asset=None,
-                duration_ms=9000,
-                outcome="failure",
-                attributes={"step": "materialize"},
-                error=failed,
-            ),
-            _event(
-                "pipeline.step",
-                at="09.000",
-                span="good",
-                parent="group",
-                asset="orders",
-                duration_ms=1,
-                attributes={"step": "materialize", "work_ms": 3400},
-            ),
-            _event(
-                "pipeline.step",
-                at="09.100",
-                span="bad",
-                parent="group",
-                asset="customers",
-                duration_ms=1,
-                outcome="failure",
-                error=failed,
-            ),
-        ],
+def _step(asset: str, second: int, *, error: str | None = None, **attributes: Any) -> dict:
+    return _event(
+        "pipeline.step",
+        at=f"{second:02d}.000",
+        span=f"{asset}-{second}",
+        asset=asset,
+        outcome="failure" if error else "success",
+        attributes=attributes,
+        error={"exception_type": "ValueError", "message": error} if error else None,
     )
 
-    assert {step.key: step.failed for step in tree.steps} == {
-        "materialize": True,
-        "orders": False,
-        "customers": True,
-    }
-    cause = tree.only({"customers"}).cause()
-    assert cause is not None and cause.message == "no such table"
+
+def test_a_check_with_a_step_of_its_own_is_not_another_try() -> None:
+    result = _event(
+        "quality.check",
+        at="02.100",
+        parent="orders-2",
+        asset="orders",
+        attributes={"check_name": "sane", "passed": False},
+        outcome="failure",
+    )
+    tree = build_run_tree(
+        RUN, [_step("orders", 1), _step("orders", 2, check="sane", error="not sane"), result]
+    )
+    [step] = tree.steps
+    assert len(step.attempts) == 1 and step.failed
+    cause = tree.cause()
+    assert cause is not None and (cause.stage, cause.message) == ("check sane", "not sane")
+    lines = render_tree(tree)
+    assert "orders  failed" in lines
+    assert "└─ check  sane failed" in lines
+
+
+def test_every_failed_step_says_why() -> None:
+    tree = build_run_tree(
+        RUN, [_step("orders", 1, error="no orders"), _step("refunds", 2, error="no refunds")]
+    )
+    text = "\n".join(render_tree(tree))
+    assert "Cause  ValueError: no orders" in text
+    assert "error ValueError: no refunds" in text
+    assert text.count("no orders") == 1
+    cause = tree.cause("refunds")
+    assert cause is not None and cause.message == "no refunds"
+
+
+def _group_step(second: int, *, error: str | None = None, **about: Any) -> dict:
+    """A provider's one step for several assets, as the DBOS and Airflow adapters record it."""
+    from phlo.orchestrators.results import group_step_attributes
+
+    attributes = group_step_attributes(["orders", "refunds", "later"], **about)
+    event = _step("", second, error=error, **attributes)
+    event["correlation"]["asset_key"] = None
+    return event
+
+
+def test_why_answers_for_one_asset_of_a_group(tmp_path: Path) -> None:
+    from phlo.runs.why import explain, find_subject
+
+    (tmp_path / ".phlo").mkdir()
+    root = journal.journal_root(tmp_path)
+    assert root is not None
+    event = _group_step(
+        1, error="the tool ended with 1", built=["orders"], failed={"refunds": "no refunds"}
+    )
+    drain = journal.RunJournalDrain(root, session="cli123")
+    drain.emit_raw([json.dumps(event).encode()])
+    drain.close()
+
+    def why(asset: str) -> Any:
+        found = find_subject(root, asset)
+        assert found is not None
+        return explain(root, *found)
+
+    assert why("orders").status == "ok"
+    refunds = why("refunds")
+    assert refunds.status == "failed" and refunds.cause == ["no refunds"]
+    assert why("later").status == "not_run"
+
+
+def test_a_groups_failure_names_an_asset_only_when_it_is_known_which() -> None:
+    [known] = build_run_tree(
+        RUN, [_group_step(1, error="broke", built=["orders"], failed={"refunds": "no"})]
+    ).steps
+    assert known.key == "later, orders, refunds" and known.failed_asset == "refunds"
+    whole = build_run_tree(RUN, [_group_step(1, error="broke")])
+    assert whole.steps[0].failed_asset is None
+    cause = whole.only({"orders"}).cause("orders")
+    assert cause is not None and cause.message == "broke"
+
+
+def test_a_check_of_a_grouped_asset_fails_only_that_asset() -> None:
+    group = _group_step(1, built=["orders", "refunds", "later"])
+    check = _step("refunds", 2, check="sane", error="not sane")
+    tree = build_run_tree(RUN, [group, check])
+    assert tree.steps[0].failed_asset == "refunds"
+    assert tree.only({"refunds"}).failed and not tree.only({"orders"}).failed
+
+
+def test_steps_side_by_side_keep_their_own_output(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import contextvars
+    import sys
+
+    from phlo import telemetry
+
+    sent: list[tuple[str, str]] = []
+    who: contextvars.ContextVar[str] = contextvars.ContextVar("who", default="nobody")
+    monkeypatch.setattr(telemetry, "enabled", lambda: True)
+    monkeypatch.setattr(
+        telemetry, "emit", lambda _name, **kw: sent.append((who.get(), kw["attributes"]["message"]))
+    )
+    stdout, level = sys.stdout, logging.getLogger().level
+    both = threading.Barrier(2, timeout=10)
+
+    def step(name: str) -> None:
+        who.set(name)
+        with capture.capture_user_output():
+            both.wait()
+            sys.stdout.write(f"{name} begins ")
+            both.wait()
+            sys.stdout.write("and ends\n")
+            both.wait()
+
+    threads = [
+        threading.Thread(target=contextvars.Context().run, args=(step, name)) for name in "ab"
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert sorted(sent) == [("a", "a begins and ends"), ("b", "b begins and ends")]
+    assert sys.stdout is stdout and logging.getLogger().level == level

@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy' and sys_platform == 'win32'",
@@ -44,6 +44,7 @@ members = [
     "phlo-core-plugins",
     "phlo-dagster",
     "phlo-databricks",
+    "phlo-dbos",
     "phlo-dbt",
     "phlo-delta",
     "phlo-dlt",
@@ -2019,6 +2020,24 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/60/ef/04ed94460f6be166f799aa00cade8fc76b718994a11e9857ab7c19ce17db/databricks_sqlalchemy-2.0.10.tar.gz", hash = "sha256:75e75b1309a6cd9b8442060523f1241254766d90c130b6fc9575a0e2dd692e39", size = 32636, upload-time = "2026-07-02T21:20:39.084Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/fb/70/6915ef703957d32bb4c7ff21e39da56ce96f92d7962078b240507d72aacc/databricks_sqlalchemy-2.0.10-py3-none-any.whl", hash = "sha256:47ad32cc8660bf11fbe1ad8065f976264f7d2399e517144518e77fd6f5ba90b4", size = 32913, upload-time = "2026-07-02T21:20:37.896Z" },
+]
+
+[[package]]
+name = "dbos"
+version = "3.9.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "click" },
+    { name = "croniter" },
+    { name = "psycopg", extra = ["binary"] },
+    { name = "python-dateutil" },
+    { name = "pyyaml" },
+    { name = "sqlalchemy", extra = ["asyncio"] },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/90/9e/a56799ea01817b41c9b5cb6f3c9bf771628624676b34402c209b59a43521/dbos-3.9.0.tar.gz", hash = "sha256:134f6fceb7313a5a05c069451461613e6c0fde864307e45c6d401baefd419062", size = 725979, upload-time = "2026-12-18T16:52:48.92Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a2/98/6862ece566c72e71e5c54c7b51643b995c65b530fbe2d243cc7377b0b1a5/dbos-3.9.0-py3-none-any.whl", hash = "sha256:484b3865805372085fa4ad09f7816d88287b9de1817088e219c6337a7e7ee77e", size = 331461, upload-time = "2026-12-18T16:52:47.029Z" },
 ]
 
 [[package]]
@@ -5374,6 +5393,9 @@ core-services = [
 databricks = [
     { name = "phlo-databricks" },
 ]
+dbos = [
+    { name = "phlo-dbos" },
+]
 defaults = [
     { name = "phlo-alerting" },
     { name = "phlo-api" },
@@ -5512,6 +5534,7 @@ dev = [
     { name = "phlo-core-plugins" },
     { name = "phlo-dagster" },
     { name = "phlo-databricks" },
+    { name = "phlo-dbos" },
     { name = "phlo-dbt" },
     { name = "phlo-delta" },
     { name = "phlo-dlt" },
@@ -5603,6 +5626,7 @@ requires-dist = [
     { name = "phlo-dagster", marker = "extra == 'defaults'", editable = "packages/phlo-dagster" },
     { name = "phlo-dagster", marker = "extra == 'ducklake'", editable = "packages/phlo-dagster" },
     { name = "phlo-databricks", marker = "extra == 'databricks'", editable = "packages/phlo-databricks" },
+    { name = "phlo-dbos", marker = "extra == 'dbos'", editable = "packages/phlo-dbos" },
     { name = "phlo-dbt", marker = "extra == 'defaults'", editable = "packages/phlo-dbt" },
     { name = "phlo-dbt", marker = "extra == 'ducklake'", editable = "packages/phlo-dbt" },
     { name = "phlo-dbt", marker = "extra == 'ducklake-core'", editable = "packages/phlo-dbt" },
@@ -5673,7 +5697,7 @@ requires-dist = [
     { name = "sqlglot", specifier = ">=30.2.1,<31" },
     { name = "structlog", specifier = ">=25.5.0" },
 ]
-provides-extras = ["codemods", "core-services", "defaults", "ducklake", "airflow", "lakehouse-core", "ducklake-core", "files", "fivetran", "observe", "openbao", "openmetadata", "s3", "snowflake", "bigquery", "databricks", "gcs", "azure", "runtime", "transform"]
+provides-extras = ["codemods", "core-services", "defaults", "ducklake", "airflow", "dbos", "lakehouse-core", "ducklake-core", "files", "fivetran", "observe", "openbao", "openmetadata", "s3", "snowflake", "bigquery", "databricks", "gcs", "azure", "runtime", "transform"]
 
 [package.metadata.requires-dev]
 coverage-report = [{ name = "coverage", specifier = "==7.18.0" }]
@@ -5703,6 +5727,7 @@ dev = [
     { name = "phlo-core-plugins", editable = "packages/phlo-core-plugins" },
     { name = "phlo-dagster", editable = "packages/phlo-dagster" },
     { name = "phlo-databricks", editable = "packages/phlo-databricks" },
+    { name = "phlo-dbos", editable = "packages/phlo-dbos" },
     { name = "phlo-dbt", editable = "packages/phlo-dbt" },
     { name = "phlo-delta", editable = "packages/phlo-delta" },
     { name = "phlo-dlt", editable = "packages/phlo-dlt" },
@@ -6277,6 +6302,32 @@ requires-dist = [
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
     { name = "sqlalchemy", specifier = ">=2.0" },
+]
+provides-extras = ["dev"]
+
+[[package]]
+name = "phlo-dbos"
+version = "0.1.0"
+source = { editable = "packages/phlo-dbos" }
+dependencies = [
+    { name = "dbos" },
+    { name = "phlo" },
+    { name = "sqlalchemy" },
+]
+
+[package.optional-dependencies]
+dev = [
+    { name = "pytest" },
+    { name = "ruff" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "dbos", specifier = ">=3.9.0,<4" },
+    { name = "phlo", editable = "." },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
+    { name = "sqlalchemy", specifier = ">=2.0.38" },
 ]
 provides-extras = ["dev"]
 

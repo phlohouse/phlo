@@ -14,7 +14,7 @@ stage that ran it, without either naming the other.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from phlo.runs.journal import PRIVATE_RUN_EVENT
@@ -108,6 +108,8 @@ class Step:
 
     key: str
     attempts: list[Attempt] = field(default_factory=list)
+    # Checks that ran as steps of their own after the asset was built, and failed.
+    failed_checks: list[Node] = field(default_factory=list)
 
     @property
     def last(self) -> Attempt:
@@ -116,8 +118,61 @@ class Step:
 
     @property
     def failed(self) -> bool:
-        """A step failed when its last try failed."""
-        return self.last.failed
+        """A step failed when its last try failed, or a blocking check on it did."""
+        return self.last.failed or bool(self.failed_checks)
+
+    @property
+    def status(self) -> str:
+        """``failed``, ``cancelled`` or ``ok``."""
+        if self.failed:
+            return "failed"
+        return "cancelled" if self.last.node.outcome == "cancelled" else "ok"
+
+    @property
+    def assets(self) -> list[str]:
+        """The assets it built: several when a provider built them together."""
+        together = self.last.node.attributes.get("assets")
+        return [str(asset) for asset in together] if isinstance(together, list) else [self.key]
+
+    @property
+    def failed_asset(self) -> str | None:
+        """The asset to name for its failure, when it is known which one failed."""
+        if len(self.assets) == 1:
+            return self.assets[0]
+        named = [*(self.last.node.attributes.get("asset_errors") or {})]
+        named += [str(check.attributes.get("asset")) for check in self.failed_checks]
+        return next((asset for asset in named if asset in self.assets), None)
+
+    def about(self, asset: str) -> Step | None:
+        """What this step did for one of the assets it built; None when it left that one out."""
+        if asset == self.key:
+            return self
+        attempts = [
+            Attempt(attempt.number, node)
+            for attempt in self.attempts
+            if (node := _about(attempt.node, asset)) is not None
+        ]
+        if not attempts:
+            return None
+        checks = [node for node in self.failed_checks if node.attributes.get("asset") == asset]
+        return Step(key=asset, attempts=attempts, failed_checks=checks)
+
+
+def _about(node: Node, asset: str) -> Node | None:
+    """One try at building several assets together, as a try at one of them."""
+    if asset in (node.attributes.get("not_built") or []):
+        return None
+    # The step lasted as long as all of them; only the asset's own time is its own.
+    own_time = node.attributes.get("asset_work_ms") or {}
+    if isinstance(own_time, Mapping) and asset in own_time:
+        node = replace(node, duration_ms=own_time[asset])
+    errors = node.attributes.get("asset_errors")
+    if not node.failed or not errors:
+        return node  # The whole step went one way.
+    if asset not in errors:
+        return replace(node, outcome="success", severity="info", error=None)
+    rest = {key: value for key, value in node.attributes.items() if not key.startswith("error_")}
+    return replace(node, attributes=rest, error={"message": str(errors[asset])})
 
 
 @dataclass
@@ -191,6 +246,18 @@ class RunTree:
     def only(self, keys: set[str]) -> RunTree:
         """This run narrowed to some of its steps, judged on those steps alone."""
         steps = [step for step in self.steps if step.key in keys]
+        whole = {step.key for step in steps}
+        for step in self.steps:
+            if step.key not in whole:
+                parts = [step.about(asset) for asset in step.assets if asset in keys]
+                steps += [part for part in parts if part is not None]
+        # Cancelling the run only cut off what had not finished: an asset that
+        # was built, or that failed for good, before then keeps its own result.
+        cut_off = (
+            not steps
+            or any(step.status == "cancelled" for step in steps)
+            or any(note.step in keys for note in self.open_work())
+        )
         return RunTree(
             run_id=self.run_id,
             steps=steps,
@@ -203,6 +270,7 @@ class RunTree:
             job=self.job,
             finished=self.finished,
             run_failed=any(step.failed for step in steps),
+            cancelled=self.cancelled and cut_off,
             services=self.services,
             assets=[asset for asset in self.assets if asset in keys],
         )
@@ -234,11 +302,14 @@ class RunTree:
                 best = (node.at, _said(node, []))
         return best[1] if best else None
 
-    def cause(self) -> Cause | None:
-        """The error that failed the run, with where it was raised."""
-        for step in self.steps:
-            if step.failed:
-                return _cause(step)
+    def cause(self, asset: str | None = None) -> Cause | None:
+        """The error that failed the run (or ``asset`` in it), with where it was raised."""
+        failed = [step for step in self.steps if step.failed]
+        for step in failed:
+            if step.key == asset:
+                return step_cause(step)
+        if failed:
+            return step_cause(failed[0])
         lost = self.lost_to
         if lost is None:
             return None
@@ -274,7 +345,7 @@ class RunTree:
             "steps": [
                 {
                     "key": step.key,
-                    "status": "failed" if step.failed else "ok",
+                    "status": step.status,
                     "attempts": [
                         {"number": attempt.number, **attempt.node.to_dict()}
                         for attempt in step.attempts
@@ -453,8 +524,10 @@ def _note_run_facts(tree: RunTree, event: Mapping[str, Any]) -> None:
     """Fold one event into the run's own facts: when, which partition, verdict."""
     correlation = _correlation(event)
     asset = correlation.get("asset_key")
-    if asset and str(asset) not in tree.assets:
-        tree.assets.append(str(asset))
+    together = _attributes(event).get("assets") if event.get("event") == STEP_EVENT else None
+    for name in [asset, *(together if isinstance(together, list) else [])]:
+        if name and str(name) not in tree.assets:
+            tree.assets.append(str(name))
     if partition := correlation.get("partition_key"):
         if tree.partition is None:
             tree.partition = str(partition)
@@ -473,6 +546,38 @@ def _note_run_facts(tree: RunTree, event: Mapping[str, Any]) -> None:
         tree.run_failed = event.get("outcome") == "failure"
         tree.cancelled = event.get("outcome") == "cancelled"
         tree.duration_ms = event.get("duration_ms")
+
+
+def _file_nodes(
+    tree: RunTree, nodes: list[tuple[Mapping[str, Any], Node]], owners: dict[str, Node]
+) -> dict[str, Step]:
+    """Put every node where it belongs: a step's try, inside other work, or loose."""
+    steps: dict[str, Step] = {}
+    checks: list[tuple[Mapping[str, Any], Node]] = []
+    for event, node in nodes:
+        correlation = _correlation(event)
+        span = str(correlation.get("span_id") or "")
+        parent = str(correlation.get("parent_span_id") or "")
+        if owners.get(span) is node:
+            if parent and parent in owners:
+                owners[parent].children.append(node)
+            elif node.kind == "step" and node.attributes.get("check"):
+                checks.append((event, node))
+            elif node.kind == "step":
+                step = steps.setdefault(step_key(event), Step(key=step_key(event)))
+                retry = retry_number(event)
+                number = retry + 1 if retry is not None else len(step.attempts) + 1
+                step.attempts.append(Attempt(number=number, node=node))
+            else:
+                _attach_loose(tree, steps, event, node)
+        elif span and span in owners:
+            owners[span].children.append(node)
+        else:
+            _attach_loose(tree, steps, event, node)
+
+    for event, node in checks:
+        _attach_check(tree, steps, event, node)
+    return steps
 
 
 def build_run_tree(run_id: str, events: Iterable[Mapping[str, Any]]) -> RunTree:
@@ -525,35 +630,16 @@ def build_run_tree(run_id: str, events: Iterable[Mapping[str, Any]]) -> RunTree:
                 owners[str(span)] = node
                 owner_events[str(span)] = event
 
-    steps: dict[str, Step] = {}
-    for event, node in nodes:
-        correlation = _correlation(event)
-        span = str(correlation.get("span_id") or "")
-        parent = str(correlation.get("parent_span_id") or "")
-        if owners.get(span) is node:
-            # One task may build several assets; each of them is a step of the run.
-            in_group = node.kind == "step" and not _correlation(owner_events.get(parent, {})).get(
-                "asset_key"
-            )
-            if parent and parent in owners and not in_group:
-                owners[parent].children.append(node)
-            elif node.kind == "step":
-                step = steps.setdefault(step_key(event), Step(key=step_key(event)))
-                retry = retry_number(event)
-                number = retry + 1 if retry is not None else len(step.attempts) + 1
-                step.attempts.append(Attempt(number=number, node=node))
-            else:
-                _attach_loose(tree, steps, event, node)
-        elif span and span in owners:
-            owners[span].children.append(node)
-        else:
-            _attach_loose(tree, steps, event, node)
-
+    steps = _file_nodes(tree, nodes, owners)
     tree.steps = list(steps.values())
     for step in tree.steps:
         step.attempts.sort(key=lambda a: (a.number, a.node.at))
         for attempt in step.attempts:
             _sort(attempt.node)
+        last = step.last.node
+        if tree.cancelled and last.failed and last.attributes.get("stopped") is True:
+            # Interrupted by the cancel: it did not fail, and has no cause to tell.
+            last.outcome, last.severity, last.error = "cancelled", "warning", None
     if tree.steps and not tree.finished:
         # No run verdict yet (the run's executor notes it as the run ends;
         # a run cut off before that only gets the sensor's, later): every
@@ -562,6 +648,27 @@ def build_run_tree(run_id: str, events: Iterable[Mapping[str, Any]]) -> RunTree:
     if tree.duration_ms is None and tree.steps:
         tree.duration_ms = _span_ms(tree.started_at, tree.ended_at)
     return tree
+
+
+def _attach_check(
+    tree: RunTree, steps: dict[str, Step], event: Mapping[str, Any], node: Node
+) -> None:
+    """File a check that ran as a step of its own under the asset it checked.
+
+    It is not another attempt at the asset: what it recorded joins the asset's
+    last try, and its error, if any, fails the asset's step.
+    """
+    node.label = f"check {node.attributes['check']}"
+    # A check of an asset built together with others belongs to their shared step.
+    asset = step_key(event)
+    node.attributes["asset"] = asset
+    step = steps.get(asset) or next((s for s in steps.values() if asset in s.assets), None)
+    if step is None:
+        tree.loose.append(node)
+        return
+    step.last.node.children.extend(node.children)
+    if node.failed:
+        step.failed_checks.append(node)
 
 
 def _attach_loose(
@@ -667,8 +774,18 @@ def _failed_stage(node: Node) -> Node | None:
     return found
 
 
-def _cause(step: Step) -> Cause:
+def step_cause(step: Step) -> Cause:
+    """The error that failed a step, with where it was raised."""
     last = step.last.node
+    if not last.failed and step.failed_checks:
+        check = step.failed_checks[0]
+        error_type, message = _error_text(check)
+        return Cause(
+            step=step.key,
+            stage=check.label,
+            error_type=error_type,
+            message=message or "the check failed without reporting an error",
+        )
     stage = _failed_stage(last)
     source = last if last.error else (stage or last)
     error_type, message = _error_text(source)

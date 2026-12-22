@@ -15,9 +15,10 @@ from phlo.capabilities.specs import (
     PartitionSpec,
     RunSpec,
 )
+from phlo.orchestrators.partition_windows import partition_interval, scheduled_partition_key
 
 from phlo_airflow import execution
-from phlo_airflow.runtime import AirflowRuntime, partition_interval, scheduled_partition_key
+from phlo_airflow.runtime import AirflowRuntime
 
 DAILY = PartitionSpec(kind="daily", timezone="Europe/London")
 
@@ -234,33 +235,17 @@ def test_a_group_dag_run_builds_only_the_assets_it_was_asked_for():
     ]
 
 
-def test_each_asset_of_a_group_reports_its_own_step(monkeypatch):
+def test_a_groups_step_says_how_each_asset_ended_and_how_long_it_took(monkeypatch):
     from contextlib import contextmanager
 
     from phlo.capabilities.specs import RunGroupResult, RunGroupSpec
 
-    scope: list[str | None] = []
-    steps = []
+    noted: dict[str, object] = {}
 
     @contextmanager
-    def run_scope(_producer, *, asset_key=None, **_ids):
-        scope.append(asset_key)
-        try:
-            yield
-        finally:
-            scope.pop()
+    def step(_producer, **_attributes):
+        yield SimpleNamespace(set=lambda **attributes: noted.update(attributes))
 
-    @contextmanager
-    def step(_producer, *, name=None, **attributes):
-        asset = scope[-1]
-        try:
-            yield SimpleNamespace(set=lambda **_: None)
-        except Exception:
-            steps.append((asset, "failed", attributes.get("work_ms")))
-            raise
-        steps.append((asset, "ok", attributes.get("work_ms")))
-
-    monkeypatch.setattr(execution.phlo_observe, "orchestrator_run_scope", run_scope)
     monkeypatch.setattr(execution.phlo_observe, "orchestrator_step", step)
     outcomes = {
         "stg_events": [MaterializeResult(metadata={"transform_duration_ms": 40})],
@@ -275,7 +260,9 @@ def test_each_asset_of_a_group_reports_its_own_step(monkeypatch):
     with pytest.raises(execution.AssetRunFailed):
         execution.run_group(group, members, {}, **_context())
 
-    assert steps == [("stg_events", "ok", 40), ("orders", "failed", 7), (None, "failed", None)]
+    assert noted["assets"] == ["orders", "stg_events"]
+    assert list(noted["asset_errors"]) == ["orders"]
+    assert noted["asset_work_ms"] == {"stg_events": 40, "orders": 7}
 
 
 def test_a_group_dag_run_refuses_assets_of_another_dag():

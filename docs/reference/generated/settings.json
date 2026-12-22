@@ -1,6 +1,6 @@
 {
-  "field_count": 396,
-  "model_count": 58,
+  "field_count": 400,
+  "model_count": 59,
   "models": [
     {
       "class": "BaseConfig",
@@ -2531,6 +2531,60 @@
       "module": "phlo_dagster.settings",
       "package": "phlo-dagster",
       "source": "packages/phlo-dagster/src/phlo_dagster/settings.py",
+      "status": "introspected"
+    },
+    {
+      "class": "DbosSettings",
+      "fields": [
+        {
+          "alias": "phlo_dbos_database_url",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "Database that keeps runs, their finished steps and schedules, for example postgresql://user:password@host/phlo_runs. Empty means a SQLite file at .phlo/dbos/runs.sqlite in the project.",
+          "environment_names": [
+            "PHLO_DBOS_DATABASE_URL"
+          ],
+          "name": "phlo_dbos_database_url",
+          "required": false
+        },
+        {
+          "alias": "phlo_dbos_history_days",
+          "annotation": "<class 'int'>",
+          "default": 90,
+          "description": "Days finished runs are kept in the run database",
+          "environment_names": [
+            "PHLO_DBOS_HISTORY_DAYS"
+          ],
+          "name": "phlo_dbos_history_days",
+          "required": false
+        },
+        {
+          "alias": "phlo_dbos_max_concurrency",
+          "annotation": "<class 'int'>",
+          "default": 8,
+          "description": "Assets one launch runs at the same time",
+          "environment_names": [
+            "PHLO_DBOS_MAX_CONCURRENCY"
+          ],
+          "name": "phlo_dbos_max_concurrency",
+          "required": false
+        },
+        {
+          "alias": "phlo_dbos_max_launches",
+          "annotation": "<class 'int'>",
+          "default": 4,
+          "description": "Launches phlo worker runs at the same time",
+          "environment_names": [
+            "PHLO_DBOS_MAX_LAUNCHES"
+          ],
+          "name": "phlo_dbos_max_launches",
+          "required": false
+        }
+      ],
+      "inherited_fields": {},
+      "module": "phlo_dbos.settings",
+      "package": "phlo-dbos",
+      "source": "packages/phlo-dbos/src/phlo_dbos/settings.py",
       "status": "introspected"
     },
     {

@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 
+from phlo.capabilities.specs import MaterializeResult
 from phlo.hooks import TelemetryEvent
 from phlo.hooks.telemetry import CoreTelemetryHookProvider
 from phlo.metrics import collect_asset, collect_summary, known_assets, render_prometheus
@@ -118,6 +119,35 @@ def test_runs_on_a_private_copy_are_left_out(journal: Journal) -> None:
     assert (summary.runs, summary.rows_written) == (1, 10)
     assert asset is not None
     assert [run.rows_written for run in asset.runs] == [10]
+
+
+def test_assets_built_by_one_step_are_told_apart(journal: Journal) -> None:
+    from phlo.orchestrators.results import group_step_attributes
+
+    at = _ago(hours=1)
+    attributes = group_step_attributes(
+        ["orders", "refunds", "later"],
+        built=["orders"],
+        failed={"refunds": "no refunds"},
+        outcomes={"orders": [MaterializeResult(metadata={"transform_duration_ms": 40})]},
+    )
+    journal.event(
+        "g", "pipeline.step", at, outcome="failure", duration_ms=9000, attributes=attributes
+    )
+    journal.event("g", "asset.materialize", at, asset="orders", attributes={"rows_out": 3})
+    journal.event("g", "pipeline.run", at, outcome="failure", duration_ms=9000)
+
+    summary = collect_summary(journal.root, now=NOW)
+    orders = collect_asset(journal.root, "orders")
+    refunds = collect_asset(journal.root, "refunds")
+
+    assert (summary.assets, summary.assets_ok, summary.assets_failed) == (2, 1, 1)
+    assert summary.rows_written == 3
+    assert orders is not None and refunds is not None
+    assert collect_asset(journal.root, "later") is None
+    assert (orders.runs[0].status, orders.runs[0].duration_seconds) == ("ok", 0.04)
+    # The step took nine seconds; nothing says how much of that was this asset's.
+    assert (refunds.runs[0].status, refunds.runs[0].duration_seconds) == ("failed", None)
 
 
 def test_summary_counts_runs_rows_bytes_and_durations(journal: Journal) -> None:

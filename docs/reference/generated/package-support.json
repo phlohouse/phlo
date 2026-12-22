@@ -1,5 +1,5 @@
 {
-  "package_count": 54,
+  "package_count": 55,
   "packages": [
     {
       "current_maturity": "alpha",
@@ -240,6 +240,15 @@
       "default_install": false,
       "description": "Databricks SQL warehouses as a warehouse Phlo pipelines read from and write to",
       "name": "phlo-databricks",
+      "scope": "outside_v1",
+      "status": "preview",
+      "version": "0.1.0"
+    },
+    {
+      "current_maturity": "preview",
+      "default_install": false,
+      "description": "DBOS orchestrator for Phlo: durable runs, schedules and recovery without a server or Docker",
+      "name": "phlo-dbos",
       "scope": "outside_v1",
       "status": "preview",
       "version": "0.1.0"

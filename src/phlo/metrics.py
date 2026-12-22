@@ -22,6 +22,7 @@ from phlo.runs.tree import STEP_EVENT
 
 _RUN_EVENT = "pipeline.run"
 _WRITE_EVENT = "asset.materialize"
+_LEFT_OUT = "left out"
 _CHECK_EVENT = "quality.check"
 
 
@@ -101,6 +102,8 @@ class _AssetRun:
     bytes: int | None = None
     table_bytes: int | None = None
     failed_check: bool = False
+    # A step that built other assets named this one and left it out.
+    left_out: bool = False
 
     @property
     def status(self) -> str:
@@ -129,11 +132,17 @@ def _note(found: _AssetRun, event: Mapping[str, Any]) -> None:
     name = event.get("event")
     attributes = _mapping(event.get("attributes"))
     if name == STEP_EVENT:
+        found.left_out = event.get("outcome") == _LEFT_OUT
+        if found.left_out:
+            return
+        if found.run.cancelled and attributes.get("stopped") is True:
+            return  # Interrupted by the cancel, so it neither passed nor failed.
         step = str(attributes.get("step") or attributes.get("dagster_op") or "")
         found.failed_steps[step] = event.get("outcome") == "failure"
         # A model built together with others reports its own build time.
         spent = attributes.get("work_ms") or event.get("duration_ms")
-        if isinstance(spent, int | float):
+        # A check that ran as a step of its own is not time spent building.
+        if isinstance(spent, int | float) and not attributes.get("check"):
             found.duration_ms = (found.duration_ms or 0.0) + float(spent)
     elif name == _WRITE_EVENT:
         found.writes += 1
@@ -145,6 +154,31 @@ def _note(found: _AssetRun, event: Mapping[str, Any]) -> None:
         size = _whole(attributes.get("table_bytes"))
         if size is not None:
             found.table_bytes = size
+
+
+def _by_asset(event: Mapping[str, Any]) -> list[tuple[str, Mapping[str, Any]]]:
+    """The assets an event is about, each with the event as it holds for that asset.
+
+    A step that built several assets together names them all, and says which
+    failed, which it left out and how long each took.
+    """
+    attributes = _mapping(event.get("attributes"))
+    together = attributes.get("assets") if event.get("event") == STEP_EVENT else None
+    if not isinstance(together, list):
+        asset = _mapping(event.get("correlation")).get("asset_key")
+        return [(str(asset), event)] if asset else []
+    errors = _mapping(attributes.get("asset_errors"))
+    took = _mapping(attributes.get("asset_work_ms"))
+    left_out = attributes.get("not_built") or []
+    found = []
+    for asset in map(str, together):
+        about = {**event, "duration_ms": took.get(asset)}
+        if asset in left_out:
+            about["outcome"] = _LEFT_OUT
+        elif errors:
+            about["outcome"] = "failure" if asset in errors else "success"
+        found.append((asset, about))
+    return found
 
 
 def _read(
@@ -169,9 +203,9 @@ def _read(
                 noted[run_id] = at
                 took[run_id] = float(spent) / 1000.0
             continue
-        asset = _mapping(event.get("correlation")).get("asset_key")
-        if asset and asset in wanted[run_id].assets:
-            events.append((journal.event_time(event), run_id, str(asset), event))
+        for asset, about in _by_asset(event):
+            if asset in wanted[run_id].assets:
+                events.append((journal.event_time(event), run_id, asset, about))
     # Steps of one run may be written by several processes, each to its file.
     events.sort(key=lambda entry: entry[0])
     for _at, run_id, asset, event in events:
@@ -225,7 +259,7 @@ def collect_summary(
     for run in runs:
         for asset in run.assets:
             found = asset_runs.get((run.run_id, asset))
-            if found is not None and found.status in {"ok", "failed"}:
+            if found is not None and not found.left_out and found.status in {"ok", "failed"}:
                 last.setdefault(asset, found)
     for found in asset_runs.values():
         if not found.writes:
@@ -252,10 +286,15 @@ def collect_summary(
 
 def collect_asset(root: Path, asset_name: str, *, runs: int = 10) -> AssetMetrics | None:
     """The last ``runs`` runs of an asset, or None when none is recorded."""
-    recent = [run for run in journal.list_runs(root) if asset_name in run.assets][:runs]
+    named = [run for run in journal.list_runs(root) if asset_name in run.assets]
+    asset_runs, _took = _read(root, named)
+    recent = [
+        run
+        for run in named
+        if (found := asset_runs.get((run.run_id, asset_name))) is None or not found.left_out
+    ][:runs]
     if not recent:
         return None
-    asset_runs, _took = _read(root, recent)
     metrics = AssetMetrics(asset_name=asset_name)
     sized = False
     for run in recent:

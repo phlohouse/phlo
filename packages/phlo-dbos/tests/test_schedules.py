@@ -1,0 +1,157 @@
+"""What the worker decides to start, tick by tick."""
+
+from __future__ import annotations
+
+import time
+from datetime import UTC, datetime
+
+import pytest
+from phlo.capabilities.specs import PartitionSpec, WatchSpec
+
+from phlo_dbos import schedules as module
+from phlo_dbos.schedules import Schedules
+
+
+@pytest.fixture(autouse=True)
+def _no_platform_jobs(monkeypatch):
+    monkeypatch.setattr("phlo.alerts.alerts_enabled", lambda: False)
+    monkeypatch.setattr("phlo.retention.collect_policies", list)
+
+
+def _at(hour: int, minute: int = 0) -> datetime:
+    return datetime(2026, 3, 10, hour, minute, tzinfo=UTC)
+
+
+def _launches(shop):
+    return sorted(shop.store.unfinished(), key=lambda launch: launch["created_at"])
+
+
+def test_a_new_schedule_starts_at_its_next_slot(shop, asset):
+    shop.add(
+        asset("a", cron="0 * * * *", partitions=PartitionSpec(kind="daily")),
+        asset("b", ("a",), cron="0 * * * *"),
+    )
+    schedules = Schedules(shop.project, shop.store, lambda _line: None)
+    schedules.tick(_at(8, 30))
+    assert _launches(shop) == []
+    schedules.tick(_at(9, 0))
+    [launch] = _launches(shop)
+    units = launch["plan"]["runs"][0]["units"]
+    assert [(u["assets"], u["partition"]) for u in units] == [
+        (["a"], "2026-03-09"),
+        (["b"], None),
+    ]
+    assert launch["plan"]["tags"]["phlo/scheduled_for"] == "2026-03-10T09:00:00+00:00"
+    schedules.tick(_at(9, 0))
+    assert len(_launches(shop)) == 1
+
+
+def test_missed_slots_become_one_run_once_the_last_one_ended(shop, asset):
+    shop.add(asset("a", cron="0 * * * *"))
+    schedules = Schedules(shop.project, shop.store, lambda _line: None)
+    schedules.tick(_at(8))
+    schedules.tick(_at(9))
+    [first] = _launches(shop)
+    schedules.tick(_at(12))
+    assert _launches(shop) == [first]
+    shop.store.finish_launch(first["launch_id"], "success")
+    schedules.tick(_at(12, 5))
+    [second] = _launches(shop)
+    assert second["plan"]["tags"]["phlo/scheduled_for"] == "2026-03-10T12:00:00+00:00"
+
+
+def test_a_slot_recorded_before_a_crash_is_not_run_twice(shop, asset):
+    shop.add(asset("a", cron="0 * * * *"))
+    schedules = Schedules(shop.project, shop.store, lambda _line: None)
+    schedules.tick(_at(8))
+    before = shop.store.cursor("schedule:0 * * * *")
+    schedules.tick(_at(9))
+    [launch] = _launches(shop)
+    shop.store.finish_launch(launch["launch_id"], "success")
+    shop.store.set_cursor("schedule:0 * * * *", before)
+    schedules.tick(_at(9, 1))
+    assert _launches(shop) == []
+
+
+def _until(schedules, condition) -> None:
+    deadline = time.monotonic() + 10
+    while not condition():
+        assert time.monotonic() < deadline
+        schedules.tick(_at(8))
+        time.sleep(0.02)
+
+
+def test_a_watch_runs_once_for_each_change(shop, asset):
+    source = {"change": None}
+    polls = []
+
+    def poll():
+        polls.append(1)
+        return source["change"]
+
+    shop.add(
+        asset("a", watch=WatchSpec(fn=poll, interval_seconds=1, with_assets=("b",))),
+        asset("b", ("a",)),
+    )
+    schedules = Schedules(shop.project, shop.store, lambda _line: None)
+    schedules._next_poll = _Never()
+    _until(schedules, lambda: len(polls) > 2)
+    assert _launches(shop) == []
+    source["change"] = "v1"
+    _until(schedules, lambda: _launches(shop))
+    [launch] = _launches(shop)
+    assert [u["assets"] for u in launch["plan"]["runs"][0]["units"]] == [["a"], ["b"]]
+    shop.store.finish_launch(launch["launch_id"], "success")
+    seen = len(polls)
+    _until(schedules, lambda: len(polls) > seen + 2)
+    assert _launches(shop) == []
+
+
+class _Never(dict):
+    """Poll times that never hold a poll back."""
+
+    def __setitem__(self, key, value):
+        super().__setitem__(key, 0.0)
+
+
+def test_a_poll_that_fails_is_reported_and_tried_again(shop, asset):
+    polls, said = [], []
+
+    def poll():
+        polls.append(1)
+        raise ConnectionError("source is down")
+
+    shop.add(asset("a", watch=WatchSpec(fn=poll, interval_seconds=1)))
+    schedules = Schedules(shop.project, shop.store, said.append)
+    schedules._next_poll = _Never()
+    _until(schedules, lambda: len(polls) > 2)
+    assert "could not check its source: source is down" in said[0]
+
+
+def test_a_stale_asset_is_alerted_once_per_spell(shop, monkeypatch):
+    from phlo.capabilities.alerts import AlertEvent
+
+    sent = []
+    stale = AlertEvent(kind="stale", key="stale:a", title="a is stale", message="", subject="a")
+    monkeypatch.setattr("phlo.alerts.collect_source_events", lambda _state: ([], {}))
+    monkeypatch.setattr("phlo.alerts.notify", sent.extend)
+    answers = [([stale], {"a"}), ([stale], {"a"}), ([], set()), ([stale], {"a"})]
+    monkeypatch.setattr(module, "freshness_events", lambda *_args: answers.pop(0))
+    schedules = Schedules(shop.project, shop.store, lambda _line: None)
+    counts = []
+    for _ in range(4):
+        schedules._send_alerts()
+        counts.append(len(sent))
+    assert counts == [1, 1, 1, 2]
+
+
+def test_retention_runs_once_a_day(shop, monkeypatch):
+    ran = []
+    monkeypatch.setattr("phlo.retention.collect_policies", lambda: ["policy"])
+    monkeypatch.setattr(module, "enforce_retention", lambda: ran.append(1))
+    schedules = Schedules(shop.project, shop.store, lambda _line: None)
+    for moment in (_at(1), _at(3, 16), _at(3, 17), _at(3, 18), _at(9)):
+        schedules.tick(moment)
+        if "retention" in schedules._jobs:
+            schedules._jobs["retention"].join()
+    assert ran == [1]

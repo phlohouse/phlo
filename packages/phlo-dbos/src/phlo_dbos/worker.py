@@ -1,0 +1,314 @@
+"""``phlo worker``: the one long-running process a project on DBOS needs, for its schedules.
+
+``supervise`` is what the command runs. It keeps one child process, which holds
+the project's imported workflows, starts what is due and gives every launch a
+process of its own (:mod:`phlo_dbos.runner`). When a workflow file changes the
+child ends and a new one imports the project again; launches that are running
+are separate processes and carry on.
+"""
+
+from __future__ import annotations
+
+import os
+import signal
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+from typing import Any
+
+import click
+from phlo.logging import get_logger
+
+logger = get_logger(__name__)
+
+WORKER_LOCK = "worker"
+TICK_SECONDS = 1.0
+EXIT_RELOAD = 75
+# A terminal's launch, interrupted longer ago than this, waits for `phlo materialize --resume`.
+RESUME_WITHIN_SECONDS = 24 * 3600.0
+# A launch whose process died this often is broken, not unlucky.
+MAX_STARTS = 5
+_STOP_WAIT_SECONDS = 20.0
+_AGAIN_SECONDS = 5.0
+
+
+def _say(line: str) -> None:
+    click.echo(f"{time.strftime('%H:%M:%S')} {line}")
+
+
+def supervise() -> int:
+    """Run the worker, starting it again whenever it asks to be reloaded."""
+    stopping = threading.Event()
+    child: subprocess.Popen[bytes] | None = None
+
+    def stop(_number: int, _frame: Any) -> None:
+        stopping.set()
+        if child is not None and child.poll() is None:
+            child.terminate()
+
+    for name in ("SIGINT", "SIGTERM", "SIGHUP"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), stop)
+    while True:
+        child = subprocess.Popen(
+            [sys.executable, "-m", "phlo_dbos.worker"],
+            env={**os.environ, "PYTHONUNBUFFERED": "1"},
+            # Ctrl-C reaches this process only, which then stops the child.
+            start_new_session=True,
+        )
+        if stopping.is_set():
+            child.terminate()
+        code = child.wait()
+        if stopping.is_set():
+            return 0
+        if code == EXIT_RELOAD:
+            continue
+        if code >= 0:
+            return code
+        _say(f"The worker was killed (signal {-code}), starting it again")
+        stopping.wait(_AGAIN_SECONDS)
+        if stopping.is_set():
+            return 0
+
+
+def project_files(root: Path) -> dict[str, tuple[int, int]]:
+    """What a change means the project must be imported again, with size and time."""
+    found: dict[str, tuple[int, int]] = {}
+    from phlo.config.layout import project_env_paths
+    from phlo.config.project_secrets import encrypted_secrets_path
+
+    state = root / ".phlo"
+    candidates = [root / "phlo.yaml", root / "phlo.toml"]
+    candidates += [*project_env_paths(state), encrypted_secrets_path(state)]
+    for folder in ("workflows", "transforms", "contracts"):
+        candidates += [
+            path
+            for path in (root / folder).rglob("*")
+            # dbt and Python write these while assets run.
+            if not {"target", "logs", "dbt_packages", "__pycache__"}.intersection(
+                path.relative_to(root).parts
+            )
+        ]
+    for path in candidates:
+        try:
+            info = path.stat()
+        except OSError:
+            continue
+        if path.is_file():
+            found[str(path)] = (info.st_mtime_ns, info.st_size)
+    return found
+
+
+class Launcher:
+    """Gives unfinished launches a process, a few at a time."""
+
+    def __init__(self, store: Any, locks: Any, limit: int) -> None:
+        self._store = store
+        self._locks = locks
+        self._limit = limit
+        self._children: dict[str, subprocess.Popen[bytes]] = {}
+
+    def tick(self) -> None:
+        """Start waiting launches, and carry on with those whose process is gone."""
+        from phlo_dbos.engine import launch_lock
+        from phlo_dbos.locks import is_free
+
+        for launch_id, child in list(self._children.items()):
+            if child.poll() is not None:
+                del self._children[launch_id]
+        unfinished = self._store.unfinished()
+        idle = [
+            launch
+            for launch in unfinished
+            if launch["launch_id"] not in self._children
+            and is_free(self._locks, launch_lock(launch["launch_id"]))
+        ]
+        idle_ids = {launch["launch_id"] for launch in idle}
+        # Launches run from a terminal are their person's, and do not count.
+        busy = sum(
+            1
+            for launch in unfinished
+            if launch["launch_id"] in self._children
+            or (launch["launch_id"] not in idle_ids and launch["origin"] != "cli")
+        )
+        for launch in idle:
+            if launch["starts"] - launch["stops"] >= MAX_STARTS:
+                self._give_up(launch)
+            elif (
+                # A schedule or watch waits for its last launch however old it
+                # is, so only a forgotten one from a terminal is left alone.
+                launch["origin"] == "cli"
+                and launch["created_at"] < time.time() - RESUME_WITHIN_SECONDS
+            ):
+                continue
+            elif busy < self._limit:
+                busy += 1
+                self._spawn(launch)
+
+    def _spawn(self, launch: dict[str, Any]) -> None:
+        if launch["starts"]:
+            _say(f"{launch['plan']['job']}: carrying on after an interruption")
+        self._children[launch["launch_id"]] = subprocess.Popen(
+            [sys.executable, "-m", "phlo_dbos.runner", launch["launch_id"]],
+            start_new_session=True,
+        )
+
+    def _give_up(self, launch: dict[str, Any]) -> None:
+        from phlo_dbos import reporting
+
+        deaths = launch["starts"] - launch["stops"]
+        message = f"its process died {deaths} times without finishing"
+        _say(f"{launch['plan']['job']}: given up, {message}")
+        ended = self._store.fail_launch(launch["launch_id"], message)
+        assets = self._store.assets_of(launch["launch_id"])
+        for run in ended:
+            reporting.run_ended(run, assets)
+
+    def stop(self) -> None:
+        """Stop this machine's launches that a worker started; they resume with the next."""
+        import socket
+
+        from phlo_dbos.engine import launch_lock
+        from phlo_dbos.locks import is_free
+
+        for child in self._children.values():
+            if child.poll() is None:
+                child.terminate()
+        # Those an earlier child of the supervisor started are not our children.
+        for launch in self._store.unfinished():
+            if (
+                launch["launch_id"] not in self._children
+                and launch["origin"] != "cli"
+                and launch["host"] == socket.gethostname()
+                and launch["pid"]
+                and not is_free(self._locks, launch_lock(launch["launch_id"]))
+            ):
+                try:
+                    os.kill(launch["pid"], signal.SIGTERM)
+                except OSError as exc:
+                    logger.warning("dbos_runner_not_stopped", pid=launch["pid"], error=str(exc))
+        deadline = time.monotonic() + _STOP_WAIT_SECONDS
+        for child in self._children.values():
+            try:
+                child.wait(max(0.1, deadline - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                child.kill()
+
+
+def _database_lost() -> None:
+    """Without its lock this worker is no longer the only one: begin again."""
+    _say("Lost the run database, starting again")
+    sys.stdout.flush()
+    os._exit(EXIT_RELOAD)
+
+
+def _wait_for_change(root: Path, files: dict[str, Any], stopping: threading.Event) -> int:
+    while not stopping.wait(TICK_SECONDS):
+        if project_files(root) != files:
+            _say("Workflows changed, loading them again")
+            return EXIT_RELOAD
+    return 0
+
+
+def _open_store(settings: Any, stopping: threading.Event) -> Any:
+    """The run database, waited for while it does not answer; None when told to stop."""
+    from phlo.exceptions import PhloInfrastructureError
+
+    from phlo_dbos import engine
+
+    told = False
+    while True:
+        try:
+            store = engine.open_store(settings)
+        except PhloInfrastructureError as exc:
+            if not told:
+                told = True
+                _say(f"Trying again every {_AGAIN_SECONDS:g} seconds:\n{exc}")
+            if stopping.wait(_AGAIN_SECONDS):
+                return None
+            continue
+        if told:
+            _say("The run database is back")
+        return store
+
+
+def main() -> int:
+    """One version of the project: load it, then tick until it changes or we are stopped."""
+    from phlo.config.env import resolve_project_root
+
+    from phlo_dbos import engine
+    from phlo_dbos.locks import acquire_within
+    from phlo_dbos.project import load_environment, load_project
+    from phlo_dbos.schedules import Schedules
+    from phlo_dbos.settings import get_settings
+
+    stopping = threading.Event()
+    for name in ("SIGINT", "SIGTERM", "SIGHUP"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), lambda _number, _frame: stopping.set())
+    root = resolve_project_root(None)
+    files = project_files(root)
+    try:
+        load_environment()  # It can say where the run database is.
+        settings = get_settings()
+    except Exception as exc:  # noqa: BLE001  # reason: shown, and tried again once a file changes
+        _say(f"The project's settings could not be read; nothing runs until they change:\n{exc}")
+        return _wait_for_change(root, files, stopping)
+    store = _open_store(settings, stopping)
+    if store is None:
+        return 0
+    locks = engine.open_locks(store, on_lost=_database_lost)
+    if not acquire_within(locks, WORKER_LOCK, 5.0):
+        click.echo("A worker is already running for this project.", err=True)
+        return 1
+    launcher = Launcher(store, locks, settings.phlo_dbos_max_launches)
+    try:
+        try:
+            schedules = Schedules(load_project(), store, _say)
+        except Exception as exc:  # noqa: BLE001  # reason: shown, and tried again once a file changes
+            _say(f"The workflows could not be loaded; nothing runs until they change:\n{exc}")
+            code = _wait_for_change(root, files, stopping)
+            if code == 0:
+                launcher.stop()
+            return code
+        lines = schedules.describe()
+        _say("Worker ready" + ("" if lines else "; this project has no schedules or watches"))
+        for line in lines:
+            click.echo(f"         {line}")
+        code = _tick_until_changed(root, files, stopping, schedules, launcher)
+        schedules.close()
+        if code == 0:
+            _say("Stopping")
+            launcher.stop()
+        return code
+    finally:
+        locks.close()
+        store.close()
+
+
+def _tick_until_changed(
+    root: Path, files: dict[str, Any], stopping: threading.Event, schedules: Any, launcher: Launcher
+) -> int:
+    from sqlalchemy.exc import OperationalError
+
+    while not stopping.wait(TICK_SECONDS):
+        if project_files(root) != files:
+            _say("Workflows changed, loading them again")
+            return EXIT_RELOAD
+        try:
+            schedules.tick()
+            launcher.tick()
+        except OperationalError as exc:
+            # The database is away or busy; what is due is still due next time.
+            logger.warning("dbos_worker_tick_failed", error=str(exc))
+            _say(f"The run database did not answer, trying again: {exc.orig}")
+    return 0
+
+
+if __name__ == "__main__":
+    code = main()
+    sys.stdout.flush()
+    # A watch poll that hangs must not keep the worker from ending.
+    os._exit(code)
