@@ -243,6 +243,22 @@ def test_create_keeps_the_backup_and_names_services_that_stay_unready(tmp_path, 
     assert warning in messages
 
 
+def test_create_holds_the_lock_until_the_services_are_ready(tmp_path, fake_parts) -> None:
+    project = _project(tmp_path)
+    other = FakeStack(project, running=["postgres"], model=_model(project))
+
+    class WaitingStack(FakeStack):
+        def wait_healthy(self, services, timeout: float) -> list[str]:
+            with pytest.raises(BackupBusy):
+                create_backup(project, stack=other)
+            return super().wait_healthy(services, timeout)
+
+    stack = WaitingStack(project, running=["minio", "postgres"], model=_model(project))
+    create_backup(project, stack=stack)
+
+    assert stack.calls[-1] == ("wait", ("minio",))
+
+
 def test_create_starts_a_stopped_postgres_only_for_the_dump(tmp_path, fake_parts) -> None:
     stack, _result = _backup(tmp_path, [])
 

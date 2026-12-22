@@ -326,7 +326,9 @@ def create_backup(
         manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
         manifest_path.chmod(0o600)
         staging.rename(set_dir)
-    warnings = _wait_until_serving(stack, stopped, progress) if paused else ()
+        # Still under the lock: another backup or restore would stop the
+        # services this one is waiting for.
+        warnings = _wait_until_serving(stack, stopped, progress) if paused else ()
     for warning in warnings:
         progress(warning)
     if outside:
