@@ -1,6 +1,8 @@
-"""DuckLake stack mode of the golden path (``run_golden_path.py --stack ducklake``).
+"""Puddle stack mode of the golden path (``run_golden_path.py --stack puddle``).
 
-Proves a fresh ``phlo init --stack ducklake`` project end to end: dlt ingestion
+Proves a fresh puddle project end to end with Dagster and dbt, its two swaps from
+the stack's own DBOS and phlo-transform (packages/phlo-dbos/tests/test_live_stacks.py
+runs those): dlt ingestion
 with its Pandera contract and neutral quality rules (evaluated on DuckDB), a dbt
 model with dbt tests, a re-run that must not duplicate rows, then the same mart
 queried through the DuckDB CLI, the API (``/api/v1/queries``) and the
@@ -90,11 +92,11 @@ def _expect(condition: bool, message: str) -> None:
 # ---------------------------------------------------------------------------
 
 
-def stack_extra_packages(phlo_source: Path, extra: str = "ducklake") -> list[str]:
+def stack_extra_packages(phlo_source: Path, extra: str = "puddle") -> list[str]:
     """Return the workspace package specs ``phlo[<extra>]`` installs, extras kept.
 
     Reading the extra keeps this lane installing exactly what a user's
-    ``uv add "phlo[ducklake]"`` would, from the checkout instead of PyPI.
+    ``uv add "phlo[puddle]"`` would, from the checkout instead of PyPI.
     """
     pyproject = tomllib.loads((phlo_source / "pyproject.toml").read_text(encoding="utf-8"))
     specs = pyproject["project"]["optional-dependencies"][extra]
@@ -116,8 +118,9 @@ def _setup_venv(run: GoldenPathRun) -> Path:
     python = project_dir / ".venv" / "bin" / "python"
     run_command(["uv", "venv", "--python", "3.12", str(project_dir / ".venv")], cwd=project_dir)
     install = ["uv", "pip", "install", "--python", str(python), "-e", str(run.phlo_source)]
-    for spec in stack_extra_packages(run.phlo_source):
-        install.extend(["-e", spec])
+    for extra in ("puddle", "dagster"):
+        for spec in stack_extra_packages(run.phlo_source, extra):
+            install.extend(["-e", spec])
     run_command(install, cwd=project_dir, timeout=900)
     return python
 
@@ -180,13 +183,17 @@ def _write_workflow_files(project_dir: Path) -> None:
 
 
 def _init_project(run: GoldenPathRun) -> None:
-    log_step("Step 1: Initialize a DuckLake project")
+    log_step("Step 1: Initialize a puddle project")
     run_phlo(
         [
             "init",
             run.project_name,
             "--stack",
-            "ducklake",
+            "puddle",
+            "--orchestrator",
+            "dagster",
+            "--transform",
+            "dbt",
             "--template",
             "csv-batch",
             "--force",
@@ -196,9 +203,9 @@ def _init_project(run: GoldenPathRun) -> None:
     )
     phlo_yaml = (run.project_dir / "phlo.yaml").read_text(encoding="utf-8")
     for line in ("table_store: ducklake", "catalog: ducklake", "query_engine: duckdb"):
-        _expect(line in phlo_yaml, f"phlo init --stack ducklake did not write {line!r}")
+        _expect(line in phlo_yaml, f"phlo init --stack puddle did not write {line!r}")
 
-    log_step("Step 2: Install phlo[ducklake] from this checkout")
+    log_step("Step 2: Install phlo[puddle,dagster] from this checkout")
     run.project_python = _setup_venv(run)
 
     if _bucket_mode(run):
@@ -212,10 +219,10 @@ def _init_project(run: GoldenPathRun) -> None:
     run.phlo(command, timeout=180)
     services = _compose_services(run.project_dir)
     absent = {"trino", "nessie", "minio"} & services
-    _expect(not absent, f"DuckLake stack rendered lakehouse services: {sorted(absent)}")
+    _expect(not absent, f"Puddle rendered services of the lake stack: {sorted(absent)}")
     _expect(
         {"postgres", "dagster", "phlo-api", "observatory"} <= services,
-        f"DuckLake stack is missing core services: {sorted(services)}",
+        f"Puddle on Dagster is missing core services: {sorted(services)}",
     )
     _write_workflow_files(run.project_dir)
     if _bucket_mode(run):
@@ -314,7 +321,7 @@ def _compose_services(project_dir: Path) -> set[str]:
 
 
 def _start_services(run: GoldenPathRun) -> None:
-    log_step("Step 4: Start the DuckLake stack")
+    log_step("Step 4: Start the services")
     # --build: every image comes from this checkout, Observatory included, so
     # the lane tests the code under test rather than the last published image.
     run.phlo(["services", "start", "--build", "--ready-timeout", "600"], timeout=2400)
@@ -334,7 +341,7 @@ def _start_services(run: GoldenPathRun) -> None:
     status = run.phlo(["status", "--services", "--json"], timeout=120, stream_output=False)
     _expect(
         not ({"trino", "minio", "nessie"} & set(_json_tail(status.stdout).get("services", {}))),
-        "phlo status reports lakehouse services the DuckLake stack does not run",
+        "phlo status reports services of the lake stack",
     )
 
 
@@ -519,7 +526,7 @@ def _json_tail(stdout: str) -> dict[str, Any]:
 
 def run_ducklake_phases(run: GoldenPathRun) -> None:
     """Run the DuckLake golden path from a fresh project to a browser query."""
-    log_info("Stack: ducklake (DuckLake tables, DuckDB queries, no Trino/Nessie/MinIO)")
+    log_info("Stack: puddle on Dagster (DuckLake tables, DuckDB queries, no Trino/Nessie/MinIO)")
     if _bucket_mode(run):
         log_info(f"DuckLake data: {BUCKET_DATA_PATH} on an S3 emulator")
     _init_project(run)

@@ -70,6 +70,8 @@ sources:
 
 Without that line, Dagster cannot connect the model to `dlt_events`.
 
+`database: iceberg` is for the `lake` stack. On a puddle or a pond, leave that line out.
+
 ## 3. Write a model
 
 Create `workflows/transforms/dbt/models/silver/event_summary.sql`:

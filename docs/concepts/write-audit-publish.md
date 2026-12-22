@@ -16,7 +16,7 @@ Use it when other people or programs rely on the data and wrong rows would cause
 
 You may not need it for a project only you use. It has a cost: data appears up to a minute later, and a failed check needs someone to look at it.
 
-It needs a catalog with branches. The default stack, with Nessie, has them. A project that uses DuckLake does not.
+It needs a catalog with branches. The default stack, `lake`, has them in Nessie. A puddle or a pond, which use DuckLake, does not.
 
 ## Turn it on
 

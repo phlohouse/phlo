@@ -3,7 +3,7 @@ description: phlo worker; runs the project's assets and schedules on DBOS inside
 category: orchestration
 # DBOS needs no container when the project's data is on this machine. A project
 # whose catalogue and query engine are services enables this one
-# (`phlo init --orchestrator dbos --stack lakehouse` does): the assets then run here.
+# (`phlo init` does so for DBOS on the pond and lake stacks): the assets then run here.
 default: false
 orchestrator: dbos
 phlo_dev: true

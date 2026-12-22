@@ -14,7 +14,7 @@ uv run phlo services init
 uv run phlo services start
 ```
 
-Add `--stack ducklake` to use DuckLake and DuckDB instead of Iceberg and Trino.
+To use DuckLake and DuckDB instead of Iceberg and Trino, add `--stack puddle` or `--stack pond`. [Choose your stack](choose-your-stack.md) says what they are.
 
 Open Airflow at `http://127.0.0.1:10016`. Phlo starts three services for it:
 
@@ -46,11 +46,20 @@ Two runs never write the same table at once. An error that would happen again ev
 ## Run assets
 
 ```bash
-uv run phlo materialize dlt_orders                  # one asset
-uv run phlo materialize "+daily_revenue"            # and everything it reads from
-uv run phlo materialize "dlt_orders+" -p 2026-12-01,2026-12-02   # and everything that reads it
+# One asset
+uv run phlo materialize dlt_orders
+
+# One asset and everything it reads from
+uv run phlo materialize "+daily_revenue"
+
+# One asset and everything that reads it
+uv run phlo materialize "dlt_orders+" -p 2026-12-01,2026-12-02
+
+# A group of assets, for a week, carrying on if a day fails
 uv run phlo materialize --select group:shop --partition-range 2026-12-01..2026-12-07 --keep-going
-uv run phlo status                                  # latest run of each asset
+
+# Latest run of each asset
+uv run phlo status
 ```
 
 Assets run one after another, in the order they depend on each other. Without `--partition`, the latest complete day is loaded. You can also select by `kind:<kind>` or `tag:<key>=<value>`.
@@ -122,7 +131,7 @@ uv run phlo migrate history save
 
 Then switch the project to Airflow:
 
-1. In `pyproject.toml`, replace `phlo[defaults]` with `phlo[lakehouse-core,airflow]`.
+1. In `pyproject.toml`, replace `phlo[defaults]` with `phlo[lake,airflow]`.
 2. In `phlo.yaml`, set `PHLO_ORCHESTRATOR: airflow` under `env:`.
 3. Install the packages and start the services again:
 

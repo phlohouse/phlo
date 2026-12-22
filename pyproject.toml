@@ -161,28 +161,12 @@ defaults = [
     "phlo-openbao>=0.1.0",
     "phlo-trino>=0.1.0",
 ]
-ducklake = [
-    "phlo-monitor>=0.1.0",
-    "phlo-alerting>=0.1.0",
-    "phlo-core-plugins>=0.1.0",
-    "phlo-api>=0.1.0",
-    "phlo-ducklake>=0.1.0",
-    "phlo-duckdb[dbt]>=0.1.0",
-    "phlo-dlt>=0.3.2",
-    "phlo-dbt>=0.1.0",
-    "phlo-pandera>=0.3.2",
-    "phlo-dagster>=0.3.2",
-    "phlo-postgres>=0.1.0",
-    "phlo-oauth2-proxy>=0.18.0",
-    "phlo-observatory>=0.1.0",
-    "phlo-observe-plugin>=0.1.0",
-    "phlo-openbao>=0.1.0",
-]
 airflow = ["phlo-airflow[runtime]>=0.1.0"]
 dbos = ["phlo-dbos>=0.1.0"]
-# Each stack without an orchestrator, for projects that pick one themselves
-# (`phlo init --orchestrator airflow` depends on phlo[lakehouse-core,airflow]).
-lakehouse-core = [
+dagster = ["phlo-dagster>=0.3.2"]
+# The stacks `phlo init --stack` offers, each joined by one orchestrator:
+# phlo[puddle,dbos], phlo[lake,airflow]. phlo[defaults] is phlo[lake,dagster].
+lake = [
     "phlo-monitor>=0.1.0",
     "phlo-alerting>=0.1.0",
     "phlo-core-plugins>=0.1.0",
@@ -200,7 +184,7 @@ lakehouse-core = [
     "phlo-openbao>=0.1.0",
     "phlo-trino>=0.1.0",
 ]
-ducklake-core = [
+puddle = [
     "phlo-monitor>=0.1.0",
     "phlo-alerting>=0.1.0",
     "phlo-core-plugins>=0.1.0",
@@ -215,6 +199,23 @@ ducklake-core = [
     "phlo-observatory>=0.1.0",
     "phlo-observe-plugin>=0.1.0",
     "phlo-openbao>=0.1.0",
+]
+pond = [
+    "phlo-monitor>=0.1.0",
+    "phlo-alerting>=0.1.0",
+    "phlo-core-plugins>=0.1.0",
+    "phlo-api>=0.1.0",
+    "phlo-ducklake>=0.1.0",
+    "phlo-duckdb[dbt]>=0.1.0",
+    "phlo-dlt>=0.3.2",
+    "phlo-dbt>=0.1.0",
+    "phlo-pandera>=0.3.2",
+    "phlo-postgres>=0.1.0",
+    "phlo-oauth2-proxy>=0.18.0",
+    "phlo-observatory>=0.1.0",
+    "phlo-observe-plugin>=0.1.0",
+    "phlo-openbao>=0.1.0",
+    "phlo-seaweedfs>=0.1.0",
 ]
 files = ["phlo-files>=0.1.0"]
 fivetran = ["phlo-fivetran>=0.1.0"]

@@ -2,7 +2,7 @@
 
 [Phlo Transform](https://github.com/phlohouse/phlo-transform) turns SQL files into tables, like dbt does. The main difference is that you write plain SQL. You do not need `ref()`, `source()` or a YAML file per model, because it works out from the table names which model reads which. It also skips a model when neither its SQL nor its input has changed.
 
-It is a supported alternative to dbt, on Trino and on DuckDB. It can also build tables in ClickHouse and Snowflake. dbt stays the default, and you can switch an existing dbt project over later in this guide.
+It is a supported alternative to dbt, on Trino and on DuckDB. It can also build tables in ClickHouse and Snowflake. The two smaller stacks, [puddle and pond](run-a-puddle-or-pond.md), start with it. The `lake` stack starts with dbt, and you can switch an existing dbt project over later in this guide.
 
 ## Start a project
 
@@ -14,9 +14,9 @@ uv run phlo services init
 uv run phlo services start
 ```
 
-For a project that uses DuckDB and DuckLake instead of Trino, add `--stack ducklake` to the first command.
+For a project that uses DuckDB and DuckLake instead of Trino, use `--stack puddle` or `--stack pond` in place of `--transform phlo-transform`.
 
-The first start builds two images on your machine, which takes a few minutes.
+The first start builds two images on your machine, which takes a few minutes. A puddle has no services, so skip the last two commands there.
 
 To use Phlo Transform in a project you already have, add the package, create the `phlo.toml` file from step 1, and then switch over:
 
@@ -70,13 +70,9 @@ So that the models run after the load, add the name of the asset that writes `ra
 
 ## 3. Check the models
 
-The `phlo transform` commands run on your machine, so they need the program there too. Install it once. This needs Rust, because it builds the program:
+The `phlo transform` commands run on your machine. The first one downloads the Phlo Transform program for your system, about 100 MB, and keeps it in `.phlo/bin`.
 
-```bash
-uv run phlo transform install
-```
-
-Then check the SQL, see what would be built, and build it:
+Check the SQL, see what would be built, and build it:
 
 ```bash
 uv run phlo transform check
@@ -166,7 +162,7 @@ Phlo Transform uses the query engine your project already has, with the same sig
 
 The images contain the version that this release of Phlo was tested with. To use another, set `PHLO_TRANSFORM_REF` to the full commit id under `env:` in `phlo.yaml`. The images then compile it, which takes 15 to 20 minutes the first time.
 
-On your own machine, `uv run phlo transform install --release 0.1.0` downloads a published version instead of building one.
+On your own machine, `uv run phlo transform install` downloads the tested version ahead of time. `uv run phlo transform install --from-source` compiles it instead, which needs Rust.
 
 To put a program file you built yourself into the images, see [Extend a service image](write-a-plugin.md#extend-a-service-image). You name the file with `PHLO_TRANSFORM_BINARY` and its checksum with `PHLO_TRANSFORM_SHA256`.
 

@@ -63,7 +63,7 @@ def test_change_tracking_the_store_cannot_do_is_named_per_asset(
 
 
 def test_only_the_selected_providers_views_are_built(monkeypatch: pytest.MonkeyPatch) -> None:
-    from phlo.operations.stack_move import build_views
+    from phlo.operations.stack_copy import build_views
     from phlo.plugins.base.plugin import PluginMetadata
     from phlo.plugins.base.transformation_provider import BuiltView, TransformationProviderPlugin
 

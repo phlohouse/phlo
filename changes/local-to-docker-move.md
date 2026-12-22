@@ -1,6 +1,6 @@
 ### Changed
 - phlo-dlt: the incremental cursor of a dlt source is kept in the project under `.phlo/state/dlt/`, so it survives a new container or a move to another stack. The first run after upgrading reads an incremental source from its start, so an append table gets those rows again
-- phlo: `phlo migrate tables` says that views are not copied, and the DuckLake guide lists what moves to the lakehouse stack, what stays behind, and how to move back
+- phlo: `phlo migrate tables` says that views are not copied, and the guide lists what moves to another stack, what stays behind, and how to move back
 
 ### Added
 - phlo-delta, phlo-clickhouse: runs record the state of the table they write, and a dropped table is recognised, as on Iceberg and DuckLake

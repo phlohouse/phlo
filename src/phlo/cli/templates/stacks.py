@@ -1,16 +1,21 @@
 """Data stacks a new project can start on: which providers it installs and selects.
 
 A stack is orthogonal to the template: the template writes workflows, the
-stack decides which ``phlo`` extra the project depends on and which capability
-providers its phlo.yaml selects. ``lakehouse`` is the default Iceberg, Nessie,
-MinIO and Trino stack; ``ducklake`` keeps tables as Parquet on local disk
-(DuckLake) and queries them in-process (DuckDB), so the only services are
-Dagster and its PostgreSQL.
+stack decides which ``phlo`` extra the project depends on, which capability
+providers and services its phlo.yaml selects, and which orchestrator and SQL
+transformation engine it starts with. Both of those can be swapped on any stack.
+
+The names say how much there is to run. ``puddle`` keeps DuckLake tables on
+local disk and runs in phlo's own process, with no services. ``pond`` puts the
+same lake behind services several people can share: its catalogue in PostgreSQL
+and its files in SeaweedFS. ``lake``, the default, is Iceberg on MinIO with a
+Nessie catalogue, queried by Trino.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -23,20 +28,23 @@ DEFAULT_CAPABILITIES_BLOCK = """capabilities:
 
 @dataclass(frozen=True)
 class ProjectStack:
-    """The package extra and capability selection a stack gives a new project."""
+    """What a stack gives a new project.
+
+    ``name`` is also the ``phlo`` extra that installs its packages, without an
+    orchestrator or phlo-transform: those have extras of their own.
+    """
 
     name: str
     description: str
-    extra: str
-    # The same packages without Dagster, for a project on another orchestrator.
-    core_extra: str
     # sqlglot's name for the SQL its query engine reads.
     dialect: str
+    orchestrator: str
+    transform: str
     capabilities: dict[str, str] = field(default_factory=dict)
-
-    @property
-    def extras(self) -> tuple[str, str]:
-        return self.extra, self.core_extra
+    # Services phlo.yaml switches on, beyond those that start by default.
+    services: tuple[str, ...] = ()
+    # Settings under env: in phlo.yaml.
+    env: dict[str, str] = field(default_factory=dict)
 
     def capabilities_block(self) -> str:
         lines = ["capabilities:", "  defaults:"]
@@ -44,65 +52,88 @@ class ProjectStack:
         return "\n".join(lines) + "\n"
 
 
+_DUCKLAKE = {"table_store": "ducklake", "catalog": "ducklake", "query_engine": "duckdb"}
+
 STACKS: dict[str, ProjectStack] = {
-    "lakehouse": ProjectStack(
-        name="lakehouse",
-        description="Iceberg tables on MinIO, Nessie catalogue, Trino queries",
-        extra="defaults",
-        core_extra="lakehouse-core",
+    "puddle": ProjectStack(
+        name="puddle",
+        description="One person on one machine, without Docker (DuckLake tables on disk, DuckDB)",
+        dialect="duckdb",
+        orchestrator="dbos",
+        transform="phlo-transform",
+        capabilities=_DUCKLAKE,
+    ),
+    "pond": ProjectStack(
+        name="pond",
+        description="A small team sharing one machine (DuckLake in PostgreSQL and SeaweedFS, DuckDB)",
+        dialect="duckdb",
+        orchestrator="dbos",
+        transform="phlo-transform",
+        capabilities=_DUCKLAKE,
+        services=("seaweedfs",),
+        # The stack's own PostgreSQL holds the lake's catalogue.
+        env={"DUCKLAKE_CATALOG": "postgres"},
+    ),
+    "lake": ProjectStack(
+        name="lake",
+        description="Many people and tools at once (Iceberg tables, Nessie, MinIO, Trino)",
         dialect="trino",
+        orchestrator="dagster",
+        transform="dbt",
         capabilities={"table_store": "iceberg", "catalog": "nessie", "query_engine": "trino"},
     ),
-    "ducklake": ProjectStack(
-        name="ducklake",
-        description="DuckLake tables on local disk, DuckDB queries; no storage services",
-        extra="ducklake",
-        core_extra="ducklake-core",
-        dialect="duckdb",
-        capabilities={"table_store": "ducklake", "catalog": "ducklake", "query_engine": "duckdb"},
-    ),
 }
+DEFAULT_STACK = "lake"
+# phlo[defaults] is what a plain `phlo init` installs, in one word.
+_DEFAULTS_EXTRA = "defaults"
+_DEFAULTS = (DEFAULT_STACK, "dagster")
 
 
 _PHLO_DEPENDENCY = re.compile(r"""(["'])phlo\[([^\]]*)\]([^"']*)\1""")
 
 
 def _phlo_extras(pyproject: str) -> list[str]:
+    """The project's phlo extras, with ``defaults`` spelled out."""
     match = _PHLO_DEPENDENCY.search(pyproject)
-    return [extra.strip() for extra in match.group(2).split(",")] if match else []
+    names = [extra.strip() for extra in match.group(2).split(",")] if match else []
+    return [
+        extra for name in names for extra in (_DEFAULTS if name == _DEFAULTS_EXTRA else (name,))
+    ]
 
 
-def current_stack(pyproject: str) -> ProjectStack | None:
-    """The one stack whose extra the project's pyproject.toml installs."""
-    extras = set(_phlo_extras(pyproject))
-    found = [stack for stack in STACKS.values() if extras & set(stack.extras)]
-    return found[0] if len(found) == 1 else None
-
-
-def switch_extras(
-    pyproject: str, source: ProjectStack, target: ProjectStack, *, keep_source: bool
-) -> str:
-    """Return pyproject.toml text that installs ``target`` (and still ``source``)."""
-    paired = dict(zip(source.extras, target.extras, strict=True))
-    extras: list[str] = []
-    for extra in _phlo_extras(pyproject):
-        if extra in paired:
-            extras += [paired[extra], extra] if keep_source else [paired[extra]]
-        else:
-            extras.append(extra)
+def _with_phlo_extras(pyproject: str, extras: Iterable[str]) -> str:
+    """Return pyproject.toml text whose phlo dependency has ``extras``."""
+    names = list(dict.fromkeys(extras))
+    if names[: len(_DEFAULTS)] == list(_DEFAULTS):
+        names = [_DEFAULTS_EXTRA, *names[len(_DEFAULTS) :]]
 
     def install(match: re.Match[str]) -> str:
         quote, version = match.group(1), match.group(3)
-        return f"{quote}phlo[{','.join(dict.fromkeys(extras))}]{version}{quote}"
+        return f"{quote}phlo[{','.join(names)}]{version}{quote}"
 
     return _PHLO_DEPENDENCY.sub(install, pyproject, count=1)
 
 
-def switch_capabilities(config_text: str, source: ProjectStack, target: ProjectStack) -> str:
-    """Return phlo.yaml text that selects ``target``'s providers, comments kept.
+def current_stack(pyproject: str) -> ProjectStack | None:
+    """The one stack whose extra the project's pyproject.toml installs."""
+    found = [STACKS[extra] for extra in dict.fromkeys(_phlo_extras(pyproject)) if extra in STACKS]
+    return found[0] if len(found) == 1 else None
 
-    Raises ValueError when the project selects a provider that is not
-    ``source``'s: what it runs on is then not the stack that would be moved.
+
+def switch_extras(pyproject: str, source: ProjectStack, target: ProjectStack) -> str:
+    """Return pyproject.toml text that installs ``target`` instead of ``source``."""
+    extras = [target.name if extra == source.name else extra for extra in _phlo_extras(pyproject)]
+    return _with_phlo_extras(pyproject, extras)
+
+
+def switch_config(
+    config_text: str, source: ProjectStack, target: ProjectStack, orchestrator: str
+) -> str:
+    """Return phlo.yaml text for ``target``: its providers, settings and services.
+
+    Comments, and everything the stack does not decide, are kept. Raises ValueError
+    when the project chose something else than ``source`` does: what it runs on is
+    then not the stack that would be moved.
     """
     import copy
 
@@ -112,41 +143,111 @@ def switch_capabilities(config_text: str, source: ProjectStack, target: ProjectS
 
     config = yaml.safe_load(config_text) or {}
     changed = copy.deepcopy(config)
-    selected = changed.setdefault("capabilities", {}).setdefault("defaults", {})
-    for family in {**source.capabilities, **target.capabilities}:
-        chosen = selected.pop(family, None)
-        if chosen is not None and chosen != source.capabilities.get(family):
-            raise ValueError(
-                f"phlo.yaml selects {family}: {chosen}, which is not part of the "
-                f"{source.name} stack"
-            )
-    changed["capabilities"]["defaults"] = {**target.capabilities, **selected}
+    capabilities = changed.setdefault("capabilities", {})
+    capabilities["defaults"] = _switched(
+        capabilities.get("defaults") or {}, source.capabilities, target.capabilities, source.name
+    )
+    env = _switched(changed.get("env") or {}, source.env, target.env, source.name)
+    services = _switched_services(
+        changed.get("services") or {},
+        _services_of(source, orchestrator),
+        _services_of(target, orchestrator),
+    )
+    for block, entries in (("env", env), ("services", services)):
+        if entries:
+            changed[block] = entries
+        elif changed.get(block):  # Only the stack's own entries were in it.
+            del changed[block]
     return render_changes(config_text, changed)
 
 
-def apply_stack(project_dir: Path, stack: ProjectStack) -> None:
-    """Point a freshly rendered project at ``stack``'s extra and providers."""
-    if stack.name == "lakehouse":
-        return
+def _switched(
+    chosen: dict[str, object], before: dict[str, str], after: dict[str, str], stack: str
+) -> dict[str, object]:
+    """``chosen`` with one stack's entries replaced by another's; ValueError for other values."""
+    switched: dict[str, object] = {}
+    for name, value in chosen.items():
+        if name in before or name in after:
+            if value is not None and value != before.get(name):
+                raise ValueError(
+                    f"phlo.yaml selects {name}: {value}, which is not part of the {stack} stack"
+                )
+            if name in after:
+                switched[name] = after[name]
+        else:
+            switched[name] = value
+    return {**switched, **{name: value for name, value in after.items() if name not in switched}}
+
+
+def _services_of(stack: ProjectStack, orchestrator: str) -> tuple[str, ...]:
+    """The services phlo.yaml switches on for ``orchestrator`` on ``stack``."""
+    service = _STACK_SERVICES.get(orchestrator)
+    if service is None or runs_here(orchestrator, stack.name):
+        return stack.services
+    return (*stack.services, service)
+
+
+def _switched_services(
+    chosen: dict[str, object], before: tuple[str, ...], after: tuple[str, ...]
+) -> dict[str, object]:
+    """``chosen`` with one stack's services off and another's on, their settings kept."""
+    switched = dict(chosen)
+    listed = switched.get("enabled")
+    if isinstance(listed, list):  # The short form: services: {enabled: [name, ...]}.
+        switched["enabled"] = [name for name in listed if name not in before]
+    for name in before:
+        if name not in after:
+            entry = _without_enabled(switched.pop(name, None))
+            if entry:
+                switched[name] = entry
+    for name in after:
+        switched[name] = {"enabled": True, **_without_enabled(switched.get(name))}
+    return switched
+
+
+def _without_enabled(entry: object) -> dict[str, object]:
+    settings = entry if isinstance(entry, dict) else {}
+    return {key: value for key, value in settings.items() if key != "enabled"}
+
+
+def _add_extras(project_dir: Path, *extras: str) -> None:
+    """Add ``extras`` to the project's phlo dependency."""
     pyproject = project_dir / "pyproject.toml"
     text = pyproject.read_text(encoding="utf-8")
-    if '"phlo[defaults]"' not in text:
+    current = _phlo_extras(text)
+    if not current:
+        raise ValueError("The template's pyproject.toml does not depend on phlo[...]")
+    pyproject.write_text(_with_phlo_extras(text, [*current, *extras]), encoding="utf-8")
+
+
+def apply_stack(project_dir: Path, stack: ProjectStack, orchestrator: str | None = None) -> None:
+    """Point a freshly rendered project at ``stack``'s packages, providers and services."""
+    pyproject = project_dir / "pyproject.toml"
+    text = pyproject.read_text(encoding="utf-8")
+    extras = _phlo_extras(text)
+    if current_stack(text) is not STACKS[DEFAULT_STACK]:
         raise ValueError("The template's pyproject.toml does not depend on phlo[defaults]")
+    swapped = dict(zip(_DEFAULTS, (stack.name, orchestrator or stack.orchestrator), strict=True))
     pyproject.write_text(
-        text.replace('"phlo[defaults]"', f'"phlo[{stack.extra}]"'), encoding="utf-8"
+        _with_phlo_extras(text, [swapped.get(extra, extra) for extra in extras]), encoding="utf-8"
     )
+    if stack.name == DEFAULT_STACK:
+        return
     config = project_dir / "phlo.yaml"
     text = config.read_text(encoding="utf-8")
     if DEFAULT_CAPABILITIES_BLOCK not in text:
         raise ValueError("The template's phlo.yaml has no capability defaults to replace")
-    config.write_text(
-        text.replace(DEFAULT_CAPABILITIES_BLOCK, stack.capabilities_block()), encoding="utf-8"
-    )
+    text = text.replace(DEFAULT_CAPABILITIES_BLOCK, stack.capabilities_block())
+    for key, value in stack.env.items():
+        text = _with_env(text, key, value)
+    for service in stack.services:
+        text = _enable_service(text, service)
+    config.write_text(text, encoding="utf-8")
 
 
-# SQL transformation engines a new project can start on. dbt is the default
-# and needs nothing extra; phlo-transform adds the phlo[transform] extra, selects
-# it as the transformation provider and writes an empty workspace.
+# SQL transformation engines a new project can start on. dbt comes with every
+# stack; phlo-transform adds the phlo[transform] extra, selects it as the
+# transformation provider and writes an empty workspace.
 TRANSFORMS = ("dbt", "phlo-transform")
 
 PHLO_TRANSFORM_WORKSPACE = """# Phlo Transform workspace. SQL models live in transforms/ or
@@ -160,23 +261,6 @@ default_materialization = "table"
 # "raw.events" = "dlt_events"
 """
 
-PHLO_TRANSFORM_CONFIG = """
-# SQL transforms run on phlo-transform (phlo.toml) instead of dbt.
-env:
-  PHLO_TRANSFORMATION_PROVIDER: phlo-transform
-"""
-
-
-def _with_transform_env(text: str) -> str:
-    """Return phlo.yaml text with the phlo-transform provider in its env block."""
-    block = re.search(r"^env:[ \t]*(#.*)?$", text, re.MULTILINE)
-    if block is None:
-        if re.search(r"^env:", text, re.MULTILINE):
-            raise ValueError("The template's phlo.yaml has an inline env: value")
-        return text.rstrip("\n") + "\n" + PHLO_TRANSFORM_CONFIG
-    line = "  PHLO_TRANSFORMATION_PROVIDER: phlo-transform\n"
-    return text[: block.end()] + "\n" + line + text[block.end() + 1 :]
-
 
 def apply_transform(project_dir: Path, transform: str) -> None:
     """Set a freshly rendered project up for ``transform``."""
@@ -184,38 +268,26 @@ def apply_transform(project_dir: Path, transform: str) -> None:
         return
     if transform != "phlo-transform":
         raise ValueError(f"unknown transform engine {transform!r}")
-    pyproject = project_dir / "pyproject.toml"
-    text = pyproject.read_text(encoding="utf-8")
-    match = re.search(r'"phlo\[([^\]]*)\]([^"]*)"', text)
-    if match is None:
-        raise ValueError("The template's pyproject.toml does not depend on phlo[...]")
-    extras = [*match.group(1).split(","), "transform"]
-    pyproject.write_text(
-        text.replace(
-            match.group(0), f'"phlo[{",".join(dict.fromkeys(extras))}]{match.group(2)}"', 1
-        ),
-        encoding="utf-8",
-    )
+    _add_extras(project_dir, "transform")
     config = project_dir / "phlo.yaml"
     text = config.read_text(encoding="utf-8")
-    config.write_text(_with_transform_env(text), encoding="utf-8")
+    config.write_text(
+        _with_env(text, "PHLO_TRANSFORMATION_PROVIDER", "phlo-transform"), encoding="utf-8"
+    )
     (project_dir / "phlo.toml").write_text(PHLO_TRANSFORM_WORKSPACE, encoding="utf-8")
     models = project_dir / "transforms"
     models.mkdir(exist_ok=True)
     (models / ".gitkeep").write_text("", encoding="utf-8")
 
 
-# Orchestrators a new project can start on. Dagster is the default and comes
-# with each stack's extra; another orchestrator swaps the stack's extra for its
-# orchestrator-free twin (``<stack>-core``) plus the orchestrator's own extra,
-# so only one orchestrator's services join the stack.
+# Orchestrators a new project can start on, each with a phlo extra of its name, so
+# only one orchestrator's services join the stack.
 ORCHESTRATORS = ("dagster", "airflow", "dbos")
-# An orchestrator that runs assets on this machine, by the stack it does that on (its
-# default): the one whose data is on this machine too. Other stacks' services are reached
-# from inside Docker, so there the project enables the orchestrator's service.
-_RUNS_HERE = {"dbos": "ducklake"}
+# An orchestrator that runs assets on this machine, by the stack it does that on: the one
+# whose data is on this machine too. Other stacks' services are reached from inside Docker,
+# so there the project enables the orchestrator's service.
+_RUNS_HERE = {"dbos": "puddle"}
 _STACK_SERVICES = {"dbos": "dbos-worker"}
-_CORE_EXTRAS = {stack.extra: stack.core_extra for stack in STACKS.values()}
 
 
 def _with_env(text: str, key: str, value: str) -> str:
@@ -227,11 +299,6 @@ def _with_env(text: str, key: str, value: str) -> str:
         return text.rstrip("\n") + f"\nenv:\n  {key}: {value}\n"
     line = f"  {key}: {value}\n"
     return text[: block.end()] + "\n" + line + text[block.end() + 1 :]
-
-
-def stack_for(orchestrator: str, stack: str | None) -> str:
-    """The stack to start on: the one asked for, else the orchestrator's default."""
-    return stack or _RUNS_HERE.get(orchestrator, next(iter(STACKS)))
 
 
 def runs_here(orchestrator: str, stack: str) -> bool:
@@ -246,10 +313,7 @@ def _enable_service(text: str, service: str) -> str:
     if block is None:
         if re.search(r"^services:", text, re.MULTILINE):
             raise ValueError("The template's phlo.yaml has an inline services: value")
-        return (
-            text.rstrip("\n")
-            + f"\n\n# Runs the project's assets and schedules.\nservices:\n{entry}"
-        )
+        return text.rstrip("\n") + f"\n\nservices:\n{entry}"
     return text[: block.start()] + "services:\n" + entry + text[block.end() + 1 :]
 
 
@@ -290,27 +354,12 @@ def _rewrite_readme(readme: Path, orchestrator: str, stack: str) -> None:
     readme.write_text(text, encoding="utf-8")
 
 
-def apply_orchestrator(project_dir: Path, orchestrator: str, stack: str = "lakehouse") -> None:
-    """Set a freshly rendered project up to run on ``orchestrator``."""
+def apply_orchestrator(project_dir: Path, orchestrator: str, stack: str = DEFAULT_STACK) -> None:
+    """Select ``orchestrator`` in a project whose stack was applied with it."""
     if orchestrator == "dagster":
         return
     if orchestrator not in ORCHESTRATORS:
         raise ValueError(f"unknown orchestrator {orchestrator!r}")
-    pyproject = project_dir / "pyproject.toml"
-    text = pyproject.read_text(encoding="utf-8")
-    match = re.search(r'"phlo\[([^\]]*)\]([^"]*)"', text)
-    if match is None:
-        raise ValueError("The template's pyproject.toml does not depend on phlo[...]")
-    extras = [_CORE_EXTRAS.get(extra.strip(), extra.strip()) for extra in match.group(1).split(",")]
-    if not any(extra in _CORE_EXTRAS.values() for extra in extras):
-        raise ValueError("The template's phlo extra has no orchestrator-free twin")
-    extras.append(orchestrator)
-    pyproject.write_text(
-        text.replace(
-            match.group(0), f'"phlo[{",".join(dict.fromkeys(extras))}]{match.group(2)}"', 1
-        ),
-        encoding="utf-8",
-    )
     _rewrite_readme(project_dir / "README.md", orchestrator, stack)
     config = project_dir / "phlo.yaml"
     text = _with_env(config.read_text(encoding="utf-8"), "PHLO_ORCHESTRATOR", orchestrator)
@@ -383,18 +432,7 @@ def apply_object_store(project_dir: Path, location: str, region: str | None = No
         raise ValueError(f"--region does not apply to {location.split('://', 1)[0]}:// buckets")
     if store.needs_region and not region:
         raise ValueError(f"--region is required with {location}, for example --region eu-west-2")
-    pyproject = project_dir / "pyproject.toml"
-    text = pyproject.read_text(encoding="utf-8")
-    match = re.search(r'"phlo\[([^\]]*)\]([^"]*)"', text)
-    if match is None:
-        raise ValueError("The template's pyproject.toml does not depend on phlo[...]")
-    extras = [*match.group(1).split(","), store.extra]
-    pyproject.write_text(
-        text.replace(
-            match.group(0), f'"phlo[{",".join(dict.fromkeys(extras))}]{match.group(2)}"', 1
-        ),
-        encoding="utf-8",
-    )
+    _add_extras(project_dir, store.extra)
     lines = [
         "",
         "# Tables and staged files live in this bucket, outside the stack, instead of",

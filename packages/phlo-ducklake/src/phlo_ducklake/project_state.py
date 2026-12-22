@@ -42,9 +42,10 @@ def state_paths(project_root: Path) -> tuple[str, ...]:
         return ()
     settings = get_settings(root)
     found: list[str] = []
-    backend, location = settings.catalog()
-    if backend in {"sqlite", "duckdb"}:
-        catalogue = _inside(location, root)
+    # The project's own PostgreSQL is no file, and has no password before `services init`.
+    if not settings.in_project_database:
+        backend, location = settings.catalog()
+        catalogue = _inside(location, root) if backend in {"sqlite", "duckdb"} else None
         if catalogue is not None:
             # The whole directory, so SQLite's journal and WAL files travel with it.
             found.append(Path(catalogue).parent.as_posix())

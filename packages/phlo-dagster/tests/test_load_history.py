@@ -66,6 +66,10 @@ def test_a_day_the_new_instance_loaded_itself_is_kept(home) -> None:
         old = AssetLoad("orders", "2026-01-01", datetime(2026, 1, 3, tzinfo=UTC), "old-run")
         assert adapter.accept_loads([old]) == 0
         assert [load.run_id for load in adapter.list_loads()] == [result.run_id]
+        # Another stack loaded the day again since, and the project moved back with it.
+        newer = AssetLoad("orders", "2026-01-01", datetime(2999, 1, 1, tzinfo=UTC), "their-run")
+        assert adapter.accept_loads([newer]) == 1
+        assert adapter.list_loads() == [newer]
 
 
 def test_a_staged_batch_is_a_load_only_once_published(home, tmp_path, monkeypatch) -> None:

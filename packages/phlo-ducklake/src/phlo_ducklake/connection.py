@@ -17,6 +17,7 @@ from typing import Any
 
 import duckdb
 from phlo.capabilities.interfaces import EngineAttachment, EngineSecret
+from phlo.exceptions import redact_sensitive_text
 from phlo.helpers.sql import quote_identifier
 
 from phlo_ducklake.settings import DuckLakeSettings, get_settings
@@ -138,7 +139,11 @@ def attach(conn: duckdb.DuckDBPyConnection, attachment: EngineAttachment) -> Non
     )
     # The first attach of a new SQLite catalogue creates its tables; another
     # process doing the same holds the file for a moment.
-    retry_transient(lambda: conn.execute(statement))
+    try:
+        retry_transient(lambda: conn.execute(statement))
+    except duckdb.Error as exc:
+        # DuckDB repeats the whole address, with the catalogue's password in it.
+        raise type(exc)(redact_sensitive_text(str(exc))) from None
 
 
 def lake_attachment(

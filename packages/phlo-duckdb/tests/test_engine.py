@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
+import duckdb
 import pytest
 from phlo.capabilities.interfaces import (
     EngineAttachment,
@@ -371,3 +372,14 @@ def test_dbt_builds_a_private_copy_with_only_the_copy_attached(
     (attached,) = output["attach"]
     assert attached["alias"] == output["database"] == "lake"
     assert attached["path"].endswith(f"{REF}.duckdb")
+
+
+def test_a_store_that_does_not_answer_does_not_show_its_password() -> None:
+    class Refused:
+        def execute(self, statement: str) -> None:
+            raise duckdb.IOException(f"Unable to connect: {statement}")
+
+    store = EngineAttachment(alias="lake", path="ducklake:postgres:postgresql://me:hunter2@db/lake")
+    with pytest.raises(duckdb.IOException, match="db/lake") as caught:
+        engine.attach(cast("duckdb.DuckDBPyConnection", Refused()), store)
+    assert "hunter2" not in str(caught.value)

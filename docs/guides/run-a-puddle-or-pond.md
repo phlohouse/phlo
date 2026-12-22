@@ -1,0 +1,157 @@
+# Run a puddle or a pond
+
+A puddle and a pond are the two smaller [stacks](choose-your-stack.md#pick-a-stack). A puddle is for one person on one machine and needs no Docker. A pond is for a small team that shares one machine, and runs five services in Docker.
+
+Both keep tables in DuckLake: the rows are Parquet files, and a small database, the catalogue, lists which files belong to which table. DuckDB runs the queries.
+
+## Start a puddle
+
+1. Create the project and install its packages:
+
+   ```bash
+   uvx --from "phlo[defaults]" phlo init notes --stack puddle --template csv-batch
+   cd notes
+   uv sync
+   ```
+
+2. Load the example data for one day:
+
+   ```bash
+   uv run phlo materialize dlt_events --partition 2025-01-15
+   ```
+
+3. Look at it:
+
+   ```bash
+   uv run phlo duckdb query "select * from raw.events limit 10"
+   ```
+
+There are no services to start. The first load may take a little longer, because Phlo downloads the program that builds SQL models (about 100 MB).
+
+If some of your loads have a schedule, keep this command running. Schedules only run while it does:
+
+```bash
+uv run phlo worker
+```
+
+## Start a pond
+
+1. Start Docker, then create the project:
+
+   ```bash
+   uvx --from "phlo[defaults]" phlo init shop --stack pond --template csv-batch
+   cd shop
+   uv sync
+   ```
+
+2. Start the services:
+
+   ```bash
+   uv run phlo services init
+   uv run phlo services start
+   ```
+
+3. Load the example data for one day:
+
+   ```bash
+   uv run phlo materialize dlt_events --partition 2025-01-15
+   ```
+
+4. Open Observatory, Phlo's web page, at [localhost:3001](http://localhost:3001) to see the table and the run.
+
+The five services are PostgreSQL (the catalogue), SeaweedFS (the files), the worker (runs loads and schedules), the API and Observatory. Schedules run in the worker, so there is no extra command to keep open.
+
+Several people can read and write at once. Two runs never write the same table at the same time.
+
+SeaweedFS support is a preview.
+
+## Build SQL models
+
+Put each model in `transforms/` as a `.sql` file, for example `transforms/gold/by_name.sql`. Then build it, together with everything it reads from:
+
+```bash
+uv run phlo materialize "+by_name"
+```
+
+[Transform with Phlo Transform](transform-with-phlo-transform.md) explains how to write them. If you created the project with `--transform dbt`, follow [Transform with dbt](transform-with-dbt.md) instead.
+
+## Query your tables
+
+```bash
+uv run phlo duckdb tables
+uv run phlo duckdb query "select * from raw.events limit 10"
+```
+
+On a pond, you can also use the Query page and notebooks in Observatory. Both can only read.
+
+To open the tables from another tool, run `uv run phlo connect`. It prints the connection details.
+
+## Use Dagster instead of DBOS
+
+Both stacks use [DBOS](run-phlo-on-dbos.md) to run loads and schedules. To use Dagster, create the project with `--orchestrator dagster`. A puddle then needs Docker too: run `phlo services init` and `phlo services start` before the first load.
+
+## Keep the data in a bucket
+
+You can keep the Parquet files in any storage that works like Amazon S3, such as Cloudflare R2 or Tigris. The catalogue stays where it is.
+
+Do this before you load anything. Files you already have are not moved for you.
+
+1. Store the bucket's keys as project secrets. Each command asks for the value:
+
+   ```bash
+   uv run phlo secrets set DUCKLAKE_S3_ACCESS_KEY_ID
+   uv run phlo secrets set DUCKLAKE_S3_SECRET_ACCESS_KEY
+   ```
+
+2. Put the bucket's address in `phlo.yaml`. This example is for Cloudflare R2. For Amazon S3, leave out the endpoint and set your own region:
+
+   ```yaml
+   env:
+     DUCKLAKE_DATA_PATH: s3://my-bucket/lake/
+     DUCKLAKE_S3_ENDPOINT: https://ACCOUNT_ID.r2.cloudflarestorage.com
+     DUCKLAKE_S3_REGION: auto
+   ```
+
+3. If the project uses services, pass the new settings to them:
+
+   ```bash
+   uv run phlo services init
+   uv run phlo services start
+   ```
+
+The keys must be allowed to delete files, because Phlo removes files that no table uses any more.
+
+[DuckLake details](../reference/ducklake-details.md#bucket-settings) lists every setting, and says how to use the AWS sign-in on your machine instead of keys.
+
+## Share a lake between machines
+
+By default a puddle's catalogue is a file on your machine. For several machines to use the same tables, keep the data in a bucket as above, and put the catalogue in a PostgreSQL database that they can all reach.
+
+1. Store the database address as a secret, in the form `postgres:postgresql://USER:PASSWORD@HOST:5432/DATABASE`:
+
+   ```bash
+   uv run phlo secrets set DUCKLAKE_CATALOG
+   ```
+
+2. Give the catalogue a schema of its own in `phlo.yaml`. Do this before the first load, because Phlo does not find a catalogue that was made in another schema:
+
+   ```yaml
+   env:
+     DUCKLAKE_METADATA_SCHEMA: ducklake
+   ```
+
+3. Use the same settings on every machine. The machines must share the record of runs as well: see [Run on several machines](run-phlo-on-dbos.md#run-on-several-machines).
+
+## Back up
+
+`phlo backup create` saves a pond, with its catalogue and files. For a puddle, stop any loads and copy the `.phlo/ducklake/` folder.
+
+## What these stacks cannot do
+
+- They have no branches. New data goes straight into the table, so [write-audit-publish](../concepts/write-audit-publish.md) and `approve=` need a lake.
+- All tables share one history. When you delete old versions, they are deleted for every table.
+
+## Related
+
+- [DuckLake details](../reference/ducklake-details.md): where the files are, bucket settings, and how to read a table as it was on a date.
+- [Move between stacks](move-between-stacks.md) when the project outgrows its stack.

@@ -5,6 +5,7 @@
 Accepted (2026-12-22).
 
 - Decision owner: Phlo project maintainers
+- Points 1 and 3 are replaced by [ADR 0140](0140-puddle-pond-and-lake.md), which also names the stacks: the local stack is a puddle, the lakehouse stack a lake.
 - Applies to `phlo migrate stack`, `phlo.operations.stack_move`, `phlo.operations.table_comparison`, `phlo.operations.stack_checks` and `TransformationProviderPlugin.get_view_builder`.
 
 ## Context

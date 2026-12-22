@@ -1460,6 +1460,10 @@ class ComposeStack:
         command = self._compose(profiles, "run", "--rm", "--no-deps", "-T", service, *argv)
         return self.run(command, cwd=self.root, timeout=1800)
 
+    def build(self, services: Sequence[str]) -> CommandResult:
+        """Build the services' images again; what did not change comes from the cache."""
+        return self.run(self._compose((), "build", *services), cwd=self.root, timeout=3600)
+
     def stop_services(self, services: Sequence[str], profiles: Sequence[str]) -> None:
         if services:
             result = self.run(

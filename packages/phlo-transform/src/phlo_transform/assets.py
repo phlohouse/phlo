@@ -715,6 +715,7 @@ def build_workspace_asset_specs(
                 metadata={
                     "transform_engine": "phlo-transform",
                     "transform_model": model.name,
+                    **({"phlo/relation": model.relation} if model.relation else {}),
                     "transform_target": model.target,
                     "transform_materialization": model.materialization,
                     "transform_version": model.version,

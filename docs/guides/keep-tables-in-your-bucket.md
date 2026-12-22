@@ -10,7 +10,7 @@ Decide before you load data. [You cannot easily change it later](#change-buckets
 
 - A bucket. Give Phlo a folder in it that nothing else uses.
 - An access key that may list, read, write and delete files in that folder.
-- The project uses a stack that keeps tables in an object store (the default lakehouse stack: Iceberg, Nessie, Trino). The DuckLake stack keeps tables on local disk unless you give it a bucket: see [Run locally with DuckLake](run-locally-with-ducklake.md#keep-the-data-in-a-bucket).
+- A project on the `lake` stack, which is what `phlo init` makes unless you choose another. For a puddle or a pond, follow [Keep the data in a bucket](run-a-puddle-or-pond.md#keep-the-data-in-a-bucket) instead.
 
 ## 1. Create the project
 

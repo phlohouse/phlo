@@ -1,66 +1,84 @@
-# Run phlo without Docker on DBOS
+# Run phlo on DBOS
 
-This guide runs a phlo project on one machine with nothing else started: no Docker, no orchestrator server, no web services. Tables are DuckLake files on disk, queries run in DuckDB, and [DBOS](https://github.com/dbos-inc/dbos-transact-py), a Python library, keeps track of runs in a database file. Your workflow code does not change.
+Something has to start your loads, retry them when they fail, and run them on a schedule. Phlo calls that the orchestrator. [DBOS](https://github.com/dbos-inc/dbos-transact-py) is the lightest one: a Python library that keeps its records in a database file, with no server to run. Your own code is the same as on Dagster or Airflow.
 
-A project on the Iceberg lakehouse stack can use DBOS too. It still needs Docker for its catalogue and query engine, with one small service in place of Dagster's: see [Use DBOS with the lakehouse stack](#use-dbos-with-the-lakehouse-stack).
+A [puddle or a pond](run-a-puddle-or-pond.md) uses DBOS from the start. This guide says how to work with it, and how to use it on a lake.
 
-phlo-dbos is a preview package. What it does not do is listed under [Limits](#limits).
+This is a preview. See [Limits](#limits).
 
 ## Start a project
 
-```bash
-uvx --from "phlo[defaults]" phlo init notes --orchestrator dbos --template csv-batch
-cd notes && uv sync
-uv run phlo materialize dlt_events
-uv run phlo duckdb query "select * from lake.raw.events limit 10"
-```
+This makes a puddle, which needs no Docker:
 
-`--orchestrator dbos` starts on the DuckLake stack, depends on `phlo[ducklake-core,dbos]` and writes `PHLO_ORCHESTRATOR: dbos` to `phlo.yaml`.
+```bash
+uvx --from "phlo[defaults]" phlo init notes --stack puddle --template csv-batch
+cd notes
+uv sync
+uv run phlo materialize dlt_events
+uv run phlo duckdb query "select * from raw.events limit 10"
+```
 
 ## Run assets
 
+An asset is a table that Phlo builds. Name the one you want:
+
 ```bash
-uv run phlo materialize dlt_orders                  # one asset
-uv run phlo materialize "+daily_revenue"            # and everything upstream
+# One asset
+uv run phlo materialize dlt_orders
+
+# One asset and everything it reads from
+uv run phlo materialize "+daily_revenue"
+
+# One asset and everything that reads it, for two days
 uv run phlo materialize "dlt_orders+" -p 2026-12-01,2026-12-02
+
+# A group of assets, for a week, carrying on if a day fails
 uv run phlo materialize --select group:shop --partition-range 2026-12-01..2026-12-07 --keep-going
-uv run phlo materialize "+daily_revenue" --dry-run  # what would run
-uv run phlo status                                  # latest run of each asset
-uv run phlo logs --run 17b17440                     # what a run did, and why it failed
+
+# Only show what would run
+uv run phlo materialize "+daily_revenue" --dry-run
 ```
 
-Assets run in the command's own process. Those that do not depend on each other run side by side, up to `PHLO_DBOS_MAX_CONCURRENCY` (8) at once. An asset whose upstream failed is skipped and the others carry on.
+Without a day, the latest complete day is loaded. Press Ctrl-C to cancel.
 
-| On the asset | What happens |
+Then see what happened:
+
+```bash
+# The latest run of each asset
+uv run phlo status
+
+# One run, and why it failed
+uv run phlo logs --run 17b17440
+```
+
+Assets that do not depend on each other run at the same time. If one fails, the assets that read it are skipped and the others carry on. Two runs never write the same asset at once: the second one waits.
+
+These arguments on an asset work as on Dagster:
+
+| Argument | What happens |
 | --- | --- |
-| `max_retries=`, `retry_delay_seconds=` | A failure that can be temporary is tried again after the delay |
-| `max_runtime_seconds=` | The asset is stopped at the limit and fails |
-| A check | Runs after the asset; a failed blocking check fails it and skips what is downstream |
-| Partitions | One run per partition, in order; without `--partition`, the latest complete day |
+| `max_retries=`, `retry_delay_seconds=` | An error that may go away, such as a lost connection, is tried again after the delay |
+| `max_runtime_seconds=` | The asset is stopped at that limit and fails |
 
-Two runs never write one asset at the same time: the second waits, and says so.
+## Continue after an interruption
 
-Press Ctrl-C to cancel a run.
-
-## When a run is interrupted
-
-Each finished step is saved. If the process is killed or the machine restarts, carry on with:
+If the command was killed or the machine restarted, continue where it stopped:
 
 ```bash
 uv run phlo materialize --resume
 ```
 
-Finished assets are not built again. The one that was running starts over, as it would on a retry. A running `phlo worker` does this by itself for the runs it started, and for runs you started in a terminal within the last day.
-
-A resumed run does what was asked when it started. If the project has changed so much that an asset or check in it is gone, that part fails and says so.
+Finished assets are not built again. The one that was running starts over.
 
 ## Run schedules
 
-Cron schedules, `watch=`, freshness alerts and retention policies need one process that stays up:
+Schedules only run while this command does. On a pond it already runs in Docker, so you can skip this section.
 
 ```bash
 uv run phlo worker
 ```
+
+It prints what it will run, and when:
 
 ```text
 12:28:23 Worker ready
@@ -68,19 +86,22 @@ uv run phlo worker
          watch dlt_files: dlt_files
 ```
 
-- Assets with the same `cron` run together as one run, upstream first. Times are in UTC.
-- If the last run of a schedule is still going when the next one is due, the next waits for it. Times missed while the worker was down become one run when it is back.
-- When you change a workflow, a setting or a secret, the worker loads the project again. Runs that are under way carry on.
-- Each run is a process of its own, at most `PHLO_DBOS_MAX_LAUNCHES` (4) at once. One that crashes does not take the worker with it.
-- A run whose process dies five times is marked failed.
-- Stopping the worker stops its runs. They carry on when it starts again.
+The worker runs everything that happens by itself: `cron=` schedules, `watch=`, alerts about old data, and retention policies.
 
-Only one worker runs per project; a second one refuses to start.
+- Times are in UTC.
+- Assets with the same `cron` run together, in the order they depend on each other.
+- If a run is still going when the next one is due, the next one waits.
+- If the worker was stopped for a while, it makes up the missed times with one run.
+- When you change your code or settings, the worker picks them up by itself.
+- When you stop the worker, its runs stop too. They continue when you start it again.
 
-To keep it up on a Linux server, let systemd run it:
+You can run one worker per project.
+
+### Keep the worker running on a Linux server
+
+Create `/etc/systemd/system/phlo-notes.service`. Change the user and the paths to yours:
 
 ```ini
-# /etc/systemd/system/phlo-notes.service
 [Unit]
 After=network-online.target
 
@@ -95,28 +116,37 @@ TimeoutStopSec=60
 WantedBy=multi-user.target
 ```
 
-## Use DBOS with the lakehouse stack
+Then start it. It also starts again after a reboot:
 
 ```bash
-uvx --from "phlo[defaults]" phlo init shop --orchestrator dbos --stack lakehouse
-cd shop && uv sync
-uv run phlo services init && uv run phlo services start
+sudo systemctl enable --now phlo-notes
+```
+
+## Use DBOS on a lake
+
+A lake normally uses Dagster. To use DBOS there, name it when you create the project:
+
+```bash
+uvx --from "phlo[defaults]" phlo init shop --stack lake --orchestrator dbos
+cd shop
+uv sync
+uv run phlo services init
+uv run phlo services start
 uv run phlo materialize dlt_events
 ```
 
-The catalogue and the query engine are reached from inside Docker, so this project enables one service more in `phlo.yaml`:
-
-```yaml
-services:
-  dbos-worker:
-    enabled: true
-```
-
-`dbos-worker` runs `phlo worker`, and your assets run there too. You type the same commands on your machine: `phlo materialize` and `phlo status` hand over to the container, and Ctrl-C reaches the run. Runs are kept in the stack's Postgres. Follow the worker with `phlo services logs dbos-worker`.
+One small service, `dbos-worker`, replaces Dagster's. It runs your schedules and your assets. You type the same commands as above, and they are passed on to it. To follow what it does, run `uv run phlo services logs dbos-worker`.
 
 ### Write-Audit-Publish and approvals
 
-With `wap: {enabled: true}` in `phlo.yaml`, a run writes to a staging branch of its own. It is published as one commit once every asset succeeded and no blocking check failed:
+[Write-audit-publish](../concepts/write-audit-publish.md) writes new data to a private copy and publishes it only when the checks pass. It needs a lake. Turn it on in `phlo.yaml`:
+
+```yaml
+wap:
+  enabled: true
+```
+
+Everything you name in one command is then published together:
 
 ```text
 $ uv run phlo materialize dlt_events
@@ -127,65 +157,96 @@ Run 3c5e89cb for 2026-12-21: 1 asset
 Published to main at 81fc6c9f9d5dc45d84166b72622cddf149f3dfb9400736bf7618011352a88cc7
 ```
 
-- The process that ran the assets publishes them, so there is nothing to wait for afterwards. All partitions of one command are published together.
-- A run that failed exits with 1, says why, and leaves the published tables as they were.
-- An asset with `approve=True` is staged and waits for `phlo wap approve` or the Observatory. The command exits with 0. With `--wait` it waits up to `--timeout` seconds for the run to be published or held, and exits with 0 only when it was published.
-- A run waits while an earlier one of the same assets is not settled yet.
-- A run that was interrupted carries on with the same staging branch.
+- If a run fails, the published tables stay as they were, and the command exits with status 1.
+- An asset with `approve=True` waits until someone approves it, with `phlo wap approve` or in Observatory. The worker then publishes it.
+- To make a script wait until the data is published, add `--wait`. It then exits with status 0 only when it was published.
 
-The worker publishes what was approved later, and removes old staging branches every hour. See [Write-Audit-Publish](../concepts/write-audit-publish.md) for how publishing works.
+### Observatory
 
-### The Observatory
+[Observatory](set-up-observatory-locally.md) works as it does with Dagster. You can look at assets, runs, checks and schedules, start, retry and cancel runs, and pause a schedule. A few things differ:
 
-The Observatory shows and does the same as on Dagster: assets, runs with their steps and output, schedules, partitions and check history, and the buttons to materialize, backfill, retry, cancel and pause a schedule.
-
-- Each schedule and each watched asset is a pipeline of its own. `materialize` is the pipeline of everything started by hand.
-- What you start there is run by `dbos-worker`, within a second or two. It has to be running.
-- Cancel stops every run of the same command, since they share a process.
-- Retry builds the assets that failed or were skipped. A run under Write-Audit-Publish is started again instead.
+- What you start by hand appears under one pipeline, called `materialize`.
+- Cancel stops every run that the same command started.
+- Retry builds only the assets that failed or were skipped. With write-audit-publish, it starts the whole run again.
 
 ## Send alerts
 
-Set `alerts:` in `phlo.yaml` as described in [Send alerts](send-alerts.md), without the `phlo services` commands. Failed runs and checks are sent from whichever process ran them. Alerts about stale assets come from `phlo worker`.
+Follow [Send alerts](send-alerts.md). On a puddle, skip the `phlo services` commands there. Alerts about old data are sent only while `phlo worker` runs.
+
+## Run on several machines
+
+By default, a puddle keeps its record of runs in a file. When several machines work on the same project, keep it in a PostgreSQL database that they can all reach. They then see each other's runs, and never write the same asset at once.
+
+Store the address as a secret on each machine, in the form `postgresql://USER:PASSWORD@HOST/DATABASE`:
+
+```bash
+uv run phlo secrets set PHLO_DBOS_DATABASE_URL
+```
+
+The database user must be allowed to create schemas. Several projects can use one database, because each gets its own schema.
+
+The machines must also share the tables: see [Share a lake between machines](run-a-puddle-or-pond.md#share-a-lake-between-machines).
+
+If the database cannot be reached, runs stop at once. The worker waits until it is back and continues them.
 
 ## Settings
 
-Set these under `env:` in `phlo.yaml`, or as project secrets.
+You rarely need these. Set them under `env:` in `phlo.yaml`.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `PHLO_DBOS_DATABASE_URL` | a SQLite file, `.phlo/dbos/runs.sqlite`; in `dbos-worker`, the stack's Postgres | Where runs, their finished steps and schedules are kept |
-| `PHLO_DBOS_MAX_CONCURRENCY` | `8` | Assets one run builds at the same time |
-| `PHLO_DBOS_MAX_LAUNCHES` | `4` | Runs the worker has going at the same time |
-| `PHLO_DBOS_HISTORY_DAYS` | `90` | Days finished runs are kept; each asset's newest run always stays |
+| `PHLO_DBOS_DATABASE_URL` | `.phlo/dbos/runs.sqlite`, or the stack's PostgreSQL in Docker | Where the record of runs is kept. It holds a password, so store it as a secret |
+| `PHLO_DBOS_MAX_CONCURRENCY` | `8` | How many assets one run builds at the same time |
+| `PHLO_DBOS_MAX_LAUNCHES` | `4` | How many runs the worker has going at the same time |
+| `PHLO_DBOS_HISTORY_DAYS` | `90` | How many days finished runs are kept. The newest run of each asset is always kept |
 
-SQLite is enough for one machine. Use Postgres when the project runs from several machines, so that they see each other's runs and never write one asset at once:
+## Move a project from Dagster
 
-```bash
-uv run phlo secrets set PHLO_DBOS_DATABASE_URL   # postgresql://user:password@host/database
-```
+DBOS does not know which days Dagster has loaded, so take that record along.
 
-The database user needs to be able to create schemas. Several projects can share the database: each has its own schema, named after the project. The lake must be shared too: see [Run locally with DuckLake and DuckDB](run-locally-with-ducklake.md) for a Postgres catalogue and data in a bucket.
+1. While the project still runs on Dagster, save the record. If you run Dagster yourself with `phlo dev`, add `--local`:
 
-If Postgres goes away, runs stop at once, because another machine may take over their work. The worker waits for the database to come back and carries on with them.
+   ```bash
+   uv run phlo migrate history save
+   ```
 
-## Move an existing project
+2. In `pyproject.toml`, change the `phlo` dependency:
 
-A DuckLake project on Dagster moves by changing its dependency to `phlo[ducklake-core,dbos]` and setting `PHLO_ORCHESTRATOR: dbos` under `env:` in `phlo.yaml`. Tables stay where they are. Take the record of loaded days along, or DBOS shows them as missing, and loading one again doubles its rows in a table with `merge_strategy="append"`:
+   | Stack | From | To |
+   | --- | --- | --- |
+   | Puddle | `phlo[puddle,dagster]` | `phlo[puddle,dbos]` |
+   | Lake | `phlo[defaults]` | `phlo[lake,dbos]` |
 
-```bash
-uv run phlo migrate history save --local   # before the change, where Dagster ran with phlo dev
-uv run phlo migrate history load           # after it
-```
+3. In `phlo.yaml`, set the orchestrator. Leave out the `services:` part on a puddle:
 
-Leave out `--local` when Dagster ran in Docker. `phlo status` then shows those assets as `loaded`, at the time they were really written. The same two commands carry the record from DBOS to Dagster or Airflow.
+   ```yaml
+   env:
+     PHLO_ORCHESTRATOR: dbos
+   services:
+     dbos-worker:
+       enabled: true
+   ```
 
-The old orchestrator's list of runs and its schedule positions stay behind: each schedule starts from its next time.
+4. Install the packages. On a lake, start the services again:
 
-A lakehouse project moves by depending on `phlo[lakehouse-core,dbos]` in place of `phlo[defaults]`, setting `PHLO_ORCHESTRATOR: dbos`, enabling `dbos-worker` as above, and running `phlo services init` and `phlo services start`.
+   ```bash
+   uv sync
+   uv run phlo services init --force
+   uv run phlo services start
+   ```
+
+5. Load the record:
+
+   ```bash
+   uv run phlo migrate history load
+   ```
+
+Do step 5 before you load anything. Otherwise every day looks missing, and loading a day again with `merge_strategy="append"` adds its rows a second time.
+
+Your tables stay where they are. Dagster's list of old runs does not move. The same two `history` commands take a project back to Dagster, or to Airflow.
 
 ## Limits
 
-- Write-Audit-Publish and `approve=` holds need a catalogue with branches, such as the lakehouse stack's Nessie. DuckLake has none, so a DuckLake project with `wap.enabled` refuses to run.
-- A project without services has no Observatory. Use `phlo status` and `phlo logs`.
-- Until phlo-dbos is released, the `dbos-worker` image is built on your machine from the package.
+- Write-audit-publish and `approve=` need a lake. On a puddle or a pond, a project with `wap.enabled` refuses to run.
+- A puddle has no Observatory. Use `phlo status` and `phlo logs`.
+- The first start on a pond or a lake takes longer, because the worker's Docker image is built on your machine until `phlo-dbos` is released.

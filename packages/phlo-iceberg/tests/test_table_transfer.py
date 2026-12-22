@@ -6,6 +6,7 @@ import dataclasses
 from pathlib import Path
 
 import pyarrow as pa
+import pyarrow.parquet as pq
 import pytest
 from phlo.capabilities import TableTransferStore
 from phlo.exceptions import PhloConfigError
@@ -71,6 +72,17 @@ def test_export_then_import_into_a_new_table(catalog, tmp_path: Path) -> None:
         store.import_table(export=copy)
     assert store.import_table(export=copy, replace=True) == {"rows_inserted": 7, "rows_deleted": 7}
     assert store.count_rows(table_name="raw.copy") == 7
+
+    # Another engine may have typed a column differently since: replacing takes its columns too.
+    wider = pa.schema([export.schema.field("id"), pa.field("kind", pa.int64())])
+    path = tmp_path / "wider.parquet"
+    pq.write_table(pa.Table.from_pylist([{"id": 1, "kind": 5}], schema=wider), path)
+    retyped = dataclasses.replace(copy, schema=wider, files=(path,), rows=1)
+    assert store.import_table(export=retyped, replace=True) == {
+        "rows_inserted": 1,
+        "rows_deleted": 7,
+    }
+    assert store.observe_table_schema(table_name="raw.copy").field("kind").type == pa.int64()
 
 
 def test_empty_table_exports_one_empty_file(catalog, tmp_path: Path) -> None:

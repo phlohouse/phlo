@@ -19,7 +19,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from phlo.capabilities.interfaces import TableTransferStore
+from phlo.capabilities.interfaces import TableExport, TableTransferStore
 from phlo.exceptions import PhloConfigError
 
 
@@ -158,43 +158,78 @@ def _migrate_one(
 ) -> TableMigrationResult:
     result = TableMigrationResult(table_name=table_name, state="planned")
     try:
-        result.source_rows = source.count_rows(table_name=table_name, override_ref=source_ref)
         if dry_run:
+            result.source_rows = source.count_rows(table_name=table_name, override_ref=source_ref)
             return result
         with tempfile.TemporaryDirectory(prefix="phlo-migrate-", dir=workdir) as scratch:
-            export = source.export_table(
-                table_name=table_name, directory=Path(scratch), override_ref=source_ref
+            export = export_checked(source, table_name, Path(scratch), override_ref=source_ref)
+            import_checked(
+                target,
+                export,
+                result,
+                replace=replace,
+                verify_values=verify_values,
+                scratch=Path(scratch),
+                override_ref=target_ref,
             )
-            result.files = len(export.files)
-            if export.rows != result.source_rows:
-                raise RuntimeError(
-                    f"the export holds {export.rows} rows but the table has "
-                    f"{result.source_rows}; it changed while copying"
-                )
-            target.import_table(export=export, replace=replace, override_ref=target_ref)
-            result.written = True
-            if verify_values:
-                _verify_values(target, export, Path(scratch), override_ref=target_ref)
-        result.target_rows = target.count_rows(table_name=table_name, override_ref=target_ref)
-        if result.target_rows != result.source_rows:
-            raise RuntimeError(
-                f"the target has {result.target_rows} rows, the source {result.source_rows}"
-            )
-        result.state = "copied"
     except Exception as exc:  # noqa: BLE001  # reason: report the table and carry on
         result.state = "failed"
         result.message = str(exc) or type(exc).__name__
     return result
 
 
+def export_checked(
+    source: TableTransferStore,
+    table_name: str,
+    directory: Path,
+    *,
+    override_ref: str | None = None,
+) -> TableExport:
+    """Export one table; raises when it holds other rows than the store counts."""
+    rows = source.count_rows(table_name=table_name, override_ref=override_ref)
+    export = source.export_table(
+        table_name=table_name, directory=directory, override_ref=override_ref
+    )
+    if export.rows != rows:
+        raise RuntimeError(
+            f"the export holds {export.rows} rows but the table has {rows}; "
+            "it changed while copying"
+        )
+    return export
+
+
+def import_checked(
+    target: TableTransferStore,
+    export: TableExport,
+    result: TableMigrationResult,
+    *,
+    replace: bool,
+    verify_values: bool,
+    scratch: Path,
+    override_ref: str | None = None,
+) -> None:
+    """Import one table and check what arrived, noting each step in ``result``."""
+    result.source_rows, result.files = export.rows, len(export.files)
+    target.import_table(export=export, replace=replace, override_ref=override_ref)
+    result.written = True
+    if verify_values:
+        _verify_values(target, export, scratch, override_ref=override_ref)
+    result.target_rows = target.count_rows(table_name=export.table_name, override_ref=override_ref)
+    if result.target_rows != result.source_rows:
+        raise RuntimeError(
+            f"the target has {result.target_rows} rows, the source {result.source_rows}"
+        )
+    result.state = "copied"
+
+
 def _verify_values(
-    target: TableTransferStore, export: Any, scratch: Path, *, override_ref: str | None
+    target: TableTransferStore, export: TableExport, scratch: Path, *, override_ref: str | None
 ) -> None:
     """Read the copied table back and raise when a column does not match."""
     from phlo.operations.table_comparison import differences, summarise_export
 
     directory = scratch / "read-back"
-    directory.mkdir()
+    directory.mkdir(parents=True)
     copied = target.export_table(
         table_name=export.table_name, directory=directory, override_ref=override_ref
     )

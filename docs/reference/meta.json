@@ -11,6 +11,7 @@
     "observatory-extensions",
     "quality-checks",
     "write-audit-publish",
+    "ducklake-details",
     "packages",
     "package-support",
     "support-matrix",

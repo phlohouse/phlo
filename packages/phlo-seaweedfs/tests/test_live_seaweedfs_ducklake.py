@@ -28,7 +28,8 @@ def project(fill_events: Callable[[Path], int]) -> Iterator[LiveProject]:
     with live_project(
         "seaweedlake",
         template="csv-batch",
-        stack="ducklake",
+        stack="puddle",
+        init_options=("--orchestrator", "dagster", "--transform", "dbt"),
         dev=True,
         configure=_enable_seaweedfs,
     ) as project:

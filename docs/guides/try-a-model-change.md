@@ -4,8 +4,8 @@
 
 ## Before you start
 
-- A dbt project whose models have run at least once (see [Transform with dbt](transform-with-dbt.md)).
-- The services running (`phlo services start`). If your project uses DuckLake and [runs without containers](develop-natively.md), add `--local` to the commands below.
+- A project that uses dbt and Dagster, with models that have run at least once (see [Transform with dbt](transform-with-dbt.md)). The `lake` stack starts that way. A puddle or a pond does when you create it with `--orchestrator dagster --transform dbt`.
+- The services running (`phlo services start`). If you run Dagster yourself with `phlo dev` on a puddle, add `--local` to the commands below.
 
 ## 1. Edit the model and try it
 

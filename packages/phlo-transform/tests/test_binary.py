@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import io
-import tarfile
 from pathlib import Path
 
 import pytest
@@ -12,24 +10,13 @@ from phlo.exceptions import PhloCapabilitySetupError
 from phlo_transform import binary as binary_module
 from phlo_transform.binary import (
     binary_name,
+    downloaded_binary,
     find_binary,
     install_binary,
-    release_target,
     require_binary,
     run_cli,
 )
 from phlo_transform.settings import TransformSettings
-
-
-def _release_archive(name: str = "phlo-transform", contents: bytes = b"#!/bin/sh\n") -> bytes:
-    buffer = io.BytesIO()
-    with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
-        info = tarfile.TarInfo(name)
-        info.size = len(contents)
-        info.mode = 0o755
-        archive.addfile(info, io.BytesIO(contents))
-    return buffer.getvalue()
-
 
 ELF = b"\x7fELF\x02\x01\x01\x00"
 MACH_O = b"\xcf\xfa\xed\xfe\x07\x00\x00\x01"
@@ -105,80 +92,56 @@ def test_install_from_source_builds_the_pinned_revision(
     assert seen[0][seen[0].index("--git") + 1] == binary_module.SOURCE_REPOSITORY
 
 
-def test_require_binary_explains_installation(
+def _nothing_installed(monkeypatch: pytest.MonkeyPatch, *, container: bool) -> list[Path]:
+    """Hide every engine and record where one would be downloaded to."""
+    targets: list[Path] = []
+
+    def download(repository: str, digest: str, executable: str, target: Path) -> Path:
+        targets.append(target)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(ELF)
+        return target
+
+    monkeypatch.delenv("PHLO_TRANSFORM_BIN", raising=False)
+    monkeypatch.setattr(binary_module.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(binary_module.shutil, "which", lambda name: None)
+    monkeypatch.setattr(binary_module, "inside_container", lambda: container)
+    monkeypatch.setattr(binary_module, "download_engine", download)
+    return targets
+
+
+def test_the_first_use_downloads_the_pinned_engine_once(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv("PHLO_TRANSFORM_BIN", raising=False)
-    monkeypatch.setattr(binary_module.shutil, "which", lambda name: None)
+    targets = _nothing_installed(monkeypatch, container=False)
+    settings = TransformSettings(_project_root=tmp_path)
+
+    first = require_binary(tmp_path, settings)
+
+    assert first == downloaded_binary(tmp_path)
+    assert binary_module.ENGINE_REVISION[:12] in first.name
+    assert require_binary(tmp_path, settings) == first
+    assert install_binary(tmp_path) == first
+    assert targets == [first]
+    install_binary(tmp_path, force=True)
+    assert targets == [first, first]
+
+
+@pytest.mark.parametrize("configured", [True, False])
+def test_a_missing_engine_is_an_error_in_the_stack_or_when_configured(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, configured: bool
+) -> None:
+    targets = _nothing_installed(monkeypatch, container=not configured)
+    if configured:
+        monkeypatch.setenv("PHLO_TRANSFORM_BIN", str(tmp_path / "nowhere"))
 
     with pytest.raises(PhloCapabilitySetupError, match="executable is missing") as error:
         require_binary(tmp_path, TransformSettings(_project_root=tmp_path))
 
+    assert targets == []
     assert any(
         "phlo transform install" in suggestion for suggestion in error.value.suggestions or []
     )
-
-
-def test_install_downloads_and_verifies_archive(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    archive = _release_archive()
-    digest = binary_module._sha256(archive)
-    requested: list[str] = []
-
-    def fake_download(url: str, timeout: float) -> bytes:
-        requested.append(url)
-        return archive if url.endswith(".tar.gz") else f"{digest}  phlo-transform.tar.gz\n".encode()
-
-    monkeypatch.setattr(binary_module, "release_target", lambda: "x86_64-unknown-linux-gnu")
-    monkeypatch.setattr(binary_module, "_download", fake_download)
-    settings = TransformSettings(_project_root=tmp_path)
-
-    installed = install_binary(tmp_path, settings, version="0.1.0")
-
-    assert installed == tmp_path / ".phlo" / "bin" / binary_name()
-    assert installed.read_bytes() == b"#!/bin/sh\n"
-    assert requested[0].endswith("/v0.1.0/phlo-transform-x86_64-unknown-linux-gnu.tar.gz")
-
-
-def test_install_rejects_checksum_mismatch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(binary_module, "release_target", lambda: "x86_64-unknown-linux-gnu")
-    monkeypatch.setattr(
-        binary_module,
-        "_download",
-        lambda url, timeout: (
-            b"deadbeef  archive\n" if url.endswith(".sha256") else _release_archive()
-        ),
-    )
-    settings = TransformSettings(_project_root=tmp_path)
-
-    with pytest.raises(PhloCapabilitySetupError, match="checksum mismatch"):
-        install_binary(tmp_path, settings, version="0.1.0")
-
-
-def test_existing_binary_is_preserved_without_force(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    target = tmp_path / ".phlo" / "bin" / binary_name()
-    target.parent.mkdir(parents=True)
-    target.write_bytes(b"existing")
-
-    def fail(*args, **kwargs):
-        raise AssertionError("download must not run")
-
-    monkeypatch.setattr(binary_module, "_download", fail)
-    settings = TransformSettings(_project_root=tmp_path)
-
-    assert install_binary(tmp_path, settings) == target
-    assert target.read_bytes() == b"existing"
-
-
-def test_release_target_rejects_unknown_platform(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(binary_module.platform, "system", lambda: "Plan9")
-    monkeypatch.setattr(binary_module.platform, "machine", lambda: "pdp11")
-
-    with pytest.raises(PhloCapabilitySetupError, match="no portable release"):
-        release_target()
 
 
 def test_run_cli_reports_missing_executable(tmp_path: Path) -> None:

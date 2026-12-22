@@ -76,6 +76,14 @@ def test_a_day_loaded_here_is_kept(shop, asset, history):
     assert history.list_loads() == mine
 
 
+def test_a_day_loaded_again_elsewhere_counts_from_then(shop, asset, history):
+    shop.add(asset("orders"))
+    shop.run(shop.plan("orders"))
+    newer = AssetLoad("orders", None, datetime(2999, 1, 1, tzinfo=UTC), "their-run")
+    assert history.accept_loads([newer]) == 1
+    assert history.list_loads() == [newer]
+
+
 def test_a_run_here_replaces_an_accepted_load(shop, asset, history):
     shop.add(asset("orders"))
     history.accept_loads([AssetLoad("orders", None, OLD, "old-run")])

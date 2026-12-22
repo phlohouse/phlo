@@ -13,14 +13,17 @@ import pytest
 from phlo.operations.run_history import history_dir
 from phlo.operations.stack_move import (
     MoveRecord,
+    ProjectCommands,
     StackEdit,
     StackMove,
     StackMoveError,
+    move_folder,
     moves,
     new_record,
 )
+from phlo.upgrade.engine import CommandResult
 
-EDIT = StackEdit(phlo_yaml="new", pyproject_both="both", pyproject_new="new packages")
+EDIT = StackEdit(phlo_yaml="new", pyproject="new packages")
 START = "services start --ready-timeout 300"
 OLD_FILES = {"phlo.yaml": "old", "pyproject.toml": "old packages", "uv.lock": "old lock"}
 
@@ -41,6 +44,8 @@ class RecordedCommands:
         self.ran = True
         self.load_at_start = False
         self.on_init: Callable[[], Any] = lambda: None
+        # The container the assets run in on the new stack.
+        self.service: str | None = "runner"
 
     def _step(self, step: str) -> None:
         packages = (self.root / "pyproject.toml").read_text()
@@ -50,20 +55,29 @@ class RecordedCommands:
             raise StackMoveError(f"{step} broke")
 
     def phlo(self, *args: str) -> str:
+        if args[:2] in {("migrate", "stack-export"), ("migrate", "stack-import")}:
+            self._part(args, "here")
+            return ""
         self._step(" ".join(args))
         if args[:2] == ("services", "start"):
             self.up = True
             if self.load_at_start:
                 now = datetime.now(UTC).isoformat()
                 self.loads = [{"asset": "a", "partition": None, "loaded_at": now}]
-        elif args[:2] == ("services", "init") and "old" not in self.steps[-1]:
-            self.on_init()
         elif args[:2] == ("services", "stop"):
             self.up = False
         elif args[:3] == ("migrate", "history", "save"):
             folder = history_dir(self.root)
             folder.mkdir(parents=True, exist_ok=True)
             (folder / "loads.json").write_text(json.dumps({"ran": self.ran, "loads": self.loads}))
+        elif args[:2] == ("services", "init"):
+            if "old" not in self.steps[-1]:
+                self.on_init()
+            _compose(self.root).write_text("services: {}")
+            _service_env(self.root).parent.mkdir(exist_ok=True)
+            _service_env(self.root).touch()
+        elif args[:2] == ("migrate", "stack-check"):
+            return json.dumps({"data": {"exec_service": self.service}})
         return ""
 
     def sync(self, *, frozen: bool) -> None:
@@ -77,11 +91,30 @@ class RecordedCommands:
     def has_containers(self, service: str) -> bool:
         return self.up
 
+    def build(self) -> None:
+        self._step("build")
+
     def run_beside(self, service: str, argv: Sequence[str]) -> None:
         self.up = True
-        folder = self.root / ".phlo" / "state" / "stack-moves" / argv[3]
-        (folder / "copy.json").write_text(json.dumps({"tables": self.tables}))
-        self._step(f"{service}: {' '.join([*argv[:3], *argv[4:]])}")
+        self._part(argv[1:], service)
+
+    def _part(self, argv: Sequence[str], where: str) -> None:
+        folder = move_folder(self.root, argv[2])
+        if argv[1] == "stack-export":
+            (folder / "tables").mkdir()
+            tables = [{**table, "state": "planned", "written": False} for table in self.tables]
+        else:
+            tables = self.tables
+        (folder / "copy.json").write_text(json.dumps({"tables": tables}))
+        self._step(f"{where}: {' '.join([*argv[1:2], *argv[3:]])}")
+
+
+def _compose(root: Path) -> Path:
+    return root / ".phlo" / "docker-compose.yml"
+
+
+def _service_env(root: Path) -> Path:
+    return root / ".phlo" / "overrides" / ".env"
 
 
 def _table(name: str, state: str = "copied", message: str = "") -> dict[str, Any]:
@@ -92,6 +125,8 @@ def _table(name: str, state: str = "copied", message: str = "") -> dict[str, Any
 def root(tmp_path: Path) -> Path:
     for name, text in OLD_FILES.items():
         (tmp_path / name).write_text(text)
+    _compose(tmp_path).parent.mkdir()
+    _compose(tmp_path).write_text("services: {}")
     return tmp_path
 
 
@@ -110,30 +145,32 @@ def _move(root: Path, commands: RecordedCommands, *, local: bool = False) -> Mov
     return record
 
 
-def test_a_move_copies_with_both_packages_and_ends_with_the_new_ones(root: Path) -> None:
+def test_a_move_exports_with_the_old_packages_and_loads_with_the_new_ones(root: Path) -> None:
     commands = RecordedCommands(root)
     record = _move(root, commands, local=True)
     assert commands.steps == [
         "migrate history save --local --if-any [old packages]",
-        "sync [both]",
-        "migrate stack-check [both]",
-        "services init --force [both]",
-        "runner: phlo migrate stack-copy --history [both]",
-        "services stop [both]",
+        "runner: stack-export [old packages]",
+        "services stop [old packages]",
         "sync [new packages]",
+        "migrate stack-check --json [new packages]",
         "services init --force [new packages]",
+        "build [new packages]",
+        "runner: stack-import [new packages]",
+        "services stop [new packages]",
         f"{START} [new packages]",
     ]
     assert _files(root)["phlo.yaml"] == "new"
     assert record.status == "completed"
     assert moves(root) == [record]
+    assert not (move_folder(root, record.id) / "tables").exists()
 
 
 def test_a_running_stack_is_stopped_before_anything_is_copied(root: Path) -> None:
     commands = RecordedCommands(root, up=True)
     _move(root, commands)
     assert commands.steps[0] == "services stop [old packages]"
-    assert not any("history" in step for step in commands.steps)
+    assert not any("history save" in step for step in commands.steps)
 
 
 @pytest.mark.parametrize("was_up", [False, True])
@@ -141,9 +178,11 @@ def test_a_running_stack_is_stopped_before_anything_is_copied(root: Path) -> Non
     "fail_at",
     [
         "sync",
-        "migrate stack-check",
+        "runner: stack-export --history",
+        "migrate stack-check --json",
         "services init --force",
-        "runner: phlo migrate stack-copy",
+        "build",
+        "runner: stack-import",
         START,
     ],
 )
@@ -154,8 +193,10 @@ def test_a_failed_step_puts_the_project_back(root: Path, fail_at: str, was_up: b
         _move(root, commands)
     assert _files(root) == OLD_FILES
     assert "sync --frozen [old packages]" in commands.steps
+    assert "build [old packages]" in commands.steps
     assert commands.up is was_up
     assert [move.status for move in moves(root)] == ["failed"]
+    assert not list((root / ".phlo").rglob("tables"))
 
 
 def test_a_slow_first_start_does_not_undo_the_move(root: Path) -> None:
@@ -272,3 +313,67 @@ def test_undo_needs_the_stack_up_to_see_what_it_loaded(root: Path) -> None:
     commands.up = False
     with pytest.raises(StackMoveError, match="not running"):
         StackMove(root, commands, exec_service="runner").undo(record)
+
+
+def test_a_stack_on_this_machine_moves_to_one_with_services(root: Path) -> None:
+    _compose(root).unlink()
+    commands = RecordedCommands(root)
+    record = _record(root)
+    StackMove(root, commands, exec_service=None).move(record, EDIT, replace=False, local=False)
+    assert commands.steps == [
+        "here: stack-export --history [old packages]",
+        "sync [new packages]",
+        "migrate stack-check --json [new packages]",
+        "services init --force [new packages]",
+        "build [new packages]",
+        "runner: stack-import [new packages]",
+        "services stop [new packages]",
+        f"{START} [new packages]",
+    ]
+    StackMove(root, commands, exec_service="runner").undo(record)
+    assert _files(root) == OLD_FILES
+    assert not _compose(root).exists()
+    # phlo reads this file, so the new stack's settings must not stay in it.
+    assert not _service_env(root).exists()
+    assert not commands.up
+
+
+def test_a_stack_with_services_moves_to_this_machine_and_back(root: Path) -> None:
+    commands = RecordedCommands(root, up=True)
+    commands.service = None
+    _service_env(root).parent.mkdir()
+    _service_env(root).write_text("PORT=1")
+    record = _record(root)
+    StackMove(root, commands, exec_service="runner").move(record, EDIT, replace=False, local=False)
+    assert commands.steps[-1] == "here: stack-import [new packages]"
+    assert not commands.up
+    assert not _compose(root).exists()
+    assert not _service_env(root).exists()
+    # Nothing has to be running to see what this machine loaded.
+    StackMove(root, commands, exec_service=None).undo(record)
+    assert commands.up
+    assert _compose(root).exists()
+    assert _service_env(root).read_text() == "PORT=1"
+
+
+def test_only_images_with_the_projects_packages_are_built(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    services = {
+        "worker": {"build": {"context": "."}},
+        "web": {"build": {"context": "."}, "image": "published:1"},
+        "store": {"image": "store:1"},
+        "extra": {"build": {"context": "."}, "profiles": ["extra"]},
+    }
+    _compose(root).write_text(json.dumps({"services": services}))
+    commands = ProjectCommands(root, "uv")
+    built: list[str] = []
+
+    def build(names: Sequence[str]) -> CommandResult:
+        built.extend(names)
+        return CommandResult(1, "", "no space left")
+
+    monkeypatch.setattr(commands._stack, "build", build)
+    with pytest.raises(StackMoveError, match="no space left"):
+        commands.build()
+    assert built == ["worker"]

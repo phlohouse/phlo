@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -20,7 +19,7 @@ PYPROJECT = '[project]\nname = "shop"\ndependencies = ["phlo[{extras}]"]\n'
 class FakeMove:
     """Stands in for the move itself; its steps are tested on their own."""
 
-    exec_service = "runner"
+    exec_service: str | None = "runner"
 
     def __init__(self) -> None:
         self.calls: list[tuple[str, dict[str, Any]]] = []
@@ -30,7 +29,7 @@ class FakeMove:
         record.status = "completed"
         record.result = {
             "tables": [{"target_rows": 3}, {"target_rows": 4}],
-            "history": {"loads": 5},
+            "history": {"loads": 9, "new_loads": 5},
             "views": [{"name": "ok", "error": None}, {"name": "broken", "error": "no column"}],
         }
 
@@ -43,7 +42,7 @@ class FakeMove:
 
 @pytest.fixture
 def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    (tmp_path / "pyproject.toml").write_text(PYPROJECT.format(extras="ducklake"))
+    (tmp_path / "pyproject.toml").write_text(PYPROJECT.format(extras="puddle"))
     (tmp_path / "phlo.yaml").write_text("name: shop\n")
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
@@ -66,16 +65,16 @@ def _run(*args: str, answer: str | None = None) -> Any:
 def _finished(root: Path, move_id: str, **fields: Any) -> None:
     folder = root / ".phlo" / "state" / "stack-moves" / move_id
     folder.mkdir(parents=True)
-    record = MoveRecord(move_id, "ducklake", "lakehouse", "a", "b", **fields)
+    record = MoveRecord(move_id, "puddle", "lake", "a", "b", **fields)
     (folder / "move.json").write_text(json.dumps(record.to_dict()))
 
 
 def test_a_move_asks_first_and_reports_what_it_did(project: Path, fake: FakeMove) -> None:
-    assert _run("lakehouse", answer="n\n").exit_code == 130
+    assert _run("lake", answer="n\n").exit_code == 130
     assert fake.calls == []
-    result = _run("lakehouse", answer="y\n")
+    result = _run("lake", answer="y\n")
     assert result.exit_code == 0, result.output
-    assert fake.calls == [("ducklake to lakehouse", {"replace": False, "local": True})]
+    assert fake.calls == [("puddle to lake", {"replace": False, "local": True})]
     assert "read back: 2, with 7 rows" in result.output
     assert "marked as done: 5" in result.output
     assert "Views created: ok" in result.output
@@ -83,40 +82,40 @@ def test_a_move_asks_first_and_reports_what_it_did(project: Path, fake: FakeMove
 
 
 def test_json_output_is_only_json(project: Path, fake: FakeMove) -> None:
-    result = _run("lakehouse", "--yes", "--json")
+    result = _run("lake", "--yes", "--json")
     assert json.loads(result.stdout)["data"]["status"] == "completed"
 
 
 def test_sql_problems_stop_a_move_unless_told_otherwise(project: Path, fake: FakeMove) -> None:
     (project / "model.sql").write_text("select strftime(at, '%Y') from t")
-    checked = _run("lakehouse", "--check")
+    checked = _run("lake", "--check")
     assert checked.exit_code == 1
     assert "model.sql" in checked.output
-    refused = _run("lakehouse", "--yes")
+    refused = _run("lake", "--yes")
     assert refused.exit_code == 1
     assert "--ignore-sql" in refused.output
     assert fake.calls == []
-    assert _run("lakehouse", "--yes", "--ignore-sql").exit_code == 0
+    assert _run("lake", "--yes", "--ignore-sql").exit_code == 0
 
 
 def test_sql_to_look_at_does_not_stop_a_move(project: Path, fake: FakeMove) -> None:
     (project / "model.sql").write_text("select a || b from t")
-    checked = _run("lakehouse", "--check")
+    checked = _run("lake", "--check")
     assert checked.exit_code == 0
     assert "SQL to look at" in checked.output
     assert fake.calls == []
-    assert _run("lakehouse", "--yes").exit_code == 0
+    assert _run("lake", "--yes").exit_code == 0
 
 
 @pytest.mark.parametrize(
     ("args", "extras", "message"),
     [
-        (["ducklake"], "ducklake", "already on the ducklake stack"),
-        (["nowhere"], "ducklake", "No stack named 'nowhere'"),
-        (["lakehouse"], "ducklake,defaults", "Cannot tell which stack"),
-        (["lakehouse", "--undo"], "ducklake", "Name the stack to move to, or pass --undo"),
-        ([], "ducklake", "Name the stack to move to, or pass --undo"),
-        (["--undo", "--yes"], "ducklake", "There is no move to undo"),
+        (["puddle"], "puddle", "already on the puddle stack"),
+        (["nowhere"], "puddle", "No stack named 'nowhere'"),
+        (["lake"], "puddle,defaults", "Cannot tell which stack"),
+        (["lake", "--undo"], "puddle", "Name the stack to move to, or pass --undo"),
+        ([], "puddle", "Name the stack to move to, or pass --undo"),
+        (["--undo", "--yes"], "puddle", "There is no move to undo"),
     ],
 )
 def test_what_cannot_be_moved_is_said_plainly(
@@ -134,11 +133,11 @@ def test_moving_back_replaces_the_old_tables_only_when_told_to(
 ) -> None:
     _finished(project, "1", status="completed")
     (project / "pyproject.toml").write_text(PYPROJECT.format(extras="defaults"))
-    refused = _run("ducklake", "--yes")
+    refused = _run("puddle", "--yes")
     assert refused.exit_code == 1
     assert "--replace" in refused.output
-    assert _run("ducklake", "--yes", "--replace").exit_code == 0
-    assert fake.calls == [("lakehouse to ducklake", {"replace": True, "local": True})]
+    assert _run("puddle", "--yes", "--replace").exit_code == 0
+    assert fake.calls == [("lake to puddle", {"replace": True, "local": True})]
 
 
 def test_undo_takes_the_last_completed_move(project: Path, fake: FakeMove) -> None:
@@ -158,22 +157,17 @@ def test_a_failed_move_exits_with_its_advice(
         raise StackMoveError("it broke", ["try this"])
 
     monkeypatch.setattr(fake, "move", fail)
-    result = _run("lakehouse", "--yes")
+    result = _run("lake", "--yes")
     assert result.exit_code == 1
     assert "it broke\ntry this" in result.output
 
 
-@pytest.mark.parametrize("option", ["--check", "--yes"])
-def test_a_project_without_an_orchestrator_service_is_refused_unchanged(
-    project: Path, monkeypatch: pytest.MonkeyPatch, option: str
+@pytest.mark.parametrize("target", ["pond", "lake"])
+def test_a_project_that_runs_on_this_machine_moves_too(
+    project: Path, fake: FakeMove, target: str
 ) -> None:
-    adapter = SimpleNamespace(
-        metadata=SimpleNamespace(name="local"), exec_service_name=lambda: None
-    )
-    monkeypatch.setattr("phlo.orchestrators.selection.get_active_orchestrator", lambda: adapter)
-    before = (project / "pyproject.toml").read_text()
-    result = _run("lakehouse", option)
-    assert result.exit_code != 0
-    assert "local runs this project's assets on this machine" in result.output
-    assert (project / "pyproject.toml").read_text() == before
-    assert moves(project) == []
+    fake.exec_service = None
+    result = _run(target, answer="y\n")
+    assert result.exit_code == 0, result.output
+    assert "`phlo worker`" in result.output
+    assert fake.calls == [(f"puddle to {target}", {"replace": False, "local": False})]

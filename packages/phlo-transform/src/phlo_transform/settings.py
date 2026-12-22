@@ -80,11 +80,6 @@ class TransformSettings(BaseConfig):
             "name segment (dbt-compatible); logical keeps the namespace prefix."
         ),
     )
-    release_version: str = Field(
-        default="0.1.0",
-        validation_alias=AliasChoices("PHLO_TRANSFORM_RELEASE_VERSION"),
-        description="Release whose portable binary phlo transform install downloads.",
-    )
     timeout_seconds: float = Field(
         default=900.0,
         validation_alias=AliasChoices("PHLO_TRANSFORM_TIMEOUT_SECONDS"),
@@ -116,7 +111,6 @@ _ENV_KEYS = (
     "PHLO_TRANSFORM_JOBS",
     "PHLO_TRANSFORM_GROUP_EXECUTION",
     "PHLO_TRANSFORM_ASSET_KEY",
-    "PHLO_TRANSFORM_RELEASE_VERSION",
     "PHLO_TRANSFORM_TIMEOUT_SECONDS",
 )
 

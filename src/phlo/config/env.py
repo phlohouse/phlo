@@ -13,6 +13,7 @@ import os
 from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from functools import lru_cache
 from pathlib import Path
 
 import yaml
@@ -93,9 +94,16 @@ def parse_project_env_file(path: Path) -> dict[str, str]:
 
 def parse_project_config_env(path: Path) -> dict[str, str]:
     """Parse top-level ``env:`` values from ``phlo.yaml``."""
-    if not path.exists():
+    try:
+        stat = path.stat()
+    except OSError:
         return {}
+    return dict(_parse_config_env(path, stat.st_mtime_ns, stat.st_size))
 
+
+@lru_cache(maxsize=16)
+def _parse_config_env(path: Path, _mtime_ns: int, _size: int) -> dict[str, str]:
+    """Parse the file as it was at that time and size; every settings object asks for it."""
     try:
         config = yaml.safe_load(path.read_text()) or {}
     except (OSError, yaml.YAMLError):

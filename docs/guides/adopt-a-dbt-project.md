@@ -91,4 +91,4 @@ If a model would overwrite a table that one of your sources reads, Phlo refuses 
 
 - [Transform with dbt](transform-with-dbt.md) for how dbt runs in Phlo.
 - [Ingest data](ingest-data.md) and [Sync Fivetran connections](sync-fivetran-connections.md) for loading the source tables.
-- [Run locally with DuckLake](run-locally-with-ducklake.md) for the DuckDB stack.
+- [Run a puddle or a pond](run-a-puddle-or-pond.md) for the two stacks that use DuckDB.

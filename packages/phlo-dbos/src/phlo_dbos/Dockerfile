@@ -109,8 +109,8 @@ RUN set -e; \
     PHLO_DBOS_REQUIREMENT="phlo-dbos"; \
     if [ -n "$PHLO_DBOS_VERSION" ]; then PHLO_DBOS_REQUIREMENT="phlo-dbos==$PHLO_DBOS_VERSION"; fi; \
     if [ "$PHLO_DEV_MODE" = "true" ]; then PHLO_DBOS_REQUIREMENT="dbos>=3.9.0,<4"; fi; \
-    PHLO_REQUIREMENT="phlo[lakehouse-core]"; \
-    if [ -n "$PHLO_VERSION" ]; then PHLO_REQUIREMENT="phlo[lakehouse-core]==$PHLO_VERSION"; fi; \
+    PHLO_REQUIREMENT="phlo[lake]"; \
+    if [ -n "$PHLO_VERSION" ]; then PHLO_REQUIREMENT="phlo[lake]==$PHLO_VERSION"; fi; \
     find_links=(); \
     if [ -n "$PHLO_WHEELHOUSE" ]; then find_links=(--find-links /opt/phlo-wheelhouse); fi; \
     uv pip install --system --prerelease explicit "${find_links[@]}" "$PHLO_REQUIREMENT" "$PHLO_DBOS_REQUIREMENT"; \

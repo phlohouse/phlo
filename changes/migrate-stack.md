@@ -1,5 +1,5 @@
 ### Added
-- phlo: `phlo migrate stack <name>` moves a project between the local DuckLake stack and the lakehouse stack in one command. It checks the SQL, copies every table and compares it, carries over which days are loaded, creates the views and starts the new stack. A failed move puts the project back, and `--undo` returns until the new stack has loaded something
+- phlo: `phlo migrate stack <name>` moves a project between the puddle, pond and lake stacks in one command, whichever orchestrator it runs on. It checks the SQL, copies every table and compares it, carries over which days are loaded, creates the views and starts the new stack. A failed move puts the project back, and `--undo` returns until the new stack has loaded something
 - phlo-dbt, phlo-transform: create a project's views without running its tables
 
 ### Changed

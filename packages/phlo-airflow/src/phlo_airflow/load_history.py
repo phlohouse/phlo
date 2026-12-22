@@ -38,13 +38,18 @@ def list_loads() -> list[AssetLoad]:
 
 
 def accept_loads(loads: Sequence[AssetLoad]) -> int:
-    """Record loads as asset events; skips what Airflow already has."""
+    """Record loads as asset events; skips those Airflow has as new or newer."""
     from airflow.models.asset import AssetEvent
     from airflow.utils.session import create_session
 
     with create_session() as session:
         known = _newest(session)
-        new = [load for load in loads if (load.asset, load.partition) not in known]
+        new = [
+            load
+            for load in loads
+            if (mine := known.get((load.asset, load.partition))) is None
+            or load.loaded_at > mine.loaded_at
+        ]
         asset_ids = _asset_ids(session, {load.asset for load in new})
         for load in new:
             session.add(

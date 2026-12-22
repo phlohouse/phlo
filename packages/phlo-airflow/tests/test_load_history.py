@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -72,6 +72,9 @@ def test_airflow_lists_the_newest_of_its_own_writes(airflow_db):
     _event(airflow_db, "orders", LATER, extra={})  # Reported by hand: no data was written.
     assert load_history.list_loads() == [AssetLoad("orders", "2026-01-01", LATER, "new")]
     assert load_history.accept_loads([AssetLoad("orders", "2026-01-01", FIRST, "run-a")]) == 0
+    newer = AssetLoad("orders", "2026-01-01", LATER + timedelta(days=1), "their-run")
+    assert load_history.accept_loads([newer]) == 1
+    assert load_history.list_loads() == [newer]
 
 
 def test_freshness_counts_from_the_original_write(airflow_db):
