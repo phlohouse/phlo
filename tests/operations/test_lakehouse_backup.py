@@ -249,7 +249,7 @@ def test_create_holds_the_lock_until_the_services_are_ready(tmp_path, fake_parts
 
     class WaitingStack(FakeStack):
         def wait_healthy(self, services, timeout: float) -> list[str]:
-            with pytest.raises(BackupBusy):
+            with pytest.raises(engine.BackupBusy):
                 create_backup(project, stack=other)
             return super().wait_healthy(services, timeout)
 
@@ -847,6 +847,8 @@ def test_backup_engine_imports_without_posix_only_modules(monkeypatch):
     import sys
 
     monkeypatch.setitem(sys.modules, "fcntl", None)
+    # The import below replaces the package's ``engine`` attribute: put it back after.
+    monkeypatch.setattr("phlo.backup.engine", engine)
     monkeypatch.delitem(sys.modules, "phlo.backup.engine", raising=False)
     module = importlib.import_module("phlo.backup.engine")
     assert callable(module._project_lock)
