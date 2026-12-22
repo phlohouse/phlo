@@ -21,7 +21,7 @@ _FILES = (
     "table, and READ_ONLY is the tool's own promise."
 )
 _SINGLE = "A duckdb catalogue file opens in one process at a time: stop the stack's writers first."
-_PASSWORD = re.compile(r"(password=)\S+", re.IGNORECASE)
+_PASSWORD = re.compile(r"(password=|://[^/@:]+:)('[^']*'|[^\s@]+)", re.IGNORECASE)
 
 
 def _uses_ducklake(config: Mapping[str, object]) -> bool:

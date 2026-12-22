@@ -39,13 +39,18 @@ def _stacks(root: Path, target_name: str) -> tuple[ProjectStack, ProjectStack]:
         raise StackMoveError(message=f"{root} is not a phlo project")
     source = current_stack(pyproject.read_text(encoding="utf-8"))
     if source is None:
-        extras = ", ".join(f"phlo[{stack.extra}]" for stack in STACKS.values())
+        extras = ", ".join(f"phlo[{stack.name}]" for stack in STACKS.values())
         raise StackMoveError(
             message="Cannot tell which stack this project is on",
             suggestions=[f"pyproject.toml has to install exactly one of {extras}"],
         )
     if source is target:
         raise StackMoveError(message=f"This project is already on the {target.name} stack")
+    for stack in (source, target):
+        if stack.env or stack.services:
+            # The copy reads the old store with the new stack's phlo.yaml, which would
+            # look for this stack's tables in the wrong place.
+            raise StackMoveError(message=f"phlo cannot move a project to or from {stack.name} yet")
     return source, target
 
 

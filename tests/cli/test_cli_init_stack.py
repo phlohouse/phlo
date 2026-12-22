@@ -21,29 +21,86 @@ from phlo.cli.templates.stacks import (
     switch_extras,
 )
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DUCKLAKE = {"table_store": "ducklake", "catalog": "ducklake", "query_engine": "duckdb"}
+
+
+def _init(project: Path, *options: str) -> tuple[list[str], dict, str]:
+    """Create a project and return its dependencies, phlo.yaml and the command's output."""
+    result = CliRunner().invoke(cli, ["init", str(project), *options])
+    assert result.exit_code == 0, result.output
+    pyproject = tomllib.loads((project / "pyproject.toml").read_text(encoding="utf-8"))
+    config = yaml.safe_load((project / "phlo.yaml").read_text(encoding="utf-8"))
+    return pyproject["project"]["dependencies"], config, result.output
+
 
 @pytest.mark.parametrize("template", ["minimal", "basic", "csv-batch"])
-def test_ducklake_stack_selects_ducklake_and_duckdb(tmp_path: Path, template: str) -> None:
+def test_puddle_runs_on_this_machine_without_services(tmp_path: Path, template: str) -> None:
     project = tmp_path / "proj"
-    result = CliRunner().invoke(
-        cli, ["init", str(project), "--template", template, "--stack", "ducklake"]
-    )
-    assert result.exit_code == 0, result.output
-    dependencies = tomllib.loads((project / "pyproject.toml").read_text())["project"][
-        "dependencies"
-    ]
-    assert "phlo[ducklake]" in dependencies
-    assert "phlo[defaults]" not in dependencies
-    config = yaml.safe_load((project / "phlo.yaml").read_text())
-    assert config["capabilities"]["defaults"] == {
-        "table_store": "ducklake",
-        "catalog": "ducklake",
-        "query_engine": "duckdb",
-    }
+    dependencies, config, output = _init(project, "--template", template, "--stack", "puddle")
+    assert "phlo[puddle,dbos,transform]" in dependencies
+    assert config["capabilities"]["defaults"] == DUCKLAKE
     assert api_provider_extras(config) == "ducklake,duckdb"
+    assert config["env"] == {
+        "PHLO_ORCHESTRATOR": "dbos",
+        "PHLO_TRANSFORMATION_PROVIDER": "phlo-transform",
+    }
+    assert "services" not in config
+    assert "phlo services" not in output
+    readme = (project / "README.md").read_text(encoding="utf-8")
+    assert "phlo services" not in readme and "Dagster" not in readme
+    assert "phlo worker" in readme
 
 
-def test_default_stack_is_unchanged(tmp_path: Path) -> None:
+@pytest.mark.parametrize("template", ["minimal", "basic", "csv-batch"])
+def test_pond_keeps_the_lake_in_services(tmp_path: Path, template: str) -> None:
+    project = tmp_path / "proj"
+    dependencies, config, output = _init(project, "--template", template, "--stack", "pond")
+    assert "phlo[pond,dbos,transform]" in dependencies
+    assert config["capabilities"]["defaults"] == DUCKLAKE
+    assert config["env"] == {
+        "PHLO_ORCHESTRATOR": "dbos",
+        "PHLO_TRANSFORMATION_PROVIDER": "phlo-transform",
+        "DUCKLAKE_CATALOG": "postgres",
+    }
+    assert config["services"] == {
+        "dbos-worker": {"enabled": True},
+        "seaweedfs": {"enabled": True},
+    }
+    assert "phlo services start" in output
+    readme = (project / "README.md").read_text(encoding="utf-8")
+    assert "dbos-worker" in readme and "Dagster" not in readme
+
+
+@pytest.mark.parametrize("stack", ["puddle", "pond"])
+def test_orchestrator_and_transform_can_be_swapped_on_any_stack(tmp_path: Path, stack: str) -> None:
+    options = ("--stack", stack, "--orchestrator", "dagster", "--transform", "dbt")
+    dependencies, config, output = _init(tmp_path / "proj", *options)
+    assert f"phlo[{stack},dagster]" in dependencies
+    assert config.get("env", {}) == STACKS[stack].env
+    assert "dbos-worker" not in config.get("services", {})
+    assert "phlo services start" in output
+
+
+def test_init_describes_every_stack(tmp_path: Path) -> None:
+    listed = " ".join(CliRunner().invoke(cli, ["init", "--help"]).output.split())
+    for stack in STACKS.values():
+        assert f"{stack.name}: {stack.description}" in listed
+    _, _, output = _init(tmp_path / "proj", "--stack", "pond")
+    assert f"Stack: pond. {STACKS['pond'].description}" in output
+
+
+def test_each_stack_has_an_extra_and_defaults_is_the_default_one() -> None:
+    pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    extras = pyproject["project"]["optional-dependencies"]
+    for stack in STACKS.values():
+        assert stack.orchestrator in extras
+        # An orchestrator joins a stack by its own extra.
+        assert not {name for name in extras[stack.name] if name.startswith("phlo-dagster")}
+    assert set(extras["defaults"]) == {*extras["lake"], *extras["dagster"]}
+
+
+def test_lake_is_the_default(tmp_path: Path) -> None:
     project = tmp_path / "proj"
     result = CliRunner().invoke(cli, ["init", str(project), "--template", "basic"])
     assert result.exit_code == 0, result.output
@@ -53,9 +110,9 @@ def test_default_stack_is_unchanged(tmp_path: Path) -> None:
 
 
 def test_unknown_stack_is_refused(tmp_path: Path) -> None:
-    result = CliRunner().invoke(cli, ["init", str(tmp_path / "p"), "--stack", "cloud"])
+    result = CliRunner().invoke(cli, ["init", str(tmp_path / "p"), "--stack", "ocean"])
     assert result.exit_code != 0
-    assert "cloud" in result.output
+    assert "ocean" in result.output
 
 
 @pytest.mark.parametrize(
@@ -101,23 +158,6 @@ def test_installed_query_engines_asks_each_plugin() -> None:
     assert {"duckdb", "trino"} <= set(installed_query_engines())
 
 
-@pytest.mark.parametrize("template", ["minimal", "basic", "csv-batch"])
-def test_dbos_projects_need_no_services(tmp_path: Path, template: str) -> None:
-    project = tmp_path / "proj"
-    result = CliRunner().invoke(
-        cli, ["init", str(project), "--template", template, "--orchestrator", "dbos"]
-    )
-    assert result.exit_code == 0, result.output
-    assert "phlo services" not in result.output
-    dependencies = (project / "pyproject.toml").read_text(encoding="utf-8")
-    assert '"phlo[ducklake-core,dbos' in dependencies
-    config = yaml.safe_load((project / "phlo.yaml").read_text(encoding="utf-8"))
-    assert config["env"]["PHLO_ORCHESTRATOR"] == "dbos"
-    readme = (project / "README.md").read_text(encoding="utf-8")
-    assert "phlo services" not in readme and "Dagster" not in readme
-    assert "phlo worker" in readme
-
-
 def test_airflow_readme_names_airflow(tmp_path: Path) -> None:
     project = tmp_path / "proj"
     result = CliRunner().invoke(cli, ["init", str(project), "--orchestrator", "airflow"])
@@ -126,15 +166,15 @@ def test_airflow_readme_names_airflow(tmp_path: Path) -> None:
     assert "Airflow is available at" in readme and "Dagster" not in readme
 
 
-def test_dbos_runs_in_a_service_of_the_lakehouse_stack(tmp_path: Path) -> None:
+def test_dbos_runs_in_a_service_of_the_lake_stack(tmp_path: Path) -> None:
     project = tmp_path / "proj"
     result = CliRunner().invoke(
-        cli, ["init", str(project), "--orchestrator", "dbos", "--stack", "lakehouse"]
+        cli, ["init", str(project), "--orchestrator", "dbos", "--stack", "lake"]
     )
     assert result.exit_code == 0, result.output
     assert "phlo services start" in result.output
     dependencies = (project / "pyproject.toml").read_text(encoding="utf-8")
-    assert '"phlo[lakehouse-core,dbos' in dependencies
+    assert '"phlo[lake,dbos' in dependencies
     config = yaml.safe_load((project / "phlo.yaml").read_text(encoding="utf-8"))
     assert config["env"]["PHLO_ORCHESTRATOR"] == "dbos"
     assert config["services"]["dbos-worker"] == {"enabled": True}
@@ -146,9 +186,9 @@ def _pyproject(extras: str) -> str:
     return f'[project]\nname = "x"\ndependencies = ["phlo[{extras}]>=0.20", "phlo-dlt"]\n'
 
 
-@pytest.mark.parametrize("extras", ["ducklake,files", "airflow,ducklake-core"])
+@pytest.mark.parametrize("extras", ["puddle,dbos,files", "airflow,puddle"])
 def test_switching_extras_there_and_back_leaves_the_text_as_it_was(extras: str) -> None:
-    small, big = STACKS["ducklake"], STACKS["lakehouse"]
+    small, big = STACKS["puddle"], STACKS["lake"]
     text = _pyproject(extras)
     assert current_stack(text) is small
     both = switch_extras(text, small, big, keep_source=True)
@@ -159,8 +199,17 @@ def test_switching_extras_there_and_back_leaves_the_text_as_it_was(extras: str) 
     assert switch_extras(moved, big, small, keep_source=False) == text
 
 
+def test_defaults_is_the_lake_stack_on_dagster() -> None:
+    small, big = STACKS["puddle"], STACKS["lake"]
+    text = _pyproject("defaults,files")
+    assert current_stack(text) is big
+    moved = switch_extras(text, big, small, keep_source=False)
+    assert "phlo[puddle,dagster,files]" in moved
+    assert switch_extras(moved, small, big, keep_source=False) == text
+
+
 def test_switching_providers_keeps_comments_and_other_choices() -> None:
-    small, big = STACKS["ducklake"], STACKS["lakehouse"]
+    small, big = STACKS["puddle"], STACKS["lake"]
     text = (
         "name: shop  # ours\n"
         "capabilities:\n"
@@ -182,7 +231,7 @@ def test_switching_providers_keeps_comments_and_other_choices() -> None:
 
 
 def test_switching_a_project_that_chose_no_providers_selects_the_new_ones() -> None:
-    small, big = STACKS["ducklake"], STACKS["lakehouse"]
+    small, big = STACKS["puddle"], STACKS["lake"]
     moved = switch_capabilities("name: shop\n", big, small)
     assert yaml.safe_load(moved)["capabilities"]["defaults"] == small.capabilities
 
@@ -190,4 +239,4 @@ def test_switching_a_project_that_chose_no_providers_selects_the_new_ones() -> N
 def test_switching_refuses_a_provider_of_another_stack() -> None:
     text = "capabilities:\n  defaults:\n    table_store: delta\n"
     with pytest.raises(ValueError, match="table_store: delta"):
-        switch_capabilities(text, STACKS["lakehouse"], STACKS["ducklake"])
+        switch_capabilities(text, STACKS["lake"], STACKS["puddle"])

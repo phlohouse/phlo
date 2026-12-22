@@ -1,14 +1,12 @@
-"""Choosing an orchestrator: inference, ``phlo init --orchestrator`` and CLI commands."""
+"""Choosing an orchestrator: inference and CLI commands."""
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
 
 import click
 import pytest
 
-from phlo.cli.templates.stacks import apply_orchestrator
 from phlo.orchestrators import selection
 
 pytestmark = pytest.mark.core_regression
@@ -50,33 +48,6 @@ def test_configured_name_wins(monkeypatch, unconfigured):
     unconfigured("dagster")
     monkeypatch.setattr(selection, "_configured_name", lambda: "airflow")
     assert selection.active_orchestrator_name() == "airflow"
-
-
-def _project(tmp_path: Path, extras: str) -> Path:
-    (tmp_path / "pyproject.toml").write_text(
-        f'[project]\ndependencies = ["phlo[{extras}]>=0.20"]\n', encoding="utf-8"
-    )
-    (tmp_path / "phlo.yaml").write_text("name: demo\n", encoding="utf-8")
-    return tmp_path
-
-
-def test_init_airflow_swaps_dagster_out(tmp_path):
-    project = _project(tmp_path, "defaults,dbt")
-    apply_orchestrator(project, "airflow")
-    assert '"phlo[lakehouse-core,dbt,airflow]>=0.20"' in (project / "pyproject.toml").read_text()
-    assert "PHLO_ORCHESTRATOR: airflow" in (project / "phlo.yaml").read_text()
-
-
-def test_init_dagster_changes_nothing(tmp_path):
-    project = _project(tmp_path, "defaults")
-    apply_orchestrator(project, "dagster")
-    assert '"phlo[defaults]>=0.20"' in (project / "pyproject.toml").read_text()
-    assert "PHLO_ORCHESTRATOR" not in (project / "phlo.yaml").read_text()
-
-
-def test_init_refuses_a_template_without_a_core_twin(tmp_path):
-    with pytest.raises(ValueError, match="orchestrator-free"):
-        apply_orchestrator(_project(tmp_path, "custom"), "airflow")
 
 
 def test_only_the_active_orchestrators_commands_are_added(monkeypatch):

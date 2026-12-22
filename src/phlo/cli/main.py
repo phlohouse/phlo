@@ -16,7 +16,6 @@ from pathlib import Path
 from typing import NoReturn, cast
 
 import click
-from click.core import ParameterSource
 
 import phlo.cli._init_discovery_guard  # noqa: F401
 import phlo.cli._interrupts  # noqa: F401  # reason: imported for its side effect
@@ -31,6 +30,7 @@ from phlo.cli.output import echo_json, json_envelope, json_option, user_error
 from phlo.cli.templates.models import TemplateRenderContext
 from phlo.cli.templates.registry import get_template, missing_required_packages
 from phlo.cli.templates.registry import list_templates as get_project_templates
+from phlo.cli.templates.stacks import DEFAULT_STACK, ORCHESTRATORS, STACKS, TRANSFORMS
 from phlo.logging import get_logger, setup_logging
 from phlo.plugins.discovery._plugin_loading import discover_plugins
 
@@ -406,7 +406,7 @@ def _available_service_count() -> int:
 
 
 def _render_next_steps(
-    selected_template, orchestrator: str = "dagster", stack: str = "lakehouse"
+    selected_template, orchestrator: str = "dagster", stack: str = DEFAULT_STACK
 ) -> list[str]:
     """Return the commands that take a new project from files to a running stack.
 
@@ -467,19 +467,18 @@ def _has_existing_content(project_dir: Path) -> bool:
 )
 @click.option(
     "--stack",
-    type=click.Choice(["lakehouse", "ducklake"]),
-    default="lakehouse",
-    show_default="lakehouse, or ducklake with --orchestrator dbos",
-    help=(
-        "Data stack: lakehouse (Iceberg, Nessie, MinIO, Trino) or ducklake "
-        "(DuckLake tables on disk, DuckDB queries, no storage services)."
+    type=click.Choice(list(STACKS)),
+    default=DEFAULT_STACK,
+    show_default=True,
+    help=" ".join(
+        ["Data stack.", *(f"{stack.name}: {stack.description}." for stack in STACKS.values())]
     ),
 )
 @click.option(
     "--transform",
-    type=click.Choice(["dbt", "phlo-transform"]),
-    default="dbt",
-    show_default=True,
+    type=click.Choice(TRANSFORMS),
+    default=None,
+    show_default="dbt on lake, phlo-transform on puddle and pond",
     help=(
         "SQL transformation engine: dbt, or phlo-transform (a phlo.toml workspace "
         "run by the Phlo Transform engine)."
@@ -487,12 +486,12 @@ def _has_existing_content(project_dir: Path) -> bool:
 )
 @click.option(
     "--orchestrator",
-    type=click.Choice(["dagster", "airflow", "dbos"]),
-    default="dagster",
-    show_default=True,
+    type=click.Choice(ORCHESTRATORS),
+    default=None,
+    show_default="dagster on lake, dbos on puddle and pond",
     help=(
-        "Orchestrator that runs the project's assets and schedules: dagster, "
-        "airflow (Apache Airflow 3), or dbos (a library: no server, and no Docker on the ducklake stack)."
+        "Orchestrator that runs the project's assets and schedules: dagster, airflow "
+        "(Apache Airflow 3), or dbos (a library: no server, and no Docker on puddle)."
     ),
 )
 @click.option(
@@ -519,8 +518,8 @@ def init(
     project_name: str | None,
     template: str,
     stack: str,
-    transform: str,
-    orchestrator: str,
+    transform: str | None,
+    orchestrator: str | None,
     object_store: str | None,
     region: str | None,
     force: bool,
@@ -537,10 +536,10 @@ def init(
         phlo init my-data-project          # Create new project directory
         phlo init . --force                # Initialize in current directory
         phlo init weather-pipeline --template csv-batch
-        phlo init notes --stack ducklake   # Tables on local disk, no storage services
+        phlo init notes --stack puddle     # Tables on this machine's disk, no Docker
+        phlo init shop --stack pond        # One shared machine, few services
         phlo init shop --transform phlo-transform  # SQL models without dbt
         phlo init shop --orchestrator airflow  # Run assets on Apache Airflow
-        phlo init notes --orchestrator dbos  # Tables on local disk and no Docker at all
         phlo init shop --object-store s3://acme-lake/phlo --region eu-west-2
         phlo init shop --object-store gs://acme-lake/phlo   # Google Cloud Storage
         phlo init shop --object-store abfss://lake@acme.dfs.core.windows.net/phlo  # Azure
@@ -582,11 +581,8 @@ def init(
         if not output_json:
             click.echo(f"Creating new project: {project_dir}")
 
-    from phlo.cli.templates.stacks import stack_for
-
-    source = click.get_current_context().get_parameter_source("stack")
-    # A default is not a choice: the orchestrator may start on another stack.
-    stack = stack_for(orchestrator, None if source is ParameterSource.DEFAULT else stack)
+    orchestrator = orchestrator or STACKS[stack].orchestrator
+    transform = transform or STACKS[stack].transform
     _check_object_store_options(stack, object_store, region)
 
     # Check if directory exists and is not empty
@@ -639,6 +635,7 @@ def init(
             return
 
         click.echo(f"\nSuccessfully initialized Phlo project: {project_dir}\n")
+        click.echo(f"Stack: {stack}. {STACKS[stack].description}\n")
         _display_created_structure(project_dir, selected_template)
 
         click.echo("\nNext steps:")
@@ -695,9 +692,10 @@ def _check_object_store_options(stack: str, object_store: str | None, region: st
     """Refuse ``--region`` alone, and ``--object-store`` on a stack without one."""
     if region and not object_store:
         raise click.UsageError("--region needs --object-store")
-    if object_store and stack != "lakehouse":
+    if object_store and stack != DEFAULT_STACK:
         raise click.UsageError(
-            f"--object-store needs the lakehouse stack; the {stack} stack keeps tables on local disk"
+            f"--object-store needs the lake stack. The {stack} stack keeps tables in DuckLake; "
+            "docs/guides/run-locally-with-ducklake.md says how to put its data in a bucket"
         )
 
 
@@ -718,7 +716,7 @@ def _create_project_structure(
     project_dir: Path,
     project_name: str,
     template: str,
-    stack: str = "lakehouse",
+    stack: str = DEFAULT_STACK,
     transform: str = "dbt",
     object_store: str | None = None,
     region: str | None = None,
@@ -727,7 +725,6 @@ def _create_project_structure(
 ):
     """Resolve the named project template, validate its packages, apply stack and transform."""
     from phlo.cli.templates.stacks import (
-        STACKS,
         apply_object_store,
         apply_orchestrator,
         apply_stack,
@@ -759,7 +756,7 @@ def _create_project_structure(
         TemplateRenderContext(project_dir=project_dir, project_name=project_name)
     )
     try:
-        apply_stack(project_dir, STACKS[stack])
+        apply_stack(project_dir, STACKS[stack], orchestrator)
     except ValueError as exc:
         raise click.ClickException(
             f"Template '{template}' cannot use stack '{stack}': {exc}"

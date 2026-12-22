@@ -8,7 +8,7 @@ no setting of its own.
 
 from __future__ import annotations
 
-from urllib.parse import quote_plus
+from urllib.parse import quote
 
 from phlo.config.base import BaseConfig
 from phlo.config.network import resolve_host
@@ -33,6 +33,6 @@ def project_database_url() -> str:
     host, port = resolve_host(
         project.postgres_host, project.postgres_port, port_env_var="POSTGRES_PORT"
     )
-    user = quote_plus(project.postgres_user)
-    password = quote_plus(require_secret(project.postgres_password, "POSTGRES_PASSWORD"))
-    return f"postgresql://{user}:{password}@{host}:{port}/{quote_plus(project.postgres_db)}"
+    user = quote(project.postgres_user, safe="")
+    password = quote(require_secret(project.postgres_password, "POSTGRES_PASSWORD"), safe="")
+    return f"postgresql://{user}:{password}@{host}:{port}/{quote(project.postgres_db, safe='')}"

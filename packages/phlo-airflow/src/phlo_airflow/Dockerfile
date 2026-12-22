@@ -118,8 +118,8 @@ RUN set -e; \
     PHLO_AIRFLOW_REQUIREMENT="phlo-airflow[runtime]"; \
     if [ -n "$PHLO_AIRFLOW_VERSION" ]; then PHLO_AIRFLOW_REQUIREMENT="phlo-airflow[runtime]==$PHLO_AIRFLOW_VERSION"; fi; \
     if [ "$PHLO_DEV_MODE" = "true" ]; then PHLO_AIRFLOW_REQUIREMENT="apache-airflow>=3.4.1,<3.5"; fi; \
-    PHLO_REQUIREMENT="phlo[lakehouse-core]"; \
-    if [ -n "$PHLO_VERSION" ]; then PHLO_REQUIREMENT="phlo[lakehouse-core]==$PHLO_VERSION"; fi; \
+    PHLO_REQUIREMENT="phlo[lake]"; \
+    if [ -n "$PHLO_VERSION" ]; then PHLO_REQUIREMENT="phlo[lake]==$PHLO_VERSION"; fi; \
     find_links=(); \
     if [ -n "$PHLO_WHEELHOUSE" ]; then find_links=(--find-links /opt/phlo-wheelhouse); fi; \
     uv pip install --system --prerelease if-necessary-or-explicit "${find_links[@]}" "$PHLO_REQUIREMENT" "$PHLO_AIRFLOW_REQUIREMENT" "apache-airflow-providers-postgres>=6.0" "psycopg2-binary>=2.9"; \

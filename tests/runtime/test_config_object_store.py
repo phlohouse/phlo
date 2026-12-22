@@ -127,7 +127,7 @@ def test_init_object_store_writes_the_block_and_the_provider_extra(tmp_path) -> 
         (["--object-store", "az://acme-lake"], "s3://, gs://"),
         (["--object-store", "gs://acme-lake", "--region", "eu"], "--region does not apply"),
         (["--region", "eu-west-2"], "--region needs --object-store"),
-        (["--object-store", "s3://a", "--region", "r", "--stack", "ducklake"], "lakehouse stack"),
+        (["--object-store", "s3://a", "--region", "r", "--stack", "puddle"], "lake stack"),
     ],
 )
 def test_init_object_store_refuses_incomplete_choices(tmp_path, args, message) -> None:

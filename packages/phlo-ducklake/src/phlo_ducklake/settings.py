@@ -3,9 +3,9 @@
 By default both live in the project, under ``.phlo/ducklake/``: the catalogue
 is a SQLite file and the data is Parquet beside it. Inside the stack's
 containers the project is mounted at the same root, so every process sees the
-same lake. ``DUCKLAKE_CATALOG`` points the catalogue at another backend, for
-example ``postgres:host=db dbname=lake user=lake`` for a catalogue several
-machines share.
+same lake. ``DUCKLAKE_CATALOG=postgres`` keeps the catalogue in the project's
+own PostgreSQL instead. With a location, such as
+``postgres:host=db dbname=lake user=lake``, it is a database outside the project.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
 from phlo.config.env import use_project_root
 from phlo.config.object_store import ObjectStoreAddressing, S3Access
+from phlo.config.project_database import project_database_url
 from phlo.exceptions import PhloConfigError
 from pydantic import Field, PrivateAttr, SecretStr, field_validator
 
@@ -31,6 +32,9 @@ CATALOG_BACKENDS: dict[str, str | None] = {
     "postgres": "postgres",
     "mysql": "mysql",
 }
+
+# Where the project's own PostgreSQL holds DuckLake's tables.
+_PROJECT_DATABASE_SCHEMA = "ducklake"
 
 # Data path URL schemes DuckDB reaches through its httpfs S3 client.
 S3_SCHEMES = frozenset({"s3", "s3a", "s3n"})
@@ -44,7 +48,8 @@ class DuckLakeSettings(BaseConfig):
         default="",
         description=(
             "DuckLake catalogue as BACKEND:LOCATION (sqlite, postgres, mysql or duckdb). "
-            "Empty means a SQLite file at .phlo/ducklake/catalog.sqlite in the project. "
+            "Empty means a SQLite file at .phlo/ducklake/catalog.sqlite in the project, and "
+            "postgres alone means the project's own PostgreSQL. "
             "A duckdb catalogue file allows only one process at a time."
         ),
     )
@@ -60,7 +65,8 @@ class DuckLakeSettings(BaseConfig):
         default="",
         description=(
             "Schema of the catalogue database that holds DuckLake's own ducklake_* tables. "
-            "Empty means the backend's default (public on Postgres). Set it, for example "
+            "Empty means ducklake in the project's own PostgreSQL, and the backend's default "
+            "elsewhere (public on Postgres). Set it, for example "
             "to ducklake, to keep them out of a schema a hosted Postgres exposes over its "
             "API. Not available with a sqlite catalogue. Set it before the lake is created."
         ),
@@ -158,6 +164,9 @@ class DuckLakeSettings(BaseConfig):
         raw = self.ducklake_catalog.strip()
         if not raw:
             return "sqlite", str(self.lake_dir() / "catalog.sqlite")
+        if self._in_project_database():
+            with use_project_root(self._root()):
+                return "postgres", project_database_url()
         backend, sep, location = raw.partition(":")
         backend = backend.strip().lower()
         if not sep or backend not in CATALOG_BACKENDS or not location.strip():
@@ -165,7 +174,8 @@ class DuckLakeSettings(BaseConfig):
                 message=f"DUCKLAKE_CATALOG={raw!r} is not BACKEND:LOCATION",
                 suggestions=[
                     "Use sqlite:/path/catalog.sqlite (the default backend)",
-                    "Or postgres:host=... dbname=... user=... for a shared catalogue",
+                    "Or postgres for the project's own PostgreSQL",
+                    "Or postgres:host=... dbname=... user=... for another database",
                     f"Backends: {', '.join(sorted(CATALOG_BACKENDS))}",
                 ],
             )
@@ -173,6 +183,9 @@ class DuckLakeSettings(BaseConfig):
         if backend in {"sqlite", "duckdb"} and not Path(location).is_absolute():
             location = str(self._root() / location)
         return backend, location
+
+    def _in_project_database(self) -> bool:
+        return self.ducklake_catalog.strip().lower() == "postgres"
 
     def metadata_schema(self) -> str:
         """Return the catalogue schema DuckLake keeps its tables in, or "" for the default.
@@ -192,6 +205,8 @@ class DuckLakeSettings(BaseConfig):
                     "Or use a postgres: (or duckdb:) catalogue in DUCKLAKE_CATALOG",
                 ],
             )
+        if not schema and self._in_project_database():
+            return _PROJECT_DATABASE_SCHEMA  # beside phlo's own schemas, out of public
         return schema
 
     def metadata_database(self) -> str:
