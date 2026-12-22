@@ -4,7 +4,7 @@
 
 Every command of the `phlo` CLI with all first-party packages installed: 265 command paths. Your project has the commands of the packages it installs, and `phlo <command> --help` shows them.
 
-`--json`, where a command supports it, prints one machine-readable result. [`generated/cli.json`](generated/cli.json) holds this whole page as JSON.
+`--json`, where a command supports it, prints one machine-readable result. [`generated/cli.json`](generated/cli.json) holds the commands, their options and what they need as JSON.
 
 | Command | What it does |
 | --- | --- |

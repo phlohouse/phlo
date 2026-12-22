@@ -1092,6 +1092,7 @@ def test_canonical_unreachable_api_is_not_empty_inventory(monkeypatch) -> None:
     [
         ("search_assets", False),
         ("search_runs", False),
+        ("get_service_status", False),
         ("get_quality_results", False),
         ("get_lineage", False),
         ("diff_schema", False),
@@ -1159,7 +1160,18 @@ def test_install_snippet_runs_the_server_through_uv_for_a_uv_project(tmp_path, m
     monkeypatch.setattr(cli_plugin.shutil, "which", lambda name: f"/bin/{name}")
     assert cli_plugin._server_launch(tmp_path)["command"] == "/bin/phlo"
 
+    # Poetry and pip projects have a pyproject.toml too.
     (tmp_path / "pyproject.toml").write_text("[project]\n")
-    launch = cli_plugin._server_launch(tmp_path)
+    assert cli_plugin._server_launch(tmp_path)["command"] == "/bin/phlo"
+
+    subfolder = tmp_path / "workflows"
+    subfolder.mkdir()
+    expected = ["run", "--directory", str(tmp_path), "phlo"]
+    (tmp_path / "pyproject.toml").write_text("[project]\n[tool.uv]\n")
+    assert cli_plugin._server_launch(subfolder)["args"][:4] == expected
+
+    (tmp_path / "pyproject.toml").write_text("[project]\n")
+    (tmp_path / "uv.lock").touch()
+    launch = cli_plugin._server_launch(subfolder)
     assert launch["command"] == "uv"
-    assert launch["args"][:4] == ["run", "--directory", str(tmp_path), "phlo"]
+    assert launch["args"][:4] == expected

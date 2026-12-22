@@ -201,7 +201,7 @@ def cli_markdown(commands: Sequence[Mapping[str, Any]], concrete: Mapping[str, A
         "Your project has the commands of the packages it installs, and `phlo <command> --help` shows them.",
         "",
         "`--json`, where a command supports it, prints one machine-readable result. "
-        "[`generated/cli.json`](generated/cli.json) holds this whole page as JSON.",
+        "[`generated/cli.json`](generated/cli.json) holds the commands, their options and what they need as JSON.",
         "",
         "| Command | What it does |",
         "| --- | --- |",

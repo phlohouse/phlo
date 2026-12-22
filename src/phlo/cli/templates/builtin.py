@@ -246,6 +246,7 @@ htmlcov/
 This is a phlo lakehouse project. phlo is alpha software, so read the docs instead of answering from memory:
 
 - https://phlohouse.com/llms.txt lists every page; add `.md` to a page URL for its Markdown.
+- https://phlohouse.com/llms-full.txt is every page in one file, and https://phlohouse.com/skill.md is an agent skill for phlo.
 - `uv run phlo <command> --help` and `uv run phlo commands --json` describe the installed commands.
 
 ## Where things are
