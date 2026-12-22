@@ -932,7 +932,7 @@ class _GuardedContext:
 def _is_unpartitioned_asset(context: Any) -> bool:
     try:
         return context.assets_def.partitions_def is None
-    except Exception:  # noqa: BLE001 - an op or a sensor has no asset
+    except Exception:  # noqa: BLE001  # reason: Dagster raises its own types when an op or a sensor has no asset
         return False
 
 
