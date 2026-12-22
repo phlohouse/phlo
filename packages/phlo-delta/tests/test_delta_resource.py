@@ -6,10 +6,13 @@ override_ref="main" for interface parity, and fail fast with
 PhloConfigError on anything else.
 """
 
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pyarrow as pa
 import pytest
+from deltalake import write_deltalake
+from phlo.capabilities.interfaces import TableStateObserver
 from phlo.exceptions import PhloConfigError
 
 from phlo_delta.resource import DeltaResource
@@ -186,3 +189,19 @@ def test_delta_resource_announces_the_same_name_at_another_location(
         "s3://other-lake/raw.events"
     )
     assert announcements.call_count == 2
+
+
+def test_delta_resource_observes_present_and_absent_tables(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "phlo_delta.tables._resolve_table_uri", lambda name: str(tmp_path / name.replace(".", "/"))
+    )
+    resource = DeltaResource()
+    assert isinstance(resource, TableStateObserver)
+    assert resource.observe_table_state(table_name="raw.events").state == "absent"
+
+    write_deltalake(str(tmp_path / "raw" / "events"), pa.table({"id": [1]}))
+    observed = resource.observe_table_state(table_name="raw.events", override_ref="main")
+    assert (observed.state, observed.revision) == ("present", "0")
+    assert observed.schema_hash

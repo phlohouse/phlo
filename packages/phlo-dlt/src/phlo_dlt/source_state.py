@@ -8,7 +8,7 @@ validation left the cursor past rows no table held, so the next run skipped
 them, and a new container started from the beginning.
 
 Phlo therefore keeps the saved state itself, one JSON file per DLT pipeline
-under ``.phlo/state/dlt/``: every run starts from it, and it is replaced only
+(one per partition) in a folder per table under ``.phlo/state/dlt/``: every run starts from it, and it is replaced only
 after the table write succeeded. The state is a shortcut, never the record:
 the tables are. Deleting a file makes the next run read its source from the
 start.
@@ -32,19 +32,23 @@ logger = get_logger(__name__)
 STATE_VERSION = 1
 
 
-def state_path(pipeline_name: str) -> Path:
-    """Return the file that keeps one pipeline's source state."""
-    safe = re.sub(r"[^A-Za-z0-9_.-]", "_", pipeline_name)
-    return resolve_project_root() / ".phlo" / "state" / "dlt" / f"{safe}.json"
+def _safe(name: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_.-]", "_", name)
 
 
-def load_source_state(pipeline_name: str) -> dict[str, Any]:
+def state_path(pipeline_name: str, table_name: str) -> Path:
+    """Return the file that keeps the source state of one pipeline of a table."""
+    folder = resolve_project_root() / ".phlo" / "state" / "dlt" / _safe(table_name)
+    return folder / f"{_safe(pipeline_name)}.json"
+
+
+def load_source_state(pipeline_name: str, table_name: str) -> dict[str, Any]:
     """Return the state the last successful table write left, or none.
 
     A file that cannot be read stops the run: starting from the beginning
     instead would load every row again into a table that appends.
     """
-    path = state_path(pipeline_name)
+    path = state_path(pipeline_name, table_name)
     try:
         payload = json.typed_loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -62,12 +66,14 @@ def load_source_state(pipeline_name: str) -> dict[str, Any]:
     return payload["sources"]
 
 
-def save_source_state(pipeline_name: str, sources: Mapping[str, Any] | None) -> None:
+def save_source_state(
+    pipeline_name: str, table_name: str, sources: Mapping[str, Any] | None
+) -> None:
     """Keep ``sources`` as the state to start the next run from.
 
     A source without state writes no file, so ordinary sources leave none behind.
     """
-    path = state_path(pipeline_name)
+    path = state_path(pipeline_name, table_name)
     if not any((sources or {}).values()):
         path.unlink(missing_ok=True)
         return
@@ -83,30 +89,35 @@ def save_source_state(pipeline_name: str, sources: Mapping[str, Any] | None) -> 
         raise
 
 
-def forget_source_state(pipeline_name: str, *, table_name: str) -> None:
-    """Drop the state of a source whose table does not exist, so it loads in full.
+def has_source_state(table_name: str) -> bool:
+    """Whether any partition of the table has kept source state."""
+    return any(state_path("any", table_name).parent.glob("*.json"))
+
+
+def forget_source_state(table_name: str) -> None:
+    """Drop the state of every partition of a table that does not exist.
 
     The table was dropped, or the project moved to a table store its rows were
-    not copied to. Going on from the cursor would leave the earlier rows out.
+    not copied to. Going on from the cursors would leave the earlier rows out.
+    All of them go at once: the first partition to load creates the table, so
+    a later one could no longer tell that its own rows are missing.
     """
-    path = state_path(pipeline_name)
-    if path.exists():
+    kept = sorted(state_path("any", table_name).parent.glob("*.json"))
+    if kept:
         logger.warning(
-            "dlt_source_state_ignored_table_missing",
-            pipeline_name=pipeline_name,
-            table_name=table_name,
+            "dlt_source_state_ignored_table_missing", table_name=table_name, states=len(kept)
         )
+    for path in kept:
         path.unlink(missing_ok=True)
 
 
-def restore_source_state(pipeline: Any, pipeline_name: str) -> None:
+def restore_source_state(pipeline: Any, sources: Mapping[str, Any]) -> None:
     """Start ``pipeline`` from the kept state, whatever its staging folder says."""
-    sources = load_source_state(pipeline_name)
     # The staged copy in the bucket is as unreliable as the local one.
     pipeline.config.restore_from_destination = False
     with pipeline.managed_state() as state:
         if sources:
-            state["sources"] = sources
+            state["sources"] = dict(sources)
         else:
             state.pop("sources", None)
 

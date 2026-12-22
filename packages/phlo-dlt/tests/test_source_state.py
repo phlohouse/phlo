@@ -15,6 +15,7 @@ from phlo_dlt.registry import TableConfig
 from phlo_dlt.source_state import load_source_state, save_source_state, state_path
 
 PIPELINE = "orders_unpartitioned"
+TABLE = "raw.orders"
 
 
 class Store:
@@ -58,7 +59,7 @@ def load(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
     cursor = dlt.sources.incremental("at", initial_value=0)
 
-    def source():
+    def source(partition_date: str = ""):
         @dlt.resource(name="orders")
         def orders(at=cursor):
             new = [n for n in (1, 2, 3) if n > at.last_value]
@@ -67,7 +68,7 @@ def load(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
         return orders()
 
-    def run():
+    def run(partition: str | None = None):
         return DltIngester(
             context=SimpleNamespace(),
             logger=get_logger("source_state"),
@@ -84,7 +85,7 @@ def load(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
             validate=False,
             add_metadata_columns=False,
             allow_empty=True,
-        ).run_ingestion(None)
+        ).run_ingestion(partition)
 
     return SimpleNamespace(run=run, store=store, read=read, staging=staging, tmp=tmp_path)
 
@@ -93,7 +94,7 @@ def test_failed_write_does_not_move_the_cursor(load) -> None:
     load.store.fail = True
     with pytest.raises(RuntimeError, match="write refused"):
         load.run()
-    assert not state_path(PIPELINE).exists()
+    assert not state_path(PIPELINE, TABLE).exists()
 
     load.store.fail = False
     load.run()
@@ -115,17 +116,28 @@ def test_cursor_is_dropped_when_its_table_is_gone(load) -> None:
     assert load.read == [[1, 2, 3], [1, 2, 3]]
 
 
+def test_first_partition_after_a_lost_table_resets_every_partition(load) -> None:
+    days = ("2026-01-01", "2026-01-02")
+    for day in days:
+        load.run(day)
+    load.store.state = "absent"
+    # The first day creates the table again, so the second one finds it present.
+    for day in days:
+        load.run(day)
+    assert load.read == [[1, 2, 3]] * 4
+
+
 def test_source_without_state_leaves_no_file(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
-    save_source_state("plain", {"plain": {}})
-    assert not state_path("plain").exists()
-    assert load_source_state("plain") == {}
+    save_source_state("plain", TABLE, {"plain": {}})
+    assert not state_path("plain", TABLE).exists()
+    assert load_source_state("plain", TABLE) == {}
 
 
 def test_unreadable_state_stops_the_run(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
-    path = state_path("orders")
+    path = state_path("orders", TABLE)
     path.parent.mkdir(parents=True)
     path.write_text("{", encoding="utf-8")
     with pytest.raises(RuntimeError, match="not readable JSON"):
-        load_source_state("orders")
+        load_source_state("orders", TABLE)

@@ -526,19 +526,21 @@ def extract_to_parquet(
     pipeline_name: str,
     log: Any,
     allow_empty: bool = False,
+    source_state: Mapping[str, Any] | None = None,
 ) -> DltStagingResult:
     """Extract into an isolated filesystem dataset with explicit load evidence.
 
     Bind the dataset and relative job root to this pipeline's identity, not
     its asset group. Custom pipelines use ``stage_to_parquet`` directly.
 
-    The run starts from the source state the last successful table write kept,
-    and returns the new one for the caller to keep once its own write succeeds.
+    The run starts from ``source_state``, never from what the staging folder
+    remembers, and returns the new state for the caller to keep once its own
+    table write succeeds.
     """
     pipeline, staging_root = setup_dlt_pipeline(
         pipeline_name=pipeline_name, dataset_name=pipeline_name
     )
-    restore_source_state(pipeline, pipeline_name)
+    restore_source_state(pipeline, source_state or {})
     staged = stage_to_parquet(log, pipeline, dlt_source, staging_root, allow_empty=allow_empty)
     return replace(staged, source_state=read_source_state(pipeline))
 

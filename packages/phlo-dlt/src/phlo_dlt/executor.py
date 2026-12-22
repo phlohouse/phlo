@@ -123,7 +123,12 @@ from phlo_dlt.schema_change import (
     contract_violation,
     schema_change_error,
 )
-from phlo_dlt.source_state import forget_source_state, save_source_state, state_path
+from phlo_dlt.source_state import (
+    forget_source_state,
+    has_source_state,
+    load_source_state,
+    save_source_state,
+)
 
 
 def validate_runtime_options(
@@ -756,13 +761,15 @@ class DltIngester(BaseIngester):
             operation_id=f"{self.table_config.full_table_name}:{partition_key}:{execution_identity}",
         )
 
-    def _forget_state_of_missing_table(self, pipeline_name: str, branch_name: str) -> None:
-        """Read the source from its start when the table it loaded is gone."""
-        if not state_path(pipeline_name).exists():
-            return
+    def _kept_source_state(self, pipeline_name: str, branch_name: str) -> dict[str, Any]:
+        """Return where the source got to, or nothing when the table it loaded is gone."""
         table_name = self.table_config.full_table_name
-        if table_state(self.table_store, table_name, branch_name)["state"] == "absent":
-            forget_source_state(pipeline_name, table_name=table_name)
+        if (
+            has_source_state(table_name)
+            and table_state(self.table_store, table_name, branch_name)["state"] == "absent"
+        ):
+            forget_source_state(table_name)
+        return load_source_state(pipeline_name, table_name)
 
     def run_ingestion(
         self,
@@ -887,13 +894,14 @@ class DltIngester(BaseIngester):
                     ref=branch_name,
                     resource_name=self.table_config.table_name,
                 )
-                self._forget_state_of_missing_table(pipeline_name, branch_name)
+                source_state = self._kept_source_state(pipeline_name, branch_name)
                 try:
                     staged = extract_to_parquet(
                         dlt_source=dlt_source,
                         pipeline_name=pipeline_name,
                         log=self.logger,
                         allow_empty=self.allow_empty,
+                        source_state=source_state,
                     )
                 except Exception as staging_exc:
                     violation = contract_violation(staging_exc) if mode else None
@@ -910,7 +918,9 @@ class DltIngester(BaseIngester):
                 no_data = self._no_data_result(
                     emitter, attempt, event_context, source_identity, project_error
                 )
-                save_source_state(pipeline_name, staged.source_state)
+                save_source_state(
+                    pipeline_name, self.table_config.full_table_name, staged.source_state
+                )
                 return no_data
 
             if self.add_metadata_columns:
@@ -1049,7 +1059,7 @@ class DltIngester(BaseIngester):
                     merge_config=self.merge_config,
                 )
             # Only now are the rows the source has moved past in a table.
-            save_source_state(pipeline_name, staged.source_state)
+            save_source_state(pipeline_name, self.table_config.full_table_name, staged.source_state)
 
             after_state = table_state(
                 self.table_store, self.table_config.full_table_name, branch_name

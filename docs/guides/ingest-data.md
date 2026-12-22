@@ -111,7 +111,7 @@ A partitioned source that returns no rows for a day (a weekend, a holiday, an in
 
 ### Incremental sources
 
-A source that uses `dlt.sources.incremental` continues from the last value it loaded. Phlo keeps that cursor in `.phlo/state/dlt/`, one file per pipeline, and moves it only after the table write succeeded, so a load that fails validation is read again on the next run. If the table no longer exists, the cursor is dropped and the source is read from its start. A cursor file that cannot be read fails the run instead of silently starting again. To start over on purpose, delete the file. Do the same after a [WAP](govern-a-dataset.md) candidate was rejected: the cursor has already moved past the rows that were never published.
+A source that uses `dlt.sources.incremental` continues from the last value it loaded. Phlo keeps that cursor in `.phlo/state/dlt/`, one file per table and partition, and moves it only after the table write succeeded, so a load that fails validation is read again on the next run. If the table no longer exists, the cursors of all its partitions are dropped and the source is read from its start. A cursor file that cannot be read fails the run instead of silently starting again. To start over on purpose, delete the file. Do the same after a [WAP](govern-a-dataset.md) candidate was rejected: the cursor has already moved past the rows that were never published.
 
 ### Preserve immutable versions
 
