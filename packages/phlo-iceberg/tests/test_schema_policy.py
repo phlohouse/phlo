@@ -7,6 +7,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 from pyiceberg.catalog.sql import SqlCatalog
+from pyiceberg.exceptions import CommitFailedException
 from pyiceberg.schema import Schema
 from pyiceberg.table import Transaction
 from pyiceberg.types import DoubleType, IntegerType, LongType, NestedField, StringType
@@ -457,3 +458,35 @@ def test_iceberg_conforms_to_optional_policy_contract():
             policy,
             methods=("ensure_table", "append_parquet", "merge_parquet", "overwrite_parquet"),
         ) == {"schema_policy": policy}
+
+
+def test_an_overwrite_is_not_repeated_once_the_other_writer_added_its_columns(
+    catalog, tmp_path, monkeypatch
+):
+    """Only a schema race repeats an overwrite; the next conflict is about data."""
+    commit = catalog.commit_table
+    attempts = 0
+
+    def race(table, requirements, updates):
+        nonlocal attempts
+        attempts += 1
+        competing = catalog.load_table(TABLE)
+        monkeypatch.setattr(catalog, "commit_table", commit)
+        if attempts == 1:
+            with competing.update_schema() as update:
+                update.add_column("method", StringType())
+        else:
+            fields = [f for f in competing.schema().as_arrow() if f.name in ("event_id", "bed_id")]
+            theirs = pa.table({"event_id": [9], "bed_id": ["theirs"]})
+            competing.append(theirs.cast(pa.schema(fields)))
+        monkeypatch.setattr(catalog, "commit_table", race)
+        return commit(table, requirements, updates)
+
+    monkeypatch.setattr(catalog, "commit_table", race)
+    incoming = pa.table({"event_id": [2], "bed_id": ["new"], "method": ["drip"]})
+    with pytest.raises(CommitFailedException):
+        write(tmp_path, incoming, "overwrite", schema_policy="additive")
+
+    assert attempts == 2
+    beds = catalog.load_table(TABLE).scan().to_arrow().column("bed_id").to_pylist()
+    assert "theirs" in beds

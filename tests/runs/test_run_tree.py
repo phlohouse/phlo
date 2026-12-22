@@ -646,3 +646,69 @@ def test_a_run_stopped_mid_step_says_where_it_ended() -> None:
     )
 
     assert render_tree(tree)[-1] == "No step finished; it ended during dlt_orders > extract."
+
+
+def test_the_orchestrators_failure_wrapper_is_not_named_as_the_error() -> None:
+    from phlo.runs.tree import Node, _error_text
+
+    node = Node(
+        kind="step",
+        event="pipeline.step",
+        label="daily_revenue",
+        error={"exception_type": "Failure", "message": "Database Error in model daily_revenue"},
+    )
+
+    assert _error_text(node) == (None, "Database Error in model daily_revenue")
+
+
+def test_a_step_records_the_temporary_failure_a_library_wrapped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """dlt names a new load id in every wrapper, so attempts looked unrelated."""
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    try:
+        try:
+            raise ConnectionError("503 from the shop API")
+        except ConnectionError as inner:
+            raise RuntimeError("Pipeline execution failed with load id 1766397") from inner
+    except RuntimeError as error:
+        described = capture.describe_error(error)
+
+    assert described["error_type"] == "ConnectionError"
+    assert described["error_message"] == "503 from the shop API"
+
+
+def test_generated_code_is_not_the_projects_own(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    assert not capture.is_user_path("<string>", tmp_path)
+    assert not capture.is_user_path("<frozen os>", tmp_path)
+
+
+def test_a_model_built_in_a_group_shows_its_own_build_time() -> None:
+    events = [
+        _event(
+            "pipeline.step", at="20.000", span="st", duration_ms=10, attributes={"work_ms": 1374}
+        )
+    ]
+    (step,) = build_run_tree(RUN, events).steps
+    assert step.last.node.duration_ms == 1374
+
+
+def test_a_cause_of_several_lines_stays_under_its_heading() -> None:
+    from phlo.runs.render import render_answer
+    from phlo.runs.why import Answer
+
+    answer = Answer(
+        subject="daily_revenue",
+        status="failed",
+        run_id=RUN,
+        headline="daily_revenue failed",
+        cause=["Database Error in model daily_revenue\nColumn 'orders' cannot be resolved"],
+    )
+
+    lines = "\n".join(render_answer(answer)).splitlines()
+    first = next(line for line in lines if "Database Error" in line)
+    second = lines[lines.index(first) + 1]
+    assert second.index("Column") == first.index("Database")

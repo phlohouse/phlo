@@ -173,7 +173,8 @@ def render_cause(tree: RunTree, style: Style = plain) -> list[str]:
     if cause is None:
         return []
     kind = f"{cause.error_type}: " if cause.error_type else ""
-    lines = [f"{style('Cause', fg='red', bold=True)}  {kind}{cause.message}"]
+    message = "\n       ".join(cause.message.splitlines())
+    lines = [f"{style('Cause', fg='red', bold=True)}  {kind}{message}"]
     where = []
     if cause.file:
         location = f"{cause.file}:{cause.line}" if cause.line else cause.file
@@ -366,7 +367,8 @@ def render_tree(
     if kept and not verbose and min_level > 10:
         lines.append(
             style(
-                f"{kept:,} lines of debug detail were kept because the run failed:"
+                f"{kept:,} line{' of debug detail was' if kept == 1 else 's of debug detail were'}"
+                " kept because the run failed:"
                 f" phlo logs --run {short} --verbose",
                 dim=True,
             )
@@ -410,7 +412,7 @@ def _section(name: str, entries: list[str], style: Style, **colour: object) -> l
     lines = []
     for index, entry in enumerate(entries):
         head = style(f"{name:<9}", **colour) if index == 0 else " " * 9
-        lines.append(f"  {head} {entry}")
+        lines.append(f"  {head} " + f"\n{' ' * 12}".join(entry.splitlines()))
     return lines
 
 

@@ -385,6 +385,18 @@ def test_guarded_context_swallows_raising_properties() -> None:
     assert phlo_observe._guarded(None) is None
 
 
+@pytest.mark.parametrize(("partitions", "expected"), [("daily", "2026-12-20"), (None, None)])
+def test_an_unpartitioned_asset_does_not_report_the_runs_partition(partitions, expected) -> None:
+    from types import SimpleNamespace
+
+    context = SimpleNamespace(
+        partition_key="2026-12-20", assets_def=SimpleNamespace(partitions_def=partitions)
+    )
+    assert phlo_observe._guarded(context).partition_key == expected
+    # An op has no asset, so the run's partition is the only answer.
+    assert phlo_observe._guarded(SimpleNamespace(partition_key="p")).partition_key == "p"
+
+
 def test_null_event_interface() -> None:
     evt = phlo_observe._NullEvent()
     evt.set(a=1)

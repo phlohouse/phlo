@@ -44,6 +44,7 @@ from typing import Any
 import yaml
 
 from phlo_dagster import startup_gc
+from phlo_dagster.selection import selection_terms
 
 _USAGE = (
     "usage: tagged_materialize [--location NAME] [--default-partition KEY]"
@@ -136,7 +137,9 @@ def _selection_is_partitioned(asset_cli: Any, select: str, python_pointer_opts: 
 
     origin = asset_cli.get_repository_python_origin_from_cli_opts(python_pointer_opts)
     repo_def = asset_cli.recon_repository_from_origin(origin).get_definition()
-    asset_keys = AssetSelection.from_coercible(select.split(",")).resolve(repo_def.asset_graph)
+    asset_keys = AssetSelection.from_coercible(selection_terms(select)).resolve(
+        repo_def.asset_graph
+    )
     job_def = repo_def.get_implicit_job_def_for_assets(asset_keys)
     if job_def is None:
         # Mixed partitioning: let Dagster report it with the partition applied.
@@ -320,6 +323,17 @@ def _run_one_step_in_process(rest: Sequence[str]) -> None:
         os.environ["PHLO_FORCE_IN_PROCESS_EXECUTOR"] = "true"
 
 
+def _reading_selections(dagster_materialize: Any) -> Any:
+    """Dagster's materialize, reading ``--select`` as phlo does everywhere else."""
+
+    def execute(**kwargs: Any) -> Any:
+        return dagster_materialize(
+            **{**kwargs, "select": ",".join(selection_terms(kwargs["select"]))}
+        )
+
+    return execute
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Start the Dagster materialize command as a tagged run of the workspace location."""
     options, tags, rest = _split(sys.argv[1:] if argv is None else argv)
@@ -345,7 +359,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
 
     execute_job = asset_cli.execute_job
-    execute_materialize = asset_cli.execute_materialize_command
+    execute_materialize = _reading_selections(asset_cli.execute_materialize_command)
     create_run_for_job = DagsterInstance.create_run_for_job
     worker = cli_worker_id()
     extra = {RUN_WORKER_TAG: worker, **tags}
@@ -386,7 +400,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return execute_materialize(**kwargs)
 
     # The Dagster CLI calls these by name, so replace them where they are looked up.
-    replacements: list[tuple[Any, str, Any]] = [(asset_cli, "execute_job", tagged_execute_job)]
+    replacements: list[tuple[Any, str, Any]] = [
+        (asset_cli, "execute_job", tagged_execute_job),
+        (asset_cli, "execute_materialize_command", execute_materialize),
+    ]
     if server is not None:
         located = server
 

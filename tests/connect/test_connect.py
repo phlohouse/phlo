@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -396,3 +397,40 @@ def test_reader_and_catalog_are_set_one_at_a_time(project: Path) -> None:
     result = _run("--reader", "on", "--catalog", "on")
     assert result.exit_code == 1
     assert "on its own" in result.output
+
+
+@pytest.mark.parametrize("setup_ran", [True, False])
+def test_reader_on_brings_a_reconfigured_stack_up_to_date_first(
+    project: Path, monkeypatch: pytest.MonkeyPatch, setup_ran: bool
+) -> None:
+    """An engine recreated alone, before the certificates it needs exist, never starts."""
+    from phlo.plugins.compose.query_auth import IDENTITIES_CONFIG
+
+    services = {
+        "trino": {
+            "configs": [{"source": IDENTITIES_CONFIG}],
+            "depends_on": {"nessie": {}},
+        },
+        "nessie": {"depends_on": {"phlo-tls-setup": {}}},
+        "phlo-tls-setup": {},
+    }
+    created = ("nessie", "trino", *(("phlo-tls-setup",) if setup_ran else ()))
+    stack = SimpleNamespace(
+        running_services=lambda: ("nessie", "trino"), created_services=lambda: created
+    )
+    calls: list[tuple[list[str], bool]] = []
+    monkeypatch.setattr(connect_cli, "_regenerate", lambda config: True)
+    monkeypatch.setattr(connect_cli, "_stack", lambda: stack)
+    monkeypatch.setattr(
+        "phlo.connect.context.load_context", lambda root: SimpleNamespace(services=services)
+    )
+    monkeypatch.setattr(
+        connect_cli,
+        "_bring_up",
+        lambda names, *, output_json, new=False: calls.append((names, new)),
+    )
+
+    connect_cli._apply_reader({}, restart=True, output_json=True)
+
+    recreated = (["trino"], False)
+    assert calls == ([recreated] if setup_ran else [(["nessie", "trino"], True), recreated])

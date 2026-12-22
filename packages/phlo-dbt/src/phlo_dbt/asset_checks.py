@@ -138,11 +138,14 @@ def dbt_asset_outcomes(
                     "dbt_status": node.get("dbt_status") or node.get("status", "missing"),
                     "dbt_metadata": {
                         "invocation_id": payload.get("metadata", {}).get("invocation_id"),
-                        "error": (node.get("message") or error) if failed else None,
+                        "error": (
+                            _failure_text(node, owned, missing_tests) or error if failed else None
+                        ),
                         "missing_tests": missing_tests,
                     },
                     "transform_status": status,
                     "transform_run_id": runtime.run_id,
+                    **_rows_written(node),
                     "transform_duration_ms": round(float(node.get("execution_time", 0)) * 1000),
                     "transform_counts": {
                         "passed": sum(check.passed for check in owned),
@@ -152,6 +155,42 @@ def dbt_asset_outcomes(
             ),
         ]
     return outcomes
+
+
+def _rows_written(node: Mapping[str, Any]) -> dict[str, int]:
+    """The rows dbt's adapter says the model wrote, for adapters that say it."""
+    response = node.get("adapter_response")
+    rows = response.get("rows_affected") if isinstance(response, Mapping) else None
+    try:
+        count = int(str(rows))
+    except ValueError:
+        return {}
+    return {"rows_out": count} if count >= 0 else {}
+
+
+def _test_message(check: CheckResult) -> str:
+    """dbt's message for a failed test, or how many rows failed it."""
+    for item in check.metadata.get("sample") or []:
+        if isinstance(item, Mapping) and item.get("message"):
+            return _ANSI.sub("", str(item["message"])).strip()
+    return f"{check.metadata.get('failed_count')} rows"
+
+
+def _failure_text(
+    node: Mapping[str, Any], checks: list[CheckResult], missing_tests: list[str]
+) -> str | None:
+    """What went wrong with one model, in dbt's own words."""
+    if node and node.get("status") != "success":
+        return _ANSI.sub("", str(node.get("message") or "")).strip() or None
+    reasons = [
+        f"{check.check_name} failed ({_test_message(check)})"
+        for check in checks
+        if check.metadata.get("status") in {"fail", "error", "runtime error"}
+    ]
+    if node and missing_tests:
+        names = ", ".join(test_id.split(".")[2] for test_id in missing_tests)
+        reasons.append(f"dbt reported no result for its tests: {names}")
+    return "; ".join(reasons) or None
 
 
 @dataclass(frozen=True, slots=True)

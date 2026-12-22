@@ -127,6 +127,8 @@ class RunTree:
     ended_at: str = ""
     duration_ms: float | None = None
     partition: str | None = None
+    # Each asset's own partition: an unpartitioned one in the run has none.
+    partitions: dict[str, str] = field(default_factory=dict)
     job: str | None = None
     finished: bool = False
     run_failed: bool | None = None
@@ -190,6 +192,7 @@ class RunTree:
             ended_at=self.ended_at,
             duration_ms=self.duration_ms,
             partition=self.partition,
+            partitions={key: value for key, value in self.partitions.items() if key in keys},
             job=self.job,
             finished=self.finished,
             run_failed=any(step.failed for step in steps),
@@ -405,7 +408,8 @@ def event_node(event: Mapping[str, Any]) -> Node:
         outcome=str(event.get("outcome") or "success"),
         severity=str(event.get("severity") or "info"),
         at=_time(event),
-        duration_ms=event.get("duration_ms"),
+        # A model built together with others reports its own build time.
+        duration_ms=attrs.get("work_ms") or event.get("duration_ms"),
         attributes=attrs,
         error=dict(error) if isinstance(error, Mapping) and error.get("message") else None,
         # phlo's metric-style telemetry lines restate an event already in the tree.
@@ -439,8 +443,11 @@ def _note_run_facts(tree: RunTree, event: Mapping[str, Any]) -> None:
     asset = correlation.get("asset_key")
     if asset and str(asset) not in tree.assets:
         tree.assets.append(str(asset))
-    if correlation.get("partition_key") and tree.partition is None:
-        tree.partition = str(correlation["partition_key"])
+    if partition := correlation.get("partition_key"):
+        if tree.partition is None:
+            tree.partition = str(partition)
+        if asset:
+            tree.partitions.setdefault(str(asset), str(partition))
     if correlation.get("job_id") and tree.job is None:
         tree.job = str(correlation["job_id"])
     moment = _time(event)
@@ -610,16 +617,23 @@ def _span_ms(start: str, end: str) -> float | None:
 # -- cause ---------------------------------------------------------------------
 
 
+_ORCHESTRATOR_FAILURE = "Failure"  # dagster.Failure
+
+
 def _error_text(node: Node) -> tuple[str | None, str]:
     error = node.error or {}
     error_type = node.attributes.get("error_type") or error.get("exception_type")
     code = error.get("code")
     if not error_type and isinstance(code, str) and code:
         error_type = code
-    message = str(error.get("message") or "")
+    message = str(node.attributes.get("error_message") or error.get("message") or "")
     if error_type and message.startswith(f"{error_type}: "):
         # A message that already names its type (a step failure's description).
         message = message[len(f"{error_type}: ") :]
+    if error_type == _ORCHESTRATOR_FAILURE and message:
+        # The orchestrator's wrapper says only that the step failed; its
+        # message names the error itself.
+        error_type = None
     return (str(error_type) if error_type else None), message
 
 

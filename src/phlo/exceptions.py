@@ -465,6 +465,7 @@ _TRANSIENT_ERROR_NAMES = frozenset(
         "IncompleteRead",  # http.client
         "ServiceUnavailable",
         "TrinoConnectionError",
+        "CommitFailedException",  # pyiceberg: another writer committed first
     }
 )
 
@@ -534,6 +535,11 @@ def non_retryable_cause(error: BaseException) -> BaseException | None:
         if _is_lasting(item):
             return item
     return error
+
+
+def temporary_cause(error: BaseException) -> BaseException | None:
+    """Return the temporary failure (see :func:`non_retryable_cause`) ``error`` wraps, if any."""
+    return next((item for item in _error_chain(error) if _is_transient(item)), None)
 
 
 def _is_lasting(error: BaseException) -> bool:

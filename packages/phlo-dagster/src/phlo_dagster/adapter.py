@@ -80,6 +80,8 @@ from phlo.hooks.step_try import step_try_scope
 from phlo.logging import get_logger, setup_logging
 from phlo.orchestrators.execution import (
     NonRetryableRunError,
+    failure_detail,
+    measured_work,
     refuse_unapproved_publish,
     run_asset_function,
     run_group_function,
@@ -87,7 +89,7 @@ from phlo.orchestrators.execution import (
 )
 from phlo.orchestrators.wap.launch import bind_wap_audit
 from phlo.plugins.base import OrchestratorAdapterPlugin, PluginMetadata
-from phlo.runs.capture import capture_user_output, user_error_location
+from phlo.runs.capture import capture_user_output, describe_error
 
 from phlo_dagster.asset_diagnostics import raise_duplicate_asset_specs_if_present
 
@@ -991,8 +993,11 @@ def _execute_asset(
                     except Exception as exc:
                         # Annotating the step must never replace the error itself.
                         with suppress(Exception):
-                            step_event.set(**user_error_location(exc))
+                            step_event.set(**describe_error(exc))
                         raise
+                if run_results is not None:
+                    # A grouped build already did the work; this step only reports it.
+                    step_event.set(**measured_work(results))
                 _report_asset_results(context, spec, runtime, results)
         except dg.Failure as exc:
             deferred_failure = exc
@@ -1072,6 +1077,7 @@ def _report_asset_results(
             partition_key=runtime.partition_key,
         )
         raise dg.Failure(
-            description=f"Asset run reported status '{result.status}'",
+            description=failure_detail(result.metadata)
+            or f"Asset run reported status '{result.status}'",
             metadata=metadata,
         )

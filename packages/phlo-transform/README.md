@@ -205,7 +205,7 @@ A project can keep a dbt project and a native workspace side by side:
 
 ```bash
 phlo transform use phlo-transform   # writes .phlo/transformation-provider
-phlo services restart dagster       # reload the asset graph
+phlo services restart --service dagster-code       # reload the asset graph
 phlo transform use dbt              # switch back
 phlo transform use --unset          # follow install defaults
 ```

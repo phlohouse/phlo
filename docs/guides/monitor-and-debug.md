@@ -246,7 +246,7 @@ phlo tables list
 phlo tables history raw.events
 ```
 
-Lineage shows upstream and downstream assets, metrics summarises platform measurements, and catalog history proves whether a successful snapshot was committed.
+`phlo lineage` comes from the `phlo-lineage` package, which `phlo[defaults]` does not include: add it with `uv add phlo-lineage`. Lineage shows upstream and downstream assets, metrics summarises platform measurements, and catalog history proves whether a successful snapshot was committed.
 
 ## 6. Reproduce one partition
 
