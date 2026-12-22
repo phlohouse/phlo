@@ -334,6 +334,7 @@ def test_a_column_removed_from_the_schema_does_not_come_back_on_a_retry(tmp_path
 
     def load(record_id: int, columns: dict[str, Any]) -> list[str]:
         @dlt.resource(name="records", columns=columns)
+        # reason: dlt finds an incremental cursor by reading the parameter default.
         def records(cursor=dlt.sources.incremental("id", initial_value=0)):  # noqa: B008
             cursors.append(cursor.last_value)
             yield [{"id": record_id}]

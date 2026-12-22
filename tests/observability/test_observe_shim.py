@@ -478,6 +478,7 @@ def test_an_empty_endpoint_sends_events_nowhere(monkeypatch: pytest.MonkeyPatch)
     """A stack with no observer passes an empty endpoint, which is not an address."""
     sdk = phlo_observe._import_optional("phlo_observe")
     if sdk is None:
+        # reason: the SDK is optional, and without it there is no endpoint to hide.
         pytest.skip("phlo-observe SDK is not installed")
     monkeypatch.setenv("OBSERVE_HTTP_ENDPOINT", "")
     monkeypatch.setenv("PHLO_OBSERVE_PRETTY", "true")

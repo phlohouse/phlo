@@ -288,6 +288,7 @@ def test_asset_with_trino(
 # Test modules import these helpers by name, and pytest would otherwise collect
 # them as tests of their own and fail on their parameters.
 for _helper in (test_asset_execution, test_asset_with_catalog, test_asset_with_trino):
+    # reason: ty rejects assigning an unknown attribute to a function directly.
     setattr(_helper, "__test__", False)  # noqa: B010
 
 

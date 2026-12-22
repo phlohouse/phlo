@@ -7,6 +7,7 @@ readable message and never leak an unhandled traceback.
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import Any
 
 from click.testing import CliRunner
 
@@ -52,7 +53,7 @@ def test_contracts_snapshot_stores_an_exported_contract_in_the_project_database(
         def __init__(self, url: str) -> None:
             self.url = url
 
-        def snapshot_schema(self, table, schema, **_kwargs) -> str:  # noqa: ANN001, ANN003
+        def snapshot_schema(self, table: str, schema: Any, **_kwargs: object) -> str:
             stored.append((self.url, table, [field.name for field in schema.fields]))
             return "snapshot-1"
 
