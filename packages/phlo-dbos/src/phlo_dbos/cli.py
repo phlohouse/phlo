@@ -494,6 +494,8 @@ def status(ctx: click.Context, output_json: bool) -> None:
     rows: list[dict[str, Any]] = []
     for key in sorted(spec.key for unit in project.units for spec in unit):
         run = latest.get(key)
+        if run and run["finished_at"] and loaded.get(key, 0) > run["finished_at"]:
+            run = None  # Loaded since, by another stack this project was on.
         # Without a run here, its data came from the orchestrator the project used before.
         state = run["state"] if run else "loaded" if key in loaded else None
         if run and state in {"running", "waiting"} and run["launch_id"] in interrupted:

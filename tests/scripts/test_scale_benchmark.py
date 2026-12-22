@@ -147,7 +147,7 @@ def test_generated_events_are_deterministic_and_unique_per_partition(tmp_path) -
 
 def test_report_fails_over_budget_and_on_unmeasured_steps() -> None:
     envelope = bench.Envelope(
-        stack="lakehouse",
+        stack="lake",
         host={},
         workload=SMALL,
         budgets={"ingest_seconds": 10.0, "dbt_build_seconds": 20.0},
@@ -171,7 +171,7 @@ def test_report_fails_over_budget_and_on_unmeasured_steps() -> None:
 
 
 def test_error_fails_the_report() -> None:
-    envelope = bench.Envelope(stack="lakehouse", host={}, workload=SMALL, budgets={})
+    envelope = bench.Envelope(stack="lake", host={}, workload=SMALL, budgets={})
     report = bench.Report(envelope)
     report.error = "ScaleBenchmarkError: dbt built 3 relations"
 

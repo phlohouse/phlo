@@ -36,6 +36,7 @@ def test_leaf_keys_are_dbt_compatible_and_deps_use_same_map(
     assert specs[1].deps == ["stg_orders"]
     assert specs[1].group == "analytics"
     assert specs[1].metadata["transform_model"] == "analytics.orders"
+    assert specs[1].metadata["phlo/relation"] == "analytics.orders"
     assert specs[1].metadata["transform_engine"] == "phlo-transform"
     # Declared role and ability, read by shared code instead of the engine name.
     assert is_transform(specs[1])

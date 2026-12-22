@@ -174,14 +174,14 @@ def test_install_reports_the_installed_binary(
 ) -> None:
     binary = cli_env / "phlo-transform"
     built: list[bool] = []
-    downloaded: list[str] = []
+    downloaded: list[bool] = []
     monkeypatch.setattr(
         cli_plugin, "install_from_source", lambda *args, **kwargs: built.append(True) or binary
     )
     monkeypatch.setattr(
         cli_plugin,
         "install_binary",
-        lambda *args, version, **kwargs: downloaded.append(version) or binary,
+        lambda *args, **kwargs: downloaded.append(kwargs["force"]) or binary,
     )
     monkeypatch.setattr(
         cli_plugin, "binary_version", lambda *args, **kwargs: "phlo-transform 0.1.0"
@@ -192,11 +192,11 @@ def test_install_reports_the_installed_binary(
     assert result.exit_code == 0, result.output
     assert "Installed" in result.output
     assert "phlo-transform 0.1.0" in result.output
-    assert built == [True] and downloaded == []
+    assert downloaded == [False] and built == []
 
-    result = CliRunner().invoke(cli_plugin.transform_group, ["install", "--release", "0.1.0"])
+    result = CliRunner().invoke(cli_plugin.transform_group, ["install", "--from-source"])
     assert result.exit_code == 0, result.output
-    assert downloaded == ["0.1.0"]
+    assert built == [True] and downloaded == [False]
 
 
 def test_use_unset_removes_the_marker(cli_env: Path) -> None:

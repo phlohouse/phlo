@@ -1028,6 +1028,15 @@ def test_schema_migrate_scaffold_rejects_invalid_contract_before_discovery(
         assert not Path(".phlo/migrations").exists()
 
 
+def test_a_store_without_contracts_has_none_to_refresh(monkeypatch) -> None:
+    registry = SimpleNamespace(
+        list=lambda family: [] if family == "schema_migrator" else [object()]
+    )
+    monkeypatch.setattr(schema_migrate_commands, "get_capability_registry", lambda: registry)
+    monkeypatch.setattr(schema_migrate_commands, "discover_capabilities", lambda: None)
+    assert schema_migrate_commands.refresh_contracts_for_selection(selection="dlt_orders") == 0
+
+
 def test_refresh_contracts_skips_missing_tables_without_warning(monkeypatch) -> None:
     """First materialization can refresh before the Iceberg table exists."""
 
@@ -1048,7 +1057,9 @@ def test_refresh_contracts_skips_missing_tables_without_warning(monkeypatch) -> 
         metadata = {"table_name": "raw.orders"}
 
     class FakeRegistry:
-        def list(self, family: str) -> list[FakeAsset]:
+        def list(self, family: str) -> list:
+            if family == "schema_migrator":
+                return [SimpleNamespace(name="iceberg")]
             assert family == "asset"
             return [FakeAsset()]
 
@@ -1101,6 +1112,8 @@ def test_refresh_contracts_covers_the_selection_and_discovers_once(
 
     class FakeRegistry:
         def list(self, family: str) -> list[SimpleNamespace]:
+            if family == "schema_migrator":
+                return [SimpleNamespace(name="iceberg")]
             assert family == "asset"
             return [
                 asset("dlt_orders", "raw.orders"),

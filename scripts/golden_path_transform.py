@@ -68,11 +68,15 @@ from raw.events
 where event_id like '%-{partition}'
 group by name
 """
-# The stack's phlo extra, the query engine the API answers with, and the
+# The stack's phlo extras on Dagster, the query engine the API answers with, and the
 # services that must not run on it.
 STACKS = {
-    "ducklake": {"extra": "ducklake", "engine": "duckdb", "absent": {"trino", "nessie", "minio"}},
-    "lakehouse": {"extra": "defaults", "engine": "trino", "absent": set()},
+    "puddle": {
+        "extras": ("puddle", "dagster"),
+        "engine": "duckdb",
+        "absent": {"trino", "nessie", "minio"},
+    },
+    "lake": {"extras": ("defaults",), "engine": "trino", "absent": set()},
 }
 # Services built from the Dagster and API Dockerfiles: they carry the engine.
 ENGINE_SERVICES = ("dagster", "dagster-code", "dagster-daemon", "phlo-api")
@@ -101,7 +105,7 @@ def _setup_venv(run: GoldenPathRun) -> Path:
     python = project_dir / ".venv" / "bin" / "python"
     run_command(["uv", "venv", "--python", "3.12", str(project_dir / ".venv")], cwd=project_dir)
     install = ["uv", "pip", "install", "--python", str(python), "-e", str(run.phlo_source)]
-    for extra in (_stack(run)["extra"], "transform"):
+    for extra in (*_stack(run)["extras"], "transform"):
         for spec in stack_extra_packages(run.phlo_source, extra):
             install.extend(["-e", spec])
     run_command(install, cwd=project_dir, timeout=900)
@@ -154,6 +158,8 @@ def _init_project(run: GoldenPathRun) -> None:
             run.project_name,
             "--stack",
             stack,
+            "--orchestrator",
+            "dagster",
             "--transform",
             "phlo-transform",
             "--template",

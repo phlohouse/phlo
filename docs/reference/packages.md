@@ -34,7 +34,7 @@ Each package's support status (supported, preview, or development only), whether
 | `phlo-traefik` | Reverse proxy |
 | `phlo-airbyte` | Airbyte connections as ingestion assets |
 | `phlo-airflow` | Apache Airflow orchestration |
-| `phlo-dbos` | Runs on this machine without a server or Docker, or as one service of the lakehouse stack |
+| `phlo-dbos` | Runs on this machine without a server or Docker, or as one service of a pond or a lake |
 | `phlo-fivetran` | Fivetran integration |
 | `phlo-snowflake` | Snowflake query engine and warehouse connection |
 | `phlo-bigquery` | BigQuery warehouse connection |
@@ -192,7 +192,7 @@ Runs a project's assets, checks and schedules on Apache Airflow 3.4 in place of 
 
 Runs a project's assets, checks and schedules in phlo's own processes through [DBOS](https://github.com/dbos-inc/dbos-transact-py), a library that checkpoints each step in a database, in place of Dagster (ADR 0136). Install with `uv add phlo-dbos` (or `phlo[dbos]`). Support tier: preview. Settings class: `DbosSettings`.
 
-**Enable:** `phlo init <name> --orchestrator dbos` (DuckLake stack, no Docker), or with `--stack lakehouse` (adds the `dbos-worker` service); `PHLO_ORCHESTRATOR: dbos` in `phlo.yaml` picks it when several orchestrators are installed. **Settings:** `PHLO_DBOS_DATABASE_URL` (default: a SQLite file at `.phlo/dbos/runs.sqlite`), `PHLO_DBOS_MAX_CONCURRENCY` (default `8`), `PHLO_DBOS_MAX_LAUNCHES` (default `4`), `PHLO_DBOS_HISTORY_DAYS` (default `90`). **Runs as:** `phlo materialize` runs assets in its own process; `phlo worker` runs schedules, watches, alerts and retention, and publishes under Write-Audit-Publish. On the lakehouse stack both run in `dbos-worker`. See [Run phlo without Docker on DBOS](../guides/run-phlo-on-dbos.md).
+**Enable:** `phlo init <name> --stack puddle` (no Docker) or `--stack pond`, which start on it, or `--stack lake --orchestrator dbos`; a pond and a lake add the `dbos-worker` service; `PHLO_ORCHESTRATOR: dbos` in `phlo.yaml` picks it when several orchestrators are installed. **Settings:** `PHLO_DBOS_DATABASE_URL` (default: a SQLite file at `.phlo/dbos/runs.sqlite`), `PHLO_DBOS_MAX_CONCURRENCY` (default `8`), `PHLO_DBOS_MAX_LAUNCHES` (default `4`), `PHLO_DBOS_HISTORY_DAYS` (default `90`). **Runs as:** `phlo materialize` runs assets in its own process; `phlo worker` runs schedules, watches, alerts and retention, and publishes under Write-Audit-Publish. On the lakehouse stack both run in `dbos-worker`. See [Run phlo without Docker on DBOS](../guides/run-phlo-on-dbos.md).
 
 ## phlo-fivetran
 
@@ -254,7 +254,7 @@ Provides DuckDB as the `query_engine` and `read_only_query` capabilities and the
 
 Provides DuckLake as the `table_store`, `catalog` and `catalog_scanner` capabilities. Install with `uv add phlo-ducklake`. Support tier: supported. Settings class: `DuckLakeSettings`.
 
-**Enable:** `phlo init --stack ducklake`, or set `table_store: ducklake` and `catalog: ducklake`. **Settings:** `DUCKLAKE_CATALOG`, `DUCKLAKE_METADATA_SCHEMA`, `DUCKLAKE_DATA_PATH`, `DUCKLAKE_CATALOG_NAME`, `DUCKLAKE_DEFAULT_NAMESPACE`. **Runs through Dagster as:** ingestion writes on local Parquet; no service.
+**Enable:** `phlo init --stack puddle` or `--stack pond`, or set `table_store: ducklake` and `catalog: ducklake`. **Settings:** `DUCKLAKE_CATALOG`, `DUCKLAKE_METADATA_SCHEMA`, `DUCKLAKE_DATA_PATH`, `DUCKLAKE_CATALOG_NAME`, `DUCKLAKE_DEFAULT_NAMESPACE`. **Runs through Dagster as:** ingestion writes on local Parquet; no service.
 
 ## phlo-grafana
 

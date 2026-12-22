@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -301,6 +302,18 @@ def test_tables_copy_between_lakes(store: DuckLakeResource, tmp_path: Path) -> N
         "rows_inserted": 3,
         "rows_deleted": 3,
     }
+
+    # Another engine may have typed a column differently since: replacing takes its columns too.
+    wider = export.schema.set(1, pa.field("name", pa.int64()))
+    pq.write_table(
+        pa.table({"id": [9], "name": [5], "ts": [NOW]}).cast(wider), tmp_path / "wider.parquet"
+    )
+    retyped = dataclasses.replace(export, schema=wider, files=(tmp_path / "wider.parquet",), rows=1)
+    assert other.import_table(export=retyped, replace=True) == {
+        "rows_inserted": 1,
+        "rows_deleted": 3,
+    }
+    assert other.observe_table_schema(table_name="raw.events").field("name").type == pa.int64()
 
 
 def test_deduplication_runs_in_utc_whatever_the_host_timezone(monkeypatch) -> None:

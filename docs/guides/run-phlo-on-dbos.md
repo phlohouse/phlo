@@ -2,20 +2,20 @@
 
 This guide runs a phlo project on one machine with nothing else started: no Docker, no orchestrator server, no web services. Tables are DuckLake files on disk, queries run in DuckDB, and [DBOS](https://github.com/dbos-inc/dbos-transact-py), a Python library, keeps track of runs in a database file. Your workflow code does not change.
 
-A project on the Iceberg lakehouse stack can use DBOS too. It still needs Docker for its catalogue and query engine, with one small service in place of Dagster's: see [Use DBOS with the lakehouse stack](#use-dbos-with-the-lakehouse-stack).
+That is a [puddle](run-a-puddle-or-pond.md), which starts on DBOS. A pond does too, and a lake can: both need Docker for their catalogue and storage, with one small service in place of Dagster's. See [Use DBOS with services](#use-dbos-with-services).
 
 phlo-dbos is a preview package. What it does not do is listed under [Limits](#limits).
 
 ## Start a project
 
 ```bash
-uvx --from "phlo[defaults]" phlo init notes --orchestrator dbos --template csv-batch
+uvx --from "phlo[defaults]" phlo init notes --stack puddle --template csv-batch
 cd notes && uv sync
 uv run phlo materialize dlt_events
 uv run phlo duckdb query "select * from lake.raw.events limit 10"
 ```
 
-`--orchestrator dbos` starts on the DuckLake stack, depends on `phlo[ducklake-core,dbos]` and writes `PHLO_ORCHESTRATOR: dbos` to `phlo.yaml`.
+`--stack puddle` depends on `phlo[puddle,dbos,transform]` and writes `PHLO_ORCHESTRATOR: dbos` to `phlo.yaml`.
 
 ## Run assets
 
@@ -95,16 +95,16 @@ TimeoutStopSec=60
 WantedBy=multi-user.target
 ```
 
-## Use DBOS with the lakehouse stack
+## Use DBOS with services
 
 ```bash
-uvx --from "phlo[defaults]" phlo init shop --orchestrator dbos --stack lakehouse
+uvx --from "phlo[defaults]" phlo init shop --stack lake --orchestrator dbos
 cd shop && uv sync
 uv run phlo services init && uv run phlo services start
 uv run phlo materialize dlt_events
 ```
 
-The catalogue and the query engine are reached from inside Docker, so this project enables one service more in `phlo.yaml`:
+A pond (`--stack pond`) is set up this way too. The catalogue and storage are reached from inside Docker, so these projects enable one service more in `phlo.yaml`:
 
 ```yaml
 services:
@@ -165,13 +165,13 @@ SQLite is enough for one machine. Use Postgres when the project runs from severa
 uv run phlo secrets set PHLO_DBOS_DATABASE_URL   # postgresql://user:password@host/database
 ```
 
-The database user needs to be able to create schemas. Several projects can share the database: each has its own schema, named after the project. The lake must be shared too: see [Run locally with DuckLake and DuckDB](run-locally-with-ducklake.md) for a Postgres catalogue and data in a bucket.
+The database user needs to be able to create schemas. Several projects can share the database: each has its own schema, named after the project. The lake must be shared too: see [Run a puddle or a pond](run-a-puddle-or-pond.md) for a Postgres catalogue and data in a bucket.
 
 If Postgres goes away, runs stop at once, because another machine may take over their work. The worker waits for the database to come back and carries on with them.
 
 ## Move an existing project
 
-A DuckLake project on Dagster moves by changing its dependency to `phlo[ducklake-core,dbos]` and setting `PHLO_ORCHESTRATOR: dbos` under `env:` in `phlo.yaml`. Tables stay where they are. Take the record of loaded days along, or DBOS shows them as missing, and loading one again doubles its rows in a table with `merge_strategy="append"`:
+A DuckLake project on Dagster moves by changing its dependency to `phlo[puddle,dbos]` and setting `PHLO_ORCHESTRATOR: dbos` under `env:` in `phlo.yaml`. Tables stay where they are. Take the record of loaded days along, or DBOS shows them as missing, and loading one again doubles its rows in a table with `merge_strategy="append"`:
 
 ```bash
 uv run phlo migrate history save --local   # before the change, where Dagster ran with phlo dev
@@ -182,10 +182,10 @@ Leave out `--local` when Dagster ran in Docker. `phlo status` then shows those a
 
 The old orchestrator's list of runs and its schedule positions stay behind: each schedule starts from its next time.
 
-A lakehouse project moves by depending on `phlo[lakehouse-core,dbos]` in place of `phlo[defaults]`, setting `PHLO_ORCHESTRATOR: dbos`, enabling `dbos-worker` as above, and running `phlo services init` and `phlo services start`.
+A project on a lake moves by depending on `phlo[lake,dbos]` in place of `phlo[defaults]`, setting `PHLO_ORCHESTRATOR: dbos`, enabling `dbos-worker` as above, and running `phlo services init` and `phlo services start`.
 
 ## Limits
 
-- Write-Audit-Publish and `approve=` holds need a catalogue with branches, such as the lakehouse stack's Nessie. DuckLake has none, so a DuckLake project with `wap.enabled` refuses to run.
+- Write-Audit-Publish and `approve=` holds need a catalogue with branches, such as a lake's Nessie. DuckLake has none, so a DuckLake project with `wap.enabled` refuses to run.
 - A project without services has no Observatory. Use `phlo status` and `phlo logs`.
 - Until phlo-dbos is released, the `dbos-worker` image is built on your machine from the package.

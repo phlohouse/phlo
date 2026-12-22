@@ -11,8 +11,9 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from typing import cast
+from urllib.parse import quote
 
-from phlo.connect import ConnectContext, ConnectCredential, ConnectEndpoint
+from phlo.connect import ConnectContext, ConnectCredential, ConnectEndpoint, secret_ref
 
 from phlo_ducklake.settings import DuckLakeSettings
 
@@ -21,7 +22,13 @@ _FILES = (
     "table, and READ_ONLY is the tool's own promise."
 )
 _SINGLE = "A duckdb catalogue file opens in one process at a time: stop the stack's writers first."
-_PASSWORD = re.compile(r"(password=)\S+", re.IGNORECASE)
+_PASSWORD = re.compile(r"(password=|://[^/@:]+:)('[^']*'|[^\s@]+)", re.IGNORECASE)
+
+
+_DATABASE_USER = (
+    "The catalogue is opened as the stack's own PostgreSQL user, which can change it and "
+    "everything else in that database."
+)
 
 
 def _uses_ducklake(config: Mapping[str, object]) -> bool:
@@ -39,6 +46,17 @@ def _has_own_keys(context: ConnectContext) -> bool:
         name in context.env
         for name in ("DUCKLAKE_S3_ACCESS_KEY_ID", "DUCKLAKE_S3_SECRET_ACCESS_KEY")
     )
+
+
+def _project_database(context: ConnectContext) -> str:
+    """Where a tool outside the stack finds the project's PostgreSQL, its password by name."""
+    host = context.env.get("POSTGRES_HOST") or "postgres"
+    port = context.env.get("POSTGRES_PORT") or "5432"
+    if context.has_service(host) and (published := context.published_port(host, 5432)):
+        host, port = context.host, str(published.port)
+    user = quote(context.env.get("POSTGRES_USER") or "phlo", safe="")
+    database = quote(context.env.get("POSTGRES_DB") or "phlo", safe="")
+    return f"postgresql://{user}:{secret_ref('POSTGRES_PASSWORD')}@{host}:{port}/{database}"
 
 
 class DuckLakeConnectEndpoint:
@@ -61,14 +79,18 @@ class DuckLakeConnectEndpoint:
             in {"1", "true", "yes", "on"},
         )
         settings._lake_root = context.project_root
-        backend, location = settings.catalog()
         warnings = [_FILES]
-        if backend in {"sqlite", "duckdb"}:
-            location = context.display_path(location)
+        if settings.in_project_database:
+            backend, location = "postgres", _project_database(context)
+            warnings.append(_DATABASE_USER)
+        else:
+            backend, location = settings.catalog()
+            if backend in {"sqlite", "duckdb"}:
+                location = context.display_path(location)
+            else:
+                location = _PASSWORD.sub(r"\1***", location)
             if backend == "duckdb":
                 warnings.append(_SINGLE)
-        else:
-            location = _PASSWORD.sub(r"\1***", location)
         data_path = settings.data_path()
         credential = ConnectCredential(sign_in="file", access="read")
         properties = {
@@ -87,6 +109,7 @@ class DuckLakeConnectEndpoint:
             if settings.ducklake_s3_credential_chain:
                 properties["s3_provider"] = "credential_chain"
             elif not _has_own_keys(context) and (access := settings.bundled_access(data_path)):
+                properties["storage_address"] = "stack"
                 credential = ConnectCredential(
                     sign_in="access_key",
                     access="read",

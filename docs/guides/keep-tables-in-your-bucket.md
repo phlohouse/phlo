@@ -8,7 +8,7 @@ Supported today: Amazon S3 and S3-compatible services (`phlo-s3`), Google Cloud 
 
 - The bucket exists. Phlo writes under the location you give it and expects nothing else there.
 - You have an access key whose identity may list, read, write and delete objects under that location.
-- The project uses a stack that keeps tables in an object store (the default lakehouse stack: Iceberg, Nessie, Trino). The DuckLake stack keeps tables on local disk unless you give it a bucket: see [Run locally with DuckLake](run-locally-with-ducklake.md#keep-the-data-in-a-bucket).
+- The project uses a stack that keeps tables in an object store (the default, `lake`: Iceberg, Nessie, Trino). A puddle keeps tables on local disk and a pond in SeaweedFS unless you give them a bucket: see [Run a puddle or a pond](run-a-puddle-or-pond.md#keep-the-data-in-a-bucket).
 
 ## 1. Create the project
 

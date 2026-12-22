@@ -617,7 +617,7 @@ function DesktopCell({
 function FreshnessCell({ asset }: { asset: ApiAsset }) {
   const sourceLabel =
     asset.freshness_source === 'iceberg_snapshot'
-      ? 'Iceberg'
+      ? 'Table'
       : asset.freshness_source === 'dagster_materialization'
         ? 'Orchestrator'
         : (asset.freshness_reason?.replaceAll('_', ' ') ?? 'No evidence')
@@ -635,7 +635,7 @@ function FreshnessCell({ asset }: { asset: ApiAsset }) {
       : asset.freshness_observed_at
   const evidenceTitle = [
     asset.freshness_source === 'iceberg_snapshot'
-      ? 'Selected-ref Iceberg snapshot'
+      ? 'Selected-ref table snapshot'
       : asset.freshness_source === 'dagster_materialization'
         ? 'Accepted orchestrator materialization'
         : 'No observation',

@@ -16,7 +16,7 @@ phlo status
 phlo worker      # cron schedules, watches, alerts and retention
 ```
 
-A project on the lakehouse stack (`--stack lakehouse`) runs the same worker as one
+A project on a pond or a lake (`--stack pond`, `--stack lake`) runs the same worker as one
 service, `dbos-worker`, with Write-Audit-Publish, `approve=` holds and the Observatory.
 
 Preview. See the [guide](../../docs/guides/run-phlo-on-dbos.md),

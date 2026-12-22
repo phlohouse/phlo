@@ -12,7 +12,7 @@ cd shop && uv sync
 uv run phlo services init && uv run phlo services start
 ```
 
-`--orchestrator airflow` depends on `phlo[lakehouse-core,airflow]` (the default stack without Dagster) and writes `PHLO_ORCHESTRATOR: airflow` to `phlo.yaml`. `--stack ducklake --orchestrator airflow` does the same for the DuckLake stack.
+`--orchestrator airflow` depends on `phlo[lake,airflow]` (the default stack without Dagster) and writes `PHLO_ORCHESTRATOR: airflow` to `phlo.yaml`. `--stack puddle` and `--stack pond` take it too.
 
 The stack then runs three Airflow services on the project's Postgres, with credentials `phlo services init` generates:
 

@@ -26,7 +26,7 @@ from phlo.capabilities.interfaces import (
     QueryRows,
 )
 from phlo.capabilities.refs import is_owned_ref
-from phlo.exceptions import PhloConfigError
+from phlo.exceptions import PhloConfigError, redact_sensitive_text
 
 from phlo_duckdb.settings import get_settings
 
@@ -61,6 +61,14 @@ def attach_sql(attachment: EngineAttachment) -> str:
         f"ATTACH {quote_literal(attachment.path)} AS {quote_identifier(attachment.alias)}"
         + _options_sql(attachment.options)
     )
+
+
+def attach(conn: duckdb.DuckDBPyConnection, attachment: EngineAttachment) -> None:
+    """Attach ``attachment``; an error does not repeat the password in its address."""
+    try:
+        conn.execute(attach_sql(attachment))
+    except duckdb.Error as exc:
+        raise type(exc)(redact_sensitive_text(str(exc))) from None
 
 
 def _secret_value_sql(value: Any) -> str:
@@ -300,7 +308,7 @@ def open_connection(
         register_filesystems(conn, attachment)
         for index, secret in enumerate(attachment.secrets):
             conn.execute(secret_sql(f"phlo_{attachment.alias}_{index}", secret))
-        conn.execute(attach_sql(attachment))
+        attach(conn, attachment)
         use_attachment(conn, attachment)
     except Exception:
         conn.close()
@@ -353,7 +361,7 @@ class DuckDBEngine:
         try:
             for ref, alias in list(self._ref_catalogs.items()):
                 copy = table_store_attachment(read_only=True, ref=ref)
-                conn.execute(attach_sql(replace(copy, alias=alias)))
+                attach(conn, replace(copy, alias=alias))
             yield conn
         finally:
             conn.close()

@@ -1,5 +1,5 @@
 {
-  "field_count": 409,
+  "field_count": 408,
   "model_count": 61,
   "models": [
     {
@@ -3116,7 +3116,7 @@
           "alias": "ducklake_catalog",
           "annotation": "<class 'str'>",
           "default": "",
-          "description": "DuckLake catalogue as BACKEND:LOCATION (sqlite, postgres, mysql or duckdb). Empty means a SQLite file at .phlo/ducklake/catalog.sqlite in the project. A duckdb catalogue file allows only one process at a time.",
+          "description": "DuckLake catalogue as BACKEND:LOCATION (sqlite, postgres, mysql or duckdb). Empty means a SQLite file at .phlo/ducklake/catalog.sqlite in the project, and postgres alone means the project's own PostgreSQL. A duckdb catalogue file allows only one process at a time.",
           "environment_names": [
             "DUCKLAKE_CATALOG"
           ],
@@ -3171,7 +3171,7 @@
           "alias": "ducklake_metadata_schema",
           "annotation": "<class 'str'>",
           "default": "",
-          "description": "Schema of the catalogue database that holds DuckLake's own ducklake_* tables. Empty means the backend's default (public on Postgres). Set it, for example to ducklake, to keep them out of a schema a hosted Postgres exposes over its API. Not available with a sqlite catalogue. Set it before the lake is created.",
+          "description": "Schema of the catalogue database that holds DuckLake's own ducklake_* tables. Empty means ducklake in the project's own PostgreSQL, and the backend's default elsewhere (public on Postgres). Set it, for example to ducklake, to keep them out of a schema a hosted Postgres exposes over its API. Not available with a sqlite catalogue. Set it before the lake is created.",
           "environment_names": [
             "DUCKLAKE_METADATA_SCHEMA"
           ],
@@ -4917,17 +4917,6 @@
             "PHLO_TRANSFORM_JOBS"
           ],
           "name": "jobs",
-          "required": false
-        },
-        {
-          "alias": "AliasChoices(choices=['PHLO_TRANSFORM_RELEASE_VERSION'])",
-          "annotation": "<class 'str'>",
-          "default": "0.1.0",
-          "description": "Release whose portable binary phlo transform install downloads.",
-          "environment_names": [
-            "PHLO_TRANSFORM_RELEASE_VERSION"
-          ],
-          "name": "release_version",
           "required": false
         },
         {

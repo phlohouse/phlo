@@ -1339,7 +1339,7 @@ def start_lakehouse(args: argparse.Namespace) -> Lakehouse:
         shutil.rmtree(project_dir)
     project_dir.parent.mkdir(parents=True, exist_ok=True)
     lake = Lakehouse(project_dir, args.orchestrator)
-    init = ["init", project_dir.name, "--template", "csv-batch", "--stack", "lakehouse"]
+    init = ["init", project_dir.name, "--template", "csv-batch", "--stack", "lake"]
     if args.orchestrator != "dagster":
         init += ["--orchestrator", args.orchestrator]
     subprocess.run([lake.phlo_bin, *init], cwd=project_dir.parent, check=True, timeout=300)

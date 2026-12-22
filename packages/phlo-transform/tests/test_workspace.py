@@ -11,6 +11,7 @@ from phlo_transform import workspace as workspace_module
 from phlo_transform.binary import Invocation
 from phlo_transform.settings import TransformSettings
 from phlo_transform.workspace import (
+    WorkspaceModel,
     discover_workspaces,
     find_workspace,
     load_workspace,
@@ -118,3 +119,31 @@ def test_list_failure_reports_engine_error(tmp_path: Path, monkeypatch: pytest.M
 
     with pytest.raises(PhloCapabilitySetupError, match="could not list the workspace"):
         load_workspace(tmp_path, TransformSettings(_project_root=tmp_path))
+
+
+@pytest.mark.parametrize(
+    ("target", "materialization", "relation"),
+    [
+        ("gold.orders", "table", "gold.orders"),
+        ("lake.gold.orders", "view", "gold.orders"),
+        ("gold.orders", "ephemeral", None),
+        ("gold.big-orders", "table", None),
+        ("orders", "table", None),
+    ],
+)
+def test_a_model_names_the_table_it_builds(
+    target: str, materialization: str, relation: str | None
+) -> None:
+    model = WorkspaceModel(
+        id="model://m",
+        name="m",
+        namespace="gold",
+        materialization=materialization,
+        target=target,
+        version="1",
+        path=None,
+        tags=(),
+        depends_on=(),
+        sources=(),
+    )
+    assert model.relation == relation

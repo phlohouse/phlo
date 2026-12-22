@@ -105,25 +105,24 @@ def transform_group() -> None:
 
 @transform_group.command("install")
 @click.option(
-    "--release",
-    "release",
-    default=None,
-    help="Download this published release instead of building the pinned engine revision.",
+    "--from-source",
+    is_flag=True,
+    help="Build the engine with Rust's cargo instead of downloading it (15 to 20 minutes).",
 )
-@click.option("--version", "legacy_version", default=None, hidden=True)
 @click.option("--force", is_flag=True, help="Replace an already installed binary.")
 @json_option
-def install_cmd(
-    output_json: bool, release: str | None, legacy_version: str | None, force: bool
-) -> None:
-    """Install the engine into .phlo/bin: the pinned revision, built with cargo."""
+def install_cmd(output_json: bool, from_source: bool, force: bool) -> None:
+    """Install the engine this phlo is tested with into .phlo/bin.
+
+    Commands outside the stack download it by themselves when they first need
+    it; use this to have it ready before then.
+    """
     enforce_surface_mutation_authorization("transform.install", get_transform_adapter)
     settings = _settings()
-    release = release or legacy_version
-    if release:
-        binary = install_binary(_project_root(), settings, version=release, force=force)
-    else:
+    if from_source:
         binary = install_from_source(_project_root(), settings, force=force)
+    else:
+        binary = install_binary(_project_root(), force=force)
     reported = binary_version(binary, settings)
     if output_json:
         echo_json({"binary": str(binary), "version": reported or None})

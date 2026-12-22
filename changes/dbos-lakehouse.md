@@ -1,5 +1,5 @@
 ### Added
-- phlo-dbos: run a lakehouse stack on DBOS. `phlo init <name> --orchestrator dbos --stack lakehouse`
+- phlo-dbos: run a lake on DBOS. `phlo init <name> --stack lake --orchestrator dbos`
   adds one service, `dbos-worker`, in place of Dagster's; `phlo materialize` and `phlo status` run in it
 - phlo-dbos: Write-Audit-Publish, `approve=` holds and `phlo materialize --wait`. The process that
   runs the assets publishes them, so the command ends with the data published or says why it is not

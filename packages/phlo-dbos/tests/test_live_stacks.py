@@ -1,0 +1,101 @@
+"""Live test: the puddle and pond stacks as ``phlo init`` writes them.
+
+Each starts a fresh project with nothing but ``--stack``, loads data with dlt,
+builds a phlo-transform model from it and reads the result back. A puddle does
+that on this machine with no container running. A pond does it in its worker
+container, and must leave the catalogue in the stack's PostgreSQL and the
+tables' files in SeaweedFS, with nothing of the lake on disk.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+
+import pytest
+import requests
+from phlo_testing.live import LiveProject, live_project, wait_until
+from pyarrow import fs
+
+pytestmark = [pytest.mark.integration, pytest.mark.live]
+
+DAY = "2025-01-15"
+MODEL = """select name, count(*) as events, sum(value) as total
+from raw.events
+group by name
+"""
+ROWS = [
+    {"name": "alpha", "events": 1, "total": 10},
+    {"name": "beta", "events": 1, "total": 20},
+]
+
+
+def _build(project: LiveProject) -> None:
+    project.write("transforms/gold/by_name.sql", MODEL)
+    project.write(
+        "phlo.toml",
+        '[transform]\ndefault_materialization = "table"\n\n'
+        '[phlo_transform.sources]\n"raw.events" = "dlt_events"\n',
+    )
+    project.phlo("materialize", "+by_name", "--partition", DAY, timeout=900)
+
+
+def _rows(project: LiveProject, sql: str) -> list[dict[str, object]]:
+    return project.phlo_json("duckdb", "query", sql)
+
+
+def test_a_puddle_needs_no_containers() -> None:
+    with live_project("puddle", template="csv-batch", stack="puddle", services=False) as project:
+        _build(project)
+        _build(project)  # Loading a day again replaces it.
+        assert _rows(project, "select * from gold.by_name order by name") == ROWS
+        assert (project.phlo_dir / "ducklake" / "catalog.sqlite").is_file()
+        assert not (project.phlo_dir / "docker-compose.yml").exists()
+
+
+@pytest.fixture(scope="module")
+def pond() -> Iterator[LiveProject]:
+    with live_project("pond", template="csv-batch", stack="pond", dev=True) as project:
+        # The workspace has every package installed; these are a pond's own services.
+        project.start("seaweedfs", "dbos-worker", "phlo-api", build=True, ready_timeout=900)
+        _build(project)
+        yield project
+
+
+def test_a_pond_is_read_from_this_machine_and_through_the_api(pond: LiveProject) -> None:
+    sql = "select * from gold.by_name order by name"
+    assert _rows(pond, sql) == ROWS
+
+    api = pond.url("phlo-api")
+    environments = requests.get(f"{api}/api/v1/environments", timeout=30).json()
+    query = {"env": environments["default_environment"]}
+    session = requests.post(f"{api}/api/v1/queries", params=query, json={"sql": sql}, timeout=30)
+    path = f"{api}/api/v1/queries/{session.json()['id']}"
+
+    def finished() -> dict:
+        found = requests.get(path, params=query, timeout=30).json()
+        return found if found["status"] in {"completed", "failed", "cancelled"} else {}
+
+    assert wait_until(finished, describe="the query")["result"]["rows"] == ROWS
+    preview = requests.get(f"{api}/api/v1/assets/by_name/preview", params=query, timeout=60)
+    assert len(preview.json()["rows"]) == len(ROWS)
+
+
+def test_a_pond_keeps_its_lake_in_postgres_and_seaweedfs(pond: LiveProject) -> None:
+    tables = pond.psql("select table_name from ducklake.ducklake_table order by 1")
+    assert tables.split() == ["by_name", "events"]
+    # Rows this few stay in the catalogue until they are flushed to files.
+    pond.phlo("duckdb", "query", "CALL ducklake_flush_inlined_data('lake')")
+    store = fs.S3FileSystem(
+        endpoint_override=f"127.0.0.1:{pond.host_port('seaweedfs', 8333)}",
+        scheme="http",
+        access_key=pond.setting("SEAWEEDFS_ACCESS_KEY", "phloadmin"),
+        secret_key=pond.secret("SEAWEEDFS_SECRET_KEY"),
+        region="us-east-1",
+    )
+    files = store.get_file_info(fs.FileSelector("lake/ducklake", recursive=True))
+    assert any(info.path.endswith(".parquet") for info in files)
+    assert not (pond.phlo_dir / "ducklake").exists()
+
+
+def test_a_ponds_worker_is_running(pond: LiveProject) -> None:
+    assert "Worker: running" in pond.phlo("status").stdout

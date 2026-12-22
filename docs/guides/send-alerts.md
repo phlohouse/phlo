@@ -11,7 +11,7 @@ Phlo sends no alerts until you ask. One line in `phlo.yaml` turns alerting on, a
 ## Before you start
 
 - A project with the stack running (`phlo services start`).
-- `phlo-alerting`, which `phlo[defaults]` and `phlo[ducklake]` include.
+- `phlo-alerting`, which every stack includes.
 - Somewhere to send alerts: a Slack incoming webhook, any HTTPS webhook, an SMTP server or a PagerDuty routing key.
 
 ## 1. Keep the destination in a secret

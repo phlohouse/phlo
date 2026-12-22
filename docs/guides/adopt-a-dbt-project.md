@@ -16,7 +16,7 @@ Run a dry run from the Phlo project folder:
 uv run phlo dbt adopt ../analytics-dbt --source-schema raw --dry-run
 ```
 
-Phlo reads which warehouse the project was written for from the adapter `type` in its own dbt profile (`profiles.yml` next to the project, in `DBT_PROFILES_DIR` or in `~/.dbt`). Only the adapter type and schema are read; no credential is copied. Pass `--from snowflake` (or `bigquery`, `databricks`, `postgres` ...) when no profile is available. The target is the engine Phlo runs dbt on, so a `--stack ducklake` project ports to DuckDB and the default stack ports to Trino. `--to` overrides it.
+Phlo reads which warehouse the project was written for from the adapter `type` in its own dbt profile (`profiles.yml` next to the project, in `DBT_PROFILES_DIR` or in `~/.dbt`). Only the adapter type and schema are read; no credential is copied. Pass `--from snowflake` (or `bigquery`, `databricks`, `postgres` ...) when no profile is available. The target is the engine Phlo runs dbt on, so a puddle or a pond (`--stack puddle`, `--stack pond`) ports to DuckDB and the default, a lake, ports to Trino. `--to` overrides it.
 
 ## 2. Adopt the project
 
@@ -87,4 +87,4 @@ dbt models, seeds and snapshots become Dagster assets and dbt tests become asset
 
 - [Transform with dbt](transform-with-dbt.md) for how dbt runs in Phlo.
 - [Ingest data](ingest-data.md) and [Sync Fivetran connections](sync-fivetran-connections.md) for loading the source tables.
-- [Run locally with DuckLake](run-locally-with-ducklake.md) for the DuckDB stack.
+- [Run a puddle or a pond](run-a-puddle-or-pond.md) for the DuckDB stacks.

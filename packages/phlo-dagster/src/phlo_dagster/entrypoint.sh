@@ -37,8 +37,8 @@ if [ "$PHLO_DEV_MODE" = "true" ] && [ -f /opt/phlo-dev/pyproject.toml ]; then
     # Install phlo into the target Python environment, degrading through weaker
     # install modes (defaults extra -> editable -> non-editable). A total
     # failure only warns rather than aborting bootstrap.
-    # The phlo extras the mounted project depends on (phlo[ducklake] for the local
-    # stack); a project that names none gets the default stack.
+    # The phlo extras the mounted project depends on (phlo[puddle,dagster],
+    # say); a project that names none gets the default stack.
     phlo_extras="$(python - <<'PY'
 import re
 import tomllib

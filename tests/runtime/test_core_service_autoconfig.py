@@ -101,7 +101,7 @@ def test_core_service_dependencies_are_declared() -> None:
             assert expected[name] == set()
     for name in ("nessie", "trino"):
         assert CORE_SERVICES[name].definition.get("requires") == ["object_store"]
-    # Dagster runs without an object store on the local DuckLake stack, and
+    # Dagster runs without an object store on a puddle, and
     # reaches a data catalogue only when one is enabled.
     assert CORE_SERVICES["dagster"].definition.get("uses") == ["object_store", "data_catalog"]
 

@@ -7,7 +7,7 @@ Delivery is off until an export names a destination.
 ## Before you start
 
 - A project with an `@phlo.export` asset. See [Export files](export-files.md).
-- `phlo-core-plugins` for buckets, SFTP and folders; `phlo-postgres` or `phlo-clickhouse` for tables. `phlo[defaults]` and `phlo[ducklake]` include `phlo-core-plugins` and `phlo-postgres`.
+- `phlo-core-plugins` for buckets, SFTP and folders; `phlo-postgres` or `phlo-clickhouse` for tables. Every stack includes `phlo-core-plugins` and `phlo-postgres`.
 - The credentials each destination needs, which go in the project's secrets.
 
 ## 1. Keep credentials in secrets

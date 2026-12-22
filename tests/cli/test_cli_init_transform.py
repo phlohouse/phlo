@@ -15,7 +15,7 @@ from phlo.config.transformation import active_transformation_provider
 
 @pytest.mark.parametrize(
     ("stack", "extra"),
-    [("lakehouse", "phlo[defaults,transform]"), ("ducklake", "phlo[ducklake,transform]")],
+    [("lake", "phlo[defaults,transform]"), ("puddle", "phlo[puddle,dbos,transform]")],
 )
 def test_phlo_transform_project(tmp_path: Path, stack: str, extra: str) -> None:
     project = tmp_path / "proj"
@@ -38,14 +38,14 @@ def test_phlo_transform_project(tmp_path: Path, stack: str, extra: str) -> None:
     ]
     assert extra in dependencies
     config = yaml.safe_load((project / "phlo.yaml").read_text())
-    assert config["env"] == {"PHLO_TRANSFORMATION_PROVIDER": "phlo-transform"}
+    assert config["env"]["PHLO_TRANSFORMATION_PROVIDER"] == "phlo-transform"
     assert active_transformation_provider(project) == "transform"
     workspace = tomllib.loads((project / "phlo.toml").read_text())
     assert workspace["transform"]["default_materialization"] == "table"
     assert (project / "transforms").is_dir()
 
 
-def test_dbt_stays_the_default(tmp_path: Path) -> None:
+def test_dbt_is_the_default_on_lake(tmp_path: Path) -> None:
     project = tmp_path / "proj"
     result = CliRunner().invoke(cli, ["init", str(project)])
     assert result.exit_code == 0, result.output
@@ -63,16 +63,16 @@ def test_dbt_stays_the_default(tmp_path: Path) -> None:
     ],
 )
 def test_transform_env_joins_an_existing_env_block(existing: str) -> None:
-    from phlo.cli.templates.stacks import _with_transform_env
+    from phlo.cli.templates.stacks import _with_env
 
-    config = yaml.safe_load(_with_transform_env(existing))
+    config = yaml.safe_load(_with_env(existing, "PHLO_TRANSFORMATION_PROVIDER", "phlo-transform"))
     assert config["env"]["PHLO_TRANSFORMATION_PROVIDER"] == "phlo-transform"
     if "KEEP" in existing:
         assert config["env"]["KEEP"] == "one"
 
 
 def test_transform_env_refuses_an_inline_env_value() -> None:
-    from phlo.cli.templates.stacks import _with_transform_env
+    from phlo.cli.templates.stacks import _with_env
 
     with pytest.raises(ValueError, match="inline env"):
-        _with_transform_env("env: {KEEP: one}\n")
+        _with_env("env: {KEEP: one}\n", "OTHER", "two")

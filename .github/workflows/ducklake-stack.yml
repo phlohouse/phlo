@@ -1,7 +1,7 @@
-name: DuckLake stack
+name: Puddle and pond stacks
 
 # Runs the DuckLake + DuckDB stack end to end from a fresh
-# `phlo init --stack ducklake` project: dlt ingestion with its contract and
+# `phlo init --stack puddle` project on Dagster: dlt ingestion with its contract and
 # quality rules, a dbt model with tests, then the mart queried through the
 # DuckDB CLI, the API and the Observatory Query page in a browser. Every image
 # is built from this checkout. The golden path runs twice: with the lake's
@@ -100,13 +100,13 @@ jobs:
           DUCKLAKE_DATA: ${{ matrix.data }}
         run: >-
           uv run --locked python scripts/run_golden_path.py
-          --stack ducklake --ducklake-data "$DUCKLAKE_DATA" --mode dev --auto-cleanup
-          --project-dir "$RUNNER_TEMP/phlo-golden-path-ducklake"
+          --stack puddle --ducklake-data "$DUCKLAKE_DATA" --mode dev --auto-cleanup
+          --project-dir "$RUNNER_TEMP/phlo-golden-path-puddle"
 
       - name: Upload the Observatory query screenshot
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: ducklake-observatory-query-${{ matrix.data }}
-          path: ${{ runner.temp }}/phlo-golden-path-ducklake/observatory-query.png
+          path: ${{ runner.temp }}/phlo-golden-path-puddle/observatory-query.png
           if-no-files-found: warn
