@@ -176,3 +176,29 @@ def test_regulated_mode_honours_explicit_optional_with_a_warning(
 
     assert requires_http_authorization() is False
     assert [event for event, _ in opt_out_log.records] == ["regulated_authorization_opted_out"]
+
+
+@pytest.mark.parametrize(
+    ("environment", "regulated", "logged"),
+    [
+        (" Production ", "false", "production"),
+        (" Production ", "true", "production"),
+        (None, "true", ""),
+    ],
+)
+def test_opt_out_warning_names_the_environment(
+    monkeypatch: pytest.MonkeyPatch,
+    opt_out_log: _RecordingLogger,
+    environment: str | None,
+    regulated: str,
+    logged: str,
+) -> None:
+    if environment is None:
+        monkeypatch.delenv("PHLO_ENVIRONMENT", raising=False)
+    else:
+        monkeypatch.setenv("PHLO_ENVIRONMENT", environment)
+    monkeypatch.setenv("PHLO_REGULATED", regulated)
+    monkeypatch.setenv("PHLO_AUTHORIZATION_MODE", "optional")
+
+    assert requires_http_authorization() is False
+    assert [fields["environment"] for _, fields in opt_out_log.records] == [logged]

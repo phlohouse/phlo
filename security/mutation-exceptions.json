@@ -15,11 +15,6 @@
     "reason": "Missing services produce empty sets whether get defaults to None or an empty mapping."
   },
   {
-    "mutant": "phlo.security.mode.x_requires_http_authorization__mutmut_8",
-    "diff_sha256": "0327ee43ae75aa1458eff3113bc47b2f53f6680070ee9da84e8fbf8bad0c1a55",
-    "reason": "An unrecognized default environment preserves authorization decisions."
-  },
-  {
     "mutant": "phlo.security.mode.x_is_regulated__mutmut_7",
     "diff_sha256": "93f3f7cd5af7e4d95c4ec3ee8a1e3d3aaf0f42cde35f2b1b94900c4d7a73d169",
     "reason": "An unrecognized default Boolean preserves regulated-mode precedence."

@@ -30,7 +30,7 @@ jobs:
 
       - name: Mutate security, quality, and service parsing
         run: |
-          uv run --locked --with mutmut==3.8.0 python scripts/check_mutation.py \
+          uv run --locked --with mutmut==3.9.0 python scripts/check_mutation.py \
             --exceptions security/mutation-exceptions.json \
             'phlo.security.mode.x_is_regulated__mutmut_*' \
             'phlo.security.mode.x_requires_http_authorization__mutmut_*' \
@@ -40,7 +40,7 @@ jobs:
       - name: Mutate Trino identifier quoting
         working-directory: packages/phlo-api
         run: >-
-          uv run --locked --with mutmut==3.8.0 python ../../scripts/check_mutation.py
+          uv run --locked --with mutmut==3.9.0 python ../../scripts/check_mutation.py
           'phlo_api.observatory_api.trino.x_quote_identifier__mutmut_*'
 
       - name: Collect mutation reports
@@ -48,12 +48,12 @@ jobs:
         run: |
           mkdir -p mutation-reports
           if [ -d mutants ]; then
-            uv run --locked --with mutmut==3.8.0 mutmut results --all true | \
+            uv run --locked --with mutmut==3.9.0 mutmut results --all true | \
               grep -E 'phlo.security.mode.x_(is_regulated__|requires_http_authorization__)|phlo.quality_rules.x_range_between__|phlo.config.project.x_get_enabled_disabled_service_names__' \
               > mutation-reports/policy.txt
           fi
           if [ -d packages/phlo-api/mutants ]; then
-            (cd packages/phlo-api && uv run --locked --with mutmut==3.8.0 mutmut results --all true) | \
+            (cd packages/phlo-api && uv run --locked --with mutmut==3.9.0 mutmut results --all true) | \
               grep 'phlo_api.observatory_api.trino.x_quote_identifier__' \
               > mutation-reports/trino.txt
           fi
@@ -65,3 +65,29 @@ jobs:
           name: mutation-reports
           path: mutation-reports/
           if-no-files-found: warn
+
+  report:
+    name: mutation / report schedule result
+    needs: mutation
+    # Same rule as the nightly: a red scheduled run opens or updates the issue;
+    # a green scheduled run, or a green manual run on main, closes it.
+    if: >-
+      always() && (
+        (needs.mutation.result == 'failure' && github.event_name == 'schedule') ||
+        (needs.mutation.result == 'success' && (github.event_name == 'schedule' ||
+          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')))
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/report-red-run
+        with:
+          title: "ci: weekly mutation tests are failing"
+          outcome: ${{ needs.mutation.result == 'success' && 'green' || 'red' }}
+          github-token: ${{ github.token }}
