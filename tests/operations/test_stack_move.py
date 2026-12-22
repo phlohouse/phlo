@@ -21,6 +21,7 @@ from phlo.operations.stack_move import (
 )
 
 EDIT = StackEdit(phlo_yaml="new", pyproject_both="both", pyproject_new="new packages")
+START = "services start --ready-timeout 300"
 OLD_FILES = {"phlo.yaml": "old", "pyproject.toml": "old packages", "uv.lock": "old lock"}
 
 
@@ -118,7 +119,7 @@ def test_a_move_copies_with_both_packages_and_ends_with_the_new_ones(root: Path)
         "services stop [both]",
         "sync [new packages]",
         "services init --force [new packages]",
-        "services start [new packages]",
+        f"{START} [new packages]",
     ]
     assert _files(root)["phlo.yaml"] == "new"
     assert record.status == "completed"
@@ -140,11 +141,11 @@ def test_a_running_stack_is_stopped_before_anything_is_copied(root: Path) -> Non
         "migrate stack-check",
         "services init --force",
         "runner: phlo migrate stack-copy",
-        "services start",
+        START,
     ],
 )
 def test_a_failed_step_puts_the_project_back(root: Path, fail_at: str, was_up: bool) -> None:
-    times = 2 if fail_at == "services start" else 1
+    times = 2 if fail_at == START else 1
     commands = RecordedCommands(root, up=was_up, fail_at=fail_at, times=times)
     with pytest.raises(StackMoveError, match="is as it was: .* broke"):
         _move(root, commands)
@@ -155,9 +156,9 @@ def test_a_failed_step_puts_the_project_back(root: Path, fail_at: str, was_up: b
 
 
 def test_a_slow_first_start_does_not_undo_the_move(root: Path) -> None:
-    commands = RecordedCommands(root, fail_at="services start")
+    commands = RecordedCommands(root, fail_at=START)
     assert _move(root, commands).status == "completed"
-    assert [step.split(" [")[0] for step in commands.steps[-2:]] == ["services start"] * 2
+    assert [step.split(" [")[0] for step in commands.steps[-2:]] == [START] * 2
 
 
 def test_an_interrupted_move_puts_the_project_back(root: Path) -> None:
@@ -187,7 +188,7 @@ def test_one_reason_is_said_once_for_all_its_tables(root: Path) -> None:
 
 
 def test_the_next_try_may_replace_only_what_a_failed_move_wrote(root: Path) -> None:
-    commands = RecordedCommands(root, fail_at="services start", times=2)
+    commands = RecordedCommands(root, fail_at=START, times=2)
     commands.tables.append({**_table("raw.kept", "failed"), "written": False})
     commands.tables[-1]["state"] = "skipped"
     with pytest.raises(StackMoveError):
@@ -204,7 +205,7 @@ def test_moving_back_brings_new_loads_to_the_orchestrator_on_this_machine(root: 
     record = new_record(root, source="big", target="small", stores=("lake", "files"))
     StackMove(root, back, exec_service="runner").move(record, EDIT, replace=True, local=False)
     assert [step.split(" [")[0] for step in back.steps[-3:]] == [
-        "services start",
+        START,
         "migrate history save",
         "migrate history load --local",
     ]

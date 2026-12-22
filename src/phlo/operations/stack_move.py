@@ -36,6 +36,9 @@ import yaml
 
 from phlo.operations.run_history import history_dir
 
+# A stack's first start installs packages in its containers, which takes minutes on
+# a busy machine. Giving up on it would throw the copied tables away.
+_START = ("services", "start", "--ready-timeout", "300")
 _MOVES = Path(".phlo") / "state" / "stack-moves"
 _FILES = ("pyproject.toml", "uv.lock", "phlo.yaml")
 _COPY_RESULT = "copy.json"
@@ -175,12 +178,12 @@ class StackMove:
         self.commands.phlo("services", "init", "--force")
         self.progress(f"Starting the {record.target} stack")
         try:
-            self.commands.phlo("services", "start")
+            self.commands.phlo(*_START)
         except StackMoveError:
             # A first start prepares each container and can outlast its health
             # check; the copy is worth a second try, which finds that work done.
             self.progress("Not every service was ready in time. Starting again")
-            self.commands.phlo("services", "start")
+            self.commands.phlo(*_START)
         if not local and self._was_local(record.target):
             # Back where the orchestrator ran on this machine: without the new
             # loads its record would show their days as missing.
@@ -264,7 +267,7 @@ class StackMove:
         self.commands.sync(frozen=True)
         self.commands.phlo("services", "init", "--force")
         if record.was_running:
-            self.commands.phlo("services", "start")
+            self.commands.phlo(*_START)
 
     def _stop(self) -> None:
         if self.commands.running():
@@ -408,7 +411,7 @@ class ProjectCommands:
         needed = self._needed_beside(service)
         if needed:
             args = [arg for name in needed for arg in ("--service", name)]
-            self.phlo("services", "start", *args)
+            self.phlo(*_START, *args)
         done = self._stack.run_oneoff(service, argv, ())
         if done.returncode != 0:
             raise StackMoveError(message=f"Copying failed:\n{done.tail()}")
