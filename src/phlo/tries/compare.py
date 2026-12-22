@@ -90,7 +90,9 @@ def _distinct(new: str, old: str, kind: str) -> str:
     tolerance = _FLOAT_TOLERANCES.get(kind.lower())
     if tolerance is None:
         return test
-    close = f"abs({new} - {old}) <= {tolerance} * greatest(abs({new}), abs({old}))"
+    size = f"greatest(abs({new}), abs({old}))"
+    # An infinity is within any fraction of an infinity, so it has to be equal.
+    close = f"{size} <= 1e308 AND abs({new} - {old}) <= {tolerance} * {size}"
     return f"({test} AND NOT coalesce({close}, FALSE))"
 
 
@@ -196,6 +198,10 @@ class _Sides:
     def number(self, sql: str) -> int:
         return int(self.engine.query(sql).rows[0][0] or 0)
 
+    def has_empty(self, key: Sequence[int], side: str) -> bool:
+        empty = " OR ".join(f"c{index} IS NULL" for index in key)
+        return bool(self.number(f"SELECT count(*) FROM ({self.select(side)}) s WHERE {empty}"))
+
     def is_unique(self, key: Sequence[int], side: str) -> bool:
         columns = ", ".join(f"c{index}" for index in key)
         return not self.number(
@@ -214,6 +220,8 @@ def _usable_key(sides: _Sides, key: Sequence[str]) -> tuple[list[int], str | Non
         return [], f"the key {', '.join(missing)} is not in both versions, so rows are not matched"
     found = [at for at in positions if at is not None]
     for side, words in (("before", "the live table"), ("after", "the try")):
+        if sides.has_empty(found, side):
+            return [], f"{', '.join(key)} is empty in some rows of {words}, so rows are not matched"
         if not sides.is_unique(found, side):
             return [], f"{', '.join(key)} is not unique in {words}, so rows are not matched"
     return found, None

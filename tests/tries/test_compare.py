@@ -111,6 +111,24 @@ def test_special_floats_compare(lake: Lake) -> None:
     assert _compare(Lake(), values, values).same
 
 
+def test_a_change_to_or_from_infinity_counts(lake: Lake) -> None:
+    before = (
+        "SELECT * FROM (VALUES (1, 'inf'::DOUBLE), (2, 'inf'::DOUBLE), (3, 1.0::DOUBLE)) t(id, x)"
+    )
+    after = (
+        "SELECT * FROM (VALUES (1, 1.0::DOUBLE), (2, '-inf'::DOUBLE), (3, 'inf'::DOUBLE)) t(id, x)"
+    )
+    assert _counts(_compare(lake, before, after, "id")) == (0, 0, 3)
+    assert _counts(_compare(Lake(), before, after)) == (3, 3, None)
+
+
+def test_a_key_with_an_empty_value_is_not_used(lake: Lake) -> None:
+    rows = f"{ORDERS} UNION ALL SELECT NULL, 'XX', 0.0"
+    comparison = _compare(lake, rows, rows, "id")
+    assert comparison.same
+    assert comparison.note == "id is empty in some rows of the live table, so rows are not matched"
+
+
 def test_added_removed_and_retyped_columns_are_named(lake: Lake) -> None:
     after = f"SELECT id::BIGINT AS id, amount, 'x' AS note FROM ({ORDERS}) t"
 
