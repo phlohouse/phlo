@@ -374,3 +374,47 @@ def test_capture_leaves_the_passing_error_untouched() -> None:
 
     with pytest.raises(Immutable), capture.capture_user_output():
         raise Immutable("contract failed")
+
+
+def _began(run_id: str, asset: str, *, second: int, span: str) -> dict[str, Any]:
+    event = _event(run_id, "work.started", minute=9, second=second, asset=asset, span=span)
+    event["attributes"] = {"kind": "step", "name": asset}
+    return event
+
+
+def test_why_says_an_asset_was_cancelled_only_when_the_cancel_cut_it_off(tmp_path: Path) -> None:
+    cancelled = _event("stopped", "pipeline.run", minute=9, second=50, outcome="cancelled")
+    cancelled["correlation"].pop("asset_key", None)
+    events = [
+        _began("stopped", "built", second=1, span="s1"),
+        _event("stopped", "pipeline.step", minute=9, second=2, asset="built", span="s1"),
+        _began("stopped", "stuck", second=3, span="s2"),
+        _began("stopped", "retried", second=3, span="s3"),
+        _event(
+            "stopped",
+            "pipeline.step",
+            minute=9,
+            second=4,
+            asset="retried",
+            span="s3",
+            outcome="failure",
+        ),
+        _began("stopped", "retried", second=5, span="s4"),
+    ]
+    (tmp_path / "ended").mkdir()
+    root = _project(tmp_path / "ended", [*events, cancelled])
+
+    answers = {
+        name: explain(root, *find_subject(root, name)) for name in ("built", "stuck", "retried")
+    }
+
+    assert {name: answer.status for name, answer in answers.items()} == {
+        "built": "ok",
+        "stuck": "cancelled",
+        "retried": "cancelled",
+    }
+    assert answers["stuck"].headline.startswith("stuck was cancelled in its most recent run")
+
+    (tmp_path / "going").mkdir()
+    root = _project(tmp_path / "going", [_began("stopped", "stuck", second=3, span="s2")])
+    assert explain(root, *find_subject(root, "stuck")).status == "running"

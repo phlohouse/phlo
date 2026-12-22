@@ -234,6 +234,9 @@ class RunTree:
             if step.key not in whole:
                 parts = [step.about(asset) for asset in step.assets if asset in keys]
                 steps += [part for part in parts if part is not None]
+        # Cancelling the run only cut off what had not finished: an asset that
+        # was built, or that failed for good, before then keeps its own result.
+        cut_off = not steps or any(note.step in keys for note in self.open_work())
         return RunTree(
             run_id=self.run_id,
             steps=steps,
@@ -245,6 +248,7 @@ class RunTree:
             job=self.job,
             finished=self.finished,
             run_failed=any(step.failed for step in steps),
+            cancelled=self.cancelled and cut_off,
             services=self.services,
             assets=[asset for asset in self.assets if asset in keys],
         )

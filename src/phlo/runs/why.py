@@ -206,6 +206,8 @@ def explain(root: Path, summary: journal.RunSummary, asset: str | None) -> Answe
     """Build the answer for one run, about one asset when one was named."""
     tree = build_run_tree(summary.run_id, services.run_events(root, summary.run_id))
     cut_off = False
+    # An asset without a result may still be at work, or have been stopped.
+    pending = tree.status in {"running", "cancelled"}
     if asset is not None:
         # Other assets in the same run have their own answer. A run cut off
         # by its container has no step for the asset, only the asset's name.
@@ -213,7 +215,7 @@ def explain(root: Path, summary: journal.RunSummary, asset: str | None) -> Answe
         tree = tree if cut_off else tree.only({asset})
     subject = asset or f"run {short_run_id(tree.run_id)}"
     short = short_run_id(tree.run_id)
-    if asset is not None and not tree.steps and not cut_off:
+    if asset is not None and not tree.steps and not cut_off and not pending:
         return Answer(
             subject=subject,
             status="not_run",
