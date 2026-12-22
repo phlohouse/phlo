@@ -46,7 +46,8 @@ class AssetMetrics:
     average_duration_seconds: float | None = None
     failure_rate: float | None = None
     average_rows_per_run: float | None = None
-    # The size of the asset's table after its last recorded write.
+    # The size of the asset's table after its last load. Deletes and rollbacks made
+    # outside the asset's own runs are not in it.
     table_bytes: int | None = None
 
     def to_dict(self) -> dict[str, Any]:

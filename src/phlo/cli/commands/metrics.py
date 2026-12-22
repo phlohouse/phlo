@@ -177,7 +177,7 @@ def _print_asset(metrics: AssetMetrics) -> None:
         else _UNKNOWN,
     )
     table.add_row(
-        "Table size",
+        "Table size after last load",
         _format_bytes(metrics.table_bytes) if metrics.table_bytes is not None else _UNKNOWN,
     )
     console.print(table)
