@@ -334,8 +334,8 @@ def test_writes_are_recorded_with_their_rows_and_size(
     store.append_parquet(table_name="raw.events", data_path=path)
     store.merge_parquet(table_name="raw.events", data_path=path, unique_key="id")
 
-    appended, merged = recorded
-    assert appended["name"] == "table.commit"
+    # Threads of other tests can emit events meanwhile.
+    appended, merged = [event for event in recorded if event["name"] == "table.commit"]
     assert (appended["operation"], appended["rows_added"]) == ("append", 5000)
     assert appended["bytes_written"] == appended["table_bytes"] > 0
     assert (merged["operation"], merged["rows_removed"]) == ("merge", 5000)

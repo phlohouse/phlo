@@ -266,7 +266,9 @@ def test_an_additive_column_is_kept_when_no_row_changed(
         store, "SELECT column_name FROM information_schema.columns WHERE table_name = 'papers'"
     )
     assert ("notes",) in columns
-    # It is a commit of its own, so the run records it, with no rows.
-    assert [(e["name"], e["operation"], e["rows_added"], e["rows_removed"]) for e in recorded] == [
-        ("table.commit", "merge", 0, 0)
+    # It is a commit of its own, so the run records it, with no rows. Threads of other tests
+    # can emit events meanwhile.
+    commits = [event for event in recorded if event["name"] == "table.commit"]
+    assert [(e["operation"], e["rows_added"], e["rows_removed"]) for e in commits] == [
+        ("merge", 0, 0)
     ]
