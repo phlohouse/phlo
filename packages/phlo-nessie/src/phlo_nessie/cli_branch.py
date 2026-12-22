@@ -558,7 +558,9 @@ def merge(
 ):
     """Merge source branch into target branch.
 
-    Detects conflicts and shows merge preview in dry-run mode.
+    The source branch is deleted afterwards unless --no-delete-source is given.
+    A table that changed on both branches is a conflict and stops the merge;
+    --dry-run shows what the merge would bring, and exits 1 on a conflict.
 
     Examples:
         phlo branch merge feature/new-model main
@@ -583,7 +585,9 @@ def merge(
         source_hash, target_hash = _merge_hashes(client, source_branch, target_branch)
 
         if dry_run:
-            differences = _fetch_branch_differences(source_branch, target_branch)
+            differences, conflicts = _preview_merge(
+                source_branch, target_branch, source_hash, target_hash
+            )
             logger.info(
                 "nessie_branch_merge_dry_run",
                 source_branch=source_branch,
@@ -601,14 +605,30 @@ def merge(
                         "dry_run": True,
                         "merged": False,
                         **differences,
+                        "conflicts": conflicts,
                     }
                 )
+                if conflicts:
+                    raise SystemExit(1)
                 return
             console.print(f"\n[bold]Dry-run: Merge {source_branch} into {target_branch}[/bold]")
             console.print(f"Source hash: {source_hash[:8]}")
             console.print(f"Target hash: {target_hash[:8]}")
-            _render_differences(differences, "table")
-            console.print("[yellow]No changes will be made (--dry-run)[/yellow]")
+            _render_tables(
+                f"Changes {source_branch} brings to {target_branch}",
+                {
+                    "New": differences["added_tables"],
+                    "Changed": differences["modified_tables"],
+                    "Dropped": differences["deleted_tables"],
+                },
+                empty=f"{source_branch} has no changes that {target_branch} lacks",
+            )
+            if conflicts:
+                raise user_error(
+                    "these branches cannot be merged",
+                    details={"Changed on both": ", ".join(conflicts)},
+                )
+            console.print("[yellow]Nothing was merged (--dry-run)[/yellow]")
             return
 
         try:
@@ -660,7 +680,7 @@ def merge(
                         "Source": source_branch,
                         "Target": target_branch,
                     },
-                    run=f"phlo branch diff {source_branch} {target_branch}",
+                    run=f"phlo branch merge {source_branch} {target_branch} --dry-run",
                 ) from e
             logger.error(
                 "nessie_branch_merge_failed",
@@ -747,20 +767,30 @@ def _classify_diff_entries(entries: builtins.list[dict]) -> dict[str, builtins.l
     return differences
 
 
+def _trees_url(*segments: str) -> str:
+    """Return a Nessie v2 trees URL; names such as feature/new-model stay one path segment."""
+    settings = get_nessie_settings()
+    path = "/".join(quote(segment, safe="") for segment in segments)
+    return (
+        f"{settings.nessie_scheme()}://{settings.nessie_host}:{settings.nessie_port}"
+        f"/api/v2/trees/{path}"
+    )
+
+
 def _fetch_branch_differences(
     source_branch: str, target_branch: str
 ) -> dict[str, builtins.list[str]]:
-    """Fetch every table difference from the Nessie diff API, page by page."""
-    settings = get_nessie_settings()
-    # Branch names such as feature/new-model must stay one path segment.
-    diff_url = (
-        f"{settings.nessie_scheme()}://{settings.nessie_host}:{settings.nessie_port}"
-        f"/api/v2/trees/{quote(source_branch, safe='')}/diff/{quote(target_branch, safe='')}"
-    )
+    """Fetch every table difference from the Nessie diff API, page by page.
+
+    Either side is a branch name, or ``@<hash>`` for a commit.
+    """
+    diff_url = _trees_url(source_branch, "diff", target_branch)
     entries: builtins.list[dict] = []
     params: dict[str, str] = {}
     while True:
-        resp = requests.get(diff_url, params=params, timeout=10, verify=settings.nessie_verify())
+        resp = requests.get(
+            diff_url, params=params, timeout=10, verify=get_nessie_settings().nessie_verify()
+        )
         resp.raise_for_status()
         page = resp.json()
         entries.extend(page.get("diffs", []))
@@ -769,20 +799,50 @@ def _fetch_branch_differences(
         params = {"page-token": page["token"]}
 
 
-def _render_differences(differences: dict[str, builtins.list[str]], format: str) -> None:
-    """Print differences as JSON or as a table, noting when there are none."""
-    if format == "json":
-        click.echo(json.dumps(differences, indent=2))
+def _preview_merge(
+    source_branch: str, target_branch: str, source_hash: str, target_hash: str
+) -> tuple[dict[str, builtins.list[str]], builtins.list[str]]:
+    """Ask Nessie what a merge would bring to the target, and what it would refuse.
+
+    The changes are the source's since the two branches parted. A plain diff
+    of the branches also holds what the target did meanwhile, which a merge
+    leaves alone.
+    """
+    resp = requests.post(
+        _trees_url(f"{target_branch}@{target_hash}", "history", "merge"),
+        json={
+            "fromRefName": source_branch,
+            "fromHash": source_hash,
+            "isDryRun": True,
+            "isReturnConflictAsResult": True,
+        },
+        timeout=10,
+        verify=get_nessie_settings().nessie_verify(),
+    )
+    resp.raise_for_status()
+    preview = resp.json()
+    conflicts = [
+        ".".join(detail["key"]["elements"])
+        for detail in preview.get("details") or []
+        if detail.get("conflict")
+    ]
+    return (
+        _fetch_branch_differences(f"@{source_hash}", f"@{preview['commonAncestor']}"),
+        conflicts,
+    )
+
+
+def _render_tables(title: str, groups: dict[str, builtins.list[str]], *, empty: str) -> None:
+    """Print table names under a label for each group, or say that there are none."""
+    if not any(groups.values()):
+        console.print(f"[yellow]{empty}[/yellow]")
         return
-    if not any(differences.values()):
-        console.print("[yellow]No differences found[/yellow]")
-        return
-    table = Table(title="Branch Differences")
-    table.add_column("Type", style="cyan")
+    table = Table(title=title)
+    table.add_column("Tables", style="cyan")
     table.add_column("Table Name", style="green")
-    for diff_type, tables in differences.items():
-        for table_name in tables:
-            table.add_row(diff_type.replace("_", " ").title(), table_name)
+    for label, names in groups.items():
+        for name in names:
+            table.add_row(label, name)
     console.print(table)
 
 
@@ -793,10 +853,12 @@ def _render_differences(differences: dict[str, builtins.list[str]], format: str)
     "--json", "format", flag_value="json", default="table", help="Return a structured result."
 )
 def diff(source_branch: str, target_branch: str, format: str):
-    """Show differences between branches.
+    """Show which tables differ between two branches as they are now.
 
-    Added tables exist only on the source, deleted tables only on the target,
-    and modified tables differ between the two.
+    To see what a merge would change, use ``phlo branch merge --dry-run``:
+    this also lists what changed on the target since the branches parted. In
+    JSON, added tables exist only on the source and deleted ones only on the
+    target.
 
     Examples:
         phlo branch diff feature/new-model main
@@ -812,11 +874,19 @@ def diff(source_branch: str, target_branch: str, format: str):
     try:
         _require_branches(get_nessie_client(), source_branch, target_branch)
 
-        if format != "json":
-            console.print(f"\n[bold]Differences: {source_branch} -> {target_branch}[/bold]")
-
         differences = _fetch_branch_differences(source_branch, target_branch)
-        _render_differences(differences, format)
+        if format == "json":
+            click.echo(json.dumps(differences, indent=2))
+        else:
+            _render_tables(
+                f"{source_branch} and {target_branch}",
+                {
+                    f"Only on {source_branch}": differences["added_tables"],
+                    f"Only on {target_branch}": differences["deleted_tables"],
+                    "Different": differences["modified_tables"],
+                },
+                empty="No differences found",
+            )
         logger.info(
             "nessie_branch_diff_rendered",
             source_branch=source_branch,

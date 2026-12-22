@@ -18,8 +18,10 @@ import os
 from collections.abc import Mapping
 from typing import Any
 
+from phlo.capabilities.interfaces import ObjectStore
 from phlo.capabilities.registry import get_capability_registry, register_capability
 from phlo.capabilities.resolver import configured_capability_name, resolve_capability
+from phlo.config.network import inside_container
 from phlo.config.object_store import (
     AddressableObjectStore,
     ObjectStoreAddressing,
@@ -27,6 +29,7 @@ from phlo.config.object_store import (
     addressing_from_environment,
     bundled_addressing,
 )
+from phlo.config.secrets import MissingSecretError
 from phlo.exceptions import PhloConfigError
 
 
@@ -120,4 +123,30 @@ def object_store_clients(
     )
 
 
-__all__ = ["object_store_addressing", "object_store_clients", "selected_object_store"]
+def project_credentials(access_key: str, secret_key: str) -> tuple[str, str]:
+    """Return the object store's own credentials when these came from the caller's shell.
+
+    A generated container sets ``AWS_ACCESS_KEY_ID`` to the project's key. On
+    the host the same variable is the user's own cloud login, which the
+    project's store refuses, so there the store's provider answers instead.
+    Without a provider that knows its credentials, the given ones are kept.
+    """
+    if inside_container() or access_key != os.environ.get("AWS_ACCESS_KEY_ID"):
+        return access_key, secret_key
+    provider = _resolved_provider()
+    if not isinstance(provider, ObjectStore):
+        return access_key, secret_key
+    try:
+        connection = provider.to_sling_connection()
+    except MissingSecretError:
+        return access_key, secret_key
+    own = connection.get("access_key_id"), connection.get("secret_access_key")
+    return (str(own[0]), str(own[1])) if all(own) else (access_key, secret_key)
+
+
+__all__ = [
+    "project_credentials",
+    "object_store_addressing",
+    "object_store_clients",
+    "selected_object_store",
+]

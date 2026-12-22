@@ -22,7 +22,7 @@ from typing import Any
 
 from phlo.logging import get_logger
 
-from phlo_hasura.client import HasuraClient
+from phlo_hasura.client import HasuraClient, HasuraConflictError
 
 logger = get_logger(__name__)
 
@@ -172,7 +172,12 @@ class HasuraPermissionManager:
                         if verbose:
                             logger.info("  %s for %s...", perm_type.upper(), role)
 
-                        sync_permission(role, perm_config)
+                        try:
+                            sync_permission(role, perm_config)
+                        except HasuraConflictError:
+                            # The file is the source of truth: replace what is there.
+                            self.client.drop_permission(schema, table, role, perm_type)
+                            sync_permission(role, perm_config)
 
                         results[perm_type][(table_path, role)] = True
                         if verbose:

@@ -31,9 +31,8 @@ def test_observer_service_declares_database_url_env() -> None:
     definition = ServiceDefinition.from_yaml(_PKG_SRC / "service.yaml")
     env_names = set(definition.env_vars)
     assert "PHLO_OBSERVER_DB" in env_names
-    assert definition.env_vars["OBSERVE_HTTP_ENDPOINT"]["default"] == (
-        "http://localhost:10010/v1/events"
-    )
+    # Set when the observer is enabled; a default would reach stacks that only carry it.
+    assert definition.env_vars["OBSERVE_HTTP_ENDPOINT"]["default"] == ""
     assert definition.env_vars["PHLO_OBSERVE_PRETTY"]["default"] == "true"
     assert "OBSERVE_HTTP_TOKEN" in env_names
 

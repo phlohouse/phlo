@@ -8,6 +8,7 @@ Imported by the phlo CLI main entry point, which mounts the contracts command gr
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -16,9 +17,12 @@ from rich.console import Console
 from rich.table import Table
 
 from phlo.capabilities.schema import CLASSIFICATION_ORDER
+from phlo.capabilities.specs import NormalizedSchema
 from phlo.cli.authorization import get_cli_adapter
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import echo_json, json_option, user_error
+from phlo.config.project_database import project_database_url
+from phlo.config.secrets import MissingSecretError
 from phlo.logging import get_logger
 from phlo.schema_migration.planning import plan_schema_migration
 from phlo.schema_registry import (
@@ -32,19 +36,40 @@ logger = get_logger(__name__)
 
 
 def _require_registry_db_url() -> str:
-    """Resolve and validate schema registry database URL."""
+    """Return the registry database: the configured one, else the project's own PostgreSQL."""
     db_url = resolve_registry_db_url()
     if db_url:
         return db_url
 
-    raise user_error(
-        "No registry database URL configured",
-        details=[
-            "Set PHLO_REGISTRY_DB_URL, PHLO_LINEAGE_DB_URL, or DAGSTER_PG_DB_CONNECTION_STRING."
-        ],
-        run="phlo services status postgres",
-        reason_code="registry_db_missing",
-    )
+    try:
+        return project_database_url()
+    except MissingSecretError as exc:
+        raise user_error(
+            "No registry database",
+            details=[
+                "The project has no PostgreSQL password, so its database cannot be used. "
+                "Generate it, or set PHLO_REGISTRY_DB_URL to use another database."
+            ],
+            run="phlo services init",
+            reason_code="registry_db_missing",
+        ) from exc
+
+
+def _read_schema_file(path: Path) -> NormalizedSchema:
+    """Read a schema, or a contract that ``phlo migrate schema export-contract`` wrote."""
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+        schema = document.get("normalized_schema", document)
+        return deserialize_schema(json.dumps(schema))
+    except (OSError, ValueError, AttributeError, KeyError, TypeError) as exc:
+        raise user_error(
+            f"{path} is not a schema or contract JSON file",
+            details=[
+                'Expected {"fields": [{"name": ..., "dtype": ...}]}, or an exported contract.'
+            ],
+            run="phlo migrate schema export-contract <table> --output contract.json",
+            reason_code="invalid_schema_file",
+        ) from exc
 
 
 @click.group("contracts")
@@ -58,7 +83,7 @@ def contracts() -> None:
     "--schema-file",
     required=True,
     type=click.Path(exists=True, dir_okay=False),
-    help="Path to canonical schema JSON file",
+    help="Schema JSON file, such as one from `phlo migrate schema export-contract`",
 )
 @click.option("--run-id", default=None, help="Pipeline run ID")
 @click.option("--source", default="cli", help="Snapshot source label")
@@ -70,11 +95,7 @@ def snapshot(
     enforce_surface_mutation_authorization("contracts.snapshot", get_cli_adapter, resource_id=table)
     db_url = _require_registry_db_url()
 
-    try:
-        with Path(schema_file).open() as f:
-            schema = deserialize_schema(f.read())
-    except Exception as exc:
-        raise click.ClickException(f"Failed to read schema file: {exc}") from exc
+    schema = _read_schema_file(Path(schema_file))
 
     registry = SchemaRegistry(db_url)
     try:

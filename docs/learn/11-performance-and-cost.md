@@ -89,4 +89,4 @@ Run the same partition after one change and compare the Dagster duration, row co
 
 ## Next
 
-Continue with [Extending Phlo](12-extending-phlo.md) to see how capability boundaries let you add a provider without rewriting the core. Use [Maintain and recover](../guides/maintain-and-recover.md) for guarded maintenance actions and [Assets, partitions, and schedules](../concepts/assets-partitions-and-schedules.md) for partition design.
+Continue with [Extending Phlo](12-extending-phlo.md) to see how capability boundaries let you add a provider without rewriting the core. Use [Maintain a table](../guides/maintain-a-table.md) to compact small files and [Assets, partitions, and schedules](../concepts/assets-partitions-and-schedules.md) for partition design.

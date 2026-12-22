@@ -35,7 +35,7 @@ from phlo.cli.commands.services.utils import (
 from phlo.cli.infrastructure.command import CommandError, run_command
 from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.utils import get_project_name
-from phlo.cli.output import command_failed_error
+from phlo.cli.output import command_failed_error, has_terminal
 from phlo.logging import get_logger
 
 from phlo_minio.authorization import get_minio_cli_adapter
@@ -163,7 +163,7 @@ def minio_group(ctx: click.Context, mc_args: tuple[str, ...]) -> None:
 
     _require_container_backend()
     enforce_surface_mutation_authorization("minio", get_minio_cli_adapter)
-    cmd = _mc_shell_exec_base(tty=True)
+    cmd = _mc_shell_exec_base(tty=has_terminal())
     cmd.extend(_mc_with_local_alias(list(mc_args)))
     result = subprocess.run(cmd, check=False)
     if result.returncode != 0:

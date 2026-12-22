@@ -541,8 +541,23 @@ def extract_to_parquet(
         pipeline_name=pipeline_name, dataset_name=pipeline_name
     )
     restore_source_state(pipeline, source_state or {})
+    _forget_stored_columns(pipeline)
     staged = stage_to_parquet(log, pipeline, dlt_source, staging_root, allow_empty=allow_empty)
     return replace(staged, source_state=read_source_state(pipeline))
+
+
+def _forget_stored_columns(pipeline: Any) -> None:
+    """Describe this load only by what its source returns now.
+
+    DLT keeps the columns of a pipeline's earlier loads and writes each of them,
+    as nulls, into every later one. A column that the project has since renamed
+    or removed would come back on a retry of the same partition, and the table
+    store would refuse it. Incremental state is kept.
+    """
+    for schema in pipeline.schemas.values():
+        names = [table["name"] for table in schema.data_tables(include_incomplete=True)]
+        if names:
+            schema.drop_tables(names)
 
 
 def _require_arrow_load_columns() -> None:

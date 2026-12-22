@@ -468,6 +468,7 @@ def test_contract_error_counts_failed_rows_without_their_values() -> None:
             total_count=5000,
             sample=[{"column": "value", "failure_case": "secret"}],
             error="non-nullable series 'value' contains null values",
+            failed_rows=1430,
         ),
         parquet_paths=(),
     )

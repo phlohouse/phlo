@@ -3189,6 +3189,7 @@ version = "0.18.0"
 source = { editable = "../../../packages/phlo-pandera" }
 dependencies = [
     { name = "click" },
+    { name = "duckdb" },
     { name = "pandas" },
     { name = "pandera" },
     { name = "phlo" },
@@ -3199,6 +3200,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "click", specifier = ">=8.3.0" },
+    { name = "duckdb", specifier = ">=1.1" },
     { name = "pandas", specifier = ">=2.3.3" },
     { name = "pandera", specifier = ">=0.26.1" },
     { name = "phlo", editable = "../../../" },

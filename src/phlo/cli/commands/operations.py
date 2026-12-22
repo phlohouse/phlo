@@ -18,7 +18,6 @@ import click
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import json_envelope
-from phlo.config.process import get_process_settings
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
@@ -32,13 +31,16 @@ def _durable_journal():
     process. Callers that cannot resolve a durable store are refused.
     """
 
-    from phlo.operations.journal_store import FileOperationJournalStore
+    from phlo.operations.journal_store import (
+        FileOperationJournalStore,
+        project_journal_directory,
+    )
 
-    directory = get_process_settings().phlo_operations_journal_dir
-    if not directory:
+    directory = project_journal_directory()
+    if directory is None:
         raise click.ClickException(
-            "no durable operation journal configured: set PHLO_OPERATIONS_JOURNAL_DIR "
-            "before running an authorized mutation"
+            "no durable operation journal: run this in an initialised project, or set "
+            "PHLO_OPERATIONS_JOURNAL_DIR"
         )
     return FileOperationJournalStore(directory)
 

@@ -45,7 +45,7 @@ def cli(ctx: click.Context, no_color: bool) -> None:
 
     Build and inspect lakehouse workflows locally with minimal boilerplate.
 
-    Documentation: https://github.com/phlohouse/phlo
+    Documentation: https://phlohouse.com/docs
     """
     if no_color or os.environ.get("NO_COLOR"):
         disable_color(ctx)
@@ -153,6 +153,10 @@ _BUILTIN_COMMANDS = {
     "why": (
         "phlo.cli.commands.why:why_cmd",
         "Say why an asset or a run failed, from what its runs recorded.",
+    ),
+    "try": (
+        "phlo.cli.commands.try_model:try_group",
+        "Try a changed model on a private copy of the lake and see what differs.",
     ),
     "upgrade": (
         "phlo.cli.commands.upgrade:upgrade_group",
@@ -287,7 +291,7 @@ def _run_tests_json(command: list[str], *, allow_empty: bool) -> None:
 @cli.command()
 @click.argument("asset_name", required=False)
 @click.option("--local", is_flag=True, help="Run tests locally without Docker")
-@click.option("--coverage", is_flag=True, help="Generate coverage report")
+@click.option("--coverage", is_flag=True, help="Report which lines of workflows/ the tests ran")
 @click.option("-v", "--verbose", is_flag=True, help="Verbose output")
 @click.option("-m", "--marker", help="Run tests with specific pytest marker")
 @json_option
@@ -338,11 +342,13 @@ def test(
         pytest_args.append("-v")
 
     if coverage:
-        pytest_args.extend(["--cov=phlo", "--cov-report=html", "--cov-report=term"])
+        pytest_args.extend(["--cov=workflows", "--cov-report=html", "--cov-report=term"])
 
     command = pytest_args
     if shutil.which("uv") and Path("pyproject.toml").exists():
-        command = ["uv", "run", *pytest_args]
+        # New projects do not declare pytest-cov, so uv adds it for this run only.
+        extra = ["--with", "pytest-cov"] if coverage else []
+        command = ["uv", "run", *extra, *pytest_args]
 
     # Run pytest
     try:
@@ -623,7 +629,7 @@ def init(
             click.echo(f"  {step_number}. {next_step}")
             step_number += 1
 
-        click.echo("\nDocumentation: https://github.com/phlohouse/phlo")
+        click.echo("\nDocumentation: https://phlohouse.com/docs")
 
     except click.ClickException:
         _rollback_failed_init(project_dir, project_existed, before)

@@ -299,7 +299,13 @@ def configure(**overrides: Any) -> bool:
             with (
                 _hidden_env("OBSERVE_DRAINS")
                 if "pretty" in drain_names
-                else contextlib.nullcontext()
+                else contextlib.nullcontext(),
+                # The generated stack passes an empty endpoint when no observer
+                # runs. The SDK takes any value as one to deliver to, and every
+                # command would then retry an address that does not exist.
+                contextlib.nullcontext()
+                if os.environ.get("OBSERVE_HTTP_ENDPOINT", "").strip()
+                else _hidden_env("OBSERVE_HTTP_ENDPOINT"),
             ):
                 runtime = sdk.configure_phlo(**overrides)
         finally:

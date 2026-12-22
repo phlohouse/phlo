@@ -45,7 +45,9 @@ env_vars:
     default: 10010
     description: phlo-observer HTTP port exposed on the host
   OBSERVE_HTTP_ENDPOINT:
-    default: "http://localhost:10010/v1/events"
+    # Empty unless the observer runs: this file is rendered in stacks that
+    # only carry the service, and a URL here makes every command wait for it.
+    default: ""
     description: >-
       Full ingest URL (e.g. http://localhost:10010/v1/events) enabling
       canonical phlo-observe event emission; dagster and dagster-daemon are

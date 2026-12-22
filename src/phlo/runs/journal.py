@@ -287,6 +287,7 @@ class RunSummary:
     cancelled: bool = False
     errors: int = 0
     events: int = 0
+    private: bool = False
 
     @property
     def status(self) -> str:
@@ -307,6 +308,8 @@ _STEP_EVENTS = {"pipeline.step", "pipeline.run"}
 _RUN_EVENTS = {"work.started", "pipeline.stage", *_STEP_EVENTS}
 
 
+# Says that a run builds on a private copy of the lake (``phlo try``).
+PRIVATE_RUN_EVENT = "run.private"
 _RECEIPT_EVENTS = frozenset({"phlo.observation"})
 
 
@@ -333,13 +336,30 @@ def _note_event(summary: RunSummary, event: Mapping[str, Any]) -> Any:
     return asset
 
 
-def list_runs(root: Path, *, since: datetime | None = None) -> list[RunSummary]:
-    """Runs in the journal, newest first."""
+def _note_lost(runs: Mapping[str, RunSummary], lost: Mapping[str, set[str]]) -> None:
+    """Mark runs whose container went down before they gave a verdict as failed."""
+    for run_id, actions in lost.items():
+        summary = runs.get(run_id)
+        if summary is None:
+            continue
+        if "out_of_memory" in actions or (not summary.finished and actions & _DOWN):
+            summary.failed = True
+
+
+def list_runs(
+    root: Path, *, since: datetime | None = None, private: bool = False
+) -> list[RunSummary]:
+    """Runs in the journal, newest first.
+
+    A run on a private copy says nothing about the live tables, so it is left
+    out of their history unless ``private`` asks for it.
+    """
     runs: dict[str, RunSummary] = {}
     last_step_failed: dict[tuple[str, str], bool] = {}
     lost: dict[str, set[str]] = {}
     verdicts: set[str] = set()
     worked: set[str] = set()
+    on_a_copy: set[str] = set()
     for event in iter_events(root, since=since):
         run_id = event_run_id(event)
         if run_id is None:
@@ -352,6 +372,9 @@ def list_runs(root: Path, *, since: datetime | None = None) -> list[RunSummary]:
                 lost.setdefault(run_id, set()).add(str(attributes.get("action")))
             continue
         name = event.get("event")
+        if name == PRIVATE_RUN_EVENT:
+            on_a_copy.add(run_id)
+            continue
         if name == "pipeline.run" and run_id in verdicts:
             # The run's own process notes its result as it ends and the
             # orchestrator's sensor reports it again later: count it once.
@@ -375,15 +398,11 @@ def list_runs(root: Path, *, since: datetime | None = None) -> list[RunSummary]:
     for (run_id, _step), failed in last_step_failed.items():
         if failed:
             runs[run_id].failed = True
-    for run_id, actions in lost.items():
-        # The container the run was in went down before the run gave a verdict.
-        summary = runs.get(run_id)
-        if summary is None or run_id in verdicts:
-            continue
-        if "out_of_memory" in actions or (not summary.finished and actions & _DOWN):
-            summary.failed = True
+    _note_lost(runs, {key: value for key, value in lost.items() if key not in verdicts})
+    for run_id in on_a_copy & runs.keys():
+        runs[run_id].private = True
     return sorted(
-        (run for run in runs.values() if run.run_id in worked),
+        (run for run in runs.values() if run.run_id in worked and (private or not run.private)),
         key=lambda r: r.started_at,
         reverse=True,
     )
@@ -406,15 +425,19 @@ _KIND_PREFIXED_ID = re.compile(r"[a-z_]+__\S")
 
 
 def resolve_run(root: Path, reference: str) -> RunSummary | None:
-    """Find a run by full id, unique prefix, ``last`` or ``last-failed``."""
-    runs = list_runs(root)
+    """Find a run by full id, unique prefix, ``last`` or ``last-failed``.
+
+    Only an id finds a run on a private copy.
+    """
+    everything = list_runs(root, private=True)
+    runs = [run for run in everything if not run.private]
     if reference in {"last", "latest"}:
         return runs[0] if runs else None
     if reference in {"last-failed", "failed"}:
         return next((run for run in runs if run.failed), None)
     matches = [
         run
-        for run in runs
+        for run in everything
         if run.run_id.startswith(reference) or short_run_id(run.run_id).startswith(reference)
     ]
     if len(matches) == 1:

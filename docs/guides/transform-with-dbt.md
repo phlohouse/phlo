@@ -42,6 +42,15 @@ models:
     +materialized: table
 ```
 
+Keep what dbt writes on each run out of git, in `workflows/transforms/dbt/.gitignore`:
+
+```text
+target/
+dbt_packages/
+logs/
+.user.yml
+```
+
 You do not write a `profiles.yml`. `phlo-dbt` generates the `phlo` profile from your Trino settings when it compiles the project. phlo rewrites only the output for the target it runs (and the profile's default `target`), so you can add outputs for other warehouses, or other profiles, to the same file and they are kept. Comments in the file are not kept.
 
 ## 2. Declare the Phlo table as a source
@@ -100,7 +109,7 @@ models:
   - name: event_summary
     columns:
       - name: event_id
-        tests:
+        data_tests:
           - not_null
           - unique
 ```
@@ -116,7 +125,7 @@ phlo services restart --service dagster-code
 
 Open `http://localhost:10006` and search for `event_summary`. The asset has `dlt_events` upstream and two asset checks.
 
-`phlo dbt compile` only parses the project. It does not create tables. Use `phlo dbt run` and `phlo dbt test` for local debugging of SQL. Do not use them to populate the lakehouse, because runs made outside Dagster leave no run record, no lineage, and no asset-check results.
+`phlo dbt compile` turns each model into the SQL that will run. It does not create tables. Use `phlo dbt run` and `phlo dbt test` for local debugging of SQL. Do not use them to populate the lakehouse, because runs made outside Dagster leave no run record, no lineage, and no asset-check results.
 
 ## 6. Materialise the model
 
@@ -130,21 +139,18 @@ The run compiles the model, executes it through Trino, and evaluates the `not_nu
 
 ## Verify
 
-Confirm the target relation exists and query it with an explicit Trino catalog:
+Confirm that the table exists and read it:
 
 ```bash
 phlo tables list
-phlo trino --catalog iceberg
-```
-
-```sql
-select event_id, name, value from raw.event_summary limit 10;
+phlo trino query "select event_id, name, value from iceberg.raw.event_summary limit 10"
 ```
 
 The expected result is a table of transformed rows, a successful Dagster run for `event_summary`, and two passing asset checks.
 
 ## Related
 
+- [Try a model change before it goes live](try-a-model-change.md) to see which rows and columns an edit changes.
 - [Adopt a dbt project](adopt-a-dbt-project.md) to move an existing dbt project in.
 - [Ingest data](ingest-data.md) for the raw table used by this model.
 - [Add quality checks](add-quality-checks.md) for checks on ingestion assets.

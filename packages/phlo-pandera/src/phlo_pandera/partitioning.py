@@ -166,44 +166,39 @@ def apply_partition_scope(sql: str, *, scope: PartitionScope) -> str:
     if scope.partition_key is not None:
         return _append_where(
             sql,
-            f"{scope.partition_column} = {_partition_literal(scope.partition_column, scope.partition_key)}",
+            f"{scope.partition_column} = {_date_literal(scope.partition_key, scope.partition_column)}",
         )
 
     if scope.rolling_window_days is None:
         return sql
 
     cutoff = datetime.now(UTC).date() - timedelta(days=scope.rolling_window_days)
-    literal = _partition_literal(scope.partition_column, cutoff.isoformat())
+    literal = _date_literal(cutoff.isoformat(), scope.partition_column)
     return _append_where(sql, f"{scope.partition_column} >= {literal}")
 
 
-def _partition_literal(column: str, value: str) -> str:
-    """Return ``value`` as a literal of the partition column's type.
+def _date_literal(value: str, column: str) -> str:
+    """Format an ISO date (YYYY-MM-DD) as the literal ``column`` is compared with.
 
-    Every table store keeps Phlo's own partition column as ISO text, and engines
-    refuse to compare text with a DATE. Text also keeps an unpartitioned load in
-    a rolling window: its rows say ``unpartitioned``, which sorts after any date.
-    """
-    if column.rsplit(".", 1)[-1].strip('"') == PHLO_PARTITION_COLUMN:
-        escaped = value.replace("'", "''")
-        return f"'{escaped}'"
-    return _date_literal(value)
-
-
-def _date_literal(value: str) -> str:
-    """Format a SQL date literal.
-
-    Converts an ISO date string (YYYY-MM-DD) to a SQL DATE literal expression.
+    Phlo stores its own ``_phlo_partition_date`` as ISO text, which sorts by date,
+    and Trino refuses to compare text with a DATE. Text also keeps an unpartitioned
+    load in a rolling window: its rows say ``unpartitioned``, which sorts after any
+    date. Any other column is a DATE.
 
     Example:
         ```python
-        _date_literal("2024-01-15")
+        _date_literal("2024-01-15", "_phlo_partition_date")
+        # Returns: "'2024-01-15'"
+        _date_literal("2024-01-15", "event_date")
         # Returns: "DATE '2024-01-15'"
         ```
 
     """
 
-    return f"DATE '{value}'"
+    escaped = value.replace("'", "''")
+    if column.rsplit(".", 1)[-1].strip('"`').lower() == PHLO_PARTITION_COLUMN:
+        return f"'{escaped}'"
+    return f"DATE '{escaped}'"
 
 
 def _append_where(sql: str, condition: str) -> str:

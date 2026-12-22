@@ -37,6 +37,21 @@ def test_apply_partition_scope_predicates(sql: str, expected: str) -> None:
     assert apply_partition_scope(sql, scope=scope) == expected
 
 
+def test_apply_partition_scope_compares_other_columns_as_dates() -> None:
+    """Only phlo's own partition column is stored as text."""
+
+    scope = PartitionScope(
+        partition_key="2024-01-02",
+        partition_column="event_date",
+        rolling_window_days=None,
+        full_table=False,
+    )
+    assert (
+        apply_partition_scope("SELECT * FROM t", scope=scope)
+        == "SELECT * FROM t\nWHERE event_date = DATE '2024-01-02'"
+    )
+
+
 def test_apply_partition_scope_rolling_window(monkeypatch) -> None:
     """Verify rolling window scope uses today's date minus window days."""
 

@@ -2,11 +2,11 @@
 
 This module provides automated configuration hooks that integrate PostgREST
 with Phlo's infrastructure management. It handles dynamic schema discovery
-and PostgREST configuration updates based on the current database state.
+and the PostgREST settings that depend on the current database state.
 
 Functions:
     discover_schemas: Automatically discover user schemas containing tables.
-    configure_schemas: Update PostgREST config and restart container.
+    configure_schemas: Expose published schemas to read-only anonymous callers.
 
 Example:
     $ python -m phlo_postgrest.hooks configure-schemas
@@ -357,13 +357,20 @@ def _project_db_uri(config_db_uri: str) -> str:
     return f"postgresql://{quote(user, safe='')}@{host}/{quote(database, safe='')}"
 
 
-def _set_directive(lines: list[str], key: str, value: str) -> list[str]:
-    """Set ``key = "value"`` in postgrest.conf lines, appending it when absent."""
-    directive = f'{key} = "{value}"'
-    updated = [directive if line.split("=", 1)[0].strip() == key else line for line in lines]
-    if directive not in updated:
-        updated.append(directive)
-    return updated
+def _exposed_schemas_sql(database: str, mart_schema: str) -> str:
+    """Return SQL that tells PostgREST which schemas to serve, now and after a restart.
+
+    PostgREST reads settings stored on its database role over its config file.
+    The file is a template that every ``phlo services add`` writes again, so a
+    value kept there would be lost.
+    """
+    quoted_database = '"' + database.replace('"', '""') + '"'
+    return f"""
+ALTER ROLE CURRENT_USER IN DATABASE {quoted_database}
+  SET pgrst.db_schemas = '{mart_schema},{API_SCHEMA}';
+NOTIFY pgrst, 'reload config';
+NOTIFY pgrst, 'reload schema';
+"""
 
 
 def configure_schemas() -> None:
@@ -371,10 +378,7 @@ def configure_schemas() -> None:
 
     Creates the ``anon`` role, grants it SELECT on the published mart schema
     (``POSTGRES_MART_SCHEMA``, default ``marts``) and USAGE on ``api``, then
-    points PostgREST at those schemas and restarts it. Earlier templates used
-    the database owner as the anonymous role and exposed every schema,
-    including Dagster, Nessie and Polaris tables; that setting is replaced.
-    A custom ``db-anon-role`` is kept, so operators can lock the API down.
+    points PostgREST at those schemas. PostgREST applies both while it runs.
 
     A missing PostgREST configuration is logged and skipped. Raises:
     ValueError when db-uri is missing or POSTGRES_MART_SCHEMA is unsafe;
@@ -385,94 +389,15 @@ def configure_schemas() -> None:
         logger.warning("Config file not found at %s", config_file)
         return
 
-    config_values = _read_config_values(config_file)
-    db_uri = config_values.get("db-uri")
-    if not db_uri:
-        raise ValueError("db-uri not found in PostgREST config")
-    owners = {_parse_db_uri(db_uri)["username"]}
-    db_uri = _project_db_uri(db_uri)
-    owners.add(_parse_db_uri(db_uri)["username"])
-
-    mart_schema = _mart_schema()
     # Run as the project's Postgres user, which also publishes marts, so the
     # default privileges cover tables it publishes later.
-    _run_psql(db_uri, anonymous_access_sql(mart_schema))
-
-    lines = config_file.read_text().splitlines()
-    anon_role = config_values.get("db-anon-role", "")
-    if not anon_role or anon_role in owners:
-        lines = _set_directive(lines, "db-anon-role", ANON_ROLE)
-    schemas_str = f"{mart_schema},{API_SCHEMA}"
-    lines = _set_directive(lines, "db-schemas", schemas_str)
-    config_file.write_text("\n".join(lines) + "\n")
-    logger.info("Updated %s with db-schemas=%s", config_file, schemas_str)
-
-    # Restart PostgREST container to pick up new config
-    container_name = _resolve_container_name("postgrest")
-
-    logger.info("Restarting PostgREST container to apply new schema config...")
-    try:
-        result = subprocess.run(
-            ["docker", "restart", container_name],
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-        if result.returncode == 0:
-            logger.info("PostgREST restarted, waiting for healthy status...")
-            _wait_for_healthy(container_name, timeout=30)
-        else:
-            logger.warning("Failed to restart PostgREST: %s", result.stderr)
-            # Restart failed, but the running container can still pick up new
-            # tables in already-exposed schemas via a schema-cache reload.
-            try:
-                reload_schema()
-            except Exception as e:
-                logger.warning("Could not notify PostgREST schema reload: %s", e)
-    except Exception as e:
-        logger.warning("Could not restart PostgREST container: %s", e)
-        try:
-            reload_schema()
-        except Exception as e:
-            logger.warning("Could not notify PostgREST schema reload: %s", e)
-
-
-def _wait_for_healthy(container_name: str, timeout: int = 30) -> None:
-    """Wait for a Docker container to reach healthy status.
-
-    Polls the container's health via Docker inspect until healthy or `timeout`
-    (default 30 seconds) expires. Containers without a healthcheck are treated
-    as ready after a brief wait; timeouts are logged as warnings without
-    raising exceptions.
-
-    Example:
-        >>> _wait_for_healthy("phlo-postgrest-1", timeout=60)
-    """
-    import time
-
-    start = time.time()
-    while time.time() - start < timeout:
-        try:
-            result = subprocess.run(
-                ["docker", "inspect", "--format", "{{.State.Health.Status}}", container_name],
-                capture_output=True,
-                text=True,
-                timeout=5,
-            )
-            status = result.stdout.strip()
-            if status == "healthy":
-                logger.info("PostgREST container is healthy")
-                return
-            if status in ("unhealthy", ""):
-                # Empty status means no healthcheck is defined; treat both as
-                # ready instead of blocking configuration on container health.
-                time.sleep(2)
-                logger.info("PostgREST container ready (no healthcheck)")
-                return
-        except Exception:
-            pass
-        time.sleep(1)
-    logger.warning("Timeout waiting for PostgREST to become healthy")
+    db_uri = _project_db_uri(_get_db_uri())
+    mart_schema = _mart_schema()
+    database = _parse_db_uri(db_uri)["database"]
+    _run_psql(
+        db_uri, anonymous_access_sql(mart_schema) + _exposed_schemas_sql(database, mart_schema)
+    )
+    logger.info("postgrest_schemas_exposed", schemas=f"{mart_schema},{API_SCHEMA}")
 
 
 if __name__ == "__main__":

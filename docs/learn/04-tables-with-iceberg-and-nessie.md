@@ -100,4 +100,4 @@ The branch and catalogue commands require the local services to be running. If t
 
 ## Next
 
-Continue with [Orchestration with Dagster](05-orchestration-with-dagster.md) to connect table changes to asset runs and partitions. Read [Write, audit, and publish](../concepts/write-audit-publish.md) for the full promotion model and [Maintain and recover](../guides/maintain-and-recover.md) for branch operations in a runbook.
+Continue with [Orchestration with Dagster](05-orchestration-with-dagster.md) to connect table changes to asset runs and partitions. Read [Write, audit, and publish](../concepts/write-audit-publish.md) for the full promotion model and [Manage catalog branches](../guides/manage-catalog-branches-and-migrations.md) to work with branches yourself.

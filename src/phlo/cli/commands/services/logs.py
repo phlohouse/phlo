@@ -321,7 +321,7 @@ def _show_runs(
     if show_diff and run_ref is None:
         raise click.UsageError("--diff compares one run; name it with --run.")
     if run_ref is None:
-        runs = journal.list_runs(root)[:30]
+        runs = journal.list_runs(root, private=True)[:30]
         if output_json:
             click.echo(json.dumps([{**run.__dict__, "status": run.status} for run in runs]))
             return

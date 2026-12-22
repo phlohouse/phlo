@@ -122,6 +122,33 @@ def test_a_failed_contract_names_the_columns_and_rules_but_never_the_values(tmp_
     assert "41.25" not in message
 
 
+def test_a_row_that_breaks_two_rules_counts_as_one_failed_row(tmp_path) -> None:
+    class EventSchema(DataFrameModel):
+        name: Series[str] = Field(isin=["alpha", "beta"])
+        value: Series[int] = Field(ge=0)
+
+    path = tmp_path / "events.parquet"
+    pd.DataFrame({"name": ["alpha", "beta", "gamma"], "value": [1, 2, -5]}).to_parquet(path)
+
+    evaluation = evaluate_pandera_contract_parquet_files(
+        [path], schema_class=EventSchema, mode="full", batch_size=2
+    )
+    message = str(PanderaContractValidationError(evaluation=evaluation, parquet_paths=(path,)))
+
+    assert evaluation.failed_count == 2
+    assert "1 of 3 rows failed" in message
+
+
+def test_a_missing_column_is_not_counted_as_a_failed_row() -> None:
+    evaluation = evaluate_pandera_contract(
+        pd.DataFrame({"other": [1, 2]}), schema_class=MultiFileSchema
+    )
+    message = str(PanderaContractValidationError(evaluation=evaluation, parquet_paths=()))
+
+    assert "rows failed" not in message
+    assert "column id is missing" in message
+
+
 def test_a_failed_contract_survives_a_generator_context_manager(tmp_path) -> None:
     """contextlib sets the traceback of an exception passing through it."""
     from contextlib import contextmanager

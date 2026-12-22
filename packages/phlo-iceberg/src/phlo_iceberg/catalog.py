@@ -31,9 +31,13 @@ See Also:
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Any
 
+from phlo.config.network import inside_container
 from phlo.logging import get_logger
 from pyiceberg.catalog import load_catalog
+from pyiceberg.io import S3_ENDPOINT
+from pyiceberg.typedef import EMPTY_DICT
 
 from phlo_iceberg.settings import get_settings
 
@@ -54,6 +58,23 @@ def _is_namespace_already_exists_error(exc: BaseException) -> bool:
 
     message = str(exc).lower()
     return "namespace already exists" in message or "alreadyexistsexception" in message
+
+
+def _reach_files_from_the_host(catalog: Any, endpoint: str | None) -> None:
+    """Make a catalogue client outside the stack read table files at ``endpoint``.
+
+    The catalogue sends each client the address the object store has inside the
+    stack (``http://minio:9000``), and PyIceberg prefers it over its own
+    settings. ``phlo`` on the host cannot reach that address.
+    """
+    if not endpoint or inside_container():
+        return
+    load_file_io = catalog._load_file_io
+
+    def _load_file_io(properties: Any = EMPTY_DICT, location: str | None = None) -> Any:
+        return load_file_io({**properties, S3_ENDPOINT: endpoint}, location)
+
+    catalog._load_file_io = _load_file_io
 
 
 @lru_cache(maxsize=16)
@@ -81,6 +102,7 @@ def get_catalog(ref: str = "main"):
     catalog_config = get_settings().get_pyiceberg_catalog_config(ref=ref)
     try:
         catalog = load_catalog(name=f"iceberg_{ref}", **catalog_config)
+        _reach_files_from_the_host(catalog, catalog_config.get(S3_ENDPOINT))
     except Exception:
         logger.error(
             "iceberg_catalog_get_failed",

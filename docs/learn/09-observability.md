@@ -26,7 +26,7 @@ The four signals reinforce each other. A stale status points to a run or schedul
 
 Lineage is populated by asset dependencies and can include column-level relationships when the relevant lineage package is enabled. `phlo lineage` can show a dependency tree, export a graph, inspect impact, and query column-level lineage.
 
-The optional observability profile adds OpenTelemetry, Alloy, Loki, Prometheus, Grafana, ClickStack, and alerting packages. Alerts can be inspected with `phlo alerts list`, `phlo alerts status`, and `phlo alerts test`. Alert destinations use `PHLO_ALERT_*` settings.
+The optional observability profile adds OpenTelemetry, Alloy, Loki, Prometheus, Grafana, ClickStack, and alerting packages. Alerts can be inspected with `phlo alerts list`, `phlo alerts status`, and `phlo alerts test`. One `alerts:` line in `phlo.yaml` turns them on: see [Send alerts](../guides/send-alerts.md).
 
 ## Try it
 

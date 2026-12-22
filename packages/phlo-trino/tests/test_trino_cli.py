@@ -266,7 +266,14 @@ def test_trino_group_defaults_to_shell(monkeypatch) -> None:
         SimpleNamespace(run=_subprocess_run),
     )
 
+    monkeypatch.setitem(callback_globals, "has_terminal", lambda: True)
     trino_group.callback.__wrapped__(None, ("--catalog", "iceberg", "--schema", "raw"))
+
+    # A script or a coding agent has no terminal to hand to the container.
+    monkeypatch.setitem(callback_globals, "has_terminal", lambda: False)
+    trino_group.callback.__wrapped__(None, ("--execute", "SELECT 1"))
+    assert "-T" in captured.pop()
+
     assert captured == [
         [
             "docker",

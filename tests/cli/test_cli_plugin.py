@@ -1228,6 +1228,11 @@ def test_plugin_search(monkeypatch):
         "phlo.cli.commands.plugin.search.search_plugins",
         lambda query, plugin_type, tags: registry_plugins,
     )
+    # Installed plugins are listed first, and which are installed depends on what
+    # earlier tests in the same worker discovered.
+    monkeypatch.setattr(
+        "phlo.cli.commands.plugin.search.collect_installed_plugins", lambda _plugin_type: []
+    )
 
     runner = CliRunner()
     result = runner.invoke(plugin_group, ["search", "service", "--json"])

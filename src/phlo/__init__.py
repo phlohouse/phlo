@@ -62,7 +62,7 @@ Example:
     ```
 
 See Also:
-    - Documentation: https://phlohouse.github.io/phlo/docs
+    - Documentation: https://phlohouse.com/docs
     - Repository: https://github.com/phlohouse/phlo
     - Plugin API: :mod:`phlo.plugins.base`
     - Configuration: :mod:`phlo.config`

@@ -10,6 +10,14 @@ from click.testing import CliRunner
 from phlo_nessie import cli_branch
 
 
+def _changes(added=(), modified=(), deleted=()):
+    return {
+        "added_tables": list(added),
+        "modified_tables": list(modified),
+        "deleted_tables": list(deleted),
+    }
+
+
 @pytest.fixture
 def merge_client(monkeypatch):
     """Provide isolated client, authorization and logging calls."""
@@ -43,11 +51,7 @@ def test_merge_authorization_precedes_mutations(merge_client, monkeypatch, dry_r
             "old_hash": "main-hash",
         }
 
-    monkeypatch.setattr(
-        cli_branch,
-        "_fetch_branch_differences",
-        lambda source, target: {"added_tables": ["raw.orders"]},
-    )
+    monkeypatch.setattr(cli_branch, "_preview_merge", lambda *_args: (_changes(), []))
     client.merge.side_effect = assert_authorized
     client.delete_branch.side_effect = lambda **kwargs: auth.assert_any_call(
         "branch.delete", cli_branch.get_nessie_cli_adapter, resource_id="feature"
@@ -140,15 +144,63 @@ def test_merge_click_error_is_preserved(merge_client):
 
 def test_a_dry_run_says_which_tables_would_change(merge_client, monkeypatch):
     monkeypatch.setattr(
-        cli_branch,
-        "_fetch_branch_differences",
-        lambda source, target: {"added_tables": ["raw.orders"], "modified_tables": []},
+        cli_branch, "_preview_merge", lambda *_args: (_changes(added=["raw.orders"]), [])
     )
 
     result = CliRunner().invoke(cli_branch.branch, ["merge", "feature", "main", "--dry-run"])
 
     assert result.exit_code == 0, result.output
     assert "raw.orders" in result.output
+
+
+@pytest.mark.parametrize("arguments", [[], ["--json"]])
+def test_a_dry_run_fails_when_the_merge_would_conflict(merge_client, monkeypatch, arguments):
+    monkeypatch.setattr(
+        cli_branch,
+        "_preview_merge",
+        lambda *_args: (_changes(modified=["raw.orders"]), ["raw.orders"]),
+    )
+
+    result = CliRunner().invoke(cli_branch.branch, ["merge", "feature", "--dry-run", *arguments])
+
+    assert result.exit_code == 1
+    assert "raw.orders" in result.output
+    merge_client[0].merge.assert_not_called()
+
+
+def test_the_preview_asks_nessie_not_to_merge(monkeypatch):
+    """Nessie ignores a field it does not know: a body with ``dryRun`` merges for real."""
+    settings = SimpleNamespace(
+        nessie_scheme=lambda: "http",
+        nessie_host="nessie",
+        nessie_port=19120,
+        nessie_verify=lambda: True,
+    )
+    monkeypatch.setattr(cli_branch, "get_nessie_settings", lambda: settings)
+    preview = {
+        "commonAncestor": "base",
+        "details": [
+            {"key": {"elements": ["raw", "orders"]}},
+            {"key": {"elements": ["raw", "customers"]}, "conflict": {"message": "changed"}},
+        ],
+    }
+    post = Mock(return_value=Mock(json=lambda: preview))
+    get = Mock(return_value=Mock(json=lambda: {"diffs": []}))
+    monkeypatch.setattr(cli_branch.requests, "post", post)
+    monkeypatch.setattr(cli_branch.requests, "get", get)
+
+    _, conflicts = cli_branch._preview_merge("feature/x", "main", "head", "tip")
+
+    assert conflicts == ["raw.customers"]
+    assert post.call_args.args == ("http://nessie:19120/api/v2/trees/main%40tip/history/merge",)
+    assert post.call_args.kwargs["json"] == {
+        "fromRefName": "feature/x",
+        "fromHash": "head",
+        "isDryRun": True,
+        "isReturnConflictAsResult": True,
+    }
+    # Compared with where the branches parted, not with what main is now.
+    assert get.call_args.args == ("http://nessie:19120/api/v2/trees/%40head/diff/%40base",)
 
 
 # confuse, which pynessie configures itself with, still calls pkgutil.get_loader.

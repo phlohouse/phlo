@@ -254,6 +254,8 @@ class IcebergSettings(BaseConfig):
                 tables = catalog.list_tables("raw")
 
         """
+        from phlo.plugins.object_store import project_credentials
+
         catalog_uri = _stack_url_scheme(
             _resolve_service_url(self.iceberg_catalog_uri, port_env_var="NESSIE_PORT")
         )
@@ -273,6 +275,9 @@ class IcebergSettings(BaseConfig):
         s3_endpoint = _stack_url_scheme(
             _resolve_service_url(self.s3_endpoint, port_env_var="MINIO_API_PORT")
         )
+        access_key, secret_key = project_credentials(
+            self.iceberg_s3_access_key, self.iceberg_s3_secret_key
+        )
         config: dict[str, Any] = {
             "type": "rest",
             "uri": f"{catalog_uri}/{ref}",
@@ -280,10 +285,8 @@ class IcebergSettings(BaseConfig):
             # the physical S3 location remains iceberg_warehouse_path for storage.
             "warehouse": "warehouse",
             "s3.endpoint": s3_endpoint,
-            "s3.access-key-id": self.iceberg_s3_access_key,
-            "s3.secret-access-key": require_secret(
-                self.iceberg_s3_secret_key, "ICEBERG_S3_SECRET_KEY"
-            ),
+            "s3.access-key-id": access_key,
+            "s3.secret-access-key": require_secret(secret_key, "ICEBERG_S3_SECRET_KEY"),
             "s3.path-style-access": "true" if self.s3_path_style else "false",
             "s3.region": self.s3_region,
         }

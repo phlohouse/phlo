@@ -52,6 +52,7 @@ from phlo.capabilities.interfaces import (
     WorkflowValidator,
 )
 from phlo.capabilities.read_only_query import ReadOnlyQueryEngine
+from phlo.capabilities.refs import is_owned_ref
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.capabilities.secrets import SecretBackend
 from phlo.capabilities.support import CapabilitySupport
@@ -167,7 +168,7 @@ class IsolatedWriteSpec:
             not self.ref.strip()
             or self.ref != self.ref.strip()
             or self.ref == "main"
-            or self.ref.startswith("pipeline-run-")
+            or is_owned_ref(self.ref)
             or not self.actor.strip()
             or self.actor != self.actor.strip()
         ):
@@ -241,6 +242,11 @@ class AssetCheckSpec:
     description: str | None = None
     severity: str | None = None
     tags: dict[str, str] = field(default_factory=dict)
+    table: str | None = None
+    """The table the check reads, set when ``asset_key`` was only guessed from it.
+
+    The capability registry then moves the check to the asset that writes that table.
+    """
 
 
 @dataclass(frozen=True, slots=True)

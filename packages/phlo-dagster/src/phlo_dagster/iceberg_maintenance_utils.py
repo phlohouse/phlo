@@ -12,11 +12,10 @@ from typing import Annotated, Any
 
 import dagster as dg
 from phlo.capabilities import MaintenanceDiscovery, resolve_capability
-from phlo.config.process import get_process_settings
 from phlo.hooks import HookCorrelation, TelemetryEventContext, TelemetryEventEmitter
 from phlo.logging import get_logger
 from phlo.operations.journal import OperationJournalStore
-from phlo.operations.journal_store import FileOperationJournalStore
+from phlo.operations.journal_store import FileOperationJournalStore, project_journal_directory
 from pydantic import Field
 
 logger = get_logger(__name__)
@@ -26,12 +25,12 @@ def durable_maintenance_journal() -> OperationJournalStore:
     """Resolve the configured durable journal; fail closed when none is present.
 
     Scheduled maintenance mutates real tables, so it shares the CLI's
-    fail-before-mutation contract: without PHLO_OPERATIONS_JOURNAL_DIR the
+    fail-before-mutation contract: without a project to keep it in the
     exactly-once journal would degrade to in-memory and disappear with the
     process, so the run is refused instead.
     """
-    directory = get_process_settings().phlo_operations_journal_dir
-    if not directory:
+    directory = project_journal_directory()
+    if directory is None:
         raise RuntimeError(
             "scheduled maintenance requires a durable operation journal: set "
             "PHLO_OPERATIONS_JOURNAL_DIR before enabling non-dry-run maintenance"

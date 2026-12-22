@@ -1,99 +1,128 @@
 # Evolve a schema
 
-This guide changes a managed table safely by updating its quality schema, inspecting the contract snapshot, planning the migration, and materialising the owner asset.
+A table's columns are described in two places: the Pandera schema in your project, and the table itself. This guide changes both in step. You edit the schema, let Phlo compare it with the table, and apply the difference.
 
-## Before you start
+The examples add and then rename a column of `raw.events` from [Build your first pipeline](../getting-started/first-pipeline.md). Start the stack before you begin.
 
-- You have a running stack and an existing Iceberg table such as `raw.events`.
-- The table's owning asset has a Pandera schema under `workflows/schemas/`.
-- The project contains a `contracts/` directory created by initialisation or a previous contract export.
+## Know which changes are safe
 
-## 1. Inspect the current schema and contract
+| Change | What Phlo does |
+| --- | --- |
+| Add a column that may be null | Adds it. Old rows read null. |
+| Rename a column | Renames it and keeps the values, if you name both columns with `--rename`. |
+| Accept nulls in a column | Changes the column. |
+| Widen a number, such as 32-bit to 64-bit | Changes the type. |
+| Drop a column | Warns, then drops it. Old values stay readable through earlier snapshots until those expire. |
+| Stop accepting nulls | Asks for approval. Refused while the column holds nulls. |
+| Change to another type, such as number to text | Asks for approval, and Iceberg then refuses it. Add a new column instead. |
 
-Use the schema commands to see the registered quality schema and the table contract before editing Python:
+A change applies completely or not at all.
 
-```bash
-phlo schema list
-phlo schema inspect events
-phlo schema diff events
-phlo migrate schema history raw.events
-phlo contracts --help
-```
+## 1. Edit the schema
 
-`schema inspect` prints fields and constraints, while migration history and contract commands show the storage-facing record against which a new materialisation is compared.
-
-A contract snapshot is a versioned description of the table's expected columns, types, and compatibility metadata. Phlo stores project snapshots under `contracts/` so a schema change can be reviewed independently of the running table.
-
-## 2. Add a nullable column
-
-Add the field to the Pandera model first when existing rows do not contain a value:
+Add the new column to `workflows/schemas/csv.py` and let it be null, because the rows you already have hold no value for it:
 
 ```python
-import pandera.pandas as pa
+class EventsSchema(pa.DataFrameModel):
+    """CSV demo event records."""
 
-
-class EventSchema(pa.DataFrameModel):
     event_id: str
+    id: int
     name: str
-    value: int = pa.Field(ge=0)
+    value: int
     source: str | None = pa.Field(nullable=True)
 ```
 
-The new field is accepted for incoming batches without requiring historical rows to be rewritten, and the next migration plan identifies the corresponding table addition.
-
-## 3. Plan and apply the addition
-
-Generate a plan before mutating the table:
+## 2. See what would change
 
 ```bash
-phlo schema validate workflows/schemas/events.py
-phlo migrate schema diff raw.events
 phlo migrate schema plan raw.events
+```
+
+```text
+Migration Plan: raw.events
+Classification: safe
+Requires approval: No
+
+┏━━━━━━━━┳━━━━━━━━┳━━━━━┳━━━━━━━━┳━━━━━━━━━━━━━━━━┓
+┃ Field  ┃ Change ┃ Old ┃ New    ┃ Classification ┃
+┡━━━━━━━━╇━━━━━━━━╇━━━━━╇━━━━━━━━╇━━━━━━━━━━━━━━━━┩
+│ source │ add    │     │ string │ safe           │
+└────────┴────────┴─────┴────────┴────────────────┘
+```
+
+Nothing has changed yet.
+
+## 3. Apply it
+
+```bash
 phlo migrate schema apply raw.events
+phlo services restart --service dagster-code
+phlo materialize dlt_events --partition 2025-01-15
 ```
 
-`diff` reports the pending quality-to-storage change, `plan` records the intended operation, and `apply` performs the provider-owned migration after confirmation. In automation, add `--non-interactive` and treat a required confirmation as a failure.
+The first command changes the table. The restart makes Dagster load the edited schema, and the run proves that the two agree. `phlo tables inspect raw.events` now lists `source`.
 
-| Command | Use |
-| --- | --- |
-| `phlo schema generate` | Generate a Pandera schema from a bounded DLT inference sample. |
-| `phlo migrate schema scaffold-yaml` | Write migration scaffold YAML from a schema change. |
-| `phlo migrate schema export-contract` | Export a current contract snapshot for a table. |
-| `phlo migrate schema history` | Show applied schema versions and migration history. |
+## Rename a column
 
-## 4. Rename a column as an explicit migration
+Rename the field in the schema, for example from `source` to `origin`. On its own, that looks to Phlo like one column dropped and another added, and the plan says so:
 
-A rename is not the same operation as adding a new field. Preserve the old field until consumers are migrated, or create a migration scaffold that records the provider-supported rename explicitly:
+```text
+│ origin │ add    │        │ string │ safe           │
+│ source │ drop   │ string │        │ warning        │
+```
+
+Applied like that, the old values would be lost. Tell Phlo that it is a rename:
 
 ```bash
-phlo migrate schema scaffold-yaml raw.events --output .phlo/migrations/events-rename.yaml
-phlo migrate schema plan raw.events --migration-file .phlo/migrations/events-rename.yaml
-phlo migrate schema apply raw.events --migration-file .phlo/migrations/events-rename.yaml --yes
+phlo migrate schema plan raw.events --rename source=origin
 ```
 
-The scaffold makes the old and new names reviewable. The plan output is the visible proof that Phlo recognised a rename rather than silently dropping a column.
+```text
+│ source │ rename │ source │ origin │ safe           │
+```
 
-## 5. Materialise without refreshing the contract
-
-Materialisation refreshes contracts automatically unless you opt out. The command launches a Dagster run. Use the flag when reviewing a run against a previously approved snapshot:
+Check that the plan says `rename`, then apply it with the same option:
 
 ```bash
-phlo materialize dlt_events --partition 2025-01-15 --no-contract-refresh
+phlo migrate schema apply raw.events --rename source=origin
 ```
 
-The asset runs with the existing contract context and does not overwrite the snapshot as a side effect. Omit the flag only when the schema change has passed review and should become the new contract state.
+Models and dashboards that read the old name break at this moment, so change them in the same release. For a table with many consumers, add the new column, fill both for a while, and drop the old one later.
 
-## Verify
+To keep the instruction in version control, write it to a file. Add your rename under `renames:`, then pass the file to `plan` and `apply` with `--migration-file`:
 
 ```bash
-phlo tables inspect raw.events
-phlo migrate schema history raw.events
+phlo migrate schema scaffold-yaml raw.events --output migrations/events-rename.yaml
 ```
 
-The `inspect` output contains the new column, and migration history shows the applied version or plan outcome. If the migration is rejected, keep the old contract and use the reported compatibility reason to revise the schema.
+```yaml
+renames:
+  source: origin
+```
+
+## Change a type
+
+Iceberg changes a type only when every stored value still fits. For any other change, add a column with the new type, fill it from the old one in the ingestion function or a dbt model, move the consumers across, and then drop the old column.
+
+## Check changes in CI
+
+`phlo schema diff` compares a schema with an earlier commit, without a running stack:
+
+```bash
+phlo schema diff EventsSchema --old main
+```
+
+The output classifies the change as safe or breaking. Add `--json` to read that in a script.
+
+When a script applies a migration, add `--non-interactive` to `phlo migrate schema apply`. It then fails, rather than waits, when a change needs approval. After a person has reviewed the plan, pass `--yes`.
+
+## Let the source add columns
+
+The steps above are for changes that you decide. When a source adds a column by itself, `on_schema_change` decides whether the run fails, accepts it, or ignores it. See [Control how rows are written](control-how-rows-are-written.md#decide-what-happens-when-the-source-schema-changes).
 
 ## Related
 
-- [Ingest data](ingest-data.md) for the schema that drives an ingestion table.
-- [Project layout](../reference/project-layout.md) for `contracts/` and workflow paths.
+- [Schema evolution and contracts](../learn/08-schema-evolution-and-contracts.md) explains why the two descriptions are kept apart.
+- [Manage catalog branches and migrations](manage-catalog-branches-and-migrations.md) to try a change on a branch first.
 - [Errors](../reference/errors.md) for schema and table error codes.

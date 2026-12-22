@@ -165,7 +165,6 @@ class CustomSQLCheck(QualityCheck):
     """Execute arbitrary SQL against the data via DuckDB to validate rows the
     standard check types cannot express. The SQL must return one boolean
     column (True = valid row); the DataFrame is queryable as table "data".
-    Requires DuckDB to be installed.
     """
 
     name_: str
@@ -187,9 +186,7 @@ class CustomSQLCheck(QualityCheck):
         and returned as a failed result.
         """
         try:
-            # Execute SQL in pandas context
-            # This requires DuckDB or similar for SQL execution
-            import duckdb
+            import duckdb  # imported here because loading it is slow
 
             # Register DataFrame as a view
             conn = duckdb.connect(":memory:")
@@ -232,17 +229,6 @@ class CustomSQLCheck(QualityCheck):
                 failure_message=failure_msg,
             )
 
-        except ImportError:
-            logger.warning(
-                "custom_sql_check_duckdb_missing",
-                check_name=self.name_,
-            )
-            return QualityCheckResult(
-                passed=False,
-                metric_name=self.name_,
-                metric_value=None,
-                failure_message="DuckDB not available for custom SQL check",
-            )
         except Exception as exc:
             logger.exception(
                 "custom_sql_check_execution_failed",

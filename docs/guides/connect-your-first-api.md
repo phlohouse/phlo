@@ -1,134 +1,188 @@
 # Connect your first API
 
-This tutorial scaffolds a tested REST API ingestion workflow, shows where to put authentication, and verifies the workflow before it touches the lakehouse. Use an API with a stable identifier and a time-range filter. If your API has neither, adapt the endpoint and merge strategy rather than pretending the generated defaults fit.
+This tutorial loads one day of New York City's public 311 service requests into a table: about 10,000 rows from an open API that needs no account. You scaffold the workflow, match it to the API, run it twice to see that a retry is safe, and then swap in your own API.
 
 ## Before you start
 
-- Finish [Build your first pipeline](../getting-started/first-pipeline.md).
-- Install `phlo-dlt` and `phlo-pandera`. They are included in `phlo[defaults]`.
-- Obtain the API's base URL, record path, stable unique key, pagination rules, and authentication method.
+- Finish [Build your first pipeline](../getting-started/first-pipeline.md). Run every command here from that project's root, with the stack started.
+- `phlo-dlt` and `phlo-pandera` must be installed. Both come with `phlo[defaults]`.
 
-## 1. Generate the workflow
+## 1. Look at the API first
 
-From your project root, create an ingestion asset, schema, and focused test. This example expects an `id`, `name`, and `updated_at` field:
+A partitioned ingestion asset needs three things from an API: a stable identifier for each record, a way to ask for one day, and a rule for fetching further pages. Request two records to find them:
+
+```bash
+curl -G "https://data.cityofnewyork.us/resource/erm2-nwe9.json" \
+  --data-urlencode '$select=unique_key,created_date,complaint_type,borough' \
+  --data-urlencode "\$where=created_date between '2025-01-15T00:00:00' and '2025-01-15T23:59:59.999'" \
+  --data-urlencode '$limit=2'
+```
+
+```json
+[{"unique_key":"63773339","created_date":"2025-01-15T23:59:54.000","complaint_type":"UNSANITARY CONDITION","borough":"BRONX"},
+ {"unique_key":"63773750","created_date":"2025-01-15T23:59:45.000","complaint_type":"Noise - Residential","borough":"BROOKLYN"}]
+```
+
+The identifier is `unique_key`, `$where` selects a day, and `$limit` with `$offset` pages through the results.
+
+## 2. Generate the workflow
 
 ```bash
 uv run phlo workflow create \
-  --domain accounts \
-  --table users \
-  --unique-key id \
-  --cron "0 */6 * * *" \
-  --api-base-url "https://api.example.com/v1/" \
-  --field id:int \
-  --field name:str \
-  --field updated_at:datetime
+  --provider dlt \
+  --domain nyc \
+  --table service_requests \
+  --unique-key unique_key \
+  --cron "0 6 * * *" \
+  --api-base-url "https://data.cityofnewyork.us/resource/" \
+  --field created_date:datetime \
+  --field complaint_type:str \
+  --field "borough:str?"
 ```
 
-The command creates:
+The `?` marks a column that may be null. The command creates three files:
 
 ```text
-workflows/schemas/accounts.py
-workflows/ingestion/accounts/users.py
-tests/test_accounts_users.py
+workflows/schemas/nyc.py                    the columns a batch must have
+workflows/ingestion/nyc/service_requests.py the asset that calls the API
+tests/test_nyc_service_requests.py          a test of the schema
 ```
 
-It also ensures the project declares `phlo-dlt` and `phlo-pandera`. Run `uv sync` after scaffolding if those dependencies were added.
+## 3. Match the asset to the API
 
-## 2. Match the endpoint contract
-
-Open `workflows/ingestion/accounts/users.py`. The scaffold sends `start_date` and `end_date` for one daily partition and requests the `users` path. Compare those names with the API documentation.
-
-For an API that expects `updated_after` and `updated_before`, change only the endpoint declaration:
+The scaffold cannot know this API's path, parameter names, or paging rule. Open `workflows/ingestion/nyc/service_requests.py` and replace the function body:
 
 ```python
-"endpoint": {
-    "path": "users",
-    "params": {
-        "updated_after": start_time,
-        "updated_before": end_time,
-    },
-},
+def service_requests(partition_date: str):
+    start_time = f"{partition_date}T00:00:00"
+    end_time = f"{partition_date}T23:59:59.999"
+
+    return rest_api(
+        client={"base_url": "https://data.cityofnewyork.us/resource/"},
+        resources=[
+            {
+                "name": "service_requests",
+                "endpoint": {
+                    "path": "erm2-nwe9.json",
+                    "params": {
+                        "$select": "unique_key,created_date,complaint_type,borough",
+                        "$where": f"created_date between '{start_time}' and '{end_time}'",
+                        "$order": "unique_key",
+                    },
+                    "paginator": {
+                        "type": "offset",
+                        "limit": 5000,
+                        "limit_param": "$limit",
+                        "offset_param": "$offset",
+                        "total_path": None,
+                    },
+                },
+            }
+        ],
+    )
 ```
 
-Configure pagination and record selection in the dlt REST API source when the response wraps rows or supplies continuation links. Do not materialise until one request returns the record shape declared in `workflows/schemas/accounts.py`.
+Leave the decorator above the function as it was generated. Two details matter:
 
-## 3. Add authentication without committing it
+- `$select` asks only for the columns in the schema. Phlo refuses a batch with columns the schema does not declare, so a change at the source cannot slip into the table unnoticed.
+- `$order` keeps the pages stable. Without it, an offset can skip or repeat rows.
 
-Store the token in the project's secrets, which Git ignores (or which are encrypted, if you ran `phlo secrets encrypt`). `phlo secrets set` prompts for it without echoing:
+## 4. Check it before you run it
 
 ```bash
-phlo secrets set ACCOUNTS_API_TOKEN
-phlo services start
+uv run pytest tests/test_nyc_service_requests.py -q
+uv run phlo workflow check workflows/ingestion/nyc/service_requests.py
 ```
 
-Services that run project code, such as Dagster, receive it in their environment.
+The check ends with the command to run next:
 
-Read the token at runtime and add the header to the generated client:
+```text
+Workflow valid: workflows/ingestion/nyc/service_requests.py (dlt)
+Schema valid: workflows/schemas/nyc.py
+Next: phlo materialize dlt_service_requests
+```
+
+## 5. Load one day
+
+Restart the code server so that Dagster sees the new module, then materialise the partition:
+
+```bash
+uv run phlo services restart --service dagster-code
+uv run phlo materialize dlt_service_requests --partition 2025-01-15
+```
+
+```text
+extract  10,110 rows  ok  2.3s
+validate  ok  36ms
+commit  raw.service_requests  on main  +10,110 -0 rows
+```
+
+Ask the table a question:
+
+```bash
+uv run phlo trino --catalog iceberg --execute \
+  "SELECT complaint_type, count(*) AS requests FROM raw.service_requests GROUP BY 1 ORDER BY 2 DESC LIMIT 3"
+```
+
+```text
+"HEAT/HOT WATER","2228"
+"Illegal Parking","1468"
+"Noise - Residential","638"
+```
+
+The city corrects old records from time to time, so your counts can differ slightly.
+
+## 6. Prove that a retry is safe
+
+Run the same partition again:
+
+```bash
+uv run phlo materialize dlt_service_requests --partition 2025-01-15
+```
+
+The commit line now reads `+10,110 -10,110 rows`: each row replaced itself, because `unique_key` identifies it. The table still holds 10,110 rows. Do this check for every new source before you let its schedule run.
+
+## Use your own API
+
+Repeat the steps with your API, starting from step 1. Three things usually differ.
+
+**The API needs a token.** Store it in the project's secrets, then start the services again so that Dagster receives it. The first command asks for the value without showing it:
+
+```bash
+uv run phlo secrets set ACCOUNTS_API_TOKEN
+uv run phlo services start
+```
+
+Read it when the asset runs, and pass it to the client:
 
 ```python
 import os
 
-token = os.environ["ACCOUNTS_API_TOKEN"]
-
-return rest_api(
-    client={
-        "base_url": base_url,
-        "headers": {"Authorization": f"Bearer {token}"},
-    },
-    resources=[
-        {
-            "name": "users",
-            "endpoint": {
-                "path": "users",
-                "params": {
-                    "updated_after": start_time,
-                    "updated_before": end_time,
-                },
-            },
-        }
-    ],
-)
+client = {
+    "base_url": "https://api.example.com/v1/",
+    "auth": {"type": "bearer", "token": os.environ["ACCOUNTS_API_TOKEN"]},
+}
 ```
 
-Never put a real token in `phlo.yaml`, the workflow module, a test fixture, or command history. If the provider rotates credentials, restart the process that runs the asset so it receives the new environment.
+Never put a token in `phlo.yaml`, a workflow, or a test. [Manage secrets](manage-secrets.md) covers rotation and encryption.
 
-## 4. Verify before materialising
+**The records sit inside an envelope.** For a response such as `{"data": [...], "next": "..."}`, add `"data_selector": "data"` to the endpoint and choose the paginator that follows its links. dlt documents [every paginator and selector](https://dlthub.com/docs/dlt-ecosystem/verified-sources/rest_api/basic).
 
-Run the generated schema test and the static workflow check:
+**The API has no date filter.** Set `partitioned=False` on the decorator, drop the `partition_date` argument, and load the full set each run. [Control how rows are written](control-how-rows-are-written.md) explains how to write only what changed.
 
-```bash
-uv run pytest tests/test_accounts_users.py -q
-uv run phlo workflow check workflows/ingestion/accounts/users.py
-```
+## If it fails
 
-The generated test proves the schema accepts a minimal row. Add a recorded or fake HTTP response test for pagination and response-shape logic; do not make the unit suite depend on the live vendor.
+| What you see | What it means |
+| --- | --- |
+| `401` or `403` | The token is missing or wrong. Check it with `phlo secrets get`, then run `phlo services start` again. |
+| `Unexpected columns for raw...` | The API returned a column the schema does not declare. Add the column, or stop requesting it. |
+| `Pandera contract validation failed` | A value broke the schema. The message names the column, the rule, and the number of rows. |
+| Success with 0 rows | The date filter or the record selector does not match the API. Repeat the request with `curl`. |
 
-## 5. Run one completed partition
+`uv run phlo why dlt_service_requests` explains the latest failure and what to do about it.
 
-Start the stack, reload Dagster after adding the module, and materialise a date for which the source data is complete:
+## Next
 
-```bash
-uv run phlo services start
-uv run phlo services restart --service dagster-code
-uv run phlo materialize dlt_users --partition 2025-01-15
-```
-
-Verify both the table contract and the run:
-
-```bash
-uv run phlo tables inspect raw.users
-uv run phlo tables history raw.users
-uv run phlo status --assets
-```
-
-If the run fails, inspect `uv run phlo services logs --service dagster --tail 200`. A 401 or 403 is an authentication problem; a Pandera error is a response/schema mismatch; an empty successful run usually means the time filter or record selector does not match the API.
-
-## 6. Make retries safe
-
-Keep `unique_key="id"` and the default merge strategy when the source identifier is stable. A retry then updates the same logical record. Use append only for immutable events with a unique event identifier. Before enabling the schedule, rerun the same partition and confirm row counts do not double.
-
-## Related
-
-- [Ingest data](ingest-data.md) explains the decorator, partitions, backfills, files, and database sources.
-- [Test a project](test-a-project.md) adds project-level tests and CI gates.
-- [Settings reference](../reference/settings.md) lists generated package settings without reading your environment.
+- [Add quality checks](add-quality-checks.md) to catch bad values as well as bad types.
+- [Ingest data](ingest-data.md) covers schedules, backfills, and sources that are not APIs.
+- [Test a project](test-a-project.md) shows how to test paging and response handling without calling the API.

@@ -1,91 +1,94 @@
 # Use notebooks in Observatory
 
-Observatory notebooks mix SQL cells, which run on the project's query engine
-(Trino by default) through the Phlo API, with Python cells, which run in Jupyter kernels. Kernels run in a separate
-`phlo-notebook-kernels` service, never inside the API. Notebooks are files in
-`notebooks/`, so they are reviewed and versioned with the rest of the project.
+A notebook answers a question with SQL and Python side by side, and keeps the working. In Observatory, SQL cells run on your lakehouse, and each result is ready to use in Python as a pandas data frame. Notebooks only read the lakehouse, and they are saved as ordinary Jupyter files in your project's `notebooks/` folder.
 
 Notebooks are a preview feature. They are off until you add them.
 
-## Turn notebooks on
+## 1. Add notebooks to your stack
 
-Add notebooks to the project's stack. In a project that already runs Observatory:
+In a project that already runs [Observatory](set-up-observatory-locally.md):
 
 ```bash
 phlo services add notebooks
 ```
 
-When you set up a new project, choose the profile at the start instead:
+This starts one more service, `phlo-notebook-kernels`, which runs the Python cells, and rebuilds the API with notebook support. In local development there is nothing else to set.
 
-```bash
-phlo services init --profile notebooks
-phlo services start
-```
+For a new project, choose the profile at the start instead: `phlo services init --profile notebooks`, then `phlo services start`.
 
-`phlo services init` records the profile's services under `services.enabled` in
-`phlo.yaml`, so every later `phlo services start` runs the kernel host too.
-Then open **Notebooks** in Observatory. There is nothing else to set.
+## 2. Write a notebook
 
-Adding notebooks:
+1. Open Observatory at `http://localhost:3001` and choose **Notebooks**, then **New notebook**.
+2. Name it, for example `order-check`, and choose **Create notebook**. It is saved as `notebooks/order-check.ipynb`.
+3. The new notebook has one SQL cell, named `query_1`. Replace its query with one on a table of yours:
 
-- adds the `phlo-notebook-kernels` service and builds the API with notebook support;
-- turns on kernels, notebook packages and schedules, and records that the
-  generated API runs as one process, which kernels need;
-- writes two generated secrets to the project's secrets (`phlo secrets list` shows them): the token the API uses
-  to reach the kernel host, and the key that signs schedules;
-- with the local Observatory that `phlo services init` sets up in development, lets `dev_user`
-  (or the local account, with `--auth`) edit, run and query notebooks in each configured environment.
+   ```sql
+   SELECT id, updated_at, amount FROM raw.orders ORDER BY id
+   ```
 
-To keep a part off, set it to `0` in the `env:` block of `phlo.yaml`, for
-example `PHLO_NOTEBOOK_PACKAGES: "0"`, and run `phlo services init` again.
+   Leave the catalog out: write `raw.orders`, not `iceberg.raw.orders`. The environment you have open decides which catalog and branch the cell reads.
+4. Choose **+ Python**, and use the SQL result by its name:
 
-SQL cells run on whichever query engine is selected (`capabilities.defaults.query_engine`
-in `phlo.yaml`, or the only one installed), through that engine's read-only path.
-With Trino that is the read-only `trino-preview` service the Query page uses, which
-phlo adds with the API, so cells work without setup in every environment in
-`phlo.yaml`. See [Query page](set-up-observatory-locally.md#query-page).
-With ClickHouse, cells run with the server's `readonly` mode inside the ClickHouse
-database, and only for the project's default environment, because ClickHouse has
-no refs. An engine with no read-only path is refused, and the notebook says so;
-see [Add a read-only query path](../reference/capabilities-and-plugins.md#read-only-query-paths).
-Python and DuckDB cells need only the kernel host. Notebooks saved before engines
-were selectable say `trino` in their SQL cells; they run on the selected engine
-unchanged.
+   ```python
+   query_1.groupby(query_1["updated_at"].dt.date)["amount"].sum()
+   ```
 
-A stack can have more than one query engine. Each SQL cell has an engine picker
-in its header listing the selected engine (marked default), every other installed
-engine with a read-only path that can serve this environment, and DuckDB on the
-notebook's own results. A cell that picks an engine stores its name as
-`query_engine` in the cell's `metadata.phlo` and always runs there: if that engine
-is not installed, the cell fails with a message saying so, instead of running
-somewhere else. A cell that picks none follows the selected engine. A schedule's
-signature covers each cell's engine, so changing it pauses the schedule like any
-other edit. Only cells on the selected engine can be promoted to a model,
-because the project's transformation provider (dbt, for example) runs on that
-engine. A project whose provider takes no notebook models cannot promote cells.
+5. Choose **Run all**. The rows appear under the SQL cell, with **Chart** and **Pivot** views, and the totals under the Python cell.
+6. Choose **Save**.
 
-Adding an engine's service, for example `phlo services add clickhouse`, is all
-the setup a cell needs: the engine's service hands the API the credentials its
-read-only path uses (see [ADR 0095](../architecture/decisions/0095-notebook-cells-pick-query-engine.md)).
+Shift+Enter runs one cell. To run a cell on another query engine, or to query this notebook's own results with DuckDB, use the picker in the cell's header.
 
-With your own authorization setup, the person using notebooks needs
-`object.read` and `object.write` on the environment to open and save them,
-`run.execute` to start kernels, and `dataset.query` for SQL cells. Scheduling
-needs `run.manage` as well, and promoting a cell to a model needs
-`asset.manage`.
+## 3. Do more with a notebook
+
+| To | Use |
+| --- | --- |
+| Install Python packages | **Share > Packages** |
+| Run it on a timetable | **Share > Schedule** |
+| Turn a SQL cell into a dbt model | The cell's **...** menu, **Promote to dbt model** |
+| Commit it from the browser | **Share > Commit to git**, once it is [turned on](#commit-notebooks-to-git) |
+| Clear the Python state | The **Python 3** menu, **Restart kernel** |
+
+You can also commit the file with git, or open it in JupyterLab or VS Code, where the SQL cells do not run.
+
+## What adding notebooks changes
+
+- Kernels, packages and schedules are turned on. To keep one off, set it to `0` in the `env:` block of `phlo.yaml`, for example `PHLO_NOTEBOOK_PACKAGES: "0"`, and run `phlo services init` again.
+- The API runs as one process, which kernels need.
+- Two secrets are generated: the token the API uses to reach the kernel service, and the key that signs schedules. `phlo secrets list` shows them.
+- In local development, `dev_user` (or the local account, with `--auth`) may edit, run and query notebooks.
+
+With your own authorization setup, grant these on the environment:
+
+| To | A person needs |
+| --- | --- |
+| Open and save notebooks | `object.read` and `object.write` |
+| Start a kernel | `run.execute` |
+| Run SQL cells | `dataset.query` |
+| Schedule a notebook | `run.manage` |
+| Promote a cell to a model | `asset.manage` |
+
+## Which engine SQL cells use
+
+Cells use the engine set in `capabilities.defaults.query_engine`, or the only one installed. They always take its read-only path:
+
+- **Trino:** the read-only `trino-preview` server, in every environment. The [Query page](set-up-observatory-locally.md#query-page) uses the same one.
+- **ClickHouse:** the server's `readonly` mode, in the default environment only, because ClickHouse has no branches.
+- **An engine with no read-only path** is refused, and the notebook says so. See [Add a read-only query path](../reference/capabilities-and-plugins.md#read-only-query-paths).
+
+If you pick another engine for a cell, the cell always runs there. If that engine is later removed, the cell fails with a message; it does not run somewhere else. Adding an engine, for example with `phlo services add clickhouse`, is all the setup a cell needs.
+
+Only cells on the default engine can be promoted to a model, and only when the project's transformation tool accepts models from notebooks, as dbt does.
 
 ## Commit notebooks to git
 
-To commit notebooks and the models promoted from them from Observatory (Share,
-Commit to git), turn it on in `phlo.yaml` and regenerate the stack:
+To commit notebooks, and the models promoted from them, with **Share > Commit to git**, turn it on in `phlo.yaml`:
 
 ```yaml
 env:
   PHLO_NOTEBOOK_GIT_COMMIT: "1"
 ```
 
-`phlo services init` then binds the project's `.git` directory writable into
-the API; the rest of the project stays read-only there. The project must be a
+Then run `phlo services init` and `phlo services start`. The project's `.git` directory becomes writable to the API; the rest of the project stays read-only there. The project must be a
 git checkout with its own `.git` directory. Commits hold only the chosen
 notebook and model files, never go to a protected branch, and name the
 signed-in person as author (and as committer when the repository sets no
@@ -130,11 +133,7 @@ notebooks:
 | `lakehouse` | The stack's own services on the Compose network by name (`trino:8080`, MinIO's S3 API, Nessie, Postgres) and Docker's DNS, but not the internet, loopback or the Docker host. | Notebooks that should query or read the lakehouse directly. |
 | `open` | Whatever the container can: the internet and every service on the network. | Notebooks you trust, such as calling external APIs. |
 
-After changing it, run `phlo services add notebooks` to re-render the stack (or
-`phlo services init --profile notebooks` in a project you have not started
-yet), then `phlo services start`, which recreates the kernel host with the new
-policy. An unknown value stops either command with the allowed values. A bare
-`phlo services init` does not re-render notebook settings.
+After changing it, run `phlo services init` and `phlo services start`, which recreates the kernel host with the new policy. An unknown value stops the command and lists the allowed ones.
 
 What each mode does and does not do:
 
