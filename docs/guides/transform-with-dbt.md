@@ -145,6 +145,7 @@ The expected result is a table of transformed rows, a successful Dagster run for
 
 ## Related
 
+- [Try a model change before it goes live](try-a-model-change.md) to see which rows and columns an edit changes.
 - [Adopt a dbt project](adopt-a-dbt-project.md) to move an existing dbt project in.
 - [Ingest data](ingest-data.md) for the raw table used by this model.
 - [Add quality checks](add-quality-checks.md) for checks on ingestion assets.

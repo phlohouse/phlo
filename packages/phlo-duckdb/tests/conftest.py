@@ -20,10 +20,12 @@ def attachment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> EngineAttachm
         conn.execute("CREATE TABLE raw.events (id INTEGER, name VARCHAR, score DOUBLE)")
         conn.execute("INSERT INTO raw.events VALUES (1, 'a', 1.5), (2, 'b', 'NaN'), (3, 'c', 3.0)")
 
-    def fake_attachment(*, read_only: bool, runtime: object = None) -> EngineAttachment:
+    def fake_attachment(
+        *, read_only: bool, runtime: object = None, ref: str | None = None
+    ) -> EngineAttachment:
         return EngineAttachment(
             alias="lake",
-            path=str(path),
+            path=str(path.with_name(f"{ref}.duckdb") if ref else path),
             options={"read_only": read_only},
             extensions=(),
         )

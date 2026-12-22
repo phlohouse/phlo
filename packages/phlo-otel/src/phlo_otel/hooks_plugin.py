@@ -90,42 +90,52 @@ class OtelHookPlugin(HookPlugin):
             HookRegistration(
                 hook_name="otel_ingestion",
                 handler=self._handle_ingestion,
+                private_runs=True,
             ),
             HookRegistration(
                 hook_name="otel_transform",
                 handler=self._handle_transform,
+                private_runs=True,
             ),
             HookRegistration(
                 hook_name="otel_quality",
                 handler=self._handle_quality,
+                private_runs=True,
             ),
             HookRegistration(
                 hook_name="otel_lineage",
                 handler=self._handle_lineage,
+                private_runs=True,
             ),
             HookRegistration(
                 hook_name="otel_publish",
                 handler=self._handle_publish,
+                private_runs=True,
             ),
             HookRegistration(
                 hook_name="otel_service_lifecycle",
                 handler=self._handle_service_lifecycle,
+                private_runs=True,
             ),
             HookRegistration(
                 hook_name="otel_schema_migration",
                 handler=self._handle_schema_migration,
+                private_runs=True,
             ),
             HookRegistration(
                 hook_name="otel_data_migration",
                 handler=self._handle_data_migration,
+                private_runs=True,
             ),
             HookRegistration(
                 hook_name="otel_telemetry",
                 handler=self._handle_telemetry,
+                private_runs=True,
             ),
             HookRegistration(
                 hook_name="otel_log_record",
                 handler=self._handle_log_record,
+                private_runs=True,
             ),
         ]
 

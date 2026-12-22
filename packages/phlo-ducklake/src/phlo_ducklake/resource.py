@@ -38,6 +38,7 @@ from phlo.capabilities.interfaces import (
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 
+from phlo_ducklake import copies
 from phlo_ducklake.connection import (
     lake_attachment,
     lake_connection,
@@ -139,13 +140,50 @@ class DuckLakeResource:
 
     # -- Engine attachment -------------------------------------------------
 
-    def engine_attachment(self, engine: str, *, read_only: bool = False) -> EngineAttachment | None:
-        """Tell DuckDB how to attach the lake; other engines cannot read it directly."""
+    def engine_attachment(
+        self, engine: str, *, read_only: bool = False, ref: str | None = None
+    ) -> EngineAttachment | None:
+        """Tell DuckDB how to attach the lake; other engines cannot read it directly.
+
+        ``ref`` attaches a private copy of the lake instead of the live one.
+        """
         if engine != "duckdb":
             return None
+        if ref not in (None, "", "main"):
+            if ref not in self.list_lake_copies():
+                raise PhloConfigError(message=f"The lake has no copy {ref!r}")
+            return lake_attachment(copies.copy_settings(self.settings, ref), read_only=read_only)
         if not read_only:
             self.settings.prepare_local_paths()
         return lake_attachment(self.settings, read_only=read_only)
+
+    # -- Private copies (LakeCopyStore) ------------------------------------
+
+    def create_lake_copy(self, ref: str, *, source: str) -> None:
+        """Copy the catalogue as it is now; the copy reads the same data files."""
+        copies.create_copy(self.settings, ref, source=source)
+
+    def list_lake_copies(self) -> list[str]:
+        """Return the refs of the copies that exist."""
+        return copies.open_copies(self.settings)
+
+    def drop_lake_copy(self, ref: str) -> None:
+        """Delete the copy, and the files only it wrote once no other copy is open."""
+        copies.drop_copy(self.settings, ref)
+        with self.connect() as conn:
+            self._delete_unused_files(conn)
+
+    def _delete_unused_files(self, conn: Any) -> list[str]:
+        """Delete the files no snapshot uses any more, unless a private copy may read them."""
+        if not copies.release_files(self.settings):
+            return []
+        return [
+            str(row[0])
+            for row in conn.execute(
+                f"CALL ducklake_cleanup_old_files({_literal(self.catalog_name)}, "
+                "cleanup_all => true)"
+            ).fetchall()
+        ]
 
     # -- Schemas -----------------------------------------------------------
 
@@ -886,12 +924,7 @@ class DuckLakeResource:
             ).fetchall()
             files: list[str] = []
             if not dry_run:
-                files = [
-                    str(row[0])
-                    for row in conn.execute(
-                        f"CALL ducklake_cleanup_old_files({catalog}, cleanup_all => true)"
-                    ).fetchall()
-                ]
+                files = self._delete_unused_files(conn)
         return {"snapshots": [row[0] for row in snapshots], "files": files}
 
     # -- Build history -----------------------------------------------------
@@ -988,9 +1021,7 @@ class DuckLakeResource:
                 conn.execute(
                     f"CALL ducklake_expire_snapshots({catalog}, versions => [{versions}])"
                 ).fetchall()
-                files = conn.execute(
-                    f"CALL ducklake_cleanup_old_files({catalog}, cleanup_all => true)"
-                ).fetchall()
+                files = self._delete_unused_files(conn)
         return self._squash_result(len(expired), len(rows) - len(expired), len(files))
 
     @staticmethod

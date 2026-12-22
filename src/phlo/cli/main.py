@@ -154,6 +154,10 @@ _BUILTIN_COMMANDS = {
         "phlo.cli.commands.why:why_cmd",
         "Say why an asset or a run failed, from what its runs recorded.",
     ),
+    "try": (
+        "phlo.cli.commands.try_model:try_group",
+        "Try a changed model on a private copy of the lake and see what differs.",
+    ),
     "upgrade": (
         "phlo.cli.commands.upgrade:upgrade_group",
         "Upgrade this lakehouse to a newer Phlo release, with backup and rollback.",

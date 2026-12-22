@@ -11,6 +11,11 @@ Declarations:
   (core also uses ``"publish"`` and ``"observe"``).
 - ``phlo/full_refresh``: ``"supported"`` when the asset can replace its whole
   table on request (a ``phlo/full_refresh_asset`` run tag naming it).
+- ``phlo/private_run``: ``"supported"`` when the asset reads and writes only the
+  ref its run names, so it can run on a private copy of the lake.
+
+An asset whose rows have a key lists its columns in
+``metadata["phlo/unique_key"]``.
 
 Ingestion assets name the tables they land in ``metadata["table_name"]`` (one
 table) or ``metadata["output_tables"]`` (several).
@@ -25,6 +30,8 @@ ASSET_TYPE_TAG = "asset_type"
 INGESTION = "ingestion"
 TRANSFORM = "transform"
 FULL_REFRESH_TAG = "phlo/full_refresh"
+PRIVATE_RUN_TAG = "phlo/private_run"
+UNIQUE_KEY_METADATA = "phlo/unique_key"
 SUPPORTED = "supported"
 
 
@@ -58,6 +65,20 @@ def supports_full_refresh(asset: Any) -> bool:
     return _declared(asset, FULL_REFRESH_TAG) == SUPPORTED
 
 
+def supports_private_run(asset: Any) -> bool:
+    """Return whether the asset declares it reads and writes only its run's ref."""
+    return _declared(asset, PRIVATE_RUN_TAG) == SUPPORTED
+
+
+def unique_key(asset: Any) -> list[str]:
+    """Return the columns that identify one row of the asset's table, when declared."""
+    metadata = getattr(asset, "metadata", None)
+    value = metadata.get(UNIQUE_KEY_METADATA) if isinstance(metadata, Mapping) else None
+    if isinstance(value, (list, tuple)) and all(isinstance(item, str) for item in value):
+        return list(value)
+    return []
+
+
 def landed_tables(asset: Any) -> list[str]:
     """Return the tables an ingestion asset declares it lands, in declared order."""
     metadata = getattr(asset, "metadata", None)
@@ -86,12 +107,16 @@ __all__ = [
     "ASSET_TYPE_TAG",
     "FULL_REFRESH_TAG",
     "INGESTION",
+    "PRIVATE_RUN_TAG",
     "SUPPORTED",
     "TRANSFORM",
+    "UNIQUE_KEY_METADATA",
     "asset_type",
     "is_ingestion",
     "is_transform",
     "landed_tables",
     "supports_full_refresh",
+    "supports_private_run",
     "tag_list_declares",
+    "unique_key",
 ]

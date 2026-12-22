@@ -16,6 +16,7 @@ import pytest
 from phlo.hooks import TelemetryEvent
 from phlo.hooks.telemetry import CoreTelemetryHookProvider
 from phlo.metrics import collect_asset, collect_summary, known_assets, render_prometheus
+from phlo.runs.journal import PRIVATE_RUN_EVENT
 from phlo.telemetry import rows_written
 
 NOW = datetime(2026, 12, 22, 12, 0, tzinfo=UTC)
@@ -104,6 +105,19 @@ def journal(tmp_path: Path) -> Journal:
 
 def _ago(**period: float) -> datetime:
     return NOW - timedelta(**period)
+
+
+def test_runs_on_a_private_copy_are_left_out(journal: Journal) -> None:
+    journal.run("live", _ago(hours=2), rows=10)
+    journal.run("try", _ago(hours=1), rows=500)
+    journal.event("try", PRIVATE_RUN_EVENT, _ago(hours=1))
+
+    summary = collect_summary(journal.root, now=NOW)
+    asset = collect_asset(journal.root, "dlt_events")
+
+    assert (summary.runs, summary.rows_written) == (1, 10)
+    assert asset is not None
+    assert [run.rows_written for run in asset.runs] == [10]
 
 
 def test_summary_counts_runs_rows_bytes_and_durations(journal: Journal) -> None:

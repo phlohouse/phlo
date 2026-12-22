@@ -873,6 +873,37 @@ def test_run_all_in_background_and_on_a_schedule(kernel_api, monkeypatch, kernel
     assert len(registry.records()) == 0
 
 
+def test_a_schedule_set_as_a_slot_begins_waits_for_the_next_one(kernel_api):
+    pytest.importorskip("croniter")
+    import asyncio
+
+    client, root, registry, _ = kernel_api
+    document = _open(client)
+    client.put(
+        "/api/v1/notebooks/schedule?env=prod&path=market/trials.ipynb",
+        json={"cron": "*/15 * * * *", "expected_digest": document["digest"]},
+    )
+    slot = datetime(2026, 12, 22, 12, 45, tzinfo=UTC)
+    path = root / "notebooks" / "market" / "trials.ipynb"
+    raw = json.loads(path.read_text())
+    raw["metadata"]["phlo"]["schedule"]["since"] = int(slot.timestamp())
+    path.write_text(json.dumps(raw))
+    # The changed file no longer matches its signature, so a due run is only
+    # recorded as refused: nothing starts a kernel here.
+    scheduler = NotebookScheduler(
+        registry,
+        project=lambda: root,
+        query=None,
+        timeout=60,
+        output_days=14,
+        allow_packages=False,
+        envs=lambda: {"prod"},
+        schedule_key=lambda: SCHEDULE_KEY,
+    )
+    assert asyncio.run(scheduler.tick(slot + timedelta(minutes=2))) == []
+    assert asyncio.run(scheduler.tick(slot + timedelta(minutes=17))) == ["market/trials.ipynb"]
+
+
 def test_editing_a_scheduled_notebook_pauses_it_unless_its_owner_saves(
     kernel_api, actor, monkeypatch
 ):
