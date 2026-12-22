@@ -446,7 +446,7 @@ class IcebergSchemaMigrator:
 def _refuse_existing_nulls(table: Table, columns: list[str]) -> None:
     """Raise when a column that is about to become required already holds nulls."""
     for column in columns:
-        nulls = table.scan(row_filter=IsNull(column), selected_fields=(column,), limit=1)
+        nulls = table.scan(row_filter=IsNull(term=column), selected_fields=(column,), limit=1)
         if nulls.to_arrow().num_rows:
             raise ValueError(
                 f"Column {column} holds nulls, so it cannot become required. "

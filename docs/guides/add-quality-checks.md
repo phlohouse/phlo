@@ -50,8 +50,7 @@ def total_is_plausible(frame: pd.DataFrame) -> str | None:
     freshness_hours=(1, 24),
     quality_checks=[total_is_plausible],
 )
-def csv_events(partition_date: str) -> object:
-    ...  # unchanged
+def csv_events(partition_date: str) -> object: ...  # unchanged
 ```
 
 The check appears in Dagster as `quality_total_is_plausible`.

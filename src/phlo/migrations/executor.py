@@ -419,7 +419,10 @@ def _parse_text_columns(table: Any, target_schema: Any) -> Any:
         if pa.types.is_string(target_type) or pa.types.is_large_string(target_type):
             continue
         column = table.column(index)
-        text = pc.if_else(pc.equal(column, ""), pa.scalar(None, pa.string()), column)
+        text = pc.call_function(
+            "if_else",
+            [pc.call_function("equal", [column, ""]), pa.scalar(None, pa.string()), column],
+        )
         try:
             parsed = pc.cast(text, target_type)
         except (pa.ArrowInvalid, pa.ArrowNotImplementedError) as exc:
