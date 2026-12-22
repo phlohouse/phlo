@@ -39,6 +39,29 @@ def test_attachment_names_the_schema(schema_store: DuckLakeResource) -> None:
     assert schema_store.settings.metadata_database() == '"__ducklake_metadata_lake"."dl_meta"'
 
 
+def test_postgres_alone_is_the_projects_own_database(
+    lake_settings: DuckLakeSettings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name, value in {
+        "POSTGRES_HOST": "127.0.0.1",
+        "POSTGRES_PORT": "6543",
+        "POSTGRES_USER": "me",
+        "POSTGRES_PASSWORD": "p@ss word",
+        "POSTGRES_DB": "shop",
+    }.items():
+        monkeypatch.setenv(name, value)
+    lake_settings.ducklake_catalog = "postgres"
+    # libpq reads %20 as a space, but + as a plus sign.
+    location = "postgresql://me:p%40ss%20word@127.0.0.1:6543/shop"
+    assert lake_settings.catalog() == ("postgres", location)
+    assert lake_settings.attach_path() == f"ducklake:postgres:{location}"
+    assert lake_settings.catalog_has_password()
+    # Beside phlo's own tables, so out of their schemas unless told otherwise.
+    assert lake_settings.metadata_schema() == "ducklake"
+    lake_settings.ducklake_metadata_schema = "dl_meta"
+    assert lake_settings.metadata_schema() == "dl_meta"
+
+
 def test_sqlite_catalogue_refuses_a_schema(lake_settings: DuckLakeSettings) -> None:
     lake_settings.ducklake_metadata_schema = "dl_meta"
     with pytest.raises(PhloConfigError, match="SQLite"):

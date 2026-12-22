@@ -394,6 +394,8 @@ def refresh_contracts_for_selection(
 
 def _refresh_contracts(*, selection: str | None, force: bool) -> int:
     registry = get_capability_registry()
+    if not registry.list("schema_migrator"):
+        return 0  # No installed store (DuckLake, say) keeps exported contracts.
     selection_value = (selection or "").strip()
     ingestion_assets = [asset for asset in registry.list("asset") if is_ingestion(asset)]
     # A selection naming assets refreshes only the tables those of them that

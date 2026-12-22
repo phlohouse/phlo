@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 
 import click
+import duckdb
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import (
     echo_json,
@@ -85,9 +86,12 @@ def duckdb_query(
         enforce_surface_mutation_authorization("duckdb.query", get_adapter)
     engine = DuckDBEngine(read_only=not mutating)
     with engine.connect() as conn:
-        cursor = conn.execute(sql)
-        columns = [column[0] for column in cursor.description or []]
-        rows = cursor.fetchall() if columns else []
+        try:
+            cursor = conn.execute(sql)
+            columns = [column[0] for column in cursor.description or []]
+            rows = cursor.fetchall() if columns else []
+        except duckdb.Error as exc:
+            raise user_error(f"DuckDB could not run the query: {exc}") from exc
     if output_json:
         click.echo(json.dumps([dict(zip(columns, row, strict=True)) for row in rows], default=str))
         return

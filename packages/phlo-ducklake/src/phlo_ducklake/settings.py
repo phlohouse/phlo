@@ -164,7 +164,7 @@ class DuckLakeSettings(BaseConfig):
         raw = self.ducklake_catalog.strip()
         if not raw:
             return "sqlite", str(self.lake_dir() / "catalog.sqlite")
-        if self._in_project_database():
+        if self.in_project_database:
             with use_project_root(self._root()):
                 return "postgres", project_database_url()
         backend, sep, location = raw.partition(":")
@@ -184,7 +184,9 @@ class DuckLakeSettings(BaseConfig):
             location = str(self._root() / location)
         return backend, location
 
-    def _in_project_database(self) -> bool:
+    @property
+    def in_project_database(self) -> bool:
+        """Whether the catalogue is in the project's own PostgreSQL."""
         return self.ducklake_catalog.strip().lower() == "postgres"
 
     def metadata_schema(self) -> str:
@@ -205,7 +207,7 @@ class DuckLakeSettings(BaseConfig):
                     "Or use a postgres: (or duckdb:) catalogue in DUCKLAKE_CATALOG",
                 ],
             )
-        if not schema and self._in_project_database():
+        if not schema and self.in_project_database:
             return _PROJECT_DATABASE_SCHEMA  # beside phlo's own schemas, out of public
         return schema
 

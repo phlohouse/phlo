@@ -39,6 +39,29 @@ def test_a_shared_catalogue_hides_its_password(tmp_path: Path) -> None:
     assert "password=***" in endpoint.url
 
 
+def test_a_shared_catalogue_url_hides_its_password(tmp_path: Path) -> None:
+    env = {"DUCKLAKE_CATALOG": "postgres:postgresql://lake:hunter2@db:5432/lake"}
+    context = ConnectContext(project_root=tmp_path, config=DUCKLAKE, env=env)
+    endpoint = DuckLakeConnectEndpoint().describe(context)
+    assert endpoint is not None
+    assert endpoint.url == "ducklake:postgres:postgresql://lake:***@db:5432/lake"
+
+
+def test_the_projects_own_catalogue_names_its_published_port_and_secret(tmp_path: Path) -> None:
+    context = ConnectContext(
+        project_root=tmp_path,
+        config=DUCKLAKE,
+        env={"DUCKLAKE_CATALOG": "postgres", "POSTGRES_USER": "me", "PG_PORT": "15432"},
+        services={"postgres": {"ports": ["127.0.0.1:${PG_PORT:-5432}:5432"]}},
+    )
+    endpoint = DuckLakeConnectEndpoint().describe(context)
+    assert endpoint is not None
+    assert endpoint.url == (
+        "ducklake:postgres:postgresql://me:{{secret:POSTGRES_PASSWORD}}@localhost:15432/phlo"
+    )
+    assert endpoint.properties["metadata_schema"] == "ducklake"
+
+
 def test_other_stacks_have_no_ducklake(tmp_path: Path) -> None:
     context = ConnectContext(project_root=tmp_path, config={})
     assert DuckLakeConnectEndpoint().describe(context) is None
