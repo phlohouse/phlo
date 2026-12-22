@@ -183,14 +183,22 @@ DuckLake supports the `change_tracking` ingestion argument: unchanged rows are n
        query_engine: trino
    ```
 
-4. Regenerate and start the services:
+4. Save which days are loaded and the run evidence, while the old stack's record can still be read:
+
+   ```bash
+   phlo migrate history save --local
+   ```
+
+   `--local` is for Dagster on this machine (`phlo dev`). Leave it out when Dagster already runs in the project's Docker stack.
+
+5. Regenerate and start the services:
 
    ```bash
    phlo services init --force
    phlo services start
    ```
 
-5. Copy the tables. Run it in the Dagster code container, which reaches MinIO and Nessie by their service names and sees the project's `.phlo/ducklake` folder:
+6. Copy the tables. Run it in the Dagster code container, which reaches MinIO and Nessie by their service names and sees the project's `.phlo/ducklake` folder:
 
    ```bash
    phlo services exec dagster-code -- phlo migrate tables --from ducklake --dry-run
@@ -199,9 +207,17 @@ DuckLake supports the `change_tracking` ingestion argument: unchanged rows are n
 
    Each table is exported, imported in one commit and its row count checked on both sides. A table that already has rows in Iceberg is refused unless you pass `--replace`; `--table raw.events` copies one table. A failed table is reported, the rest still run, and the command exits non-zero.
 
-6. Rebuild the views. They are not copied, and an incremental model that reads one fails until it exists, so materialise your view models first.
+7. Give the saved history to the new stack, so that it shows those days as loaded:
 
-7. Materialise as usual. Ingestion merges into the copied tables, and dbt models carry on from the copied state.
+   ```bash
+   phlo migrate history load
+   ```
+
+   Nothing runs. Each load keeps the time it really happened, so freshness checks don't take old data for new, and loading the history twice adds nothing.
+
+8. Rebuild the views. They are not copied, and an incremental model that reads one fails until it exists, so materialise your view models first.
+
+9. Materialise as usual. Ingestion merges into the copied tables, and dbt models carry on from the copied state.
 
 What else moves, and what stays behind:
 
@@ -210,10 +226,11 @@ What else moves, and what stays behind:
 | Files source state and dlt cursors | Kept: they live in `.phlo/state/`, so incremental sources continue where they stopped |
 | Generated secrets, the PII hash key included | Kept, so hashed values still match |
 | Snapshot history and time travel | Stays in DuckLake |
-| Dagster runs and loaded partitions | Kept between two Docker stacks of the same project, which share PostgreSQL. Lost when Dagster ran on the host: the new one shows every partition as not loaded |
-| Runs in `phlo logs` | The same: runs from Dagster on the host stay in `.phlo/run-evidence.sqlite` |
+| Loaded partitions and run evidence | Moved by `phlo migrate history`. Two Docker stacks of the same project share PostgreSQL and already have them |
+| Runs in `phlo logs` | Kept: they are files in `.phlo/runs/` |
+| Dagster's own list of runs and their logs | Stays with the old Dagster |
 
-When Dagster has lost its history, don't backfill the days you already have. Loading a day again is harmless with `merge_strategy="merge"`, but with `"append"` it adds the rows a second time.
+Load the history before you backfill. Without it the new Dagster shows every day as missing. Loading a day again is harmless with `merge_strategy="merge"`, but with `"append"` it adds the rows a second time.
 
 Once you are happy with the new stack, remove `phlo[ducklake]` and the `.phlo/ducklake` folder.
 
@@ -225,4 +242,4 @@ The same command copies the other way. Copy while the lakehouse services still r
 phlo services exec dagster-code -- phlo migrate tables --from iceberg --to ducklake --replace
 ```
 
-`--replace` overwrites what an earlier move left in the lake. Then select the DuckLake capabilities in `phlo.yaml`, uninstall the lakehouse packages (`phlo services init` renders the services of every installed package, whichever are selected) and run `phlo services init --force`.
+`--replace` overwrites what an earlier move left in the lake. Save the history there too, with `phlo migrate history save`. Then select the DuckLake capabilities in `phlo.yaml`, uninstall the lakehouse packages (`phlo services init` renders the services of every installed package, whichever are selected) and run `phlo services init --force`. Finish with `phlo migrate history load`, with `--local` if you go back to `phlo dev`.

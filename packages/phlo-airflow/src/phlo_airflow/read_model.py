@@ -915,11 +915,18 @@ def _materialization(
     when = _time(event.get("timestamp"))
     if not isinstance(name, str) or when is None:
         return None
+    written = descriptor.written(event.get("extra"))
+    accepted = descriptor.accepted_run_id(written)
+    if accepted is not None:
+        partition = written.get("partition")
+        return OrchestratorMaterialization(
+            asset_key=asset_key(name),
+            run_id=accepted,
+            timestamp=when,
+            partition=partition if isinstance(partition, str) else None,
+        )
     if not isinstance(dag_id, str) or not isinstance(dag_run_id, str):
         return None  # Not written by a phlo run (an API-created event).
-    extra = event.get("extra")
-    written = extra.get(descriptor.EXTRA_KEY) if isinstance(extra, dict) else None
-    written = written if isinstance(written, dict) else {}
     metadata = _mapping(written.get("metadata"))
     partition = written.get("partition") or event.get("partition_key")
     return OrchestratorMaterialization(

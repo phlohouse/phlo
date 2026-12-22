@@ -111,6 +111,7 @@ def _report(spec: AssetSpec, runtime: AirflowRuntime, results: Iterable[Any]) ->
     summary, failures = summarise_results(PRODUCER, spec, runtime, results)
     _record_checks(runtime, spec.key, summary["checks"])
     if failures:
+        _record_failed_writes(runtime, summary["materializations"])
         raise AssetRunFailed(f"{spec.key}: " + "; ".join(failures))
     return summary
 
@@ -134,6 +135,21 @@ def _record_checks(runtime: AirflowRuntime, asset_key: str, checks: list[dict[st
             }
             for entry in checks
         ],
+    )
+
+
+def _record_failed_writes(runtime: AirflowRuntime, writes: list[dict[str, Any]]) -> None:
+    """Keep what a failing task did write, for which Airflow records no asset event.
+
+    The rows are in the table, so ``phlo migrate history`` has to know them.
+    A staged batch is not: its rows wait on a ref that is never published.
+    """
+    task_instance = runtime.context.get("ti")
+    if task_instance is None or not writes or _staged(runtime):
+        return
+    task_instance.xcom_push(
+        key=naming.FAILED_WRITES_XCOM_KEY,
+        value=[{"asset": write["asset"], "partition": write["partition"]} for write in writes],
     )
 
 

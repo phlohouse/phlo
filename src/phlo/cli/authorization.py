@@ -97,6 +97,7 @@ MUTATION_COMMANDS: frozenset[str] = frozenset(
         "migrate.database",
         "migrate.config",
         "migrate.tables",
+        "migrate.history",
         "wap.approve",
         "wap.reject",
         "wap.discard",
@@ -190,6 +191,7 @@ COMMAND_RESOURCE_MAP: dict[str, str] = {
     "migrate.database": "lakehouse",
     "migrate.config": "project",
     "migrate.tables": "lakehouse",
+    "migrate.history": "lakehouse",
     "wap.approve": "lakehouse",
     "wap.reject": "lakehouse",
     "wap.discard": "lakehouse",
@@ -247,6 +249,7 @@ COMMAND_ACTION_MAP: dict[str, str] = {
     "migrate.database": "lakehouse.migrate",
     "migrate.config": "project.configure",
     "migrate.tables": "lakehouse.migrate",
+    "migrate.history": "lakehouse.migrate",
     "wap.approve": "lakehouse.approve",
     "wap.reject": "lakehouse.approve",
     # Discarding unpublished staging data is decided by whoever may reject it.

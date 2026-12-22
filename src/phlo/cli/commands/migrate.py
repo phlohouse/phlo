@@ -548,6 +548,102 @@ def migrate_tables_cmd(
         sys.exit(1)
 
 
+@migrate_group.group("history")
+def migrate_history_group() -> None:
+    """Carry run history to another stack: loaded days and run evidence.
+
+    A new stack's orchestrator does not know what the old one loaded, so it
+    shows every day as missing, and loading a day again adds its rows a second
+    time to a table that appends. Run `phlo migrate history save` before you
+    change stack and `phlo migrate history load` once the new one runs.
+    """
+
+
+_history_options = (
+    click.option(
+        "--orchestrator",
+        default=None,
+        help="Orchestrator whose history it is. Defaults to the project's own.",
+    ),
+    click.option(
+        "--local",
+        is_flag=True,
+        help="Work in this process, for an orchestrator that runs on this machine (phlo dev).",
+    ),
+    click.option("--json", "output_json", is_flag=True, help="Emit machine-readable results."),
+)
+
+
+def _with_history_options(function: Any) -> Any:
+    for option in reversed(_history_options):
+        function = option(function)
+    return function
+
+
+def _run_history(action: str, orchestrator: str | None, local: bool, output_json: bool) -> None:
+    """Save or load the history where the orchestrator's record can be reached."""
+    from phlo.exceptions import PhloConfigError
+    from phlo.operations.run_history import restore_history, save_history
+
+    if not local:
+        from phlo.cli.commands.exports import run_in_orchestrator
+
+        child = ["phlo", "migrate", "history", action, "--local"]
+        if orchestrator:
+            child += ["--orchestrator", orchestrator]
+        if output_json:
+            child.append("--json")
+        status = run_in_orchestrator(child, orchestrator=orchestrator)
+        if status is not None:
+            if status and not output_json:
+                click.echo(
+                    "If the orchestrator runs on this machine (phlo dev), add --local.", err=True
+                )
+            sys.exit(status)
+    try:
+        report = (save_history if action == "save" else restore_history)(orchestrator)
+    except PhloConfigError as exc:
+        raise click.ClickException(str(exc)) from exc
+    if output_json:
+        echo_json(report.to_dict())
+    elif action == "save":
+        click.echo(
+            f"Saved {report.loads} loads of {report.assets} assets from {report.orchestrator}, "
+            f"and the evidence of {report.runs} runs, in {report.path}."
+        )
+    else:
+        click.echo(
+            f"Gave {report.orchestrator} {report.new_loads} of {report.loads} saved loads"
+            + ("; it already had the rest" if report.new_loads < report.loads else "")
+            + f". Added {report.new_records} evidence records of {report.runs} runs."
+        )
+
+
+@migrate_history_group.command("save")
+@_with_history_options
+@require_mutation_authorization("migrate.history")
+def migrate_history_save_cmd(orchestrator: str | None, local: bool, output_json: bool) -> None:
+    """Save which days are loaded, and the run evidence, in the project's files.
+
+    Run it on the stack you are leaving, while its orchestrator is still
+    there. It replaces an earlier save and changes nothing else.
+    """
+    _run_history("save", orchestrator, local, output_json)
+
+
+@migrate_history_group.command("load")
+@_with_history_options
+@require_mutation_authorization("migrate.history")
+def migrate_history_load_cmd(orchestrator: str | None, local: bool, output_json: bool) -> None:
+    """Give the saved history to the stack this project runs on now.
+
+    The orchestrator records each load as done, at the time it really
+    happened, without running anything. What it already has stays, so running
+    this twice is harmless.
+    """
+    _run_history("load", orchestrator, local, output_json)
+
+
 def _add_schema_migrations() -> None:
     from phlo.cli.commands.schema_migrate import schema_migrate_group
 

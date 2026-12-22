@@ -1,0 +1,106 @@
+"""Loads move in and out of Airflow's own tables without starting a run."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from types import SimpleNamespace
+
+from phlo.capabilities.load_history import AssetLoad, LoadHistory
+
+from phlo_airflow import descriptor, execution, load_history, naming
+from phlo_airflow.adapter import AirflowOrchestratorAdapter
+from phlo_airflow.read_model import _materialization
+
+FIRST = datetime(2026, 1, 2, 3, 4, tzinfo=UTC)
+LATER = datetime(2026, 1, 5, 6, 7, tzinfo=UTC)
+LOADS = [
+    AssetLoad("orders", "2026-01-01", FIRST, "run-a"),
+    AssetLoad("orders", "2026-01-02", LATER, None),
+    AssetLoad("revenue", None, FIRST, "run-b"),
+]
+
+
+def _event(airflow_db, asset, at, **fields):
+    from airflow.models.asset import AssetEvent, AssetModel
+    from sqlalchemy import select
+
+    model = airflow_db.scalar(select(AssetModel).where(AssetModel.name == asset))
+    if model is None:
+        model = AssetModel(name=asset, uri=naming.asset_uri(asset), group="phlo", extra={})
+        airflow_db.add(model)
+        airflow_db.flush()
+    airflow_db.add(AssetEvent(asset_id=model.id, timestamp=at, **fields))
+    airflow_db.commit()
+
+
+def _own_write(partition):
+    return descriptor.write_extra(metadata={"rows": 3}, partition=partition, ref=None)
+
+
+def test_the_adapter_can_hand_its_history_over():
+    assert isinstance(AirflowOrchestratorAdapter(), LoadHistory)
+
+
+def test_accepted_loads_come_back_unchanged_and_only_once(airflow_db):
+    from airflow.models.asset import AssetDagRunQueue
+    from sqlalchemy import func, select
+
+    assert load_history.accept_loads(LOADS) == 3
+    assert load_history.accept_loads(LOADS) == 0
+    assert load_history.list_loads() == LOADS
+    assert airflow_db.scalar(select(func.count()).select_from(AssetDagRunQueue)) == 0
+
+
+def test_airflow_lists_the_newest_of_its_own_writes(airflow_db):
+    source = {"source_dag_id": "phlo_orders"}
+    _event(
+        airflow_db, "orders", LATER, source_run_id="new", extra=_own_write("2026-01-01"), **source
+    )
+    _event(
+        airflow_db, "orders", FIRST, source_run_id="old", extra=_own_write("2026-01-01"), **source
+    )
+    _event(airflow_db, "orders", LATER, extra={})  # Reported by hand: no data was written.
+    assert load_history.list_loads() == [AssetLoad("orders", "2026-01-01", LATER, "new")]
+    assert load_history.accept_loads([AssetLoad("orders", "2026-01-01", FIRST, "run-a")]) == 0
+
+
+def test_freshness_counts_from_the_original_write(airflow_db):
+    from airflow.models.variable import Variable
+    from sqlalchemy import select
+
+    load_history.accept_loads(LOADS)
+    row = airflow_db.scalar(select(Variable).where(Variable.key == "phlo_materialized__orders"))
+    assert datetime.fromisoformat(row.val) == LATER
+
+
+def _runtime(ref, pushed):
+    ti = SimpleNamespace(xcom_push=lambda key, value: pushed.update({key: value}))
+    return SimpleNamespace(context={"ti": ti}, tags={"phlo/ref": ref})
+
+
+def test_a_write_whose_check_failed_counts_as_loaded(airflow_db, add_task):
+    pushed = {}
+    write = {"asset": "orders", "partition": "2026-01-01", "metadata": {}}
+    execution._record_failed_writes(_runtime("main", pushed), [write])
+
+    add_task(airflow_db, "phlo_orders", "failed", pushed, at=FIRST)
+    assert load_history.list_loads() == [AssetLoad("orders", "2026-01-01", FIRST, "failed")]
+
+
+def test_a_failed_batch_that_was_never_published_is_not_a_load():
+    pushed = {}
+    execution._record_failed_writes(
+        _runtime("pipeline-run-1", pushed), [{"asset": "orders", "partition": None}]
+    )
+    assert pushed == {}
+
+
+def test_readers_show_an_accepted_load_at_its_original_time():
+    event = {
+        "name": "orders",
+        "timestamp": FIRST.isoformat(),
+        "extra": descriptor.accepted_extra(partition="2026-01-01", run_id="run-a"),
+    }
+    shown = _materialization(event, {})
+    assert shown is not None
+    assert (shown.run_id, shown.partition, shown.timestamp) == ("run-a", "2026-01-01", FIRST)
