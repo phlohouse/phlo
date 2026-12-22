@@ -6,9 +6,11 @@ from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.parquet as pq
+import pytest
 from phlo.capabilities import ChangeMergeTableStore
 from phlo.capabilities.change_merge import ChangeMergePolicy, require_change_merge_support
 
+from phlo_ducklake import resource as resource_module
 from phlo_ducklake.resource import DuckLakeResource
 
 SCHEMA = pa.schema(
@@ -231,7 +233,7 @@ def test_a_null_scope_value_is_a_scope_like_any_other(
 
 
 def test_an_additive_column_is_kept_when_no_row_changed(
-    store: DuckLakeResource, tmp_path: Path
+    store: DuckLakeResource, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     store.ensure_table(table_name="raw.papers", schema=SCHEMA)
     _merge(store, _batch(tmp_path, "one", [(1, "a", 0)]))
@@ -243,6 +245,13 @@ def test_an_additive_column_is_kept_when_no_row_changed(
         path,
     )
     policy = ChangeMergePolicy(change_detection=True, hash_exclude=("citations", "notes"))
+    recorded: list[dict] = []
+    monkeypatch.setattr(resource_module.telemetry, "enabled", lambda: True)
+    monkeypatch.setattr(
+        resource_module.telemetry,
+        "emit",
+        lambda name, **event: recorded.append({"name": name, **event["attributes"]}),
+    )
 
     merge = store.change_merge_parquet(
         table_name="raw.papers",
@@ -257,3 +266,7 @@ def test_an_additive_column_is_kept_when_no_row_changed(
         store, "SELECT column_name FROM information_schema.columns WHERE table_name = 'papers'"
     )
     assert ("notes",) in columns
+    # It is a commit of its own, so the run records it, with no rows.
+    assert [(e["name"], e["operation"], e["rows_added"], e["rows_removed"]) for e in recorded] == [
+        ("table.commit", "merge", 0, 0)
+    ]

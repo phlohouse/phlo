@@ -539,7 +539,8 @@ class DuckLakeResource:
                 )
                 # A column the additive policy brings in is kept even when no row
                 # changed (it may be hash-excluded); store-only columns are not.
-                if inserted or updated or deleted or view_changed or additions:
+                changed = bool(inserted or updated or deleted or view_changed or additions)
+                if changed:
                     _ensure_snapshot_macro(conn, self.catalog_name)
                     _label_commit(conn, self.catalog_name, name, "merge")
                     conn.execute("COMMIT")
@@ -549,7 +550,7 @@ class DuckLakeResource:
             except Exception:
                 _rollback(conn)
                 raise
-            if inserted or updated or deleted:
+            if changed:
                 _record_commit(
                     conn, self.settings, name, "merge", added=inserted + updated, removed=deleted
                 )
