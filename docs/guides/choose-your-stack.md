@@ -4,17 +4,18 @@ This guide selects capability providers, installs the matching packages, and reg
 
 ## Before you start
 
-- You have a project created with `phlo init` and can edit `phlo.yaml`.
 - You know whether the project needs the default Iceberg lakehouse or another installed provider.
-- You can install packages into the same environment that runs the `phlo` command.
+- You have a Phlo project. If not, step 1 creates one.
 
 ## 1. Start from a template
 
-List the templates provided by the installed packages, then choose the closest starting point:
+Skip this step if you already have a project. Otherwise list the templates and start from the closest one:
 
 ```bash
-uvx --from "phlo[defaults]" phlo init --help
+uvx --from "phlo[defaults]" phlo init --list-templates
 uvx --from "phlo[defaults]" phlo init demo --template dbt-medallion
+cd demo
+uv sync
 ```
 
 The current template set includes `minimal`, `basic`, `dbt-medallion`, `csv-batch`, `api-ingestion`, and `observability-demo`; `phlo-sling` adds `sling-replication`. The initialiser creates the workflow tree and the service configuration that the template declares.

@@ -37,7 +37,9 @@ def _documented_commands(path: Path):
         else:
             continue
         for candidate in candidates:
-            command = re.sub(r"^(?:uv run |sudo |\w+=\S+ )+", "", candidate)
+            command = re.sub(
+                r"^(?:uv run |uvx --from \S+ (?:--with \S+ )*|sudo |\w+=\S+ )+", "", candidate
+            )
             if command.startswith("phlo "):
                 yield number, command
 

@@ -34,10 +34,10 @@ Phlo also treats correctness, freshness, and cost as a connected trade-off. A re
 
 ## Try it
 
-From any shell where Phlo is installed, inspect the top-level command and the available project templates:
+With [uv](https://docs.astral.sh/uv/) installed, look at the top-level command and the available project templates:
 
 ```bash
-uv run phlo --help
+uvx --from "phlo[defaults]" phlo --help
 uvx --from "phlo[defaults]" phlo init --list-templates
 ```
 
