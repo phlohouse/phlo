@@ -40,7 +40,7 @@ Optional services are covered automatically. The engine resolves every service i
 
 ## Consistency
 
-By default (offline), every running service except `postgres` is stopped during `phlo backup create`, so writers cannot change data between parts. PostgreSQL stays up for the dumps and is stopped while volumes are archived. Exactly the services that were running are started again with `docker compose start` when the backup finishes, including when it fails. Expect a short outage of the stack for the length of the backup.
+By default (offline), every running service except `postgres` is stopped during `phlo backup create`, so writers cannot change data between parts. PostgreSQL stays up for the dumps and is stopped while volumes are archived. Exactly the services that were running are started again with `docker compose start` when the backup finishes, including when it fails. A successful backup returns once they are ready again. Expect a short outage of the stack for the length of the backup.
 
 ### Disk use and resources
 

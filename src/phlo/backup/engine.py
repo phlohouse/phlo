@@ -43,6 +43,8 @@ MANIFEST_NAME = "manifest.json"
 DEFAULT_DIR = Path(".phlo/backups")
 _LOCK_NAME = ".phlo/backup.lock"
 _ID_PATTERN = re.compile(r"^\d{8}T\d{6}Z-[0-9a-f]{6}$")
+# How long a backup waits for the services it stopped to answer again.
+_READY_TIMEOUT = 300
 _PART_DIRS = ("postgres", "volumes", "project")
 
 Progress = Callable[[str], None]
@@ -319,6 +321,8 @@ def create_backup(
         manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
         manifest_path.chmod(0o600)
         staging.rename(set_dir)
+    if paused:
+        _wait_until_serving(stack, stopped, progress)
     if outside:
         progress(
             f"Table files in {outside} live outside the stack and are not in this backup; "
@@ -414,6 +418,24 @@ def _restart_after_backup(
     if stopped:
         progress(f"Starting {', '.join(stopped)} again")
         stack.start(stopped)
+
+
+def _wait_until_serving(stack: ComposeStack, services: list[str], progress: Progress) -> None:
+    """Return once the restarted services answer again, so the next command works.
+
+    The backup is already complete, so a slow service is reported, not raised.
+    """
+    progress("Waiting for the restarted services to be ready")
+    try:
+        pending = stack.wait_healthy(services, _READY_TIMEOUT)
+    except StackError as exc:
+        progress(f"The backup is complete, but the services could not be checked: {exc}")
+        return
+    if pending:
+        progress(
+            f"The backup is complete, but {', '.join(pending)} did not become ready within "
+            f"{_READY_TIMEOUT // 60} minutes; check `phlo status`."
+        )
 
 
 def _apply_restore(
