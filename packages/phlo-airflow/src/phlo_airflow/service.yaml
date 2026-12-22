@@ -108,6 +108,7 @@ compose:
     TRINO_PORT: 8080
     TRINO_CATALOG: iceberg
     PHLO_OBJECT_STORE_ROOT: "{{object_store.root}}"
+    PHLO_OBJECT_STORE_SELECTED: "{{object_store.selected}}"
     ICEBERG_WAREHOUSE_PATH: "{{object_store.root}}/warehouse"
     ICEBERG_STAGING_PATH: "{{object_store.root}}/stage"
     POSTGRES_HOST: postgres

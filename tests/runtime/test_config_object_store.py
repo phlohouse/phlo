@@ -220,3 +220,34 @@ def test_the_store_whose_service_phlo_yaml_enables_is_the_projects_store(
         assert (object_store.selected_object_store() is None) == (expected is None)
     if expected:
         assert enabled.name == expected
+
+
+def test_a_generated_container_reaches_the_chosen_store_without_its_package(monkeypatch) -> None:
+    """The project's image holds only its own dependencies, so the stack's word is enough."""
+    from phlo.plugins.object_store import enabled_object_store
+
+    values = {
+        "PHLO_OBJECT_STORE_ROOT": "s3://lake",
+        "S3_ENDPOINT": "http://store:8333",
+        "AWS_REGION": "us-east-1",
+        "S3_PATH_STYLE_ACCESS": "true",
+        "AWS_ACCESS_KEY_ID": "phloadmin",
+        "AWS_SECRET_ACCESS_KEY": "generated",
+    }
+    for name, value in values.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(
+        "phlo.plugins.object_store.resolve_capability",
+        lambda *args: pytest.fail("no provider package is needed in the stack"),
+    )
+    # A store the stack merely includes is not one the project chose.
+    monkeypatch.setenv("PHLO_OBJECT_STORE_SELECTED", "false")
+    assert enabled_object_store() is None
+    monkeypatch.setenv("PHLO_OBJECT_STORE_SELECTED", "true")
+    store = enabled_object_store()
+    assert store is not None
+    assert store.addressing().root == "s3://lake"
+    access = store.s3_access()
+    assert (access.endpoint, access.access_key) == ("http://store:8333", "phloadmin")
+    assert (access.secret_key, access.secret_name) == ("generated", "AWS_SECRET_ACCESS_KEY")
+    assert "generated" not in repr(store)

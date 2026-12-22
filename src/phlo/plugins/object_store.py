@@ -29,6 +29,7 @@ from phlo.config.object_store import (
     ObjectStoreClients,
     addressing_from_environment,
     bundled_addressing,
+    selected_store_from_environment,
 )
 from phlo.exceptions import PhloConfigError
 
@@ -119,8 +120,11 @@ def enabled_object_store() -> Any | None:
 
     Only ``services.enabled`` counts here, not a capability default or an
     ``object_store`` block: the store runs with the stack, so its own keys
-    reach it.
+    reach it. A generated container is told by the stack, so it needs neither
+    the store's package nor its settings.
     """
+    if addressing_from_environment(os.environ) is not None:
+        return selected_store_from_environment(os.environ)
     if configured_capability_name("object_store") or not _enabled_store_name():
         return None
     return _resolved_provider()

@@ -33,6 +33,9 @@ ROOT_ENV = "PHLO_OBJECT_STORE_ROOT"
 ENDPOINT_ENV = "S3_ENDPOINT"
 REGION_ENV = "AWS_REGION"
 PATH_STYLE_ENV = "S3_PATH_STYLE_ACCESS"
+# "true" when phlo.yaml switched the bound store on by name.
+SELECTED_ENV = "PHLO_OBJECT_STORE_SELECTED"
+SECRET_KEY_ENV = "AWS_SECRET_ACCESS_KEY"
 
 # The bundled MinIO: one "lake" bucket, path-style requests, the default region.
 BUNDLED_ROOT = "s3://lake"
@@ -256,6 +259,42 @@ def addressing_from_environment(env: Mapping[str, str]) -> ObjectStoreAddressing
     )
 
 
+@dataclass(frozen=True, slots=True)
+class StackObjectStore:
+    """The bound ``object_store`` role as a generated container's environment gives it.
+
+    It needs no provider package: a container that runs only the project's own
+    dependencies reaches the store all the same.
+    """
+
+    _addressing: ObjectStoreAddressing
+    _access: S3Access
+
+    def addressing(self) -> ObjectStoreAddressing:
+        """Where the bound store keeps its data."""
+        return self._addressing
+
+    def s3_access(self) -> S3Access:
+        """The bound store's address in the stack and the keys the stack handed over."""
+        return self._access
+
+
+def selected_store_from_environment(env: Mapping[str, str]) -> StackObjectStore | None:
+    """The in-stack store phlo.yaml switched on, for a generated container, else None."""
+    addressing = addressing_from_environment(env)
+    if addressing is None or not _true(env.get(SELECTED_ENV, "")):
+        return None
+    return StackObjectStore(
+        addressing,
+        S3Access(
+            endpoint=addressing.endpoint,
+            access_key=env.get("AWS_ACCESS_KEY_ID", "").strip(),
+            secret_key=env.get(SECRET_KEY_ENV, "").strip(),
+            secret_name=SECRET_KEY_ENV,
+        ),
+    )
+
+
 def bundled_addressing() -> ObjectStoreAddressing:
     """The bundled MinIO layout: one path-style ``lake`` bucket."""
     return ObjectStoreAddressing(
@@ -274,6 +313,7 @@ __all__ = [
     "CheckableObjectStore",
     "S3Access",
     "S3AccessibleObjectStore",
+    "StackObjectStore",
     "ObjectStoreUnreachable",
     "BUNDLED_ENDPOINT",
     "BUNDLED_REGION",
@@ -284,4 +324,5 @@ __all__ = [
     "configured_protocol",
     "bundled_addressing",
     "parse_location",
+    "selected_store_from_environment",
 ]
