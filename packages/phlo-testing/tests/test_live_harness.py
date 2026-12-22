@@ -62,7 +62,7 @@ def test_a_project_is_created_configured_and_removed(commands: FakeCommands) -> 
         config["services"] = {"enabled": ["rustfs"]}
 
     with live_project(
-        "demo", stack="ducklake", configure=choose, packages=["phlo-rustfs"]
+        "demo", stack="puddle", configure=choose, packages=["phlo-rustfs"]
     ) as project:
         directory = project.directory
         assert yaml.safe_load((directory / "phlo.yaml").read_text())["services"] == {
@@ -77,7 +77,7 @@ def test_a_project_is_created_configured_and_removed(commands: FakeCommands) -> 
         "--template",
         "basic",
         "--stack",
-        "ducklake",
+        "puddle",
     ]
     assert calls[1] == ["services", "init", "--no-dev"]
     added = [call for call in calls if call[:2] == ["services", "add"]]
@@ -85,6 +85,13 @@ def test_a_project_is_created_configured_and_removed(commands: FakeCommands) -> 
     started = next(call for call in calls if call[:2] == ["services", "start"])
     assert {"--service", "hasura", "--profile", "api", "--build"} <= set(started)
     assert calls[-1] == ["services", "stop", "--volumes", "--yes"]
+    assert not directory.exists()
+
+
+def test_a_project_without_services_starts_and_stops_nothing(commands: FakeCommands) -> None:
+    with live_project("demo", stack="puddle", services=False) as project:
+        directory = project.directory
+    assert [call[0] for call in commands.phlo_calls()] == ["init"]
     assert not directory.exists()
 
 

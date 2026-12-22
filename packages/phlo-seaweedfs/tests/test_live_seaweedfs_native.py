@@ -12,7 +12,6 @@ import json
 import os
 import signal
 import subprocess
-import sys
 import uuid
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -56,7 +55,7 @@ def project(weed_dir: Path, fill_events: Callable[[Path], int]) -> Iterator[Live
     with (
         pytest.MonkeyPatch.context() as patch,
         live_project(
-            "seaweednative", template="csv-batch", stack="ducklake", configure=configure
+            "seaweednative", template="csv-batch", stack="puddle", configure=configure
         ) as project,
     ):
         patch.setenv("PATH", f"{weed_dir}{os.pathsep}{os.environ['PATH']}")
@@ -74,20 +73,7 @@ def _start(project: LiveProject) -> None:
 
 
 def _materialize(project: LiveProject) -> None:
-    home = project.phlo_dir / "dagster-home"
-    home.mkdir(exist_ok=True)
-    command = [sys.executable, "-m", "dagster", "asset", "materialize"]
-    command += ["-m", "phlo_dagster.framework.definitions", "--select", "*"]
-    env = {k: v for k, v in os.environ.items() if not k.startswith("AWS_")}
-    result = subprocess.run(
-        [*command, "--partition", "2025-01-15"],
-        cwd=project.directory,
-        env={**env, "DAGSTER_HOME": str(home), "PHLO_PROJECT_PATH": str(project.directory)},
-        capture_output=True,
-        text=True,
-        timeout=300,
-    )
-    assert result.returncode == 0, result.stderr[-4000:]
+    project.phlo("materialize", "--select", "*", "--partition", "2025-01-15")
 
 
 def _count(project: LiveProject) -> str:

@@ -285,6 +285,7 @@ def live_project(
     init_options: Sequence[str] = (),
     configure: Callable[[dict[str, Any]], None] | None = None,
     packages: Sequence[str] = (),
+    services: bool = True,
 ) -> Generator[LiveProject, None, None]:
     """Create a fresh project, hand it to the test, then stop it and delete it.
 
@@ -296,7 +297,8 @@ def live_project(
     the way a user would to choose a different provider. ``init_options`` are
     extra ``phlo init`` options (``init_args`` go to ``phlo services init``). ``packages`` are
     added to the project's dependencies, as ``uv add`` would, so the pipeline
-    containers install them.
+    containers install them. ``services=False`` is for a project that runs on this
+    machine alone: nothing is generated or started for it.
     """
     source = _workspace_source()
     if dev and source is None:
@@ -326,7 +328,8 @@ def live_project(
         certs = LiveSettings().ca_certs
         if certs:
             shutil.copytree(certs, project.phlo_dir / "certs", dirs_exist_ok=True)
-        project.phlo(*services_init)
+        if services:
+            project.phlo(*services_init)
         yield project
     except BaseException:
         if project._started:
@@ -336,7 +339,8 @@ def live_project(
         raise
     finally:
         if not keep:
-            project.stop()
+            if services:
+                project.stop()
             shutil.rmtree(directory, ignore_errors=True)
 
 
