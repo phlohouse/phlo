@@ -269,6 +269,10 @@ def align(table: pa.Table, target: pa.Schema, *, table_name: str) -> pa.Table:
     return pa.Table.from_arrays(columns, schema=target)
 
 
+class TableSchemaMismatch(ValueError):
+    """An existing table's columns cannot hold the declared ones."""
+
+
 def validate_declared_schema(
     target: pa.Schema, desired: pa.Schema, *, table_name: str, schema_policy: SchemaPolicy
 ) -> None:
@@ -277,12 +281,14 @@ def validate_declared_schema(
     for field in desired:
         if field.name not in target.names:
             if schema_policy == "strict":
-                raise ValueError(f"Unexpected column {table_name}.{field.name}")
+                raise TableSchemaMismatch(f"Unexpected column {table_name}.{field.name}")
             if schema_policy == "additive" and not field.nullable:
-                raise ValueError(f"Additive policy only permits new nullable columns: {field.name}")
+                raise TableSchemaMismatch(
+                    f"Additive policy only permits new nullable columns: {field.name}"
+                )
             continue
         existing = target.field(field.name)
         if not compatible_type(field.type, existing.type):
-            raise ValueError(
+            raise TableSchemaMismatch(
                 f"Schema change for {table_name}.{field.name} requires an explicit migration"
             )

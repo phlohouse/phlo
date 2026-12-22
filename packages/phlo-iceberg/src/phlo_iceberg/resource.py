@@ -90,13 +90,14 @@ from phlo_iceberg.catalog import get_catalog
 from phlo_iceberg.evidence import emit_mutation, table_state, unavailable_table_state
 from phlo_iceberg.history import history_to_table
 from phlo_iceberg.live_files import gc_disabled, live_file_keys
-from phlo_iceberg.schema_alignment import SCHEMA_POLICIES, SchemaPolicy
+from phlo_iceberg.schema_alignment import SCHEMA_POLICIES, SchemaPolicy, TableSchemaMismatch
 from phlo_iceberg.settings import get_settings
 from phlo_iceberg.storage import storage_path_key
 from phlo_iceberg.tables import (
     _require_direct_write,
     append_to_table,
     delete_rows_from_table,
+    delete_table,
     ensure_table,
     get_table_stats,
     list_table_snapshots,
@@ -965,13 +966,25 @@ class IcebergResource:
     ) -> dict[str, int]:
         """Create the table from the export's schema and load its files in one snapshot."""
         ref = override_ref or self.ref
-        self.ensure_table(
-            export.table_name,
-            schema=export.schema,
-            partition_spec=list(export.partition_spec) or None,
-            override_ref=ref,
-            schema_policy="additive" if replace else "strict",
-        )
+        partition_spec = list(export.partition_spec) or None
+        try:
+            self.ensure_table(
+                export.table_name,
+                schema=export.schema,
+                partition_spec=partition_spec,
+                override_ref=ref,
+                schema_policy="additive" if replace else "strict",
+            )
+        except TableSchemaMismatch:
+            if not replace:
+                raise
+            # Another engine typed the columns differently: they are replaced with the rows.
+            existing = self.count_rows(table_name=export.table_name, override_ref=ref)
+            delete_table(export.table_name, ref=ref)
+            return {
+                **self.import_table(export=export, override_ref=ref),
+                "rows_deleted": existing,
+            }
         existing = self.count_rows(table_name=export.table_name, override_ref=ref)
         if existing and not replace:
             raise PhloConfigError(

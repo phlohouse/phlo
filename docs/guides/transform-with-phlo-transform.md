@@ -46,7 +46,7 @@ uv run phlo transform run --select analytics.orders --full-refresh
 
 ### Engine on the host
 
-On a puddle, and whenever you use `phlo transform check|plan|run` on your own machine, phlo needs the engine there too. It downloads the pinned revision's program for your system (Linux, macOS or Windows; about 100 MB) from the same published image into `.phlo/bin` the first time, and checks it against the pinned digest. `phlo transform install` does the same ahead of time. `phlo transform install --release 0.1.0` downloads a published release instead. A binary in `.phlo/bin` built for another operating system, such as a macOS build seen from a Linux container, is ignored, so it never shadows the engine in the images.
+On a puddle, and whenever you use `phlo transform check|plan|run` on your own machine, phlo needs the engine there too. It downloads the pinned revision's program for your system (Linux, macOS or Windows; about 100 MB) from the same published image into `.phlo/bin` the first time, and checks it against the pinned digest. `phlo transform install` does the same ahead of time. `phlo transform install --from-source` builds it with Rust's `cargo` instead (15 to 20 minutes). A binary in `.phlo/bin` built for another operating system, such as a macOS build seen from a Linux container, is ignored, so it never shadows the engine in the images.
 
 To add phlo-transform to an existing project, run `uv add "phlo[transform]"`, create `phlo.toml` as below, and run `phlo transform use phlo-transform` and `phlo services init`.
 

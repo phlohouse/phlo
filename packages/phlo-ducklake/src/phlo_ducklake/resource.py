@@ -48,6 +48,7 @@ from phlo_ducklake.connection import (
 from phlo_ducklake.schema import (
     SCHEMA_POLICIES,
     SchemaPolicy,
+    TableSchemaMismatch,
     align,
     arrow_table,
     create_table_sql,
@@ -229,15 +230,25 @@ class DuckLakeResource:
         schema: pa.Schema,
         partitions: Sequence[str],
         schema_policy: SchemaPolicy,
+        *,
+        recreate: bool = False,
     ) -> pa.Schema:
+        """Create or check the table; ``recreate`` replaces one whose columns do not fit."""
         with self.connect() as conn:
             existing = self._table_schema(conn, name)
             if existing is not None:
-                validate_declared_schema(
-                    existing, schema, table_name=str(name), schema_policy=schema_policy
-                )
-                return existing
+                try:
+                    validate_declared_schema(
+                        existing, schema, table_name=str(name), schema_policy=schema_policy
+                    )
+                except TableSchemaMismatch:
+                    if not recreate:
+                        raise
+                else:
+                    return existing
             with _labelled_transaction(conn, self.catalog_name, name, "create"):
+                if existing is not None:
+                    conn.execute(f"DROP TABLE {name.qualified(self.catalog_name)}")
                 conn.execute(
                     f"CREATE SCHEMA IF NOT EXISTS "
                     f"{quote_identifier(self.catalog_name)}.{quote_identifier(name.namespace)}"
@@ -819,23 +830,35 @@ class DuckLakeResource:
         """Create the table from the export's schema and load its files in one snapshot."""
         check_ref(override_ref)
         name = self._name(export.table_name)
-        self.ensure_table(
-            table_name=str(name),
-            schema=export.schema,
-            partition_spec=list(export.partition_spec) or None,
-            schema_policy="additive" if replace else "strict",
-        )
         qualified = name.qualified(self.catalog_name)
         with self.connect() as conn:
-            existing = _first_row(conn.execute(f"SELECT count(*) FROM {qualified}"))
-            if existing and existing[0] and not replace:
-                raise PhloConfigError(
-                    message=f"Table {name} already has {existing[0]} rows",
-                    suggestions=["Pass --replace to replace them"],
-                )
+            row = (
+                _first_row(conn.execute(f"SELECT count(*) FROM {qualified}"))
+                if self._table_schema(conn, name) is not None
+                else None
+            )
+        existing = int(row[0]) if row else 0
+        if existing and not replace:
+            raise PhloConfigError(
+                message=f"Table {name} already has {existing} rows",
+                suggestions=["Pass --replace to replace them"],
+            )
+        partitions = _partition_sql(list(export.partition_spec) or None)
+        # Replacing the rows replaces the columns too when another engine typed them differently.
+        retry_transient(
+            lambda: self._ensure_table_once(
+                name,
+                export.schema,
+                partitions,
+                "additive" if replace else "strict",
+                recreate=replace,
+            )
+        )
+        with self.connect() as conn:
             columns = ", ".join(quote_identifier(field.name) for field in export.schema)
             with _labelled_transaction(conn, self.catalog_name, name, "import"):
-                deleted = _first_row(conn.execute(f"DELETE FROM {qualified}")) if replace else None
+                if replace:
+                    conn.execute(f"DELETE FROM {qualified}")
                 inserted = 0
                 for path in export.files:
                     result = _first_row(
@@ -845,7 +868,7 @@ class DuckLakeResource:
                         )
                     )
                     inserted += int(result[0]) if result else 0
-        return {"rows_inserted": inserted, "rows_deleted": int(deleted[0]) if deleted else 0}
+        return {"rows_inserted": inserted, "rows_deleted": existing}
 
     # -- Table revisions (TableRevisionStore) -----------------------------
 
