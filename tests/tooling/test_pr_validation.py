@@ -606,7 +606,7 @@ def _select_step(job: dict) -> dict:
     return next(step for step in job["steps"] if step.get("id") == "select")
 
 
-def test_a_reused_queue_entry_reruns_only_the_cheap_lanes(tmp_path) -> None:
+def test_a_reused_queue_entry_runs_the_isolated_tests_and_the_cheap_lanes(tmp_path) -> None:
     pr = workflow("pr.yml")
     changes = pr["jobs"]["changes"]
     output = tmp_path / "output"
@@ -620,7 +620,14 @@ def test_a_reused_queue_entry_reruns_only_the_cheap_lanes(tmp_path) -> None:
     subprocess.run(["bash", "-c", _select_step(changes)["run"]], cwd=ROOT, env=env, check=True)
     values = dict(line.split("=", 1) for line in output.read_text().splitlines())
     selection = json.loads(values["selection"])
-    assert selection["groups"] == []
+    # PRs leave the isolated package tests to the queue, reused or not.
+    assert {entry["group"] for entry in selection["groups"]} == {
+        "platform",
+        "data",
+        "api",
+        "runtime",
+        "interfaces",
+    }
     assert not any(
         selection[lane] for lane in ("python", "frontend", "integration", "docs", "mutation")
     )

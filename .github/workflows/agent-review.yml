@@ -9,7 +9,9 @@ name: Agent review
 
 on:
   pull_request:
-    types: [opened, reopened, ready_for_review, synchronize]
+    # Not on every push: each review holds one of the organisation's 20 runners
+    # for about ten minutes. Comment "@phlo-agent review" for another one.
+    types: [opened, reopened, ready_for_review]
   issues:
     types: [opened]
   # Only maintainers' "@phlo-agent" comments start the job, it never runs pull

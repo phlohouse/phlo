@@ -6,7 +6,7 @@ plan (`opencode-go/deepseek-v4.1-flash`).
 
 | Workflow | Starts on | Delivers |
 | --- | --- | --- |
-| `agent-review.yml` | A pull request is opened, updated or marked ready; an issue is opened; a maintainer comments `@phlo-agent <request>` | One review comment per pull request, edited on each update; one triage comment and labels per issue; a reply, and a title or description change when asked |
+| `agent-review.yml` | A pull request is opened, reopened or marked ready; an issue is opened; a maintainer comments `@phlo-agent <request>` | One review comment per pull request; one triage comment and labels per issue; a reply, and a title or description change when asked |
 | `agent-maintenance.yml` | Mondays 07:30 UTC, or a manual run with scope `all` or `security` | At most one draft pull request on an `agent/*` branch, or one issue |
 
 The agent's instructions are the skills in `.agents/skills/`:
@@ -57,5 +57,5 @@ writes:
    maintenance can only open issues.
 
 OpenCode Go limits usage per model over 5 hours, a week and a month. Review
-runs cancel when a pull request is updated mid-run, so each update costs one
-run.
+runs start when a pull request opens, not on each push, so a pull request costs
+one run unless a maintainer asks for another.

@@ -34,10 +34,13 @@ def test_source_changes_leave_isolated_package_groups_to_dependency_changes() ->
     assert "phlo-nessie" in selection["reasons"]["python"]
 
 
-def test_broad_changes_run_every_isolated_group_so_the_queue_can_reuse_them() -> None:
-    # A broad PR proves the full job set; the merge queue reuses it for an identical tree.
-    assert select({"scripts/select_ci.py"})["groups"] == select(set())["groups"]
-    assert len(select({"src/phlo/__init__.py"})["groups"]) == len(select(set())["groups"])
+def test_broad_changes_leave_isolated_groups_to_the_queue_unless_they_change_them() -> None:
+    for path in ("scripts/select_ci.py", "src/phlo/__init__.py"):
+        selection = select({path})
+        assert selection["groups"] == []
+        assert all(selection[lane] for lane in ("python", "frontend", "integration", "docs"))
+    for path in (".github/ci-package-groups.json", ".github/workflows/ci.yml"):
+        assert select({path})["groups"] == select(set())["groups"]
 
 
 def test_trino_manifest_selects_reverse_dependency_groups() -> None:

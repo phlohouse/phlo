@@ -29,6 +29,8 @@ def test_release_pr_creation_is_preserved_without_tagging_or_rebuild_publication
     assert set(release["jobs"]) == {"release-pr"}
     assert "release pr" in str(release)
     assert "release tag" not in str(release)
+    # A push trigger would rerun the release PR's whole validation after every merge.
+    assert set(release.get("on") or release[True]) == {"schedule", "workflow_dispatch"}
     assert not (WORKFLOWS / "publish.yml").exists()
     assert not (WORKFLOWS / "release-recovery.yml").exists()
 

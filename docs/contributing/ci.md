@@ -13,27 +13,26 @@ reuses a PR run that already passed every lane on the identical tree (below).
 
 When main has not moved since a PR's run, the merge queue entry is the same
 bytes the PR already tested. The queue then reuses that run instead of
-repeating it, and reruns only the dependency-risk and container lanes against
-the queue base. Reuse needs all of these, or the entry gets the full run: a
-same-repository PR; the PR's latest validation run is completed, green and
-under 24 hours old; it ran every configured job, isolated package groups
-included; it recorded the tree it tested and that tree equals the queue
+repeating it, and runs only the isolated package tests, plus the dependency-risk
+and container lanes against the queue base. Reuse needs all of these, or the
+entry gets the full run: a same-repository PR; the PR's latest validation run is
+completed, green and under 24 hours old; it ran every configured job except the
+isolated package tests; it recorded the tree it tested and that tree equals the queue
 commit's tree; and the PR head merged onto the queue base produces that tree.
 Main then accepts that queue entry the same way: it re-proves the named PR run
-(fresh, complete, green, same tree) and the queue run's dependency assessment,
-so the suite runs once per change. Past 24 hours, or if anything differs, main
+(fresh, complete, green, same tree), the queue run's isolated package tests and
+its dependency assessment, so the suite runs once per change. Past 24 hours, or if anything differs, main
 runs full validation itself.
 
 Isolated package tests run each package in its own dependency environment. The
 workspace coverage shards already run those tests, so the isolated groups only
-check declared dependencies. A PR that changes only package sources runs them
-when a dependency manifest changes: a package's `pyproject.toml` selects that
-package and its reverse dependencies, and the root `pyproject.toml` or
-`uv.lock` selects every group. A broad PR (anything outside `packages/`, such
-as `src/`, `tests/` or `scripts/`) runs every group, in parallel with the rest,
-so its run is complete and the merge queue can reuse it. Merge groups and
-nightly run every group, because merge-queue evidence must cover every
-configured job.
+check declared dependencies. A PR runs them only when it can change those: a
+package's `pyproject.toml` selects that package and its reverse dependencies,
+and the root `pyproject.toml`, `uv.lock`, the group list or `ci.yml` selects
+every group. Every merge group runs all of them before the change reaches main,
+also when it reuses a PR run for the other lanes. So a source change that
+imports an undeclared dependency fails in the merge queue, not on the PR.
+Nightly runs every group too.
 
 Required lanes cover Python quality and behaviour, installed provider artifacts,
 PostgreSQL concurrency, quickstart and recovery, Observatory, documentation,
@@ -50,7 +49,7 @@ caught a PR-specific regression that the remaining lanes missed.
 ### Runner limit
 
 GitHub runs at most 20 jobs at once for the whole `phlohouse` organisation on
-its Free plan, and one complete PR run alone has 27. When several PRs are open,
+its Free plan, and one complete PR run alone has 22. When several PRs are open,
 jobs queue. Two rules keep that wait short:
 
 - Every job waits for a runner of its own, so each link in a chain of jobs adds
@@ -64,6 +63,10 @@ jobs queue. Two rules keep that wait short:
   Nightly runs every live package and the whole WAP matrix, TLS included. Neither
   lane is part of `pr / required`. To run one in full for a branch, start its
   workflow by hand.
+
+The ReleaseX PR is updated once a day instead of after every merge, and the
+agent reviews a PR when it opens instead of on every push. When several PRs are
+open at once, land related ones together on one branch.
 
 ### Check buckets and stages
 
@@ -82,7 +85,7 @@ environments.
 | Stage | Scope |
 | --- | --- |
 | Pull request | Affected checks and reverse dependencies, introduced dependency risk, conservative full coverage for unknown changes. |
-| Merge queue | All buckets on the exact prospective merge SHA, including the full dependency policy, unless a complete green PR run tested the identical tree; then only dependency risk and container policy rerun. |
+| Merge queue | All buckets on the exact prospective merge SHA, including the full dependency policy, unless a complete green PR run tested the identical tree; then only the isolated package tests, dependency risk and container policy run. |
 | Main and beta | Authenticate and reuse full queue evidence. Run the full fallback only when evidence cannot be reused. |
 | Scheduled maintenance | Nightly: full integration, the source golden path, Python 3.13 and 3.14, Windows portability and the release rehearsal with image scans. Weekly: mutation report. Red scheduled runs open a tracking issue. |
 | Release Rehearsal | On the ReleaseX PR, release-machinery PRs and nightly: build the distributions and images once and run the artifact golden path against them. Publishes nothing. |
