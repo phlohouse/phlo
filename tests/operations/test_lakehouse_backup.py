@@ -238,7 +238,9 @@ def test_create_keeps_the_backup_and_names_services_that_stay_unready(tmp_path, 
     result = create_backup(project, stack=stack, progress=messages.append)
 
     assert verify_backup(result.path).ok
-    assert any("dagster did not become ready" in message for message in messages)
+    (warning,) = result.warnings
+    assert "dagster did not become ready" in warning
+    assert warning in messages
 
 
 def test_create_starts_a_stopped_postgres_only_for_the_dump(tmp_path, fake_parts) -> None:
