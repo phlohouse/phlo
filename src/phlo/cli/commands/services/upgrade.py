@@ -492,6 +492,13 @@ def _image_change_blocker(
         if old_major is not None and old_major == new_major:
             return None  # Minor releases share the on-disk format.
         if old_major is not None and new_major is not None and new_major > old_major:
+            if policy.major_change is None:
+                # Nothing reloads this service's data, so `phlo upgrade` cannot either.
+                return (
+                    f"{name}: {label} {old_major} -> {new_major} changes its on-disk "
+                    f"format; back up, follow {label}'s upgrade notes and validate "
+                    "before replanning"
+                )
             if major_by_upgrade:
                 return None
             return (
