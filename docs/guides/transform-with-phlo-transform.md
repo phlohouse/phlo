@@ -1,16 +1,16 @@
 # Transform with Phlo Transform
 
-This guide adds a native [Phlo Transform](https://github.com/phlohouse/phlo-transform) workspace to a Phlo project, materialises its models as Dagster assets with `phlo materialize`, and switches an existing dbt project onto the same asset graph without changing ingestion, schedules, or asset keys.
+This guide adds a native [Phlo Transform](https://github.com/phlohouse/phlo-transform) workspace to a Phlo project, materialises its models as assets with `phlo materialize`, and switches an existing dbt project onto the same asset graph without changing ingestion, schedules, or asset keys.
 
 Phlo Transform is a workspace-native SQL compiler and engine. Unlike dbt, it infers dependencies from SQL relations, stores content-addressed state per model, and treats planning, tests, lineage, and promotion as engine primitives. A dbt project remains useful as a migration source: the engine ships a one-way translator and reports every resource as `CLEAN`, `REVIEW`, or `UNSUPPORTED`.
 
-phlo-transform is a supported alternative to dbt on both stacks: Trino on Iceberg and Nessie, and DuckDB on DuckLake. It can also build into ClickHouse and Snowflake. dbt stays the default.
+phlo-transform is a supported alternative to dbt on every stack: Trino on Iceberg and Nessie, and DuckDB on DuckLake. It can also build into ClickHouse and Snowflake. A puddle and a pond start on it; on a lake, dbt is the default.
 
 ## Start a project on phlo-transform
 
 ```bash
 uvx --from "phlo[defaults]" phlo init shop --transform phlo-transform            # Trino, Iceberg, Nessie
-uvx --from "phlo[defaults]" phlo init notes --stack ducklake --transform phlo-transform
+uvx --from "phlo[defaults]" phlo init notes --stack pond                          # DuckLake, DuckDB
 cd shop && uv sync
 uv run phlo services init && uv run phlo services start
 ```
@@ -46,7 +46,7 @@ uv run phlo transform run --select analytics.orders --full-refresh
 
 ### Engine on the host
 
-`phlo transform check|plan|run` on your own machine need the engine on the host too. `phlo transform install` builds the pinned revision with Rust's `cargo` into `.phlo/bin`. `phlo transform install --release 0.1.0` downloads a published release instead. A binary in `.phlo/bin` built for another operating system, such as a macOS build seen from a Linux container, is ignored, so it never shadows the engine in the images.
+On a puddle, and whenever you use `phlo transform check|plan|run` on your own machine, phlo needs the engine there too. It downloads the pinned revision's program for your system (Linux, macOS or Windows; about 100 MB) from the same published image into `.phlo/bin` the first time, and checks it against the pinned digest. `phlo transform install` does the same ahead of time. `phlo transform install --release 0.1.0` downloads a published release instead. A binary in `.phlo/bin` built for another operating system, such as a macOS build seen from a Linux container, is ignored, so it never shadows the engine in the images.
 
 To add phlo-transform to an existing project, run `uv add "phlo[transform]"`, create `phlo.toml` as below, and run `phlo transform use phlo-transform` and `phlo services init`.
 

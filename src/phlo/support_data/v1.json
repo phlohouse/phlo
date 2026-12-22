@@ -491,7 +491,7 @@
       "scope": "outside_v1",
       "target_status": "preview",
       "current_maturity": "preview",
-      "reason": "Runs a project's assets as checkpointed DBOS workflows that resume after a crash, chosen with `phlo init --orchestrator dbos`: on this machine without a server or Docker on the DuckLake stack, or in one `dbos-worker` service on the lakehouse stack. `phlo worker` runs schedules, watches, alerts and retention. Write-Audit-Publish, approve= holds and the Observatory's run pages work on the lakehouse stack.",
+      "reason": "Runs a project's assets as checkpointed DBOS workflows that resume after a crash, the orchestrator a puddle and a pond start on: on this machine without a server or Docker on a puddle, or in one `dbos-worker` service on a pond or a lake. `phlo worker` runs schedules, watches, alerts and retention. Write-Audit-Publish, approve= holds and the Observatory's run pages work on a lake.",
       "evidence": [
         "packages/phlo-dbos/pyproject.toml",
         "packages/phlo-dbos/tests",
@@ -678,7 +678,7 @@
       "scope": "optional",
       "target_status": "supported",
       "current_maturity": "alpha",
-      "reason": "DuckDB query engine of the `phlo init --stack ducklake` stack. The DuckLake stack lane runs it nightly from a fresh project: dlt ingestion with its contract and quality rules, dbt with tests, and queries through the DuckDB CLI, the API and the Observatory Query page. Shared release gates still control readiness.",
+      "reason": "DuckDB query engine of the puddle and pond stacks (`phlo init --stack puddle`). A nightly lane runs it from a fresh puddle: dlt ingestion with its contract and quality rules, dbt with tests, and queries through the DuckDB CLI, the API and the Observatory Query page. Shared release gates still control readiness.",
       "evidence": [
         "packages/phlo-duckdb/pyproject.toml",
         "packages/phlo-duckdb/tests",
@@ -692,7 +692,7 @@
       "scope": "optional",
       "target_status": "supported",
       "current_maturity": "alpha",
-      "reason": "DuckLake table store and catalogue of the `phlo init --stack ducklake` stack. The DuckLake stack lane runs it nightly from a fresh project: dlt ingestion with its contract and quality rules, dbt with tests, and queries through the DuckDB CLI, the API and the Observatory Query page. Shared release gates still control readiness.",
+      "reason": "DuckLake table store and catalogue of the puddle and pond stacks (`phlo init --stack puddle`). A nightly lane runs it from a fresh puddle: dlt ingestion with its contract and quality rules, dbt with tests, and queries through the DuckDB CLI, the API and the Observatory Query page. Shared release gates still control readiness.",
       "evidence": [
         "packages/phlo-ducklake/pyproject.toml",
         "packages/phlo-ducklake/tests",

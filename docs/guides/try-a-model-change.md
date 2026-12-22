@@ -4,8 +4,8 @@
 
 ## Before you start
 
-- A dbt project whose models have run at least once (see [Transform with dbt](transform-with-dbt.md)).
-- The stack running (`phlo services start`). A DuckLake project run natively needs no containers: add `--local`.
+- A dbt project whose models have run at least once (see [Transform with dbt](transform-with-dbt.md)), run by Dagster. That is what a lake starts with; a puddle or a pond has both when you create it with `--orchestrator dagster --transform dbt`.
+- The stack running (`phlo services start`). A DuckLake project on Dagster can also run without containers: add `--local`.
 
 ## 1. Edit the model and try it
 

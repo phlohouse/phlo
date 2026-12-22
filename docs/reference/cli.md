@@ -2216,10 +2216,10 @@ Examples:
     phlo init my-data-project          # Create new project directory
     phlo init . --force                # Initialize in current directory
     phlo init weather-pipeline --template csv-batch
-    phlo init notes --stack ducklake   # Tables on local disk, no storage services
+    phlo init notes --stack puddle     # Tables on this machine's disk, no Docker
+    phlo init shop --stack pond        # One shared machine, few services
     phlo init shop --transform phlo-transform  # SQL models without dbt
     phlo init shop --orchestrator airflow  # Run assets on Apache Airflow
-    phlo init notes --orchestrator dbos  # Tables on local disk and no Docker at all
     phlo init shop --object-store s3://acme-lake/phlo --region eu-west-2
     phlo init shop --object-store gs://acme-lake/phlo   # Google Cloud Storage
     phlo init shop --object-store abfss://lake@acme.dfs.core.windows.net/phlo  # Azure
@@ -2235,9 +2235,9 @@ Supports `--json`.
 | --- | --- | --- |
 | `PROJECT_NAME` |  |  |
 | `--template` `TEXT` | Project template to use. | `minimal` |
-| `--stack` `CHOICE` | Data stack: lakehouse (Iceberg, Nessie, MinIO, Trino) or ducklake (DuckLake tables on disk, DuckDB queries, no storage services). One of `lakehouse`, `ducklake`. | `lakehouse` |
-| `--transform` `CHOICE` | SQL transformation engine: dbt, or phlo-transform (a phlo.toml workspace run by the Phlo Transform engine). One of `dbt`, `phlo-transform`. | `dbt` |
-| `--orchestrator` `CHOICE` | Orchestrator that runs the project's assets and schedules: dagster, airflow (Apache Airflow 3), or dbos (a library: no server, and no Docker on the ducklake stack). One of `dagster`, `airflow`, `dbos`. | `dagster` |
+| `--stack` `CHOICE` | Data stack. puddle: One person on one machine, without Docker (DuckLake tables on disk, DuckDB). pond: A small team sharing one machine (DuckLake in PostgreSQL and SeaweedFS, DuckDB). lake: Many people and tools at once (Iceberg tables, Nessie, MinIO, Trino). One of `puddle`, `pond`, `lake`. | `lake` |
+| `--transform` `CHOICE` | SQL transformation engine: dbt, or phlo-transform (a phlo.toml workspace run by the Phlo Transform engine). One of `dbt`, `phlo-transform`. |  |
+| `--orchestrator` `CHOICE` | Orchestrator that runs the project's assets and schedules: dagster, airflow (Apache Airflow 3), or dbos (a library: no server, and no Docker on puddle). One of `dagster`, `airflow`, `dbos`. |  |
 | `--object-store` `TEXT` | Keep tables in your own bucket instead of the bundled MinIO, for example s3://acme-lake/phlo, gs://acme-lake/phlo or abfss://lake@acme.dfs.core.windows.net/phlo. The bucket must exist. |  |
 | `--region` `TEXT` | Region of the --object-store bucket (S3), for example eu-west-2. |  |
 | `--force` | Initialize in non-empty directory. |  |
@@ -5044,7 +5044,12 @@ Supports `--json`.
 
 ## `phlo transform install`
 
-Install the engine into .phlo/bin: the pinned revision, built with cargo.
+```text
+Install the engine this phlo is tested with into .phlo/bin.
+
+Commands outside the stack download it by themselves when they first need
+it; use this to have it ready before then.
+```
 
 ```console
 phlo transform install [OPTIONS]
@@ -5054,8 +5059,7 @@ Supports `--json`.
 
 | Parameter | Description | Default |
 | --- | --- | --- |
-| `--release` `TEXT` | Download this published release instead of building the pinned engine revision. |  |
-| `--version` `TEXT` |  |  |
+| `--from-source` | Build the engine with Rust's cargo instead of downloading it (15 to 20 minutes). |  |
 | `--force` | Replace an already installed binary. |  |
 | `--json` | Return a structured result. |  |
 

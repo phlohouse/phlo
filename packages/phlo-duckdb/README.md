@@ -29,4 +29,4 @@ On the default Iceberg stack, install it next to Trino and leave `query_engine: 
 | `DUCKDB_EXTENSION_DIRECTORY` | `.phlo/duckdb/extensions` | Where extensions are kept |
 | `DUCKDB_DBT_THREADS` | `1` | dbt threads |
 
-See the guide [Run locally with DuckLake and DuckDB](../../docs/guides/run-a-puddle-or-pond.md).
+See the guide [Run a puddle or a pond](../../docs/guides/run-a-puddle-or-pond.md).

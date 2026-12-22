@@ -1,10 +1,25 @@
 # Choose your stack
 
-This guide selects capability providers, installs the matching packages, and regenerates the project services from a declared stack.
+This guide picks one of three ready-made stacks, then shows how to swap a part of it for another provider.
+
+## Pick a stack
+
+| Stack | What is in it | For |
+| --- | --- | --- |
+| `puddle` | DuckLake tables on disk, DuckDB, phlo-transform, DBOS. No Docker | One person on one machine |
+| `pond` | DuckLake in PostgreSQL and SeaweedFS, DuckDB, phlo-transform, DBOS, Observatory | A small team sharing one machine |
+| `lake` (the default) | Iceberg, Nessie, MinIO, Trino, dbt, Dagster, Observatory | Many people and tools at once |
+
+```bash
+uvx --from "phlo[defaults]" phlo init shop --stack pond
+```
+
+Every stack takes another orchestrator (`--orchestrator dagster`, `airflow` or `dbos`) and another SQL engine for models (`--transform dbt` or `phlo-transform`). Your ingestion and quality code is the same on all three, and [one command](move-between-stacks.md) moves a project from one to another when it grows.
+
+Only a lake has branches, so [Write-Audit-Publish](../concepts/write-audit-publish.md) and `approve=` need one. [Run a puddle or a pond](run-a-puddle-or-pond.md) covers the two smaller stacks in full. The rest of this guide is about choosing single providers.
 
 ## Before you start
 
-- You know whether the project needs the default Iceberg lakehouse or another installed provider.
 - You have a Phlo project. If not, step 1 creates one.
 
 ## 1. Start from a template
@@ -23,6 +38,8 @@ The current template set includes `minimal`, `basic`, `dbt-medallion`, `csv-batc
 ## 2. Understand capability names
 
 Providers register against neutral capability types rather than making asset code import a concrete implementation. The registry currently uses names including `table_store`, `catalog`, `object_store`, `query_engine`, `orchestrator`, `transformation`, `ingestion_provider`, `quality_provider`, `schema_migrator`, and `observability`.
+
+On a lake, these are the defaults:
 
 | Capability | Default provider | Package |
 | --- | --- | --- |
@@ -66,7 +83,7 @@ uv add phlo-duckdb
 uv run phlo duckdb query "SELECT count(*) FROM iceberg.raw.events"
 ```
 
-DuckDB names the catalog `iceberg`, as Trino does, so a fully qualified name reads the same table on both engines, and `raw.events` resolves too. It reads the catalog's default branch and only reads: pipelines and dbt keep writing with Trino and PyIceberg, so `query_engine` stays `trino`. Notebook SQL and previews that run on DuckDB apply `access_policies` to everyone, as on the DuckLake stack.
+DuckDB names the catalog `iceberg`, as Trino does, so a fully qualified name reads the same table on both engines, and `raw.events` resolves too. It reads the catalog's default branch and only reads: pipelines and dbt keep writing with Trino and PyIceberg, so `query_engine` stays `trino`. Notebook SQL and previews that run on DuckDB apply `access_policies` to everyone, as on a puddle or a pond.
 
 ## 5. Regenerate infrastructure
 
@@ -100,7 +117,8 @@ The doctor report shows discovered providers and the status table shows only the
 
 ## Related
 
-- [Run phlo without Docker on DBOS](run-phlo-on-dbos.md) for one machine and no services, or for a lakehouse stack with a lighter orchestrator.
+- [Move between stacks](move-between-stacks.md) for a project that has outgrown its stack.
+- [Run phlo without Docker on DBOS](run-phlo-on-dbos.md) for one machine and no services, or for a stack with a lighter orchestrator.
 - [Ingest data](ingest-data.md) for capability overrides on an asset.
 - [Expose data](expose-data.md) for optional API and BI providers.
 - [Packages](../reference/packages.md) for package support and contribution details.

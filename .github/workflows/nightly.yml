@@ -215,7 +215,7 @@ jobs:
     uses: ./.github/workflows/crash-recovery.yml
 
   ducklake-stack:
-    name: nightly / DuckLake stack
+    name: nightly / puddle and pond
     uses: ./.github/workflows/ducklake-stack.yml
 
   transform-stack:

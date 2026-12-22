@@ -114,14 +114,14 @@ services:
 ```
 
 ```bash
-phlo services init
-phlo services start
+uv run phlo services init
+uv run phlo services start
 ```
 
 SeaweedFS (preview) also runs without Docker. Install its `weed` program, then start it as a process on this machine:
 
 ```bash
-phlo services start --native --service seaweedfs
+uv run phlo services start --native --service seaweedfs
 ```
 
 A lake that already has tables on disk is refused after the switch, because its files are not in the store. Either keep them on disk (`DUCKLAKE_DATA_PATH: .phlo/ducklake/data` under `env:`), or copy the contents of `.phlo/ducklake/data/` to `s3://lake/ducklake/` with the same folders and remove the local copy.
@@ -133,8 +133,8 @@ The Parquet data can live in any S3-compatible bucket: AWS S3, Cloudflare R2, Mi
 Point the data path at the bucket and store the keys as project secrets. For Cloudflare R2:
 
 ```bash
-phlo secrets set DUCKLAKE_S3_ACCESS_KEY_ID
-phlo secrets set DUCKLAKE_S3_SECRET_ACCESS_KEY
+uv run phlo secrets set DUCKLAKE_S3_ACCESS_KEY_ID
+uv run phlo secrets set DUCKLAKE_S3_SECRET_ACCESS_KEY
 ```
 
 ```yaml

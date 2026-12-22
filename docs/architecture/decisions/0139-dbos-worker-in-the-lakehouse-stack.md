@@ -5,6 +5,7 @@
 Accepted (2026-12-22).
 
 - Decision owner: Phlo project maintainers
+- The lakehouse stack is called `lake` since [ADR 0140](0140-puddle-pond-and-lake.md).
 - Builds on [ADR 0136](0136-dbos-as-an-orchestrator-without-services.md) (DBOS as an orchestrator; this replaces its point 9), [ADR 0124](0124-write-audit-publish-on-airflow.md) (one Write-Audit-Publish core, a run store per orchestrator) and [ADR 0127](0127-observatory-on-any-orchestrator.md) (the Observatory reads any orchestrator).
 
 ## Context

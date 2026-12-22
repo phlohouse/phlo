@@ -6224,12 +6224,13 @@
         },
         {
           "choices": [
-            "lakehouse",
-            "ducklake"
+            "puddle",
+            "pond",
+            "lake"
           ],
-          "default": "lakehouse",
+          "default": "lake",
           "envvar": null,
-          "help": "Data stack: lakehouse (Iceberg, Nessie, MinIO, Trino) or ducklake (DuckLake tables on disk, DuckDB queries, no storage services).",
+          "help": "Data stack. puddle: One person on one machine, without Docker (DuckLake tables on disk, DuckDB). pond: A small team sharing one machine (DuckLake in PostgreSQL and SeaweedFS, DuckDB). lake: Many people and tools at once (Iceberg tables, Nessie, MinIO, Trino).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -6247,7 +6248,7 @@
             "dbt",
             "phlo-transform"
           ],
-          "default": "dbt",
+          "default": null,
           "envvar": null,
           "help": "SQL transformation engine: dbt, or phlo-transform (a phlo.toml workspace run by the Phlo Transform engine).",
           "is_flag": false,
@@ -6268,9 +6269,9 @@
             "airflow",
             "dbos"
           ],
-          "default": "dagster",
+          "default": null,
           "envvar": null,
-          "help": "Orchestrator that runs the project's assets and schedules: dagster, airflow (Apache Airflow 3), or dbos (a library: no server, and no Docker on the ducklake stack).",
+          "help": "Orchestrator that runs the project's assets and schedules: dagster, airflow (Apache Airflow 3), or dbos (a library: no server, and no Docker on puddle).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -15442,41 +15443,25 @@
         "json": true
       },
       "command": "phlo transform install",
-      "description": "Install the engine into .phlo/bin: the pinned revision, built with cargo.",
+      "description": "Install the engine this phlo is tested with into .phlo/bin.",
       "kind": "command",
       "package": "phlo-transform",
       "parameters": [
         {
-          "default": null,
+          "default": false,
           "envvar": null,
-          "help": "Download this published release instead of building the pinned engine revision.",
-          "is_flag": false,
+          "help": "Build the engine with Rust's cargo instead of downloading it (15 to 20 minutes).",
+          "is_flag": true,
           "kind": "option",
           "multiple": false,
-          "name": "release",
+          "name": "from_source",
           "nargs": 1,
           "options": [
-            "--release"
+            "--from-source"
           ],
           "required": false,
           "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "help": null,
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "legacy_version",
-          "nargs": 1,
-          "options": [
-            "--version"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
+          "type": "boolean"
         },
         {
           "default": false,

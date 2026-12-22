@@ -1,6 +1,6 @@
 ### Added
 - phlo-dbos: run a project's assets on this machine without Dagster, a server or Docker.
-  `phlo init <name> --orchestrator dbos` starts a DuckLake project whose `phlo materialize` runs
+  `phlo init <name> --stack puddle` starts a DuckLake project whose `phlo materialize` runs
   assets side by side in its own process, checkpointed so that a killed run carries on with
   `phlo materialize --resume`. `phlo worker` runs cron schedules, watches, alerts and retention.
 - phlo: `phlo doctor`, `phlo logs`, the project README and the next steps of `phlo init` no longer

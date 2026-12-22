@@ -104,7 +104,8 @@ Each part of the stack is a named capability. Phlo resolves it to an installed p
 
 ```bash
 uv add phlo-polaris                     # Iceberg tables on a Polaris catalog instead of Nessie
-uvx --from "phlo[defaults]" phlo init demo --stack ducklake            # DuckLake + DuckDB: no MinIO, Nessie or Trino
+uvx --from "phlo[defaults]" phlo init demo --stack puddle              # one person, no Docker: DuckLake and DuckDB
+uvx --from "phlo[defaults]" phlo init demo --stack pond                # one shared machine: DuckLake in PostgreSQL and SeaweedFS
 ```
 
 ```yaml

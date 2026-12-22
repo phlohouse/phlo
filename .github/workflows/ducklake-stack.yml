@@ -1,4 +1,4 @@
-name: DuckLake stack
+name: Puddle and pond stacks
 
 # Runs the DuckLake + DuckDB stack end to end from a fresh
 # `phlo init --stack puddle` project on Dagster: dlt ingestion with its contract and
