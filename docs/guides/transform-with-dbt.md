@@ -70,6 +70,8 @@ sources:
           phlo_asset_key: dlt_events
 ```
 
+`database: iceberg` is for a lake. Leave that line out on a puddle or a pond, whose tables dbt finds by schema.
+
 Without `phlo_asset_key`, the provider derives the key `raw.events` and Dagster shows the model with an external dependency instead of a link to `dlt_events`.
 
 ## 3. Write a model
