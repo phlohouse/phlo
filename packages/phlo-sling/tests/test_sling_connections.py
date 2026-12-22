@@ -201,7 +201,9 @@ def test_clickhouse_connection_uses_native_settings(monkeypatch) -> None:
     ],
     ids=["s3-warehouse", "local-root"],
 )
-def test_delta_connection_reflects_warehouse_path(monkeypatch, warehouse_path, expected) -> None:
+def test_delta_connection_reflects_warehouse_path(
+    monkeypatch, tmp_path, warehouse_path, expected
+) -> None:
     from types import SimpleNamespace
 
     from phlo_delta.settings import DeltaSettings
@@ -210,8 +212,10 @@ def test_delta_connection_reflects_warehouse_path(monkeypatch, warehouse_path, e
     monkeypatch.setenv("DELTA_S3_ACCESS_KEY", "ak")
     monkeypatch.setenv("DELTA_S3_SECRET_KEY", "sk")
     monkeypatch.setenv("DELTA_S3_ENDPOINT", "http://localhost:9000")
-    # The unreachable ``minio`` host maps to the published port; pin it so a
-    # developer's project .env cannot change the expected endpoint.
+    # The unreachable ``minio`` host maps to the published port; pin it, in a
+    # project of its own, so neither a developer's .env nor the store settings
+    # an earlier test cached can change the expected endpoint.
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     monkeypatch.setenv("MINIO_API_PORT", "9000")
     provider = DeltaSettings(
         delta_warehouse_path=warehouse_path,

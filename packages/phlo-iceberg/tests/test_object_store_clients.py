@@ -36,6 +36,7 @@ def test_an_s3_warehouse_has_no_provider_clients(monkeypatch: pytest.MonkeyPatch
         raise AssertionError("an S3 warehouse must not ask a provider")
 
     monkeypatch.setattr("phlo.plugins.object_store.object_store_clients", _unexpected)
+    monkeypatch.setenv("ICEBERG_S3_ACCESS_KEY", "phlo")
     monkeypatch.setenv("ICEBERG_S3_SECRET_KEY", "generated")
     settings = IcebergSettings(iceberg_warehouse_path="s3://lake/warehouse")
     assert settings.object_store_clients() is None

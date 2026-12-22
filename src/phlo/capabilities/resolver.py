@@ -2,7 +2,7 @@
 
 Resolution is deterministic and never raises: an explicit name wins, then
 runtime/env/config overrides, then a family-level deterministic default
-(object_store resolves to MinIO), and an unnamed request only falls back to
+(object_store resolves to the store phlo.yaml enables, else MinIO), and an unnamed request only falls back to
 positional resolution when exactly one provider is installed — otherwise it
 returns None so callers can surface guidance. Also reports unsatisfied plugin
 capability requirements.
@@ -12,6 +12,7 @@ runtime capability providers deterministically.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -19,7 +20,10 @@ from phlo.capabilities.read_only_query import ReadOnlyQueryEngine, ReadOnlyQuery
 from phlo.capabilities.registry import CapabilityRegistry, get_capability_registry
 from phlo.capabilities.runtime import RuntimeContext, routing_from_context
 from phlo.capabilities.support import CapabilitySupport
-from phlo.config.project import get_capability_defaults_from_config
+from phlo.config.project import (
+    get_capability_defaults_from_config,
+    get_service_selection_from_config,
+)
 from phlo.config.settings import get_settings
 from phlo.logging_context import get_logger
 
@@ -37,6 +41,9 @@ FAMILY_DEFAULT_CAPABILITIES: dict[str, str] = {
     "query_engine": "trino",
     "table_store": "iceberg",
 }
+
+# Families a project picks by switching on the service that provides them.
+PICKED_BY_ENABLING = frozenset({"object_store"})
 
 
 class CapabilityRequirements(Protocol):
@@ -95,7 +102,9 @@ def resolve_capability(
     if requested_name is None and len(specs) != 1:
         # An ambiguous (or empty) unnamed request uses the family's
         # deterministic default when that provider is installed.
-        default_name = FAMILY_DEFAULT_CAPABILITIES.get(capability_type)
+        default_name = enabled_provider_name(
+            capability_type, [spec.name for spec in specs]
+        ) or FAMILY_DEFAULT_CAPABILITIES.get(capability_type)
         if default_name and any(spec.name == default_name for spec in specs):
             logger.debug(
                 "capability_resolution_family_default",
@@ -148,6 +157,20 @@ def resolve_capability(
         metadata=spec.metadata,
         support=spec.support,
     )
+
+
+def enabled_provider_name(capability_type: str, installed: Collection[str]) -> str | None:
+    """Return the provider whose service phlo.yaml switches on by name, when just one is.
+
+    Enabling a store's service (``services.enabled: [rustfs]``) swaps the
+    stack's object store, so phlo's own code follows the same choice. Other
+    families run side by side, so enabling one of them picks nothing.
+    """
+    if capability_type not in PICKED_BY_ENABLING:
+        return None
+    enabled, _ = get_service_selection_from_config()
+    names = [name for name in installed if name in enabled]
+    return names[0] if len(names) == 1 else None
 
 
 def configured_capability_name(

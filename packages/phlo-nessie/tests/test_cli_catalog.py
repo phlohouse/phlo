@@ -40,8 +40,40 @@ def test_pyiceberg_catalog_config_fails_closed_without_a_credential(tmp_path, mo
     monkeypatch.delenv("ICEBERG_S3_SECRET_KEY", raising=False)
     monkeypatch.delenv("MINIO_ROOT_PASSWORD", raising=False)
 
-    with pytest.raises(MissingSecretError, match="ICEBERG_S3_SECRET_KEY"):
+    with pytest.raises(MissingSecretError, match="MINIO_ROOT_PASSWORD"):
         catalog_backend._pyiceberg_catalog_config("main")
+
+
+def test_the_projects_env_file_sets_endpoint_region_and_keys_together(
+    tmp_path, monkeypatch
+) -> None:
+    for name in ("ENDPOINT", "REGION", "ACCESS_KEY", "SECRET_KEY"):
+        monkeypatch.delenv(f"ICEBERG_S3_{name}", raising=False)
+    (tmp_path / "phlo.yaml").write_text(
+        "name: p\nenv:\n  ICEBERG_S3_ENDPOINT: http://127.0.0.1:7000\n  ICEBERG_S3_REGION: r1\n"
+        "  ICEBERG_S3_ACCESS_KEY: mine\n  ICEBERG_S3_SECRET_KEY: my-secret\n"
+    )
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+
+    config = catalog_backend._pyiceberg_catalog_config("main")
+
+    assert config["s3.endpoint"] == "http://127.0.0.1:7000"
+    assert config["s3.region"] == "r1"
+    assert config["s3.access-key-id"] == "mine"
+    assert config["s3.secret-access-key"] == "my-secret"
+
+
+def test_a_shells_s3_endpoint_never_gets_the_projects_keys(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.delenv("ICEBERG_S3_ENDPOINT", raising=False)
+    monkeypatch.setenv("ICEBERG_S3_SECRET_KEY", "generated")
+    monkeypatch.setenv("S3_ENDPOINT", "http://elsewhere:9000")
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "shell-key")
+
+    config = catalog_backend._pyiceberg_catalog_config("main")
+
+    assert config["s3.endpoint"] == "http://localhost:10001"
+    assert config["s3.access-key-id"] == "minio"
 
 
 def test_pyiceberg_catalog_config_trusts_the_stacks_ca_when_tls_is_on(monkeypatch) -> None:
@@ -78,6 +110,7 @@ def test_history_reads_as_dates_and_plain_operations(monkeypatch) -> None:
 
 def test_pyiceberg_catalog_config_uses_nessie_warehouse_identifier(monkeypatch) -> None:
     monkeypatch.setenv("ICEBERG_WAREHOUSE_PATH", "s3://other-lake/other-warehouse")
+    monkeypatch.setenv("ICEBERG_S3_ACCESS_KEY", "phlo")
     monkeypatch.setenv("ICEBERG_S3_SECRET_KEY", "configured")
 
     config = catalog_backend._pyiceberg_catalog_config("main")

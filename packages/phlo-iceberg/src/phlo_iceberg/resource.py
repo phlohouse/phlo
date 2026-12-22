@@ -221,11 +221,12 @@ def _s3_inventory_client() -> object:
     import s3fs
 
     settings = get_settings()
+    access = settings.s3_access()
     return s3fs.S3FileSystem(
-        key=settings.iceberg_s3_access_key,
-        secret=require_secret(settings.iceberg_s3_secret_key, "ICEBERG_S3_SECRET_KEY"),
+        key=require_secret(access.access_key, "ICEBERG_S3_ACCESS_KEY"),
+        secret=require_secret(access.secret_key, access.secret_name),
         client_kwargs={
-            "endpoint_url": settings.s3_endpoint,
+            "endpoint_url": access.endpoint,
             "region_name": settings.s3_region,
             **({"verify": bundle} if (bundle := ca_file()) else {}),
         },

@@ -165,7 +165,7 @@ upgrade:
   # Keep the running volumes, command, entrypoint and user.
   retain_storage: true
   # When the image may change in place: blocked (default), same-major, or
-  # in-place-from:<version> (that version or newer, never downward).
+  # in-place-from:<version> (that version or newer). Never to an older release.
   image_change: in-place-from:2.4.0
   label: MyDB                      # names the software in messages
   instructions: >-                 # optional, replaces the message for a blocked change

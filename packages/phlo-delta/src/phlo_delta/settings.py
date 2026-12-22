@@ -21,7 +21,7 @@ from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
 from phlo.config.network import resolve_url
 from phlo.config.secrets import require_secret
-from pydantic import AliasChoices, Field, PrivateAttr
+from pydantic import Field, PrivateAttr
 
 
 class DeltaSettings(BaseConfig):
@@ -47,31 +47,25 @@ class DeltaSettings(BaseConfig):
         default="raw", description="Default namespace/schema for Delta tables"
     )
     delta_s3_endpoint: str | None = Field(
-        default="http://localhost:9000",
-        validation_alias=AliasChoices("DELTA_S3_ENDPOINT", "AWS_S3_ENDPOINT"),
-        description="S3 endpoint URL for Delta I/O",
+        default=None,
+        validation_alias="DELTA_S3_ENDPOINT",
+        description="S3 endpoint URL for Delta I/O (default: the object store's address)",
     )
     delta_s3_access_key: str = Field(
-        default="minio",
-        validation_alias=AliasChoices(
-            "DELTA_S3_ACCESS_KEY", "S3_ACCESS_KEY_ID", "AWS_ACCESS_KEY_ID", "MINIO_ROOT_USER"
-        ),
-        description="S3 access key for Delta I/O",
+        default="",
+        validation_alias="DELTA_S3_ACCESS_KEY",
+        # Unset, the object store's provider supplies its own key.
+        description="S3 access key for Delta I/O (default: the object store's own)",
     )
     delta_s3_secret_key: str = Field(
         default="",
-        validation_alias=AliasChoices(
-            "DELTA_S3_SECRET_KEY",
-            "S3_SECRET_ACCESS_KEY",
-            "AWS_SECRET_ACCESS_KEY",
-            "MINIO_ROOT_PASSWORD",
-        ),
-        description="S3 secret key for Delta I/O",
+        validation_alias="DELTA_S3_SECRET_KEY",
+        description="S3 secret key for Delta I/O (default: the object store's own)",
     )
     delta_s3_region: str = Field(
         default="us-east-1",
-        validation_alias=AliasChoices("DELTA_S3_REGION", "AWS_REGION"),
-        description="S3 region for Delta I/O",
+        validation_alias="DELTA_S3_REGION",
+        description="S3 region for Delta I/O (default: the object store's region)",
     )
     delta_s3_allow_unsafe_rename: bool = Field(
         default=True,
@@ -82,6 +76,8 @@ class DeltaSettings(BaseConfig):
     # ones (AWS); follows the project's object store.
     _path_style: bool = PrivateAttr(default=True)
     _clients: Any = PrivateAttr(default=None)
+    # The secret to name when the key is missing: the store's own, if it has one.
+    _missing_key_setting: str = PrivateAttr(default="DELTA_S3_SECRET_KEY")
 
     def model_post_init(self, __context: Any) -> None:
         """Post-initialization hook to resolve S3 endpoint URL.
@@ -117,9 +113,23 @@ class DeltaSettings(BaseConfig):
                 from phlo.plugins.object_store import object_store_clients
 
                 self._clients = object_store_clients(store)
-        if self.delta_s3_endpoint:
-            resolved = resolve_url(self.delta_s3_endpoint, port_env_var="MINIO_API_PORT")
-            object.__setattr__(self, "delta_s3_endpoint", resolved)
+        if self._clients is None and str(self.delta_warehouse_path).startswith(("s3://", "s3a://")):
+            # The object store's provider fills the endpoint and keys left unset,
+            # at the address this process reaches it, whichever store it is.
+            from phlo.plugins.object_store import s3_client_access
+
+            access = s3_client_access(
+                endpoint=self.delta_s3_endpoint,
+                access_key=self.delta_s3_access_key,
+                secret_key=self.delta_s3_secret_key,
+                secret_name=self._missing_key_setting,
+            )
+            object.__setattr__(self, "delta_s3_endpoint", access.endpoint)
+            object.__setattr__(self, "delta_s3_access_key", access.access_key)
+            object.__setattr__(self, "delta_s3_secret_key", access.secret_key)
+            self._missing_key_setting = access.secret_name
+        elif self.delta_s3_endpoint:
+            object.__setattr__(self, "delta_s3_endpoint", resolve_url(self.delta_s3_endpoint))
 
     def get_storage_options(self) -> dict[str, str]:
         """Build deltalake storage options dict for S3 access.
@@ -137,9 +147,9 @@ class DeltaSettings(BaseConfig):
         if self._clients is not None:
             return self._clients.delta_storage_options()
         opts: dict[str, str] = {
-            "AWS_ACCESS_KEY_ID": self.delta_s3_access_key,
+            "AWS_ACCESS_KEY_ID": require_secret(self.delta_s3_access_key, "DELTA_S3_ACCESS_KEY"),
             "AWS_SECRET_ACCESS_KEY": require_secret(
-                self.delta_s3_secret_key, "DELTA_S3_SECRET_KEY"
+                self.delta_s3_secret_key, self._missing_key_setting
             ),
             "AWS_REGION": self.delta_s3_region,
             "AWS_ALLOW_HTTP": "true",
@@ -166,8 +176,8 @@ class DeltaSettings(BaseConfig):
                 "type": "s3",
                 "bucket": bucket,
                 "endpoint": self.delta_s3_endpoint,
-                "access_key": self.delta_s3_access_key,
-                "secret": require_secret(self.delta_s3_secret_key, "DELTA_S3_SECRET_KEY"),
+                "access_key": require_secret(self.delta_s3_access_key, "DELTA_S3_ACCESS_KEY"),
+                "secret": require_secret(self.delta_s3_secret_key, self._missing_key_setting),
                 "region": self.delta_s3_region,
             }
         if "://" in root:

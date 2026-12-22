@@ -8,11 +8,12 @@ container anywhere in the stack.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from phlo_testing.live import LiveProject, live_project
+from phlo_testing.live import LiveProject, free_port, live_project
 from pyarrow import fs
 
 pytestmark = [pytest.mark.integration, pytest.mark.live]
@@ -21,7 +22,8 @@ pytestmark = [pytest.mark.integration, pytest.mark.live]
 def _swap_object_store(config: dict[str, Any]) -> None:
     services = config.setdefault("services", {})
     services["enabled"] = ["rustfs"]
-    services["disabled"] = ["minio"]
+    # Not the default port, so nothing passes by assuming it.
+    config.setdefault("env", {})["RUSTFS_API_PORT"] = str(free_port())
 
 
 @pytest.fixture(scope="module")
@@ -57,3 +59,20 @@ def test_table_files_are_stored_in_rustfs(project: LiveProject) -> None:
     files = store.get_file_info(fs.FileSelector("lake", recursive=True))
     data_files = [info.path for info in files if info.path.endswith(".parquet")]
     assert any("events" in path for path in data_files), [info.path for info in files][:20]
+
+
+def test_host_commands_read_tables_from_rustfs(project: LiveProject) -> None:
+    # A shell's own AWS keys are not the project's object store keys.
+    shell = {"AWS_ACCESS_KEY_ID": "unrelated", "AWS_SECRET_ACCESS_KEY": "unrelated"}
+    result = project.phlo("operations", "maintenance", "inventory", "--json", env=shell)
+    tables = {entry["table"]: entry for entry in json.loads(result.stdout)["data"]["tables"]}
+    assert tables["raw.events"].get("stats", {}).get("total_records") == 2, tables
+
+
+def test_the_api_reads_table_files_from_rustfs(project: LiveProject) -> None:
+    read = (
+        "from phlo_iceberg.catalog import get_catalog; "
+        "print('rows', get_catalog().load_table('raw.events').scan().to_arrow().num_rows)"
+    )
+    result = project.exec("phlo-api", "python", "-c", read)
+    assert "rows 2" in result.stdout

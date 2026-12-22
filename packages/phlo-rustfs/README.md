@@ -41,13 +41,13 @@ the default `lake`, `warehouse/`, and `stage/` S3 layout automatically.
 
 ## Switching from MinIO
 
-Enable RustFS and disable MinIO in `phlo.yaml`; every object-store consumer (Trino, Nessie,
-Dagster, ...) follows the `object_store` role, so no endpoint or key variables need changing:
+Enable RustFS in `phlo.yaml` and it takes MinIO's place. Every object-store consumer (Trino,
+Nessie, Dagster, `phlo` commands on the host, ...) follows, so no endpoint or key variables need
+changing:
 
 ```yaml
 services:
   enabled: [rustfs]
-  disabled: [minio]
 ```
 
 `phlo services init` generates `RUSTFS_SECRET_KEY`. Objects already in MinIO are not copied.
@@ -55,7 +55,7 @@ services:
 ## Upgrades
 
 `phlo services upgrade` swaps the RustFS image in place within a major version (its on-disk
-format is kept); a different major version is refused.
+format is kept). A different major version or an older release is refused.
 
 ## Entry Points
 

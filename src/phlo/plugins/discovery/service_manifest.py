@@ -306,10 +306,6 @@ def _apply_configured_roles(
     return [service for service in services if service.name not in dropped], frozenset(dropped)
 
 
-# Roles a project picks by switching on the service that provides it.
-_ROLES_PICKED_BY_ENABLING = ("object_store",)
-
-
 def _enabled_role_providers(
     service_by_name: Mapping[str, ServiceDefinition],
     project_config: Mapping[str, Any] | None,
@@ -319,9 +315,11 @@ def _enabled_role_providers(
     ``services.enabled: [seaweedfs]`` swaps the bundled MinIO for SeaweedFS,
     as an ``object_store`` block swaps it for a bucket outside the stack.
     """
+    from phlo.capabilities.resolver import PICKED_BY_ENABLING
+
     enabled = _enabled_names(project_config) or frozenset()
     picked: dict[str, str] = {}
-    for role in _ROLES_PICKED_BY_ENABLING:
+    for role in sorted(PICKED_BY_ENABLING):
         names = sorted(
             name
             for name in enabled

@@ -279,20 +279,31 @@ class StackObjectStore:
         return self._access
 
 
+def _stack_access(addressing: ObjectStoreAddressing, env: Mapping[str, str]) -> S3Access:
+    return S3Access(
+        endpoint=addressing.endpoint,
+        access_key=env.get("AWS_ACCESS_KEY_ID", "").strip(),
+        secret_key=env.get(SECRET_KEY_ENV, "").strip(),
+        secret_name=SECRET_KEY_ENV,
+    )
+
+
+def stack_access_from_environment(env: Mapping[str, str]) -> S3Access | None:
+    """The bound store's address and keys as a generated container has them, else None.
+
+    Only the stack sets the store's root, so on the host, where ``AWS_*`` and
+    ``S3_ENDPOINT`` belong to whatever else the shell talks to, this is None.
+    """
+    addressing = addressing_from_environment(env)
+    return _stack_access(addressing, env) if addressing is not None else None
+
+
 def selected_store_from_environment(env: Mapping[str, str]) -> StackObjectStore | None:
     """The in-stack store phlo.yaml switched on, for a generated container, else None."""
     addressing = addressing_from_environment(env)
     if addressing is None or not _true(env.get(SELECTED_ENV, "")):
         return None
-    return StackObjectStore(
-        addressing,
-        S3Access(
-            endpoint=addressing.endpoint,
-            access_key=env.get("AWS_ACCESS_KEY_ID", "").strip(),
-            secret_key=env.get(SECRET_KEY_ENV, "").strip(),
-            secret_name=SECRET_KEY_ENV,
-        ),
-    )
+    return StackObjectStore(addressing, _stack_access(addressing, env))
 
 
 def bundled_addressing() -> ObjectStoreAddressing:
@@ -325,4 +336,5 @@ __all__ = [
     "bundled_addressing",
     "parse_location",
     "selected_store_from_environment",
+    "stack_access_from_environment",
 ]

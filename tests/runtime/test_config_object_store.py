@@ -187,6 +187,7 @@ def test_clients_configure_themselves_for_s3_and_refuse_another_protocol_without
         ({"enabled": ["store"], "disabled": ["minio"]}, "store"),
         ({"enabled": ["store", "trino"]}, "store"),
         ({"enabled": ["store", "minio"]}, None),
+        # Disabling wins, for the stack as for phlo's own code.
         ({"enabled": ["store"], "disabled": ["store"]}, None),
         ({}, None),
     ],
@@ -196,6 +197,7 @@ def test_the_store_whose_service_phlo_yaml_enables_is_the_projects_store(
 ) -> None:
     """Clients on this machine follow the in-stack store the project switched on."""
     from phlo.capabilities.registry import CapabilityRegistry
+    from phlo.capabilities.resolver import resolve_capability
     from phlo.capabilities.specs import ObjectStoreSpec
     from phlo.config.env import use_project_root
     from phlo.plugins import object_store
@@ -211,7 +213,7 @@ def test_the_store_whose_service_phlo_yaml_enables_is_the_projects_store(
     monkeypatch.setattr(
         object_store,
         "resolve_capability",
-        lambda family, name=None: SimpleNamespace(provider=SimpleNamespace(name=name)),
+        lambda family: resolve_capability(family, registry=registry),
     )
     (tmp_path / "phlo.yaml").write_text(yaml.safe_dump({"name": "p", "services": services}))
     with use_project_root(tmp_path):

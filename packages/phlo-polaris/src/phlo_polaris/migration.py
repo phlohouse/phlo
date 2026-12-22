@@ -11,9 +11,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from phlo.config.env import load_project_env
+from phlo.config.secrets import require_secret
 from phlo.logging import get_logger
 
-from phlo_polaris.catalog_backend import current_snapshot_id
+from phlo_polaris.catalog_backend import current_snapshot_id, s3_access
 
 logger = get_logger(__name__)
 
@@ -45,30 +47,28 @@ def _load_source_catalog() -> Any:
     """Load the Nessie REST catalog as the migration source."""
     import os
 
-    from phlo.plugins.object_store import object_store_addressing
+    from phlo.plugins.object_store import keep_client_storage_address, object_store_addressing
     from pyiceberg.catalog import load_catalog
 
     store = object_store_addressing()
+    access = s3_access()
     host = os.environ.get("NESSIE_HOST", "nessie")
     port = os.environ.get("NESSIE_PORT", "19120")
     ref = os.environ.get("NESSIE_DEFAULT_REF", "main")
-    return load_catalog(
+    catalog = load_catalog(
         name="polaris_migration_source_nessie",
         **{
             "type": "rest",
             "uri": f"http://{host}:{port}/iceberg/{ref}",
             "warehouse": "warehouse",
-            "s3.endpoint": os.environ.get("ICEBERG_S3_ENDPOINT") or store.endpoint,
-            "s3.access-key-id": os.environ.get("ICEBERG_S3_ACCESS_KEY")
-            or os.environ.get("S3_ACCESS_KEY_ID")
-            or os.environ.get("MINIO_ROOT_USER", "minio"),
-            "s3.secret-access-key": os.environ.get("ICEBERG_S3_SECRET_KEY")
-            or os.environ.get("S3_SECRET_ACCESS_KEY")
-            or os.environ.get("MINIO_ROOT_PASSWORD", ""),
+            "s3.endpoint": access.endpoint,
+            "s3.access-key-id": require_secret(access.access_key, "ICEBERG_S3_ACCESS_KEY"),
+            "s3.secret-access-key": require_secret(access.secret_key, access.secret_name),
             "s3.path-style-access": "true" if store.path_style else "false",
-            "s3.region": os.environ.get("ICEBERG_S3_REGION") or store.region,
+            "s3.region": load_project_env().get("ICEBERG_S3_REGION") or store.region,
         },
     )
+    return keep_client_storage_address(catalog)
 
 
 def _load_target_catalog() -> Any:

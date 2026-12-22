@@ -13,6 +13,7 @@ import yaml
 from pydantic import TypeAdapter, ValidationError
 
 from phlo.config.cache import project_root_cached
+from phlo.config.env import resolve_project_root
 from phlo.config.process import get_process_settings
 from phlo.config_schema import (
     ApiAuthorizationConfig,
@@ -273,6 +274,15 @@ def get_capability_defaults_from_config(project_root: Path | None = None) -> dic
     return defaults
 
 
+def get_service_selection_from_config(
+    project_root: Path | None = None,
+) -> tuple[set[str], set[str]]:
+    """Return the service names the active project's phlo.yaml switches on and off."""
+    return get_enabled_disabled_service_names(
+        load_project_config(resolve_project_root(project_root))
+    )
+
+
 def configured_role_providers(config: Mapping[str, Any] | None) -> dict[str, str]:
     """Return the service providers phlo.yaml picks for roles, keyed by role.
 
@@ -497,6 +507,8 @@ def get_enabled_disabled_service_names(config: dict | None) -> tuple[set[str], s
     Supports both state formats:
     - list form: ``services.enabled`` / ``services.disabled``
     - mapping form: ``services.<name>.enabled: true|false``
+
+    A service named both ways is disabled, as in the generated stack.
     """
     if not isinstance(config, dict):
         return set(), set()
@@ -519,5 +531,5 @@ def get_enabled_disabled_service_names(config: dict | None) -> tuple[set[str], s
         elif service_config.get("enabled") is True:
             enabled_names.add(normalized_name)
 
-    disabled_names.difference_update(enabled_names)
+    enabled_names.difference_update(disabled_names)
     return enabled_names, disabled_names

@@ -24,7 +24,7 @@ phlo plugin install iceberg
 | `ICEBERG_DEFAULT_REF`       | No       | `main`                | Default catalog ref/branch    |
 | `ICEBERG_CATALOG_URI`       | No       | `http://nessie:19120/iceberg` | Iceberg REST catalog URI |
 
-> **S3 Access**: Configure AWS credentials via `~/.aws/credentials` or `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` env vars. When using MinIO, these are set automatically.
+> **S3 Access**: The address and keys come from the object store the project runs. Set `ICEBERG_S3_ENDPOINT`, `ICEBERG_S3_ACCESS_KEY` and `ICEBERG_S3_SECRET_KEY` only to use different ones.
 
 ## Auto-Configuration
 

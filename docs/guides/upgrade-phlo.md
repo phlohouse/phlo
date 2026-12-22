@@ -77,9 +77,11 @@ A release can move the stack's storage services to new images. Apply handles the
 | --- | --- | --- |
 | PostgreSQL | Same major version (18.4 to 18.5) | Switches the image; minor releases read the same data directory. |
 | PostgreSQL | Newer major version (18 to 19) | The new server cannot read the old data directory. Apply copies it to a volume named `<volume>-before-<backup id>`, removes the original, starts the new server on an empty one, restores every database from the upgrade's backup and compares row counts. |
-| PostgreSQL | Older major version, or a tag without a version | Blocks the plan. |
+| PostgreSQL | Older version, or a tag without a version | Blocks the plan. |
 | Nessie | 0.61.0 or newer to the same or a newer release | Switches the image while the stack is stopped. Nessie reads repositories written by those releases. Its data lives in PostgreSQL, so it is in the backup. |
 | Nessie | From before 0.61.0, or to an older release | Blocks the plan; follow Nessie's server upgrade notes. |
+| RustFS | Newer release of the same major version (1.0 to 1.1) | Switches the image; the objects stay in place. |
+| RustFS | Newer major version, or an older release | Blocks the plan; follow RustFS's upgrade notes. |
 | MinIO | Any image change | Blocks the plan; run `phlo minio migrate-image` first. |
 
 Rolling back a PostgreSQL major upgrade removes the new data directory, lets the previous server initialise an empty one and restores the same backup into it. The `-before-` volume is kept either way. Delete it with `docker volume rm` once you no longer need it. `phlo services upgrade` on its own refuses a PostgreSQL major change, because only `phlo upgrade` takes the backup it restores from. The design is in [ADR 0074](../architecture/decisions/0074-postgres-major-and-nessie-image-upgrades.md).

@@ -102,7 +102,7 @@ def resolve_url(url: str, *, port_env_var: str | None = None) -> str:
         return url
     except socket.gaierror:
         original_port = parsed.port
-        default_port = original_port or 80
+        default_port = original_port or (443 if parsed.scheme == "https" else 80)
         resolved_port = _port_from_env(port_env_var, default_port)
         netloc = f"localhost:{resolved_port}" if resolved_port else "localhost"
         resolved = urlunsplit((parsed.scheme, netloc, parsed.path, parsed.query, parsed.fragment))

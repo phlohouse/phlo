@@ -63,8 +63,9 @@ def test_api_authoring_directories_reject_symlinked_definition_mounts(tmp_path: 
             {"postgres"},
             {"minio"},
         ),
-        ({"services": {"enabled": ["trino"], "trino": {"enabled": False}}}, {"trino"}, set()),
-        ({"services": {"disabled": ["trino"], "trino": {"enabled": True}}}, {"trino"}, set()),
+        # Disabling wins, as it does when the stack is regenerated.
+        ({"services": {"enabled": ["trino"], "trino": {"enabled": False}}}, set(), {"trino"}),
+        ({"services": {"disabled": ["trino"], "trino": {"enabled": True}}}, set(), {"trino"}),
         (
             {
                 "services": {
