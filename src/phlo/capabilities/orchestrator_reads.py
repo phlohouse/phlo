@@ -98,7 +98,8 @@ class OrchestratorAsset:
 
     ``metadata`` and ``tags`` are the asset spec's own (``phlo/relation``,
     ``phlo/layer``, ``owner``, ``sla``...), so readers interpret them the same way
-    for every orchestrator. ``job_ids`` name the jobs that can run the asset.
+    for every orchestrator. ``job_ids`` name the jobs that can run the asset, best first:
+    a launch that names no job uses the first one that runs everything it selects.
     """
 
     key: AssetKey
@@ -123,6 +124,8 @@ class OrchestratorRun:
     the orchestrator started on its own (a schedule) carries the ref it wrote
     to, so every run can be attributed to an environment. ``location`` is the
     code location (environment ``dagster_location``) the run belongs to.
+    ``launch_run_id`` is set when one Write-Audit-Publish launch may start
+    several runs: the ID the launch was registered with, which its runs share.
     """
 
     run_id: str
@@ -134,6 +137,7 @@ class OrchestratorRun:
     ended_at: datetime | None = None
     assets: tuple[AssetKey, ...] = ()
     tags: Mapping[str, str] = field(default_factory=dict)
+    launch_run_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -165,7 +165,7 @@ class FakeAirflow:
 
 @pytest.fixture
 def airflow(monkeypatch: pytest.MonkeyPatch) -> FakeAirflow:
-    monkeypatch.setattr(read_model, "_default_ref", lambda: "main")
+    monkeypatch.setattr(read_model, "default_ref", lambda: "main")
     return FakeAirflow()
 
 

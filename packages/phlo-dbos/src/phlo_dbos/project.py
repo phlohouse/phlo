@@ -57,20 +57,6 @@ class Project:
         return run.group
 
 
-def refuse_wap() -> None:
-    """Refuse a Write-Audit-Publish project, whose runs must not write directly."""
-    from phlo.infrastructure import load_wap_config
-
-    if load_wap_config().enabled:
-        raise PhloConfigError(
-            message="Write-Audit-Publish (wap.enabled in phlo.yaml) is not available on DBOS.",
-            suggestions=[
-                "Set wap.enabled: false in phlo.yaml",
-                "Or run this project on Dagster or Airflow",
-            ],
-        )
-
-
 def load_environment() -> Path:
     """Put the project's environment in this process; returns the project's folder.
 
@@ -102,7 +88,6 @@ def load_project() -> Project:
     setup_logging()
     # Steps run on threads, and only the main thread may set telemetry up.
     telemetry.configure_run_journal()
-    refuse_wap()
     specs = load_workflow_specs(root / "workflows")
     return Project.from_specs(specs.assets, specs.checks, specs.resources)
 

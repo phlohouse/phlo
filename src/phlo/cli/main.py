@@ -19,6 +19,7 @@ import click
 from click.core import ParameterSource
 
 import phlo.cli._init_discovery_guard  # noqa: F401
+import phlo.cli._interrupts  # noqa: F401  # reason: imported for its side effect
 import phlo.cli._warning_filters  # noqa: F401
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.commands import commands_cmd
@@ -404,7 +405,9 @@ def _available_service_count() -> int:
         return 0
 
 
-def _render_next_steps(selected_template, orchestrator: str = "dagster") -> list[str]:
+def _render_next_steps(
+    selected_template, orchestrator: str = "dagster", stack: str = "lakehouse"
+) -> list[str]:
     """Return the commands that take a new project from files to a running stack.
 
     The generated pyproject depends on ``phlo[defaults]``, so ``uv sync`` installs
@@ -417,7 +420,7 @@ def _render_next_steps(selected_template, orchestrator: str = "dagster") -> list
         for step in selected_template.metadata.next_steps
         if orchestrator == "dagster" or "dagster-code" not in step
     ]
-    if runs_here(orchestrator):
+    if runs_here(orchestrator, stack):
         own = [step for step in template_steps if not step.startswith("phlo services")]
         return ["uv sync", *(f"uv run {step}" for step in ["phlo doctor", *own])]
     service_start_steps = [
@@ -489,7 +492,7 @@ def _has_existing_content(project_dir: Path) -> bool:
     show_default=True,
     help=(
         "Orchestrator that runs the project's assets and schedules: dagster, "
-        "airflow (Apache Airflow 3), or dbos (runs in phlo's own process, no Docker)."
+        "airflow (Apache Airflow 3), or dbos (a library: no server, and no Docker on the ducklake stack)."
     ),
 )
 @click.option(
@@ -582,11 +585,8 @@ def init(
     from phlo.cli.templates.stacks import stack_for
 
     source = click.get_current_context().get_parameter_source("stack")
-    try:
-        # A default is not a choice: the orchestrator may start on another stack.
-        stack = stack_for(orchestrator, None if source is ParameterSource.DEFAULT else stack)
-    except ValueError as exc:
-        raise click.UsageError(str(exc)) from exc
+    # A default is not a choice: the orchestrator may start on another stack.
+    stack = stack_for(orchestrator, None if source is ParameterSource.DEFAULT else stack)
     _check_object_store_options(stack, object_store, region)
 
     # Check if directory exists and is not empty
@@ -613,7 +613,7 @@ def init(
             orchestrator=orchestrator,
         )
         next_steps = _with_object_store_steps(
-            _render_next_steps(selected_template, orchestrator), object_store
+            _render_next_steps(selected_template, orchestrator, stack), object_store
         )
 
         if output_json:
@@ -771,7 +771,7 @@ def _create_project_structure(
             f"Template '{template}' cannot use transform '{transform}': {exc}"
         ) from exc
     try:
-        apply_orchestrator(project_dir, orchestrator)
+        apply_orchestrator(project_dir, orchestrator, stack)
     except ValueError as exc:
         raise click.ClickException(
             f"Template '{template}' cannot use orchestrator '{orchestrator}': {exc}"

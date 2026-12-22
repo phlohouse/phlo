@@ -20,6 +20,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from phlo.capabilities.specs import AssetCheckSpec, AssetSpec
+from phlo.orchestrators.results import json_safe
 
 from phlo_airflow import naming
 
@@ -27,15 +28,6 @@ EXTRA_KEY = "phlo"
 # On the event of a load another orchestrator did: the run that did it, or "".
 _ACCEPTED_RUN = "accepted_run_id"
 DESCRIPTOR_VERSION = 1
-
-
-def json_safe(value: Any) -> Any:
-    """``value`` if it is JSON, else its JSON rendering with ``str`` for the rest."""
-    try:
-        json.dumps(value)
-    except (TypeError, ValueError):
-        return json.loads(json.dumps(value, default=str))
-    return value
 
 
 def asset_descriptor(

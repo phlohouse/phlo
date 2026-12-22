@@ -455,3 +455,37 @@ def test_doctor_asks_for_no_services_where_assets_run_on_this_machine(
     [backend] = [r for r in results if r.id == "env.container_backend"]
     assert backend.status == DiagnosticStatus.OK
     assert backend.message == "This project needs no containers"
+
+
+def test_a_profile_service_counts_once_it_has_a_container(monkeypatch, tmp_path) -> None:
+    from types import SimpleNamespace
+
+    from phlo.infrastructure.container_backend import ServiceStatus
+
+    services = {
+        "postgres": {"restart": "unless-stopped"},
+        "setup": {"restart": "no"},
+        "phlo-api": {"restart": "unless-stopped", "profiles": ["api"]},
+        "pgweb": {"restart": "unless-stopped", "profiles": ["api"]},
+    }
+    (tmp_path / ".phlo").mkdir()
+    (tmp_path / ".phlo" / "docker-compose.yml").write_text(yaml.safe_dump({"services": services}))
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("phlo.cli.commands.doctor._needs_services", lambda: True)
+    statuses = [
+        ServiceStatus("postgres", "running", "healthy"),
+        ServiceStatus("phlo-api", "exited", None),
+    ]
+    monkeypatch.setattr(
+        "phlo.infrastructure.container_backend.select_project_container_backend",
+        lambda: SimpleNamespace(project_service_statuses=lambda *_args, **_kwargs: statuses),
+    )
+
+    [result] = check_live_services()
+    assert (result.status, result.message) == (
+        DiagnosticStatus.FAIL,
+        "Not running or unhealthy: phlo-api",
+    )
+    statuses[1] = ServiceStatus("phlo-api", "running", None)
+    [result] = check_live_services()
+    assert result.message == "2 long-running services are up"

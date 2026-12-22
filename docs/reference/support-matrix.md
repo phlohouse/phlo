@@ -602,6 +602,13 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`, `maintenance`.
 - Blockers: none.
 
+### `dbos-worker`
+
+- Target profile: `outside_v1`; target status: `preview`.
+- Current maturity: `preview`; readiness: `not gated`.
+- Applicable gates: none.
+- Blockers: none.
+
 ### `dex`
 
 - Target profile: `blessed_core`; target status: `supported`.

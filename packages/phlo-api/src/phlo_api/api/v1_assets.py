@@ -2883,6 +2883,35 @@ async def _materialization_runs(
     return runs
 
 
+async def _write_target(
+    name: str, env: Environment, target: EnvironmentTarget, *, full: bool
+) -> tuple[str, str | None]:
+    """The ref a launch writes to and its head, or a refusal."""
+    from phlo.security import is_regulated
+
+    from phlo_api.api.v1_branch_workflows import _scoped_reference, tables_have_branches
+
+    if not tables_have_branches():
+        if name != target.nessie_ref:
+            raise HTTPException(
+                status_code=422,
+                detail=f"This project's table store has no branches: write to {target.nessie_ref}.",
+            )
+        if full or is_regulated():
+            raise HTTPException(
+                status_code=403,
+                detail="This write needs a work branch, and this project's table store has none.",
+            )
+        return name, None
+    ref = await _scoped_reference(name, env, target, branch_only=True)
+    if ref.protected and (full or is_regulated()):
+        raise HTTPException(
+            status_code=403,
+            detail="Use an environment-scoped work branch and the signed merge workflow for this write.",
+        )
+    return ref.name, ref.hash
+
+
 async def _materialization_plan(
     request: Request,
     env: Environment,
@@ -2891,10 +2920,6 @@ async def _materialization_plan(
     *,
     allowed_query: frozenset[str] = frozenset({"env"}),
 ) -> dict[str, Any]:
-    from phlo.security import is_regulated
-
-    from phlo_api.api.v1_branch_workflows import _scoped_reference
-
     target, repository, jobs = await _action_context(
         request, env, asset_id, allowed_query=allowed_query
     )
@@ -2905,26 +2930,24 @@ async def _materialization_plan(
             status_code=422,
             detail="Mode-based operations use Dagster's partition config, not caller overrides.",
         )
-    ref = await _scoped_reference(
-        payload.write_ref or target.nessie_ref, env, target, branch_only=True
+    write_ref, ref_hash = await _write_target(
+        payload.write_ref or target.nessie_ref, env, target, full=payload.mode == "full"
     )
-    if ref.protected and (payload.mode == "full" or is_regulated()):
-        raise HTTPException(
-            status_code=403,
-            detail="Use an environment-scoped work branch and the signed merge workflow for this write.",
-        )
     selected, nodes = await _materialization_nodes(
         request, env, asset_id, payload, target, repository, allowed_query=allowed_query
     )
+    root = next(node for node in nodes if node["assetKey"]["path"] == asset_id.split("/"))
     job_name = payload.job_name
     model = active_read_model()
     if job_name is None:
         # Dagster's native materialization uses a discovered implicit job, subset by asset keys;
-        # an orchestrator read model names the one job that runs every selected asset.
+        # an orchestrator read model lists an asset's jobs best first, so the first one
+        # that runs every selected asset is the one.
         common = set(jobs).intersection(*(set(node.get("jobNames", [])) for node in nodes))
-        implicit = sorted(
-            name for name in common if model is not None or name.startswith("__ASSET_JOB")
-        )
+        if model is not None:
+            implicit = [name for name in root.get("jobNames", []) if name in common][:1]
+        else:
+            implicit = sorted(name for name in common if name.startswith("__ASSET_JOB"))
         if len(implicit) != 1:
             raise HTTPException(
                 status_code=422,
@@ -2953,7 +2976,6 @@ async def _materialization_plan(
         raise BadGatewayError("Dagster returned no job revision.")
     if job.get("hasLaunchExecutionPermission") is not True:
         raise HTTPException(status_code=403, detail="Dagster denies launching this job.")
-    root = next(node for node in nodes if node["assetKey"]["path"] == asset_id.split("/"))
     keys = _materialization_partition_keys(root, nodes, payload)
     runs = (
         [{"partition_key": key, "run_config": {}} for key in keys]
@@ -2961,8 +2983,8 @@ async def _materialization_plan(
         else await _materialization_runs(selector, selected, keys)
     )
     return {
-        "write_ref": ref.name,
-        "ref_hash": ref.hash,
+        "write_ref": write_ref,
+        "ref_hash": ref_hash,
         "selected_assets": selected,
         "job_name": job_name,
         "job_snapshot_id": job["pipelineSnapshotId"],
@@ -3021,7 +3043,7 @@ async def _launch_plan_runs(
                         "phlo/materialize_mode": payload.mode,
                         "phlo/full_refresh_asset": asset_id if payload.mode == "full" else "",
                         "phlo/plan": payload.plan_hash,
-                        "phlo/ref_hash": plan["ref_hash"],
+                        **({"phlo/ref_hash": plan["ref_hash"]} if plan["ref_hash"] else {}),
                         "phlo/job_snapshot_id": plan["job_snapshot_id"],
                     },
                 },

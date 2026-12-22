@@ -12,6 +12,7 @@ from contextlib import suppress
 from typing import Any
 
 import phlo.telemetry as phlo_observe
+from phlo.capabilities.refs import is_wap_ref
 from phlo.capabilities.specs import AssetSpec
 from phlo.exceptions import PhloConfigError
 from phlo.hooks.step_try import step_try_scope
@@ -23,17 +24,23 @@ from phlo.orchestrators.execution import (
     run_group_function,
     verify_isolated_write,
 )
-from phlo.orchestrators.results import check_entry, group_step_attributes, summarise_results
+from phlo.orchestrators.results import (
+    NOT_BLOCKING,
+    check_entry,
+    check_severity,
+    group_step_attributes,
+    summarise_results,
+)
 from phlo.runs.capture import capture_user_output, describe_error
 
+from phlo_dbos import wap
 from phlo_dbos.calls import GroupFailed, LaunchStopped, StepFailed, stoppable
-from phlo_dbos.project import Project, refuse_wap
+from phlo_dbos.project import Project
 from phlo_dbos.runtime import DbosRuntime
 
 logger = get_logger(__name__)
 
 PRODUCER = "dbos"
-NOT_BLOCKING = {"warn", "warning", "info"}
 
 
 def _runtime(
@@ -133,7 +140,27 @@ def _specs(project: Project, unit: Mapping[str, Any]) -> list[AssetSpec]:
     return [project.assets[key] for key in unit["assets"]]
 
 
+def is_staged(tags: Mapping[str, str]) -> bool:
+    """Whether what runs with these tags writes to a Write-Audit-Publish staging ref."""
+    return wap.enabled() or bool(tags.get("phlo/wap_branch")) or is_wap_ref(tags.get("phlo/ref"))
+
+
+def _may_write(launch_id: str, plan: Mapping[str, Any], spec: AssetSpec, staged: bool) -> None:
+    """Apply phlo's run rules before an asset writes anything.
+
+    A staged launch must be the one its staging ref was prepared for; outside
+    Write-Audit-Publish an ``approve=True`` asset would publish directly.
+    """
+    if verify_isolated_write(spec, plan["tags"]):
+        return
+    if staged:
+        wap.verify(launch_id, plan, spec.key, spec.capability_overrides)
+    else:
+        refuse_unapproved_publish(spec)
+
+
 def materialize(
+    launch_id: str,
     project: Project,
     plan: Mapping[str, Any],
     run: Mapping[str, Any],
@@ -150,10 +177,9 @@ def materialize(
     notes = group_step_attributes(unit["assets"]) if unit["group"] else {}
 
     def work() -> list[dict[str, Any]]:
-        refuse_wap()
+        staged = is_staged(runtime.tags)
         for spec in specs:
-            if not verify_isolated_write(spec, runtime.tags):
-                refuse_unapproved_publish(spec)
+            _may_write(launch_id, plan, spec, staged)
         if unit["group"]:
             group = project.group_of(unit["assets"])
             selected = frozenset(unit["assets"])
@@ -172,10 +198,12 @@ def materialize(
         summaries: list[dict[str, Any]] = []
         failures: list[str] = []
         reasons: dict[str, str] = {}
+        reported: list[dict[str, Any]] = []
         for key, results in outcomes.items():
             summary, failed = summarise_results(PRODUCER, project.assets[key], runtime, results)
             if failed:
                 reasons[key] = "\n".join(failed)
+                reported.append(summary)
                 failures += [f"{key}: {failure}" for failure in failed]
             else:
                 summaries.append(summary)
@@ -186,15 +214,20 @@ def materialize(
         failures += group_error
         if failures:
             message = "\n".join(failures)
-            if reasons and unit["group"]:
-                raise GroupFailed.of(message, summaries, reasons)
-            raise StepFailed(message)
+            error = (
+                GroupFailed.of(message, summaries, reasons)
+                if reasons and unit["group"]
+                else StepFailed(message)
+            )
+            error.reported = reported
+            raise error
         return summaries
 
     return _observed(runtime, unit, "materialize", work, notes=notes)
 
 
 def run_check(
+    launch_id: str,
     project: Project,
     plan: Mapping[str, Any],
     run: Mapping[str, Any],
@@ -216,11 +249,20 @@ def run_check(
     check_function = spec.fn
 
     def work() -> dict[str, Any]:
-        result = check_function(runtime)
-        severity = (
-            result.severity or spec.severity or ("info" if result.passed else "error")
-        ).lower()
+        candidate: dict[str, Any] = {}
+        if is_staged(runtime.tags):
+            from phlo.orchestrators.wap.launch import bind_wap_audit
+
+            # What the check read is what may be published; it fails if that changed meanwhile.
+            with bind_wap_audit(wap.staged_run(launch_id, plan)) as candidate:
+                result = check_function(runtime)
+        else:
+            result = check_function(runtime)
+        severity = check_severity(result, spec.severity, blocking=spec.blocking)
         entry = check_entry(PRODUCER, runtime, asset, result.check_name or name, result, severity)
+        entry["blocking"] = spec.blocking
+        if candidate.get("phlo/wap_candidate"):
+            entry["candidate"] = candidate["phlo/wap_candidate"]
         entry["blocked"] = not result.passed and spec.blocking and severity not in NOT_BLOCKING
         if entry["blocked"]:
             raise CheckFailed(entry, f"Check {name} on {asset} did not pass")

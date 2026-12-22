@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import pytest
+from phlo.orchestrators.read_model_support import event_run_row
 
 from phlo_airflow.adapter import AirflowOrchestratorAdapter
-from phlo_airflow.event_source import AirflowEventSourceProvider, run_row
+from phlo_airflow.event_source import AirflowEventSourceProvider
 from phlo_airflow.read_model import AirflowReadModel
 
 
@@ -31,7 +32,7 @@ def test_run_rows_use_the_shared_shape():
 
     from phlo.capabilities.orchestrator_reads import OrchestratorRun
 
-    row = run_row(
+    row = event_run_row(
         OrchestratorRun(
             run_id="phlo_orders~r1",
             job_id="phlo_orders",
@@ -43,6 +44,7 @@ def test_run_rows_use_the_shared_shape():
     )
     assert row == {
         "runId": "phlo_orders~r1",
+        "launchRunId": None,
         "status": "SUCCESS",
         "tags": [{"key": "phlo/ref", "value": "main"}],
         "repositoryOrigin": {"repositoryLocationName": "airflow"},

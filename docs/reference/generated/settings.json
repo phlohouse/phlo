@@ -1,6 +1,6 @@
 {
-  "field_count": 407,
-  "model_count": 60,
+  "field_count": 409,
+  "model_count": 61,
   "models": [
     {
       "class": "BaseConfig",
@@ -2596,6 +2596,38 @@
       "module": "phlo_dagster.settings",
       "package": "phlo-dagster",
       "source": "packages/phlo-dagster/src/phlo_dagster/settings.py",
+      "status": "introspected"
+    },
+    {
+      "class": "DbosProcessSettings",
+      "fields": [
+        {
+          "alias": "PHLO_DBOS_IN_WORKER",
+          "annotation": "<class 'bool'>",
+          "default": false,
+          "description": "Set in the dbos-worker container, where phlo commands run what they are asked to instead of handing it over; default false.",
+          "environment_names": [
+            "PHLO_DBOS_IN_WORKER"
+          ],
+          "name": "phlo_dbos_in_worker",
+          "required": false
+        },
+        {
+          "alias": "PHLO_DBOS_LAUNCHED_BY",
+          "annotation": "str | None",
+          "default": null,
+          "description": "Who ran `phlo materialize` on the host, passed to the command in the dbos-worker container; no default.",
+          "environment_names": [
+            "PHLO_DBOS_LAUNCHED_BY"
+          ],
+          "name": "phlo_dbos_launched_by",
+          "required": false
+        }
+      ],
+      "inherited_fields": {},
+      "module": "phlo_dbos.settings",
+      "package": "phlo-dbos",
+      "source": "packages/phlo-dbos/src/phlo_dbos/settings.py",
       "status": "introspected"
     },
     {

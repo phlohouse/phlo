@@ -104,10 +104,15 @@ jobs:
             uv --project "$GITHUB_WORKSPACE" run --locked python \
               -c 'from importlib.metadata import version; print(version("phlo-airflow"))'
           )"
+          dbos_version="$(
+            uv --project "$GITHUB_WORKSPACE" run --locked python \
+              -c 'from importlib.metadata import version; print(version("phlo-dbos"))'
+          )"
           {
             echo "PHLO_VERSION=$phlo_version"
             echo "PHLO_DAGSTER_VERSION=$dagster_version"
             echo "PHLO_AIRFLOW_VERSION=$airflow_version"
+            echo "PHLO_DBOS_VERSION=$dbos_version"
             echo "PHLO_WHEELHOUSE=wheelhouse"
           } >> "$project/.phlo/.env.local"
           # The project's secrets are encrypted; `phlo secrets exec` hands them

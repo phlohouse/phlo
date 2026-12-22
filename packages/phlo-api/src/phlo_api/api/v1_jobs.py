@@ -1545,6 +1545,13 @@ async def v1_schedule_action(
     )
 
 
+# A run waiting for its turn can be cancelled as well as one at work.
+_ACTION_STATUSES = {
+    "cancel": frozenset({"QUEUED", "STARTING", "STARTED"}),
+    "retry": frozenset({"FAILURE"}),
+}
+
+
 async def _run_action(
     request: Request,
     run_id: str,
@@ -1567,8 +1574,7 @@ async def _run_action(
             raise operation_controls.MutationDeferred(
                 status_code=409, detail="Run state changed; refresh before retrying the action."
             )
-        expected = "STARTED" if action == "cancel" else "FAILURE"
-        if run.status != expected:
+        if run.status not in _ACTION_STATUSES[action]:
             raise operation_controls.MutationDeferred(
                 status_code=409, detail=f"Run {action} is not valid for its current status."
             )

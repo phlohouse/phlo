@@ -97,7 +97,7 @@ The doctor report shows discovered providers and the status table shows only the
 
 ## Related
 
-- [Run phlo without Docker on DBOS](run-phlo-on-dbos.md) for one machine and no services.
+- [Run phlo without Docker on DBOS](run-phlo-on-dbos.md) for one machine and no services, or for a lakehouse stack with a lighter orchestrator.
 - [Ingest data](ingest-data.md) for capability overrides on an asset.
 - [Expose data](expose-data.md) for optional API and BI providers.
 - [Packages](../reference/packages.md) for package support and contribution details.

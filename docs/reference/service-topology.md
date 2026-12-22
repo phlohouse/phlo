@@ -21,6 +21,7 @@ Roles are bound at selection time: a service that requires a role starts after, 
 | `dagster` | [phlo-dagster](../../packages/phlo-dagster/src/phlo_dagster/service.yaml) | `dagster-code`, `postgres` | none | none | 10006 → 3000/tcp (DAGSTER_PORT) | none | true |
 | `dagster-code` | [phlo-dagster](../../packages/phlo-dagster/src/phlo_dagster/dagster-code.yaml) | `postgres` | none | none | none | none | true |
 | `dagster-daemon` | [phlo-dagster](../../packages/phlo-dagster/src/phlo_dagster/dagster-daemon.yaml) | `dagster`, `nessie`, `trino` | none | none | none | none | true |
+| `dbos-worker` | [phlo-dbos](../../packages/phlo-dbos/src/phlo_dbos/service.yaml) | `nessie`, `postgres`, `trino` | none | none | none | none | false |
 | `dex` | [phlo-oauth2-proxy](../../packages/phlo-oauth2-proxy/src/phlo_oauth2_proxy/dex.yaml) | none | none | none | 5556 → 5556/tcp (DEX_PORT) | none | false |
 | `gateway` | [phlo-oauth2-proxy](../../packages/phlo-oauth2-proxy/src/phlo_oauth2_proxy/gateway.yaml) | `oauth2-proxy` | none | none | none | none | false |
 | `grafana` | [phlo-grafana](../../packages/phlo-grafana/src/phlo_grafana/service.yaml) | `loki`, `postgres`, `prometheus` | none | none | 3003 → 3000/tcp (GRAFANA_PORT) | observability | false |

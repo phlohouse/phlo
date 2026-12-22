@@ -119,6 +119,24 @@ def test_failed_blocking_check_fails_the_task():
     ]
 
 
+def test_a_failure_of_a_check_that_does_not_block_is_a_warning():
+    """An error would keep a staged run from publishing."""
+    spec = AssetSpec(
+        key="orders",
+        group=None,
+        description=None,
+        run=RunSpec(
+            fn=lambda ctx: [CheckResult(check_name="nn", asset_key="orders", passed=False)]
+        ),
+        checks=[AssetCheckSpec(name="nn", asset_key="orders", blocking=False)],
+    )
+    context = _context()
+    execution.run_asset(spec, {}, **context)
+    assert context["ti"].xcom_push["phlo_checks__orders"] == [
+        {"check": "nn", "passed": False, "severity": "warning"}
+    ]
+
+
 def test_wap_runs_without_a_verified_launch_are_refused_without_retry(monkeypatch):
     """A run started outside ``phlo materialize`` has no sealed launch, so it writes nothing."""
     monkeypatch.setattr(

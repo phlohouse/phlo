@@ -33,7 +33,7 @@ def test_a_new_schedule_starts_at_its_next_slot(shop, asset):
         asset("a", cron="0 * * * *", partitions=PartitionSpec(kind="daily")),
         asset("b", ("a",), cron="0 * * * *"),
     )
-    schedules = Schedules(shop.project, shop.store, lambda _line: None)
+    schedules = Schedules(shop.project, shop.store, shop.locks, lambda _line: None)
     schedules.tick(_at(8, 30))
     assert _launches(shop) == []
     schedules.tick(_at(9, 0))
@@ -50,7 +50,7 @@ def test_a_new_schedule_starts_at_its_next_slot(shop, asset):
 
 def test_missed_slots_become_one_run_once_the_last_one_ended(shop, asset):
     shop.add(asset("a", cron="0 * * * *"))
-    schedules = Schedules(shop.project, shop.store, lambda _line: None)
+    schedules = Schedules(shop.project, shop.store, shop.locks, lambda _line: None)
     schedules.tick(_at(8))
     schedules.tick(_at(9))
     [first] = _launches(shop)
@@ -64,7 +64,7 @@ def test_missed_slots_become_one_run_once_the_last_one_ended(shop, asset):
 
 def test_a_slot_recorded_before_a_crash_is_not_run_twice(shop, asset):
     shop.add(asset("a", cron="0 * * * *"))
-    schedules = Schedules(shop.project, shop.store, lambda _line: None)
+    schedules = Schedules(shop.project, shop.store, shop.locks, lambda _line: None)
     schedules.tick(_at(8))
     before = shop.store.cursor("schedule:0 * * * *")
     schedules.tick(_at(9))
@@ -95,7 +95,7 @@ def test_a_watch_runs_once_for_each_change(shop, asset):
         asset("a", watch=WatchSpec(fn=poll, interval_seconds=1, with_assets=("b",))),
         asset("b", ("a",)),
     )
-    schedules = Schedules(shop.project, shop.store, lambda _line: None)
+    schedules = Schedules(shop.project, shop.store, shop.locks, lambda _line: None)
     schedules._next_poll = _Never()
     _until(schedules, lambda: len(polls) > 2)
     assert _launches(shop) == []
@@ -122,7 +122,7 @@ def test_a_watch_with_an_asset_that_cannot_run_is_refused_on_load(shop, asset, k
     watch = WatchSpec(fn=lambda: None, interval_seconds=1, with_assets=(key,))
     shop.add(outside, asset("a", watch=watch))
     with pytest.raises(PhloConfigError, match=f"a watches with {key}"):
-        Schedules(shop.project, shop.store, lambda _line: None)
+        Schedules(shop.project, shop.store, shop.locks, lambda _line: None)
 
 
 def test_a_poll_that_fails_is_reported_and_tried_again(shop, asset):
@@ -133,7 +133,7 @@ def test_a_poll_that_fails_is_reported_and_tried_again(shop, asset):
         raise ConnectionError("source is down")
 
     shop.add(asset("a", watch=WatchSpec(fn=poll, interval_seconds=1)))
-    schedules = Schedules(shop.project, shop.store, said.append)
+    schedules = Schedules(shop.project, shop.store, shop.locks, said.append)
     schedules._next_poll = _Never()
     _until(schedules, lambda: len(polls) > 2)
     assert "could not check its source: source is down" in said[0]
@@ -148,7 +148,7 @@ def test_a_stale_asset_is_alerted_once_per_spell(shop, monkeypatch):
     monkeypatch.setattr("phlo.alerts.notify", sent.extend)
     answers = [([stale], {"a"}), ([stale], {"a"}), ([], set()), ([stale], {"a"})]
     monkeypatch.setattr(module, "freshness_events", lambda *_args: answers.pop(0))
-    schedules = Schedules(shop.project, shop.store, lambda _line: None)
+    schedules = Schedules(shop.project, shop.store, shop.locks, lambda _line: None)
     counts = []
     for _ in range(4):
         schedules._send_alerts()
@@ -160,7 +160,7 @@ def test_retention_runs_once_a_day(shop, monkeypatch):
     ran = []
     monkeypatch.setattr("phlo.retention.collect_policies", lambda: ["policy"])
     monkeypatch.setattr(module, "enforce_retention", lambda: ran.append(1))
-    schedules = Schedules(shop.project, shop.store, lambda _line: None)
+    schedules = Schedules(shop.project, shop.store, shop.locks, lambda _line: None)
     for moment in (_at(1), _at(3, 16), _at(3, 17), _at(3, 18), _at(9)):
         schedules.tick(moment)
         if "retention" in schedules._jobs:

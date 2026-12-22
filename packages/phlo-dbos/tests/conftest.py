@@ -103,6 +103,29 @@ def asset() -> Callable[..., AssetSpec]:
     return _asset
 
 
+class Left(BaseException):
+    """Stands for the end of the process, with its exit code."""
+
+
+@pytest.fixture
+def leaving(monkeypatch) -> Iterator[type[Left]]:
+    """Where a stopped launch would end the process, raise :class:`Left` instead."""
+    over = threading.Event()
+
+    def leave(code: int) -> None:
+        raise Left(code)
+
+    def park(_calls: Any) -> None:
+        # Until the test is over: a thread that stays would keep pytest from exiting.
+        over.wait()
+        raise SystemExit
+
+    monkeypatch.setattr(engine, "_leave", leave)
+    monkeypatch.setattr("phlo_dbos.calls.Calls.park", park)
+    yield Left
+    over.set()
+
+
 @pytest.fixture
 def shop(tmp_path, monkeypatch) -> Iterator[Shop]:
     monkeypatch.chdir(tmp_path)

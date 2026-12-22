@@ -15,11 +15,14 @@ import subprocess
 import sys
 import threading
 import time
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
 import click
 from phlo.logging import get_logger
+
+from phlo_dbos import wap
 
 logger = get_logger(__name__)
 
@@ -73,6 +76,13 @@ def supervise() -> int:
             return 0
 
 
+# What Python, dbt and phlo's own dbt set-up write while assets run. Each run reads the
+# profile anew, and the host and the container write their own address of the query engine to it.
+_WRITTEN_WHILE_RUNNING = frozenset(
+    {"target", "logs", "dbt_packages", "__pycache__", "profiles.yml", ".user.yml"}
+)
+
+
 def project_files(root: Path) -> dict[str, tuple[int, int]]:
     """What a change means the project must be imported again, with size and time."""
     found: dict[str, tuple[int, int]] = {}
@@ -86,10 +96,7 @@ def project_files(root: Path) -> dict[str, tuple[int, int]]:
         candidates += [
             path
             for path in (root / folder).rglob("*")
-            # dbt and Python write these while assets run.
-            if not {"target", "logs", "dbt_packages", "__pycache__"}.intersection(
-                path.relative_to(root).parts
-            )
+            if not _WRITTEN_WHILE_RUNNING.intersection(path.relative_to(root).parts)
         ]
     for path in candidates:
         try:
@@ -133,14 +140,21 @@ class Launcher:
             if launch["launch_id"] in self._children
             or (launch["launch_id"] not in idle_ids and launch["origin"] != "cli")
         )
+        line = wap.Line(unfinished) if idle and wap.enabled() else None
         for launch in idle:
-            if launch["starts"] - launch["stops"] >= MAX_STARTS:
+            if launch["cancel_requested"]:
+                self._cancel(launch)
+            elif launch["starts"] - launch["stops"] >= MAX_STARTS:
                 self._give_up(launch)
             elif (
-                # A schedule or watch waits for its last launch however old it
-                # is, so only a forgotten one from a terminal is left alone.
-                launch["origin"] == "cli"
-                and launch["created_at"] < time.time() - RESUME_WITHIN_SECONDS
+                (
+                    # A schedule or watch waits for its last launch however old it
+                    # is, so only a forgotten one from a terminal is left alone.
+                    launch["origin"] == "cli"
+                    and launch["created_at"] < time.time() - RESUME_WITHIN_SECONDS
+                )
+                or line is not None
+                and line.must_wait(launch)
             ):
                 continue
             elif busy < self._limit:
@@ -154,6 +168,17 @@ class Launcher:
             [sys.executable, "-m", "phlo_dbos.runner", launch["launch_id"]],
             start_new_session=True,
         )
+
+    def _cancel(self, launch: dict[str, Any]) -> None:
+        from phlo_dbos import engine
+
+        # A LaunchBusy means a runner has it, which then cancels it itself.
+        with (
+            suppress(engine.LaunchBusy),
+            engine.claimed(self._locks, launch["launch_id"]),
+        ):
+            engine.end_cancelled(self._store, launch["launch_id"], launch["cancel_requested"])
+            _say(f"{launch['plan']['job']}: cancelled before it ran on")
 
     def _give_up(self, launch: dict[str, Any]) -> None:
         from phlo_dbos import reporting
@@ -239,6 +264,7 @@ def main() -> int:
     from phlo.config.env import resolve_project_root
 
     from phlo_dbos import engine
+    from phlo_dbos.description import publish
     from phlo_dbos.locks import acquire_within
     from phlo_dbos.project import load_environment, load_project
     from phlo_dbos.schedules import Schedules
@@ -266,7 +292,9 @@ def main() -> int:
     launcher = Launcher(store, locks, settings.phlo_dbos_max_launches)
     try:
         try:
-            schedules = Schedules(load_project(), store, _say)
+            project = load_project()
+            schedules = Schedules(project, store, locks, _say)
+            publish(project, schedules, store)
         except Exception as exc:  # noqa: BLE001  # reason: shown, and tried again once a file changes
             _say(f"The workflows could not be loaded; nothing runs until they change:\n{exc}")
             code = _wait_for_change(root, files, stopping)

@@ -45,13 +45,17 @@ def _published_images_by_service() -> dict[str, str]:
     images["phlo-notebook-kernels"] = images["phlo-api"].replace(
         "/phlo-api:", "/phlo-notebook-kernels:"
     )
-    # The preview Airflow orchestrator is versioned with phlo-airflow, outside the release set.
+    # The preview orchestrators are versioned with their packages, outside the release set.
     airflow = yaml.safe_load(
         (REPO_ROOT / "packages/phlo-airflow/src/phlo_airflow/service.yaml").read_text(
             encoding="utf-8"
         )
     )
     images["airflow"] = container_security._image_default(airflow["image"])
+    dbos = yaml.safe_load(
+        (REPO_ROOT / "packages/phlo-dbos/src/phlo_dbos/service.yaml").read_text(encoding="utf-8")
+    )
+    images["dbos-worker"] = container_security._image_default(dbos["image"])
     return images
 
 
@@ -63,7 +67,7 @@ def _rescan_records() -> list[dict[str, object]]:
             "services": entry["services"],
         }
         for letter, entry in zip(
-            "abcdef", container_security.published_fleet(REPO_ROOT), strict=True
+            "abcdef0", container_security.published_fleet(REPO_ROOT), strict=True
         )
     ]
 
@@ -160,6 +164,7 @@ def test_affected_images_selects_exact_unique_fleet_for_all_and_broad_changes() 
         ("airflow", images["airflow"]),
         ("phlo-api", images["phlo-api"]),
         ("dagster", images["dagster"]),
+        ("dbos-worker", images["dbos-worker"]),
         ("minio", images["minio"]),
         ("observatory", images["observatory"]),
     }
@@ -179,24 +184,24 @@ def test_affected_images_selects_exact_unique_fleet_for_all_and_broad_changes() 
         ("security/container-waivers.yml", set()),
         ("scripts/container_security.py", set()),
         ("packages/phlo-minio/tests/test_minio_plugin.py", set()),
-        ("src/phlo/cli/main.py", {"phlo-api", "dagster", "airflow"}),
-        ("uv.lock", {"phlo-api", "dagster", "airflow"}),
-        ("pyproject.toml", {"phlo-api", "dagster", "airflow"}),
+        ("src/phlo/cli/main.py", {"phlo-api", "dagster", "airflow", "dbos-worker"}),
+        ("uv.lock", {"phlo-api", "dagster", "airflow", "dbos-worker"}),
+        ("pyproject.toml", {"phlo-api", "dagster", "airflow", "dbos-worker"}),
         (
             "packages/phlo-iceberg/src/phlo_iceberg/catalog.py",
-            {"phlo-api", "dagster", "airflow"},
+            {"phlo-api", "dagster", "airflow", "dbos-worker"},
         ),
         (
             "packages/phlo-minio/src/phlo_minio/Dockerfile",
-            {"minio", "phlo-api", "dagster", "airflow"},
+            {"minio", "phlo-api", "dagster", "airflow", "dbos-worker"},
         ),
         (
             "packages/phlo-minio/src/phlo_minio/minio-setup.yaml",
-            {"minio", "phlo-api", "dagster", "airflow"},
+            {"minio", "phlo-api", "dagster", "airflow", "dbos-worker"},
         ),
         (
             "packages/phlo-observatory/src/phlo_observatory/package-lock.json",
-            {"observatory", "phlo-api", "dagster", "airflow"},
+            {"observatory", "phlo-api", "dagster", "airflow", "dbos-worker"},
         ),
     ],
 )
@@ -219,6 +224,10 @@ def test_published_fleet_is_derived_from_source_with_required_shared_mapping() -
         {
             "image": images["dagster"],
             "services": ["dagster", "dagster-code", "dagster-daemon"],
+        },
+        {
+            "image": images["dbos-worker"],
+            "services": ["dbos-worker"],
         },
         {
             "image": images["minio"],

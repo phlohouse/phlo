@@ -2,6 +2,7 @@
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import {
   cancelRun,
+  cancellableStatus,
   getPipelineJob,
   getRunLogPage,
 } from '@/lib/data/api/pipelines'
@@ -58,6 +59,7 @@ function RunPage() {
   const { selected, events, env, job } = data
   const router = useRouter()
   if (!selected) return <EmptyState title="No run observed" />
+  const cancellable = cancellableStatus(selected.status)
   const reportIdentity = runReportIdentity(selected.tags)
   const details: Array<[string, React.ReactNode]> = [
     [
@@ -147,12 +149,12 @@ function RunPage() {
               jobId={job.id}
             />
           ) : null}
-          {selected.status === 'STARTED' ? (
+          {cancellable ? (
             <ConfirmedAction
               key={`cancel:${env}:${selected.run_id}`}
               operation="v1_run_cancel"
               actionContext={{ run_id: selected.run_id }}
-              storageKey={`phlo:cancel:${env}:${selected.run_id}:STARTED`}
+              storageKey={`phlo:cancel:${env}:${selected.run_id}:${cancellable}`}
               confirmation={`I confirm canceling run ${selected.run_id} in ${env}.`}
               actionLabel="Cancel run"
               acceptedMessage="The orchestrator accepted the cancellation. Completion is not yet known."
@@ -161,6 +163,7 @@ function RunPage() {
                   data: {
                     env,
                     run_id: selected.run_id,
+                    expected_status: cancellable,
                     idempotency_key: idempotencyKey,
                     confirmed: true,
                   },
