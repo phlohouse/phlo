@@ -218,6 +218,7 @@ def test_identity_and_environment_scoped_services(client):
             "runtime_state": "unknown",
             "definition_state": "available",
             "reason": "no_environment_binding",
+            "detail": None,
             "health_origin": None,
         }
         assert urls[-1] == f"http://nessie:19120/api/v2/trees/{ref}"

@@ -37,6 +37,7 @@ from phlo.orchestrators.results import (
     check_entry,
     check_severity,
     group_step_attributes,
+    summarise_failed_run,
     summarise_results,
 )
 from phlo.runs.capture import capture_user_output, describe_error
@@ -141,6 +142,18 @@ def _record_checks(runtime: AirflowRuntime, asset_key: str, checks: list[dict[st
             for entry in checks
         ],
     )
+
+
+def _collect_results(spec: AssetSpec, runtime: AirflowRuntime) -> list[Any]:
+    """Run the asset; when it raises, keep the checks it reported first."""
+    collected: list[Any] = []
+    try:
+        return run_asset_function(spec, runtime, collected=collected) or []
+    except Exception:
+        summary = summarise_failed_run(PRODUCER, spec, runtime, collected)
+        if summary is not None:
+            _record_checks(runtime, spec.key, summary["checks"])
+        raise
 
 
 def _record_failed_writes(runtime: AirflowRuntime, writes: list[dict[str, Any]]) -> None:
@@ -263,7 +276,7 @@ def run_asset(spec: AssetSpec, resources: Mapping[str, Any], **context: Any) -> 
 
     def execute() -> dict[str, Any]:
         try:
-            results = run_asset_function(spec, runtime) or []
+            results = _collect_results(spec, runtime)
         except NonRetryableRunError as refused:
             logger.warning(
                 "airflow_asset_error_not_retried",

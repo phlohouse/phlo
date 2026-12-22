@@ -72,7 +72,7 @@ describe('Phlo API response boundary', () => {
         schema: snapshot,
       }),
     ).rejects.toThrow(
-      'Phlo API request failed (503). Check definitions cannot be isolated: repository-local hasAssetChecks proof is missing or another repository declares checks for this asset. Use a workspace with uniquely scoped check definitions.',
+      'Check definitions cannot be isolated: repository-local hasAssetChecks proof is missing or another repository declares checks for this asset. Use a workspace with uniquely scoped check definitions.',
     )
     await expect(
       parseApiResponse({
@@ -93,7 +93,7 @@ describe('Phlo API response boundary', () => {
     ).rejects.toThrow('Phlo API request failed (503).')
   })
 
-  it('translates only recognized reclamation guards without exposing arbitrary conflict details', async () => {
+  it('translates recognized reclamation guards and shows other conflicts as written', async () => {
     for (const [reason, explanation] of [
       [
         'retention_minimum_not_elapsed',
@@ -120,7 +120,7 @@ describe('Phlo API response boundary', () => {
       ).rejects.toMatchObject({
         status: 409,
         reasonCode: reason,
-        message: `Phlo API request failed (409). ${explanation} Reason: ${reason}.`,
+        message: explanation,
       })
     }
     await expect(
@@ -128,18 +128,21 @@ describe('Phlo API response boundary', () => {
         response: Response.json(
           {
             error: {
-              code: 'bad_input',
-              message: 'Private SQL and connection details',
+              code: 'conflict',
+              message:
+                'Select a new table name. bronze.orders was created on main after this upload was prepared.',
             },
           },
           { status: 409 },
         ),
         schema: snapshot,
       }),
-    ).rejects.toThrow(/^Phlo API request failed \(409\)\.$/)
+    ).rejects.toThrow(
+      /^Select a new table name\. bronze\.orders was created on main after this upload was prepared\.$/,
+    )
   })
 
-  it('keeps malformed, oversized, and non-public error payloads generic', async () => {
+  it('keeps unreadable error payloads generic, shortens long ones and hides secrets', async () => {
     await expect(
       parseApiResponse({
         response: new Response('{"error":', { status: 503 }),
@@ -152,42 +155,47 @@ describe('Phlo API response boundary', () => {
           {
             error: {
               code: 'backend_unavailable',
-              message: `This should not be shown ${'x'.repeat(300)}`,
+              message: `Trino did not answer ${'x'.repeat(900)}`,
             },
           },
           { status: 503 },
         ),
         schema: snapshot,
       }),
-    ).rejects.toThrow('Phlo API request failed (503).')
+    ).rejects.toThrow(/^Trino did not answer x{578}…$/)
     await expect(
       parseApiResponse({
         response: Response.json(
           {
             error: {
-              code: 'internal_error',
-              message: 'Private stack trace and credentials',
+              code: 'access_denied',
+              message: 'access_denied',
             },
           },
-          { status: 503 },
+          { status: 403 },
         ),
         schema: snapshot,
       }),
-    ).rejects.toThrow('Phlo API request failed (503).')
+    ).rejects.toThrow(
+      /^Your account does not have permission for this page or action\. Contact a Phlo administrator\. Reason: access_denied\.$/,
+    )
     await expect(
       parseApiResponse({
         response: Response.json(
           {
             error: {
               code: 'backend_unavailable',
-              message: 'Internal authorization=Bearer private-token',
+              message:
+                'Trino refused authorization=Bearer private-token at http://phlo:hunter2@trino:8080',
             },
           },
           { status: 503 },
         ),
         schema: snapshot,
       }),
-    ).rejects.toThrow('Phlo API request failed (503).')
+    ).rejects.toThrow(
+      /^Trino refused authorization=\[redacted\] at http:\/\/\[redacted\]@trino:8080$/,
+    )
   })
 
   it('passes notebook explanations through the same safety filter', async () => {
@@ -210,8 +218,14 @@ describe('Phlo API response boundary', () => {
       'SELECT * FROM secret_table failed',
     )
     expect(sql).toMatchObject({ status: 422, detail: undefined })
-    const other = await refused('unprocessable_input', 'Internal detail.')
-    expect(other).toMatchObject({ status: 422, detail: undefined })
+    const other = await refused(
+      'unprocessable_input',
+      'sql must be a SELECT that reads FROM semantic.metrics.',
+    )
+    expect(other).toMatchObject({
+      status: 422,
+      detail: 'sql must be a SELECT that reads FROM semantic.metrics.',
+    })
     const busy = await refused(
       'notebook_kernel_busy',
       'The kernel is still running a cell.',
@@ -272,7 +286,7 @@ describe('Phlo API response boundary', () => {
         schema: snapshot,
       }),
     ).rejects.toMatchObject({
-      message: 'Phlo API request failed (503).',
+      message: 'Phlo API request failed (503). Reason: backend_unavailable.',
       correlationId: undefined,
     })
   })
@@ -373,6 +387,41 @@ describe('service health setup labels', () => {
       'catalog-api',
       'shared-platform',
       'nessie',
+    ])
+  })
+
+  it('lists a service that keeps restarting first and leaves finished setup jobs out', () => {
+    const observed_at = new Date().toISOString()
+    const service = (id: string, status: string, reason: string) => ({
+      id,
+      status,
+      observed_at,
+      response_time_seconds: null,
+      reason,
+    })
+    const items = servicesSchema.parse({
+      env: 'dev',
+      items: [
+        service('dagster', 'healthy', 'healthy'),
+        service('minio-setup', 'inactive', 'completed'),
+        {
+          ...service('superset', 'unhealthy', 'restarting'),
+          detail: 'restarted 12 times, last exit code 1',
+        },
+        service('trino', 'degraded', 'starting'),
+      ],
+      next_cursor: null,
+    }).items
+
+    expect(
+      environmentServices(items).map((item) => [
+        item.id,
+        serviceHealthLabel(item),
+      ]),
+    ).toEqual([
+      ['superset', 'keeps restarting'],
+      ['dagster', 'healthy'],
+      ['trino', 'starting'],
     ])
   })
 })

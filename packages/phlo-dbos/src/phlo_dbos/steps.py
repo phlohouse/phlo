@@ -29,6 +29,7 @@ from phlo.orchestrators.results import (
     check_entry,
     check_severity,
     group_step_attributes,
+    summarise_failed_run,
     summarise_results,
 )
 from phlo.runs.capture import capture_user_output, describe_error
@@ -175,6 +176,17 @@ def materialize(
     specs = _specs(project, unit)
     runtime = _runtime(project, plan, run, unit, specs[0].key, attempt, group=unit["group"])
     notes = group_step_attributes(unit["assets"]) if unit["group"] else {}
+    before_failure: list[dict[str, Any]] = []
+
+    def run_one(spec: AssetSpec) -> list[Any]:
+        collected: list[Any] = []
+        try:
+            return run_asset_function(spec, runtime, collected=collected) or []
+        except Exception:
+            summary = summarise_failed_run(PRODUCER, spec, runtime, collected)
+            if summary is not None:
+                before_failure.append(summary)
+            raise
 
     def work() -> list[dict[str, Any]]:
         staged = is_staged(runtime.tags)
@@ -193,7 +205,7 @@ def materialize(
             outcomes = dict(built.outcomes)
             group_error = [built.error] if built.error else []
         else:
-            outcomes = {specs[0].key: run_asset_function(specs[0], runtime) or []}
+            outcomes = {specs[0].key: run_one(specs[0])}
             group_error = []
         summaries: list[dict[str, Any]] = []
         failures: list[str] = []
@@ -223,7 +235,11 @@ def materialize(
             raise error
         return summaries
 
-    return _observed(runtime, unit, "materialize", work, notes=notes)
+    try:
+        return _observed(runtime, unit, "materialize", work, notes=notes)
+    except StepFailed as failed:
+        failed.reported = failed.reported or before_failure
+        raise
 
 
 def run_check(

@@ -199,7 +199,7 @@ Cause  ConnectionError: ... Connection refused
        the same error on all 4 attempts
 ```
 
-A service is listed when its container exited, was killed, ran out of memory, restarted or turned unhealthy, when it was already down as the run began, or when it wrote lines that read as warnings or errors in the run's time window. `phlo why` puts a service that went down under **Probably**, and under **Not** when it was just as down in the last good run.
+A service is listed when its container exited, was killed, ran out of memory, restarted or turned unhealthy, when it was already down as the run began, or when it wrote lines that read as warnings or errors in the run's time window. `phlo why` puts a service that went down under **Probably**, and under **Not** when it was just as down in the last good run, or when the error is not about it: data that breaks a contract is never blamed on a service that happened to restart meanwhile.
 
 When the container the run itself was in runs out of memory, the run cannot report anything. The services can, and that becomes the cause:
 

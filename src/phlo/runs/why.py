@@ -8,6 +8,7 @@ run journal does not hold.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -19,6 +20,13 @@ from phlo.runs.journal import short_run_id
 from phlo.runs.tree import Cause, Node, RunTree, build_run_tree
 
 MAX_GUESSES = 3
+# What an error says when something the run talks to was not there to answer.
+_LOST_CONNECTION = re.compile(
+    r"connect|refused|unreachable|unavailable|time[d ]*out|broken pipe|reset by peer"
+    r"|name resolution|name or service not known|no route to host"
+    r"|bad gateway|service not|\b50[234]\b|remote end closed|end of file",
+    re.IGNORECASE,
+)
 
 
 @dataclass
@@ -132,8 +140,33 @@ def _cause_lines(cause: Cause) -> list[str]:
     return lines
 
 
-def _service_guesses(tree: RunTree, good: list[RunTree]) -> tuple[list[str], list[str]]:
-    """Services that went down during the run, and those that were down in a good run too.
+def _names_service(text: str, service: str) -> bool:
+    return re.search(rf"(?<![\w-]){re.escape(service)}(?![\w-])", text, re.IGNORECASE) is not None
+
+
+def _may_explain(tree: RunTree, cause: Cause | None, service: str) -> bool:
+    """Whether losing ``service`` could give this error.
+
+    An error that names a service is about that one. One about a lost
+    connection that names none may be about any. Anything else, such as data
+    that broke a contract, is not about a service at all.
+    """
+    if cause is None:
+        return True
+    text = f"{cause.error_type or ''} {cause.message}"
+    if _names_service(text, service):
+        return True
+    down = {event.service for event in tree.services.went_down}
+    known = down.union(tree.services.services)
+    if any(_names_service(text, other) for other in known):
+        return False
+    return _LOST_CONNECTION.search(text) is not None
+
+
+def _service_guesses(
+    tree: RunTree, good: list[RunTree], cause: Cause | None
+) -> tuple[list[str], list[str]]:
+    """Services whose loss may explain the failure, and those that do not.
 
     The service that is the recorded cause is left out of both.
     """
@@ -145,6 +178,12 @@ def _service_guesses(tree: RunTree, good: list[RunTree]) -> tuple[list[str], lis
             continue
         if (event.service, event.action) in before:
             ruled_out.append(f"{event.service} {services.describe(event)} in the last good run too")
+            continue
+        if not _may_explain(tree, cause, event.service):
+            ruled_out.append(
+                f"{event.service} {services.describe(event)} meanwhile, but the error is not "
+                "about it"
+            )
             continue
         where = tree.at_work(event.at)
         when = "since" if event.action == "not_running" else "at"
@@ -255,7 +294,7 @@ def explain(root: Path, summary: journal.RunSummary, asset: str | None) -> Answe
         answer.note = "No earlier successful run is on record, so there is nothing to compare with."
     else:
         answer.note = "Cause is the error the run recorded. Probably is a guess from what changed."
-    about_services, ruled_out = _service_guesses(tree, good)
+    about_services, ruled_out = _service_guesses(tree, good, cause)
     if cause is not None:
         answer.cause = _cause_lines(cause)
         answer.probably = _guesses(diff, cause, about_services)

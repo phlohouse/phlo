@@ -83,6 +83,7 @@ def run_asset_function(
     runtime: RuntimeContext,
     *,
     passthrough: tuple[type[BaseException], ...] = (),
+    collected: list[Any] | None = None,
 ) -> list[Any] | None:
     """Run ``spec``'s function and return its results (None when it reports nothing).
 
@@ -90,9 +91,14 @@ def run_asset_function(
     the asset has retries, so the adapter can fail it without using them.
     Errors of a ``passthrough`` type (an orchestrator's own failure type, which
     already says whether to retry) are raised unchanged.
+
+    ``collected`` receives each result as it is reported. A function that
+    raises may have reported its checks first (a contract that failed), so the
+    adapter can still record what is in it.
     """
     if spec.run is None:
         return None
+    reported: list[Any] = [] if collected is None else collected
     try:
         # A run function may be a generator that fails while it is consumed.
         # Table stores that label their commits read the asset run from here.
@@ -102,7 +108,10 @@ def run_asset_function(
             run_id=_runtime_value(runtime, "run_id"),
         ):
             results = spec.run.fn(runtime)
-            return list(results) if results is not None else None
+            if results is None:
+                return None
+            reported.extend(results)
+            return reported
     except passthrough:
         raise
     except Exception as error:

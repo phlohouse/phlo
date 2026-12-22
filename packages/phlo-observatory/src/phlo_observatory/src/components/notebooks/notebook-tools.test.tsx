@@ -180,13 +180,14 @@ describe('kernel menu', () => {
         env="prod"
         phase="disabled"
         kernelId={null}
+        blocked="Add them with: phlo services add notebooks"
         {...handlers()}
       />,
     )
     await userEvent.click(
       screen.getByRole('button', { name: 'Kernel: Kernels off' }),
     )
-    expect(await screen.findByText(/PHLO_NOTEBOOK_KERNELS=1/)).toBeTruthy()
+    expect(await screen.findByText(/phlo services add notebooks/)).toBeTruthy()
     expect(kernels).toHaveBeenCalledTimes(1)
   })
 })

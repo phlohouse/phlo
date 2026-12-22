@@ -141,6 +141,35 @@ def summarise_results(
     return summary, failures
 
 
+def summarise_failed_run(
+    producer: str, spec: AssetSpec, runtime: RuntimeContext, results: Iterable[Any]
+) -> dict[str, Any] | None:
+    """Report the checks an asset gave before its function raised, or None without any.
+
+    Writes it reported are left out: the function did not finish, so what it
+    says it wrote is not known to be there.
+    """
+    checks = [result for result in results if isinstance(result, CheckResult)]
+    if not checks:
+        return None
+    blocks = {check.name: check.blocking for check in spec.checks}
+    return {
+        "asset": spec.key,
+        "materializations": [],
+        "checks": [
+            check_entry(
+                producer,
+                runtime,
+                result.asset_key or spec.key,
+                result.check_name,
+                result,
+                check_severity(result, blocking=blocks.get(result.check_name, True)),
+            )
+            for result in checks
+        ],
+    }
+
+
 def group_step_attributes(
     assets: Iterable[str],
     built: Iterable[str] | None = None,

@@ -141,9 +141,20 @@ def _state(identity: str, **changes: Any) -> dict[str, Any]:
 
 
 async def provision_candidate(
-    *, env: str, actor: str, kind: str, operation_id: str, base_ref: str, base_hash: str
+    *,
+    env: str,
+    actor: str,
+    kind: str,
+    operation_id: str,
+    base_ref: str,
+    base_hash: str,
+    require_current_base: bool = True,
 ) -> dict[str, Any]:
-    """Reserve ownership before IO; replay ready records, never adopt unknown outcomes."""
+    """Reserve ownership before IO; replay ready records, never adopt unknown outcomes.
+
+    With ``require_current_base=False`` the candidate still forks from ``base_hash``, but
+    later commits to the base branch do not stop it.
+    """
     try:
         _ENVIRONMENT.validate_python(env)
     except ValidationError as exc:
@@ -166,10 +177,12 @@ async def provision_candidate(
             raise ConflictError(
                 "Candidate preparation needs reconciliation; it cannot be replayed."
             )
-        await verify_candidate(existing, expected_hash=base_hash)
+        await verify_candidate(
+            existing, expected_hash=base_hash, require_current_base=require_current_base
+        )
         return existing
     source = await _reference(base_ref)
-    if source.get("hash") != base_hash:
+    if require_current_base and source.get("hash") != base_hash:
         raise ConflictError("The base branch changed before candidate preparation.")
     ref = f"{env}-{kind}-{operation_id}"
     record = {
@@ -204,7 +217,9 @@ async def provision_candidate(
         binding = _state(
             operation_id, **catalog, candidate_catalog=catalog["catalog"], state="ready"
         )
-        await verify_candidate(binding, expected_hash=base_hash)
+        await verify_candidate(
+            binding, expected_hash=base_hash, require_current_base=require_current_base
+        )
         return binding
     except Exception:
         _state(operation_id, state="unknown")
@@ -250,9 +265,13 @@ async def verify_candidate(
 
 
 async def candidate_evidence(
-    binding: dict[str, Any], *, expected_hash: str | None
+    binding: dict[str, Any], *, expected_hash: str | None, require_current_base: bool = True
 ) -> dict[str, Any]:
-    """Describe live eligibility without hiding retained evidence when providers drift."""
+    """Describe live eligibility without hiding retained evidence when providers drift.
+
+    Pass ``require_current_base=False`` when the result does not depend on the base
+    branch, so commits to other tables there do not make it stale.
+    """
     evidence = {
         "stale": True,
         "eligible_for_release": False,
@@ -271,7 +290,7 @@ async def candidate_evidence(
         )
     except Exception:
         return evidence
-    stale = base.get("hash") != binding["base_hash"]
+    stale = require_current_base and base.get("hash") != binding["base_hash"]
     evidence.update(
         stale=stale,
         eligible_for_release=not stale and expected_hash is not None,

@@ -1312,6 +1312,10 @@ DEV_PLATFORM_READS = (
     # The data catalogue (descriptions, owners, tags, terms) has no environments.
     ("data_catalog.read", "data_catalog", ("*",)),
     ("data_catalog.edit", "data_catalog", ("*",)),
+    # Governed Datasets lists the platform's datasets, whatever their environment.
+    ("dataset.read", "project", ("project",)),
+    # What installing a package would change, shown before anything is installed.
+    ("admin.read", "package", ("package_name=*",)),
 )
 
 

@@ -108,6 +108,9 @@ export const getUploadHandoff = createServerFn({ method: 'GET' })
     ),
   )
 
+// Preparing reloads the project's pipeline code, which takes longer as a project grows.
+const codeReloadTimeoutMs = 120_000
+
 export const prepareUploadDestination = createServerFn({ method: 'POST' })
   .validator(
     identity.extend({
@@ -119,7 +122,7 @@ export const prepareUploadDestination = createServerFn({ method: 'POST' })
     phloApi(
       `api/v1/uploads/csv/${upload_id}/destination?env=${encodeURIComponent(env)}`,
       receiptSchema,
-      { env, method: 'POST', body },
+      { env, method: 'POST', body, timeoutMs: codeReloadTimeoutMs },
     ),
   )
 export const getUploadCandidate = createServerFn({ method: 'GET' })
@@ -137,7 +140,7 @@ export const planUploadCandidate = createServerFn({ method: 'POST' })
     phloApi(
       `api/v1/uploads/csv/${upload_id}/candidate/plan?env=${encodeURIComponent(env)}`,
       receiptSchema,
-      { env, method: 'POST', body: {} },
+      { env, method: 'POST', body: {}, timeoutMs: 60_000 },
     ),
   )
 export const loadUploadCandidate = createServerFn({ method: 'POST' })
@@ -155,7 +158,7 @@ export const loadUploadCandidate = createServerFn({ method: 'POST' })
     phloApi(
       `api/v1/uploads/csv/${upload_id}/candidate/load?env=${encodeURIComponent(env)}`,
       receiptSchema,
-      { env, method: 'POST', body },
+      { env, method: 'POST', body, timeoutMs: 60_000 },
     ),
   )
 export const previewUploadCandidate = createServerFn({ method: 'GET' })
@@ -164,6 +167,6 @@ export const previewUploadCandidate = createServerFn({ method: 'GET' })
     phloApi(
       `api/v1/uploads/csv/${upload_id}/candidate/preview?env=${encodeURIComponent(env)}`,
       previewSchema,
-      { env },
+      { env, timeoutMs: 60_000 },
     ),
   )

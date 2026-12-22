@@ -168,6 +168,10 @@ def test_kernels_are_off_unless_the_operator_turns_them_on(notebook_api):
     )
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "notebook_kernels_disabled"
+    # The list says so too, for someone who may not ask about kernels at all.
+    assert "phlo services add notebooks" in response.json()["error"]["message"]
+    listed = client.get("/api/v1/notebooks?env=prod").json()
+    assert listed["kernels_off"] == response.json()["error"]["message"]
 
 
 def test_notebook_file_round_trip_keeps_jupyter_compatible_shape():

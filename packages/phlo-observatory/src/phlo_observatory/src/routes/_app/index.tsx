@@ -807,6 +807,7 @@ function ServiceHealth({ services }: { services: Array<Service> }) {
               {service.runtime_state && service.runtime_state !== 'unknown'
                 ? ` · ${service.runtime_state}`
                 : ''}
+              {service.detail ? ` · ${service.detail}` : ''}
             </span>
           </div>
         ))}

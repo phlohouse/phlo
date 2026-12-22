@@ -320,3 +320,23 @@ def test_a_wap_run_refuses_an_asset_its_launch_did_not_seal(monkeypatch):
     with pytest.raises(AirflowFailException, match="not one of the assets its launch sealed"):
         execution.run_asset(_spec(lambda ctx: ran.append(1) or []), {}, **_context(conf))
     assert ran == []
+
+
+def test_a_contract_that_fails_before_the_error_is_recorded():
+    def run(ctx):
+        yield CheckResult(check_name="contract", asset_key="orders", passed=False)
+        raise RuntimeError("3 rows break the contract")
+
+    spec = AssetSpec(
+        key="orders",
+        group=None,
+        description=None,
+        run=RunSpec(fn=run),
+        checks=[AssetCheckSpec(name="contract", asset_key="orders", blocking=True)],
+    )
+    context = _context()
+    with pytest.raises(Exception, match="3 rows break the contract"):
+        execution.run_asset(spec, {}, **context)
+    assert context["ti"].xcom_push["phlo_checks__orders"] == [
+        {"check": "contract", "passed": False, "severity": "error"}
+    ]

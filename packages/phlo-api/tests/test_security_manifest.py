@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from fnmatch import fnmatchcase
 from types import SimpleNamespace
 
 import pytest
@@ -23,6 +24,7 @@ from starlette.requests import Request
 from phlo_api.main import app
 from phlo_api.route_table import app_routes
 from phlo_api.security_manifest import (
+    HTTP_ROUTE_DECLARATIONS,
     HTTP_ROUTE_MANIFEST,
     OperationSpec,
     _route_for_request,
@@ -734,3 +736,33 @@ def test_audit_is_off_unless_turned_on(monkeypatch, tmp_path) -> None:
         assert audit_enabled() is True
     finally:
         clear_config_cache()
+
+
+def test_the_local_development_admin_can_open_every_page():
+    """Each read route is covered by what `phlo init` grants, so no link ends in a refusal."""
+    from phlo.cli.commands.services.utils import DEV_PLATFORM_READS
+
+    grants = [
+        ("platform_metadata.read", "platform_metadata", ("*",)),
+        ("admin.read", "admin", ("*",)),
+        ("settings.read", "settings", ("*",)),
+        ("*.read", "*", ("env=*",)),
+        *DEV_PLATFORM_READS,
+    ]
+
+    def covered(spec: OperationSpec) -> bool:
+        resource = "|".join(f"{key}=x" for key in spec.resource_keys) or "project"
+        return any(
+            fnmatchcase(spec.action, action)
+            and kind in ("*", spec.resource_type)
+            and any(fnmatchcase(resource, pattern) for pattern in patterns)
+            for action, kind, patterns in grants
+        )
+
+    reads = [
+        spec
+        for spec in HTTP_ROUTE_DECLARATIONS
+        if not spec.public and spec.action.endswith(".read")
+    ]
+    assert reads
+    assert [spec.operation_name for spec in reads if not covered(spec)] == []

@@ -642,6 +642,21 @@ function derive(
   return { stale: staleCells(cells, states), reads, producedBy }
 }
 
+/** Whether cells can run, and why not. Missing kernels come before a missing permission. */
+function runState(
+  allowed: boolean,
+  kernel: Pick<ReturnType<typeof useKernel>, 'phase' | 'message'>,
+) {
+  if (kernel.phase === 'disabled')
+    return { canRun: false, runBlocked: kernel.message ?? undefined }
+  return allowed
+    ? { canRun: true, runBlocked: undefined }
+    : {
+        canRun: false,
+        runBlocked: 'You can read this notebook but not run it.',
+      }
+}
+
 function NotebookWorkspace({
   workspace,
   document,
@@ -734,10 +749,7 @@ function NotebookWorkspace({
     return () => window.removeEventListener('keydown', onKey)
   }, [dirty, access.edit, notebook])
 
-  const canRun = access.run && kernel.phase !== 'disabled'
-  const runBlocked = access.run
-    ? (kernel.message ?? undefined)
-    : 'You can read this notebook but not run it.'
+  const { canRun, runBlocked } = runState(access.run, kernel)
   const { stale, reads, producedBy } = derive(cells, runs.states)
   const completions = React.useMemo(
     () => ({
@@ -883,6 +895,7 @@ function NotebookWorkspace({
           env={env}
           saving={notebook.saveState === 'saving'}
           canRunAll={canRun && !runs.runningAll && kernel.phase !== 'busy'}
+          runBlocked={runBlocked}
           hasSchedule={schedule !== null}
           packageCount={notebook.packages.length}
           onNew={onNew}

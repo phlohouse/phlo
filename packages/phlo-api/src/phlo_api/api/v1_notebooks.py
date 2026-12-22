@@ -113,6 +113,8 @@ class NotebookList(WireModel):
     query_engine: QueryEngineInfo
     # Every installed engine with a read-only path, for a cell to pick from.
     query_engines: list[QueryEngineInfo] = Field(default_factory=list)
+    # Why no notebook can run here, whoever asks. Null when kernels can start.
+    kernels_off: str | None = None
 
 
 class NotebookCell(WireModel):
@@ -387,19 +389,22 @@ def _registry(deployment: ApiDeploymentSettings) -> Any:
     return REGISTRY
 
 
+def _kernels_off(deployment: ApiDeploymentSettings) -> str | None:
+    """Why no notebook can run in this deployment, or None when kernels can start."""
+    if not deployment.notebook_kernels:
+        return "Notebook kernels are not installed. Add them with: phlo services add notebooks"
+    if not deployment.query_single_process or deployment.web_concurrency != 1:
+        return (
+            "Notebook kernels need one API process (PHLO_V1_QUERY_SINGLE_PROCESS=1, "
+            "WEB_CONCURRENCY=1)."
+        )
+    return None
+
+
 def _require_kernels() -> ApiDeploymentSettings:
     deployment = _deployment()
-    if not deployment.notebook_kernels:
-        raise BackendUnavailableError(
-            "Notebook kernels are off. An operator can turn them on with PHLO_NOTEBOOK_KERNELS=1.",
-            code="notebook_kernels_disabled",
-        )
-    if not deployment.query_single_process or deployment.web_concurrency != 1:
-        raise BackendUnavailableError(
-            "Notebook kernels need one API process (PHLO_V1_QUERY_SINGLE_PROCESS=1, "
-            "WEB_CONCURRENCY=1).",
-            code="notebook_kernels_disabled",
-        )
+    if off := _kernels_off(deployment):
+        raise BackendUnavailableError(off, code="notebook_kernels_disabled")
     _registry(deployment)
     return deployment
 
@@ -642,6 +647,7 @@ async def v1_notebooks(request: Request, env: Environment) -> NotebookList:
         truncated=truncated,
         query_engine=_engine_info(env),
         query_engines=_engines(env),
+        kernels_off=_kernels_off(_deployment()),
     )
 
 

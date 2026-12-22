@@ -51,7 +51,7 @@ uv run phlo materialize --select "+event_summary"
 
 ## Schedules and sensors
 
-A provider decorator such as the DLT decorator can pass `cron` into the discovered asset specification. Phlo turns that value into a Dagster automation condition, or with WAP enabled into a WAP schedule that launches each tick as one audited run. The dormant `phlo.schedule` decorator was removed in 0.19.0.
+A provider decorator such as the DLT decorator can pass `cron` into the discovered asset specification. Phlo turns that value into a Dagster automation condition, or with WAP enabled into a WAP schedule that launches each tick as one audited run. Observatory lists the assets and their crons on the job page, where the automatic runs can be paused and resumed. The dormant `phlo.schedule` decorator was removed in 0.19.0.
 
 The WAP sensors promote an audited branch and clean up stale branches in Nessie, which supports refs and promotion. Their intervals are controlled by `PHLO_WAP_PROMOTION_INTERVAL_SECONDS` and `PHLO_WAP_CLEANUP_INTERVAL_SECONDS`.
 

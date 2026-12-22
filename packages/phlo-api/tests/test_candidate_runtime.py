@@ -243,3 +243,35 @@ def test_reconcile_requires_complete_scoped_catalog_evidence_and_never_provision
             candidates.reconcile_candidate(operation_id=IDENTITY, actor="owner", env="sandbox")
         )
     assert len(calls) == 2
+
+
+def test_a_moved_base_is_accepted_only_when_asked_for(runtime):
+    _, heads, _, _ = runtime
+    heads["main"] = "c" * 64
+    with pytest.raises(ConflictError, match="base branch changed"):
+        prepare()
+    binding = asyncio.run(
+        candidates.provision_candidate(
+            env="sandbox",
+            actor="owner",
+            kind="upload",
+            operation_id=IDENTITY,
+            base_ref="main",
+            base_hash=BASE,
+            require_current_base=False,
+        )
+    )
+    assert binding["candidate_hash"] == BASE
+
+    def evidence(**options):
+        return asyncio.run(candidates.candidate_evidence(binding, expected_hash=BASE, **options))
+
+    assert evidence()["eligible_for_release"] is False
+    assert evidence(require_current_base=False)["eligible_for_release"] is True
+    # The candidate itself may never move.
+    heads[binding["candidate_ref"]] = "d" * 64
+    assert evidence(require_current_base=False)["eligible_for_release"] is False
+    with pytest.raises(ConflictError):
+        asyncio.run(
+            candidates.verify_candidate(binding, expected_hash=BASE, require_current_base=False)
+        )

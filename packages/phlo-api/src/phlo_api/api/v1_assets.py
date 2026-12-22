@@ -277,6 +277,7 @@ class AssetTransformView(WireModel):
     version: str | None = None
     path: str | None = None
     workspace: str | None = None
+    editable: bool = False
     tags: list[str] = Field(default_factory=list)
     sources: list[str] = Field(default_factory=list)
     source_assets: list[str] = Field(default_factory=list)
@@ -292,6 +293,10 @@ class TransformModelView(WireModel):
     materialization: str | None = None
     version: str | None = None
     path: str | None = None
+    workspace: str | None = None
+    editable: bool = Field(
+        default=False, description="Whether its provider keeps SQL drafts edited in Observatory."
+    )
     tags: list[str] = Field(default_factory=list)
     dependencies: list[list[str]] = Field(default_factory=list)
     sources: list[str] = Field(default_factory=list)
@@ -1051,6 +1056,7 @@ def _transform_view(
         version=_declared_text(definition_entries, "transform_version"),
         path=_declared_text(definition_entries, "transform_path"),
         workspace=_declared_text(definition_entries, "transform_workspace"),
+        editable=_declared_text(definition_entries, "transform_editing") == "drafts",
         tags=_string_list(_declared_json(definition_entries, "transform_tags")),
         sources=_string_list(_declared_json(definition_entries, "transform_sources")),
         source_assets=_string_list(_declared_json(definition_entries, "transform_source_assets")),
@@ -3472,6 +3478,8 @@ async def v1_transform(request: Request, env: Environment = Query()) -> Transfor
                 materialization=transform.materialization,
                 version=transform.version,
                 path=transform.path,
+                workspace=transform.workspace,
+                editable=transform.editable,
                 tags=transform.tags,
                 dependencies=view.dependencies,
                 sources=transform.sources,

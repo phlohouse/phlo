@@ -19,9 +19,10 @@ const sourceSchema = z.object({
   path: z.string(),
   project_path: z.string().nullable().optional(),
   sql: z.string(),
+  editable: z.boolean(),
   source_digest: z.string(),
-  workspace_digest: z.string(),
-  model_version: z.string(),
+  workspace_digest: z.string().nullable(),
+  model_version: z.string().nullable(),
 })
 const draftSchema = archiveMetadataSchema.extend({
   env: environmentSchema,

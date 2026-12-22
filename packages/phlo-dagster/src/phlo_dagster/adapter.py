@@ -966,11 +966,13 @@ def _asset_runtime(context: dg.AssetExecutionContext, spec: AssetSpec) -> Dagste
     return runtime
 
 
-def _run_without_futile_retries(spec: AssetSpec, runtime: DagsterRuntime) -> Any:
+def _run_without_futile_retries(
+    spec: AssetSpec, runtime: DagsterRuntime, collected: list[Any]
+) -> Any:
     """Run the asset; an error a retry cannot fix fails it without its retries."""
     assert spec.run is not None
     try:
-        return run_asset_function(spec, runtime, passthrough=(dg.Failure,))
+        return run_asset_function(spec, runtime, passthrough=(dg.Failure,), collected=collected)
     except NonRetryableRunError as refused:
         logger.warning(
             "dagster_adapter_asset_error_not_retried",
@@ -995,7 +997,8 @@ def _execute_asset(
     """Collect scoped results, then yield checks before propagating a deferred failure."""
     runtime = runtime or _asset_runtime(context, spec)
     results: list[Any] = []
-    deferred_failure: dg.Failure | None = None
+    collected: list[Any] = []
+    deferred_failure: Exception | None = None
     # Bind the physical Dagster run id so nested emissions (ingestion,
     # quality, catalog writes) join this attempt's observer run.
     # Retried attempts get fresh run ids, so each attempt keeps its own
@@ -1018,7 +1021,7 @@ def _execute_asset(
                         raw_results = (
                             run_results
                             if run_results is not None
-                            else _run_without_futile_retries(spec, runtime)
+                            else _run_without_futile_retries(spec, runtime, collected)
                             if spec.run
                             else None
                         )
@@ -1027,12 +1030,23 @@ def _execute_asset(
                         # Annotating the step must never replace the error itself.
                         with suppress(Exception):
                             step_event.set(**describe_error(exc))
+                        # A contract that failed is still a result Dagster must record.
+                        # Dagster refuses one the asset does not declare, which would hide this error.
+                        declared = {check.name for check in spec.checks}
+                        results = [
+                            item
+                            for item in collected
+                            if isinstance(item, CheckResult) and item.check_name in declared
+                        ]
+                        _report_checks(context, results)
                         raise
                 if run_results is not None:
                     # A grouped build already did the work; this step only reports it.
                     step_event.set(**measured_work(results))
                 _report_asset_results(context, spec, runtime, results)
-        except dg.Failure as exc:
+        except Exception as exc:
+            if not results:
+                raise
             deferred_failure = exc
     materialized = False
     for result in results:
@@ -1074,21 +1088,7 @@ def _report_asset_results(
     context: dg.AssetExecutionContext, spec: AssetSpec, runtime: DagsterRuntime, results: list[Any]
 ) -> None:
     """Emit all in-band checks before raising the first failed materialization."""
-    for result in results:
-        if isinstance(result, CheckResult):
-            # A passed check is informational unless it carries its own severity.
-            result_severity = _severity_from_string(result.severity)
-            phlo_observe.emit_asset_check(
-                context,
-                check_name=result.check_name,
-                passed=result.passed,
-                severity=(
-                    result_severity.name.lower()
-                    if result_severity is not None
-                    else ("info" if result.passed else "error")
-                ),
-                asset_key=result.asset_key,
-            )
+    _report_checks(context, results)
     # Raise inside the step scope so it records failure, but defer propagation
     # until Dagster has consumed the check results outside the scope.
     for result in results:
@@ -1112,3 +1112,21 @@ def _report_asset_results(
             or f"Asset run reported status '{result.status}'",
             metadata=metadata,
         )
+
+
+def _report_checks(context: dg.AssetExecutionContext, results: Iterable[Any]) -> None:
+    for result in results:
+        if isinstance(result, CheckResult):
+            # A passed check is informational unless it carries its own severity.
+            result_severity = _severity_from_string(result.severity)
+            phlo_observe.emit_asset_check(
+                context,
+                check_name=result.check_name,
+                passed=result.passed,
+                severity=(
+                    result_severity.name.lower()
+                    if result_severity is not None
+                    else ("info" if result.passed else "error")
+                ),
+                asset_key=result.asset_key,
+            )
