@@ -139,13 +139,26 @@ def _iceberg_commit_scope(
         yield commit_op
 
 
+def _snapshot_sizes(table) -> dict[str, int]:
+    """The bytes the current snapshot added and the table's size, when it says."""
+    try:
+        summary = table.current_snapshot().summary
+        sizes = {
+            "bytes_written": summary.get("added-files-size"),
+            "table_bytes": summary.get("total-files-size"),
+        }
+        return {name: int(size) for name, size in sizes.items() if isinstance(size, str)}
+    except Exception:  # noqa: BLE001 - snapshot introspection must not break writes
+        return {}
+
+
 def _finish_iceberg_commit(scope, table) -> None:
-    """Record the post-commit snapshot on the builder; best-effort."""
+    """Record the post-commit snapshot and its size on the builder; best-effort."""
     snapshot_after = _current_snapshot_id(table)
     if snapshot_after is None:
         return
     try:
-        scope.set(snapshot_id_after=snapshot_after)
+        scope.set(snapshot_id_after=snapshot_after, **_snapshot_sizes(table))
         scope.set_correlation(snapshot_id=snapshot_after)
     except Exception:  # noqa: BLE001
         pass

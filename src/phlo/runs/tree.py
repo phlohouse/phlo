@@ -31,6 +31,9 @@ RUN_EVENT = "pipeline.run"
 LOG_EVENT = "application.log"
 STARTED_EVENT = "work.started"
 
+# A table store committed a write: Iceberg's own event, or any other store's.
+_COMMIT_EVENTS = {"iceberg.commit", "table.commit"}
+
 # Bookkeeping events: kept in the journal, shown only when asked for.
 _DETAIL_EVENTS = {"phlo.observation", "phlo.lineage", "ingestion.extract", "ingestion.load"}
 
@@ -339,7 +342,7 @@ def _summary(name: str, attrs: Mapping[str, Any], event: Mapping[str, Any]) -> s
         rows = attrs.get("rows")
         counted = f"{_number(rows)} rows" if isinstance(rows, int) else ""
         return "  ".join(part for part in (str(attrs.get("detail") or ""), counted) if part)
-    if name == "iceberg.commit":
+    if name in _COMMIT_EVENTS:
         parts = [str(attrs.get("table") or correlation.get("table") or "")]
         if attrs.get("branch"):
             parts.append(f"on {attrs['branch']}")
@@ -377,12 +380,14 @@ _KINDS = {
     STAGE_EVENT: "stage",
     LOG_EVENT: "log",
     "iceberg.commit": "commit",
+    "table.commit": "commit",
     "trino.query": "query",
     "quality.check": "check",
     "asset.materialize": "materialize",
 }
 _LABELS = {
     "iceberg.commit": "commit",
+    "table.commit": "commit",
     "trino.query": "query",
     "quality.check": "check",
     "asset.materialize": "materialized",

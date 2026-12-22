@@ -65,14 +65,6 @@ def _json_safe(value: Any) -> Any:
     return value
 
 
-def _rows_out(metadata: Mapping[str, Any]) -> int | None:
-    for key in ("dagster/row_count", "row_count", "rows", "rows_out"):
-        value = metadata.get(key)
-        if isinstance(value, int | float) and not isinstance(value, bool):
-            return int(value)
-    return None
-
-
 def _blocking_checks(spec: AssetSpec) -> set[str]:
     return {check.name for check in spec.checks if check.blocking}
 
@@ -172,7 +164,7 @@ def _report(
                 run_id=runtime.run_id,
                 asset_key=asset_key,
                 partition_key=runtime.partition_key,
-                rows=_rows_out(result.metadata),
+                rows=phlo_observe.rows_written(result.metadata),
             ):
                 pass
             summary["materializations"].append(

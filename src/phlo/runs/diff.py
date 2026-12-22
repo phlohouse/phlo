@@ -28,7 +28,17 @@ _COUNT_TOLERANCE = 0.2
 _MIN_TIME_CHANGE_MS = 1000.0
 
 # Numeric fields that identify or locate something instead of measuring it.
-_NOT_MEASURES = {"line", "process", "thread", "attempt", "error_line", "passed"}
+_NOT_MEASURES = {
+    "line",
+    "process",
+    "thread",
+    "attempt",
+    "error_line",
+    "passed",
+    # Sizes follow the rows, and a table that grows is not unusual.
+    "bytes_written",
+    "table_bytes",
+}
 _NAMING_FIELDS = ("table", "table_name", "check_name", "query_class", "destination")
 
 _HEX = re.compile(r"\b[0-9a-f]{8,}\b", re.IGNORECASE)

@@ -384,6 +384,23 @@ PHLO_PRESENTATION: dict[str, Any] = {
             ),
         ],
     ),
+    "table.commit": EventPresentation(
+        label="Commit",
+        fields=[
+            Field("correlation.table", label="Table"),
+            Field("attributes.operation", label="Op"),
+            Field("attributes.rows_added", label="Rows +", format="integer"),
+            Field("attributes.rows_removed", label="Rows -", format="integer"),
+            Field("attributes.bytes_written", label="Written", format="bytes"),
+            Field(
+                "attributes.snapshot_id_after",
+                label="Snapshot",
+                format="identifier",
+                visibility="secondary",
+            ),
+            Field("source.producer", label="Producer", visibility="secondary"),
+        ],
+    ),
     "iceberg.snapshot.create": EventPresentation(
         label="Snapshot",
         visibility="secondary",
@@ -538,6 +555,7 @@ _STACKED_EVENTS = frozenset(
     {
         "ingestion.load",
         "iceberg.commit",
+        "table.commit",
         "ingestion.stage",
         "wap.promote",
         "wap.reject",

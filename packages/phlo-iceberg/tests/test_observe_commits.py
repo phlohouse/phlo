@@ -129,6 +129,18 @@ def test_finish_commit_records_snapshot_after() -> None:
     assert scope.correlations == [{"snapshot_id": "42"}]
 
 
+def test_finish_commit_records_what_was_written() -> None:
+    scope = _RecordingScope()
+    table = MagicMock()
+    table.current_snapshot.return_value = MagicMock(
+        snapshot_id=42, summary={"added-files-size": "100", "total-files-size": "900"}
+    )
+
+    _finish_iceberg_commit(scope, table)
+
+    assert scope.sets == [{"snapshot_id_after": "42", "bytes_written": 100, "table_bytes": 900}]
+
+
 def test_finish_commit_skips_when_no_snapshot() -> None:
     scope = _RecordingScope()
     table = MagicMock()

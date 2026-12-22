@@ -1551,7 +1551,7 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 ## `phlo metrics`
 
-Pipeline and data metrics exposure.
+How recent runs went: counts, durations, and data written.
 
 Capabilities: `json=false`, `dry_run=false`, `confirmation_flag=false`
 
@@ -1559,7 +1559,7 @@ Parameters: none.
 
 ## `phlo metrics asset`
 
-Show per-asset metrics.
+Show an asset's recent runs.
 
 Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
@@ -1571,7 +1571,7 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 ## `phlo metrics export`
 
-Export metrics to JSON, CSV, or Prometheus text.
+Export the summary to JSON, CSV, or Prometheus text.
 
 Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
@@ -1584,7 +1584,7 @@ Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 
 ## `phlo metrics summary`
 
-Show key metrics overview.
+Show runs, durations, and data written across the project.
 
 Capabilities: `json=true`, `dry_run=false`, `confirmation_flag=false`
 

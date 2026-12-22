@@ -1,6 +1,6 @@
 {
-  "field_count": 405,
-  "model_count": 59,
+  "field_count": 395,
+  "model_count": 58,
   "models": [
     {
       "class": "BaseConfig",
@@ -1110,126 +1110,6 @@
       "module": "phlo.config.telemetry",
       "package": "phlo",
       "source": "src/phlo/config/telemetry.py",
-      "status": "introspected"
-    },
-    {
-      "class": "MetricsBackendSettings",
-      "fields": [
-        {
-          "alias": "metrics_query_catalog",
-          "annotation": "str | None",
-          "default": null,
-          "description": "Catalog name used for query-engine table stats lookups",
-          "environment_names": [
-            "METRICS_QUERY_CATALOG"
-          ],
-          "name": "metrics_query_catalog",
-          "required": false
-        },
-        {
-          "alias": "metrics_query_engine",
-          "annotation": "str | None",
-          "default": null,
-          "description": "Optional query_engine capability name for table stats queries",
-          "environment_names": [
-            "METRICS_QUERY_ENGINE"
-          ],
-          "name": "metrics_query_engine",
-          "required": false
-        },
-        {
-          "alias": "nessie_api_version",
-          "annotation": "<class 'str'>",
-          "default": "v1",
-          "description": "Nessie API version",
-          "environment_names": [
-            "NESSIE_API_VERSION"
-          ],
-          "name": "nessie_api_version",
-          "required": false
-        },
-        {
-          "alias": "nessie_host",
-          "annotation": "<class 'str'>",
-          "default": "nessie",
-          "description": "Nessie host",
-          "environment_names": [
-            "NESSIE_HOST"
-          ],
-          "name": "nessie_host",
-          "required": false
-        },
-        {
-          "alias": "nessie_port",
-          "annotation": "<class 'int'>",
-          "default": 19120,
-          "description": "Nessie port",
-          "environment_names": [
-            "NESSIE_PORT"
-          ],
-          "name": "nessie_port",
-          "required": false
-        },
-        {
-          "alias": "postgres_db",
-          "annotation": "<class 'str'>",
-          "default": "phlo",
-          "description": "PostgreSQL database name",
-          "environment_names": [
-            "POSTGRES_DB"
-          ],
-          "name": "postgres_db",
-          "required": false
-        },
-        {
-          "alias": "postgres_host",
-          "annotation": "<class 'str'>",
-          "default": "postgres",
-          "description": "PostgreSQL host",
-          "environment_names": [
-            "POSTGRES_HOST"
-          ],
-          "name": "postgres_host",
-          "required": false
-        },
-        {
-          "alias": "postgres_password",
-          "annotation": "<class 'str'>",
-          "default": "",
-          "description": "PostgreSQL password",
-          "environment_names": [
-            "POSTGRES_PASSWORD"
-          ],
-          "name": "postgres_password",
-          "required": false
-        },
-        {
-          "alias": "postgres_port",
-          "annotation": "<class 'int'>",
-          "default": 5432,
-          "description": "PostgreSQL port",
-          "environment_names": [
-            "POSTGRES_PORT"
-          ],
-          "name": "postgres_port",
-          "required": false
-        },
-        {
-          "alias": "postgres_user",
-          "annotation": "<class 'str'>",
-          "default": "phlo",
-          "description": "PostgreSQL username",
-          "environment_names": [
-            "POSTGRES_USER"
-          ],
-          "name": "postgres_user",
-          "required": false
-        }
-      ],
-      "inherited_fields": {},
-      "module": "phlo.metrics",
-      "package": "phlo",
-      "source": "src/phlo/metrics.py",
       "status": "introspected"
     },
     {

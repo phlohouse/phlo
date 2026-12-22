@@ -107,6 +107,7 @@ def _build_asset_run(
                 "airbyte_ended_at": evidence.get("ended_at"),
                 "airbyte_elapsed_seconds": evidence.get("elapsed_seconds"),
                 "airbyte_rows_synced": evidence.get("rows_synced"),
+                "rows_out": evidence.get("rows_synced"),
                 "airbyte_bytes_synced": evidence.get("bytes_synced"),
                 "source_state": {"job_id": evidence["job_id"], "status": evidence["status"]},
             },
