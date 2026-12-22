@@ -13,9 +13,9 @@ Delivery is off until an export names a destination.
 ## 1. Keep credentials in secrets
 
 ```bash
-phlo secrets set ACME_S3_SECRET_KEY
-phlo secrets set GLOBEX_SFTP_PASSWORD
-phlo secrets set INITECH_PG_PASSWORD
+uv run phlo secrets set ACME_S3_SECRET_KEY
+uv run phlo secrets set GLOBEX_SFTP_PASSWORD
+uv run phlo secrets set INITECH_PG_PASSWORD
 ```
 
 A `${NAME}` anywhere in a destination's settings is read from these secrets, so `phlo.yaml` holds no credential.
@@ -64,10 +64,10 @@ Destinations are checked before the writer runs: an unknown name, a missing secr
 ## 4. Check and resend from the command line
 
 ```bash
-phlo exports destinations                 # every destination and its settings, no connection
-phlo exports test globex_sftp             # connect and confirm; writes nothing
-phlo exports deliver event_report   # send the current set again
-phlo exports deliver event_report --to acme_bucket
+uv run phlo exports destinations                 # every destination and its settings, no connection
+uv run phlo exports test globex_sftp             # connect and confirm; writes nothing
+uv run phlo exports deliver event_report   # send the current set again
+uv run phlo exports deliver event_report --to acme_bucket
 ```
 
 `test` and `deliver` run inside the orchestrator's container, where exports run and destinations are reachable; add `--local` to run them on this machine. Delivering a run a destination already has changes nothing there.

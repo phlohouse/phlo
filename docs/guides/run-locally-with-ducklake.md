@@ -7,7 +7,7 @@ Use it for one machine or a small team. It is a supported stack: a nightly CI la
 ## 1. Create the project
 
 ```bash
-phlo init my-project --stack ducklake --template csv-batch
+uvx --from "phlo[defaults]" phlo init my-project --stack ducklake --template csv-batch
 cd my-project
 uv sync
 ```
@@ -27,8 +27,8 @@ An existing project switches with `uv add "phlo[ducklake]"` and the same capabil
 ## 2. Start the services
 
 ```bash
-phlo services init
-phlo services start
+uv run phlo services init
+uv run phlo services start
 ```
 
 Only PostgreSQL, Dagster, the API and Observatory are rendered. The API image gets the `ducklake` and `duckdb` extras instead of Iceberg, Nessie and Trino.
@@ -36,7 +36,7 @@ Only PostgreSQL, Dagster, the API and Observatory are rendered. The API image ge
 ## 3. Ingest and transform
 
 ```bash
-phlo materialize dlt_events --partition 2025-01-15
+uv run phlo materialize dlt_events --partition 2025-01-15
 ```
 
 Add dbt models under `workflows/transforms/dbt/models` as usual (sources name the schema, for example `raw`) and materialize them the same way. dbt runs on DuckDB with the lake attached; phlo writes the dbt profile from the engine, so `profiles.yml` needs no edits.
@@ -44,8 +44,8 @@ Add dbt models under `workflows/transforms/dbt/models` as usual (sources name th
 ## 4. Query
 
 ```bash
-phlo duckdb tables
-phlo duckdb query "select * from raw.events limit 10"
+uv run phlo duckdb tables
+uv run phlo duckdb query "select * from raw.events limit 10"
 ```
 
 Observatory shows row counts, schemas, snapshots and previews for DuckLake tables. The Query page and notebook SQL cells run on DuckDB, read only, with no file access: the Query page lists schemas, tables, views and columns, shows table definitions and comments, and explains plans.
@@ -85,14 +85,14 @@ services:
 ```
 
 ```bash
-phlo services init
-phlo services start
+uv run phlo services init
+uv run phlo services start
 ```
 
 SeaweedFS (preview) also runs without Docker. Install its `weed` program, then start it as a process on this machine:
 
 ```bash
-phlo services start --native --service seaweedfs
+uv run phlo services start --native --service seaweedfs
 ```
 
 A lake that already has tables on disk is refused after the switch, because its files are not in the store. Either keep them on disk (`DUCKLAKE_DATA_PATH: .phlo/ducklake/data` under `env:`), or copy the contents of `.phlo/ducklake/data/` to `s3://lake/ducklake/` with the same folders and remove the local copy.
@@ -104,8 +104,8 @@ The Parquet data can live in any S3-compatible bucket: AWS S3, Cloudflare R2, Mi
 Point the data path at the bucket and store the keys as project secrets. For Cloudflare R2:
 
 ```bash
-phlo secrets set DUCKLAKE_S3_ACCESS_KEY_ID
-phlo secrets set DUCKLAKE_S3_SECRET_ACCESS_KEY
+uv run phlo secrets set DUCKLAKE_S3_ACCESS_KEY_ID
+uv run phlo secrets set DUCKLAKE_S3_SECRET_ACCESS_KEY
 ```
 
 ```yaml
@@ -160,7 +160,7 @@ DuckLake supports the `change_tracking` ingestion argument: unchanged rows are n
 1. Check that your dbt models also run on Trino:
 
    ```bash
-   phlo duckdb portability workflows/transforms/dbt/models
+   uv run phlo duckdb portability workflows/transforms/dbt/models
    ```
 
    It reports statements that would not run unchanged on Trino, such as `::` casts, `SELECT * EXCLUDE`, `GROUP BY ALL` and DuckDB-only functions, with the Trino form where there is one. It also flags incremental models with a `unique_key` but no `incremental_strategy`: dbt-duckdb replaces matching rows there while dbt-trino appends them, so set `incremental_strategy='merge'`, which both run.
@@ -186,15 +186,15 @@ DuckLake supports the `change_tracking` ingestion argument: unchanged rows are n
 4. Regenerate and start the services:
 
    ```bash
-   phlo services init --force
-   phlo services start
+   uv run phlo services init --force
+   uv run phlo services start
    ```
 
 5. Copy the tables. Run it in the Dagster code container, which reaches MinIO and Nessie by their service names and sees the project's `.phlo/ducklake` folder:
 
    ```bash
-   phlo services exec dagster-code -- phlo migrate tables --from ducklake --dry-run
-   phlo services exec dagster-code -- phlo migrate tables --from ducklake
+   uv run phlo services exec dagster-code -- phlo migrate tables --from ducklake --dry-run
+   uv run phlo services exec dagster-code -- phlo migrate tables --from ducklake
    ```
 
    Each table is exported, imported in one commit and its row count checked on both sides. A table that already has rows in Iceberg is refused unless you pass `--replace`; `--table raw.events` copies one table. A failed table is reported, the rest still run, and the command exits non-zero.
@@ -222,7 +222,7 @@ Once you are happy with the new stack, remove `phlo[ducklake]` and the `.phlo/du
 The same command copies the other way. Copy while the lakehouse services still run, because the DuckLake stack does not include them:
 
 ```bash
-phlo services exec dagster-code -- phlo migrate tables --from iceberg --to ducklake --replace
+uv run phlo services exec dagster-code -- phlo migrate tables --from iceberg --to ducklake --replace
 ```
 
 `--replace` overwrites what an earlier move left in the lake. Then select the DuckLake capabilities in `phlo.yaml`, uninstall the lakehouse packages (`phlo services init` renders the services of every installed package, whichever are selected) and run `phlo services init --force`.

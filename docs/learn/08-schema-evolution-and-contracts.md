@@ -35,7 +35,7 @@ The normal asset execution path remains Dagster. A contract check is part of the
 Ask whether the table still matches the schema in your code. In the tutorial project, nothing has changed yet:
 
 ```bash
-phlo migrate schema diff raw.events
+uv run phlo migrate schema diff raw.events
 ```
 
 ```text
@@ -45,14 +45,14 @@ No schema changes detected for raw.events
 Record what consumers can rely on today. The first command writes the contract to a file that you can commit, and the second stores it:
 
 ```bash
-phlo migrate schema export-contract raw.events --output contracts/events.json
-phlo contracts snapshot --table raw.events --schema-file contracts/events.json
+uv run phlo migrate schema export-contract raw.events --output contracts/events.json
+uv run phlo contracts snapshot --table raw.events --schema-file contracts/events.json
 ```
 
 Now make a change that looks harmless. In `workflows/schemas/csv.py`, change `value: int` to `value: float`, then look again:
 
 ```bash
-phlo migrate schema diff raw.events
+uv run phlo migrate schema diff raw.events
 ```
 
 ```text
@@ -68,9 +68,9 @@ A `float64` cannot hold every `int64` exactly, so a consumer that joins or group
 Store the new version and compare it with the one before:
 
 ```bash
-phlo migrate schema export-contract raw.events --output contracts/events.json --force
-phlo contracts snapshot --table raw.events --schema-file contracts/events.json
-phlo contracts check --table raw.events --fail-on breaking
+uv run phlo migrate schema export-contract raw.events --output contracts/events.json --force
+uv run phlo contracts snapshot --table raw.events --schema-file contracts/events.json
+uv run phlo contracts check --table raw.events --fail-on breaking
 ```
 
 The check exits with status 1, which is what lets a CI job stop a breaking change from being merged. Change the field back to `int` before you go on.

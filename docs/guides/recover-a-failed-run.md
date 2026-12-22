@@ -5,7 +5,7 @@ Find out why a run failed, fix the cause, and run the same work again. Running i
 ## 1. Find the cause
 
 ```bash
-phlo why last-failed
+uv run phlo why last-failed
 ```
 
 ```text
@@ -36,26 +36,26 @@ See [Control how rows are written](control-how-rows-are-written.md) for how each
 After a code change, load it first:
 
 ```bash
-phlo services restart --service dagster-code
+uv run phlo services restart --service dagster-code
 ```
 
 Then run the asset for the partition that failed:
 
 ```bash
-phlo materialize dlt_events --partition 2025-01-15
+uv run phlo materialize dlt_events --partition 2025-01-15
 ```
 
 To run the assets that depend on it too, add `+` after the name:
 
 ```bash
-phlo materialize --select "dlt_events+" --partition 2025-01-15
+uv run phlo materialize --select "dlt_events+" --partition 2025-01-15
 ```
 
 To repeat many days, use a backfill. `--resume` skips the days that already succeeded:
 
 ```bash
-phlo backfill dlt_events --start-date 2025-01-01 --end-date 2025-01-31
-phlo backfill --resume
+uv run phlo backfill dlt_events --start-date 2025-01-01 --end-date 2025-01-31
+uv run phlo backfill --resume
 ```
 
 You can also open the run in Dagster at `http://localhost:10006` and select **Re-execute** to repeat only the steps that failed.

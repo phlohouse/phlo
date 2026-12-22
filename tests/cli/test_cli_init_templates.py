@@ -420,7 +420,7 @@ def test_template_missing_package_prints_install_hint(monkeypatch, tmp_path) -> 
 
     assert result.exit_code != 0
     assert "phlo-sling" in result.output
-    assert "uv pip install" in result.output
+    assert "--with phlo-sling phlo init --template sling-replication" in result.output
 
 
 def test_unknown_template_prints_clean_error(tmp_path) -> None:

@@ -37,7 +37,7 @@ Provider Discovery:
 
 Note:
     This module requires a quality provider to be installed. Install with:
-    ``pip install phlo[defaults]`` or ``pip install phlo-pandera``.
+    ``uv add "phlo[defaults]"`` or ``uv add phlo-pandera``.
 
 Example:
     ```python

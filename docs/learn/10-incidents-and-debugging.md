@@ -47,39 +47,39 @@ Open **Runs** and select the failed run. Read the failed step log and note the a
 Ask why it failed. The answer gives the recorded error, labelled guesses from what changed since the last good run, and whether anything was written:
 
 ```bash
-phlo why last-failed
+uv run phlo why last-failed
 ```
 
 See what is running now and what is unusual in the last hour (failed runs, numbers outside their normal range, services that went down or wrote something new):
 
 ```bash
-phlo logs
+uv run phlo logs
 ```
 
 Read the run as a tree, ending with the cause of the failure, and compare it with the last good run. The tree also lists any service whose container was killed, ran out of memory or restarted while the run was going:
 
 ```bash
-phlo logs --run last-failed
-phlo logs --run last-failed --diff
+uv run phlo logs --run last-failed
+uv run phlo logs --run last-failed --diff
 ```
 
 Read the raw output of a service when the run points at one:
 
 ```bash
-phlo logs --all dagster --tail 100
+uv run phlo logs --all dagster --tail 100
 ```
 
 Check the infrastructure:
 
 ```bash
-phlo services status
+uv run phlo services status
 ```
 
 Check the broader state:
 
 ```bash
-phlo status --assets
-phlo status --services
+uv run phlo status --assets
+uv run phlo status --services
 ```
 
 If the failure is limited to one step and its inputs are valid, use **Re-execute** in Dagster and choose **From failure**. If a run is still active and must stop, select **Terminate**. Use the API run-action routes when an authorised integration needs to perform the action:
@@ -94,8 +94,8 @@ The API routes require `env`, `expected_status` and a non-blank idempotency key,
 If a table reference must be isolated, create a branch and inspect its difference:
 
 ```bash
-phlo branch create incident/recovery
-phlo branch diff incident/recovery main
+uv run phlo branch create incident/recovery
+uv run phlo branch diff incident/recovery main
 ```
 
 Do not delete a branch or apply a restore during the first triage pass. Confirm the target, evidence, and recovery plan immediately before any destructive action.

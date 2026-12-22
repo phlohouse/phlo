@@ -18,7 +18,7 @@ container networks. Reapply the flag when regenerating with `services init`.
 ## Turn on the hardened set in one go
 
 ```bash
-phlo services init --secure --force
+uv run phlo services init --secure --force
 ```
 
 `--secure` turns on internal TLS (`--tls`), query sign-in (`--query-auth`), and the settings each installed service declares for a hardened stack: MinIO encryption at rest (`env: {MINIO_AUTO_ENCRYPTION: "on"}`) and the Trino query audit log (`trino: {audit_log: true}`). Each is recorded in `phlo.yaml`, so later regenerations keep it. A setting you already have in `phlo.yaml` is kept as you set it. It stays off by default; nothing is forced.
@@ -35,9 +35,9 @@ not turned on, how serious leaving it off is, and the exact flag or `phlo.yaml`
 key that turns it on:
 
 ```bash
-phlo doctor --security            # table
-phlo doctor --security --json     # shared JSON envelope; one warning per warn result
-phlo doctor --security --strict   # exit 1 when any check warns (for CI)
+uv run phlo doctor --security            # table
+uv run phlo doctor --security --json     # shared JSON envelope; one warning per warn result
+uv run phlo doctor --security --strict   # exit 1 when any check warns (for CI)
 ```
 
 The advisor only reads the generated project files. It never blocks a command,
@@ -67,7 +67,7 @@ is a normal choice for a local stack on one machine. To encrypt that traffic, tu
 on internal TLS with one flag or one `phlo.yaml` key:
 
 ```bash
-phlo services init --tls      # records `tls: {enabled: true}` in phlo.yaml
+uv run phlo services init --tls      # records `tls: {enabled: true}` in phlo.yaml
 ```
 
 ```yaml
@@ -117,7 +117,7 @@ What it does not do (leave these plaintext, say so, or configure them yourself):
 ### Trust the CA from the host
 
 ```bash
-phlo services ports   # shows the CA path and ready-to-run examples when TLS is on
+uv run phlo services ports   # shows the CA path and ready-to-run examples when TLS is on
 
 curl --cacert .phlo/certs/ca.crt https://localhost:10005/v1/info
 psql "host=localhost port=10000 user=phlo dbname=phlo sslmode=verify-full sslrootcert=.phlo/certs/ca.crt"
@@ -145,8 +145,8 @@ To make Trino accept only the stack's own identities, each with its own
 password, turn on query sign-in:
 
 ```bash
-phlo services init --query-auth   # records query_auth and tls in phlo.yaml
-phlo services restart
+uv run phlo services init --query-auth   # records query_auth and tls in phlo.yaml
+uv run phlo services restart
 ```
 
 ```yaml
@@ -256,8 +256,8 @@ apply on top.
 `phlo services init` generates every credential and keeps it in the project's secrets, the highest-precedence project environment layer: `.phlo/secrets/.env`, mode `0600` and ignored by Git. To encrypt them at rest with SOPS and age, so they can be committed, run `phlo secrets encrypt`; the age key stays in your user configuration. Change a value with `phlo secrets set`, which prompts without echoing:
 
 ```bash
-phlo secrets set POSTGRES_PASSWORD
-phlo secrets set GITHUB_TOKEN
+uv run phlo secrets set POSTGRES_PASSWORD
+uv run phlo secrets set GITHUB_TOKEN
 ```
 
 The generated stack receives the values without placing them in `phlo.yaml`, workflow code, or plaintext in a tracked file. [Manage secrets](manage-secrets.md) covers encryption and sharing the secrets with a teammate or a server.
@@ -549,8 +549,8 @@ development profile for a network-accessible deployment.
 The `.phlo/authorization/` directory is the source for roles, policies, and compiled backend artifacts. Validate and preview before synchronising:
 
 ```bash
-phlo authz validate
-phlo authz plan
+uv run phlo authz validate
+uv run phlo authz plan
 ```
 
 `validate` checks the policy files, and `plan` shows intended changes without applying them. The current CLI does not expose `authz check` or `authz explain`. Use `phlo authz verify` after synchronisation to compare backend state with the desired policy.
@@ -577,9 +577,9 @@ To limit a user to chosen tables, so that tables created later stay closed to th
 Render the service settings, then run the production checks without contacting Docker:
 
 ```bash
-phlo services init
-phlo services preflight --production
-phlo doctor
+uv run phlo services init
+uv run phlo services preflight --production
+uv run phlo doctor
 ```
 
 Preflight reports each check as `ok`, `off` (hardening not turned on), `n/a` or failed. Doctor then checks project discovery and live service health. Once the stack is running, `phlo services preflight --production --live` also checks the identity provider's keys and the managed backend grants, where those are turned on.
@@ -591,9 +591,9 @@ Phlo records request-time authentication and authorisation evidence for its gove
 ## Verify
 
 ```bash
-phlo secrets status
+uv run phlo secrets status
 docker inspect "$(docker compose -p <project> ps -q postgres)" --format '{{json .Config.Env}}'
-phlo authz verify
+uv run phlo authz verify
 ```
 
 Status names where the secrets are and whether this machine can read them, the container environment lists `POSTGRES_PASSWORD_FILE`

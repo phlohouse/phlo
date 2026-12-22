@@ -353,10 +353,10 @@ trino:
 Phlo registers Trino's built-in HTTP event listener (completed queries only) on both the main Trino and the read-only `trino-preview` server that serves Observatory's Query page and notebooks. Both report to a small `trino-audit` service that Phlo adds beside Trino for this key only. It keeps one JSON line per query in `.phlo/audit/trino/queries-YYYY-MM-DD.jsonl`: time, engine (`trino` or `trino-preview`), Trino user and principal, client source, query type, the tables it touched, SQL text, duration, CPU time, rows and bytes read, rows returned and written, peak memory, `status` (`ok` or `error`) and, for a failed query, the error name, type and message.
 
 ```bash
-phlo audit queries                              # the 50 most recent queries
-phlo audit queries --user alice --since 7d      # one user, last week
-phlo audit queries --status error --limit 20    # recent failures
-phlo audit queries --json                       # the shared JSON envelope
+uv run phlo audit queries                              # the 50 most recent queries
+uv run phlo audit queries --user alice --since 7d      # one user, last week
+uv run phlo audit queries --status error --limit 20    # recent failures
+uv run phlo audit queries --json                       # the shared JSON envelope
 ```
 
 | Key | Meaning |

@@ -65,9 +65,9 @@ def events_quality():
 Load the change and run the asset:
 
 ```bash
-phlo services restart --service dagster-code
-phlo materialize dlt_events --partition 2025-01-15
-phlo logs --run last
+uv run phlo services restart --service dagster-code
+uv run phlo materialize dlt_events --partition 2025-01-15
+uv run phlo logs --run last
 ```
 
 The run lists `pandera_contract` under `validate`, before the write, and `events_quality` after it. In Dagster at `http://localhost:10006`, open `dlt_events` and select **Checks** to see the same results.

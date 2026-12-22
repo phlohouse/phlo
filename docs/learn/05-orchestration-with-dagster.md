@@ -41,25 +41,25 @@ Select **Assets** and search for `dlt_events`. The asset view shows its partitio
 Launch one partition from the CLI:
 
 ```bash
-phlo materialize dlt_events --partition 2025-01-15
+uv run phlo materialize dlt_events --partition 2025-01-15
 ```
 
 Select several assets with Dagster's selector syntax:
 
 ```bash
-phlo materialize --select "tag:provider=dlt"
+uv run phlo materialize --select "tag:provider=dlt"
 ```
 
 Use an asset key when you know the exact asset:
 
 ```bash
-phlo materialize --select "dlt_events"
+uv run phlo materialize --select "dlt_events"
 ```
 
 Backfill a range with parallel execution:
 
 ```bash
-phlo backfill dlt_events --start-date 2025-01-01 --end-date 2025-01-14 --parallel 4
+uv run phlo backfill dlt_events --start-date 2025-01-01 --end-date 2025-01-14 --parallel 4
 ```
 
 Use `--dry-run` on either command when you want to see what would be executed without launching runs. The Dagster UI remains the best place to inspect the resulting run, partition, step log, and asset checks.

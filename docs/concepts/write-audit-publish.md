@@ -82,10 +82,10 @@ This shared vocabulary lets operators trace a published table back to its write 
 A WAP launch can build one asset or a selection of them:
 
 ```bash
-phlo materialize dlt_orders --partition 2026-12-15
-phlo materialize --select "group:orders" --partition 2026-12-15
-phlo materialize --select "+fct_orders"
-phlo backfill --select "group:orders" --start-date 2026-12-01 --end-date 2026-12-07
+uv run phlo materialize dlt_orders --partition 2026-12-15
+uv run phlo materialize --select "group:orders" --partition 2026-12-15
+uv run phlo materialize --select "+fct_orders"
+uv run phlo backfill --select "group:orders" --start-date 2026-12-01 --end-date 2026-12-07
 ```
 
 The selection uses the same syntax as `--select` without WAP. Before it creates the branch, the launcher resolves the selection against the asset graph of the Dagster endpoint that will run it, counting only materializable assets of the WAP job in the configured code location. An unknown or empty selection is refused before any branch exists.
@@ -128,7 +128,7 @@ The tick or sensor log says which logical run it launched. A launch's logical ru
 `phlo materialize` returns once Dagster accepts a WAP run; the promotion sensor publishes it on a later tick. Scripts, CI jobs and external schedulers that need the data on the target pass `--wait`:
 
 ```bash
-phlo materialize --select "group:orders" --partition 2026-12-15 --wait --timeout 1800 --json
+uv run phlo materialize --select "group:orders" --partition 2026-12-15 --wait --timeout 1800 --json
 ```
 
 The command then follows the run until it is published, blocked or failed. It exits zero only when the run was published, and prints the target ref and the publication commit hash (`data.publication.commit_hash` in `--json`, with `reason_code` `materialization_published`). Otherwise it exits non-zero and the reason code is the report's failure reason, for example `asset_checks_failed`, `approval_required`, `approval_rejected`, `target_hash_drift` or `dagster_run_failed`, or `wait_timeout` after `--timeout` seconds (an hour by default). A blocked run may still be published later, for example once a person approves it; the wait ends so the caller can act. Without WAP, `phlo materialize` already returns once the run ended, so `--wait` changes nothing. On Airflow, `--wait` follows the batch the same way, bounded by `--timeout`, and a failed Airflow run ends it with `airflow_run_failed`.
@@ -241,9 +241,9 @@ dbt models and phlo-transform models opt in with the `phlo:approve` tag, or with
 When the checks pass, the promotion sensor records `approval_required` and leaves the staged branch or snapshots unpublished. The candidate is the audit branch hash for branch WAP and the candidate snapshot IDs for snapshot WAP. Review and decide from the CLI, the API or the Observatory **Branches** page:
 
 ```bash
-phlo wap list
-phlo wap approve RUN_ID --candidate HASH --reason "Row counts match the source"
-phlo wap reject RUN_ID --reason "Duplicate customers in the extract"
+uv run phlo wap list
+uv run phlo wap approve RUN_ID --candidate HASH --reason "Row counts match the source"
+uv run phlo wap reject RUN_ID --reason "Duplicate customers in the extract"
 ```
 
 The API route is `POST /api/v1/wap/runs/{logical_run_id}/approval` with `decision`, `candidate` and `reason`. It needs the `lakehouse:operate` scope and an `Idempotency-Key` header. The CLI commands are authorised as `lakehouse.approve`.
@@ -257,7 +257,7 @@ Approval is separate from `second_gold_reviewer` and from candidate-bound checks
 A run that failed, was cancelled, never started (`launch_rejected`), failed its checks, was rejected or was held because the same table moved on (`target_hash_drift`) keeps its staging branch for audit until the cleanup sensor's retention period (24 hours) ends; its Trino query catalog is dropped as soon as the run ends, and recreated if something reads the branch again. To delete the branch sooner:
 
 ```bash
-phlo wap discard RUN_ID --reason "Bad extract, rerun launched"
+uv run phlo wap discard RUN_ID --reason "Bad extract, rerun launched"
 ```
 
 The request is written to `.phlo/state/wap-discards`; the promotion sensor (or Airflow's promotion DAG) deletes the branch and catalog on its next tick, after checking again that nothing of the run was published and none of its runs is still going. The report keeps who discarded it and why, and how it ended (a rejected run stays rejected). The command is authorised as `lakehouse.approve`.

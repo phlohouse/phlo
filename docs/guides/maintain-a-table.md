@@ -14,7 +14,7 @@ Every job is a plan first. Nothing changes until you apply the plan.
 ## See which tables need it
 
 ```bash
-phlo operations maintenance inventory
+uv run phlo operations maintenance inventory
 ```
 
 Each line has the table's file count, size and row count. A table with thousands of files and few megabytes is worth compacting.
@@ -24,7 +24,7 @@ Each line has the table's file count, size and row count. A table with thousands
 Save a plan:
 
 ```bash
-phlo operations maintenance plan \
+uv run phlo operations maintenance plan \
   --operation compact \
   --table raw.events \
   --json > .phlo/maintenance-plan.json
@@ -33,7 +33,7 @@ phlo operations maintenance plan \
 Open the file and read `planned`: the table, its file count and the statement that will run. Copy `plan_token`, then apply that plan:
 
 ```bash
-phlo operations maintenance apply \
+uv run phlo operations maintenance apply \
   --plan .phlo/maintenance-plan.json \
   --confirmation-token <plan_token>
 ```
@@ -49,7 +49,7 @@ Compaction changes files, not rows. Readers see the same data before, during and
 This job deletes, so it needs limits. Set the age a file must have, and the most it may remove:
 
 ```bash
-phlo operations maintenance plan \
+uv run phlo operations maintenance plan \
   --operation orphan_cleanup \
   --table raw.events \
   --retention-hours 168 \

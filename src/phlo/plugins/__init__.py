@@ -85,7 +85,7 @@ custom_service = "my_phlo_plugin:CustomService"
 
 After installing the plugin package:
 ```bash
-pip install my-phlo-plugin
+uv add my-phlo-plugin
 ```
 
 The plugin is automatically discovered and available:

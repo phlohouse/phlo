@@ -177,25 +177,28 @@ message. Bundled PostgreSQL, Nessie, MinIO and RustFS use the same keys.
 
 ## 4. Install and inspect discovery
 
+Run these in the project that uses the plugin, with the path to your package:
+
 ```bash
-uv pip install -e .
-phlo plugin list --type services
-phlo plugin inspect mydb
-phlo plugin check
-phlo services list
+uv add --editable ../phlo-mydb
+uv run phlo plugin list --type services
+uv run phlo plugin inspect mydb
+uv run phlo plugin check
+uv run phlo services list
 ```
 
 `plugin list` shows the discovered entry point, `plugin inspect` shows metadata, `plugin check` runs plugin diagnostics, and `services list` includes the service when its plugin loaded successfully.
 
 ## 5. Use a project-local scaffold
 
-The CLI can create a local plugin package beneath `plugins/`:
+The CLI can create a plugin package inside your project:
 
 ```bash
-phlo plugin create mydb --type service --path ./plugins/
+uv run phlo plugin create mydb --type service --path plugins/mydb
+uv add --editable plugins/mydb
 ```
 
-The generated package is project-local source material. Install it with `uv pip install -e plugins/mydb` so entry-point discovery sees it in the active environment.
+`--path` is the folder to create. `uv add` records the plugin in `pyproject.toml`, so `uv sync` keeps it installed, and your edits take effect without reinstalling.
 
 ## Extend a service image
 
@@ -274,7 +277,7 @@ Only declare `phlo/full_refresh` when your run honours it.
 ## Verify
 
 ```bash
-phlo plugin list --type services --json
+uv run phlo plugin list --type services --json
 ```
 
 The JSON envelope contains an installed `mydb` entry with its package and plugin metadata. If it is absent, check the editable install and the entry-point group before changing service code.

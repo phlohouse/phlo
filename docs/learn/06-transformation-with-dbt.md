@@ -73,19 +73,19 @@ models:
 Compile the project for local SQL inspection:
 
 ```bash
-phlo dbt compile
+uv run phlo dbt compile
 ```
 
 Restart Dagster so it reads the compiled manifest:
 
 ```bash
-phlo services restart --service dagster-code
+uv run phlo services restart --service dagster-code
 ```
 
 Materialise the model through Dagster:
 
 ```bash
-phlo materialize event_summary --partition 2025-01-15
+uv run phlo materialize event_summary --partition 2025-01-15
 ```
 
 Open the Dagster UI and inspect `event_summary`. You should see `dlt_events` upstream and the two asset checks attached to the model.

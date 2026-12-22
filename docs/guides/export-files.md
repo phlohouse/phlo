@@ -50,8 +50,8 @@ The files leave your stack, so nobody can check later who reads them. `context.s
 ## 2. Run it
 
 ```bash
-phlo services restart --service dagster-code
-phlo materialize event_report
+uv run phlo services restart --service dagster-code
+uv run phlo materialize event_report
 ```
 
 ```text

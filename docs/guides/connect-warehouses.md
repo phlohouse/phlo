@@ -13,9 +13,9 @@ Connections are off until `phlo.yaml` names one.
 ## 1. Keep the credential in secrets
 
 ```bash
-phlo secrets set SNOWFLAKE_TOKEN       # a programmatic access token
-phlo secrets set BIGQUERY_KEY --stdin < service-account.json
-phlo secrets set DATABRICKS_TOKEN      # a personal access token
+uv run phlo secrets set SNOWFLAKE_TOKEN       # a programmatic access token
+uv run phlo secrets set BIGQUERY_KEY --stdin < service-account.json
+uv run phlo secrets set DATABRICKS_TOKEN      # a personal access token
 ```
 
 A `${NAME}` anywhere in a connection's settings is read from these secrets, so `phlo.yaml` holds no credential.
@@ -55,8 +55,8 @@ Each type asks for exactly one way to sign in and refuses settings it does not k
 Check every connection's settings and secrets without connecting, then connect to one and run a trivial query:
 
 ```bash
-phlo connections list
-phlo connections test warehouse
+uv run phlo connections list
+uv run phlo connections test warehouse
 ```
 
 `phlo connections test` runs inside the orchestrator container, where pipelines run; add `--local` to run it on this machine instead.

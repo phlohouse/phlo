@@ -36,7 +36,7 @@ class EventsSchema(pa.DataFrameModel):
 ## 2. See what would change
 
 ```bash
-phlo migrate schema plan raw.events
+uv run phlo migrate schema plan raw.events
 ```
 
 ```text
@@ -56,9 +56,9 @@ Nothing has changed yet.
 ## 3. Apply it
 
 ```bash
-phlo migrate schema apply raw.events
-phlo services restart --service dagster-code
-phlo materialize dlt_events --partition 2025-01-15
+uv run phlo migrate schema apply raw.events
+uv run phlo services restart --service dagster-code
+uv run phlo materialize dlt_events --partition 2025-01-15
 ```
 
 The first command changes the table. The restart makes Dagster load the edited schema, and the run proves that the two agree. `phlo tables inspect raw.events` now lists `source`.
@@ -75,7 +75,7 @@ Rename the field in the schema, for example from `source` to `origin`. On its ow
 Applied like that, the old values would be lost. Tell Phlo that it is a rename:
 
 ```bash
-phlo migrate schema plan raw.events --rename source=origin
+uv run phlo migrate schema plan raw.events --rename source=origin
 ```
 
 ```text
@@ -85,7 +85,7 @@ phlo migrate schema plan raw.events --rename source=origin
 Check that the plan says `rename`, then apply it with the same option:
 
 ```bash
-phlo migrate schema apply raw.events --rename source=origin
+uv run phlo migrate schema apply raw.events --rename source=origin
 ```
 
 Models and dashboards that read the old name break at this moment, so change them in the same release. For a table with many consumers, add the new column, fill both for a while, and drop the old one later.
@@ -93,7 +93,7 @@ Models and dashboards that read the old name break at this moment, so change the
 To keep the instruction in version control, write it to a file. Add your rename under `renames:`, then pass the file to `plan` and `apply` with `--migration-file`:
 
 ```bash
-phlo migrate schema scaffold-yaml raw.events --output migrations/events-rename.yaml
+uv run phlo migrate schema scaffold-yaml raw.events --output migrations/events-rename.yaml
 ```
 
 ```yaml
@@ -110,7 +110,7 @@ Iceberg changes a type only when every stored value still fits. For any other ch
 `phlo schema diff` compares a schema with an earlier commit, without a running stack:
 
 ```bash
-phlo schema diff EventsSchema --old main
+uv run phlo schema diff EventsSchema --old main
 ```
 
 The output classifies the change as safe or breaking. Add `--json` to read that in a script.

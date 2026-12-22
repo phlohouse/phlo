@@ -119,8 +119,8 @@ models:
 Compile the project so the manifest exists, then restart Dagster so it picks up the new assets:
 
 ```bash
-phlo dbt compile
-phlo services restart --service dagster-code
+uv run phlo dbt compile
+uv run phlo services restart --service dagster-code
 ```
 
 Open `http://localhost:10006` and search for `event_summary`. The asset has `dlt_events` upstream and two asset checks.
@@ -132,7 +132,7 @@ Open `http://localhost:10006` and search for `event_summary`. The asset has `dlt
 dbt assets are daily partitioned, like ingestion assets. Materialise the model for the same partition as the source data:
 
 ```bash
-phlo materialize event_summary --partition 2025-01-15
+uv run phlo materialize event_summary --partition 2025-01-15
 ```
 
 The run compiles the model, executes it through Trino, and evaluates the `not_null` and `unique` checks. Dagster records the materialisation, the check results, and the upstream link to `dlt_events`.
@@ -142,8 +142,8 @@ The run compiles the model, executes it through Trino, and evaluates the `not_nu
 Confirm that the table exists and read it:
 
 ```bash
-phlo tables list
-phlo trino query "select event_id, name, value from iceberg.raw.event_summary limit 10"
+uv run phlo tables list
+uv run phlo trino query "select event_id, name, value from iceberg.raw.event_summary limit 10"
 ```
 
 The expected result is a table of transformed rows, a successful Dagster run for `event_summary`, and two passing asset checks.

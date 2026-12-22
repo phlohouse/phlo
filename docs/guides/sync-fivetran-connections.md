@@ -13,15 +13,15 @@ Fivetran keeps the source credentials, the schedule settings and the destination
 Store the key and secret as project secrets. phlo has no default for either.
 
 ```bash
-phlo secrets set FIVETRAN_API_KEY
-phlo secrets set FIVETRAN_API_SECRET
+uv run phlo secrets set FIVETRAN_API_KEY
+uv run phlo secrets set FIVETRAN_API_SECRET
 ```
 
 ## 1. Find the connection
 
 ```bash
-phlo fivetran connections
-phlo fivetran tables <connection-id>
+uv run phlo fivetran connections
+uv run phlo fivetran tables <connection-id>
 ```
 
 `tables` prints the destination tables the connection lands, as `schema.table`, using the names Fivetran writes in the destination.
@@ -48,7 +48,7 @@ Or open **Sources → Add a source → Fivetran** in Observatory. The tile appea
 The asset is `fivetran_salesforce`. Run it once:
 
 ```bash
-phlo materialize --select fivetran_salesforce
+uv run phlo materialize --select fivetran_salesforce
 ```
 
 The run starts a sync, waits for Fivetran to finish it, and records the sync's times, the connection's dashboard link and the landed tables on the materialization.
@@ -69,7 +69,7 @@ A sync that is already running is joined rather than restarted. `force=True` res
 Point the dbt sources for the landed tables at the asset, so dbt models run after the sync and lineage shows the connection:
 
 ```bash
-phlo fivetran tables <connection-id> --dbt-source salesforce
+uv run phlo fivetran tables <connection-id> --dbt-source salesforce
 ```
 
 prints a sources block whose tables carry `meta: {phlo_asset_key: fivetran_salesforce}`. Paste it into a `sources.yml` in the dbt project.

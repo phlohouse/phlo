@@ -89,7 +89,7 @@ def _resolve_workflow_validator() -> WorkflowValidator:
         raise user_error(
             "workflow_validation capability is unavailable",
             details=["Install a provider that supplies workflow validation."],
-            run='uv pip install "phlo-pandera"',
+            run="uv add phlo-pandera",
         )
     return resolution.provider
 

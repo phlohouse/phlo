@@ -33,7 +33,7 @@ These declarations join the governance metadata for the table. Keep the table na
 Run the governance check from the project root.
 
 ```bash
-phlo governance check
+uv run phlo governance check
 ```
 
 The command prints `Governance check passed` when the declarations produce no blocking warnings. It exits with status 1 when a check fails, so you can use it as a CI gate.
@@ -43,8 +43,8 @@ The command prints `Governance check passed` when the declarations produce no bl
 List the canonical projections, then show one Dataset by its ID.
 
 ```bash
-phlo dataset list
-phlo dataset inspect dlt_events
+uv run phlo dataset list
+uv run phlo dataset inspect dlt_events
 ```
 
 `phlo dataset list` requires a durable dataset state provider by default. Use `--store-mode memory` for an explicit process-local test, and do not treat that state as durable.
@@ -56,7 +56,7 @@ Review the current state and choose one action from the transition contract. The
 Before applying a transition, confirm the Dataset ID, current state, owner, and intended action. Transitions are authorised and audited writes, so use an explicit `--action-id` when a caller needs replayable idempotency.
 
 ```bash
-phlo dataset transition dlt_events publish --expected-state draft --action-id publish-dlt-events-1
+uv run phlo dataset transition dlt_events publish --expected-state draft --action-id publish-dlt-events-1
 ```
 
 The transition command supports `--json`, `--store-mode`, `--expected-state`, `--owner`, and `--action-id`. Use the exact state returned by `phlo dataset inspect` for compare-and-set protection.
@@ -66,7 +66,7 @@ The transition command supports `--json`, `--store-mode`, `--expected-state`, `-
 Run the provider asset through Dagster after the metadata is ready.
 
 ```bash
-phlo materialize dlt_events --partition 2025-01-15
+uv run phlo materialize dlt_events --partition 2025-01-15
 ```
 
 The Dagster run records asset metadata and checks. Observatory and the browser-safe governance read model expose the owner, consumers, SLA, access policies, and readiness evidence.

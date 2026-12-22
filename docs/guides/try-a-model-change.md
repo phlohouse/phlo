@@ -12,7 +12,7 @@
 Change the model's SQL, save the file, and name the model:
 
 ```bash
-phlo try run orders_clean
+uv run phlo try run orders_clean
 ```
 
 ```text
@@ -62,7 +62,7 @@ models:
 You can also name the key for one try. It applies to the model you try, not to the ones downstream:
 
 ```bash
-phlo try run daily_revenue --key day --key country
+uv run phlo try run daily_revenue --key day --key country
 ```
 
 Without a key, or when the key turns out not to be unique, a changed row counts as one removed and one added.
@@ -70,8 +70,8 @@ Without a key, or when the key turns out not to be unique, a changed row counts 
 ## 3. Look closer
 
 ```bash
-phlo try list
-phlo try inspect orders_clean-1 --table country_totals --rows 20
+uv run phlo try list
+uv run phlo try inspect orders_clean-1 --table country_totals --rows 20
 ```
 
 `inspect` compares with the live tables as they were when the try started, so the answer does not move while you think about it.
@@ -83,13 +83,13 @@ Columns that `access_policies` mask are shown as `(masked)`, and a table with a 
 A try is never published. When you like the result, commit the model and run it as usual:
 
 ```bash
-phlo materialize orders_clean+
+uv run phlo materialize orders_clean+
 ```
 
 A try is deleted after 7 days, the next time you start one. To delete it now:
 
 ```bash
-phlo try discard orders_clean-1
+uv run phlo try discard orders_clean-1
 ```
 
 While a try exists, table clean-up keeps the data files it reads, so storage that clean-up would free is freed after the try is gone.

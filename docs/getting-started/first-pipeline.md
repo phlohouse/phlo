@@ -1,20 +1,20 @@
 # Build your first pipeline
 
-In this tutorial we create a Phlo project from the `csv-batch` template, start the local stack, materialise one partition of a CSV ingestion asset, and read the resulting Iceberg table back from the catalog. It takes about ten minutes, most of it waiting for containers to start.
+In this tutorial you load a CSV file into a table and query it. You create a project, start the services it needs, run the load for one day, and read the rows back. It takes about ten minutes, most of it waiting for containers to start.
 
-Before you start, [install Phlo](install.md) and make sure Docker is running.
+Before you start, [check that Phlo runs](install.md) and that Docker is running.
 
 ## Create the project
 
-Run `phlo init` with the `csv-batch` template and move into the new directory:
+Create a project from the `csv-batch` template, then install its packages:
 
 ```bash
-phlo init my-lakehouse --template csv-batch
+uvx --from "phlo[defaults]" phlo init my-lakehouse --template csv-batch
 cd my-lakehouse
 uv sync
 ```
 
-`phlo init` writes the files you own. `uv sync` creates or updates the project environment from `pyproject.toml` and installs the project so the orchestrator can import your `workflows` package. From this point, use `uv run phlo ...`; that remains reliable in a fresh terminal without activating an environment. The files that matter for this tutorial are:
+The project now has its own copy of Phlo. Run every command from here on in the project directory, starting with `uv run`. These are the files you will use in this tutorial:
 
 ```text
 my-lakehouse/
@@ -58,7 +58,7 @@ def csv_events(partition_date: str) -> object:
     return dlt.resource(rows, name="events")
 ```
 
-One decorator turns the function into a partitioned ingestion asset. Phlo validates each row against `EventsSchema` in `workflows/schemas/csv.py`, merges rows on `event_id`, and writes the table `events`. We do not need to touch Dagster, dlt, or Iceberg configuration to run it.
+The function returns the rows for one day. The decorator tells Phlo what to do with them: check each row against `EventsSchema` in `workflows/schemas/csv.py`, then write the rows to a table named `events`. If a row with the same `event_id` is already there, it is updated. Phlo calls a function like this an *asset*, and each day it loads a *partition*.
 
 ## Start the local stack
 
@@ -69,7 +69,7 @@ uv run phlo services init
 uv run phlo services start
 ```
 
-`phlo services init` writes `.phlo/docker-compose.yml`, `.phlo/overrides/.env`, and `.phlo/secrets/.env`. These files are generated state. Read a credential with `phlo secrets get NAME`. Your source stays in the project root.
+`phlo services init` writes the Docker Compose files and generates a password for each service, all under `.phlo/`. You do not edit these files. To read a password, use `uv run phlo secrets get NAME`.
 
 The first start pulls images and can take a few minutes. When it returns, check that everything is healthy:
 
@@ -102,7 +102,7 @@ Ask Dagster to run the asset for one day. `phlo materialize` launches a Dagster 
 uv run phlo materialize dlt_events --partition 2025-01-15
 ```
 
-The partition must be a completed day. Today's partition is still open, so the default daily partition set does not accept it.
+The day must be over. Phlo refuses today's date, because more data could still arrive.
 
 The command streams the run log and ends with `Successfully materialized dlt_events`. In Dagster, the `dlt_events` asset now shows a green materialisation for `2025-01-15`.
 
@@ -156,7 +156,7 @@ To delete the data as well, add `--volumes`.
 
 ## What you built
 
-You have a project that Phlo can run end to end: a decorated Python function, a Pandera schema, a generated Docker stack, a Dagster run, and an Iceberg table on a Nessie catalog. Everything the run produced sits under `.phlo/` or in the containers. Everything you wrote sits in `workflows/`. The `tests/` directory is empty. [Test a project](../guides/test-a-project.md) shows how to fill it and run `phlo test`.
+You have a pipeline that loads a CSV file, checks every row, and writes the result to an Iceberg table that Trino can query. Your own code is all in `workflows/`. Everything Phlo generated is under `.phlo/` or in the containers. The `tests/` directory is still empty, and [Test a project](../guides/test-a-project.md) shows how to fill it.
 
 ## Make and debug one change
 
@@ -166,7 +166,7 @@ Change `data/events.csv` so the second row has a negative value, then tighten `w
 value: int = pa.Field(ge=0)
 ```
 
-Run the same partition again. The run should fail validation and name the `value` constraint. Restore the positive value and rerun; the partition should succeed. This edit proves that your schema is executable policy rather than descriptive metadata. Use `uv run phlo services logs --service dagster` when the CLI summary does not contain enough detail.
+Run the same partition again. The run should fail validation and name the `value` constraint. Restore the positive value and rerun; the partition should succeed. The bad row never reached the table, because Phlo checks the rows before it writes them. If the error in your terminal is not enough to go on, read the full log with `uv run phlo services logs --service dagster`.
 
 ## Where to go next
 

@@ -47,7 +47,7 @@ logger = get_logger(__name__)
 @click.option(
     "--path",
     type=click.Path(),
-    help="Path for new plugin package (default: ./phlo-plugin-{name})",
+    help="Folder to create for the plugin package (default: ./phlo-plugin-{name})",
 )
 @click.option("--json", "output_json", is_flag=True, help="Emit machine-readable JSON.")
 @require_mutation_authorization("plugin.create")
@@ -57,7 +57,7 @@ def create_cmd(plugin_name: str, plugin_type: str, path: str | None, output_json
     Examples:
         phlo plugin create my-source              # Create source connector plugin
         phlo plugin create my-check --type quality # Create quality check plugin
-        phlo plugin create my-assets --type assets --path ./plugins/
+        phlo plugin create my-assets --type assets --path plugins/my-assets
     """
     try:
         plugin_type = SCAFFOLD_TYPE_MAP.get(plugin_type, plugin_type)
@@ -94,10 +94,9 @@ def create_cmd(plugin_name: str, plugin_type: str, path: str | None, output_json
         )
 
         next_steps = [
-            f"cd {path}",
-            f"Edit the plugin in src/phlo_{plugin_name.replace('-', '_')}/",
-            "Run tests: pytest tests/",
-            "Install: pip install -e .",
+            f"Edit the plugin in {path}/src/phlo_{plugin_name.replace('-', '_')}/",
+            f"Install it in your project: uv add --editable {path}",
+            f"Run its tests: uv run pytest {path}/tests",
         ]
         if output_json:
             click.echo(

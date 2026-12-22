@@ -41,34 +41,34 @@ Open **Runs**, select the latest `dlt_events` run, and read the step log. Then i
 Use Phlo status to separate asset state from service state:
 
 ```bash
-phlo status --assets
-phlo status --services
+uv run phlo status --assets
+uv run phlo status --services
 ```
 
 Read recent service logs:
 
 ```bash
-phlo logs --service dagster --tail 100
+uv run phlo logs --service dagster --tail 100
 ```
 
 Inspect lineage after an asset has run (`uv add phlo-lineage` adds the command):
 
 ```bash
-phlo lineage status
-phlo lineage inspect dlt_events
+uv run phlo lineage status
+uv run phlo lineage inspect dlt_events
 ```
 
 Check the alert configuration:
 
 ```bash
-phlo alerts list
-phlo alerts status
+uv run phlo alerts list
+uv run phlo alerts status
 ```
 
 Send a test only when you intend to notify configured destinations:
 
 ```bash
-phlo alerts test --severity warning
+uv run phlo alerts test --severity warning
 ```
 
 The observability stack is optional. Follow [Add observability](../guides/add-observability.md) before configuring telemetry services, and use [Collect evidence](../guides/collect-evidence.md) when you need an exportable evidence pack.

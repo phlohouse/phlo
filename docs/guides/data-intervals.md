@@ -73,9 +73,9 @@ Against a real source, put both times in the request: `?updated_from=...&updated
 ## 3. Run two days
 
 ```bash
-phlo services restart --service dagster-code
-phlo materialize dlt_orders --partition 2025-01-14
-phlo materialize dlt_orders --partition 2025-01-15
+uv run phlo services restart --service dagster-code
+uv run phlo materialize dlt_orders --partition 2025-01-14
+uv run phlo materialize dlt_orders --partition 2025-01-15
 ```
 
 The output shows each interval, two hours longer than the day because of the lookback:
@@ -88,7 +88,7 @@ The output shows each interval, two hours longer than the day because of the loo
 Order 102 was loaded twice and stored once, because rows merge on `id`:
 
 ```bash
-phlo trino query "SELECT id, updated_at FROM iceberg.raw.orders ORDER BY id"
+uv run phlo trino query "SELECT id, updated_at FROM iceberg.raw.orders ORDER BY id"
 ```
 
 ```text
@@ -109,13 +109,13 @@ Add an order that belongs to the 14th but reaches the source only now:
 Run the 15th again. Its interval starts at 22:00 on the 14th, so the order is picked up:
 
 ```bash
-phlo materialize dlt_orders --partition 2025-01-15
+uv run phlo materialize dlt_orders --partition 2025-01-15
 ```
 
 Choose a lookback longer than your source is usually late. Records that arrive later than that need the older day to be run again:
 
 ```bash
-phlo backfill dlt_orders --start-date 2025-01-01 --end-date 2025-01-14
+uv run phlo backfill dlt_orders --start-date 2025-01-01 --end-date 2025-01-14
 ```
 
 ## Load an exact interval, without the lookback

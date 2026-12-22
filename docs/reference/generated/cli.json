@@ -9739,7 +9739,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Path for new plugin package (default: ./phlo-plugin-{name})",
+          "help": "Folder to create for the plugin package (default: ./phlo-plugin-{name})",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
