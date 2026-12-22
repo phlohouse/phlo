@@ -817,6 +817,7 @@ Creates branch from specified reference (default: main).
 Examples:
     phlo branch create feature/new-model
     phlo branch create feature/experiment --from dev
+    phlo branch create dev --from main@d765dd89  # As it was at that commit
 ```
 
 ```console
@@ -828,7 +829,7 @@ Supports `--json`.
 | Parameter | Description | Default |
 | --- | --- | --- |
 | `BRANCH_NAME` | Required. |  |
-| `--from` `TEXT` | Create branch from reference (default: main). | `main` |
+| `--from` `TEXT` | Branch or tag to start from, or BRANCH@COMMIT for how it was at a commit. | `main` |
 | `--json` | Return a structured result. |  |
 
 ## `phlo branch delete`
@@ -4916,7 +4917,15 @@ phlo tables COMMAND [ARGS]...
 
 ## `phlo tables history`
 
-Show table snapshot history.
+```text
+Show the versions of a table, newest first.
+
+Each write makes a version. To read an old one, make a branch at its commit.
+
+Examples:
+    phlo tables history raw.events
+    phlo branch create dev --from main@d765dd89
+```
 
 ```console
 phlo tables history [OPTIONS] TABLE_NAME
@@ -4927,7 +4936,7 @@ Supports `--json`.
 | Parameter | Description | Default |
 | --- | --- | --- |
 | `TABLE_NAME` | Required. |  |
-| `--limit` `INTEGER` | Number of snapshots to show. | `10` |
+| `--limit` `INTEGER RANGE` | Number of versions to show. | `10` |
 | `--ref` `TEXT` | Nessie branch/tag reference. | `main` |
 | `--json` | Return a structured result. | `table` |
 

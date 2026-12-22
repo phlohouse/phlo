@@ -27,3 +27,33 @@ def test_create_uses_references_response_shape(monkeypatch) -> None:
     assert result.exit_code == 0
     assert "Created branch: feature/demo" in result.output
     assert "Head: fedcba09" in result.output
+
+
+def test_create_starts_from_an_earlier_commit(monkeypatch) -> None:
+    refs = SimpleNamespace(references=[SimpleNamespace(name="main", hash_="head")])
+    asked: dict[str, str] = {}
+
+    def create_branch(**kwargs):
+        asked.update(kwargs)
+        return SimpleNamespace(name="old", hash_="d765dd892efc")
+
+    monkeypatch.setattr(
+        cli_branch,
+        "get_nessie_client",
+        lambda: SimpleNamespace(list_references=lambda: refs, create_branch=create_branch),
+    )
+    monkeypatch.setattr(
+        cli_branch.NessieResource,
+        "resolve_commit",
+        lambda _self, ref, commit: "d765dd892efc" if (ref, commit) == ("main", "d765") else None,
+    )
+
+    result = CliRunner().invoke(cli_branch.branch, ["create", "old", "--from", "main@d765"])
+    missing = CliRunner().invoke(cli_branch.branch, ["create", "old", "--from", "main@ffff"])
+    empty = CliRunner().invoke(cli_branch.branch, ["create", "old", "--from", "main@"])
+
+    assert result.exit_code == 0, result.output
+    assert asked == {"branch": "old", "ref": "main", "hash_on_ref": "d765dd892efc"}
+    assert missing.exit_code != 0
+    assert "commit not found" in missing.output
+    assert empty.exit_code != 0

@@ -1,17 +1,16 @@
 # Ingest data
 
-An ingestion asset is a Python function that returns records for one day. Phlo validates them, merges them into a table, and runs the function on a schedule. This guide explains each part of that asset, how to load past days, and how to read from sources other than an API.
+To load data with Phlo, you write a Python function that returns the records for one day. Phlo checks them, writes them to a table, and runs the function on a schedule. Phlo calls such a function an *ingestion asset*. This guide explains each part of one, how to load past days, and how to read from sources other than an API.
 
 To build one step by step against a real API, follow [Connect your first API](connect-your-first-api.md).
 
 ## Before you start
 
-- You have a project whose stack starts with `phlo services start`. [Build your first pipeline](../getting-started/first-pipeline.md) creates one.
-- `phlo-dlt` and `phlo-pandera` are installed. Both come with `phlo[defaults]`.
+You need a project with its services running. [Build your first pipeline](../getting-started/first-pipeline.md) creates one.
 
 ## 1. Declare the schema
 
-The schema lists the columns a batch must have. Phlo checks every batch against it and creates the table from it. Create `workflows/schemas/users.py`:
+The schema lists the columns your data must have. Phlo creates the table from it, and checks every load against it. Create `workflows/schemas/users.py`:
 
 ```python
 from __future__ import annotations
@@ -28,7 +27,7 @@ class UserSchema(pa.DataFrameModel):
     plan: str = pa.Field(isin=["free", "team", "enterprise"])
 ```
 
-By default, a batch that breaks the schema fails the run and leaves the table unchanged. That includes a batch with a column you did not declare. [Control how rows are written](control-how-rows-are-written.md#decide-what-happens-when-the-source-schema-changes) shows how to accept new columns instead.
+By default, if any row breaks the schema, the run fails and the table is left as it was. The same happens if the data has a column you did not declare. [Control how rows are written](control-how-rows-are-written.md#decide-what-happens-when-the-source-schema-changes) shows how to accept new columns instead.
 
 ## 2. Write the asset
 
@@ -76,7 +75,7 @@ Tables land in the `raw` namespace. Set `DLT_DEFAULT_NAMESPACE` in `.phlo/overri
 
 ## 3. Run it once
 
-Restart the code server so that Dagster loads the new file, then materialise one day:
+Dagster, which runs your loads, reads new files when its `dagster-code` service restarts. Restart it, then load one day:
 
 ```bash
 uv run phlo services restart --service dagster-code
@@ -85,7 +84,7 @@ uv run phlo materialize dlt_users --partition 2025-01-15
 
 The command streams the run and ends with `Successfully materialized dlt_users`. If it fails, the output names the step, the cause, and the command that shows more.
 
-The partition must be a day that has ended. Without `--partition`, Phlo loads the latest complete day.
+`--partition` is the day to load. It must have ended. If you leave it out, Phlo loads the latest complete day.
 
 ## 4. Look at the table
 
@@ -105,11 +104,11 @@ Besides your own columns, every row records where it came from:
 | `_phlo_row_id` | A unique id for the row. |
 | `_dlt_load_id`, `_dlt_id` | dlt's own identifiers. |
 
-`history` lists the table's snapshots, one for each load that changed it.
+`history` lists the versions of the table, one for each load that changed it.
 
 ## Load past days
 
-`phlo backfill` starts one run for each day in a range, several at a time if you ask:
+`phlo backfill` loads every day in a range. Here it loads four days at a time:
 
 ```bash
 uv run phlo backfill dlt_users --start-date 2025-01-01 --end-date 2025-01-14 --parallel 4
@@ -134,9 +133,9 @@ uv run phlo backfill --resume
 
 ## How schedules run
 
-`cron` becomes a Dagster automation condition, and Phlo's `phlo_cron_automation_sensor` starts the runs. The sensor is on by default, so there is nothing to enable.
+While the stack is running, Dagster starts the asset at the times in `cron`. There is nothing to switch on. In the Dagster UI, look for `phlo_cron_automation_sensor`, which starts these runs.
 
-In a project with `wap.enabled`, each cron has its own `phlo_wap_cron_<hash>` schedule instead. All the assets that share the cron and partitioning then run and publish together. See [scheduled and watched runs](../concepts/write-audit-publish.md#scheduled-and-watched-runs). Assets with `isolated_write` start only from `phlo materialize`.
+If your project uses [write-audit-publish](../concepts/write-audit-publish.md) (`wap.enabled` in `phlo.yaml`), assets with the same `cron` and partitioning run and publish together, from a schedule named `phlo_wap_cron_<hash>`. See [scheduled and watched runs](../reference/write-audit-publish.md#scheduled-and-watched-runs). Assets with `isolated_write` have no schedule there, and start only from `phlo materialize`.
 
 ## Next
 

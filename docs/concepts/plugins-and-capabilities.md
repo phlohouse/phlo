@@ -1,71 +1,63 @@
 # Plugins and capabilities
 
-Phlo uses plugins and capabilities to keep the core asset model independent of specific infrastructure providers.
+Phlo itself does not know how to talk to Trino, Iceberg or dbt. Each is a separate package, and you can replace one with another. This page explains how that works, which helps when you choose your services or write a package of your own.
 
-## Why capabilities are named
+## The two words
 
-An asset needs functions such as ingestion, table storage, query execution, catalog access, or orchestration. Naming the function separately from its implementation lets a project select a provider at runtime.
+A **capability** is a job that has to be done, such as storing tables or running queries.
 
-For example, a table-store capability may resolve to Iceberg while another installed provider supplies a different implementation. An asset can request a specific provider with `capability_overrides`.
+A **plugin**, also called a provider, is a package that does it.
 
-## How plugins become available
+| Job (capability) | Done by default by | Could also be done by |
+| --- | --- | --- |
+| Store tables (`table_store`) | Iceberg | DuckLake, Delta, ClickHouse |
+| Keep the list of tables (`catalog`) | Nessie | DuckLake, Polaris |
+| Store files (`object_store`) | MinIO | RustFS, Amazon S3, Google Cloud Storage, Azure |
+| Run queries (`query_engine`) | Trino | DuckDB, ClickHouse |
+| Run things on time (`orchestrator`) | Dagster | Airflow, DBOS |
+| Build tables from SQL (`transformation`) | dbt | Phlo Transform |
 
-Python packages register entry points in Phlo plugin groups. Discovery scans installed distributions and loads valid registrations. A package can therefore add a service, asset provider, quality provider, CLI command, hook, or adapter without changing the core package.
+Your code names the job, not the package. That is why the same workflow runs on Trino or on DuckDB.
 
-Discovery errors are reported as structured Phlo errors. A failed optional plugin should not hide unrelated installed capabilities.
+## How Phlo finds a plugin
 
-## How resolution works
+Install the package, and Phlo finds it:
 
-Resolution considers the capability type, configured defaults, workflow tags, and asset overrides. An exact provider selection wins over a generic provider selection. If several providers are installed without a selection, the configuration must identify one.
+```bash
+uv add phlo-clickhouse
+uv run phlo plugin list
+```
 
-The resolved provider receives the runtime context and specification. The provider owns its connection, execution, and error translation details.
+You do not register it anywhere.
 
-## What a plugin should expose
+If two installed packages can do the same job, say which one to use in `phlo.yaml`:
 
-A plugin declares metadata and implements the interface for its capability. Asset providers return `AssetSpec` values. Resource providers return resource specifications. Orchestrator adapters translate those specifications into runtime definitions.
+```yaml
+capabilities:
+  defaults:
+    query_engine: trino
+```
 
-Service plugins describe images, ports, health checks, and dependencies. Hook plugins register handlers for lifecycle and quality events. CLI plugins expose commands through the plugin registry.
+## When a plugin cannot do something
 
-## How to choose a plugin boundary
+Not every package can do everything. DuckLake, for example, has no branches, and [write-audit-publish](write-audit-publish.md) needs them.
 
-Use an asset provider when the integration creates data assets. Use a resource provider when it supplies a reusable runtime resource. Use a service plugin when the integration needs a managed container. Use a hook when the integration observes events without owning execution.
+Each plugin says what it can do. If you ask for something it cannot do, Phlo stops before it runs anything and tells you. It does not carry on without it.
 
-Keeping one responsibility per plugin makes capability selection predictable and keeps optional packages independent.
+## What a plugin can add
 
-## How a capability reaches an asset
+| You want to add | Kind of plugin |
+| --- | --- |
+| A container that starts with the others | Service |
+| A new way to load data | Asset provider |
+| A database, catalog or query engine | Resource provider |
+| A command for `phlo` | CLI |
+| Something that reacts when a run starts or fails | Hook |
 
-An asset declaration names the capability it needs rather than importing a concrete service implementation. During discovery, the registry collects installed providers and associates each provider with its supported capability types.
+[Write a plugin](../guides/write-a-plugin.md) builds one step by step.
 
-Resolution combines the declaration with project configuration and any per-asset override. The result is a provider instance or specification that the execution adapter can use.
+## Related
 
-The asset does not need to know whether a capability is implemented by a Python library, a service container, or a remote API.
-
-## How plugin discovery is isolated
-
-Plugin discovery loads entry points from installed distributions and validates their metadata before registration. A plugin that cannot be loaded can produce a discovery error without changing the declarations in another package.
-
-The registry keeps provider identity separate from runtime state. This lets commands inspect available providers before a materialisation starts and lets tests select a provider without changing workflow source.
-
-Optional capabilities can remain absent. A project only fails when a declaration or command requires a capability that no configured provider can satisfy.
-
-## How providers share specifications
-
-Asset providers return asset and check specifications. Resource providers return service-facing resources such as catalogs, query engines, object stores, and maintenance executors.
-
-Orchestrator adapters consume those specifications and build provider definitions. They do not need to know how an ingestion provider fetched source records or how a quality provider generated a check.
-
-Shared specifications also give the CLI a common surface for validation, status reporting, and support diagnostics.
-
-## How to choose a plugin boundary
-
-A plugin boundary should follow the external responsibility that changes independently. A source connector should own source access. A service plugin should own service declaration. A governance plugin should own policy operations.
-
-Combining unrelated responsibilities makes installation and failure behaviour harder to reason about. It also forces projects to install capabilities they do not use.
-
-When an integration only observes lifecycle events, a hook plugin is a better boundary than an asset provider. When it owns execution, an asset or resource provider is the more direct boundary.
-
-## Why the boundary matters
-
-Clear boundaries make upgrades local. A provider can change its service client while the capability specification and workflow declaration remain stable.
-
-They also make support evidence clearer because an error can be attributed to discovery, resolution, provider execution, or orchestration.
+- [Choose your stack](../guides/choose-your-stack.md)
+- [Capabilities and plugins](../reference/capabilities-and-plugins.md) for the full list and the Python interfaces
+- [Packages](../reference/packages.md) for what exists and how well each is supported

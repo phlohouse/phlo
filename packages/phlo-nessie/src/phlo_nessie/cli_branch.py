@@ -37,6 +37,7 @@ from rich.console import Console
 from rich.table import Table
 
 from phlo_nessie.authorization import get_nessie_cli_adapter
+from phlo_nessie.resource import NessieResource
 from phlo_nessie.settings import get_settings as get_nessie_settings
 
 console = Console()
@@ -231,7 +232,7 @@ def list(all: bool, format: str):
     "--from",
     "from_ref",
     default="main",
-    help="Create branch from reference (default: main)",
+    help="Branch or tag to start from, or BRANCH@COMMIT for how it was at a commit",
 )
 @click.option("--json", "output_json", is_flag=True, help="Return a structured result.")
 def create(branch_name: str, from_ref: str, output_json: bool):
@@ -242,6 +243,7 @@ def create(branch_name: str, from_ref: str, output_json: bool):
     Examples:
         phlo branch create feature/new-model
         phlo branch create feature/experiment --from dev
+        phlo branch create dev --from main@d765dd89  # As it was at that commit
 
     """
     enforce_surface_mutation_authorization("branch.create", get_nessie_cli_adapter)
@@ -253,11 +255,22 @@ def create(branch_name: str, from_ref: str, output_json: bool):
     try:
         client = get_nessie_client()
 
+        source_name, at_commit, commit = from_ref.partition("@")
         source_ref = None
         for ref in _list_references(client):
-            if ref.name == from_ref:
+            if ref.name == source_name:
                 source_ref = ref
                 break
+
+        source_hash = _ref_hash(source_ref) if source_ref else None
+        if source_ref and at_commit:
+            source_hash = NessieResource().resolve_commit(source_name, commit) if commit else None
+            if not source_hash:
+                raise user_error(
+                    "commit not found",
+                    details={"Branch": source_name, "Commit": commit or "(none given)"},
+                    run="phlo tables history TABLE",
+                )
 
         if not source_ref:
             logger.warning(
@@ -270,13 +283,12 @@ def create(branch_name: str, from_ref: str, output_json: bool):
                 details={"Reference": from_ref},
                 run="phlo branch list",
             )
-        assert source_ref is not None
 
         try:
             new_branch = client.create_branch(
                 branch=branch_name,
-                ref=from_ref,
-                hash_on_ref=_ref_hash(source_ref),
+                ref=source_name,
+                hash_on_ref=source_hash,
             )
             new_hash = _ref_hash(new_branch)
             if output_json:

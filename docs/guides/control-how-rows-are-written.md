@@ -1,22 +1,22 @@
 # Control how rows are written
 
-By default an ingestion asset updates rows it has seen before, inserts the rest, and refuses a batch whose columns do not match the schema. This guide covers the arguments of `@phlo.ingest.dlt` that change that. Read [Ingest data](ingest-data.md) first if you do not have an asset yet.
+When Phlo loads a row it has seen before, it updates it. Other rows are added. If the columns do not match the schema, the run fails. That suits most sources. This guide shows which argument of `@phlo.ingest.dlt` to set when it does not suit yours. Read [Ingest data](ingest-data.md) first if you do not have an asset yet.
 
 | Your source | What to set |
 | --- | --- |
-| Corrects or resends records | Nothing. The default merge on `unique_key` handles it. |
+| Corrects or resends records | Nothing. Rows with the same `unique_key` are updated. |
 | Sends events that never change | [`merge_strategy="append"`](#append-events-that-never-change) |
-| Has no dates to load by | [`partitioned=False`](#load-a-source-without-partitions) |
+| Has no dates to load by | [`partitioned=False`](#load-a-source-that-has-no-dates) |
 | Returns nothing on some days | [`allow_empty`](#days-with-no-data) |
 | Can be asked for new rows only | [`dlt.sources.incremental`](#read-only-new-rows) |
 | Returns every record on every call | [`change_tracking`](#write-only-what-changed) |
 | Publishes numbered versions you must keep | [`merge_strategy="history"`](#preserve-immutable-versions) |
 | Adds or changes columns | [`on_schema_change`](#decide-what-happens-when-the-source-schema-changes) |
-| Contains personal data | [`pii`](#pseudonymise-personal-data-before-it-lands) |
+| Contains personal data | [`pii`](#hide-personal-data-before-it-is-stored) |
 
 ## Append events that never change
 
-`merge_strategy="append"` writes every row as a new row, without looking for earlier ones. It is faster than a merge, but a retry of the same partition can write the same events twice, so use it only when the source cannot be merged on a key.
+`merge_strategy="append"` adds every row without looking for an earlier copy. That is faster, but loading the same day twice can store the same events twice. Use it only when nothing in the data identifies a row.
 
 ```python
 @phlo.ingest.dlt(
@@ -29,9 +29,9 @@ By default an ingestion asset updates rows it has seen before, inserts the rest,
 def clicks(partition_date: str): ...
 ```
 
-## Load a source without partitions
+## Load a source that has no dates
 
-Reference data, such as a list of countries, has no natural date. Set `partitioned=False` and leave out the `partition_date` argument:
+By default Phlo loads one day at a time. Reference data, such as a list of countries, has no days. Set `partitioned=False` and leave out the `partition_date` argument:
 
 ```python
 @phlo.ingest.dlt(
@@ -53,24 +53,24 @@ uv run phlo materialize dlt_countries
 
 ## Days with no data
 
-A partitioned source that returns no rows for a day, such as a weekend, succeeds with status `no_data`. The table is unchanged and the asset's checks still run.
+If a source returns no rows for a day, such as a weekend, the run succeeds with status `no_data`. The table stays as it was, and your checks still run.
 
 - To fail on every empty day, set `allow_empty=False`.
-- To decide per asset, add a check. `quality_checks` receive an empty frame that has the table's columns, so `lambda frame: None if len(frame) else "no rows"` fails an empty day.
+- To decide with your own rule, add a check. It receives the day's rows as a DataFrame, which is empty here: `quality_checks=[lambda frame: None if len(frame) else "no rows"]`.
 
 An asset with `partitioned=False` fails on no rows unless you set `allow_empty=True`, because an empty reference table is usually a broken source.
 
 ## Read only new rows
 
-A source that uses `dlt.sources.incremental` continues from the last value it loaded. Phlo keeps that cursor in `.phlo/state/dlt/`, one file per table and partition, and moves it only after the table was written. A load that fails validation is read again on the next run.
+With `dlt.sources.incremental`, each run continues from the last value that the run before it loaded, such as the highest id. Phlo saves that value in `.phlo/state/dlt/`, in one file for each table and partition. It saves it only after the rows are in the table, so if a run fails, the next one reads the same rows again.
 
-- To start over, delete the file. A cursor file that cannot be read fails the run.
-- If the table no longer exists, the cursors of all its partitions are dropped and the source is read from its start.
-- If a [WAP](govern-a-dataset.md) candidate was rejected, delete the file too. The cursor has already moved past the rows that were never published.
+- To read the source from the start again, delete the file. Do the same if a run fails because the file cannot be read.
+- If you drop the table, Phlo deletes its files and starts from the beginning.
+- If your project uses [write-audit-publish](../concepts/write-audit-publish.md) and a run was not published, delete the file. It already counts the unpublished rows as loaded.
 
 ## Write only what changed
 
-A source that hands back every record on every call (a full refetch) makes a plain merge rewrite the whole table each run. Set `change_tracking` to write only new or changed rows, and to mark records the source no longer returns as deleted:
+Some sources return every record on every call. Phlo would then rewrite the whole table on each run. With `change_tracking` it writes only the rows that are new or different, and can mark records that disappeared from the source as deleted:
 
 ```python
 @phlo.ingest.dlt(
@@ -90,12 +90,12 @@ def papers(partition_date: str): ...
 
 Before you turn on `soft_delete`, check these:
 
-- Every run must return all the live records, because a missing record counts as deleted.
+- The source must return every current record on every run, because a missing record counts as deleted.
 - A run that returns no rows deletes nothing, so an outage at the source cannot empty the table.
 - For a child table built from parent records, `{"soft_delete": {"scope": ["paper_id"]}}` deletes only within the parents that the batch contains.
 - `@phlo.ingest.sling` takes the same argument. There, soft deletes need `mode="full-refresh"`, and a `where` clause needs a `scope` that names the columns it filters on.
 
-The table store must support change tracking. DuckLake does. A store that does not is refused before the source is read. The [reference](../reference/python-api.md#change-tracking) lists every option.
+Your table format must support this. [DuckLake](run-locally-with-ducklake.md) does. With one that does not, the run fails before it reads the source. The [reference](../reference/python-api.md#change-tracking) lists every option.
 
 If records contain lists of objects, dlt splits them into child tables such as `papers__authors`. Phlo refuses that run and names the field, because it writes one table per asset. Either store the field as JSON, with `columns={"authors": {"data_type": "json"}}` on the resource, or set `max_table_nesting=0` on the source.
 
@@ -143,9 +143,9 @@ def exhibit_versions(partition_date: str):
     )
 ```
 
-What happens on each load:
+Each load then does one of three things with a version:
 
-| The batch contains | Result |
+| The source sends | Result |
 | --- | --- |
 | A new version | It is inserted, and earlier versions stay. |
 | A stored version with the same content | It is skipped and counted in `rows_skipped`. |
@@ -162,7 +162,7 @@ A table that already holds rows needs a migration first: see [Adopt a history ta
 
 ## Decide what happens when the source schema changes
 
-The first load defines the table, and every later batch is compared with it. By default a batch with an unexpected column fails before anything is written, and the error names the column. Set `on_schema_change` to choose a different response for one source:
+By default, a column that is not in the table fails the run before anything is written, and the error names the column. Set `on_schema_change` to choose a different response:
 
 ```python
 @phlo.ingest.dlt(
@@ -188,7 +188,7 @@ After a `freeze` failure, decide whether you want the column. Switch to `evolve`
 
 ### Schema policy
 
-`schema_policy` is the table store's own setting, and it applies when `on_schema_change` is not set. You can set one or the other, not both.
+`schema_policy` does the same with fewer choices, and is passed straight to the table format. It applies when `on_schema_change` is not set, and you cannot set both.
 
 | Value | Extra columns |
 | --- | --- |
@@ -202,9 +202,9 @@ The [schema policy reference](../reference/python-api.md#iceberg-write-schema-po
 
 If you pass `table_schema`, list only the source's columns. Phlo adds the load columns that every row carries: `_dlt_load_id`, `_dlt_id`, and, while `add_metadata_columns` is on, `_phlo_row_id`, `_phlo_ingested_at`, `_phlo_partition_date` and `_phlo_run_id`. A load column that you declare yourself is kept as you wrote it. With `schema_policy="drop_extra"` the schema is used exactly as written, without the load columns.
 
-## Pseudonymise personal data before it lands
+## Hide personal data before it is stored
 
-Set `pii` to keep raw personal data out of the lakehouse. Phlo changes each row before anything is staged, so neither the object store nor the table ever holds the original value.
+Set `pii` to keep the original values of personal data out of your lakehouse. Phlo changes each row before it stores anything, so the original is in neither the table nor the files behind it.
 
 ```python
 @phlo.ingest.dlt(
@@ -219,13 +219,13 @@ def customers(partition_date: str): ...
 
 | Action | What is stored |
 | --- | --- |
-| `hash` | A keyed HMAC-SHA256 digest. Equal inputs give equal digests across the project, so the column still joins, and nobody can recover the value without the key. |
+| `hash` | A code made from the value and a secret key (HMAC-SHA256). The same value always gives the same code, so you can still join on the column. |
 | `drop` | Nothing. Remove the column from `validation_schema` too. `unique_key` cannot be dropped, but it can be hashed. |
 | `redact` | `[REDACTED]` for every value that is not null. |
 
-Values are hashed exactly as they arrive, so `Ada@x.com` and `ada@x.com` give different digests. Normalise them in the source function if they should match. Only top-level columns are covered, and nulls stay null.
+Values are hashed exactly as they arrive, so `Ada@x.com` and `ada@x.com` give different codes. If they should match, change them to lower case in your function first. Values inside nested objects are not covered, and empty values stay empty.
 
-**Keep the key.** It is `PHLO_PII_HASH_KEY` in the project's secrets, and `phlo services init` generates it. A new key gives new digests, so rows loaded before the change no longer join to rows loaded after it. Changing the key means loading the table again. Without a key of at least 32 characters the run fails before it reads the source. [Manage secrets](manage-secrets.md) shows how to read and back up secrets.
+**Keep the key.** It is `PHLO_PII_HASH_KEY` in the project's secrets, and `phlo services init` generates it. A new key gives new codes, so older rows no longer join to newer ones, and you would have to load the table again. Without a key of at least 32 characters the run fails before it reads the source. [Manage secrets](manage-secrets.md) shows how to read and back up secrets.
 
 `pii` and `on_schema_change` also work on `@phlo.ingest.sling`. Airbyte writes straight to its destination, so Phlo cannot change its rows, and refuses both settings there.
 

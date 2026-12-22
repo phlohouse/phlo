@@ -22,7 +22,7 @@ Classes:
 from __future__ import annotations
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -817,6 +817,48 @@ class NessieResource:
                 raise RuntimeError(f"Nessie listing {path} did not return a usable page token")
             seen_tokens.add(token)
 
+    def table_versions(self, table_name: str, *, ref: str = "main") -> Iterator[TableVersion]:
+        """Yield the versions of a table that ``ref`` committed, newest first.
+
+        Nessie keeps a table's history in its own commit log: the Iceberg
+        metadata it serves holds the current snapshot only. Stops where the
+        table was dropped, so an older table of the same name is not mixed in.
+        """
+        key = table_name.split(".")
+        last_snapshot: int | None = None
+        path = f"/api/v2/trees/{quote(ref, safe='@')}/history"
+        for entry in self._paged(path, "logEntries", {"fetch": "ALL"}):
+            meta = entry.get("commitMeta") or {}
+            for operation in entry.get("operations") or []:
+                if (operation.get("key") or {}).get("elements") != key:
+                    continue
+                if operation.get("type") == "DELETE":
+                    return
+                content = operation.get("content") or {}
+                location, snapshot_id = content.get("metadataLocation"), content.get("snapshotId")
+                # -1 is a table created and not yet written to.
+                if not location or snapshot_id in (None, -1, last_snapshot):
+                    continue
+                last_snapshot = snapshot_id
+                yield TableVersion(
+                    commit=str(meta.get("hash")),
+                    committed_at=_parse_time(meta.get("commitTime")),
+                    snapshot_id=int(snapshot_id),
+                    metadata_location=str(location),
+                )
+
+    def resolve_commit(self, ref: str, commit: str) -> str | None:
+        """Return the full hash of the commit on ``ref`` that ``commit`` starts, if just one does."""
+        wanted = commit.lower()
+        matches: set[str] = set()
+        for entry in self._paged(f"/api/v2/trees/{quote(ref, safe='')}/history", "logEntries", {}):
+            found = str((entry.get("commitMeta") or {}).get("hash") or "")
+            if found == wanted:
+                return found
+            if found.startswith(wanted):
+                matches.add(found)
+        return matches.pop() if len(matches) == 1 else None
+
     def live_metadata_locations(self, *, table_location: str, since: datetime) -> list[str]:
         """Return the table metadata files any branch or tag can still read.
 
@@ -868,6 +910,16 @@ class NessieResource:
             live_metadata_count=len(live),
         )
         return sorted(live)
+
+
+@dataclass(frozen=True)
+class TableVersion:
+    """One version of a table, as a Nessie commit recorded it."""
+
+    commit: str
+    committed_at: datetime | None
+    snapshot_id: int
+    metadata_location: str
 
 
 def _location_key(location: str) -> str:

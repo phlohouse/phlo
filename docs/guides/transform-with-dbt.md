@@ -1,18 +1,16 @@
 # Transform with dbt
 
-This guide adds a dbt model to a Phlo project, materialises it as a Dagster asset with `phlo materialize`, and verifies the result in the catalog.
+A dbt model is a SQL query that dbt saves as a table or view. This guide adds one that cleans up the `events` table from [Build your first pipeline](../getting-started/first-pipeline.md), then runs it and reads the result.
 
-In Phlo, dbt models are not run with the dbt CLI. `phlo-dbt` reads the dbt manifest and turns every model, seed, and snapshot into a Dagster asset. You materialise those assets the same way you materialise an ingestion asset, and dbt tests run as asset checks on the same run.
+In Phlo you run models with `phlo materialize`, not with dbt's own commands. Each model appears in Dagster next to the table it reads, and dbt tests run as checks after it.
 
 ## Before you start
 
-- You have the `my-lakehouse` project from [Your first pipeline](../getting-started/first-pipeline.md), the stack is running, and `dlt_events` has been materialised so `iceberg.raw.events` exists.
-- You know whether the model should be a view, table, or incremental model.
-- The project can install packages from its configured Python index.
+You need the `my-lakehouse` project from [Build your first pipeline](../getting-started/first-pipeline.md), with its services running and `dlt_events` loaded at least once.
 
 To bring in a dbt project you already run on a warehouse, see [Adopt a dbt project](adopt-a-dbt-project.md).
 
-If you prefer to start from a dbt-first project, `phlo init --template dbt-medallion` scaffolds the same layout with sample bronze, silver, and gold models but no ingestion asset.
+To start a new project with sample dbt models already in it, use `phlo init --template dbt-medallion`.
 
 ## 1. Add the dbt project
 
@@ -22,13 +20,13 @@ If the project does not depend on `phlo[defaults]`, add `phlo-dbt` to it:
 uv add phlo-dbt
 ```
 
-Create the dbt directories, then add the files in the following steps:
+Create a folder for the models:
 
 ```bash
 mkdir -p workflows/transforms/dbt/models/silver
 ```
 
-`phlo-dbt` discovers `workflows/transforms/dbt/dbt_project.yml` without further configuration.
+Create `workflows/transforms/dbt/dbt_project.yml`. Phlo looks for it there:
 
 ```yaml
 name: my_lakehouse
@@ -42,7 +40,7 @@ models:
     +materialized: table
 ```
 
-Keep what dbt writes on each run out of git, in `workflows/transforms/dbt/.gitignore`:
+dbt writes files on each run that do not belong in git. List them in `workflows/transforms/dbt/.gitignore`:
 
 ```text
 target/
@@ -51,11 +49,11 @@ logs/
 .user.yml
 ```
 
-You do not write a `profiles.yml`. `phlo-dbt` generates the `phlo` profile from your Trino settings when it compiles the project. phlo rewrites only the output for the target it runs (and the profile's default `target`), so you can add outputs for other warehouses, or other profiles, to the same file and they are kept. Comments in the file are not kept.
+dbt normally needs a `profiles.yml` with the connection details. Phlo writes that file for you. You can add other connections to it and Phlo keeps them, but it does not keep comments.
 
-## 2. Declare the Phlo table as a source
+## 2. Tell dbt about the table it reads
 
-Create `workflows/transforms/dbt/models/sources.yml` with a source that points at the ingestion table. The `phlo_asset_key` entry binds the dbt source to the `dlt_events` Dagster asset so the model depends on the ingestion asset in the asset graph.
+Create `workflows/transforms/dbt/models/sources.yml`. The `phlo_asset_key` line says that `dlt_events` writes this table, so the model runs after it:
 
 ```yaml
 version: 2
@@ -70,11 +68,11 @@ sources:
           phlo_asset_key: dlt_events
 ```
 
-Without `phlo_asset_key`, the provider derives the key `raw.events` and Dagster shows the model with an external dependency instead of a link to `dlt_events`.
+Without that line, Dagster cannot connect the model to `dlt_events`.
 
 ## 3. Write a model
 
-Create `workflows/transforms/dbt/models/silver/event_summary.sql`. Use `source()` for an ingestion table and `ref()` when one dbt model depends on another.
+Create `workflows/transforms/dbt/models/silver/event_summary.sql`:
 
 ```sql
 {{ config(materialized='table') }}
@@ -87,20 +85,20 @@ from {{ source('raw', 'events') }}
 where value is not null
 ```
 
-The model compiles to a Trino query against `iceberg.raw.events` and writes the result to the profile's default schema, `raw`. Set `DBT_QUERY_SCHEMA` to change the default schema for every model.
+The result is saved as the table `raw.event_summary`. To save every model in another schema, set `DBT_QUERY_SCHEMA`.
 
-| Setting | Effect |
+| In a model | What it does |
 | --- | --- |
-| `source('raw', 'events')` | References the declared Phlo table and records lineage to `dlt_events`. |
-| `ref('other_model')` | References another dbt model and adds an asset dependency. |
-| `materialized='table'` | Creates a physical table for the model result. |
-| `materialized='view'` | Creates a view instead of a table. |
+| `source('raw', 'events')` | Reads a table from `sources.yml`. |
+| `ref('other_model')` | Reads the result of another dbt model, and runs after it. |
+| `materialized='table'` | Saves the result as a table. |
+| `materialized='view'` | Saves only the query, which runs again each time someone reads it. |
 
-The asset key is the model name, `event_summary`. The asset group is inferred from the model path, so a model under `models/silver/` lands in the `silver` group.
+In Dagster the asset has the model's name, `event_summary`. Its group is the folder the file is in, `silver`.
 
 ## 4. Add a dbt test
 
-Create `workflows/transforms/dbt/models/silver/schema.yml`. Each dbt test becomes a Dagster asset check on `event_summary`.
+Create `workflows/transforms/dbt/models/silver/schema.yml`. These two tests check that every row has an `event_id` and that none appears twice:
 
 ```yaml
 version: 2
@@ -114,39 +112,38 @@ models:
           - unique
 ```
 
-## 5. Compile and reload the asset graph
+## 5. Load the model into Dagster
 
-Compile the project so the manifest exists, then restart Dagster so it picks up the new assets:
+`phlo dbt compile` checks that dbt can read your files and works out how the models depend on each other. Restarting `dagster-code` then loads the result:
 
 ```bash
 uv run phlo dbt compile
 uv run phlo services restart --service dagster-code
 ```
 
-Open `http://localhost:10006` and search for `event_summary`. The asset has `dlt_events` upstream and two asset checks.
+Open `http://localhost:10006` and search for `event_summary`. You should see `dlt_events` feeding it, and two checks on it. No table exists yet.
 
-`phlo dbt compile` turns each model into the SQL that will run. It does not create tables. Use `phlo dbt run` and `phlo dbt test` for local debugging of SQL. Do not use them to populate the lakehouse, because runs made outside Dagster leave no run record, no lineage, and no asset-check results.
+## 6. Run the model
 
-## 6. Materialise the model
-
-dbt assets are daily partitioned, like ingestion assets. Materialise the model for the same partition as the source data:
+Models run for one day at a time, like the load does. Use the same day:
 
 ```bash
 uv run phlo materialize event_summary --partition 2025-01-15
 ```
 
-The run compiles the model, executes it through Trino, and evaluates the `not_null` and `unique` checks. Dagster records the materialisation, the check results, and the upstream link to `dlt_events`.
+This builds the table and then runs the two tests.
 
-## Verify
+The commands `phlo dbt run` and `phlo dbt test` also exist. Use them only to debug a query. They leave no record in Dagster, so nobody can later see what ran.
 
-Confirm that the table exists and read it:
+## 7. Read the result
+
 
 ```bash
 uv run phlo tables list
 uv run phlo trino query "select event_id, name, value from iceberg.raw.event_summary limit 10"
 ```
 
-The expected result is a table of transformed rows, a successful Dagster run for `event_summary`, and two passing asset checks.
+You should see the rows of `events` with three columns. In Dagster, the run is green and both checks pass.
 
 ## Related
 

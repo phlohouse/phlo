@@ -1,94 +1,121 @@
 # Add observability
 
-Use this guide when you need telemetry, log storage, metrics, dashboards, alerts, or the optional ClickStack alternative. The packages in this guide are preview integrations unless the package reference says otherwise.
+Phlo already keeps a record of every run: use `uv run phlo logs` and Observatory to read it. This guide adds more: a place that collects the logs, timings and measurements of all services, with charts and search.
 
-## Before you start
+Most projects do not need this at first. Add it when you want to look back over weeks, compare services, or make your own charts.
 
-Start with a working Phlo project and the default Dagster stack. Phlo emits canonical logs, metrics, and operation events through `phlo-observe`. The observability profile adds storage, dashboards, alerts, and the `phlo-observe-plugin` service. Review the support tier in [Package reference](../reference/packages.md) before enabling preview services.
+If you only want a message when something fails, you do not need this guide. See [Send alerts](send-alerts.md).
 
-## 1. Install the integrations
+## Choose what to add
 
-Add the packages you need to the project environment. The package entry points register service definitions, hooks, or observability extensions when installed.
+| Choice | What you get | State |
+| --- | --- | --- |
+| ClickStack | Logs, timings and measurements in one database, with one web page to search them. | Supported |
+| Grafana, Prometheus and Loki | Charts in Grafana, measurements in Prometheus, logs in Loki. Choose it if you already know Grafana. | Preview: expect rough edges |
+| A system you already have | Phlo sends its data there. | Depends on the system |
 
-```bash
-uv add phlo-otel phlo-alloy phlo-loki phlo-prometheus phlo-grafana phlo-alerting
-```
+If you are not sure, choose ClickStack. It is the shortest to set up.
 
-Use `phlo-clickstack` instead of the Loki and Prometheus storage path when you choose the ClickStack alternative. Phlo installs `phlo-observe-plugin` with its `defaults` extra. The plugin translates domain hook events and provides the optional Observatory ingestion service.
+## Add ClickStack
 
-## 2. Generate the service configuration
-
-Generate service files after installing the packages.
-
-```bash
-uv run phlo services init --profile observability
-```
-
-Alloy uses `ALLOY_PORT` with default `12345`. Loki uses `LOKI_PORT` with default `3100`. Prometheus uses `PROMETHEUS_PORT` with default `9090`. Grafana uses `GRAFANA_PORT` with default `3003`.
-
-ClickStack uses `CLICKSTACK_PORT` with default `18080`, `CLICKSTACK_HTTP_PORT` with default `18123`, and `CLICKSTACK_NATIVE_PORT` with default `19002`. The observer service uses `PHLO_OBSERVER_PORT` with default `10010`.
-
-## 3. Start the selected services
-
-Start only the services you selected in the generated configuration.
+In your project's folder:
 
 ```bash
+uv add phlo-clickstack
+uv run phlo services add clickstack
 uv run phlo services start
-uv run phlo services start --profile observability
-uv run phlo services status
 ```
 
-The service manifests define the observability profile and service dependencies. They do not make preview services part of the blessed-core default extra.
+Dagster and the Phlo API now send their data to it. You do not have to set anything else.
 
-## 4. Enable telemetry
-
-The local observability profile sets `OBSERVE_HTTP_ENDPOINT` to its observer and enables concise canonical event output automatically. Set the endpoint explicitly when sending events to another observer. Add a token when the endpoint requires one.
+Load something, so that there is data to see:
 
 ```bash
-export OBSERVE_HTTP_ENDPOINT=http://localhost:10010/v1/events
-export OBSERVE_HTTP_TOKEN=replace-me
+uv run phlo materialize dlt_events --partition 2025-01-15
 ```
 
-To keep the console mode in project configuration, add the settings to the top-level `env` block in `phlo.yaml`:
+Then open `http://localhost:18080`. The first time, it asks you to create an account. Search for `dlt_events` to find the run you just made.
+
+You can also query the logs with SQL. This counts the lines from each service:
+
+```bash
+uv run phlo clickstack query "SELECT ServiceName, count() FROM default.otel_logs GROUP BY 1"
+```
+
+## Add Grafana, Prometheus and Loki
+
+```bash
+uv add phlo-alloy phlo-loki phlo-prometheus phlo-grafana
+uv run phlo services init --profile observability
+uv run phlo services start --profile observability
+```
+
+A *profile* is a named group of services that Phlo leaves out unless you ask for it. Give the same `--profile observability` each time you run `services init` or `services start`.
+
+Open Grafana at `http://localhost:3003` and sign in as `admin`. This shows the password that Phlo made for your project:
+
+```bash
+uv run phlo secrets get GRAFANA_ADMIN_PASSWORD
+```
+
+What each one does:
+
+| Service | Address | What it does |
+| --- | --- | --- |
+| Grafana | `http://localhost:3003` | Shows charts and logs |
+| Prometheus | `http://localhost:9090` | Stores measurements from Trino, MinIO and Phlo's own services, such as memory used |
+| Loki | `http://localhost:3100` | Stores logs. It has no page of its own: read them in Grafana |
+| Alloy | `http://localhost:12345` | Collects the logs and passes them to Loki |
+
+If another program already uses one of these ports, [change it](../reference/configuration.md).
+
+## Send data to a system you already have
+
+Many systems accept OpenTelemetry, a common format for logs, timings and measurements. Add the package:
+
+```bash
+uv add phlo-otel
+```
+
+Then give the two Dagster services the address of your system. If `phlo.yaml` already has a `services:` section, add these lines under it instead of writing `services:` twice. The address must be one that the containers can reach, so not `localhost`:
 
 ```yaml
-env:
-  PHLO_OBSERVE_PRETTY: "true"
-  PHLO_OBSERVE_PRETTY_VERBOSE: "false"
+services:
+  dagster:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://collector.example.com:4317
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: otlp
+  dagster-code:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://collector.example.com:4317
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_LOGS_EXPORTER: otlp
 ```
 
-Run `phlo services init --profile observability` again after you change the `env` block. Pass the profile each time you regenerate the service configuration.
-
-The default pretty mode prints a concise run narrative and hides routine framework messages. Set `PHLO_OBSERVE_PRETTY_VERBOSE=true` to include secondary diagnostic events and the full framework log stream. Set `PHLO_OBSERVE_PRETTY=false` to disable formatted canonical events in the console. Set `PHLO_OBSERVE_ENABLED=false` to disable canonical event emission, including delivery to the observer.
-
-`PHLO_LOG_FORMAT=console` controls the existing structlog renderer. It does not enable the canonical pretty output.
-
-Set standard OpenTelemetry environment variables when you want traces, metrics, or logs exported through OTLP.
+`dagster` does the runs you start with `phlo materialize`, and `dagster-code` does the ones started by a schedule or in the browser. The three lines ending in `otlp` choose what to send: timings (called traces), measurements (metrics) and logs. Leave one out if you do not want it. Apply the change:
 
 ```bash
-export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317
-export OTEL_SERVICE_NAME=phlo
-export OTEL_TRACES_EXPORTER=otlp
-export OTEL_METRICS_EXPORTER=otlp
+uv run phlo services init
+uv run phlo services restart
 ```
 
-The `phlo-otel` provider reads `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME`, `OTEL_SERVICE_NAMESPACE`, `OTEL_SERVICE_VERSION`, `OTEL_SERVICE_INSTANCE_ID`, `OTEL_TRACES_EXPORTER`, `OTEL_METRICS_EXPORTER`, and `OTEL_LOGS_EXPORTER`.
-
-## 5. Configure alerts
-
-Alerts do not need the observability profile. Add one line to `phlo.yaml`, such as `alerts: ${ALERTS_URL}` after `phlo secrets set ALERTS_URL`, and the stack alerts on failed runs and checks, held approvals, failed backups and unhealthy services. See [Send alerts](send-alerts.md).
+If your system needs a key, do not write it in `phlo.yaml`. Store it with your project's secrets, in the form your system asks for:
 
 ```bash
-uv run phlo alerts status
-uv run phlo alerts test
+uv run phlo secrets set OTEL_EXPORTER_OTLP_HEADERS
 ```
 
-## Verify
+## If nothing arrives
 
-Open Grafana at the port configured by `GRAFANA_PORT`, query Prometheus at its configured port, or inspect Loki through the configured log path. For ClickStack, use the ClickStack service port and the `phlo clickstack query` inspection command.
+1. `uv run phlo services status`: every service you added should be healthy.
+2. Make a new run. Data from before you added the services is not sent.
+3. `uv run phlo logs`: look for an error about sending data.
 
 ## Related
 
+- [Send alerts](send-alerts.md)
 - [Monitor and debug](monitor-and-debug.md)
-- [Package reference](../reference/packages.md)
-- [Configuration](../reference/configuration.md)
+- [Packages](../reference/packages.md)

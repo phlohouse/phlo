@@ -1,14 +1,14 @@
 # Govern a dataset
 
-Use this guide when you need to declare ownership, consumers, and service-level expectations for a table, check governance readiness, inspect its Dataset projection, and apply an authorised transition.
+When several people use a table, they need to know who looks after it, how fresh it is and whether it is ready to use. This guide writes that down next to the code, and moves the table through review to published.
 
 ## Before you start
 
-You need a Phlo project with `phlo`, `phlo-core-plugins`, and the provider that owns the table. The durable Dataset store requires `phlo-postgres`, or you can use `--store-mode memory` for an explicit local test.
+You need a project with its services running and a table. The example uses `dlt_events` from [Build your first pipeline](../getting-started/first-pipeline.md).
 
-## 1. Declare the governance metadata
+## 1. Say who owns the table and who uses it
 
-Create or update a workflow module such as `workflows/governed_table.py`. The decorators below register governance metadata and do not replace the provider asset that materialises the table.
+Create `workflows/governed_table.py`:
 
 ```python
 import phlo
@@ -26,54 +26,57 @@ def governed_events():
     """Describe the dlt_events governance surface."""
 ```
 
-These declarations join the governance metadata for the table. Keep the table name aligned with the provider asset.
+| Setting | Meaning |
+| --- | --- |
+| `table` | The asset that writes the table. It must match exactly. |
+| `owner` | The person or team who looks after it. |
+| `consumers` | Who uses it, and for what. |
+| `sla` | What users can expect. Here, data that is at most 24 hours old. |
+| `audience` | Who it is published for. |
 
-## 2. Check readiness
+This code does not load anything. It only describes the table.
 
-Run the governance check from the project root.
+## 2. Check it
+
 
 ```bash
 uv run phlo governance check
 ```
 
-The command prints `Governance check passed` when the declarations produce no blocking warnings. It exits with status 1 when a check fails, so you can use it as a CI gate.
+`Governance check passed` means nothing important is missing. The command fails when something is, so you can also run it in CI.
 
-## 3. Inspect the Dataset projection
+## 3. See the state of the table
 
-List the canonical projections, then show one Dataset by its ID.
+Phlo calls a table with this information a dataset. List them, then look at one:
 
 ```bash
 uv run phlo dataset list
 uv run phlo dataset inspect dlt_events
 ```
 
-`phlo dataset list` requires a durable dataset state provider by default. Use `--store-mode memory` for an explicit process-local test, and do not treat that state as durable.
+Note the state. A new dataset is a `draft`.
 
-## 4. Apply a transition
+## 4. Change its state
 
-Review the current state and choose one action from the transition contract. The available actions are `claim`, `review`, `promote`, `reject`, `publish`, and `retire`.
-
-Before applying a transition, confirm the Dataset ID, current state, owner, and intended action. Transitions are authorised and audited writes, so use an explicit `--action-id` when a caller needs replayable idempotency.
+The actions are `claim`, `review`, `promote`, `reject`, `publish` and `retire`. To publish the draft:
 
 ```bash
 uv run phlo dataset transition dlt_events publish --expected-state draft --action-id publish-dlt-events-1
 ```
 
-The transition command supports `--json`, `--store-mode`, `--expected-state`, `--owner`, and `--action-id`. Use the exact state returned by `phlo dataset inspect` for compare-and-set protection.
+- `--expected-state` is the state you saw in step 3. If someone else has changed it since, the command stops.
+- `--action-id` is a name you choose. If you run the command twice with the same one, it takes effect once.
 
-## 5. Materialise through Dagster
+Phlo records who made the change and when. The person needs permission to make it, if you [decide who may do what](secure-the-stack.md#decide-who-may-do-what).
 
-Run the provider asset through Dagster after the metadata is ready.
+## 5. Load the table and look at it
+
 
 ```bash
 uv run phlo materialize dlt_events --partition 2025-01-15
 ```
 
-The Dagster run records asset metadata and checks. Observatory and the browser-safe governance read model expose the owner, consumers, SLA, access policies, and readiness evidence.
-
-## Verify
-
-Run `phlo governance check` again and inspect the Dataset projection with `phlo dataset inspect dlt_events`. Then open the Dagster UI at `http://localhost:10006` and select the asset to inspect its latest materialisation and checks.
+In Observatory, at `http://localhost:3001`, open the table. It now shows the owner, the consumers and how fresh the data should be.
 
 ## Related
 

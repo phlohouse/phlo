@@ -1,13 +1,15 @@
 # Back up and restore a lakehouse
 
-Use this runbook to back up a whole Phlo lakehouse and restore it in place. It works in any project made by `phlo init` and `phlo services init`, with no extra setup. The [backup and restore reference](../reference/backup-and-restore.md) lists exactly what is captured.
+Make a copy of everything in your lakehouse, and put it back if something goes wrong. A backup holds the tables, the databases, the project's settings and its secrets. The [backup reference](../reference/backup-and-restore.md) has the full list.
+
+You need no setup for the first four steps. The sections after them are extras: copies on another machine, a nightly schedule, and going back to an exact minute.
 
 ## Before you start
 
-- Run the commands from the project root.
+- Run the commands in your project's folder.
 - Docker (or Podman) must be running. The stack itself can be running or stopped.
-- If `phlo.yaml` keeps tables in a bucket outside the stack (an `object_store:` block), their files are not in a backup; the command says so. Keep them with the bucket's own versioning or replication. See [Keep tables in your own bucket](keep-tables-in-your-bucket.md).
-- By default the stack pauses while the backup runs: every service except PostgreSQL is stopped and then started again. To keep it serving, see [Keep the stack running](#keep-the-stack-running).
+- If your tables are in your own cloud bucket, the backup does not contain their files. Turn on versioning in the bucket itself. See [Keep tables in your own bucket](keep-tables-in-your-bucket.md).
+- The services stop while the backup runs and start again afterwards. If you cannot have that, see [Keep the stack running](#keep-the-stack-running).
 
 ## 1. Create a backup
 
@@ -15,7 +17,7 @@ Use this runbook to back up a whole Phlo lakehouse and restore it in place. It w
 uv run phlo backup create --reason "before schema change"
 ```
 
-The command prints the backup id, for example `20261202T215903Z-5216c0`, and the restore command for it. The set is written to `.phlo/backups/<id>/`.
+The command prints the backup's id, for example `20261202T215903Z-5216c0`. The files are in `.phlo/backups/<id>/`.
 
 ## 2. Verify it
 
@@ -23,7 +25,15 @@ The command prints the backup id, for example `20261202T215903Z-5216c0`, and the
 uv run phlo backup verify <backup-id>
 ```
 
-Verification checks the manifest and the SHA-256 of every file. Copy the set off the host, for example with `rsync -a .phlo/backups/<backup-id> <remote>/`, and verify the copy there too. The set contains your generated secrets. Store it like a secret. In a project that encrypts them with `phlo secrets encrypt`, the set holds only the encrypted `.phlo/secrets.sops.env`, but it still holds the data, so store it carefully. Restoring on another machine needs the project's age key there; see [Manage secrets](manage-secrets.md).
+This checks that every file is there and undamaged.
+
+A backup on the same disk does not help if the disk breaks. Copy it to another machine:
+
+```bash
+rsync -a .phlo/backups/<backup-id> <remote>/
+```
+
+The backup contains your data and your passwords, so keep it somewhere that only the right people can open. If you [encrypt your secrets](manage-secrets.md), they are encrypted in the backup too, and you need the key to restore on another machine.
 
 ## 3. See what a restore would replace
 
@@ -31,7 +41,7 @@ Verification checks the manifest and the SHA-256 of every file. Copy the set off
 uv run phlo restore <backup-id>
 ```
 
-Without `--confirm` the command only verifies the set and lists the databases, volumes and project paths it would replace, followed by the exact command to run.
+This changes nothing. It lists what would be replaced and prints the command that does it.
 
 ## 4. Restore
 
@@ -39,9 +49,11 @@ Without `--confirm` the command only verifies the set and lists the databases, v
 uv run phlo restore <backup-id> --confirm <backup-id>
 ```
 
-The restore stops the stack, replaces secrets, project state, volumes and every PostgreSQL database, checks row counts and digests against the backup, and then recreates the services that were running. Add `--no-restart` to leave the stack stopped.
+**This replaces all current data with the data in the backup.** Anything newer is lost. If you may still need it, make a backup first.
 
-To restore a copied set, pass its path instead of the id:
+Phlo stops the services, puts everything back, compares it with the backup and starts the services again. Add `--no-restart` to leave them stopped.
+
+For a backup that is somewhere else, give its path:
 
 ```bash
 uv run phlo restore /path/to/<backup-id> --confirm <backup-id>
@@ -49,7 +61,7 @@ uv run phlo restore /path/to/<backup-id> --confirm <backup-id>
 
 ## Send sets to an S3 bucket
 
-Off by default. To keep an encrypted, immutable copy off this machine, add one block to `phlo.yaml`:
+Phlo can send each backup to an S3 bucket: storage at Amazon or a service that works the same way. Add this to `phlo.yaml`:
 
 ```yaml
 backup:
@@ -60,14 +72,16 @@ backup:
     object_lock: {mode: governance, days: 30}
 ```
 
-Put the credentials in `.phlo/secrets/.env` (or the environment), never in `phlo.yaml`:
+`object_lock` stops anyone from deleting a backup for 30 days. Leave the line out if you do not want that.
+
+Store the bucket's access key. Each command asks for the value:
 
 ```bash
-BACKUP_REMOTE_ACCESS_KEY=...
-BACKUP_REMOTE_SECRET_KEY=...
+uv run phlo secrets set BACKUP_REMOTE_ACCESS_KEY
+uv run phlo secrets set BACKUP_REMOTE_SECRET_KEY
 ```
 
-Now `phlo backup create` uploads each finished set as well. Then:
+From now on, `phlo backup create` also uploads the backup. You can use the bucket directly:
 
 ```bash
 uv run phlo backup list --remote                       # sets in the bucket
@@ -78,10 +92,10 @@ uv run phlo backup push <backup-id>                    # retry an upload that fa
 
 Things to know:
 
-- Object lock can only be enabled when a bucket is created. If `bucket` already exists without it, Phlo warns and uploads without retention; create a new bucket with object lock enabled and point `bucket` at it. Governance retention can be bypassed by an account with the right permission; compliance cannot, even by the root user.
-- Pointing the endpoint at this project's own MinIO is allowed, but the backup then shares the machine with the data it protects. Phlo warns.
-- Phlo deletes remote sets only if you ask it to prune them (see [Prune old sets](#prune-old-sets)); object-locked sets stay until their retention ends.
-- `phlo doctor --security` reports whether a remote, encryption and object lock are configured.
+- A bucket gets object lock when you create it. If yours does not have it, Phlo warns you and uploads without the lock. With `governance`, an account with special permission can still delete early. With `compliance`, nobody can.
+- Do not use the MinIO of this project. The backup would be on the same machine as the data.
+- Phlo never deletes from the bucket unless you [ask it to](#prune-old-sets).
+- `uv run phlo doctor --security` tells you whether this is set up.
 
 ## If a restore fails
 
@@ -89,18 +103,18 @@ The services stay stopped and the error names the step that failed. Fix the caus
 
 ## Keep the stack running
 
-Off by default. Add to `phlo.yaml`:
+To back up while people use the data, add this to `phlo.yaml`:
 
 ```yaml
 backup:
   online: true
 ```
 
-or pass `--online` once. PostgreSQL is dumped while everything runs, then the object store is copied while it keeps serving queries. Only services that cannot be copied live (the API and Observatory) pause, for the few seconds their files take. Don't run table maintenance (snapshot expiry, orphan-file removal) during an online backup.
+For a single backup, use `uv run phlo backup create --online`. Only the API and Observatory pause, for a few seconds. Do not run [table maintenance](maintain-a-table.md) at the same time, because it deletes files that the backup may be copying.
 
 ## Schedule backups
 
-Off by default. One command installs a nightly backup in your machine's scheduler (cron on Linux and macOS, Task Scheduler on Windows) and records it in `phlo.yaml`:
+Make a backup every night. This uses the scheduler of your computer: cron on Linux and macOS, Task Scheduler on Windows.
 
 ```bash
 uv run phlo backup schedule enable                 # 02:00 every night, host local time
@@ -109,18 +123,22 @@ uv run phlo backup schedule status                 # next run, last run, any pro
 uv run phlo backup schedule disable
 ```
 
-Each run is `phlo backup run`: create a set (online if `backup.online` is set), upload it if `backup.remote` is set, and prune if `backup.retention` is set. Output goes to `.phlo/logs/backup-schedule.log`. `phlo doctor` reports a failed or missed run. The machine must be on and Docker running at the scheduled time. On macOS, a project under `~/Documents`, `~/Desktop` or `~/Downloads` needs Full Disk Access for `cron`; elsewhere it works as is.
+The computer must be on and Docker running at that time. The scheduled backup also uploads to your bucket and deletes old backups, if you have set those up.
+
+To see whether it worked, use `uv run phlo backup schedule status`, or read `.phlo/logs/backup-schedule.log`. With [alerts](send-alerts.md) on, you get a message when one fails.
+
+On macOS, do not keep the project under `~/Documents`, `~/Desktop` or `~/Downloads`, or give `cron` Full Disk Access in System Settings. Otherwise macOS does not let it read the files.
 
 ## Prune old sets
 
-Off by default: nothing is deleted until you set a policy.
+Backups stay until you say how many to keep. Add this to `phlo.yaml`:
 
 ```yaml
 backup:
   retention:
     keep_last: 7
     keep_days: 30
-    remote: true      # also prune backup.remote
+    remote: true      # also delete from the bucket
 ```
 
 ```bash
@@ -128,27 +146,34 @@ uv run phlo backup prune           # what would be deleted
 uv run phlo backup prune --apply   # delete it
 ```
 
-A set is kept if any rule keeps it. The newest set and any set an upgrade can roll back to are always kept. Scheduled runs prune automatically.
+This keeps the last 7 backups and everything from the last 30 days. Phlo never deletes the newest one, or one that you may need to undo an upgrade. Scheduled backups delete old ones by themselves.
 
 ## Recover to a point in time
 
-Off by default. Point-in-time recovery takes PostgreSQL's databases (the Nessie catalogue, Dagster and the API) back to any moment, for example just before a bad deploy dropped a table.
+A backup takes you back to when it was made. With this extra, you can go back to any minute since, for example just before someone deleted a table by mistake. Phlo keeps a running record of every change to its PostgreSQL databases, which hold the list of tables, the runs and the API's data.
+
+Turn it on, then make a backup to start from:
 
 ```bash
-uv run phlo backup pitr enable     # archive PostgreSQL's WAL; recreates PostgreSQL
-uv run phlo backup create          # a base backup to recover from
+uv run phlo backup pitr enable     # restarts PostgreSQL
+uv run phlo backup create          # the starting point
 uv run phlo backup pitr status     # how far back you can go
 ```
 
-To recover:
+To go back, give the time in UTC. The first command only shows what it will do, and the backup's id. The second does it:
 
 ```bash
-uv run phlo restore --to 2026-12-08T14:30:00Z                # shows the base backup it will use
+uv run phlo restore --to 2026-12-08T14:30:00Z                # changes nothing
 uv run phlo restore --to 2026-12-08T14:30:00Z --confirm <base-backup-id>
 ```
 
-The stack stops, the current PostgreSQL data is kept as a volume named `<volume>-before-pitr-<time>`, and PostgreSQL replays its archive up to that time. Only PostgreSQL changes: the object store keeps its files, so an Iceberg table comes back to the snapshot it had at that time. Recover to a moment within your snapshot retention window, since files that snapshot expiry removed later cannot come back. Keep scheduled backups running: recovery reaches back only to the oldest kept base backup.
+The services stop, and each table goes back to how it was at that time. Phlo keeps the current databases in a volume named `<volume>-before-pitr-<time>`, in case you want them back.
 
-## Automate it
+Two limits:
 
-`phlo backup schedule enable` covers the usual case. To drive backups from your own scheduler instead, run `phlo backup run --json`: it prints a JSON result with `status` `success` (or `skipped` when another backup is running) and exits non-zero on failure, so the scheduler can alert. With [alerts](send-alerts.md) on, a failed backup sends a `backup_failed` alert itself.
+- You can go back only as far as your oldest backup.
+- You cannot go back to a version of a table whose files have since been [deleted by maintenance](maintain-a-table.md).
+
+## Use your own scheduler
+
+If you already have a scheduler, let it run `uv run phlo backup run --json`. The result has a `status` of `success`, or `skipped` when another backup is still running. If the backup fails, so does the command.

@@ -5,7 +5,7 @@
 ## Before you start
 
 - A dbt project whose models have run at least once (see [Transform with dbt](transform-with-dbt.md)).
-- The stack running (`phlo services start`). A DuckLake project run natively needs no containers: add `--local`.
+- The services running (`phlo services start`). If your project uses DuckLake and [runs without containers](develop-natively.md), add `--local` to the commands below.
 
 ## 1. Edit the model and try it
 
@@ -42,7 +42,7 @@ Try orders_clean-1 is kept for 7 more days.
 Run: phlo try inspect orders_clean-1
 ```
 
-If a model fails, because it still reads a column you renamed for example, the try shows the error next to that model and compares the ones that were built. The command then exits with status 1, so it also works as a check in a script. `--json` returns the same result as data.
+If a model fails, for example because it still reads a column you renamed, you see the error next to that model. The models that did build are still compared. In a script, the command exits with status 1 when a model fails, and `--json` gives the result as data.
 
 A partitioned model is built for the latest complete day. Name another with `--partition 2026-12-01`.
 
@@ -74,7 +74,7 @@ uv run phlo try list
 uv run phlo try inspect orders_clean-1 --table country_totals --rows 20
 ```
 
-`inspect` compares with the live tables as they were when the try started, so the answer does not move while you think about it.
+`inspect` always compares with the live tables as they were when the try started.
 
 Columns that `access_policies` mask are shown as `(masked)`, and a table with a row filter shows counts but no rows.
 
@@ -100,19 +100,19 @@ While a try exists, table clean-up keeps the data files it reads, so storage tha
 - **Only models are built.** Sources are not loaded again, and exports downstream are not delivered. The try lists what it left out.
 - **An old live table looks like a difference.** If a live table is older than the data it reads, building it again changes it even without your edit. The try warns you and gives the command that brings it up to date.
 - **An incremental model adds to what is there.** It runs as it would live, on a copy of the live table.
-- **Fixed catalog names are refused.** A model that sets `database`, or a hook that names the live catalog, would write the live tables. The try stops before dbt starts and names the model. Use `{{ target.database }}` instead.
+- **Models must not name the live catalog.** A model that sets `database`, or a hook with the catalog's name in it, would write to the live tables. The try refuses to start and tells you which model it is. Use `{{ target.database }}` instead.
 - **Tiny float differences are ignored.** Sums of floating point numbers can differ in their last digits between two runs of the same model, so values that agree to about nine digits count as equal.
 - **Runs stay out of your history.** A try sends no alerts and leaves no run in the orchestrator. `phlo logs --runs` lists it, marked as a private copy, and `phlo why` ignores it unless you give its run id.
 
 ## Which projects can use it
 
-`phlo try` asks the installed plugins what they can do, and refuses, before anything runs, when one of them cannot take part.
+`phlo try` works with the projects below. With anything else it refuses before it runs.
 
-| Part | What it must offer | Offered by |
+| Part | What it needs | Works with |
 | --- | --- | --- |
-| Table store | Private copies, or a catalog with branches | Iceberg on Nessie; DuckLake with a SQLite or Postgres catalogue |
-| Query engine | A query catalog per copy | Trino, DuckDB |
-| Orchestrator | Runs on a private copy | Dagster |
-| Models | Building only on the copy they are given | dbt |
+| Tables | A way to make private copies | Iceberg on Nessie; DuckLake with a SQLite or Postgres catalogue |
+| Query engine | A way to query each copy | Trino, DuckDB |
+| Scheduler | A way to run on a copy | Dagster |
+| Models | A way to build only on a copy | dbt |
 
-A plugin joins in by implementing the matching capability: see [ADR 0135](../architecture/decisions/0135-try-a-model-on-a-private-copy.md).
+If you write plugins, [ADR 0135](../architecture/decisions/0135-try-a-model-on-a-private-copy.md) describes how to support it.

@@ -85,26 +85,50 @@ def test_pyiceberg_catalog_config_trusts_the_stacks_ca_when_tls_is_on(monkeypatc
     assert config["ssl"] == {"cabundle": "/stack/ca.crt"}
 
 
-def test_history_reads_as_dates_and_plain_operations(monkeypatch) -> None:
+def test_history_lists_each_commit_and_survives_deleted_metadata(monkeypatch) -> None:
+    import json
+    from datetime import UTC, datetime
+
     from click.testing import CliRunner
+    from pyiceberg.serializers import FromInputFile
     from pyiceberg.table.snapshots import Operation, Snapshot, Summary
 
     snapshot = Snapshot(
         snapshot_id=7,
         timestamp_ms=1766397066000,
         manifest_list="s3://lake/list",
-        summary=Summary(Operation.APPEND, **{"added-data-files": "1"}),
+        summary=Summary(Operation.APPEND, **{"added-data-files": "1", "total-records": "4"}),
     )
-    table = SimpleNamespace(snapshots=lambda: [snapshot])
+    when = datetime(2025, 12, 1, tzinfo=UTC)
+    versions = [
+        cli_catalog.TableVersion("bbb", when, 7, "s3://lake/new.json"),
+        cli_catalog.TableVersion("aaa", when, 6, "s3://lake/deleted.json"),
+        cli_catalog.TableVersion("999", when, 5, "s3://lake/over-the-limit.json"),
+    ]
+    table = SimpleNamespace(io=SimpleNamespace(new_input=lambda location: location))
     monkeypatch.setattr(
         cli_catalog, "_get_iceberg_catalog", lambda ref: SimpleNamespace(load_table=lambda _: table)
     )
+    monkeypatch.setattr(
+        cli_catalog.NessieResource, "table_versions", lambda _self, _name, ref: iter(versions)
+    )
 
-    shown = CliRunner().invoke(cli_catalog.catalog, ["history", "raw.orders", "--json"])
+    def read(location: str):
+        if location != "s3://lake/new.json":
+            raise FileNotFoundError(location)
+        return SimpleNamespace(snapshot_by_id=lambda _id: snapshot)
+
+    monkeypatch.setattr(FromInputFile, "table_metadata", read)
+
+    shown = CliRunner().invoke(
+        cli_catalog.catalog, ["history", "raw.orders", "--limit", "2", "--json"]
+    )
 
     assert shown.exit_code == 0, shown.output
-    assert '"operation": "append"' in shown.output
-    assert '"removed_files": "0"' in shown.output
+    newest, expired = json.loads(shown.output)
+    assert (newest["commit"], newest["operation"], newest["rows"]) == ("bbb", "append", "4")
+    assert newest["removed_files"] == "0"
+    assert (expired["commit"], expired["operation"]) == ("aaa", "expired")
     assert cli_catalog._local_time(1766397066000).startswith("2025-12-2")
 
 

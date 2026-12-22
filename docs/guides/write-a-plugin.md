@@ -1,16 +1,29 @@
 # Write a plugin
 
-This guide builds a complete service plugin, registers it with the verified entry-point group, and confirms that Phlo discovers its Compose definition.
+A plugin is a Python package that adds something to Phlo. This guide makes one that adds a service: a container that starts and stops together with the others. The first part gets a plugin working. The rest covers what a plugin needs before other people use it.
+
+If you only want to load data from somewhere new, you do not need a plugin. Write an asset: see [Ingest data](ingest-data.md).
 
 ## Before you start
 
-- You have a package workspace with `src/my_phlo_service/` and a Python environment containing `phlo`.
-- You have a Docker service image and a `service.yaml` definition that can run without project secrets.
-- You want the service to be discoverable by `phlo services list`.
+- You have a Phlo project: see [Build your first pipeline](../getting-started/first-pipeline.md).
+- You know Python, and you have written a Docker Compose file before.
+- There is a Docker image for the program you want to add. This guide uses a made-up database called MyDB.
 
-## 1. Write the service plugin
+## 1. Create the package
 
-Create `src/my_phlo_service/plugin.py`. `ServicePlugin` requires a `metadata` property and a `service_definition` property. The latter has the same shape as a package `service.yaml`.
+In your project's folder:
+
+```bash
+uv run phlo plugin create mydb --type service --path plugins/mydb
+uv add --editable plugins/mydb
+```
+
+The first command writes a small package in `plugins/mydb`. The second adds it to your project. With `--editable`, your changes take effect without installing it again.
+
+## 2. Describe the service
+
+Replace the contents of `plugins/mydb/src/phlo_mydb/plugin.py`. `metadata` says what the plugin is. `service_definition` says how to start the container, and its `compose` part is what you would write in a Docker Compose file.
 
 ```python
 from __future__ import annotations
@@ -18,7 +31,7 @@ from __future__ import annotations
 from phlo.plugins.base import PluginMetadata, ServicePlugin
 
 
-class MyDbServicePlugin(ServicePlugin):
+class MydbPlugin(ServicePlugin):
     @property
     def metadata(self) -> PluginMetadata:
         return PluginMetadata(
@@ -50,34 +63,53 @@ class MyDbServicePlugin(ServicePlugin):
         }
 ```
 
-The plugin now exposes a typed identity and a Compose fragment. The visible result is a service definition that the registry can validate before Docker starts.
+The health check matters. Phlo waits for it before it starts anything that needs your service.
 
-## 2. Register the entry point
+## 3. Check that Phlo finds it
 
-Add this exact group to `pyproject.toml`:
+```bash
+uv run phlo plugin list --type service
+uv run phlo plugin check
+uv run phlo services list
+```
+
+`mydb` should be in both lists, and `plugin check` should report no problem.
+
+Phlo finds it through these lines in the plugin's `pyproject.toml`, which `plugin create` wrote for you:
 
 ```toml
 [project.entry-points."phlo.plugins.services"]
-mydb = "my_phlo_service.plugin:MyDbServicePlugin"
+mydb = "phlo_mydb.plugin:MydbPlugin"
 ```
 
-Installing the package makes the entry point visible to `importlib.metadata`. Phlo discovers the class on the next process start.
+This is called an entry point. If you rename the class or move the file, change it here too, and run `uv sync --reinstall-package mydb`.
 
-## 3. Provide a package-local service file
+## 4. Start it
 
-For a larger definition, subclass `PackageYamlServicePlugin` and place `service.yaml` beside the package module:
+```bash
+uv run phlo services add mydb
+uv run phlo services status
+```
+
+`services add` turns the service on for this project and starts it. If it does not become healthy, read its log with `uv run phlo logs --all mydb`.
+
+## Prepare it for other people
+
+### Move the definition to a file
+
+A long definition is easier to read as YAML. Put it in a file called `service.yaml` next to `plugin.py`, and let the class load it:
 
 ```python
 from phlo.plugins.base import PackageYamlServicePlugin
 
 
-class MyDbYamlServicePlugin(PackageYamlServicePlugin):
+class MydbPlugin(PackageYamlServicePlugin):
     pass
 ```
 
-The base class loads `service.yaml` from the subclass's top-level package, so the rendered service remains versioned with the plugin package.
+The sections below add settings to this file.
 
-### Pass credentials without exposing them
+### Keep passwords out of sight
 
 Do not put a credential in `compose.environment`: Docker stores it in the
 container configuration, where `docker inspect` shows it. Declare the variable
@@ -142,11 +174,11 @@ again with `old` and `new` swapped to undo a failed rotation, so it must work
 in both directions, and return early when the credential already has `new`
 (the step that failed may or may not have changed it). A generated secret without `rotate` is not rotated.
 
-### Bound memory
+### Limit the memory
 
-Declare a memory limit for every container the plugin adds, sized for the
-service's normal workload with headroom (measure peak usage with
-`docker stats`). For a JVM, leave room above its heap. Projects can replace it
+Say how much memory each container may use, so that it cannot take everything.
+Measure it with `docker stats` while the service is busy, and add some room.
+For a Java program, the limit must be larger than its heap. Projects can replace it
 with `services.<name>.memory` or switch limits off; log rotation is applied to
 every service by Phlo, so plugins do not declare `logging`.
 
@@ -174,31 +206,6 @@ upgrade:
 
 An image change the policy does not allow blocks the upgrade plan with that
 message. Bundled PostgreSQL, Nessie, MinIO and RustFS use the same keys.
-
-## 4. Install and inspect discovery
-
-Run these in the project that uses the plugin, with the path to your package:
-
-```bash
-uv add --editable ../phlo-mydb
-uv run phlo plugin list --type services
-uv run phlo plugin inspect mydb
-uv run phlo plugin check
-uv run phlo services list
-```
-
-`plugin list` shows the discovered entry point, `plugin inspect` shows metadata, `plugin check` runs plugin diagnostics, and `services list` includes the service when its plugin loaded successfully.
-
-## 5. Use a project-local scaffold
-
-The CLI can create a plugin package inside your project:
-
-```bash
-uv run phlo plugin create mydb --type service --path plugins/mydb
-uv add --editable plugins/mydb
-```
-
-`--path` is the folder to create. `uv add` records the plugin in `pyproject.toml`, so `uv sync` keeps it installed, and your edits take effect without reinstalling.
 
 ## Extend a service image
 
@@ -273,14 +280,6 @@ AssetSpec(
 ```
 
 Only declare `phlo/full_refresh` when your run honours it.
-
-## Verify
-
-```bash
-uv run phlo plugin list --type services --json
-```
-
-The JSON envelope contains an installed `mydb` entry with its package and plugin metadata. If it is absent, check the editable install and the entry-point group before changing service code.
 
 ## Related
 

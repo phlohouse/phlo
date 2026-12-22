@@ -10495,7 +10495,7 @@
           ],
           "required": false,
           "secondary_options": [],
-          "type": "integer"
+          "type": "integer range"
         },
         {
           "default": "main",

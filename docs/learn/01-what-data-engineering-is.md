@@ -1,66 +1,67 @@
 # What data engineering is
 
-Data engineering turns changing source records into datasets that other people can trust. This post gives you a plain-language map of that work and shows how Phlo connects each responsibility to a concrete part of a project.
+Data engineering is the work of collecting data from the places where it is made and turning it into tables that people can rely on.
 
-## The problem from first principles
+## An example
 
-A source system records events for its own purpose. A shop records orders so it can fulfil them. A product records clicks so it can improve a feature. Those records are not automatically a dataset that another person can query safely. They can arrive late, change shape, contain duplicates, or describe the same thing with different names.
+A shop has a web site, a payment service and a spreadsheet of suppliers. The owner asks: how much did we sell last week, per supplier?
 
-Data engineering is the work of making those records useful beyond the system that created them. You decide what to collect, how to store it, how to change it into a useful shape, how to detect bad results, and how to explain what happened when a run fails.
+The answer is in there somewhere, but:
 
-Think of a dataset as a prepared meal rather than a bag of ingredients. The ingredients are the source rows. Preparation gives them a known recipe, a serving time, a quality check, and someone responsible for fixing the recipe when an ingredient changes. A data dump has rows. A dataset also has meaning and expectations.
+- the orders are in the web site's database, which was built to take orders, not to answer questions
+- some orders appear twice, because the web site tried again after an error
+- the payment service calls the customer `cust_id` and the web site calls it `customer`
+- the spreadsheet was last updated in March
 
-The work has several layers:
+You could copy everything into one spreadsheet and fix it by hand. That works once. Next week you do it again, and when the numbers look odd, nobody can say why.
 
-- Ingestion extracts records from a source and loads them.
-- Storage keeps those records in a table format that can be read consistently.
-- Transformation applies business logic such as joining events to customers.
-- Quality checks test whether the result is fit for use.
-- Orchestration decides what runs, when it runs, and what depends on it.
-- Serving gives people and applications a safe way to query the result.
-- Observability shows whether the system ran and whether the result is healthy.
+Data engineering does the same job in a way that you can repeat, check and explain.
 
-You do not need every layer on the first day. You do need to know which layer owns each decision. A source problem should not be fixed by weakening a quality rule. A slow query should not be fixed by deleting the evidence that the query was slow.
+## The steps
 
-## How Phlo approaches it
+| Step | What happens | In the example |
+| --- | --- | --- |
+| Ingest | Fetch data and store it | Copy new orders every night |
+| Store | Keep it in tables | One table for orders, one for suppliers |
+| Transform | Turn it into something useful | Remove double orders and add up sales per supplier |
+| Check | Look for mistakes | Every order has an amount above zero |
+| Orchestrate | Run it all in order and on time | Load at 06:00, then add up |
+| Serve | Let people use it | A chart the owner can open |
+| Observe | See whether it worked | A message when last night's load failed |
 
-Phlo gives each layer a package and a visible runtime boundary. The `phlo-dlt` package provides ingestion assets. `phlo-iceberg` provides table storage and `phlo-nessie` provides the catalogue and its branches. `phlo-dbt` turns dbt models into Dagster assets. `phlo-pandera` provides schema validation and quality checks.
+You do not need all of these on the first day. Most projects start with the first two.
 
-Dagster is the run path. Every asset runs as a Dagster run, whether you launch it with `phlo materialize`, `phlo backfill`, a schedule, or the Dagster UI. `phlo-trino` provides query access for inspection and serving. Observatory shows run and platform information, while the optional lineage and telemetry packages add views of dependencies and signals.
+## Who does what in Phlo
 
-This separation gives you a place to put each expectation. A `unique_key` on an ingestion asset describes how duplicate source rows are handled. A `merge_strategy` describes whether rows are inserted or merged. A Pandera schema describes valid columns and values. A Dagster run records which asset and partition ran. A Dataset declaration describes who owns the result and who consumes it.
+Phlo does not do each step itself. It puts together well-known tools and gives you one way to use them:
 
-Phlo also treats correctness, freshness, and cost as a connected trade-off. A result that is correct but arrives too late may still fail its purpose. A result that is fresh but wrong is worse. A result that is correct and fresh but costs more than its value needs a design change. You can call this the reliability triangle.
+| Step | Tool |
+| --- | --- |
+| Ingest | dlt |
+| Store | Iceberg, Nessie and MinIO |
+| Transform | dbt |
+| Check | Pandera |
+| Orchestrate | Dagster |
+| Serve | Trino |
+| Observe | Observatory, and `phlo logs` |
+
+Each has its own page in this series.
 
 ## Try it
 
-With [uv](https://docs.astral.sh/uv/) installed, look at the top-level command and the available project templates:
+Look at the table you made in the first tutorial. In your project's folder:
 
 ```bash
-uvx --from "phlo[defaults]" phlo --help
-uvx --from "phlo[defaults]" phlo init --list-templates
+uv run phlo trino query "select event_id, name, value from iceberg.raw.events"
 ```
 
-The first command lists the platform entry points. The second lists the built-in project starters, including `csv-batch`, `dbt-medallion`, and `observability-demo`. These commands do not start a service or create a project.
+```text
+"1-2025-01-15","alpha","10"
+"2-2025-01-15","beta","20"
+```
 
-Use the `csv-batch` template for the rest of this series. It gives the ideas a small, repeatable example without requiring a remote source system.
-
-## Mental model to keep
-
-- A source row is an input, not a trustworthy dataset.
-- A dataset needs ownership, a schema, freshness expectations, quality rules, and known consumers.
-- Each layer should answer one question and expose a signal when it cannot answer it.
-- Dagster records the normal execution path for assets.
-- Correctness comes before speed, and speed comes before cost optimisation.
-
-## Where this goes wrong
-
-- **The source changes shape.** A schema validation failure identifies the changed field before the new rows reach the published table.
-- **The same record arrives twice.** A unique key and merge strategy reveal whether the asset can safely replay the partition.
-- **A run finishes but the table is stale.** Freshness checks and asset status show that a successful process did not meet the dataset's timing expectation.
-- **A consumer cannot explain a number.** Lineage and the Dagster asset graph show which upstream asset and partition produced the result.
-- **A query becomes expensive.** Trino query behaviour and Dagster run durations provide evidence for a partition or model change instead of guesswork.
+Now look at where it came from. Open `data/events.csv`. It has the same two records. Between the file and the table, Phlo fetched the rows, checked them, gave each one an id and stored them. The next pages go through those steps one at a time.
 
 ## Next
 
-Continue with [Your first Phlo project](02-your-first-phlo-project.md) to see where the layers live in a generated project. For the complete hands-on setup, use [Build your first pipeline](../getting-started/first-pipeline.md).
+[Your first Phlo project](02-your-first-phlo-project.md) looks at the files and services you have.
