@@ -71,8 +71,10 @@ build_rules() {
         fi
         {
             # Every line but the last, the object's closing brace.
-            local lines
-            mapfile -t lines <"$source_dir/access-control.json"
+            local line lines=()
+            while IFS= read -r line || [ -n "$line" ]; do
+                lines+=("$line")
+            done <"$source_dir/access-control.json"
             if ((${#lines[@]} > 1)); then
                 printf '%s\n' "${lines[@]:0:${#lines[@]}-1}"
             fi
