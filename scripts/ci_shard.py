@@ -119,3 +119,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     unplanned = sorted({str(item.path) for item in items if item.path.resolve() not in plan})
     if unplanned:
         raise pytest.UsageError(f"No CI shard owns these test files: {unplanned}")
+    # Start slow files first, so that no worker is left alone with one at the end.
+    root = config.rootpath
+    names = {item.path: item.path.relative_to(root).as_posix() for item in items}
+    items.sort(key=lambda item: -SLOW_FILES.get(names[item.path], 0))

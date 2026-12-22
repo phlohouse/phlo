@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -154,20 +155,29 @@ def test_rehearsal_starts_for_every_local_action_a_release_uses() -> None:
     assert not re.search(pattern[1], ".github/actions/python-workspace/action.yml")
 
 
-@pytest.mark.parametrize(
-    "answers,polls,warned",
-    [
-        (
-            ["[]", '[{"id": 1, "status": "in_progress"}]', '[{"id": 1, "status": "completed"}]'],
-            3,
-            0,
-        ),
-        (['[{"id": 1, "status": "completed"}, {"id": 2, "status": "queued"}]', None], 9, 1),
-    ],
-    ids=["waits-until-finished", "newest-run-unfinished-then-unreachable"],
+PASSED = '[{"id": 1, "status": "completed", "conclusion": "success"}]'
+RUNNING = '[{"id": 1, "status": "in_progress", "conclusion": null}]'
+FAILED_THEN_RERUN = (
+    '[{"id": 1, "status": "completed", "conclusion": "success"},'
+    ' {"id": 2, "status": "completed", "conclusion": "failure"}]'
 )
-def test_the_wait_ends_when_the_newest_required_check_has_finished(
-    monkeypatch, capsys, answers, polls, warned
+UNFINISHED_RERUN = (
+    '[{"id": 1, "status": "completed", "conclusion": "failure"},'
+    ' {"id": 2, "status": "queued", "conclusion": null}]'
+)
+
+
+@pytest.mark.parametrize(
+    "answers,polls,code,message",
+    [
+        (["[]", RUNNING, PASSED], 3, 0, "has passed"),
+        ([RUNNING, FAILED_THEN_RERUN], 2, 1, "::error::"),
+        ([UNFINISHED_RERUN, None], 9, 0, "::warning::"),
+    ],
+    ids=["passed", "newest-failed", "unfinished-then-unreachable"],
+)
+def test_optional_lanes_start_once_the_newest_required_check_has_passed(
+    monkeypatch, capsys, answers, polls, code, message
 ) -> None:
     spec = importlib.util.spec_from_file_location(
         "wait_for_required_check", ROOT / "scripts/wait_for_required_check.py"
@@ -185,11 +195,13 @@ def test_the_wait_ends_when_the_newest_required_check_has_finished(
         body = "" if failed else f'{{"check_runs": {answer}}}'
         return subprocess.CompletedProcess(command, int(failed), body, "502" if failed else "")
 
+    def sleep(seconds: float) -> None:
+        clock[0] += seconds
+
     monkeypatch.setenv("GITHUB_REPOSITORY", "phlohouse/phlo")
-    monkeypatch.setattr(module.subprocess, "run", run)
-    monkeypatch.setattr(module.time, "monotonic", lambda: clock[0])
-    monkeypatch.setattr(module.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s))
+    monkeypatch.setattr(module, "subprocess", SimpleNamespace(run=run))
+    monkeypatch.setattr(module, "time", SimpleNamespace(monotonic=lambda: clock[0], sleep=sleep))
     monkeypatch.setattr(sys, "argv", ["wait", "a" * 40, "--timeout", "2", "--interval", "15"])
-    module.main()
+    assert module.main() == code
     assert len(calls) == polls
-    assert capsys.readouterr().out.count("::warning::") == warned
+    assert message in capsys.readouterr().out

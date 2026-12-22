@@ -26,7 +26,8 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ".github/workflows/pr.yml"
 SCHEMA = "phlo.merge-validation/v1"
 AGGREGATE = "pr / required"
-# PRs leave these to the merge queue, which runs them even when it reuses a PR run.
+# Most PRs leave these to the merge queue, which runs them unless the PR run it
+# reuses passed every group.
 ISOLATED_PREFIX = "ci / python / package tests ("
 
 

@@ -14,15 +14,16 @@ reuses a PR run that already passed every lane on the identical tree (below).
 When main has not moved since a PR's run, the merge queue entry is the same
 bytes the PR already tested. The queue then reuses that run instead of
 repeating it, and runs only the dependency-risk and container lanes against the
-queue base, plus the isolated package tests unless the PR passed those too. Reuse needs all of these, or the
-entry gets the full run: a same-repository PR; the PR's latest validation run is
-completed, green and under 24 hours old; it ran every configured job except the
-isolated package tests; it recorded the tree it tested and that tree equals the queue
+queue base, plus the isolated package tests unless the PR passed every group of
+those too. Reuse needs all of these, or the entry gets the full run: a
+same-repository PR; the PR's latest validation run is completed, green and under
+24 hours old; it ran every configured job, where only the isolated package tests
+may be missing; it recorded the tree it tested and that tree equals the queue
 commit's tree; and the PR head merged onto the queue base produces that tree.
 Main then accepts that queue entry the same way: it re-proves the named PR run
 (fresh, complete, green, same tree), the isolated package tests in whichever run
-had them, and the queue run's dependency assessment, so the suite runs once per change. Past 24 hours, or if anything differs, main
-runs full validation itself.
+had them, and the queue run's dependency assessment, so the suite runs once per
+change. Past 24 hours, or if anything differs, main runs full validation itself.
 
 Isolated package tests run each package in its own dependency environment. The
 workspace coverage shards already run those tests, so the isolated groups only
@@ -73,7 +74,9 @@ than building, and pushed out the one that every PR can use.
 The slow live-stack lanes start only when `pr / required` has finished, so they
 don't take runners from the checks a merge waits for. **Optional checks**
 (`optional-checks.yml`) starts them, and Release Rehearsal waits the same way.
-They can therefore finish after an auto-merged PR has merged. If your change
+If `pr / required` fails, they don't start, because the fix brings a new run; if a
+re-run of `pr / required` passes instead, re-run the failed wait job as well.
+They can finish after an auto-merged PR has merged. If your change
 needs one of them, wait for its result before you turn on auto-merge.
 `LANE_PATHS` in `scripts/select_optional_lanes.py` lists the changes that start
 each lane.

@@ -42,7 +42,7 @@ def select(paths: set[str], root: Path = ROOT) -> dict[str, object]:
     package groups add a check of each package's declared dependencies. They
     run for an empty diff (the merge queue, manual runs and nightly) and when a
     PR changes a dependency manifest or the groups themselves. The merge queue
-    always runs them, also when it reuses a PR run for the other lanes.
+    runs them unless it reuses a PR run that passed every group.
     """
     groups = {
         group: packages.split()
