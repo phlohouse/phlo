@@ -199,3 +199,11 @@ def test_expired_history_goes_but_the_newest_run_of_each_asset_stays(shop, asset
     assert engine.forget_expired(shop.store, shop.settings) == 1
     assert shop.store.launch(old) is None
     assert shop.store.launch(new) is not None
+
+
+def test_a_group_that_answers_for_an_asset_it_was_not_asked_for_fails(shop, asset):
+    group = _group({"a": "success", "other": "success"})
+    shop.add(asset("a", group=group), asset("b", group=group), asset("other"))
+    launch = shop.plan("a")
+    assert shop.run(launch) == "failed"
+    assert "returned outcomes for unselected assets: ['other']" in shop.errors(launch)["a"]

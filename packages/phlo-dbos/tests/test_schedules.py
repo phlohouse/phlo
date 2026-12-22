@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import time
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import pytest
 from phlo.capabilities.specs import PartitionSpec, WatchSpec
+from phlo.exceptions import PhloConfigError
 
 from phlo_dbos import schedules as module
 from phlo_dbos.schedules import Schedules
@@ -112,6 +114,15 @@ class _Never(dict):
 
     def __setitem__(self, key, value):
         super().__setitem__(key, 0.0)
+
+
+@pytest.mark.parametrize("key", ["written_elsewhere", "misspelt"])
+def test_a_watch_with_an_asset_that_cannot_run_is_refused_on_load(shop, asset, key):
+    outside = replace(asset("written_elsewhere"), run=None)
+    watch = WatchSpec(fn=lambda: None, interval_seconds=1, with_assets=(key,))
+    shop.add(outside, asset("a", watch=watch))
+    with pytest.raises(PhloConfigError, match=f"a watches with {key}"):
+        Schedules(shop.project, shop.store, lambda _line: None)
 
 
 def test_a_poll_that_fails_is_reported_and_tried_again(shop, asset):

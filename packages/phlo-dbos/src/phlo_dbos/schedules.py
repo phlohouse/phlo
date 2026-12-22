@@ -71,6 +71,7 @@ class Schedules:
         from phlo.retention import collect_policies
 
         assets = list(self.project.assets.values())
+        runnable = {spec.key for unit in self.project.units for spec in unit}
         for spec in assets:
             if not _scheduled(spec):
                 continue
@@ -83,11 +84,11 @@ class Schedules:
                 self._crons.setdefault(schedule.expression, (schedule, []))[1].append(spec.key)
             if spec.run.watch:
                 selected = [spec.key, *spec.run.watch.with_assets]
-                unknown = [key for key in selected if key not in self.project.assets]
-                if unknown:
+                refused = [key for key in selected if key not in runnable]
+                if refused:
                     raise PhloConfigError(
-                        message=f"{spec.key} watches with {', '.join(unknown)}, which is not a "
-                        "phlo asset in this project."
+                        message=f"{spec.key} watches with {', '.join(refused)}, which is not an "
+                        "asset phlo can run in this project."
                     )
                 self._watches[spec.key] = resolve_selection(",".join(selected), assets)
         self._pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="phlo-watch")
