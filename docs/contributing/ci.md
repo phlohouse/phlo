@@ -249,9 +249,10 @@ upgrade for a BOM that is not a rehearsal. It is not part of
 `pr / required`, but a red rehearsal on the ReleaseX PR means the release will
 fail.
 
-Scheduled Nightly and Release Rehearsal failures open, or comment on, one
-issue per workflow (`ci: nightly is failing`,
-`ci: nightly release rehearsal is failing`), assigned to the maintainer. The
+Scheduled Nightly, Release Rehearsal and mutation test failures open, or
+comment on, one issue per workflow (`ci: nightly is failing`,
+`ci: nightly release rehearsal is failing`,
+`ci: weekly mutation tests are failing`), assigned to the maintainer. The
 next green scheduled run, or a green manual run on `main`, closes the issue
 with a link to that run; nobody closes it by hand.
 
