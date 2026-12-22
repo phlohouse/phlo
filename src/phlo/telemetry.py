@@ -1268,7 +1268,8 @@ def rows_written(metadata: Mapping[str, Any]) -> int | None:
     """How many rows an asset wrote, from its result's metadata; None when it does not say.
 
     ``rows_inserted`` is what table stores return from a write. A merge that
-    tells new keys from changed ones also returns ``rows_updated``.
+    tells new keys from changed ones also returns ``rows_updated``. A
+    ``row_count`` is the table's total, not what the run wrote, so it is not read.
     """
 
     def count(name: str) -> int | None:
@@ -1280,13 +1281,11 @@ def rows_written(metadata: Mapping[str, Any]) -> int | None:
     inserted = count("rows_inserted")
     if inserted is not None:
         return inserted + (count("rows_updated") or 0)
-    for name in ("rows_out", "rows_loaded", "rows_merged", "rows", "row_count"):
+    for name in ("rows_out", "rows_loaded", "rows_merged", "rows"):
         value = count(name)
         if value is not None:
             return value
-    # Dagster's own name for a table's total, the closest an asset that only
-    # reports that comes to saying what it wrote.
-    return count("dagster/row_count")
+    return None
 
 
 def orchestrator_materialization(

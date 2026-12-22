@@ -256,6 +256,7 @@ def collect_asset(root: Path, asset_name: str, *, runs: int = 10) -> AssetMetric
         return None
     asset_runs, _took = _read(root, recent)
     metrics = AssetMetrics(asset_name=asset_name)
+    sized = False
     for run in recent:
         found = asset_runs.get((run.run_id, asset_name)) or _AssetRun(run=run)
         metrics.runs.append(
@@ -270,7 +271,9 @@ def collect_asset(root: Path, asset_name: str, *, runs: int = 10) -> AssetMetric
                 bytes_written=found.bytes if found.writes else None,
             )
         )
-        if metrics.table_bytes is None:
+        if found.writes and not sized:
+            # Only the last write says how big the table is now.
+            sized = True
             metrics.table_bytes = found.table_bytes
     durations = [r.duration_seconds for r in metrics.runs if r.duration_seconds is not None]
     if durations:

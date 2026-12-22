@@ -219,6 +219,16 @@ def test_asset_metrics_average_its_recent_runs(journal: Journal) -> None:
     assert last is not None and [run.run_id for run in last.runs] == ["c"]
 
 
+def test_table_size_is_not_taken_from_an_older_write(journal: Journal) -> None:
+    journal.run("a", _ago(days=2), size=100)
+    journal.run("b", _ago(days=1), rows=1)
+    journal.run("c", _ago(hours=1), outcome="failure")
+
+    metrics = collect_asset(journal.root, "dlt_events")
+
+    assert metrics is not None and metrics.table_bytes is None
+
+
 def test_asset_without_runs_is_not_an_empty_answer(journal: Journal) -> None:
     journal.run("a", _ago(hours=1))
     assert collect_asset(journal.root, "nope") is None
@@ -243,7 +253,7 @@ def test_prometheus_text_leaves_out_unknown_numbers(journal: Journal) -> None:
         ({"rows_loaded": 0, "status": "no_data"}, 0),
         ({"rows_merged": 4}, 4),
         ({"rows_out": 6}, 6),
-        ({"dagster/row_count": 8}, 8),
+        ({"dagster/row_count": 8, "row_count": 8}, None),
         ({"rows_inserted": None}, None),
         ({"rows_out": True}, None),
         ({}, None),
