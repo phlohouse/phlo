@@ -712,3 +712,49 @@ def test_a_cause_of_several_lines_stays_under_its_heading() -> None:
     first = next(line for line in lines if "Database Error" in line)
     second = lines[lines.index(first) + 1]
     assert second.index("Column") == first.index("Database")
+
+
+def test_assets_built_by_one_task_are_steps_of_their_own() -> None:
+    failed = {"message": "no such table", "exception_type": "AssetRunFailed"}
+    tree = build_run_tree(
+        RUN,
+        [
+            _event(
+                "pipeline.step",
+                at="01.000",
+                span="group",
+                asset=None,
+                duration_ms=9000,
+                outcome="failure",
+                attributes={"step": "materialize"},
+                error=failed,
+            ),
+            _event(
+                "pipeline.step",
+                at="09.000",
+                span="good",
+                parent="group",
+                asset="orders",
+                duration_ms=1,
+                attributes={"step": "materialize", "work_ms": 3400},
+            ),
+            _event(
+                "pipeline.step",
+                at="09.100",
+                span="bad",
+                parent="group",
+                asset="customers",
+                duration_ms=1,
+                outcome="failure",
+                error=failed,
+            ),
+        ],
+    )
+
+    assert {step.key: step.failed for step in tree.steps} == {
+        "materialize": True,
+        "orders": False,
+        "customers": True,
+    }
+    cause = tree.only({"customers"}).cause()
+    assert cause is not None and cause.message == "no such table"

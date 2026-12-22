@@ -153,6 +153,7 @@ def _read(
     wanted = {run.run_id: run for run in runs}
     found: dict[tuple[str, str], _AssetRun] = {}
     took: dict[str, float] = {}
+    noted: dict[str, str] = {}
     events = []
     for event in journal.iter_events(root, since=since):
         run_id = journal.event_run_id(event)
@@ -162,9 +163,10 @@ def _read(
         if name == _RUN_EVENT:
             # The run's own process notes its result first; an orchestrator's
             # sensor may report it again later.
-            spent = event.get("duration_ms")
-            if isinstance(spent, int | float):
-                took.setdefault(run_id, float(spent) / 1000.0)
+            spent, at = event.get("duration_ms"), str(event.get("observed_at") or "")
+            if isinstance(spent, int | float) and at < noted.get(run_id, "~"):
+                noted[run_id] = at
+                took[run_id] = float(spent) / 1000.0
             continue
         asset = _mapping(event.get("correlation")).get("asset_key")
         if asset and asset in wanted[run_id].assets:

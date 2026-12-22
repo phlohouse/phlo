@@ -30,6 +30,7 @@ from phlo.logging import get_logger, setup_logging
 from phlo.orchestrators.execution import (
     NonRetryableRunError,
     failure_detail,
+    measured_work,
     refuse_unapproved_publish,
     run_asset_function,
     run_group_function,
@@ -190,6 +191,28 @@ def _report(
             {"asset": asset_key, "partition": runtime.partition_key, "metadata": {}}
         )
     return summary
+
+
+def _report_member(
+    spec: AssetSpec, runtime: AirflowRuntime, outcomes: Iterable[Any]
+) -> dict[str, Any]:
+    """Report one asset of a group as a step of its own.
+
+    The group is one Airflow task, so without this no event says how each of
+    its assets ended or how long it took.
+    """
+    results = list(outcomes)
+    with (
+        phlo_observe.orchestrator_run_scope(
+            PRODUCER,
+            run_id=runtime.run_id,
+            job_name=runtime.dag_id,
+            asset_key=spec.key,
+            partition_key=runtime.partition_key,
+        ),
+        phlo_observe.orchestrator_step(PRODUCER, name="materialize", **measured_work(results)),
+    ):
+        return _report(spec, runtime, results, asset_key=spec.key)
 
 
 def _record_checks(runtime: AirflowRuntime, asset_key: str, checks: list[dict[str, Any]]) -> None:
@@ -369,7 +392,7 @@ def run_group(
         by_key = {spec.key: spec for spec in members}
         for key, outcomes in result.outcomes.items():
             try:
-                summaries.append(_report(by_key[key], runtime, outcomes, asset_key=key))
+                summaries.append(_report_member(by_key[key], runtime, outcomes))
             except AssetRunFailed as failed:
                 failures.append(str(failed))
         if result.error:

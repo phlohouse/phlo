@@ -1243,6 +1243,8 @@ def orchestrator_run_scope(
 def orchestrator_step(producer: str, *, name: str | None = None, **attributes: Any) -> Any:
     """Wrap one orchestrator task; emits ``pipeline.step`` when it ends."""
     attrs = {key: value for key, value in attributes.items() if value is not None}
+    if name is not None:
+        attrs.setdefault("step", name)
     return _Announced(
         observe("pipeline.step", category="pipeline", attributes=attrs, producer=producer),
         "step",

@@ -234,6 +234,50 @@ def test_a_group_dag_run_builds_only_the_assets_it_was_asked_for():
     ]
 
 
+def test_each_asset_of_a_group_reports_its_own_step(monkeypatch):
+    from contextlib import contextmanager
+
+    from phlo.capabilities.specs import RunGroupResult, RunGroupSpec
+
+    scope: list[str | None] = []
+    steps = []
+
+    @contextmanager
+    def run_scope(_producer, *, asset_key=None, **_ids):
+        scope.append(asset_key)
+        try:
+            yield
+        finally:
+            scope.pop()
+
+    @contextmanager
+    def step(_producer, *, name=None, **attributes):
+        asset = scope[-1]
+        try:
+            yield SimpleNamespace(set=lambda **_: None)
+        except Exception:
+            steps.append((asset, "failed", attributes.get("work_ms")))
+            raise
+        steps.append((asset, "ok", attributes.get("work_ms")))
+
+    monkeypatch.setattr(execution.phlo_observe, "orchestrator_run_scope", run_scope)
+    monkeypatch.setattr(execution.phlo_observe, "orchestrator_step", step)
+    outcomes = {
+        "stg_events": [MaterializeResult(metadata={"transform_duration_ms": 40})],
+        "orders": [MaterializeResult(status="failure", metadata={"transform_duration_ms": 7})],
+    }
+    group = RunGroupSpec(name="dbt", fn=lambda *_: RunGroupResult(outcomes=outcomes))
+    members = [
+        AssetSpec(key=key, group=None, description=None, run=RunSpec(fn=None, group=group))
+        for key in outcomes
+    ]
+
+    with pytest.raises(execution.AssetRunFailed):
+        execution.run_group(group, members, {}, **_context())
+
+    assert steps == [("stg_events", "ok", 40), ("orders", "failed", 7), (None, "failed", None)]
+
+
 def test_a_group_dag_run_refuses_assets_of_another_dag():
     seen: list[frozenset[str]] = []
     group, members = _group_members(seen)

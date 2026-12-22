@@ -10,3 +10,5 @@
 - phlo-dagster, phlo-airflow: runs record how many rows a load wrote (`rows_inserted` was not read), so run records and the observer show them
 - phlo-airbyte: a sync's row count is recorded in the run
 - phlo-iceberg, phlo-ducklake: each write records its size and the size of the table after it; DuckLake writes now appear as commits in `phlo logs --run`
+- phlo-airflow: each asset of a grouped build (a dbt project) records its own result and duration in the run, so one failed model no longer reads as every model failing
+- phlo: `phlo why <asset>` explains a failed asset of a grouped Airflow build instead of saying it did not run, and `phlo logs --run` lists each asset of the build as a step

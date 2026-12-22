@@ -401,6 +401,8 @@ def event_node(event: Mapping[str, Any]) -> Node:
     error = event.get("error")
     if name == STAGE_EVENT:
         label = str(attrs.get("stage") or "stage")
+    elif name == STEP_EVENT:
+        label = step_key(event)
     elif name == LOG_EVENT:
         label = str(attrs.get("level") or event.get("severity") or "info").lower()
     else:
@@ -519,7 +521,11 @@ def build_run_tree(run_id: str, events: Iterable[Mapping[str, Any]]) -> RunTree:
         span = str(correlation.get("span_id") or "")
         parent = str(correlation.get("parent_span_id") or "")
         if owners.get(span) is node:
-            if parent and parent in owners:
+            # One task may build several assets; each of them is a step of the run.
+            in_group = node.kind == "step" and not _correlation(owner_events.get(parent, {})).get(
+                "asset_key"
+            )
+            if parent and parent in owners and not in_group:
                 owners[parent].children.append(node)
             elif node.kind == "step":
                 step = steps.setdefault(step_key(event), Step(key=step_key(event)))

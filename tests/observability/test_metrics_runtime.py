@@ -193,7 +193,8 @@ def test_step_that_passed_on_a_retry_did_not_fail(journal: Journal) -> None:
 
 def test_run_reported_twice_keeps_its_own_duration(journal: Journal) -> None:
     journal.run("a", _ago(hours=1), seconds=2)
-    journal.event("a", "pipeline.run", _ago(minutes=30), duration_ms=90_000, process=2)
+    # The later report is in the file that is read first.
+    journal.event("a", "pipeline.run", _ago(minutes=30), duration_ms=90_000, process=0)
 
     assert collect_summary(journal.root, now=NOW).p99_duration_seconds == 2.0
 
