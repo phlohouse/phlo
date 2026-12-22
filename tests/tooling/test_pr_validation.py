@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -15,7 +16,6 @@ SPEC = importlib.util.spec_from_file_location("ci_shard", ROOT / "scripts/ci_sha
 assert SPEC and SPEC.loader
 SHARD = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(SHARD)
-shard_for = SHARD.shard_for
 
 
 def workflow(name):
@@ -478,14 +478,61 @@ def test_container_lint_attempts_all_selected_files_and_preserves_failure(tmp_pa
     assert (tmp_path / "calls").read_text().splitlines() == ["first", "second"]
 
 
-def test_shards_are_disjoint_complete_and_keep_module_fixtures_together() -> None:
-    nodes = {f"tests/test_{i}.py::test_case[{j}]" for i in range(100) for j in range(3)}
-    shards = [{node for node in nodes if shard_for(node, 3) == index} for index in range(3)]
-    assert all(shards)
-    assert set.union(*shards) == nodes
-    assert sum(map(len, shards)) == len(nodes)
-    for i in range(100):
-        assert len({shard_for(f"tests/test_{i}.py::test_case[{j}]", 3) for j in range(3)}) == 1
+def _run_shard(root: Path, index: int, *arguments: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "-m", "pytest", "-p", "scripts.ci_shard", "-q", "-s", *arguments]
+        + [f"--ci-shard-index={index}", "--ci-shard-count=3"],
+        cwd=root,
+        env={
+            **os.environ,
+            "PYTHONPATH": str(ROOT),
+            "PYTEST_ADDOPTS": "",
+            "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def test_each_test_file_is_imported_and_run_by_exactly_one_shard(tmp_path) -> None:
+    (tmp_path / "pytest.ini").write_text("[pytest]\ntestpaths = tests packages/*/tests\n")
+    files = {f"tests/test_{i}.py" for i in range(9)} | {
+        "packages/one/tests/test_same.py",
+        "packages/two/tests/deeper/test_same.py",
+    }
+    for name in files:
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"print('imported {name}')\ndef test_case():\n    print('ran {name}')\n")
+
+    seen: list[str] = []
+    for index in range(3):
+        result = _run_shard(tmp_path, index, "--import-mode=importlib")
+        assert result.returncode == 0, result.stdout + result.stderr
+        imported = re.findall(r"imported (\S+)", result.stdout)
+        assert imported
+        assert sorted(imported) == sorted(re.findall(r"ran (\S+)", result.stdout))
+        seen += imported
+    assert sorted(seen) == sorted(files)
+
+
+def test_a_test_outside_the_shard_plan_stops_the_run(tmp_path) -> None:
+    (tmp_path / "conftest.py").write_text(
+        "import pytest\n"
+        "def pytest_collect_file(file_path, parent):\n"
+        "    if file_path.name == 'extra.py':\n"
+        "        return pytest.Module.from_parent(parent, path=file_path)\n"
+    )
+    (tmp_path / "extra.py").write_text("def test_case():\n    pass\n")
+    (tmp_path / "test_known.py").write_text("def test_case():\n    pass\n")
+    result = _run_shard(tmp_path, 0)
+    assert result.returncode != 0
+    assert "No CI shard owns" in result.stdout + result.stderr
+
+
+def test_slow_files_listed_for_balance_still_exist() -> None:
+    assert [name for name in SHARD.SLOW_FILES if not (ROOT / name).is_file()] == []
 
 
 def test_supported_python_versions_run_on_prs_or_nightly() -> None:
@@ -609,13 +656,17 @@ def _select_step(job: dict) -> dict:
     return next(step for step in job["steps"] if step.get("id") == "select")
 
 
-def test_a_reused_queue_entry_runs_the_isolated_tests_and_the_cheap_lanes(tmp_path) -> None:
+@pytest.mark.parametrize("package_tests_reused", ["false", "true"])
+def test_a_reused_queue_entry_runs_the_isolated_tests_and_the_cheap_lanes(
+    tmp_path, package_tests_reused
+) -> None:
     pr = workflow("pr.yml")
     changes = pr["jobs"]["changes"]
     output = tmp_path / "output"
     env = dict(
         os.environ,
         REUSED="true",
+        PACKAGE_TESTS_REUSED=package_tests_reused,
         EVENT_NAME="merge_group",
         GITHUB_OUTPUT=str(output),
         GITHUB_STEP_SUMMARY=str(tmp_path / "summary"),
@@ -623,15 +674,12 @@ def test_a_reused_queue_entry_runs_the_isolated_tests_and_the_cheap_lanes(tmp_pa
     subprocess.run(["bash", "-c", _select_step(changes)["run"]], cwd=ROOT, env=env, check=True)
     values = dict(line.split("=", 1) for line in output.read_text().splitlines())
     selection = json.loads(values["selection"])
-    # PRs leave the isolated package tests to the queue, reused or not.
-    assert {entry["group"] for entry in selection["groups"]} == {
-        "platform",
-        "orchestrators",
-        "data",
-        "api",
-        "runtime",
-        "interfaces",
-    }
+    # Most PRs leave the isolated package tests to the queue; only those a PR
+    # passed itself on the same bytes are not repeated.
+    every_group = {"platform", "orchestrators", "data", "api", "runtime", "interfaces"}
+    assert {entry["group"] for entry in selection["groups"]} == (
+        set() if package_tests_reused == "true" else every_group
+    )
     assert not any(
         selection[lane] for lane in ("python", "frontend", "integration", "docs", "mutation")
     )

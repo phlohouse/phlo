@@ -381,7 +381,22 @@ def test_queue_reuses_a_full_green_pr_run_on_the_identical_tree(tmp_path, monkey
         "head": HEAD,
         "run_id": 88,
         "run_attempt": 1,
+        "package_tests": False,
     }
+
+
+@pytest.mark.parametrize("conclusion", ["success", "skipped", "failure"])
+def test_queue_skips_package_tests_only_when_the_pr_passed_them(tmp_path, monkeypatch, conclusion):
+    jobs = [
+        {"name": name, "status": "completed", "conclusion": "success", "head_sha": HEAD}
+        for name in ("ci / core", "pr / required")
+    ]
+    jobs.append(
+        {"name": ISOLATED, "status": "completed", "conclusion": conclusion, "head_sha": HEAD}
+    )
+    decision = tree_reuse_setup(tmp_path, monkeypatch, jobs=jobs)
+    assert decision["reused"] is True
+    assert decision["package_tests"] is (conclusion == "success")
 
 
 @pytest.mark.parametrize(
@@ -538,6 +553,30 @@ def test_main_reuses_a_queue_entry_that_reused_the_identical_pr_run(tmp_path, mo
         "run_id": 71,
         "run_attempt": 1,
     }
+
+
+@pytest.mark.parametrize("passed_on_pr", [True, False])
+def test_main_requires_the_package_tests_the_queue_left_to_the_pr(
+    tmp_path, monkeypatch, passed_on_pr
+):
+    names = ["ci / core", "pr / required"] + [ISOLATED] * passed_on_pr
+    result = main_reuse_setup(
+        tmp_path,
+        monkeypatch,
+        decision={
+            "reused": True,
+            "tree": TREE,
+            "head": HEAD,
+            "run_id": 88,
+            "package_tests": True,
+        },
+        jobs=[
+            {"name": name, "status": "completed", "conclusion": "success", "head_sha": HEAD}
+            for name in names
+        ],
+        isolated="skipped",
+    )
+    assert result["reused"] is passed_on_pr
 
 
 @pytest.mark.parametrize(

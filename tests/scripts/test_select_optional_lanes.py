@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -51,6 +52,7 @@ def test_without_a_base_every_job_runs() -> None:
         ({"packages/phlo-removed/tests/test_live_removed.py"}, []),
         ({LANES.LIVE_WORKFLOW}, ["phlo-postgrest"]),
         ({"scripts/select_optional_lanes.py"}, ["phlo-postgrest"]),
+        ({LANES.OPTIONAL_WORKFLOW}, ["phlo-postgrest"]),
         (
             {LANES.LIVE_WORKFLOW, "packages/phlo-gcs/tests/test_live_gcs.py"},
             ["phlo-gcs"],
@@ -95,3 +97,99 @@ def test_nightly_still_runs_both_lanes_in_full() -> None:
             steps[-1]["env"]["BASE"]
             == "${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}"
         )
+
+
+WORKFLOWS = ROOT / ".github/workflows"
+
+
+@pytest.mark.parametrize(
+    "paths,expected",
+    [
+        ({"docs/index.md", "src/phlo/cli/main.py"}, []),
+        ({"src/phlo/orchestrators/wap/deep/er/manifest.py"}, ["wap-matrix"]),
+        ({"packages/phlo-dagster/src/phlo_dagster/wap_runs.py"}, ["wap-matrix"]),
+        ({"packages/phlo-dagster/src/phlo_dagster/deeper/wap_runs.py"}, []),
+        ({"packages/phlo-hasura/tests/test_live_hasura.py"}, ["live-packages"]),
+        ({"scripts/run_golden_path.py"}, ["ducklake-stack"]),
+        (
+            {"src/phlo/backup/plan.py", "packages/phlo-duckdb/README.md"},
+            ["ducklake-stack", "transform-stack"],
+        ),
+    ],
+)
+def test_a_change_starts_only_the_lanes_it_can_break(paths, expected) -> None:
+    assert LANES.optional_lanes(paths) == expected
+
+
+def test_optional_lanes_wait_for_the_required_checks() -> None:
+    """Every lane is wired to its selection, and none takes a runner early."""
+    jobs = yaml.safe_load((WORKFLOWS / "optional-checks.yml").read_text())["jobs"]
+    assert set(jobs) == {"select", "wait", *LANES.LANE_PATHS}
+    assert "wait_for_required_check.py" in jobs["wait"]["steps"][-1]["run"]
+    nightly = yaml.safe_load((WORKFLOWS / "nightly.yml").read_text())["jobs"]
+    nightly_uses = {job.get("uses") for job in nightly.values()}
+    for lane in LANES.LANE_PATHS:
+        assert jobs[lane]["needs"] == ["select", "wait"]
+        assert jobs[lane]["if"] == f"contains(fromJSON(needs.select.outputs.lanes), '{lane}')"
+        assert jobs[lane]["uses"] == f"./.github/workflows/{lane}.yml"
+        assert jobs[lane]["uses"] in nightly_uses
+        triggers = yaml.safe_load((WORKFLOWS / f"{lane}.yml").read_text())[True]
+        assert "pull_request" not in triggers
+        assert f".github/workflows/{lane}.yml" in LANES.LANE_PATHS[lane]
+
+
+def test_rehearsal_starts_for_every_local_action_a_release_uses() -> None:
+    rehearsal = (WORKFLOWS / "release-rehearsal.yml").read_text()
+    pattern = re.search(r"pattern='([^']+)'", rehearsal)
+    assert pattern
+    used = {
+        action
+        for name in WORKFLOWS.glob("*.yml")
+        if name.name.startswith(("release-", "build-"))
+        for action in re.findall(r"uses: \./(\.github/actions/[^\s/]+)", name.read_text())
+    }
+    assert used
+    for action in used:
+        assert re.search(pattern[1], f"{action}/action.yml"), action
+    assert not re.search(pattern[1], ".github/actions/python-workspace/action.yml")
+
+
+@pytest.mark.parametrize(
+    "answers,polls,warned",
+    [
+        (
+            ["[]", '[{"id": 1, "status": "in_progress"}]', '[{"id": 1, "status": "completed"}]'],
+            3,
+            0,
+        ),
+        (['[{"id": 1, "status": "completed"}, {"id": 2, "status": "queued"}]', None], 9, 1),
+    ],
+    ids=["waits-until-finished", "newest-run-unfinished-then-unreachable"],
+)
+def test_the_wait_ends_when_the_newest_required_check_has_finished(
+    monkeypatch, capsys, answers, polls, warned
+) -> None:
+    spec = importlib.util.spec_from_file_location(
+        "wait_for_required_check", ROOT / "scripts/wait_for_required_check.py"
+    )
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    calls = []
+    clock = [0.0]
+
+    def run(command, **_kwargs):
+        answer = answers[min(len(calls), len(answers) - 1)]
+        calls.append(command)
+        failed = answer is None
+        body = "" if failed else f'{{"check_runs": {answer}}}'
+        return subprocess.CompletedProcess(command, int(failed), body, "502" if failed else "")
+
+    monkeypatch.setenv("GITHUB_REPOSITORY", "phlohouse/phlo")
+    monkeypatch.setattr(module.subprocess, "run", run)
+    monkeypatch.setattr(module.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(module.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s))
+    monkeypatch.setattr(sys, "argv", ["wait", "a" * 40, "--timeout", "2", "--interval", "15"])
+    module.main()
+    assert len(calls) == polls
+    assert capsys.readouterr().out.count("::warning::") == warned
