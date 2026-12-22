@@ -12,8 +12,10 @@ import subprocess
 from collections.abc import Iterator
 from typing import Any
 
+import botocore.session
 import pytest
 import requests
+from botocore.config import Config
 from phlo_testing.live import LiveProject, live_project
 from pyarrow import fs
 
@@ -23,7 +25,6 @@ pytestmark = [pytest.mark.integration, pytest.mark.live]
 def _swap_object_store(config: dict[str, Any]) -> None:
     services = config.setdefault("services", {})
     services["enabled"] = ["seaweedfs"]
-    services["disabled"] = ["minio"]
 
 
 @pytest.fixture(scope="module")
@@ -66,6 +67,21 @@ def test_table_files_are_stored_in_seaweedfs(project: LiveProject) -> None:
     files = _store(project).get_file_info(fs.FileSelector("lake", recursive=True))
     data_files = [info.path for info in files if info.path.endswith(".parquet")]
     assert any("events" in path for path in data_files), [info.path for info in files][:20]
+
+
+def test_starting_the_store_sets_the_unfinished_upload_rule(project: LiveProject) -> None:
+    """The post_start hook gave the bucket the rule that clears a killed writer's parts."""
+    client = botocore.session.get_session().create_client(
+        "s3",
+        endpoint_url=f"http://127.0.0.1:{project.host_port('seaweedfs', 8333)}",
+        aws_access_key_id=project.setting("SEAWEEDFS_ACCESS_KEY", "phloadmin"),
+        aws_secret_access_key=project.secret("SEAWEEDFS_SECRET_KEY"),
+        region_name="us-east-1",
+        config=Config(s3={"addressing_style": "path"}),
+    )
+    (rule,) = client.get_bucket_lifecycle_configuration(Bucket="lake")["Rules"]
+    assert rule["Status"] == "Enabled"
+    assert rule["AbortIncompleteMultipartUpload"] == {"DaysAfterInitiation": 1}
 
 
 def test_unsigned_requests_are_refused(project: LiveProject) -> None:

@@ -1,5 +1,5 @@
 {
-  "field_count": 410,
+  "field_count": 412,
   "model_count": 60,
   "models": [
     {
@@ -3145,14 +3145,12 @@
           "required": false
         },
         {
-          "alias": "AliasChoices(choices=['ducklake_s3_access_key_id', 'DUCKLAKE_S3_ACCESS_KEY_ID', 'S3_ACCESS_KEY_ID'])",
+          "alias": "ducklake_s3_access_key_id",
           "annotation": "<class 'str'>",
           "default": "",
-          "description": "Access key for an S3 data path (default: the S3_ACCESS_KEY_ID secret).",
+          "description": "Access key for an S3 data path. Empty means the key of the in-stack object store the data is in, or the S3_ACCESS_KEY_ID secret.",
           "environment_names": [
-            "DUCKLAKE_S3_ACCESS_KEY_ID",
-            "DUCKLAKE_S3_ACCESS_KEY_ID",
-            "S3_ACCESS_KEY_ID"
+            "DUCKLAKE_S3_ACCESS_KEY_ID"
           ],
           "name": "ducklake_s3_access_key_id",
           "required": false
@@ -3191,14 +3189,12 @@
           "required": false
         },
         {
-          "alias": "AliasChoices(choices=['ducklake_s3_secret_access_key', 'DUCKLAKE_S3_SECRET_ACCESS_KEY', 'S3_SECRET_ACCESS_KEY'])",
+          "alias": "ducklake_s3_secret_access_key",
           "annotation": "<class 'pydantic.types.SecretStr'>",
           "default": "SecretStr('')",
-          "description": "Secret key for an S3 data path (default: the S3_SECRET_ACCESS_KEY secret).",
+          "description": "Secret key for an S3 data path, set together with DUCKLAKE_S3_ACCESS_KEY_ID. Empty means the in-stack object store's, or the S3_SECRET_ACCESS_KEY secret.",
           "environment_names": [
-            "DUCKLAKE_S3_SECRET_ACCESS_KEY",
-            "DUCKLAKE_S3_SECRET_ACCESS_KEY",
-            "S3_SECRET_ACCESS_KEY"
+            "DUCKLAKE_S3_SECRET_ACCESS_KEY"
           ],
           "name": "ducklake_s3_secret_access_key",
           "required": false
@@ -3212,6 +3208,28 @@
             "DUCKLAKE_S3_URL_STYLE"
           ],
           "name": "ducklake_s3_url_style",
+          "required": false
+        },
+        {
+          "alias": "s3_access_key_id",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "Access key ID of the project's own S3 bucket",
+          "environment_names": [
+            "S3_ACCESS_KEY_ID"
+          ],
+          "name": "s3_access_key_id",
+          "required": false
+        },
+        {
+          "alias": "s3_secret_access_key",
+          "annotation": "<class 'pydantic.types.SecretStr'>",
+          "default": "SecretStr('')",
+          "description": "Secret access key of the project's own S3 bucket",
+          "environment_names": [
+            "S3_SECRET_ACCESS_KEY"
+          ],
+          "name": "s3_secret_access_key",
           "required": false
         }
       ],

@@ -219,3 +219,26 @@ def test_services_status_lists_native_services_without_a_container_runtime(
     result = runner.invoke(status_module.status_cmd, ["--json"])
     data = json.loads(result.output)["data"]
     assert [row["service"] for row in data] == ["seaweedfs"]
+
+
+def test_services_status_never_hides_a_named_service_that_needs_a_container_runtime(
+    tmp_path, monkeypatch
+) -> None:
+    """Asking for postgres too must fail, not answer with the native service alone."""
+    phlo_dir = tmp_path / ".phlo"
+    phlo_dir.mkdir()
+    (phlo_dir / "native-processes.json").write_text(json.dumps({"seaweedfs": {"pid": os.getpid()}}))
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(status_module, "ensure_compose_project", lambda: phlo_dir)
+    monkeypatch.setattr(status_module, "get_project_name", lambda: "p")
+
+    def unavailable(_backend):
+        raise click.ClickException("docker backend is not available")
+
+    monkeypatch.setattr(status_module, "require_container_backend", unavailable)
+    runner = CliRunner()
+    both = runner.invoke(status_module.status_cmd, ["--service", "postgres,seaweedfs"])
+    assert both.exit_code != 0
+    assert "docker backend is not available" in both.output
+    alone = runner.invoke(status_module.status_cmd, ["--service", "seaweedfs"])
+    assert alone.exit_code == 0, alone.output

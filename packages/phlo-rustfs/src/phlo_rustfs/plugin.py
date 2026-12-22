@@ -118,6 +118,7 @@ class RustfsObjectStoreProvider:
             endpoint=f"http://{settings.rustfs_endpoint()}",
             access_key=settings.rustfs_access_key,
             secret_key=settings.rustfs_secret_key,
+            secret_name="RUSTFS_SECRET_KEY",
         )
 
 

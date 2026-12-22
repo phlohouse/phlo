@@ -19,8 +19,10 @@ from urllib.parse import urlsplit
 from phlo.capabilities.interfaces import EngineSecret
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
+from phlo.config.env import use_project_root
+from phlo.config.object_store import ObjectStoreAddressing, S3Access
 from phlo.exceptions import PhloConfigError
-from pydantic import AliasChoices, Field, PrivateAttr, SecretStr, field_validator
+from pydantic import Field, PrivateAttr, SecretStr, field_validator
 
 # DuckLake metadata backends and the DuckDB extension each needs.
 CATALOG_BACKENDS: dict[str, str | None] = {
@@ -76,22 +78,24 @@ class DuckLakeSettings(BaseConfig):
 
     ducklake_s3_access_key_id: str = Field(
         default="",
-        validation_alias=AliasChoices(
-            "ducklake_s3_access_key_id",
-            "DUCKLAKE_S3_ACCESS_KEY_ID",
-            # The s3 object store provider's project secret.
-            "S3_ACCESS_KEY_ID",
+        description=(
+            "Access key for an S3 data path. Empty means the key of the in-stack object store "
+            "the data is in, or the S3_ACCESS_KEY_ID secret."
         ),
-        description="Access key for an S3 data path (default: the S3_ACCESS_KEY_ID secret).",
     )
     ducklake_s3_secret_access_key: SecretStr = Field(
         default=SecretStr(""),
-        validation_alias=AliasChoices(
-            "ducklake_s3_secret_access_key",
-            "DUCKLAKE_S3_SECRET_ACCESS_KEY",
-            "S3_SECRET_ACCESS_KEY",
+        description=(
+            "Secret key for an S3 data path, set together with DUCKLAKE_S3_ACCESS_KEY_ID. Empty "
+            "means the in-stack object store's, or the S3_SECRET_ACCESS_KEY secret."
         ),
-        description="Secret key for an S3 data path (default: the S3_SECRET_ACCESS_KEY secret).",
+    )
+    # The s3 object store provider's project secrets.
+    s3_access_key_id: str = Field(
+        default="", description="Access key ID of the project's own S3 bucket"
+    )
+    s3_secret_access_key: SecretStr = Field(
+        default=SecretStr(""), description="Secret access key of the project's own S3 bucket"
     )
     ducklake_s3_endpoint: str = Field(
         default="",
@@ -227,7 +231,7 @@ class DuckLakeSettings(BaseConfig):
         addressing = provider.addressing()
         return addressing if addressing.protocol == "s3" else None
 
-    def _bundled_store(self) -> tuple[Any, Any] | None:
+    def _bundled_store(self) -> tuple[ObjectStoreAddressing, S3Access] | None:
         """The addressing and client access of an in-stack store phlo.yaml switches on."""
         from phlo.config.object_store import AddressableObjectStore, S3AccessibleObjectStore
         from phlo.config.project import load_project_config
@@ -235,15 +239,16 @@ class DuckLakeSettings(BaseConfig):
 
         if isinstance(load_project_config(self._root()).get("object_store"), dict):
             return None
-        provider = enabled_object_store()
-        if not isinstance(provider, AddressableObjectStore) or not isinstance(
-            provider, S3AccessibleObjectStore
-        ):
-            return None
-        addressing = provider.addressing()
-        if addressing.protocol != "s3":
-            return None
-        return addressing, provider.s3_access()
+        with use_project_root(self._root()):
+            provider = enabled_object_store()
+            if not isinstance(provider, AddressableObjectStore) or not isinstance(
+                provider, S3AccessibleObjectStore
+            ):
+                return None
+            addressing = provider.addressing()
+            if addressing.protocol != "s3":
+                return None
+            return addressing, provider.s3_access()
 
     def data_path(self) -> str:
         """Return the data directory, with a trailing slash as DuckLake expects."""
@@ -315,18 +320,8 @@ class DuckLakeSettings(BaseConfig):
         if self.ducklake_s3_credential_chain:
             options["provider"] = "credential_chain"
         else:
-            key_id = self.ducklake_s3_access_key_id.strip()
-            secret = self.ducklake_s3_secret_access_key.get_secret_value().strip()
-            if not (key_id and secret):
-                key_id, secret = self._bundled_keys(data) or (key_id, secret)
-            missing = [
-                name
-                for name, value in (
-                    ("DUCKLAKE_S3_ACCESS_KEY_ID", key_id),
-                    ("DUCKLAKE_S3_SECRET_ACCESS_KEY", secret),
-                )
-                if not value
-            ]
+            pair = self._s3_keys(data)
+            missing = [name for name, value in pair.items() if not value]
             if missing:
                 raise PhloConfigError(
                     message=(
@@ -339,26 +334,79 @@ class DuckLakeSettings(BaseConfig):
                         "Or set the project's S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY secrets",
                         "Or set DUCKLAKE_S3_CREDENTIAL_CHAIN=true to use the machine's "
                         "AWS credentials (environment, profile or instance role)",
-                        "For a store that runs with the stack, set that store's own "
-                        "secret key with `phlo secrets set`",
+                        "A store that runs with the stack has a generated key: "
+                        "run `phlo services init`",
                     ],
                 )
-            options["key_id"] = key_id
-            options["secret"] = secret
+            options["key_id"], options["secret"] = pair.values()
         options.update(self.s3_addressing())
         # Only the lake's own files use these credentials.
         options["scope"] = data
         return EngineSecret(kind="s3", options=options)
 
-    def _bundled_keys(self, data: str) -> tuple[str, str] | None:
-        """The keys of the in-stack store phlo.yaml switches on, when ``data`` is in its bucket."""
-        bundled = self._bundled_store()
+    def _s3_keys(self, data: str) -> dict[str, str]:
+        """Return the key ID and secret for ``data``, each under the setting it comes from.
+
+        The keys always come as a pair from one place: the lake's own settings
+        when either is set, else the in-stack store the data is in, else the
+        project's S3 secrets. A half-set pair is never completed from another.
+        """
+        own = {
+            "DUCKLAKE_S3_ACCESS_KEY_ID": self.ducklake_s3_access_key_id.strip(),
+            "DUCKLAKE_S3_SECRET_ACCESS_KEY": (
+                self.ducklake_s3_secret_access_key.get_secret_value().strip()
+            ),
+        }
+        if any(own.values()):
+            return own
+        if access := self.bundled_access(data):
+            return {
+                "The store's access key": access.access_key,
+                access.secret_name: access.secret_key,
+            }
+        project = {
+            "S3_ACCESS_KEY_ID": self.s3_access_key_id.strip(),
+            "S3_SECRET_ACCESS_KEY": self.s3_secret_access_key.get_secret_value().strip(),
+        }
+        return project if any(project.values()) else own
+
+    def bundled_access(self, data: str) -> S3Access | None:
+        """How to reach ``data`` in the in-stack store phlo.yaml switches on, if it is there.
+
+        An explicit DUCKLAKE_S3_ENDPOINT is somewhere else, whatever the bucket
+        is called, and must never be sent the store's keys.
+        """
+        bundled = None if self.ducklake_s3_endpoint.strip() else self._bundled_store()
         if bundled is None:
             return None
         addressing, access = bundled
-        if urlsplit(addressing.root).netloc != urlsplit(data).netloc:
-            return None
-        return access.access_key, access.secret_key
+        same_bucket = urlsplit(addressing.root).netloc == urlsplit(data).netloc
+        return access if same_bucket else None
+
+    def refuse_data_left_on_disk(self) -> None:
+        """Raise PhloConfigError when the lake moved to a bucket but its files did not.
+
+        Switching on an object store moves the default data path into it. The
+        catalogue names files relative to the data path, so tables whose files
+        are still on disk would fail to read, and new writes would split the lake.
+        """
+        if self.ducklake_data_path.strip() or not self.remote_data():
+            return
+        local = self.lake_dir() / "data"
+        if next(local.rglob("*.parquet"), None) is None:
+            return
+        raise PhloConfigError(
+            message=(
+                f"This lake's tables are in {local}, but phlo.yaml's object store "
+                f"puts its data at {self.data_path()}"
+            ),
+            suggestions=[
+                "Keep the data on disk: set DUCKLAKE_DATA_PATH: .phlo/ducklake/data "
+                "under env: in phlo.yaml, then run `phlo services init`",
+                f"Or move it: copy the contents of {local} to {self.data_path()} with the "
+                "same folders, then remove the local copy",
+            ],
+        )
 
     def extension_directory(self) -> str:
         """Return the DuckDB extension directory to use."""

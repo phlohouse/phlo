@@ -432,4 +432,27 @@ class TestDevEnvironment:
                 "environment": {"AWS_SECRET_ACCESS_KEY": "${STORE_SECRET_KEY}"},
             },
         )
-        assert mgr._prepare_service_start(svc, {}) is None
+        assert asyncio.run(mgr.start_service(svc, {})) is None
+
+    @pytest.mark.parametrize(
+        ("dev", "overrides"),
+        [
+            ({"command": ["store", "--port=${STORE_PORT}"]}, {}),
+            ({"command": ["store"], "health_check": "http://127.0.0.1:${STORE_PORT}/"}, {}),
+            ({"command": ["store"]}, {"URL": "http://${STORE_PORT}"}),
+        ],
+    )
+    def test_unset_value_anywhere_in_dev_refuses_before_launch(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        dev: dict,
+        overrides: dict[str, str],
+    ) -> None:
+        """Command, health check and project values fail the same way, with nothing launched."""
+        monkeypatch.delenv("STORE_PORT", raising=False)
+        mgr = NativeProcessManager(tmp_path)
+        launched: list[object] = []
+        monkeypatch.setattr(mgr, "_launch_service_process", lambda *args: launched.append(args))
+        assert asyncio.run(mgr.start_service(_svc("store", dev=dev), overrides)) is None
+        assert launched == []

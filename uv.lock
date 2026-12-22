@@ -7299,6 +7299,7 @@ name = "phlo-seaweedfs"
 version = "0.1.0"
 source = { editable = "packages/phlo-seaweedfs" }
 dependencies = [
+    { name = "botocore" },
     { name = "phlo" },
 ]
 
@@ -7310,6 +7311,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "botocore", specifier = ">=1.40" },
     { name = "phlo", editable = "." },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },

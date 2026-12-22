@@ -77,6 +77,7 @@ class SeaweedfsObjectStoreProvider:
             endpoint=f"http://{settings.seaweedfs_endpoint()}",
             access_key=settings.seaweedfs_access_key,
             secret_key=settings.seaweedfs_secret_key,
+            secret_name="SEAWEEDFS_SECRET_KEY",
         )
 
 

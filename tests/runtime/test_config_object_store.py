@@ -52,7 +52,7 @@ def test_the_selected_provider_answers_outside_the_stack(monkeypatch) -> None:
     )
     monkeypatch.setattr(
         "phlo.plugins.object_store.resolve_capability",
-        lambda family: SimpleNamespace(provider=provider),
+        lambda family, name=None: SimpleNamespace(provider=provider),
     )
     monkeypatch.setattr(
         "phlo.plugins.object_store.get_capability_registry",
@@ -64,7 +64,9 @@ def test_the_selected_provider_answers_outside_the_stack(monkeypatch) -> None:
 def test_a_selected_provider_that_is_not_installed_fails_closed(monkeypatch) -> None:
     from phlo.exceptions import PhloConfigError
 
-    monkeypatch.setattr("phlo.plugins.object_store.resolve_capability", lambda family: None)
+    monkeypatch.setattr(
+        "phlo.plugins.object_store.resolve_capability", lambda family, name=None: None
+    )
     monkeypatch.setattr("phlo.plugins.object_store.configured_capability_name", lambda family: "s3")
     monkeypatch.setattr(
         "phlo.plugins.object_store.get_capability_registry",
@@ -177,3 +179,44 @@ def test_clients_configure_themselves_for_s3_and_refuse_another_protocol_without
     monkeypatch.setattr(module, "selected_object_store", lambda: None)
     with pytest.raises(PhloConfigError, match="reached over gs://"):
         module.object_store_clients(gs)
+
+
+@pytest.mark.parametrize(
+    ("services", "expected"),
+    [
+        ({"enabled": ["store"], "disabled": ["minio"]}, "store"),
+        ({"enabled": ["store", "trino"]}, "store"),
+        ({"enabled": ["store", "minio"]}, None),
+        ({"enabled": ["store"], "disabled": ["store"]}, None),
+        ({}, None),
+    ],
+)
+def test_the_store_whose_service_phlo_yaml_enables_is_the_projects_store(
+    tmp_path, monkeypatch, services, expected
+) -> None:
+    """Clients on this machine follow the in-stack store the project switched on."""
+    from phlo.capabilities.registry import CapabilityRegistry
+    from phlo.capabilities.specs import ObjectStoreSpec
+    from phlo.config.env import use_project_root
+    from phlo.plugins import object_store
+
+    registry = CapabilityRegistry()
+    for name in ("minio", "store"):
+        registry.register(
+            "object_store",
+            ObjectStoreSpec(name=name, provider=SimpleNamespace(name=name), metadata={}),
+        )
+    monkeypatch.setattr(object_store, "get_capability_registry", lambda: registry)
+    monkeypatch.setattr(object_store, "configured_capability_name", lambda family: None)
+    monkeypatch.setattr(
+        object_store,
+        "resolve_capability",
+        lambda family, name=None: SimpleNamespace(provider=SimpleNamespace(name=name)),
+    )
+    (tmp_path / "phlo.yaml").write_text(yaml.safe_dump({"name": "p", "services": services}))
+    with use_project_root(tmp_path):
+        enabled = object_store.enabled_object_store()
+        assert (enabled is None) == (expected is None)
+        assert (object_store.selected_object_store() is None) == (expected is None)
+    if expected:
+        assert enabled.name == expected

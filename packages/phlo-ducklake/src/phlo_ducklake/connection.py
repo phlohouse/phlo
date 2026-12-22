@@ -146,6 +146,7 @@ def lake_attachment(
 ) -> EngineAttachment:
     """Return how DuckDB attaches this project's lake."""
     settings = settings or get_settings()
+    settings.refuse_data_left_on_disk()
     # Paths are stored relative to the data directory; the directory this
     # process sees (host or container) wins over the one recorded at creation.
     options: dict[str, Any] = {"data_path": settings.data_path(), "override_data_path": True}

@@ -225,6 +225,7 @@ class MinioObjectStoreProvider:
             endpoint=settings.minio_url(),
             access_key=settings.minio_root_user,
             secret_key=settings.minio_root_password,
+            secret_name="MINIO_ROOT_PASSWORD",
         )
 
 

@@ -102,3 +102,21 @@ def test_settings_endpoint(monkeypatch) -> None:
     monkeypatch.setenv("SEAWEEDFS_S3_PORT", "18333")
     settings = SeaweedfsSettings(seaweedfs_host="localhost")
     assert settings.seaweedfs_endpoint().endswith(":18333")
+
+
+def test_clients_get_the_published_address_and_the_stores_own_keys(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "phlo_seaweedfs.settings.get_settings",
+        lambda: SeaweedfsSettings(seaweedfs_secret_key="generated"),
+    )
+    access = SeaweedfsObjectStoreProvider().s3_access()
+    assert access.endpoint.startswith("http://") and access.endpoint.endswith(":8333")
+    assert (access.access_key, access.secret_key) == ("phloadmin", "generated")
+    assert access.secret_name == "SEAWEEDFS_SECRET_KEY"
+    assert "generated" not in repr(access)
+
+
+def test_the_post_start_hook_sets_the_unfinished_upload_rule() -> None:
+    (hook,) = _definition()["hooks"]["post_start"]
+    assert hook["command"] == ["python3", "-m", "phlo_seaweedfs.hooks", "expire-uploads"]
+    assert hook["requires"] == "phlo_seaweedfs"

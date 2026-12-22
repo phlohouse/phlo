@@ -94,11 +94,16 @@ class AddressableObjectStore(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class S3Access:
-    """How a client in this process reaches an S3 store, with the store's own keys."""
+    """How a client in this process reaches an S3 store, with the store's own keys.
+
+    ``secret_name`` is the project secret ``secret_key`` comes from, for messages
+    and recipes that name it without printing it.
+    """
 
     endpoint: str
     access_key: str
     secret_key: str = field(repr=False)
+    secret_name: str
 
 
 @runtime_checkable

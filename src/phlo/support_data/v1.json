@@ -793,7 +793,7 @@
       "scope": "optional",
       "target_status": "preview",
       "current_maturity": "preview",
-      "reason": "Trial: a nightly live run runs the default pipeline in a fresh project with SeaweedFS in place of MinIO and kills the store mid-stack; the native (no container) mode has no automated run yet.",
+      "reason": "Trial: a nightly live run runs the default pipeline in a fresh project with SeaweedFS in place of MinIO and kills the store mid-stack, and runs a DuckLake project on it in Docker and as a native process with no container.",
       "evidence": [
         "packages/phlo-seaweedfs/pyproject.toml",
         "packages/phlo-seaweedfs/tests"

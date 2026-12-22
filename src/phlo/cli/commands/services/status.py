@@ -51,8 +51,10 @@ def status_cmd(backend_name: str | None, output_json: bool, service: tuple[str, 
     project_name = get_project_name()
     services_list = parse_service_args(service)
     native = _running_native_services(Path.cwd(), services_list)
-    if native and not _container_backend_available(backend_name):
-        # A stack run with --native alone needs no container runtime.
+    only_native_asked = set(services_list) <= {str(row["service"]) for row in native}
+    if native and only_native_asked and not _container_backend_available(backend_name):
+        # A stack run with --native alone needs no container runtime. A named
+        # service that is not native does: leaving it out would hide it.
         _report_native_only(native, output_json)
         return
     require_container_backend(backend_name)

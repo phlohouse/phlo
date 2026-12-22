@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pyarrow as pa
 import pytest
+from phlo.config.object_store import ObjectStoreAddressing, S3Access
 from phlo.exceptions import PhloConfigError
 
 from phlo_ducklake.catalog import DuckLakeCatalog
@@ -168,6 +169,16 @@ def test_project_s3_secrets_are_used(
     assert secret.options["secret"] == "project-secret"
 
 
+def test_a_half_set_key_pair_is_not_completed_from_elsewhere(
+    tmp_path: Path, no_ambient_keys: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("S3_ACCESS_KEY_ID", "project-key")
+    monkeypatch.setenv("S3_SECRET_ACCESS_KEY", "project-secret")
+    settings = _settings(tmp_path, ducklake_data_path="s3://b/p/", ducklake_s3_access_key_id="key")
+    with pytest.raises(PhloConfigError, match="DUCKLAKE_S3_SECRET_ACCESS_KEY is not set"):
+        settings.object_store_secret()
+
+
 def test_remote_data_without_keys_is_refused(tmp_path: Path, no_ambient_keys: None) -> None:
     settings = _settings(tmp_path, ducklake_data_path="s3://b/p/", ducklake_s3_access_key_id="key")
     with pytest.raises(PhloConfigError, match="DUCKLAKE_S3_SECRET_ACCESS_KEY is not set"):
@@ -201,8 +212,6 @@ def test_other_schemes_and_url_styles_are_refused(tmp_path: Path, no_ambient_key
 def test_phlo_yaml_object_store_holds_the_lake_by_default(
     tmp_path: Path, no_ambient_keys: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from phlo.config.object_store import ObjectStoreAddressing
-
     store = ObjectStoreAddressing(
         root="s3://acme/phlo", endpoint="http://rustfs:9000", region="eu-west-2", path_style=True
     )
@@ -225,3 +234,96 @@ def test_phlo_yaml_object_store_holds_the_lake_by_default(
         ducklake_s3_secret_access_key="s",
     ).object_store_secret()
     assert other is not None and "endpoint" not in other.options
+
+
+# -- Data in the in-stack store phlo.yaml enables ---------------------------
+
+
+class _InStackStore:
+    """A store that runs with the stack, as phlo-minio, -rustfs and -seaweedfs provide one."""
+
+    secret_key = "generated"
+
+    def addressing(self) -> ObjectStoreAddressing:
+        return ObjectStoreAddressing("s3://lake", "http://store:8333", "us-east-1", True)
+
+    def s3_access(self) -> S3Access:
+        return S3Access("http://localhost:18333", "phloadmin", self.secret_key, "STORE_SECRET_KEY")
+
+
+@pytest.fixture
+def in_stack_store(monkeypatch: pytest.MonkeyPatch, no_ambient_keys: None) -> _InStackStore:
+    store = _InStackStore()
+    monkeypatch.setattr("phlo.plugins.object_store.enabled_object_store", lambda: store)
+    return store
+
+
+def test_an_enabled_in_stack_store_holds_the_lake_with_no_settings(
+    tmp_path: Path, in_stack_store: _InStackStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Keys for the project's own bucket elsewhere must not be sent to this store.
+    monkeypatch.setenv("S3_ACCESS_KEY_ID", "project-key")
+    monkeypatch.setenv("S3_SECRET_ACCESS_KEY", "project-secret")
+    settings = _settings(tmp_path)
+    assert settings.data_path() == "s3://lake/ducklake/"
+    secret = settings.object_store_secret()
+    assert secret is not None
+    assert dict(secret.options) == {
+        "key_id": "phloadmin",
+        "secret": "generated",
+        "region": "us-east-1",
+        "endpoint": "localhost:18333",
+        "use_ssl": False,
+        "url_style": "path",
+        "scope": "s3://lake/ducklake/",
+    }
+
+
+def test_a_store_without_its_key_is_refused_by_name(
+    tmp_path: Path, in_stack_store: _InStackStore
+) -> None:
+    in_stack_store.secret_key = ""
+    with pytest.raises(PhloConfigError, match="STORE_SECRET_KEY is not set"):
+        _settings(tmp_path).object_store_secret()
+
+
+@pytest.mark.parametrize(
+    "elsewhere",
+    [
+        {"ducklake_data_path": "s3://other/lake/"},
+        # The same bucket name at another endpoint is another bucket.
+        {"ducklake_data_path": "s3://lake/x/", "ducklake_s3_endpoint": R2},
+    ],
+)
+def test_the_stores_keys_stay_with_the_store(
+    tmp_path: Path, in_stack_store: _InStackStore, elsewhere: dict[str, str]
+) -> None:
+    with pytest.raises(PhloConfigError, match="DUCKLAKE_S3_ACCESS_KEY_ID"):
+        _settings(tmp_path, **elsewhere).object_store_secret()
+
+
+def test_a_store_that_is_not_s3_or_hands_out_no_keys_is_not_used(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, no_ambient_keys: None
+) -> None:
+    class Cloud(_InStackStore):
+        def addressing(self) -> ObjectStoreAddressing:
+            return ObjectStoreAddressing("gs://lake", "", "", False, protocol="gs")
+
+    for store in (Cloud(), object(), None):
+        monkeypatch.setattr("phlo.plugins.object_store.enabled_object_store", lambda s=store: s)
+        assert _settings(tmp_path).remote_data() is False
+
+
+def test_enabling_a_store_over_data_on_disk_is_refused_until_it_is_settled(
+    tmp_path: Path, in_stack_store: _InStackStore
+) -> None:
+    """The catalogue would look for the old files in the bucket and not find them."""
+    data = tmp_path / ".phlo/ducklake/data/raw/events"
+    data.mkdir(parents=True)
+    DuckLakeResource(_settings(tmp_path)).engine_attachment("duckdb")  # no files yet: fine
+    (data / "a.parquet").write_bytes(b"x")
+    with pytest.raises(PhloConfigError, match="tables are in .*but phlo.yaml's object store"):
+        DuckLakeResource(_settings(tmp_path)).engine_attachment("duckdb")
+    kept = _settings(tmp_path, ducklake_data_path=".phlo/ducklake/data")
+    attachment = DuckLakeResource(kept).engine_attachment("duckdb")
+    assert attachment is not None and attachment.secrets == ()

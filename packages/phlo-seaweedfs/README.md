@@ -16,12 +16,15 @@ backups, like MinIO or RustFS.
 # phlo.yaml
 services:
   enabled: [seaweedfs]
-  disabled: [minio]
 ```
 
 Then `phlo services init` (it generates `SEAWEEDFS_SECRET_KEY`) and
 `phlo services start`. Trino, Nessie, Dagster and the other object-store
-consumers read the `object_store` role, so nothing else changes.
+consumers read the `object_store` role, so nothing else changes. MinIO stays the
+default for projects that don't do this.
+
+A DuckLake project keeps its data in SeaweedFS the same way, under
+`s3://lake/ducklake/`, with no `DUCKLAKE_*` settings.
 
 ## Run it without Docker
 
@@ -45,6 +48,14 @@ The server runs as a process on this machine, keeps its data in
 | `SEAWEEDFS_ACCESS_KEY` | `phloadmin` | S3 access key                     |
 | `SEAWEEDFS_SECRET_KEY` | generated   | S3 secret key (a project secret)  |
 | `SEAWEEDFS_S3_PORT`    | `8333`      | S3 API port published on the host |
+
+## Unfinished uploads
+
+A process killed while it writes a table leaves parts of an upload behind.
+Starting the service gives the `lake` bucket a rule that removes parts older
+than a day, and SeaweedFS applies it about five minutes after it starts and
+then every 24 hours. Rules you add to the bucket are kept, and if one of them
+already clears unfinished uploads in the whole bucket, no rule is added.
 
 ## Security
 
