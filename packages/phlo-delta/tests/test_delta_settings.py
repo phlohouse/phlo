@@ -4,6 +4,9 @@ Credentials and region come from the shared AWS env aliases while the S3
 endpoint deliberately stays host-reachable for host-side usage.
 """
 
+import pytest
+from phlo.config.secrets import MissingSecretError
+
 from phlo_delta.settings import DeltaSettings
 
 
@@ -58,3 +61,13 @@ def test_a_store_outside_s3_configures_delta_rs_itself(monkeypatch, tmp_path) ->
         "google_skip_signature": "false",
     }
     assert settings.to_sling_connection() == {}
+
+
+@pytest.mark.parametrize("use", ["get_storage_options", "to_sling_connection"])
+def test_a_missing_key_is_refused_by_the_stores_own_secret_name(monkeypatch, tmp_path, use) -> None:
+    for name in ("DELTA_S3_SECRET_KEY", "AWS_SECRET_ACCESS_KEY", "MINIO_ROOT_PASSWORD"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    settings = DeltaSettings()
+    with pytest.raises(MissingSecretError, match="MINIO_ROOT_PASSWORD"):
+        getattr(settings, use)()

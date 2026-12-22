@@ -529,20 +529,16 @@ The default executor runs a run's steps on threads (up to 16 at once), because p
 | `ICEBERG_STAGING_PATH` | `s3://lake/stage` | Staging path. |
 | `ICEBERG_DEFAULT_NAMESPACE` | `raw` | Default namespace. |
 | `ICEBERG_DEFAULT_REF` | `main` | Default Nessie reference. |
-| `PHLO_ICEBERG_S3_ENDPOINT` | `http://minio:10001` | S3 endpoint. |
-| `ICEBERG_S3_ENDPOINT` | `http://minio:10001` | Alias for the S3 endpoint. |
-| `PHLO_ICEBERG_S3_ACCESS_KEY` | `minio` | S3 access key. |
-| `ICEBERG_S3_ACCESS_KEY` | `minio` | Alias for the S3 access key. |
-| `PHLO_ICEBERG_S3_SECRET_KEY` | `MINIO_ROOT_PASSWORD` | S3 secret key. Required; falls back only to the generated MinIO password. |
-| `ICEBERG_S3_SECRET_KEY` | `MINIO_ROOT_PASSWORD` | Alias for the S3 secret key. |
-| `PHLO_ICEBERG_S3_REGION` | `us-east-1` | S3 region. |
-| `ICEBERG_S3_REGION` | `us-east-1` | Alias for the S3 region. |
+| `PHLO_ICEBERG_S3_ENDPOINT` | The object store's address | S3 endpoint. |
+| `ICEBERG_S3_ENDPOINT` | The object store's address | Alias for the S3 endpoint. |
+| `PHLO_ICEBERG_S3_ACCESS_KEY` | The object store's own key | S3 access key. |
+| `ICEBERG_S3_ACCESS_KEY` | The object store's own key | Alias for the S3 access key. |
+| `PHLO_ICEBERG_S3_SECRET_KEY` | The object store's own key | S3 secret key. |
+| `ICEBERG_S3_SECRET_KEY` | The object store's own key | Alias for the S3 secret key. |
+| `PHLO_ICEBERG_S3_REGION` | The object store's region | S3 region. |
+| `ICEBERG_S3_REGION` | The object store's region | Alias for the S3 region. |
 | `PHLO_ICEBERG_CATALOG_URI` | `http://nessie:19120/iceberg` | Iceberg REST catalog URI. |
 | `ICEBERG_CATALOG_URI` | `http://nessie:19120/iceberg` | Alias for the Iceberg REST catalog URI. |
-| `AWS_ACCESS_KEY_ID` | `minio` | Alternate S3 access key. |
-| `AWS_SECRET_ACCESS_KEY` | `MINIO_ROOT_PASSWORD` | Alternate S3 secret key. |
-| `AWS_REGION` | `us-east-1` | Alternate S3 region. |
-| `AWS_DEFAULT_REGION` | `us-east-1` | Alternate S3 region alias. |
 
 #### MinioSettings
 

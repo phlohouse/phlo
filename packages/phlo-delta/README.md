@@ -24,7 +24,7 @@ phlo plugin install delta
 | `DELTA_S3_ENDPOINT`           | No       | `http://minio:10001`           | S3 endpoint URL for Delta I/O   |
 | `DELTA_S3_ALLOW_UNSAFE_RENAME`| No       | `true`                         | Allow unsafe rename for S3       |
 
-> **S3 Access**: Configure AWS credentials via `~/.aws/credentials` or `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` env vars. When using MinIO, these are set automatically.
+> **S3 Access**: The address and keys come from the object store the project runs. Set `DELTA_S3_ENDPOINT`, `DELTA_S3_ACCESS_KEY` and `DELTA_S3_SECRET_KEY` only to use different ones.
 
 ## Auto-Configuration
 

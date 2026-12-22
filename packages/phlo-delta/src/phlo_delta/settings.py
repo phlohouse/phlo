@@ -76,6 +76,8 @@ class DeltaSettings(BaseConfig):
     # ones (AWS); follows the project's object store.
     _path_style: bool = PrivateAttr(default=True)
     _clients: Any = PrivateAttr(default=None)
+    # The secret to name when the key is missing: the store's own, if it has one.
+    _secret_name: str = PrivateAttr(default="DELTA_S3_SECRET_KEY")
 
     def model_post_init(self, __context: Any) -> None:
         """Post-initialization hook to resolve S3 endpoint URL.
@@ -120,11 +122,12 @@ class DeltaSettings(BaseConfig):
                 endpoint=self.delta_s3_endpoint,
                 access_key=self.delta_s3_access_key,
                 secret_key=self.delta_s3_secret_key,
-                secret_name="DELTA_S3_SECRET_KEY",
+                secret_name=self._secret_name,
             )
             object.__setattr__(self, "delta_s3_endpoint", access.endpoint)
             object.__setattr__(self, "delta_s3_access_key", access.access_key)
             object.__setattr__(self, "delta_s3_secret_key", access.secret_key)
+            self._secret_name = access.secret_name
         elif self.delta_s3_endpoint:
             object.__setattr__(self, "delta_s3_endpoint", resolve_url(self.delta_s3_endpoint))
 
@@ -145,9 +148,7 @@ class DeltaSettings(BaseConfig):
             return self._clients.delta_storage_options()
         opts: dict[str, str] = {
             "AWS_ACCESS_KEY_ID": require_secret(self.delta_s3_access_key, "DELTA_S3_ACCESS_KEY"),
-            "AWS_SECRET_ACCESS_KEY": require_secret(
-                self.delta_s3_secret_key, "DELTA_S3_SECRET_KEY"
-            ),
+            "AWS_SECRET_ACCESS_KEY": require_secret(self.delta_s3_secret_key, self._secret_name),
             "AWS_REGION": self.delta_s3_region,
             "AWS_ALLOW_HTTP": "true",
         }
@@ -174,7 +175,7 @@ class DeltaSettings(BaseConfig):
                 "bucket": bucket,
                 "endpoint": self.delta_s3_endpoint,
                 "access_key": self.delta_s3_access_key,
-                "secret": require_secret(self.delta_s3_secret_key, "DELTA_S3_SECRET_KEY"),
+                "secret": require_secret(self.delta_s3_secret_key, self._secret_name),
                 "region": self.delta_s3_region,
             }
         if "://" in root:

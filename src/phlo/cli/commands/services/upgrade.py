@@ -484,8 +484,8 @@ def _is_older(after: str | None, before: str | None) -> bool:
     """Whether ``after`` is certainly an older release than ``before``.
 
     A pre-release comes before its release (1.0.0-beta.11 before 1.0.0). A
-    floating tag (``18`` next to ``18.4``) is compared only as far as both go,
-    and other suffixes (``-alpine3.24``) say nothing about the release.
+    floating major tag (``18`` next to ``18.4``) is compared only by its major,
+    a two-part tag means patch 0, and other suffixes (``-alpine3.24``) say nothing about the release.
     """
     releases = []
     for image in (after, before):
@@ -494,6 +494,8 @@ def _is_older(after: str | None, before: str | None) -> bool:
         if match is None:
             return False
         numbers = tuple(int(part) for part in match[1].split("."))
+        if len(numbers) == 2:
+            numbers = (*numbers, 0)
         rank = _PRERELEASE_RANKS.get(match[2] or "", len(_PRERELEASE_RANKS))
         releases.append((numbers, (rank, int(match[3] or 0))))
     (new, new_stage), (old, old_stage) = releases

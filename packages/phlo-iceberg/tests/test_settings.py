@@ -4,20 +4,21 @@ and endpoints stay explicit for local stacks."""
 from __future__ import annotations
 
 import socket
+from pathlib import Path
 
 import pytest
-from phlo_minio.settings import get_settings as get_minio_settings
 
 from phlo_iceberg.settings import IcebergSettings
 
 
 @pytest.fixture(autouse=True)
-def _generated_s3_secret(monkeypatch: pytest.MonkeyPatch) -> None:
+def _generated_s3_secret(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     # `phlo services init` generates this; tests stand in for it.
     monkeypatch.setenv("ICEBERG_S3_ACCESS_KEY", "phlo")
     monkeypatch.setenv("ICEBERG_S3_SECRET_KEY", "generated")
-    # Read each test's own ports, not those an earlier test's settings cached.
-    get_minio_settings.cache_clear()
+    # A project of its own: store settings are cached per project root, so each
+    # test reads its own ports, not those an earlier test cached.
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
 
 
 def test_get_pyiceberg_catalog_config_resolves_host_service_urls(monkeypatch) -> None:

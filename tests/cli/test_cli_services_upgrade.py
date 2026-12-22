@@ -812,6 +812,9 @@ def test_rustfs_takes_a_newer_release_of_the_same_major_in_place() -> None:
         ("rustfs", "1.0.0-rc.1", "1.0.0", True),
         ("postgres", "18.4-alpine3.24", "18.3-alpine3.24", False),
         ("postgres", "18.4-alpine3.24", "18.4-alpine3.23", True),
+        # As elsewhere, a two-part tag means patch 0.
+        ("postgres", "18.4.1", "18.4", False),
+        ("postgres", "18.4", "18.4.1", True),
         # A floating tag names no exact release, so it is not known to be older.
         ("postgres", "18.4", "18", True),
     ],
