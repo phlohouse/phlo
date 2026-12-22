@@ -106,13 +106,11 @@ def test_public_decorator_real_dlt_staging_and_catalog(tmp_path, monkeypatch, po
                 assert [r["watering_method"] for r in result] == [None, "drip"]
             else:
                 assert "watering_method" not in after.schema().column_names
-            # DLT puts incompatible values into a variant column and nulls the
-            # original required key. Both policies must reject that staged row.
+            # A retry is typed by its own rows, so the text key meets the integer
+            # column at the table store. Both policies must reject that batch.
             rows[:] = [{"event_id": "not-an-integer", "bed_id": "bad", "litres": 1.0}]
             before = after.metadata_location
-            with pytest.raises(
-                ValueError, match="Required target column 'event_id' contains nulls"
-            ):
+            with pytest.raises(ValueError, match="Incompatible type for raw.watering.event_id"):
                 run()
             assert catalog.load_table("raw.watering").metadata_location == before
     finally:

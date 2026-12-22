@@ -175,7 +175,7 @@ Relationship to schema contracts and migrations: `on_schema_change` governs only
 
 Kafka consumer assets already expose `schema_policy`, defaulting to `additive`. Their direct table-store stager now forwards it to opted-in stores. Additive writes add new nullable fields only; an audit-compatible type widening does not authorise migration of an existing field. Invalid batches fail without committing their source offsets. Non-opted-in stores keep Kafka's existing default calls; explicit non-default policies are rejected. This forwarding applies to the table-store path, not the separate snapshot-promotion catalog API.
 
-This replaces Iceberg's previous implicit extra-column dropping and warning-only cast failures. The documented migration path is [`schema_policy="drop_extra"`](../guides/ingest-data.md#choose-a-schema-policy) for intentional projection, plus corrected input types and explicit schema migrations where necessary. `drop_extra` does not permit lossy casts or missing required fields.
+This replaces Iceberg's previous implicit extra-column dropping and warning-only cast failures. The documented migration path is [`schema_policy="drop_extra"`](../guides/control-how-rows-are-written.md#schema-policy) for intentional projection, plus corrected input types and explicit schema migrations where necessary. `drop_extra` does not permit lossy casts or missing required fields.
 
 ### Change tracking
 

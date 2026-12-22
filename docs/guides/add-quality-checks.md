@@ -1,16 +1,17 @@
 # Add quality checks
 
-This guide adds row-level Pandera validation and provider-neutral table checks to an ingestion asset, then shows where a failed check appears.
+Phlo can check data at two moments: while a batch is still in memory, before anything is written, and after the write, by querying the table. This guide adds both to the `dlt_events` asset from [Build your first pipeline](../getting-started/first-pipeline.md), then makes each one fail so that you know what failure looks like.
 
-## Before you start
+| You want to | Use | Runs |
+| --- | --- | --- |
+| Limit the values in one column | A `pa.Field` constraint on the schema | Before the write |
+| Compare rows, or apply your own Python | A function in `quality_checks` | Before the write |
+| Check the stored table | `@phlo.quality.rules` | After the write |
+| Check a dbt model | A dbt test. See [Transform with dbt](transform-with-dbt.md#4-add-a-dbt-test) | After the model is built |
 
-- You have a project created with `phlo init`, a running stack, and an ingestion asset such as `dlt_events`.
-- `phlo-pandera` is installed through `phlo[defaults]`, and the asset returns a DataFrame that has the columns used by the checks.
-- You can open the Dagster UI at `http://localhost:10006` to inspect asset-check events.
+## 1. Constrain the columns
 
-## 1. Constrain the batch schema
-
-Create or update a Pandera model in `workflows/schemas/events.py`. These constraints run while the ingestion batch is in memory and also provide the table schema used by the ingestion provider.
+Open `workflows/schemas/csv.py` and add constraints to the fields:
 
 ```python
 from __future__ import annotations
@@ -18,54 +19,46 @@ from __future__ import annotations
 import pandera.pandas as pa
 
 
-class EventSchema(pa.DataFrameModel):
-    event_id: str = pa.Field(nullable=False)
+class EventsSchema(pa.DataFrameModel):
+    """CSV demo event records."""
+
+    event_id: str
+    id: int
+    name: str = pa.Field(isin=["alpha", "beta"])
     value: int = pa.Field(ge=0)
-    status: str = pa.Field(isin=["open", "closed"], nullable=False)
 ```
 
-`ge=0` rejects negative values, `isin` limits the permitted status values, and `nullable=False` rejects missing values. A failing field check is recorded as a failed validation asset check.
+`isin` limits `name` to known values and `ge=0` refuses a negative `value`. Columns refuse nulls unless you write `pa.Field(nullable=True)`.
 
-## 2. Register a callable check on ingestion
+## 2. Check the batch as a whole
 
-Pass a callable through `quality_checks` when the rule needs Python logic that is specific to the incoming batch. Return `None` for a pass and a message string for a violation.
+A rule that needs several rows, or your own logic, is a function. It receives the batch as a pandas DataFrame and returns `None` to pass or a message to fail. In `workflows/ingestion/csv/events.py`:
 
 ```python
-import pandas as pd
-import phlo
-
-from workflows.schemas.events import EventSchema
-
-
-def no_future_events(frame: pd.DataFrame) -> str | None:
-    if (frame["event_date"] > pd.Timestamp.utcnow().date()).any():
-        return "event_date contains a future date"
+def total_is_plausible(frame: pd.DataFrame) -> str | None:
+    total = int(frame["value"].sum())
+    if total > 1000:
+        return f"total value {total} is implausibly high"
     return None
 
 
 @phlo.ingest.dlt(
     table_name="events",
     unique_key="event_id",
-    group="events",
-    validation_schema=EventSchema,
-    quality_checks=[no_future_events],
+    validation_schema=EventsSchema,
+    group="csv",
+    freshness_hours=(1, 24),
+    quality_checks=[total_is_plausible],
 )
-def events(partition_date: str):
-    return load_events(partition_date)
+def csv_events(partition_date: str) -> object:
+    ...  # unchanged
 ```
 
-The decorator creates an asset check named from the callable, evaluates it after staging, and includes the returned string in the CLI and Dagster failure metadata.
+The check appears in Dagster as `quality_total_is_plausible`.
 
-| Argument | Effect |
-| --- | --- |
-| `quality_checks=[...]` | Calls each function with the staged pandas DataFrame. |
-| `validate=True` | Runs the Pandera validation path. |
-| `strict_validation=True` | Makes a failed validation or callable check blocking. |
-| `strict_validation=False` | Records failed checks as warnings and permits the run to continue. |
+## 3. Check the stored table
 
-## 3. Attach neutral rules to an asset
-
-Use `@phlo.quality.rules` for rules that query a materialised table rather than inspect the ingestion DataFrame. The decorated function is an asset definition, and its return value is not the rule input. The `table` argument identifies the table evaluated by the provider.
+Rules query the table after the write. Create `workflows/quality/events.py`:
 
 ```python
 import phlo
@@ -77,7 +70,7 @@ from phlo.quality_rules import accepted_values, not_null, unique
     rules=[
         not_null("event_id"),
         unique("event_id"),
-        accepted_values("status", ["open", "closed"]),
+        accepted_values("name", ["alpha", "beta"]),
     ],
     blocking=False,
 )
@@ -85,51 +78,68 @@ def events_quality():
     return None
 ```
 
-The rules provider turns these declarations into a quality asset check, and the orchestrator executes that check when the generated quality asset is materialised. Use the exported neutral helpers if your project imports them at the top level.
+The function only gives the check its name, so its body stays empty. Phlo finds the asset that writes `raw.events` and runs the rules with it. On a partitioned asset they read the partition that was just loaded; pass `full_table=True` to read every row.
 
-| Rule | Checks |
+| Rule | Passes when |
 | --- | --- |
-| `not_null("column")` | No null values in the named column. |
-| `unique("column")` | No duplicate values in the named column or column tuple. |
-| `accepted_values("column", values)` | Every value belongs to the supplied list. |
-| `range_between("column", min_value=..., max_value=...)` | Values stay within the inclusive bounds supplied. |
-| `freshness("column", hours=24)` | The newest timestamp is within the allowed age. |
+| `not_null("column")` | No value is null. |
+| `unique("column")` | No value appears twice. |
+| `accepted_values("column", [...])` | Every value is in the list. |
+| `range_between("column", min_value=0, max_value=10)` | Every value is within the bounds, which are included. |
+| `freshness("column", hours=24)` | The newest timestamp is recent enough. |
 
-## 4. Choose blocking behaviour
+[Quality checks](../reference/quality-checks.md) lists every rule, including checks that compare two tables.
 
-Keep `strict_validation=True` when the table must not be published after a failed check. Set it to `False` when the check is advisory and the run should produce a warning while retaining the result for review.
-
-```python
-@phlo.ingest.dlt(
-    table_name="events",
-    unique_key="event_id",
-    group="events",
-    validation_schema=EventSchema,
-    strict_validation=False,
-    quality_checks=[no_future_events],
-)
-def events_with_warning(partition_date: str):
-    return load_events(partition_date)
-```
-
-With strict validation, Dagster records a failed blocking `AssetCheckResult` and the materialisation fails. With non-strict validation, Dagster records the check with warning severity and the materialisation can finish.
-
-## 5. Materialise and inspect the result
-
-Launch a Dagster run with `phlo materialize` using the asset's positional name and a known partition:
+## 4. Run them
 
 ```bash
+phlo services restart --service dagster-code
 phlo materialize dlt_events --partition 2025-01-15
+phlo logs --run RUN_ID
 ```
 
-A passing run ends with `Successfully materialized dlt_events`. A failed check prints `Domain quality check failed` and the returned violation message, while Dagster shows the failed asset check on the asset page.
+`phlo materialize` prints the run id. The run's log has a line for each check:
 
-## Verify
+```text
+├─ validate  ok
+│  ├─ check  pandera_contract passed
+│  └─ check  quality_total_is_plausible passed
+├─ write  merge into raw.events  ok
+├─ check  events_quality passed
+```
 
-Open `http://localhost:10006`, select the `dlt_events` asset, and open the **Checks** pane. A successful run shows a passed check. A deliberately invalid row shows a failed check with the check name and violation message.
+## 5. Watch one fail
+
+Add a bad row to `data/events.csv`:
+
+```text
+3,gamma,-5
+```
+
+Run the partition again. The run stops before the write, so the table keeps its good rows:
+
+```text
+dlt_events  failed
+├─ validate  failed
+│  └─ error PanderaContractValidationError: Pandera contract validation failed: ...
+Cause  PanderaContractValidationError: ... (not retried: the same input fails the same way on every attempt)
+       during validate
+       did not run: write
+```
+
+Remove the row before you continue. In Dagster at `http://localhost:10006`, the **Checks** pane of `dlt_events` keeps the history of every check.
+
+## Choose whether a failure stops the run
+
+| Checks | Stop on failure | Warn and continue |
+| --- | --- | --- |
+| Schema and `quality_checks` | `strict_validation=True` on the decorator (the default) | `strict_validation=False` |
+| `@phlo.quality.rules` | `blocking=True` (the default) | `blocking=False` |
+
+Block when a consumer would be wrong to use the data, and warn when a person should look. A blocking rule on the stored table fails after the rows are written. To keep such rows out of the published table as well, use [write-audit-publish](../concepts/write-audit-publish.md), which publishes a run only once its checks pass.
 
 ## Related
 
-- [Ingest data](ingest-data.md) for the validation schema and ingestion asset.
-- [Quality checks](../reference/quality-checks.md) for provider classes and decorator parameters.
-- [Write-audit-publish](../concepts/write-audit-publish.md) for the publish gate that uses check results.
+- [Ingest data](ingest-data.md) for the asset these checks belong to.
+- [Quality checks](../reference/quality-checks.md) for every check class and parameter.
+- [Send alerts](send-alerts.md) to hear about a failed check.

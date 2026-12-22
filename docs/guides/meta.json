@@ -3,6 +3,7 @@
   "pages": [
     "connect-your-first-api",
     "ingest-data",
+    "control-how-rows-are-written",
     "load-files",
     "sync-fivetran-connections",
     "sync-airbyte-connections",
