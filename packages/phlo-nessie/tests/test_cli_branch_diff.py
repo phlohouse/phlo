@@ -99,23 +99,23 @@ def test_json_output_classifies_added_modified_and_deleted_tables(nessie) -> Non
         "deleted_tables": ["staging.legacy"],
     }
     assert nessie.requested == ["http://nessie:19120/api/v2/trees/feature/diff/main"]
-    assert "Differences:" not in nessie.console.getvalue()
+    assert "Only on" not in nessie.console.getvalue()
 
 
 def test_table_output_lists_each_difference_by_type(nessie) -> None:
     result = _invoke("feature", "main")
 
     assert result.exit_code == 0, result.output
-    assert "Branch Differences" in nessie.console.getvalue()
+    assert "feature and main" in nessie.console.getvalue()
     rows = [
         line.strip("│ ").split("│")
         for line in nessie.console.getvalue().splitlines()
         if line.startswith("│")
     ]
     assert [[cell.strip() for cell in row] for row in rows] == [
-        ["Added Tables", "raw.orders"],
-        ["Modified Tables", "raw.customers"],
-        ["Deleted Tables", "staging.legacy"],
+        ["Only on feature", "raw.orders"],
+        ["Only on main", "staging.legacy"],
+        ["Different", "raw.customers"],
     ]
 
 
@@ -135,7 +135,7 @@ def test_reports_no_differences_for_identical_branches(nessie) -> None:
 
     assert result.exit_code == 0
     assert "No differences found" in nessie.console.getvalue()
-    assert "Branch Differences" not in nessie.console.getvalue()
+    assert "Only on" not in nessie.console.getvalue()
 
 
 def test_json_output_for_identical_branches_is_empty_lists(nessie) -> None:

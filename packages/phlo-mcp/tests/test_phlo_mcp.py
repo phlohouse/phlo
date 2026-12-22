@@ -109,7 +109,7 @@ def test_api_client_wraps_observability_routes(monkeypatch) -> None:
         if url.endswith("/health"):
             return _FakeResponse({"overall_status": "healthy"})
         if url.endswith("/services"):
-            return _FakeResponse([{"name": "observability", "status": "unknown"}])
+            return _FakeResponse({"env": "prod", "items": [{"id": "trino", "status": "healthy"}]})
         if url.endswith("/alerts"):
             assert params == {"limit": 3}
             return _FakeResponse([{"title": "No alerts"}])
@@ -217,7 +217,7 @@ def test_api_client_wraps_observability_routes(monkeypatch) -> None:
     assert client.get_contracts()[0]["table"] == "silver.orders"
     assert client.get_contract("silver.orders")["table"] == "silver.orders"
     assert client.get_platform_health()["overall_status"] == "healthy"
-    assert client.get_service_status()[0]["name"] == "observability"
+    assert client.get_service_status("prod")["items"][0]["id"] == "trino"
     assert client.get_recent_alerts(limit=3)[0]["title"] == "No alerts"
     assert client.get_dashboard_links()[0]["title"] == "ClickStack"
     assert client.get_run_logs("run-123")["entries"][0]["metadata"]["trace_id"] == "abc123"
@@ -1092,6 +1092,7 @@ def test_canonical_unreachable_api_is_not_empty_inventory(monkeypatch) -> None:
     [
         ("search_assets", False),
         ("search_runs", False),
+        ("get_service_status", False),
         ("get_quality_results", False),
         ("get_lineage", False),
         ("diff_schema", False),
@@ -1151,3 +1152,26 @@ def test_environment_schema_resource_projects_asset_columns(monkeypatch) -> None
     assert read("phlo://runtime/environments/staging/schemas/missing")["error"]["code"] == (
         "phlo.resource.not_found"
     )
+
+
+def test_install_snippet_runs_the_server_through_uv_for_a_uv_project(tmp_path, monkeypatch) -> None:
+    from phlo_mcp import cli_plugin
+
+    monkeypatch.setattr(cli_plugin.shutil, "which", lambda name: f"/bin/{name}")
+    assert cli_plugin._server_launch(tmp_path)["command"] == "/bin/phlo"
+
+    # Poetry and pip projects have a pyproject.toml too.
+    (tmp_path / "pyproject.toml").write_text("[project]\n")
+    assert cli_plugin._server_launch(tmp_path)["command"] == "/bin/phlo"
+
+    subfolder = tmp_path / "workflows"
+    subfolder.mkdir()
+    expected = ["run", "--directory", str(tmp_path), "phlo"]
+    (tmp_path / "pyproject.toml").write_text("[project]\n[tool.uv]\n")
+    assert cli_plugin._server_launch(subfolder)["args"][:4] == expected
+
+    (tmp_path / "pyproject.toml").write_text("[project]\n")
+    (tmp_path / "uv.lock").touch()
+    launch = cli_plugin._server_launch(subfolder)
+    assert launch["command"] == "uv"
+    assert launch["args"][:4] == expected

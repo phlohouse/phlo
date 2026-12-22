@@ -15,6 +15,7 @@
     "support-matrix",
     "release-qualification",
     "stability-policy",
+    "public-name-compatibility",
     "scale-envelope",
     "crash-recovery",
     "http-api",
@@ -23,7 +24,9 @@
     "operation-journal",
     "errors",
     "glossary",
+    "service-topology",
     "templates",
-    "hooks-and-events"
+    "hooks-and-events",
+    "staging-promotions"
   ]
 }

@@ -23,19 +23,39 @@ from phlo.plugins.compose.secret_env import declares_secret_env, with_secret_env
 logger = get_logger(__name__)
 
 
-def _uses_secret_env(compose_file: Path, service_name: str) -> bool:
+def _compose_service(compose_file: Path, service_name: str) -> dict:
+    """Return the service's rendered Compose definition, or an empty one."""
     try:
         config = yaml.safe_load(compose_file.read_text()) or {}
     except (OSError, yaml.YAMLError):
-        return False
+        return {}
     service = (config.get("services") or {}).get(service_name)
-    return isinstance(service, dict) and declares_secret_env(service)
+    return service if isinstance(service, dict) else {}
+
+
+def _project_mount(service: dict, compose_dir: Path) -> str | None:
+    """Return where the service has the project directory, if it mounts it."""
+    project_dir = compose_dir.parent.resolve()
+    for volume in service.get("volumes") or []:
+        if isinstance(volume, dict):
+            source, target = volume.get("source"), volume.get("target")
+        else:
+            source, _, rest = str(volume).partition(":")
+            target = rest.partition(":")[0]
+        if not source or not target or not str(source).startswith((".", "/")):
+            continue
+        if (compose_dir / str(source)).resolve() == project_dir:
+            return str(target)
+    return None
 
 
 @click.command(
     "exec",
     context_settings={"ignore_unknown_options": True},
-    help="Run a command inside a running Phlo service container.",
+    help=(
+        "Run a command inside a running Phlo service container. It starts in the "
+        "project directory when the service mounts it, as the Dagster services do."
+    ),
 )
 @click.argument("service_name")
 @click.argument("command", nargs=-1, type=click.UNPROCESSED)
@@ -101,10 +121,14 @@ def exec_cmd(
         cmd.extend(["--user", exec_user])
     else:
         cmd.extend(host_identity_exec_args(service_name, backend_name=backend_name))
+    service = _compose_service(phlo_dir / "docker-compose.yml", service_name)
+    # Relative paths mean the same file as on the host.
+    if project_mount := _project_mount(service, phlo_dir):
+        cmd.extend(["--workdir", project_mount])
     cmd.append(service_name)
     # A service whose credentials arrive through secret_env keeps them out of
     # its container environment, so load them for the exec'd command too.
-    if _uses_secret_env(phlo_dir / "docker-compose.yml", service_name):
+    if declares_secret_env(service):
         cmd.extend(with_secret_env(command))
     else:
         cmd.extend(command)

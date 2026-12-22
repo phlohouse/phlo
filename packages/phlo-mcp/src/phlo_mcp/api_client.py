@@ -337,9 +337,9 @@ class PhloApiClient:
             params["to_run"] = to_run
         return self._get_object(f"{_asset_path(asset_key)}/schema-diff", params=params)
 
-    def get_service_status(self) -> list[dict[str, Any]] | dict[str, Any]:
-        """Fetch per-service health status from the observability API."""
-        return self._get_json("/api/v1/observability/services")
+    def get_service_status(self, env: Environment) -> dict[str, Any]:
+        """Fetch per-service health for one environment."""
+        return self._get_object("/api/v1/services", params=_environment_params(env))
 
     def get_recent_alerts(
         self, limit: int = 5, cursor: str | None = None

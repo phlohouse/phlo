@@ -1,0 +1,30 @@
+### Fixed
+- phlo, phlo-pandera: `@phlo.quality.rules(table="raw.events", ...)` and `@phlo.quality.pandera` attach to the asset that writes the table, so they run with it. They used to attach to an asset named after the table, which nothing builds for an ingested table, so the rules never ran. Pass `asset_key` to choose the asset yourself
+- phlo-pandera: checks on one partition of an ingested table no longer fail with a Trino type mismatch on `_phlo_partition_date`
+- phlo-pandera: `accepted_values` and `CustomSQLCheck` work in the default stack; the package now installs DuckDB, which they run on
+- phlo-pandera: the run log says which check failed and why, and why a check could not read its table
+- phlo-dlt: a failed contract reports how many rows failed, not how many rules they broke, so one row that breaks two rules is no longer "2 of 3 rows failed"
+- phlo-trino: a query whose row count Trino does not report is no longer recorded as -1 rows, which `phlo logs` listed as a change in row count
+- phlo-iceberg: `phlo migrate schema apply` can rename a column and change whether it accepts nulls. Both used to stop with a Python error. A plan now applies completely or not at all, and a column that holds nulls is refused before it is made required
+- phlo-dlt: running a partition again after a column was renamed or removed from its schema no longer fails with `Unexpected columns`. dlt remembered the old column and wrote it into every later load of that partition
+- phlo: `phlo test --coverage` works in a new project, which does not declare `pytest-cov`, and measures `workflows/` rather than phlo itself
+- phlo-testing: pytest no longer collects `test_asset_execution` and its siblings as tests when a test module imports them
+- phlo: `phlo services add` now finishes setting up what it adds. PostgREST, Hasura, Superset and Kafka each need a step once they are ready, which only `phlo services start` ran, so a newly added PostgREST could not find any published table
+- phlo-postgrest: adding another service, or running `phlo services init` again, no longer hides the published tables. PostgREST now reads the schemas to serve from the database, not from a file that both commands overwrite
+- phlo-hasura: callers without credentials can read published tables, as documented. The permissions phlo asked for were rejected by Hasura every time and nothing said so
+- phlo-hasura: the service tracks the published schema only. It used to track every table in the database, including Dagster's run storage
+- phlo-hasura: `phlo hasura auto-setup` prints what it configured, exits 1 when something failed, can be run again, and uses the published schema by default. `sync-permissions` replaces a permission that already exists
+- phlo-iceberg: commands run on your machine can read and write table files. The catalogue answered with the object store's address inside the stack, so `phlo operations maintenance` and `phlo migrate run` stopped with `Could not connect to the endpoint URL "http://minio:9000/..."`
+- phlo-iceberg, phlo-delta: an `AWS_ACCESS_KEY_ID` in your shell is no longer sent to the project's own object store, which refused it
+- phlo: `phlo operations maintenance apply` works without setting `PHLO_OPERATIONS_JOURNAL_DIR`. A project keeps its journal in `.phlo/operations-journal`
+- phlo: `phlo migrate run` creates the destination table when it does not exist, and parses CSV text into the types the table has. It used to refuse any table with a column that was not text. A failure prints the reason, not a traceback
+- phlo: `phlo services exec` starts in the project directory when the service mounts it, so a relative path means the same file as on your machine
+- phlo-nessie: `phlo branch merge --dry-run` lists what the merge would bring to the target, and exits 1 naming the tables that changed on both branches. It used to list every difference between the branches, so tables that a merge would leave alone were shown as deleted
+- phlo-nessie: `phlo branch diff` says which branch a table is on, not "added" and "deleted"
+- phlo: `phlo services restart` brings back the read-only server that Observatory's Query page and notebooks use. It used to stop it and leave it down
+- phlo: commands no longer pause for several seconds and print `observer unreachable`. Adding any service pointed the stack at an observability service that was not running
+- phlo-trino, phlo-postgres, phlo-minio: `phlo trino --execute ...`, `phlo postgres -c ...` and `phlo minio ls` exit 0 when they succeed without a terminal, so scripts, CI and coding agents can use them
+- phlo: `phlo contracts` uses the project's own database without a setting, and `phlo contracts snapshot` accepts the file that `phlo migrate schema export-contract` writes
+- phlo-lineage: `phlo lineage inspect dlt_events` finds the table that the asset writes, and exits 1 when an asset is not found
+- phlo: `phlo logs` and `phlo why` no longer list a number that did not change as unusual
+- phlo-dbt: projects created with a dbt template ignore dbt's `target/`, `logs/`, `dbt_packages/` and `.user.yml` in git

@@ -35,6 +35,7 @@ from phlo.cli.output import (
     empty_file_error,
     exclusive_options_error,
     file_read_error,
+    has_terminal,
     missing_query_error,
 )
 
@@ -152,7 +153,7 @@ def postgres_group(ctx: click.Context, postgres_args: tuple[str, ...]) -> None:
     _require_container_backend()
     enforce_surface_mutation_authorization("postgres", get_postgres_cli_adapter)
     user, database = _postgres_identity(user=None, database=None)
-    cmd = _postgres_exec_base(tty=True)
+    cmd = _postgres_exec_base(tty=has_terminal())
     cmd.extend(["psql", "-U", user, "-d", database])
     cmd.extend(postgres_args)
     result = subprocess.run(cmd, check=False)

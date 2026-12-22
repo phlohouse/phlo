@@ -6,7 +6,7 @@ Delivery is off until an export names a destination.
 
 ## Before you start
 
-- A project with an `@phlo.export` asset. See [Export a complete set of files](export-files.md).
+- A project with an `@phlo.export` asset. See [Export files](export-files.md).
 - `phlo-core-plugins` for buckets, SFTP and folders; `phlo-postgres` or `phlo-clickhouse` for tables. `phlo[defaults]` and `phlo[ducklake]` include `phlo-core-plugins` and `phlo-postgres`.
 - The credentials each destination needs, which go in the project's secrets.
 
@@ -49,12 +49,12 @@ Name the destinations in the export:
 
 ```python
 @phlo.export(
-    name="monthly_sky_survey",
+    name="event_report",
     destination=".phlo/exports",
-    outputs={"catalog": "catalog.csv", "summary": "summary.json"},
+    outputs={"events": "events.csv", "summary": "summary.json"},
     deliver_to=["acme_bucket", "globex_sftp", "initech_warehouse"],
 )
-def export_sky_survey(context: ExportContext) -> None: ...
+def event_report(context: ExportContext) -> None: ...
 ```
 
 Run it as before. Once the set is published locally, phlo delivers it to each destination and records one result per destination in the materialisation's `phlo/export_deliveries` metadata.
@@ -66,8 +66,8 @@ Destinations are checked before the writer runs: an unknown name, a missing secr
 ```bash
 phlo exports destinations                 # every destination and its settings, no connection
 phlo exports test globex_sftp             # connect and confirm; writes nothing
-phlo exports deliver monthly_sky_survey   # send the current set again
-phlo exports deliver monthly_sky_survey --to acme_bucket
+phlo exports deliver event_report   # send the current set again
+phlo exports deliver event_report --to acme_bucket
 ```
 
 `test` and `deliver` run inside the orchestrator's container, where exports run and destinations are reachable; add `--local` to run them on this machine. Delivering a run a destination already has changes nothing there.
@@ -80,7 +80,7 @@ phlo exports deliver monthly_sky_survey --to acme_bucket
 
 | URL | Settings |
 | --- | --- |
-| `file:///srv/outbox` | None. A local or mounted folder, such as a client share. |
+| `file:///srv/outbox` | None. A folder that already exists, such as a mounted client share. The path is the one in the container that runs the export: your project folder is `/app` there, so `file:///app/outbox` is `outbox/` in the project. |
 | `s3://bucket/prefix` | `endpoint` (`https://host[:port]`, or `http://` for a plain-HTTP server; default AWS), `region`, `access_key` and `secret_key` (optional `session_token`) or `credentials: environment` for the standard AWS environment variables, config files or instance role, and `encryption: sse-s3` or `sse-kms` with `kms_key_id`. Works with AWS S3, MinIO, RustFS and other S3-compatible stores. |
 | `sftp://user@host[:port]/path` | `password` and/or `private_key` (the key's text) with optional `private_key_passphrase`; `host_key`, the server's public key as `ssh-keyscan -t ed25519 <host>` prints it. The host key is required unless you set `verify_host_key: false`. `/~/path` is relative to the login folder. The SSH agent and `~/.ssh` keys are never used. |
 
@@ -94,7 +94,7 @@ phlo exports deliver monthly_sky_survey --to acme_bucket
       password: ${INITECH_PG_PASSWORD}
       schema: phlo
       tables:
-        catalog: sky_catalog              # or monthly_sky_survey.catalog: reporting.sky_catalog
+        events: event_list                # or event_report.events: reporting.event_list
       mode: replace
 ```
 

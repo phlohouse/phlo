@@ -6,7 +6,7 @@ from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 
-from phlo_mcp.api_client import PhloApiClient
+from phlo_mcp.api_client import Environment, PhloApiClient
 from phlo_mcp.tracing import CanonicalTracer, trace_tool
 
 
@@ -30,11 +30,11 @@ def _register_platform_tools(
 
     @mcp.tool()
     @trace_tool
-    def get_service_status() -> dict[str, Any]:
-        """Get current service status snapshot from phlo-api."""
+    def get_service_status(env: Environment) -> dict[str, Any]:
+        """Get each service's health in one environment, such as sandbox or prod."""
         with tracer.start_as_current_span("phlo.observability.services"):
-            services = client.get_service_status()
-            return {"api_base_url": client.api_base_url, "services": services}
+            payload = client.get_service_status(env)
+            return {"api_base_url": client.api_base_url, "payload": payload}
 
     @mcp.tool()
     @trace_tool

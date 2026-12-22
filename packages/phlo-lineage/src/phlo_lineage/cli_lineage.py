@@ -107,6 +107,10 @@ def _resolve_asset_name(graph, asset_name: str) -> tuple[str | None, list[str]]:
         ]
         if len(dlt_matches) == 1:
             return dlt_matches[0], dlt_matches
+        # A run also records the source under the table's bare name: the asset is the table.
+        tables = [name for name in dlt_matches if "." in name]
+        if len(tables) == 1:
+            return tables[0], tables
         if dlt_matches:
             return None, dlt_matches
 
@@ -228,7 +232,7 @@ def show_lineage(asset_name: str, direction: str, depth: int | None, output_json
                     f"  • {name} ({asset.asset_type})",
                     style="cyan" if asset.status == "success" else "red",
                 )
-        return
+        raise SystemExit(1)
 
     if output_json:
         click.echo(
@@ -393,7 +397,7 @@ def analyze_impact(asset_name: str, output_json: bool) -> None:
             console.print("\nPossible matches:")
             for name in sorted(matches):
                 console.print(f"  • {name}")
-        return
+        raise SystemExit(1)
 
     impact = graph.get_impact(resolved_name)
     if output_json:

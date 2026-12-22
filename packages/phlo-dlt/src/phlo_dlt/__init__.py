@@ -57,7 +57,7 @@ Example:
 See Also:
     - :mod:`phlo.ingest`: Public API for ingestion operations
     - :mod:`phlo_dlt.decorator`: Detailed decorator documentation
-    - Documentation: https://phlohouse.github.io/phlo/docs/reference/packages
+    - Documentation: https://phlohouse.com/docs/reference/packages
 
 Note:
     This package is typically accessed through ``phlo.ingest.dlt`` rather than

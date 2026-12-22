@@ -119,4 +119,4 @@ Do not delete a branch or apply a restore during the first triage pass. Confirm 
 
 ## Next
 
-Continue with [Performance and cost](11-performance-and-cost.md) to improve a healthy system without guessing. Keep [Monitor and debug](../guides/monitor-and-debug.md) and [Maintain and recover](../guides/maintain-and-recover.md) nearby during an incident.
+Continue with [Performance and cost](11-performance-and-cost.md) to improve a healthy system without guessing. Keep [Monitor and debug](../guides/monitor-and-debug.md) and [Recover a failed run](../guides/recover-a-failed-run.md) nearby during an incident.

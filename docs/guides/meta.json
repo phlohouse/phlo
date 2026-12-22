@@ -3,6 +3,7 @@
   "pages": [
     "connect-your-first-api",
     "ingest-data",
+    "control-how-rows-are-written",
     "load-files",
     "sync-fivetran-connections",
     "sync-airbyte-connections",
@@ -12,9 +13,11 @@
     "transform-with-dbt",
     "try-a-model-change",
     "adopt-a-dbt-project",
+    "adopt-history-table",
     "transform-with-phlo-transform",
     "evolve-a-schema",
     "choose-your-stack",
+    "set-up-observatory-locally",
     "run-locally-with-ducklake",
     "keep-tables-in-your-bucket",
     "expose-data",
@@ -37,12 +40,11 @@
     "add-observability",
     "develop-natively",
     "example-lakehouses",
-    "maintain-and-recover",
     "maintain-a-table",
     "retain-data",
     "back-up-and-restore",
     "manage-catalog-branches-and-migrations",
-    "recover-a-dagster-run",
+    "recover-a-failed-run",
     "upgrade-phlo"
   ]
 }

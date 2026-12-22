@@ -1,8 +1,7 @@
 """Unit tests for PostgREST lifecycle hooks.
 
 Verifies schema reload signaling after configuration changes, psql subprocess
-failure and nonzero-exit logging, and that reloads happen only when the
-service restart failed.
+failure and nonzero-exit logging, and the schemas and grants anonymous callers get.
 """
 
 from __future__ import annotations
@@ -109,71 +108,6 @@ def test_run_psql_logs_nonzero_exits(monkeypatch):
     assert captured["stderr_line_count"] == 2
 
 
-def test_configure_schemas_does_not_reload_after_successful_restart(monkeypatch, tmp_path):
-    """A successful restart already applies config, so no extra NOTIFY is needed."""
-    from phlo_postgrest import hooks
-
-    config_dir = tmp_path / ".phlo" / "postgrest" / "conf"
-    config_dir.mkdir(parents=True)
-    (config_dir / "postgrest.conf").write_text(
-        'db-uri = "postgresql://phlo:secret@postgres:5432/phlo"\n'
-        'db-anon-role = "phlo"\n'
-        'db-schemas = "public"\n'
-    )
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(hooks, "_run_psql", lambda db_uri, sql: None)
-    monkeypatch.setattr(hooks, "_resolve_container_name", lambda service: f"demo-{service}-1")
-    monkeypatch.setattr(hooks, "_wait_for_healthy", lambda *args, **kwargs: None)
-    calls = {"reloads": 0}
-    monkeypatch.setattr(
-        hooks,
-        "reload_schema",
-        lambda: calls.update({"reloads": calls["reloads"] + 1}),
-    )
-
-    class Result:
-        returncode = 0
-        stderr = ""
-
-    monkeypatch.setattr(hooks.subprocess, "run", lambda *args, **kwargs: Result())
-
-    hooks.configure_schemas()
-
-    assert calls["reloads"] == 0
-
-
-def test_configure_schemas_reloads_when_restart_fails(monkeypatch, tmp_path):
-    """If the restart path fails, fall back to PostgREST's schema reload notification."""
-    from phlo_postgrest import hooks
-
-    config_dir = tmp_path / ".phlo" / "postgrest" / "conf"
-    config_dir.mkdir(parents=True)
-    (config_dir / "postgrest.conf").write_text(
-        'db-uri = "postgresql://phlo:secret@postgres:5432/phlo"\n'
-        'db-anon-role = "phlo"\n'
-        'db-schemas = "public"\n'
-    )
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(hooks, "_run_psql", lambda db_uri, sql: None)
-    monkeypatch.setattr(hooks, "_resolve_container_name", lambda service: f"demo-{service}-1")
-    calls = {"reloads": 0}
-    monkeypatch.setattr(
-        hooks,
-        "reload_schema",
-        lambda: calls.update({"reloads": calls["reloads"] + 1}),
-    )
-
-    class Result:
-        returncode = 1
-        stderr = "restart failed"
-
-    monkeypatch.setattr(hooks.subprocess, "run", lambda *args, **kwargs: Result())
-
-    hooks.configure_schemas()
-
-    assert calls["reloads"] == 1
-
-
 def _write_config(tmp_path, anon_role: str) -> Path:
     config_dir = tmp_path / ".phlo" / "postgrest" / "conf"
     config_dir.mkdir(parents=True)
@@ -186,55 +120,47 @@ def _write_config(tmp_path, anon_role: str) -> Path:
     return config_file
 
 
-def _stub_restart(monkeypatch, hooks):
-    class Result:
-        returncode = 0
-        stderr = ""
-
-    monkeypatch.setattr(hooks, "_resolve_container_name", lambda service: f"demo-{service}-1")
-    monkeypatch.setattr(hooks, "_wait_for_healthy", lambda *args, **kwargs: None)
-    monkeypatch.setattr(hooks.subprocess, "run", lambda *args, **kwargs: Result())
-
-
-def test_configure_schemas_replaces_the_owner_as_anonymous_role(monkeypatch, tmp_path):
+def test_configure_schemas_exposes_published_marts_read_only(monkeypatch, tmp_path):
     """Anonymous callers must not act as the database owner or see internal schemas."""
     from phlo_postgrest import hooks
 
-    config_file = _write_config(tmp_path, anon_role="phlo")
+    config_file = _write_config(tmp_path, anon_role="anon")
+    before = config_file.read_text()
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("POSTGRES_MART_SCHEMA", raising=False)
-    _stub_restart(monkeypatch, hooks)
     statements: list[str] = []
     monkeypatch.setattr(hooks, "_run_psql", lambda db_uri, sql: statements.append(sql))
 
     hooks.configure_schemas()
 
-    config = hooks._read_config_values(config_file)
-    assert config["db-anon-role"] == "anon"
-    assert config["db-schemas"] == "marts,api"
     (sql,) = statements
     assert "CREATE ROLE anon NOLOGIN" in sql
     assert "GRANT SELECT ON ALL TABLES IN SCHEMA marts TO anon;" in sql
     assert "ALTER DEFAULT PRIVILEGES IN SCHEMA marts GRANT SELECT ON TABLES TO anon;" in sql
     for forbidden in ("INSERT", "UPDATE", "DELETE", "public", "polaris_schema", "SCHEMA phlo"):
         assert forbidden not in sql
+    # `phlo services add` writes the file again, so the setting must not live there.
+    assert config_file.read_text() == before
 
 
-def test_configure_schemas_keeps_an_operator_chosen_anonymous_role(monkeypatch, tmp_path):
-    """Hardened deployments can point db-anon-role at a role with no grants."""
+def test_the_exposed_schemas_are_stored_in_the_database(monkeypatch, tmp_path):
     from phlo_postgrest import hooks
 
-    config_file = _write_config(tmp_path, anon_role="web_nobody")
+    _write_config(tmp_path, anon_role="web_nobody")
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("POSTGRES_MART_SCHEMA", "serving")
-    _stub_restart(monkeypatch, hooks)
-    monkeypatch.setattr(hooks, "_run_psql", lambda db_uri, sql: None)
+    monkeypatch.setenv("POSTGRES_DB", "lake-house")
+    statements: list[str] = []
+    monkeypatch.setattr(hooks, "_run_psql", lambda db_uri, sql: statements.append(sql))
 
     hooks.configure_schemas()
 
-    config = hooks._read_config_values(config_file)
-    assert config["db-anon-role"] == "web_nobody"
-    assert config["db-schemas"] == "serving,api"
+    (sql,) = statements
+    assert 'IN DATABASE "lake-house"' in sql
+    assert "SET pgrst.db_schemas = 'serving,api'" in sql
+    assert "NOTIFY pgrst, 'reload config'" in sql
+    # The anonymous role stays whatever the (overridable) config file names.
+    assert "db_anon_role" not in sql
 
 
 def test_configure_schemas_rejects_an_unsafe_mart_schema(monkeypatch, tmp_path):
@@ -256,18 +182,16 @@ def test_configure_schemas_runs_as_the_project_postgres_user(monkeypatch, tmp_pa
     """Default privileges follow the role that publishes marts: POSTGRES_USER."""
     from phlo_postgrest import hooks
 
-    config_file = _write_config(tmp_path, anon_role="phlo")
+    _write_config(tmp_path, anon_role="phlo")
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("POSTGRES_USER", "lake")
     monkeypatch.setenv("POSTGRES_DB", "lakehouse")
-    _stub_restart(monkeypatch, hooks)
     uris: list[str] = []
     monkeypatch.setattr(hooks, "_run_psql", lambda db_uri, sql: uris.append(db_uri))
 
     hooks.configure_schemas()
 
     assert uris == ["postgresql://lake@postgres/lakehouse"]
-    assert hooks._read_config_values(config_file)["db-anon-role"] == "anon"
 
 
 def test_shipped_config_only_names_schemas_that_exist_on_a_fresh_database() -> None:

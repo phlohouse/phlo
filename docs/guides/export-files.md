@@ -1,17 +1,14 @@
-# Export a complete set of files
+# Export files
 
-This example publishes `catalog.csv` and `summary.json` as one export asset, then reads both through one manifest.
+An export asset writes a set of files, such as a CSV and a summary, and publishes them together. A reader gets the whole new set or the whole old one, never a mix, even if the run fails halfway.
 
 ## Before you start
 
-- Install `phlo` and `phlo-dagster` in your Python environment.
-- Run the commands from your project directory. In this repository, prefix Python commands with `uv run --locked`.
-- Choose a local destination that every worker and consumer can access at the same absolute path. A container-local directory is not shared storage.
+- You have a project with a running stack and a table to export. The example uses `raw.events`.
 
 ## 1. Write the export
 
-Create the `workflows` directory if it does not exist.
-Save this file as `workflows/sky_survey.py`:
+Save this as `workflows/exports.py`:
 
 ```python
 import csv
@@ -22,81 +19,81 @@ from phlo.exports import ExportContext
 
 
 @phlo.export(
-    name="monthly_sky_survey",
+    name="event_report",
     destination=".phlo/exports",
-    outputs={"catalog": "catalog.csv", "summary": "summary.json"},
-    max_retries=2,
+    outputs={"events": "events.csv", "summary": "summary.json"},
+    depends_on=["dlt_events"],
+    resources=["trino"],
 )
-def export_sky_survey(context: ExportContext) -> None:
-    stars = [
-        {"name": "Sirius", "ra": 101.287},
-        {"name": "Vega", "ra": 279.235},
-    ]
-    with (context.staging_dir / "catalog.csv").open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=["name", "ra"])
-        writer.writeheader()
-        writer.writerows(stars)
-    (context.staging_dir / "summary.json").write_text(
-        json.dumps({"count": len(stars), "run_id": context.run_id}),
-        encoding="utf-8",
-    )
+def event_report(context: ExportContext) -> None:
+    query = context.select("raw.events", ["id", "name", "value"])
+    rows = context.runtime.resources["trino"].execute(query)
+
+    with (context.staging_dir / "events.csv").open("w", encoding="utf-8", newline="") as file:
+        writer = csv.writer(file)
+        writer.writerow(["id", "name", "value"])
+        writer.writerows(rows)
+
+    summary = {"rows": len(rows)}
+    (context.staging_dir / "summary.json").write_text(json.dumps(summary), encoding="utf-8")
 ```
 
-The example uses fixed observations and needs no database. For a real source, declare its asset key in `depends_on` and select data using `context.runtime.routing` and `context.runtime.resources`. Record available snapshot or version references in `context.upstream_versions` under the declared dependency key at the time you read the data. Leave unavailable versions absent. Phlo does not infer versions from a later "latest" lookup.
+- `outputs` names every file the export promises. If one is missing when the function returns, the run fails and nothing is published.
+- `context.staging_dir` is where you write them. Create folders inside it for nested paths, and close each file.
+- `depends_on` runs the export after the assets it reads.
+- `resources` names what the function uses. `trino` runs a query and returns a list of rows.
 
-Close every output before the writer returns. Create parent directories for nested output paths inside `context.staging_dir`.
+### Why use `context.select`
 
-### Read protected tables through `context.select`
+The files leave your stack, so nobody can check later who reads them. `context.select(table, columns)` writes the query with the table's [access policy](../reference/configuration.md#column-masks-and-row-filters-access_policies) applied: masked columns stay masked and filtered rows are left out. Without a policy it is a plain `SELECT`. A query you write yourself reads the raw table.
 
-An export leaves the stack, so the project's [`access_policies`](../reference/configuration.md#column-masks-and-row-filters-access_policies) must shape what it holds. Build the query with `context.select(table, columns)`: it returns SQL that reads those columns with every column mask and the row filter of the table's policy applied, whichever users the policy names, because the people who receive the files are nobody Phlo knows. Run it on the project's selected query engine, whose SQL the masks are written in:
+## 2. Run it
 
-```python
-rows = trino.execute(context.select("marts.customers", ["id", "email", "region"])).fetchall()
+```bash
+phlo services restart --service dagster-code
+phlo materialize event_report
 ```
 
-A table without a policy reads as written. A query you write yourself reads the raw table and skips the policies.
+```text
+.phlo/exports/event_report/
+├── current.json
+└── runs/
+    └── 0d3225.../
+        ├── events.csv
+        ├── summary.json
+        └── manifest.json
+```
 
-## 2. Discover and run the asset
+Each run gets its own folder, which is never changed afterwards. `current.json` names the newest complete run. It is replaced last, in one step. Old runs are kept until you delete them.
 
-Save the following as `run_export.py` and run `python run_export.py`:
+## 3. Read the current set
 
 ```python
 from pathlib import Path
 
-import dagster as dg
-from phlo_dagster.framework.discovery import discover_user_workflows
-
 from phlo.exports import resolve_export_manifest
-from phlo.helpers.artifacts import verify_manifest_checksums
 
-
-definitions = discover_user_workflows("workflows", clear_registries=True)
-assets = [
-    asset
-    for asset in definitions.assets
-    if isinstance(asset, dg.AssetsDefinition) and dg.AssetKey("monthly_sky_survey") in asset.keys
-]
-result = dg.materialize(assets)
-assert result.success
-
-manifest = resolve_export_manifest(".phlo/exports", "monthly_sky_survey")
-assert all(verify_manifest_checksums(manifest).values())
-print("Published", manifest.metadata["run_id"])
+manifest = resolve_export_manifest(".phlo/exports", "event_report")
 for artifact in manifest.artifacts:
     print(artifact.metadata["name"], artifact.size_bytes, artifact.checksum)
-    print(Path(artifact.uri).read_text(encoding="utf-8"))
+    text = Path(artifact.uri).read_text(encoding="utf-8")
 ```
 
-The output includes `Published`, the run ID, both artifact names, SHA-256 checksums, and their file contents. The summary has `count` equal to `2`.
+Resolve the manifest once and read every file from it. If you look up the current run again for each file, another run can publish in between and you read two halves of different sets.
 
-The same workflow loader powers project discovery. The export registers an executable `AssetSpec` with a `RunSpec`, not a deprecated flow declaration. Dagster shows one materialisation with the named artifact manifest and immutable manifest path in its metadata.
+`artifact.uri` is the path where the export ran. In the default stack that is inside the container, under `/app`. From your own machine, read `manifest.json` in the run's folder instead, or [deliver the files](deliver-exports.md) to where they are needed.
 
-## 3. Read one complete set
+## If a run fails
 
-Call `resolve_export_manifest` once per consumer operation, as the script does. Read every artifact using the paths in that returned manifest. Do not resolve current separately for each file, because another run can publish between reads.
+The last complete set stays current. Fix the function and run it again. Until the first run succeeds, `resolve_export_manifest` raises `FileNotFoundError`.
 
-If a writer raises or omits an output, inspect the orchestration failure and fix the writer. The previous complete set remains current. If no run has succeeded, resolving current raises `FileNotFoundError`.
+| You see | Do this |
+| --- | --- |
+| `Missing export output: events.csv` | The function returned without writing a file named in `outputs`. |
+| `KeyError: 'trino'` | Add the name to `resources=[...]` in the decorator. |
+| `Export run ... already has different content` | A retry of the same run wrote other data than the first attempt. Start a new run. |
 
-For storage guarantees, retry identity, and all decorator parameters, see the [file export API reference](../reference/python-api.md#phloexport).
+## Related
 
-To send each published set to a client's bucket, SFTP server or warehouse, see [Deliver exports](deliver-exports.md).
+- [Deliver exports](deliver-exports.md) to send each set to a bucket, an SFTP server or a database.
+- [`phlo.export` reference](../reference/python-api.md#phloexport) for every argument, retries and storage guarantees.

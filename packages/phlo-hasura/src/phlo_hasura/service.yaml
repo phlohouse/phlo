@@ -24,7 +24,7 @@ compose:
     HASURA_GRAPHQL_ENABLE_CONSOLE: "false"
     HASURA_GRAPHQL_DEV_MODE: "false"
     HASURA_GRAPHQL_ENABLED_LOG_TYPES: startup, http-log, webhook-log, websocket-log, query-log
-    HASURA_GRAPHQL_UNAUTHORIZED_ROLE: anonymous
+    HASURA_GRAPHQL_UNAUTHORIZED_ROLE: anon
   ports:
     - "${HASURA_PORT:-8082}:8080"
   healthcheck:
@@ -60,7 +60,6 @@ hooks:
         - -m
         - phlo_hasura.hooks
         - track-tables
-        - auto
       timeout_seconds: 60
 
 # Credentials reach the process from a file only its user can read, not

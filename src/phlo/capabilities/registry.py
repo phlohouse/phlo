@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import builtins
 import threading
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from phlo.capabilities.catalog import CapabilityFamily, CapabilityFamilyDefinition
@@ -406,6 +406,46 @@ def iter_provider_capabilities(provider: Any) -> list[tuple[str, list[Any]]]:
     return discovered
 
 
+def _relation_parts(relation: str) -> list[str]:
+    return [part.strip('"`').lower() for part in relation.split(".")]
+
+
+def _asset_key_for_table(asset_key: str, table: str, assets: list[AssetSpec]) -> str:
+    """Return the key of the asset that writes ``table``, else ``asset_key``.
+
+    A key that already names an asset wins. A table that no asset, or more than
+    one, declares as its ``phlo/relation`` leaves the key as it was.
+    """
+    if any(asset.key == asset_key for asset in assets):
+        return asset_key
+    wanted = _relation_parts(table)
+    writers = []
+    for asset in assets:
+        relation = asset.metadata.get("phlo/relation")
+        if not isinstance(relation, str):
+            continue
+        parts = _relation_parts(relation)
+        # Compare schema and table, so a catalog prefix on either side is ignored.
+        depth = min(len(wanted), len(parts), 2)
+        if parts[-depth:] == wanted[-depth:]:
+            writers.append(asset.key)
+    return writers[0] if len(writers) == 1 else asset_key
+
+
+def _bind_check(check: AssetCheckSpec, assets: list[AssetSpec]) -> AssetCheckSpec:
+    if check.table is None:
+        return check
+    asset_key = _asset_key_for_table(check.asset_key, check.table, assets)
+    return check if asset_key == check.asset_key else replace(check, asset_key=asset_key)
+
+
+def check_asset_key(asset_key: str, table: str | None) -> str:
+    """Return the asset a check registered for ``asset_key`` and ``table`` belongs to."""
+    if table is None:
+        return asset_key
+    return _asset_key_for_table(asset_key, table, _GLOBAL_REGISTRY.list("asset"))
+
+
 @dataclass
 class CapabilityRegistry:
     """Thread-safe in-memory registry for capability specifications."""
@@ -440,7 +480,11 @@ class CapabilityRegistry:
         """Return a snapshot list of registered specs for one family."""
         capability_family(family)
         with self._lock:
-            return self._families[family].list()
+            specs = self._families[family].list()
+        if family != "check":
+            return specs
+        assets = self.list("asset")
+        return [_bind_check(spec, assets) for spec in specs]
 
     def clear(self, family: str) -> None:
         """Remove all registered specs for one capability family."""

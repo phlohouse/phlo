@@ -156,6 +156,15 @@ def is_interactive() -> bool:
     return sys.stdin.isatty()
 
 
+def has_terminal() -> bool:
+    """Whether a child process can be given a terminal.
+
+    A container shell opened with one fails when a script, a pipe or a coding
+    agent runs the command, because there is no terminal to hand over.
+    """
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
 def prompt_value(
     label: str,
     *,

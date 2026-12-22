@@ -235,6 +235,8 @@ def _was(measure: str, values: list[float]) -> str:
 def _outside(measure: str, now: float, values: list[float]) -> float | None:
     """How many times outside its earlier range a number is, or ``None`` if inside."""
     low, high = min(values), max(values)
+    if low <= now <= high:
+        return None
     is_time = measure.endswith(("_ms", "_seconds"))
     tolerance = _TIME_TOLERANCE if is_time else _COUNT_TOLERANCE
     if low * (1 - tolerance) <= now <= high * (1 + tolerance):

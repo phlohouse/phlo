@@ -62,6 +62,9 @@ from phlo.schema_migration.planning import (
     classify_schema_change,
     plan_schema_migration,
 )
+from pyiceberg.expressions import IsNull
+from pyiceberg.table import Table
+from pyiceberg.table.update.schema import UpdateSchema
 from pyiceberg.types import (
     BinaryType,
     BooleanType,
@@ -304,9 +307,13 @@ class IcebergSchemaMigrator:
             - Drop column: ``update.delete_column()```
             - Rename column: ``update.rename_column()```
             - Type change: ``update.update_column()```
-            - Nullability: ``update.set_column_optional()`` / ``set_column_required()``
+            - Nullability: ``update.make_column_optional()`` / ``update.update_column()``
 
-        Raises: ValueError when if plan contains breaking changes and ``approved`` is False.
+        ``reorder`` has no Iceberg operation here and is left out of the result.
+        All changes commit together or not at all.
+
+        Raises: ValueError when the plan contains breaking changes and ``approved`` is False,
+        or when a column that would stop accepting nulls holds some.
         Raises: Exception when any Iceberg catalog errors during update.
         Example:
             Apply safe changes automatically::
@@ -333,48 +340,42 @@ class IcebergSchemaMigrator:
         catalog = get_catalog(ref=self.ref)
         table = catalog.load_table(plan.table_name)
 
-        applied: list[str] = []
+        renamed = {
+            change.new_value: change.old_value
+            for change in plan.changes
+            if change.change_type == "rename"
+        }
+        _refuse_existing_nulls(
+            table,
+            [
+                renamed.get(change.field_name) or change.field_name
+                for change in plan.changes
+                if change.change_type == "nullability_tightened"
+            ],
+        )
+
+        # Renames come first, so that a later change to a renamed column finds
+        # it. Iceberg refuses to require a column unless incompatible changes
+        # are allowed, and that would also let an unreadable type change
+        # through, so tightening has a step of its own.
+        steps = [
+            (("rename",), False),
+            (("add", "drop", "widen_type", "narrow_type", "nullability_relaxed"), False),
+            (("nullability_tightened",), True),
+        ]
         applied_changes: list[SchemaChange] = []
-        with table.update_schema() as update:
-            for change in plan.changes:
-                if change.change_type == "add":
-                    iceberg_type = _dtype_to_iceberg_type(change.new_value or "string")
-                    update.add_column(
-                        path=change.field_name,
-                        field_type=iceberg_type,
-                    )
-                    applied.append(f"add:{change.field_name}")
-                    applied_changes.append(change)
-                elif change.change_type == "drop":
-                    update.delete_column(path=change.field_name)
-                    applied.append(f"drop:{change.field_name}")
-                    applied_changes.append(change)
-                elif change.change_type == "rename":
-                    update.rename_column(
-                        path=change.old_value or change.field_name,
-                        new_name=change.new_value or change.field_name,
-                    )
-                    applied.append(f"rename:{change.field_name}")
-                    applied_changes.append(change)
-                elif change.change_type in {"widen_type", "narrow_type"}:
-                    iceberg_type = _dtype_to_iceberg_type(change.new_value or "string")
-                    update.update_column(
-                        path=change.field_name,
-                        field_type=iceberg_type,
-                    )
-                    applied.append(f"{change.change_type}:{change.field_name}")
-                    applied_changes.append(change)
-                elif change.change_type == "nullability_relaxed":
-                    update.set_column_optional(path=change.field_name)
-                    applied.append(f"nullability_relaxed:{change.field_name}")
-                    applied_changes.append(change)
-                elif change.change_type == "nullability_tightened":
-                    update.set_column_required(path=change.field_name)
-                    applied.append(f"nullability_tightened:{change.field_name}")
-                    applied_changes.append(change)
-                # Change types without an Iceberg operation (currently
-                # "reorder") fall through silently rather than failing the
-                # whole plan.
+        with table.transaction() as transaction:
+            for change_types, allow_incompatible in steps:
+                changes = [c for c in plan.changes if c.change_type in change_types]
+                if not changes:
+                    continue
+                with transaction.update_schema(
+                    allow_incompatible_changes=allow_incompatible
+                ) as update:
+                    for change in changes:
+                        _stage_change(update, change)
+                applied_changes.extend(changes)
+        applied = [f"{change.change_type}:{change.field_name}" for change in applied_changes]
 
         logger.info(
             "iceberg_schema_migration_applied",
@@ -440,6 +441,35 @@ class IcebergSchemaMigrator:
 
 
 # -- internal helpers --------------------------------------------------------
+
+
+def _refuse_existing_nulls(table: Table, columns: list[str]) -> None:
+    """Raise when a column that is about to become required already holds nulls."""
+    for column in columns:
+        nulls = table.scan(row_filter=IsNull(term=column), selected_fields=(column,), limit=1)
+        if nulls.to_arrow().num_rows:
+            raise ValueError(
+                f"Column {column} holds nulls, so it cannot become required. "
+                "Fill them in first, or keep the column nullable in the schema."
+            )
+
+
+def _stage_change(update: UpdateSchema, change: SchemaChange) -> None:
+    """Add one planned change to an open Iceberg schema update."""
+    name = change.field_name
+    if change.change_type == "add":
+        update.add_column(name, _dtype_to_iceberg_type(change.new_value or "string"))
+    elif change.change_type == "drop":
+        update.delete_column(name)
+    elif change.change_type == "rename":
+        update.rename_column(change.old_value or name, change.new_value or name)
+    elif change.change_type in {"widen_type", "narrow_type"}:
+        update.update_column(name, field_type=_dtype_to_iceberg_type(change.new_value or "string"))
+    elif change.change_type == "nullability_relaxed":
+        update.make_column_optional(name)
+    elif change.change_type == "nullability_tightened":
+        update.update_column(name, required=True)
+
 
 _DTYPE_TO_ICEBERG: dict[str, type[IcebergType]] = {
     "string": StringType,

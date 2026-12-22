@@ -374,3 +374,11 @@ def test_capture_leaves_the_passing_error_untouched() -> None:
 
     with pytest.raises(Immutable), capture.capture_user_output():
         raise Immutable("contract failed")
+
+
+def test_a_number_that_did_not_change_is_never_outside() -> None:
+    from phlo.runs.diff import _outside
+
+    # A share-of-the-range tolerance turns inside out below zero.
+    assert _outside("change", -5.0, [-5.0]) is None
+    assert _outside("change", -5.0, [-9.0, -1.0]) is None

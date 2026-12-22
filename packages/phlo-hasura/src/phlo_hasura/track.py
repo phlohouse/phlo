@@ -2,8 +2,7 @@
 
 Discovers PostgreSQL schemas and tables automatically and tracks them in
 Hasura, including foreign key relationship detection and bulk table
-operations. The main entry points are HasuraTableTracker, auto_track,
-and auto_track_all.
+operations. The main entry points are HasuraTableTracker and auto_track.
 
 Example:
     >>> from phlo_hasura.track import HasuraTableTracker, auto_track
@@ -13,17 +12,20 @@ Example:
 
 """
 
+from contextlib import suppress
+from pathlib import Path
 from typing import Any
 
 import psycopg2
 from phlo.config.base import BaseConfig
+from phlo.config.env import project_env_value
 from phlo.config.network import resolve_host
 from phlo.config.secrets import require_secret
 from phlo.logging import get_logger
 from psycopg2.extensions import ISOLATION_LEVEL_AUTOCOMMIT
 from pydantic import Field
 
-from phlo_hasura.client import HasuraClient
+from phlo_hasura.client import HasuraClient, HasuraConflictError
 
 logger = get_logger(__name__)
 
@@ -62,6 +64,20 @@ class HasuraPostgresSettings(BaseConfig):
         object.__setattr__(self, "postgres_port", port)
 
 
+# `anon` is also HASURA_GRAPHQL_UNAUTHORIZED_ROLE in service.yaml.
+DEFAULT_READER_ROLES = ("anon", "analyst")
+
+
+def published_schema() -> str:
+    """Return the schema phlo publishes serving tables to (POSTGRES_MART_SCHEMA).
+
+    The same database also holds Dagster's and Nessie's own tables, which are
+    not for GraphQL clients.
+    """
+    value = project_env_value("POSTGRES_MART_SCHEMA", project_root=Path.cwd())
+    return (value or "").strip() or "marts"
+
+
 class HasuraTableTracker:
     """Automatically discovers and tracks PostgreSQL tables in Hasura.
 
@@ -70,7 +86,6 @@ class HasuraTableTracker:
 
     Example:
         >>> tracker = HasuraTableTracker()
-        >>> schemas = tracker.discover_user_schemas()
         >>> results = tracker.track_tables("api")
         >>> tracker.setup_relationships("api")
 
@@ -132,37 +147,6 @@ class HasuraTableTracker:
         )
         conn.set_isolation_level(ISOLATION_LEVEL_AUTOCOMMIT)
         return conn
-
-    def discover_user_schemas(self) -> list[str]:
-        """Return the sorted names of non-system schemas containing base tables.
-
-        Schemas named like pg_* and information_schema are excluded.
-        Raises psycopg2.Error if the database query fails.
-
-        Example:
-            >>> schemas = tracker.discover_user_schemas()
-            >>> print(schemas)
-            ['api', 'marts', 'public']
-
-        """
-        conn = self._get_db_connection()
-        cursor = conn.cursor()
-
-        try:
-            cursor.execute(
-                """
-                SELECT DISTINCT table_schema
-                FROM information_schema.tables
-                WHERE table_type = 'BASE TABLE'
-                  AND table_schema NOT LIKE 'pg_%%'
-                  AND table_schema != 'information_schema'
-                ORDER BY table_schema
-                """
-            )
-            return [row[0] for row in cursor.fetchall()]
-        finally:
-            cursor.close()
-            conn.close()
 
     def get_tables_in_schema(self, schema: str) -> list[str]:
         """Return the sorted base-table names in the given schema.
@@ -280,7 +264,8 @@ class HasuraTableTracker:
                 if verbose:
                     logger.info("Tracking %s.%s...", schema, table)
 
-                self.client.track_table(schema, table)
+                with suppress(HasuraConflictError):
+                    self.client.track_table(schema, table)
                 results[table] = True
 
                 if verbose:
@@ -327,14 +312,15 @@ class HasuraTableTracker:
                             fk["ref_table"],
                         )
 
-                    self.client.create_object_relationship(
-                        schema,
-                        table,
-                        rel_name,
-                        manual_configuration={
-                            "foreign_key_constraint_on": fk["local_column"],
-                        },
-                    )
+                    with suppress(HasuraConflictError):
+                        self.client.create_object_relationship(
+                            schema,
+                            table,
+                            rel_name,
+                            manual_configuration={
+                                "foreign_key_constraint_on": fk["local_column"],
+                            },
+                        )
 
                     results[(table, rel_name)] = True
                     if verbose:
@@ -353,8 +339,9 @@ class HasuraTableTracker:
     ) -> dict[tuple[str, str], bool]:
         """Create default SELECT permissions on every table in the schema.
 
-        Roles anon, analyst, and admin each get SELECT permissions; the
-        'anon' role allows aggregations. Returns a dict mapping
+        Roles anon and analyst each get SELECT on every row. Callers without
+        credentials act as anon. Hasura's own admin role reads everything and
+        takes no permissions. Returns a dict mapping
         (table, role) to success boolean. Raises requests.RequestException
         on Hasura API failure or psycopg2.Error if database queries fail.
 
@@ -366,20 +353,15 @@ class HasuraTableTracker:
         tables = self.get_tables_in_schema(schema)
         results = {}
 
-        # Default: allow anon users to view api schema
-        default_permissions = [
-            ("anon", {"allow_aggregations": True}),
-            ("analyst", {}),
-            ("admin", {}),
-        ]
-
         for table in tables:
-            for role, filter_expr in default_permissions:
+            for role in DEFAULT_READER_ROLES:
                 try:
                     if verbose:
                         logger.info("Creating permission %s.%s...", table, role)
 
-                    self.client.create_select_permission(schema, table, role, filter=filter_expr)
+                    # A permission the project set itself stays as it is.
+                    with suppress(HasuraConflictError):
+                        self.client.create_select_permission(schema, table, role)
 
                     results[(table, role)] = True
                     if verbose:
@@ -457,49 +439,3 @@ def auto_track(schema: str = "api", verbose: bool = True) -> dict[str, Any]:
         "relationships": rel_results,
         "permissions": perm_results,
     }
-
-
-def auto_track_all(verbose: bool = True) -> dict[str, dict[str, Any]]:
-    """Auto-configure every user schema via auto_track.
-
-    Discovers all non-system schemas containing tables and runs auto_track
-    on each, returning a dict mapping schema name to that schema's tracking
-    results. Raises requests.RequestException on Hasura API failure or
-    psycopg2.Error if database queries fail.
-
-    Example:
-        >>> all_results = auto_track_all()
-        >>> for schema, results in all_results.items():
-        ...     tracked = sum(results['tables'].values())
-        ...     print(f"{schema}: {tracked} tables tracked")
-
-    """
-    if verbose:
-        logger.info("=" * 60)
-        logger.info("Hasura Auto-Track (All Schemas)")
-        logger.info("=" * 60)
-
-    tracker = HasuraTableTracker()
-    schemas = tracker.discover_user_schemas()
-
-    if verbose:
-        logger.info("Discovered %d user schemas: %s", len(schemas), ", ".join(schemas))
-        logger.info("")
-
-    results: dict[str, dict[str, Any]] = {}
-    for schema in schemas:
-        if verbose:
-            logger.info("Processing schema: %s", schema)
-        results[schema] = auto_track(schema=schema, verbose=verbose)
-
-    if verbose:
-        logger.info("=" * 60)
-        logger.info("✓ All schemas processed")
-        total_tables = sum(len(r.get("tables", {})) for r in results.values())
-        tracked_tables = sum(
-            sum(1 for v in r.get("tables", {}).values() if v) for r in results.values()
-        )
-        logger.info("  Total tables tracked: %d/%d", tracked_tables, total_tables)
-        logger.info("=" * 60)
-
-    return results

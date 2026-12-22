@@ -100,8 +100,12 @@ aliasing = explicit
 """
 
 
+# What dbt writes on every run, plus the id it stores next to the profile.
+DBT_GITIGNORE = "target/\ndbt_packages/\nlogs/\n.user.yml\n"
+
+
 def write_dbt_scaffold(project_name: str, transforms_dir: Path, project_dir: Path) -> None:
-    """Write dbt_project.yml into ``transforms_dir`` and .sqlfluff into ``project_dir``.
+    """Write dbt_project.yml and .gitignore into ``transforms_dir``, .sqlfluff into ``project_dir``.
 
     Creates the transforms directory when missing; OSError propagates when
     directory creation or file writing fails.
@@ -115,6 +119,7 @@ def write_dbt_scaffold(project_name: str, transforms_dir: Path, project_dir: Pat
         ... )
         # Creates:
         #   workflows/transforms/dbt/dbt_project.yml
+        #   workflows/transforms/dbt/.gitignore
         #   .sqlfluff
 
     """
@@ -122,6 +127,7 @@ def write_dbt_scaffold(project_name: str, transforms_dir: Path, project_dir: Pat
 
     dbt_project_content = build_dbt_project(project_name)
     (transforms_dir / "dbt_project.yml").write_text(dbt_project_content)
+    (transforms_dir / ".gitignore").write_text(DBT_GITIGNORE)
 
     sqlfluff_content = build_sqlfluff_config()
     (project_dir / ".sqlfluff").write_text(sqlfluff_content)

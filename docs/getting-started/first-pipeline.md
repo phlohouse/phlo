@@ -123,7 +123,7 @@ uv run phlo tables inspect raw.events
 uv run phlo tables history raw.events
 ```
 
-`inspect` shows the Iceberg schema, which matches `EventsSchema` plus the partition column. `history` shows one snapshot, written by the run you launched.
+`inspect` shows the Iceberg schema: the columns of `EventsSchema`, then the bookkeeping columns that dlt and Phlo add, whose names start with `_`. `history` shows one snapshot, written by the run you launched.
 
 To query the rows, open a Trino shell on the `iceberg` catalog and select from the table:
 

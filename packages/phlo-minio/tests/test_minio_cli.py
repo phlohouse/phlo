@@ -99,6 +99,7 @@ def test_minio_shell_passthrough(monkeypatch) -> None:
 
     monkeypatch.setattr("phlo_minio.cli.subprocess.run", _subprocess_run)
 
+    monkeypatch.setattr("phlo_minio.cli.has_terminal", lambda: True)
     result = CliRunner().invoke(minio_group, ["cp", "local/a.txt", "local/bucket/a.txt"])
 
     assert result.exit_code == 0

@@ -8,7 +8,7 @@ ClickException error handling.
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from pathlib import Path
 from subprocess import TimeoutExpired
 from typing import TYPE_CHECKING, Any
@@ -108,7 +108,9 @@ def default_compose_service_names(
 
     That is every rendered service without a Compose profile, plus the rendered
     profile services the project enabled in phlo.yaml (``phlo services init
-    --profile`` and ``phlo services add`` record them there).
+    --profile`` and ``phlo services add`` record them there), plus the rendered
+    companions of what was selected: the Query page's read-only server belongs
+    with the API and the engine it serves, although phlo.yaml never names it.
     """
     services = load_compose_services(compose_file)
     selected = {
@@ -128,7 +130,27 @@ def default_compose_service_names(
             if dependency in services and dependency not in selected:
                 selected.add(dependency)
                 pending.append(dependency)
+        if not pending:
+            companions = _companions_of(selected, services)
+            selected.update(companions)
+            pending.extend(companions)
     return sorted(selected)
+
+
+def _companions_of(selected: set[str], services: Mapping[str, Any]) -> list[str]:
+    """Return the rendered services that run beside ``selected`` but are not in it yet."""
+    left_out = [name for name in services if name not in selected]
+    if not left_out:
+        return []
+
+    definitions = ServiceDiscovery().discover()
+    return [
+        name
+        for name in left_out
+        if (definition := definitions.get(name)) is not None
+        and definition.companion_of
+        and selected.issuperset(definition.companion_of)
+    ]
 
 
 def default_compose_profiles(
