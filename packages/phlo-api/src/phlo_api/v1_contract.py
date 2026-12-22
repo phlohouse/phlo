@@ -71,6 +71,7 @@ class ServiceSnapshot(WireModel):
     runtime_state: Literal["running", "starting", "stopped", "unknown"] = "unknown"
     definition_state: Literal["configured", "available", "disabled", "unknown"] = "unknown"
     reason: str | None = None
+    detail: str | None = None
     health_origin: str | None = None
 
     @model_validator(mode="after")

@@ -4,10 +4,19 @@ from __future__ import annotations
 
 import json
 from datetime import date
+from types import SimpleNamespace
 
 import pytest
 
-from phlo.orchestrators.results import json_safe
+from phlo.capabilities.specs import (
+    AssetCheckSpec,
+    AssetSpec,
+    CheckResult,
+    MaterializeResult,
+    RunSpec,
+)
+from phlo.orchestrators.execution import run_asset_function
+from phlo.orchestrators.results import json_safe, summarise_failed_run
 
 pytestmark = pytest.mark.core_regression
 
@@ -30,3 +39,38 @@ def test_anything_becomes_json() -> None:
         "seen": [1, ["a"]],
         "tool": "record",
     }
+
+
+def test_checks_reported_before_an_asset_raises_are_kept() -> None:
+    """A contract that fails is reported, and then the asset stops with an error."""
+
+    def run(_runtime):
+        yield MaterializeResult(metadata={"rows_inserted": 3})
+        yield CheckResult(check_name="contract", asset_key="orders", passed=False)
+        yield CheckResult(check_name="advice", asset_key=None, passed=False)
+        raise ValueError("3 rows break the contract")
+
+    spec = AssetSpec(
+        key="orders",
+        group=None,
+        description=None,
+        run=RunSpec(fn=run),
+        checks=[
+            AssetCheckSpec(name="contract", asset_key="orders", blocking=True),
+            AssetCheckSpec(name="advice", asset_key="orders", blocking=False),
+        ],
+    )
+    runtime = SimpleNamespace(partition_key=None, run_id="run-1", tags={}, attempt=1)
+    collected: list[object] = []
+    with pytest.raises(Exception, match="3 rows break the contract"):
+        run_asset_function(spec, runtime, collected=collected)  # type: ignore[arg-type]  # reason: stub runtime
+
+    summary = summarise_failed_run("test", spec, runtime, collected)  # type: ignore[arg-type]  # reason: stub runtime
+    assert summary is not None
+    # The write is not claimed: the asset did not finish.
+    assert summary["materializations"] == []
+    assert [(c["asset"], c["check"], c["passed"], c["severity"]) for c in summary["checks"]] == [
+        ("orders", "contract", False, "error"),
+        ("orders", "advice", False, "warning"),
+    ]
+    assert summarise_failed_run("test", spec, runtime, collected[:1]) is None  # type: ignore[arg-type]  # reason: stub runtime

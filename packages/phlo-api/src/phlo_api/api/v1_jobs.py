@@ -7,6 +7,7 @@ import base64
 import binascii
 import hashlib
 import json
+import re
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from statistics import median
@@ -58,7 +59,8 @@ JOBS_QUERY = """query V1Jobs {
           owners { ... on UserDefinitionOwner { email } ... on TeamDefinitionOwner { team } }
           metadataEntries { label ... on TextMetadataEntry { text } ... on JsonMetadataEntry { jsonString } }
         }
-        schedules { id name pipelineName scheduleState { id status } }
+        schedules { id name pipelineName cronSchedule executionTimezone scheduleState { id status } }
+        sensors { id name sensorType assetSelection { assetKeys { path } } sensorState { id status } }
       }
     }
   }
@@ -75,6 +77,7 @@ ASSET_JOBS_QUERY = """query V1AssetJobs($repositorySelector: RepositorySelector!
         jobNames
         groupName
         dependencyKeys { path }
+        automationCondition { label }
         owners { ... on UserAssetOwner { email } ... on TeamAssetOwner { team } }
         tags { key value }
         metadataEntries { label ... on TextMetadataEntry { text } ... on JsonMetadataEntry { jsonString } }
@@ -107,6 +110,23 @@ SCHEDULE_STOP_MUTATION = """mutation V1ScheduleStop($scheduleId: String!) {
     __typename
     ... on ScheduleStateResult { scheduleState { status } }
     ... on ScheduleNotFoundError { message }
+    ... on UnauthorizedError { message }
+    ... on PythonError { message }
+  }
+}"""
+SENSOR_START_MUTATION = """mutation V1SensorStart($sensorSelector: SensorSelector!) {
+  startSensor(sensorSelector: $sensorSelector) {
+    __typename
+    ... on Sensor { sensorState { status } }
+    ... on SensorNotFoundError { message }
+    ... on UnauthorizedError { message }
+    ... on PythonError { message }
+  }
+}"""
+SENSOR_STOP_MUTATION = """mutation V1SensorStop($sensorId: String!) {
+  stopSensor(id: $sensorId) {
+    __typename
+    ... on StopSensorMutationResult { instigationState { status } }
     ... on UnauthorizedError { message }
     ... on PythonError { message }
   }
@@ -186,11 +206,30 @@ class JobPage(WireModel):
     next_cursor: None = None
 
 
+class ScheduledAsset(WireModel):
+    """An asset that an automation starts, with the cron it was declared with."""
+
+    asset_id: str
+    cron: str | None = None
+    timezone: str | None = None
+    condition: str | None = None
+
+
 class Schedule(WireModel):
+    """What starts a job by itself.
+
+    A ``schedule`` starts the whole job on ``cron``. An ``automation`` starts each asset in
+    ``assets`` on that asset's own cron or condition.
+    """
+
     id: str
     job_id: str
     status: str
     resource_id: str
+    kind: Literal["schedule", "automation"] = "schedule"
+    cron: str | None = None
+    timezone: str | None = None
+    assets: list[ScheduledAsset] = Field(default_factory=list)
 
 
 class SchedulePage(WireModel):
@@ -390,6 +429,7 @@ async def _jobs_inventory() -> dict[str, Any]:
                     "id": schedule.schedule_id,
                     "name": schedule.schedule_id,
                     "pipelineName": schedule.job_id,
+                    "cronSchedule": schedule.cron,
                     "scheduleState": {
                         "id": schedule.schedule_id,
                         "status": "RUNNING" if schedule.running else "STOPPED",
@@ -681,6 +721,7 @@ async def _job_data(
         repository_nodes = await _repository_asset_nodes(
             target.dagster_location, repository["name"]
         )
+        repository["phlo_asset_nodes"] = repository_nodes
         for pipeline in pipelines:
             if not isinstance(pipeline, dict) or not isinstance(pipeline.get("name"), str):
                 raise BadGatewayError("Dagster returned an invalid job.")
@@ -778,6 +819,108 @@ def _jobs(
     return sorted(items, key=lambda item: (item.repository_name, item.id))
 
 
+# Dagster runs an automation condition through a sensor, named by one of these types.
+_AUTOMATION_SENSOR_TYPES = frozenset({"AUTO_MATERIALIZE", "AUTOMATION"})
+# Dagster starts automated assets through the job it generates for every asset.
+_IMPLICIT_ASSET_JOB = "__ASSET_JOB"
+_CRON_CONDITION = re.compile(r"^on_cron\((?P<cron>.+), (?P<timezone>[^,()]+)\)$")
+
+
+def _state_status(item: Any, key: str) -> str:
+    state = item.get(key) if isinstance(item, dict) else None
+    if not isinstance(state, dict) or not isinstance(state.get("status"), str):
+        raise BadGatewayError("Dagster returned an invalid schedule.")
+    return state["status"]
+
+
+def _inventory(repository: dict[str, Any], key: str) -> list[dict[str, Any]]:
+    values = repository.get(key)
+    if not isinstance(values, list) or not all(isinstance(value, dict) for value in values):
+        raise BadGatewayError("Dagster returned an invalid schedule inventory.")
+    return values
+
+
+def _automation_sensors(repository: dict[str, Any]) -> list[dict[str, Any]]:
+    # Orchestrators read through a read model report their schedules only.
+    if "sensors" not in repository:
+        return []
+    return [
+        sensor
+        for sensor in _inventory(repository, "sensors")
+        if sensor.get("sensorType") in _AUTOMATION_SENSOR_TYPES
+    ]
+
+
+def _scheduled_asset(node: dict[str, Any]) -> ScheduledAsset | None:
+    condition = node.get("automationCondition")
+    if not isinstance(condition, dict):
+        return None
+    label = condition.get("label")
+    label = label if isinstance(label, str) and label else None
+    cron = _CRON_CONDITION.match(label or "")
+    return ScheduledAsset(
+        asset_id="/".join(_assets([node.get("assetKey")])[0]),
+        cron=cron["cron"] if cron else None,
+        timezone=cron["timezone"] if cron else None,
+        condition=label,
+    )
+
+
+def _automations(repository: dict[str, Any], location: str) -> list[Schedule]:
+    """One entry per automation sensor and generated asset job it starts."""
+    items: list[Schedule] = []
+    for sensor in _automation_sensors(repository):
+        if not isinstance(sensor.get("name"), str):
+            raise BadGatewayError("Dagster returned an invalid schedule.")
+        status = _state_status(sensor, "sensorState")
+        selection = sensor.get("assetSelection")
+        keys = selection.get("assetKeys") if isinstance(selection, dict) else None
+        selected = {tuple(path) for path in _assets(keys)}
+        jobs: dict[str, list[ScheduledAsset]] = {}
+        for node in repository.get("phlo_asset_nodes", []):
+            if tuple(_assets([node.get("assetKey")])[0]) not in selected:
+                continue
+            asset = _scheduled_asset(node)
+            if asset is None:
+                continue
+            for job_id in node["jobNames"]:
+                if isinstance(job_id, str) and job_id.startswith(_IMPLICIT_ASSET_JOB):
+                    jobs.setdefault(job_id, []).append(asset)
+        items.extend(
+            Schedule(
+                id=sensor["name"],
+                job_id=job_id,
+                status=status,
+                resource_id=f"dagster-sensor:{location}:{repository['name']}:{sensor['name']}",
+                kind="automation",
+                assets=sorted(assets, key=lambda item: item.asset_id),
+            )
+            for job_id, assets in jobs.items()
+        )
+    return items
+
+
+def _schedules(repositories: list[dict[str, Any]]) -> list[Schedule]:
+    items: list[Schedule] = []
+    for repository in repositories:
+        location = repository["location"]["name"]
+        for schedule in _inventory(repository, "schedules"):
+            if not all(isinstance(schedule.get(key), str) for key in ("name", "pipelineName")):
+                raise BadGatewayError("Dagster returned an invalid schedule.")
+            items.append(
+                Schedule(
+                    id=schedule["name"],
+                    job_id=schedule["pipelineName"],
+                    status=_state_status(schedule, "scheduleState"),
+                    resource_id=f"dagster-schedule:{location}:{repository['name']}:{schedule['name']}",
+                    cron=schedule.get("cronSchedule"),
+                    timezone=schedule.get("executionTimezone"),
+                )
+            )
+        items.extend(_automations(repository, location))
+    return sorted(items, key=lambda item: (item.job_id, item.id))
+
+
 @router.get("/jobs", response_model=JobPage)
 async def v1_jobs(request: Request, env: Environment = Query()) -> JobPage:
     _, repositories, assets = await _job_data(request, env, frozenset({"env"}))
@@ -800,29 +943,9 @@ async def v1_job_schedules(
     _, repositories, assets = await _job_data(request, env, frozenset({"env"}))
     if not any(item.id == job_id for item in _jobs(repositories, env, assets)):
         raise NotFoundError("Job was not found.")
-    items: list[Schedule] = []
-    for repository in repositories:
-        schedules = repository.get("schedules")
-        if not isinstance(schedules, list):
-            raise BadGatewayError("Dagster returned an invalid schedule inventory.")
-        for schedule in schedules:
-            state = schedule.get("scheduleState") if isinstance(schedule, dict) else None
-            if (
-                not isinstance(state, dict)
-                or not all(isinstance(schedule.get(key), str) for key in ("name", "pipelineName"))
-                or not isinstance(state.get("status"), str)
-            ):
-                raise BadGatewayError("Dagster returned an invalid schedule.")
-            if schedule["pipelineName"] == job_id:
-                items.append(
-                    Schedule(
-                        id=schedule["name"],
-                        job_id=job_id,
-                        status=state["status"],
-                        resource_id=f"dagster-schedule:{repository['location']['name']}:{repository['name']}:{schedule['name']}",
-                    )
-                )
-    return SchedulePage(env=env, items=sorted(items, key=lambda item: item.id))
+    return SchedulePage(
+        env=env, items=[item for item in _schedules(repositories) if item.job_id == job_id]
+    )
 
 
 @router.get("/runs", response_model=RunPage)
@@ -1228,28 +1351,7 @@ async def v1_job_summary(request: Request, job_id: str, env: Environment = Query
 @router.get("/schedules", response_model=SchedulePage)
 async def v1_schedules(request: Request, env: Environment = Query()) -> SchedulePage:
     _, repositories, _ = await _job_data(request, env, frozenset({"env"}))
-    items: list[Schedule] = []
-    for repository in repositories:
-        schedules = repository.get("schedules")
-        if not isinstance(schedules, list):
-            raise BadGatewayError("Dagster returned an invalid schedule inventory.")
-        for schedule in schedules:
-            state = schedule.get("scheduleState") if isinstance(schedule, dict) else None
-            if (
-                not isinstance(state, dict)
-                or not all(isinstance(schedule.get(key), str) for key in ("name", "pipelineName"))
-                or not isinstance(state.get("status"), str)
-            ):
-                raise BadGatewayError("Dagster returned an invalid schedule.")
-            items.append(
-                Schedule(
-                    id=schedule["name"],
-                    job_id=schedule["pipelineName"],
-                    status=state["status"],
-                    resource_id=f"dagster-schedule:{repository['location']['name']}:{repository['name']}:{schedule['name']}",
-                )
-            )
-    return SchedulePage(env=env, items=sorted(items, key=lambda item: (item.job_id, item.id)))
+    return SchedulePage(env=env, items=_schedules(repositories))
 
 
 @router.get("/maintenance-windows", response_model=MaintenanceWindowPage)
@@ -1436,6 +1538,30 @@ async def v1_job_launch(
     )
 
 
+async def _set_sensor_running(
+    location: str, repository: str, sensor: dict[str, Any], running: bool
+) -> str:
+    """Start or stop an automation sensor and return the status Dagster reports."""
+    if running:
+        result = await _graphql(
+            SENSOR_START_MUTATION,
+            {
+                "sensorSelector": {
+                    "repositoryLocationName": location,
+                    "repositoryName": repository,
+                    "sensorName": sensor["name"],
+                }
+            },
+        )
+        value = _mutation_field(result, "startSensor", "Sensor", target_type="Schedule")
+        return _state_status(value, "sensorState")
+    result = await _graphql(SENSOR_STOP_MUTATION, {"sensorId": sensor.get("id")})
+    value = _mutation_field(
+        result, "stopSensor", "StopSensorMutationResult", target_type="Schedule"
+    )
+    return _state_status(value, "instigationState")
+
+
 @router.post("/schedules/{schedule_id}/{action}", response_model=ActionResult[ScheduleActionResult])
 async def v1_schedule_action(
     request: Request,
@@ -1457,19 +1583,18 @@ async def v1_schedule_action(
         _, repositories, _ = await _job_data(request, env, frozenset({"env"}))
         matches: list[tuple[dict[str, Any], dict[str, Any]]] = []
         for repo in repositories:
-            schedules = repo.get("schedules")
-            if not isinstance(schedules, list):
-                raise BadGatewayError("Dagster returned an invalid schedule inventory.")
-            for schedule in schedules:
-                if isinstance(schedule, dict) and schedule.get("name") == schedule_id:
-                    matches.append((repo, schedule))
+            matches.extend(
+                (repo, item)
+                for item in [*_inventory(repo, "schedules"), *_automation_sensors(repo)]
+                if item.get("name") == schedule_id
+            )
         if len(matches) != 1:
             raise operation_controls.MutationDeferred(
                 status_code=404, detail="Schedule was not found in the selected environment."
             )
         repo, schedule = matches[0]
-        state = schedule.get("scheduleState")
-        current = state.get("status") if isinstance(state, dict) else None
+        automation = "sensorState" in schedule
+        current = _state_status(schedule, "sensorState" if automation else "scheduleState")
         if current != payload.expected_status:
             raise operation_controls.MutationDeferred(
                 status_code=409,
@@ -1490,6 +1615,11 @@ async def v1_schedule_action(
                 "schedule_status": "RUNNING" if changed.running else "STOPPED",
                 "changed": True,
             }
+        if automation:
+            status = await _set_sensor_running(
+                target.dagster_location, repo["name"], schedule, action == "resume"
+            )
+            return {"status": "accepted", "schedule_status": status, "changed": True}
         query = SCHEDULE_STOP_MUTATION if action == "pause" else SCHEDULE_START_MUTATION
         if action == "pause":
             result = await _graphql(query, {"scheduleId": schedule.get("id")})

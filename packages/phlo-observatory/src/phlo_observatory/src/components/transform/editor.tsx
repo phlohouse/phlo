@@ -132,7 +132,7 @@ function useTransformEditor({ env, model, draftId, revision, onSaved }: Props) {
   })
   const canSave = Boolean(source) && !busy && !draft?.archived_at
   const save = async () => {
-    if (!canSave || !source) return
+    if (!canSave || !source?.workspace_digest) return
     const requestVersion = navigationVersion.current
     setBusy('save')
     setError(undefined)

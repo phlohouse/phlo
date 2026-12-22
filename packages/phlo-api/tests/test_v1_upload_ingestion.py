@@ -54,6 +54,7 @@ def candidate(monkeypatch, tmp_path):
     upload = review.json()
     monkeypatch.setattr(ingestion, "_head", AsyncMock(return_value="base-head"))
     monkeypatch.setattr(ingestion, "_new_relation", AsyncMock())
+    monkeypatch.setattr(ingestion, "_table_exists", AsyncMock(return_value=False))
     binding = {
         "ref": f"sandbox-upload-{upload['upload_id']}",
         "actor": upload["actor"],
@@ -1174,3 +1175,63 @@ def test_csv_reconciliation_historical_review_and_handoff_never_launch_or_promot
         == "9007199254740993"
     )
     assert client.post(path + "/candidate/plan?env=sandbox", json={}).status_code == 409
+
+
+def test_an_upload_carries_on_while_other_tables_load_into_the_base(candidate, monkeypatch):
+    receipt = prepare(candidate)
+    client, path, _, _ = candidate
+    verify = AsyncMock(return_value="base-head")
+    monkeypatch.setattr(ingestion, "verify_candidate", verify)
+    monkeypatch.setattr(ingestion, "_head", AsyncMock(return_value="later-base"))
+
+    planned = plan(candidate, monkeypatch)
+
+    assert planned["status"] == "planned" and planned["base_hash"] == receipt["base_hash"]
+    assert verify.await_args.kwargs["require_current_base"] is False
+    assert client.get(path + "/candidate?env=sandbox").json()["status"] == "planned"
+
+
+def test_an_upload_stops_when_its_table_appears_on_the_base(candidate, monkeypatch):
+    receipt = prepare(candidate)
+    client, path, _, _ = candidate
+
+    async def exists(ref, table):
+        return ref == receipt["base_ref"] and table == receipt["table"]
+
+    monkeypatch.setattr(ingestion, "_table_exists", exists)
+    planned = client.post(path + "/candidate/plan?env=sandbox", json={})
+    assert planned.status_code == 409
+    assert "bronze.reviewed_batch was created on main after this upload" in planned.text
+    assert "choose a different table name" in planned.text
+
+    current = ingestion._all()[0]
+    ingestion._save(
+        current.model_copy(update={"loaded": True, "status": "loaded", "snapshot_id": "7"}),
+        previous=current,
+    )
+    evidence = {
+        "stale": False,
+        "eligible_for_release": True,
+        "reason": None,
+        "base_hash": "base-head",
+        "current_base_hash": "later-base",
+        "candidate_hash": "result-head",
+        "observed_candidate_hash": "result-head",
+    }
+    monkeypatch.setattr(ingestion, "candidate_evidence", AsyncMock(return_value=evidence))
+    result = {
+        "columns": ["id"],
+        "column_types": ["bigint"],
+        "rows": [{"id": 1}],
+        "has_more": False,
+        "row_count": 1,
+        "snapshot_id": "7",
+        "ref_hash": "result-head",
+        "candidate_ref": receipt["candidate_ref"],
+        "relation": receipt["relation"],
+        "query_id": "review-query",
+    }
+    monkeypatch.setattr(ingestion, "preview_candidate", AsyncMock(return_value=result))
+    review = client.get(path + "/candidate/review?env=sandbox").json()["evidence"]
+    assert review["eligible_for_release"] is False and review["stale"] is True
+    assert "bronze.reviewed_batch was created on main" in review["reason"]

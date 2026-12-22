@@ -8,11 +8,13 @@ import time
 import pytest
 from phlo.capabilities.specs import (
     AssetCheckSpec,
+    AssetSpec,
     CheckResult,
     MaterializeResult,
     PartitionSpec,
     RunGroupResult,
     RunGroupSpec,
+    RunSpec,
 )
 from phlo.exceptions import RetryableError
 
@@ -207,3 +209,25 @@ def test_a_group_that_answers_for_an_asset_it_was_not_asked_for_fails(shop, asse
     launch = shop.plan("a")
     assert shop.run(launch) == "failed"
     assert "returned outcomes for unselected assets: ['other']" in shop.errors(launch)["a"]
+
+
+def test_a_contract_that_fails_before_the_error_is_recorded(shop):
+    def run(_runtime):
+        yield CheckResult(check_name="contract", asset_key="a", passed=False)
+        raise ValueError("3 rows break the contract")
+
+    shop.add(
+        AssetSpec(
+            key="a",
+            group=None,
+            description=None,
+            run=RunSpec(fn=run),
+            checks=[AssetCheckSpec("contract", "a")],
+        )
+    )
+    launch = shop.plan("a")
+    assert shop.run(launch) == "failed"
+    assert "3 rows break the contract" in shop.errors(launch)["a"]
+    # Kept with the failed asset, where the Observatory reads its checks.
+    [check] = shop.store.assets_of(launch)[0]["result"]["checks"]
+    assert (check["check"], check["passed"]) == ("contract", False)

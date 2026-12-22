@@ -44,6 +44,7 @@ export function KernelMenu({
   env,
   phase,
   kernelId,
+  blocked,
   onStart,
   onRestart,
   onInterrupt,
@@ -53,6 +54,8 @@ export function KernelMenu({
   phase: KernelPhase
   /** This notebook's kernel, if one is running */
   kernelId: string | null
+  /** Why no kernel can start, when that is so */
+  blocked?: string
   onStart: () => void
   onRestart: () => void
   onInterrupt: () => void
@@ -86,7 +89,7 @@ export function KernelMenu({
       <DropdownMenuContent className="w-64">
         {phase === 'disabled' ? (
           <DropdownMenuLabel className="text-xs font-normal whitespace-normal text-muted-foreground">
-            An operator turns kernels on with PHLO_NOTEBOOK_KERNELS=1.
+            {blocked}
           </DropdownMenuLabel>
         ) : (
           <>

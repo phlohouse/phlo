@@ -618,8 +618,8 @@ export function KernelNotice({
           : 'border-line bg-raised text-text-2',
       )}
     >
-      {message}
-      {disabled ? ' You can still read, edit and save notebooks.' : ''}
+      {/* The reason is next to Run all; this says what still works. */}
+      {disabled ? 'You can still read, edit and save notebooks.' : message}
     </div>
   )
 }

@@ -112,6 +112,20 @@ describe('authenticated Node forwarding', () => {
       await expect(phloApi('api/v1/overview', overviewSchema)).rejects.toThrow(
         'Phlo API is unreachable.',
       )
+      const slow = () =>
+        fetch.mockRejectedValueOnce(new DOMException('slow', 'TimeoutError'))
+      slow()
+      await expect(phloApi('api/v1/overview', overviewSchema)).rejects.toThrow(
+        'Phlo API did not answer within 10 seconds. Try again.',
+      )
+      slow()
+      await expect(
+        phloApi('api/v1/change', overviewSchema, {
+          method: 'POST',
+          body: {},
+          timeoutMs: 60_000,
+        }),
+      ).rejects.toThrow('within 60 seconds. It may still be working')
     } finally {
       fetch.mockRestore()
     }

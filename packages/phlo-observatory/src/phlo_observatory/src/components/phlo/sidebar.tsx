@@ -348,7 +348,10 @@ export function Sidebar({
                 className="flex items-center gap-2 text-[13px] text-text-2"
               >
                 <Dot tone={serviceHealthTone(s)} />
-                <span className="min-w-0 flex-1 truncate" title={s.id}>
+                <span
+                  className="min-w-0 flex-1 truncate"
+                  title={s.detail ? `${s.id}: ${s.detail}` : s.id}
+                >
                   {s.id}
                 </span>
                 <span className="ml-auto shrink-0 font-mono text-xs text-muted-foreground">

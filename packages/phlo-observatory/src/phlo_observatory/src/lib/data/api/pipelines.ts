@@ -94,9 +94,21 @@ const schedulesSchema = z.object({
       id: z.string(),
       job_id: z.string(),
       status: z.enum(['RUNNING', 'STOPPED']).or(z.string()),
+      kind: z.enum(['schedule', 'automation']),
+      cron: z.string().nullable(),
+      timezone: z.string().nullable(),
+      assets: z.array(
+        z.object({
+          asset_id: z.string(),
+          cron: z.string().nullable(),
+          timezone: z.string().nullable(),
+          condition: z.string().nullable(),
+        }),
+      ),
     }),
   ),
 })
+export type JobSchedule = z.infer<typeof schedulesSchema>['items'][number]
 const jobRequest = z.object({
   env: environmentSchema,
   id: z.string().min(1),

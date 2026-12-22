@@ -272,26 +272,54 @@ async def _head(ref: str) -> str:
 
 
 async def _assert_head(receipt: CandidateReceipt) -> None:
+    """Check the candidate branch is untouched and its table is still new on the base.
+
+    An upload only adds one new table, so other tables may be loaded on the base branch
+    at any time without affecting it.
+    """
     if receipt.candidate_ref == receipt.base_ref or not receipt.candidate_ref.startswith(
         f"{receipt.env}-upload-"
     ):
         raise ConflictError("Invalid candidate reference binding.")
     if (
-        await verify_candidate(receipt.candidate_binding, expected_hash=receipt.candidate_hash)
+        await verify_candidate(
+            receipt.candidate_binding,
+            expected_hash=receipt.candidate_hash,
+            require_current_base=False,
+        )
         != receipt.candidate_hash
     ):
         raise ConflictError("Candidate branch changed. Prepare a new reviewed upload.")
+    await _assert_new_on_base(receipt)
 
 
-async def _new_relation(ref: str, table: str) -> None:
+async def _assert_new_on_base(receipt: CandidateReceipt) -> None:
+    if await _table_exists(receipt.base_ref, receipt.table):
+        raise ConflictError(_base_table_exists(receipt))
+
+
+def _base_table_exists(receipt: CandidateReceipt) -> str:
+    return (
+        f"{receipt.relation} was created on {receipt.base_ref} after this upload was prepared. "
+        "Upload the file again and choose a different table name."
+    )
+
+
+async def _table_exists(ref: str, table: str) -> bool:
     entries = await branches._nessie(
         "GET", f"/api/v1/trees/tree/{quote(ref, safe='')}/entries", params={"maxRecords": 10000}
     )
     if not isinstance(entries, dict) or entries.get("hasMore"):
         raise BackendUnavailableError("Cannot verify the complete candidate table inventory.")
-    for entry in entries.get("entries", []):
-        if entry.get("name", {}).get("elements") == ["bronze", table]:
-            raise ConflictError("Destination already exists. Choose a new bronze table.")
+    return any(
+        entry.get("name", {}).get("elements") == ["bronze", table]
+        for entry in entries.get("entries", [])
+    )
+
+
+async def _new_relation(ref: str, table: str) -> None:
+    if await _table_exists(ref, table):
+        raise ConflictError("Destination already exists. Choose a new bronze table.")
 
 
 async def _reload(location: str) -> None:
@@ -378,6 +406,7 @@ async def v1_csv_destination(
             operation_id=upload_id,
             base_ref=receipt.base_ref,
             base_hash=receipt.base_hash,
+            require_current_base=False,
         )
         if not receipt.candidate_binding:
             updated = receipt.model_copy(update={"candidate_binding": binding})
@@ -385,7 +414,7 @@ async def v1_csv_destination(
             receipt = updated
         elif receipt.candidate_binding != binding:
             raise ConflictError("Managed candidate binding changed.")
-        await verify_candidate(receipt.candidate_binding, expected_hash=receipt.candidate_hash)
+        await _assert_head(receipt)
         await _new_relation(receipt.candidate_ref, receipt.table)
         record_key = "upload_record_id"
         choices = [column.recipe() for column in record.columns]
@@ -664,6 +693,7 @@ async def v1_csv_candidate_preview(
             receipt.relation,
             expected_hash=receipt.candidate_hash if receipt.loaded else None,
             expected_snapshot_id=receipt.snapshot_id or run_snapshot,
+            require_current_base=False,
             limit=25,
         )
         if preview["row_count"] != record.row_count:
@@ -692,8 +722,12 @@ async def _candidate_review(request: Request, env: Environment, upload_id: str) 
     record, receipt = _receipt(request, env, upload_id)
     await _permission(request, "v1_asset_preview", asset_id=receipt.asset_id)
     evidence = await candidate_evidence(
-        receipt.candidate_binding, expected_hash=receipt.candidate_hash if receipt.loaded else None
+        receipt.candidate_binding,
+        expected_hash=receipt.candidate_hash if receipt.loaded else None,
+        require_current_base=False,
     )
+    if evidence["eligible_for_release"] and await _table_exists(receipt.base_ref, receipt.table):
+        evidence.update(eligible_for_release=False, stale=True, reason=_base_table_exists(receipt))
     preview = None
     if receipt.loaded and receipt.snapshot_id:
         try:

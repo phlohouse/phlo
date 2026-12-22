@@ -858,3 +858,45 @@ def test_bound_health_probe_failure_cleans_up_unfinished_sibling(monkeypatch):
         assert asyncio.all_tasks() == {asyncio.current_task()}
 
     asyncio.run(run())
+
+
+def test_what_the_recorder_saw_shows_services_the_api_cannot_ask_about(monkeypatch, tmp_path):
+    from phlo.runs import recorder
+
+    root = tmp_path / ".phlo/runs/journal"
+    root.mkdir(parents=True)
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.setattr(v1.journal, "journal_root", lambda project: root)
+    target = EnvironmentTarget(dagster_location="here", nessie_ref="main", compose_project="shop")
+    assert v1._recorded_service_snapshots(target) == {}
+
+    def record(seen):
+        recorder._write_state(
+            root,
+            {
+                "project": "shop",
+                "services_at": recorder._stamp(seen),
+                "services": [
+                    {"service": "web", "state": "healthy", "detail": None},
+                    {
+                        "service": "charts",
+                        "state": "restarting",
+                        "detail": "restarted 9 times, last exit code 3",
+                    },
+                ],
+            },
+        )
+
+    record(datetime.now(UTC))
+    seen = v1._recorded_service_snapshots(target)
+    assert (seen["web"].status, seen["web"].runtime_state) == ("healthy", "running")
+    assert (seen["charts"].status, seen["charts"].reason) == ("unhealthy", "restarting")
+    assert seen["charts"].detail == "restarted 9 times, last exit code 3"
+
+    # Another stack's services are not this one's, and an old look says nothing about now.
+    other = target.model_copy(update={"compose_project": "elsewhere"})
+    assert v1._recorded_service_snapshots(other) == {}
+    record(datetime.now(UTC) - timedelta(minutes=10))
+    stale = v1._recorded_service_snapshots(target)
+    assert {item.status for item in stale.values()} == {"unknown"}
+    assert {item.reason for item in stale.values()} == {"not_watched"}

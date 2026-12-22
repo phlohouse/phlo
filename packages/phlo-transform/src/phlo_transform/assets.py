@@ -720,6 +720,8 @@ def build_workspace_asset_specs(
                     "transform_materialization": model.materialization,
                     "transform_version": model.version,
                     "transform_path": model.path,
+                    # Observatory offers SQL drafts of these models (phlo_transform.editor).
+                    "transform_editing": "drafts",
                     "transform_tags": list(model.tags),
                     "transform_test_names": [test.name for test in workspace.tests_for(model.name)],
                     "transform_sources": list(model.sources),
