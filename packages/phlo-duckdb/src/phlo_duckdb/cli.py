@@ -8,6 +8,8 @@ project can move to the Iceberg and Trino stack later without rewriting it.
 from __future__ import annotations
 
 import json
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
 
 import click
@@ -85,13 +87,10 @@ def duckdb_query(
     if mutating:
         enforce_surface_mutation_authorization("duckdb.query", get_adapter)
     engine = DuckDBEngine(read_only=not mutating)
-    with engine.connect() as conn:
-        try:
-            cursor = conn.execute(sql)
-            columns = [column[0] for column in cursor.description or []]
-            rows = cursor.fetchall() if columns else []
-        except duckdb.Error as exc:
-            raise user_error(f"DuckDB could not run the query: {exc}") from exc
+    with _errors_in_words(), engine.connect() as conn:
+        cursor = conn.execute(sql)
+        columns = [column[0] for column in cursor.description or []]
+        rows = cursor.fetchall() if columns else []
     if output_json:
         click.echo(json.dumps([dict(zip(columns, row, strict=True)) for row in rows], default=str))
         return
@@ -100,6 +99,15 @@ def duckdb_query(
         click.echo(separator.join(columns))
     for row in rows:
         click.echo(separator.join(_format(value) for value in row))
+
+
+@contextmanager
+def _errors_in_words() -> Generator[None, None, None]:
+    """Report what DuckDB says, about the lake or the query, without a traceback."""
+    try:
+        yield
+    except duckdb.Error as exc:
+        raise user_error(f"DuckDB could not run the query: {exc}") from exc
 
 
 @duckdb_group.command(name="tables")
@@ -111,7 +119,7 @@ def duckdb_tables(output_json: bool) -> None:
     from phlo_duckdb.engine import DuckDBEngine
 
     engine = DuckDBEngine(read_only=True)
-    with engine.connect() as conn:
+    with _errors_in_words(), engine.connect() as conn:
         rows = conn.execute(
             "SELECT table_schema, table_name FROM information_schema.tables "
             "WHERE table_catalog = current_database() ORDER BY 1, 2"

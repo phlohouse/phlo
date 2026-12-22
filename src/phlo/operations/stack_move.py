@@ -42,6 +42,9 @@ from phlo.operations.run_history import history_dir
 # a busy machine. Giving up on it would throw the copied tables away.
 _START = ("services", "start", "--ready-timeout", "300")
 _MOVES = Path(".phlo") / "state" / "stack-moves"
+# What `phlo services init` writes that phlo reads: a stack without services has neither.
+_COMPOSE = ".phlo/docker-compose.yml"
+_SERVICE_ENV = ".phlo/overrides/.env"
 # A project's first `phlo services init` sets up its API and web UI in phlo.yaml and
 # the two authorization files together, and leaves both out when it finds only these.
 _FILES = (
@@ -50,6 +53,7 @@ _FILES = (
     "phlo.yaml",
     ".phlo/authorization/roles.yaml",
     ".phlo/authorization/policies.yaml",
+    _SERVICE_ENV,
 )
 COPY_RESULT = "copy.json"
 EXPORT_FOLDER = "tables"
@@ -247,18 +251,16 @@ class StackMove:
         if error is not None:
             raise error
 
-    def _compose_file(self) -> Path:
-        return self.root / ".phlo" / "docker-compose.yml"
-
     def _has_services(self) -> bool:
-        return self._compose_file().is_file()
+        return (self.root / _COMPOSE).is_file()
 
     def _write_services(self, *, wanted: bool) -> None:
         """Generate the stack's services, or leave none behind that the project no longer has."""
         if wanted:
             self.commands.phlo("services", "init", "--force")
         else:
-            self._compose_file().unlink(missing_ok=True)
+            for name in (_COMPOSE, _SERVICE_ENV):
+                (self.root / name).unlink(missing_ok=True)
 
     def undo(self, record: MoveRecord) -> None:
         """Return to the stack the project came from; its tables never changed."""

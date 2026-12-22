@@ -4,12 +4,15 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import cast
 
+import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 from phlo.exceptions import PhloConfigError
 
+from phlo_ducklake import connection
 from phlo_ducklake.connection import attach_options_sql, lake_attachment
 from phlo_ducklake.resource import DuckLakeResource
 from phlo_ducklake.settings import DuckLakeSettings
@@ -110,3 +113,26 @@ def test_a_catalogue_password_marks_the_attach_path_secret(
 ) -> None:
     lake_settings.ducklake_catalog = catalog
     assert lake_attachment(lake_settings).path_is_secret is secret
+
+
+@pytest.mark.parametrize(
+    "catalogue",
+    [
+        "postgres:postgresql://lake:hunter2@127.0.0.1:1/lake",
+        "postgres:host=127.0.0.1 port=1 dbname=lake user=lake password=hunter2",
+    ],
+)
+def test_a_catalogue_that_does_not_answer_does_not_show_its_password(
+    lake_settings: DuckLakeSettings, monkeypatch: pytest.MonkeyPatch, catalogue: str
+) -> None:
+    class Refused:
+        def execute(self, statement: str) -> None:
+            raise duckdb.IOException(f"Unable to connect: {statement}")
+
+    monkeypatch.setattr(connection, "load_extensions", lambda *_args: None)
+    lake_settings.ducklake_catalog = catalogue
+    with pytest.raises(duckdb.IOException, match="127.0.0.1") as caught:
+        connection.attach(
+            cast("duckdb.DuckDBPyConnection", Refused()), lake_attachment(lake_settings)
+        )
+    assert "hunter2" not in str(caught.value)

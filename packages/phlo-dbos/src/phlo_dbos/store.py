@@ -590,7 +590,8 @@ class Store:
         with self._db.begin() as db:
             for load in taken:
                 insert = self._insert(loads).values(**load).on_conflict_do_nothing()
-                new += db.execute(insert).rowcount
+                # Not rowcount: psycopg reports -1 for this statement.
+                new += len(db.execute(insert.returning(loads.c.asset)).all())
         return new
 
     # Cursors

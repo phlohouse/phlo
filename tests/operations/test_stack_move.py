@@ -72,6 +72,8 @@ class RecordedCommands:
             if "old" not in self.steps[-1]:
                 self.on_init()
             _compose(self.root).write_text("services: {}")
+            _service_env(self.root).parent.mkdir(exist_ok=True)
+            _service_env(self.root).touch()
         elif args[:2] == ("migrate", "stack-check"):
             return json.dumps({"data": {"exec_service": self.service}})
         return ""
@@ -104,6 +106,10 @@ class RecordedCommands:
 
 def _compose(root: Path) -> Path:
     return root / ".phlo" / "docker-compose.yml"
+
+
+def _service_env(root: Path) -> Path:
+    return root / ".phlo" / "overrides" / ".env"
 
 
 def _table(name: str, state: str = "copied", message: str = "") -> dict[str, Any]:
@@ -318,18 +324,24 @@ def test_a_stack_on_this_machine_moves_to_one_with_services(root: Path) -> None:
     StackMove(root, commands, exec_service="runner").undo(record)
     assert _files(root) == OLD_FILES
     assert not _compose(root).exists()
+    # phlo reads this file, so the new stack's settings must not stay in it.
+    assert not _service_env(root).exists()
     assert not commands.up
 
 
 def test_a_stack_with_services_moves_to_this_machine_and_back(root: Path) -> None:
     commands = RecordedCommands(root, up=True)
     commands.service = None
+    _service_env(root).parent.mkdir()
+    _service_env(root).write_text("PORT=1")
     record = _record(root)
     StackMove(root, commands, exec_service="runner").move(record, EDIT, replace=False, local=False)
     assert commands.steps[-1] == "here: stack-import [new packages]"
     assert not commands.up
     assert not _compose(root).exists()
+    assert not _service_env(root).exists()
     # Nothing has to be running to see what this machine loaded.
     StackMove(root, commands, exec_service=None).undo(record)
     assert commands.up
     assert _compose(root).exists()
+    assert _service_env(root).read_text() == "PORT=1"
