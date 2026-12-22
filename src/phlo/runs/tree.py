@@ -127,6 +127,8 @@ class RunTree:
     ended_at: str = ""
     duration_ms: float | None = None
     partition: str | None = None
+    # Each asset's own partition: an unpartitioned one in the run has none.
+    partitions: dict[str, str] = field(default_factory=dict)
     job: str | None = None
     finished: bool = False
     run_failed: bool | None = None
@@ -190,6 +192,7 @@ class RunTree:
             ended_at=self.ended_at,
             duration_ms=self.duration_ms,
             partition=self.partition,
+            partitions={key: value for key, value in self.partitions.items() if key in keys},
             job=self.job,
             finished=self.finished,
             run_failed=any(step.failed for step in steps),
@@ -440,8 +443,11 @@ def _note_run_facts(tree: RunTree, event: Mapping[str, Any]) -> None:
     asset = correlation.get("asset_key")
     if asset and str(asset) not in tree.assets:
         tree.assets.append(str(asset))
-    if correlation.get("partition_key") and tree.partition is None:
-        tree.partition = str(correlation["partition_key"])
+    if partition := correlation.get("partition_key"):
+        if tree.partition is None:
+            tree.partition = str(partition)
+        if asset:
+            tree.partitions.setdefault(str(asset), str(partition))
     if correlation.get("job_id") and tree.job is None:
         tree.job = str(correlation["job_id"])
     moment = _time(event)

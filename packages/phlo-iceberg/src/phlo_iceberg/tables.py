@@ -299,7 +299,9 @@ def _write_arrow_table(
                         raise ValueError(
                             f"Conflicting concurrent definition for {table_name}.{field.name}"
                         ) from exc
-            transaction, aligned, _ = prepare_arrow_write(
+            # What is still to add decides whether a next conflict may repeat an
+            # overwrite: once the other writer added the columns, it may not.
+            transaction, aligned, additions = prepare_arrow_write(
                 without_commit_retries(table),
                 arrow_table,
                 table_name=table_name,

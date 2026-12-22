@@ -232,6 +232,25 @@ def test_why_keeps_the_recorded_cause_apart_from_guesses(tmp_path: Path) -> None
     assert answer.to_dict()["diff"]["against"]["run_id"] == "good-b"
 
 
+def test_why_names_a_partition_only_for_an_asset_that_has_one(tmp_path: Path) -> None:
+    """A run can build an unpartitioned asset next to partitioned ones."""
+    other = _event("bad-run", "asset.materialize", minute=9, second=0, asset="daily")
+    other["correlation"]["partition_key"] = "2026-12-20"
+    root = _project(tmp_path, [other, *_bad("bad-run", 9, 1200)])
+
+    commands = [command for command, _ in explain(root, *find_subject(root, ASSET)).next_steps]
+    assert "phlo materialize dlt_events" in commands
+
+    events = [other, *_bad("bad-run", 9, 1200)]
+    for event in events:
+        event["correlation"]["partition_key"] = "2026-12-20"
+    (tmp_path / "all").mkdir()
+    root = _project(tmp_path / "all", events)
+
+    commands = [command for command, _ in explain(root, *find_subject(root, ASSET)).next_steps]
+    assert "phlo materialize dlt_events --partition 2026-12-20" in commands
+
+
 def test_why_with_nothing_to_compare_makes_no_guess(tmp_path: Path) -> None:
     root = _project(tmp_path, _bad("only-run", 9, 1200))
     found = find_subject(root, "last-failed")

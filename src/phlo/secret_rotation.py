@@ -360,10 +360,11 @@ class RotationStack(ComposeStack):
         """Bring ``services`` up with what they depend on (certificates, setup jobs)."""
         if not services:
             return
-        result = self._run_input(
-            self._compose(self.profiles_for(services), "up", "-d", "--no-build", *services),
-            None,
-        )
+        with Asked("restart", list(services)):
+            result = self._run_input(
+                self._compose(self.profiles_for(services), "up", "-d", "--no-build", *services),
+                None,
+            )
         if result.returncode != 0:
             raise RotationError(f"could not start {', '.join(services)}:\n{result.tail()}")
 
