@@ -165,7 +165,7 @@ SQLite is enough for one machine. Use Postgres when the project runs from severa
 uv run phlo secrets set PHLO_DBOS_DATABASE_URL   # postgresql://user:password@host/database
 ```
 
-The database user needs to be able to create schemas. Several projects can share the database: each has its own schema, named after the project. The lake must be shared too: see [Run locally with DuckLake and DuckDB](run-locally-with-ducklake.md) for a Postgres catalogue and data in a bucket.
+The database user needs to be able to create schemas. Several projects can share the database: each has its own schema, named after the project. The lake must be shared too: see [Run locally with DuckLake and DuckDB](run-a-puddle-or-pond.md) for a Postgres catalogue and data in a bucket.
 
 If Postgres goes away, runs stop at once, because another machine may take over their work. The worker waits for the database to come back and carries on with them.
 

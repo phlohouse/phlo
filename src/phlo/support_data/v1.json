@@ -684,7 +684,7 @@
         "packages/phlo-duckdb/tests",
         "scripts/golden_path_ducklake.py",
         ".github/workflows/ducklake-stack.yml",
-        "docs/guides/run-locally-with-ducklake.md"
+        "docs/guides/run-a-puddle-or-pond.md"
       ]
     },
     {
@@ -698,7 +698,7 @@
         "packages/phlo-ducklake/tests",
         "scripts/golden_path_ducklake.py",
         ".github/workflows/ducklake-stack.yml",
-        "docs/guides/run-locally-with-ducklake.md"
+        "docs/guides/run-a-puddle-or-pond.md"
       ]
     },
     {

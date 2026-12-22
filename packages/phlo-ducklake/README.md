@@ -42,4 +42,4 @@ SQLite is the default catalogue because a DuckDB-file catalogue lets only one pr
 - `table_store`: append, merge (delete + insert in one snapshot), overwrite, row deletes, schema policies, partitioning (identity, year, month, day, hour), retention, compaction, snapshot expiry, rollback, and Observatory table history (`TableRevisionStore`).
 - `catalog` and `catalog_scanner`: snapshots, namespaces and tables. No refs or promotion: DuckLake has no branches, so Write-Audit-Publish stays off.
 
-See the guide [Run locally with DuckLake and DuckDB](../../docs/guides/run-locally-with-ducklake.md).
+See the guide [Run locally with DuckLake and DuckDB](../../docs/guides/run-a-puddle-or-pond.md).

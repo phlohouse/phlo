@@ -13,6 +13,7 @@ import pytest
 from phlo.operations.run_history import history_dir
 from phlo.operations.stack_move import (
     MoveRecord,
+    ProjectCommands,
     StackEdit,
     StackMove,
     StackMoveError,
@@ -20,6 +21,7 @@ from phlo.operations.stack_move import (
     moves,
     new_record,
 )
+from phlo.upgrade.engine import CommandResult
 
 EDIT = StackEdit(phlo_yaml="new", pyproject="new packages")
 START = "services start --ready-timeout 300"
@@ -89,6 +91,9 @@ class RecordedCommands:
     def has_containers(self, service: str) -> bool:
         return self.up
 
+    def build(self) -> None:
+        self._step("build")
+
     def run_beside(self, service: str, argv: Sequence[str]) -> None:
         self.up = True
         self._part(argv[1:], service)
@@ -150,6 +155,7 @@ def test_a_move_exports_with_the_old_packages_and_loads_with_the_new_ones(root: 
         "sync [new packages]",
         "migrate stack-check --json [new packages]",
         "services init --force [new packages]",
+        "build [new packages]",
         "runner: stack-import [new packages]",
         "services stop [new packages]",
         f"{START} [new packages]",
@@ -175,6 +181,7 @@ def test_a_running_stack_is_stopped_before_anything_is_copied(root: Path) -> Non
         "runner: stack-export --history",
         "migrate stack-check --json",
         "services init --force",
+        "build",
         "runner: stack-import",
         START,
     ],
@@ -186,6 +193,7 @@ def test_a_failed_step_puts_the_project_back(root: Path, fail_at: str, was_up: b
         _move(root, commands)
     assert _files(root) == OLD_FILES
     assert "sync --frozen [old packages]" in commands.steps
+    assert "build [old packages]" in commands.steps
     assert commands.up is was_up
     assert [move.status for move in moves(root)] == ["failed"]
     assert not list((root / ".phlo").rglob("tables"))
@@ -317,6 +325,7 @@ def test_a_stack_on_this_machine_moves_to_one_with_services(root: Path) -> None:
         "sync [new packages]",
         "migrate stack-check --json [new packages]",
         "services init --force [new packages]",
+        "build [new packages]",
         "runner: stack-import [new packages]",
         "services stop [new packages]",
         f"{START} [new packages]",
@@ -345,3 +354,26 @@ def test_a_stack_with_services_moves_to_this_machine_and_back(root: Path) -> Non
     assert commands.up
     assert _compose(root).exists()
     assert _service_env(root).read_text() == "PORT=1"
+
+
+def test_only_images_with_the_projects_packages_are_built(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    services = {
+        "worker": {"build": {"context": "."}},
+        "web": {"build": {"context": "."}, "image": "published:1"},
+        "store": {"image": "store:1"},
+        "extra": {"build": {"context": "."}, "profiles": ["extra"]},
+    }
+    _compose(root).write_text(json.dumps({"services": services}))
+    commands = ProjectCommands(root, "uv")
+    built: list[str] = []
+
+    def build(names: Sequence[str]) -> CommandResult:
+        built.extend(names)
+        return CommandResult(1, "", "no space left")
+
+    monkeypatch.setattr(commands._stack, "build", build)
+    with pytest.raises(StackMoveError, match="no space left"):
+        commands.build()
+    assert built == ["worker"]

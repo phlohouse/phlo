@@ -87,4 +87,4 @@ dbt models, seeds and snapshots become Dagster assets and dbt tests become asset
 
 - [Transform with dbt](transform-with-dbt.md) for how dbt runs in Phlo.
 - [Ingest data](ingest-data.md) and [Sync Fivetran connections](sync-fivetran-connections.md) for loading the source tables.
-- [Run locally with DuckLake](run-locally-with-ducklake.md) for the DuckDB stack.
+- [Run locally with DuckLake](run-a-puddle-or-pond.md) for the DuckDB stack.

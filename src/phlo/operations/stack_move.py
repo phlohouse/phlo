@@ -78,6 +78,8 @@ class Commands(Protocol):
 
     def has_containers(self, service: str) -> bool: ...
 
+    def build(self) -> None: ...
+
     def run_beside(self, service: str, argv: Sequence[str]) -> None: ...
 
 
@@ -258,6 +260,9 @@ class StackMove:
         """Generate the stack's services, or leave none behind that the project no longer has."""
         if wanted:
             self.commands.phlo("services", "init", "--force")
+            # Containers would otherwise start from images with the other stack's packages.
+            self.progress("Building the images that hold the project's packages")
+            self.commands.build()
         else:
             for name in (_COMPOSE, _SERVICE_ENV):
                 (self.root / name).unlink(missing_ok=True)
@@ -400,6 +405,22 @@ class ProjectCommands:
     def has_containers(self, service: str) -> bool:
         return service in self._stack.created_services()
 
+    def build(self) -> None:
+        """Build the images made from the project's packages; published ones are pulled."""
+        own = [
+            name
+            for name, service in self._composed().items()
+            if service.get("build") and not service.get("image") and not service.get("profiles")
+        ]
+        if own:
+            done = self._stack.build(own)
+            if done.returncode != 0:
+                raise StackMoveError(message=f"Building the images failed:\n{done.tail()}")
+
+    def _composed(self) -> dict[str, Any]:
+        """The services of the generated Compose file."""
+        return yaml.safe_load((self.root / _COMPOSE).read_text(encoding="utf-8"))["services"]
+
     def run_beside(self, service: str, argv: Sequence[str]) -> None:
         """Run a command as ``service``, with the stores it reaches but not itself."""
         needed = self._needed_beside(service)
@@ -416,8 +437,7 @@ class ProjectCommands:
         A service need not name the stores its packages reach, so the services
         of the ``core`` category are started as well. Neither runs schedules.
         """
-        text = (self.root / ".phlo" / "docker-compose.yml").read_text(encoding="utf-8")
-        composed = yaml.safe_load(text)["services"]
+        composed = self._composed()
         listed = json.loads(self.phlo("services", "list", "--json"))["data"]
         needed = set((composed.get(service) or {}).get("depends_on") or [])
         for item in listed:

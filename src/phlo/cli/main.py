@@ -695,7 +695,7 @@ def _check_object_store_options(stack: str, object_store: str | None, region: st
     if object_store and stack != DEFAULT_STACK:
         raise click.UsageError(
             f"--object-store needs the lake stack. The {stack} stack keeps tables in DuckLake; "
-            "docs/guides/run-locally-with-ducklake.md says how to put its data in a bucket"
+            "docs/guides/run-a-puddle-or-pond.md says how to put its data in a bucket"
         )
 
 
