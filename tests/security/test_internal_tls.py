@@ -489,7 +489,7 @@ def test_every_object_store_client_switches_to_the_tls_endpoint() -> None:
     assert missing == []
 
 
-@pytest.mark.parametrize("orchestrator", ["dagster", "airflow"])
+@pytest.mark.parametrize("orchestrator", ["dagster", "airflow", "dbos"])
 def test_orchestrator_and_trino_reach_the_store_at_the_same_endpoint(
     tmp_path, orchestrator
 ) -> None:

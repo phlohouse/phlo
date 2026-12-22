@@ -81,6 +81,8 @@ function useMaterialization({
   const [to, setTo] = React.useState('')
   const [refs, setRefs] = React.useState<Array<BranchRef>>([])
   const [refError, setRefError] = React.useState<string | null>(null)
+  // The table store has no branches: runs write to the live tables.
+  const [noBranches, setNoBranches] = React.useState(false)
   const [target, setTarget] = React.useState('')
   const [rebuild, setRebuild] = React.useState(true)
   const [confirmed, setConfirmed] = React.useState(false)
@@ -112,6 +114,7 @@ function useMaterialization({
       .then((page) => {
         if (!active) return
         setRefs(page.branches)
+        setNoBranches(page.branches.length === 0)
         setTarget(
           (value) =>
             value ||
@@ -172,7 +175,7 @@ function useMaterialization({
   }, [intent])
   const storageKey = `phlo:materialize:${env}:${assetId}:${ready?.plan_hash ?? ''}`
   async function refreshEstimate() {
-    if (!input.success || !target) return
+    if (!input.success || !(target || noBranches)) return
     setConfirmed(false)
     setDestructive('')
     setEstimate({ kind: 'pending', intent })
@@ -301,6 +304,7 @@ function useMaterialization({
     setTo,
     refs,
     refError,
+    noBranches,
     target,
     setTarget,
     rebuild,
@@ -452,6 +456,15 @@ function WriteTargetField({
   operation: Materialization
   env: Env
 }) {
+  if (op.noBranches)
+    return (
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[13.5px] font-medium">Write to</span>
+        <p className="m-0 text-[12.5px] leading-snug text-muted-foreground">
+          The live tables. This project&apos;s table store has no branches.
+        </p>
+      </div>
+    )
   return (
     <div className="flex flex-col gap-1.5">
       <span id="mz-target" className="text-[13.5px] font-medium">
@@ -526,7 +539,12 @@ function EstimatePanel({ operation: op }: { operation: Materialization }) {
       <Button
         type="button"
         variant="outline"
-        disabled={op.locked || !op.inputValid || !op.target || pending}
+        disabled={
+          op.locked ||
+          !op.inputValid ||
+          !(op.target || op.noBranches) ||
+          pending
+        }
         onClick={() => void op.refreshEstimate()}
       >
         {pending ? 'Planning…' : 'Review plan'}
@@ -544,7 +562,8 @@ function EstimatePanel({ operation: op }: { operation: Materialization }) {
           <span>
             Write ref{' '}
             <Mono>
-              {op.ready.nessie_ref}@{op.ready.ref_hash?.slice(0, 12)}
+              {op.ready.nessie_ref}
+              {op.ready.ref_hash ? `@${op.ready.ref_hash.slice(0, 12)}` : null}
             </Mono>
           </span>
           <span>
@@ -725,7 +744,9 @@ export function MaterializeDialog(props: MaterializeDialogProps) {
               onCheckedChange={op.setConfirmed}
             >
               I confirm this operation in {env} on{' '}
-              {op.target || 'the selected branch'}.
+              {op.target ||
+                (op.noBranches ? 'the live tables' : 'the selected branch')}
+              .
             </CheckLine>
             <OperationResult operation={op} env={env} />
           </DialogBody>

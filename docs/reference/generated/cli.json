@@ -6270,7 +6270,7 @@
           ],
           "default": "dagster",
           "envvar": null,
-          "help": "Orchestrator that runs the project's assets and schedules: dagster, airflow (Apache Airflow 3), or dbos (runs in phlo's own process, no Docker).",
+          "help": "Orchestrator that runs the project's assets and schedules: dagster, airflow (Apache Airflow 3), or dbos (a library: no server, and no Docker on the ducklake stack).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,

@@ -84,6 +84,29 @@ describe('current materialisation and signature dialogs', () => {
     expect(document.activeElement).toBe(opener)
   })
 
+  it('plans a run on the live tables when the project has no branches', async () => {
+    branchApi.getBranchesPage.mockResolvedValue({
+      env: 'prod',
+      branches: [],
+      tags: [],
+    })
+    render(
+      <MaterializeDialog
+        open
+        onClose={() => undefined}
+        assetId="orders"
+        env="prod"
+        jobs={[]}
+      />,
+    )
+    await screen.findByText(/table store has no branches/)
+    const plan = screen.getByRole('button', { name: 'Review plan' })
+    expect((plan as HTMLButtonElement).disabled).toBe(false)
+    expect(
+      screen.queryByRole('button', { name: 'Create work branch' }),
+    ).toBeNull()
+  })
+
   it('renders the signature dialog with named controls and modal focus behavior', async () => {
     const user = userEvent.setup()
     function SignatureHarness() {

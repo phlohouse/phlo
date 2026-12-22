@@ -1,10 +1,16 @@
 name: Configure Docker Hub mirror
 description: Configure Docker mirror and verify host gateway with canonical-registry fallback
+inputs:
+  builds-images:
+    description: Set to "true" in a job that builds images only to run them on the same machine
+    default: "false"
 runs:
   using: composite
   steps:
     - name: Apply Docker registry mirror configuration
       shell: bash
+      env:
+        BUILDS_IMAGES: ${{ inputs.builds-images }}
       run: |
         set -euo pipefail
         config="$(mktemp)"
@@ -14,6 +20,14 @@ runs:
         else
           echo '{}'
         fi | jq '."registry-mirrors" = ["https://mirror.gcr.io"] | ."live-restore" = true' > "$config"
+        if [ "$BUILDS_IMAGES" = "true" ]; then
+          # Docker's default store compresses and unpacks every built image, which
+          # takes longer than building it. A nearly full disk also makes Docker drop
+          # layers that the next build needs.
+          jq '.features."containerd-snapshotter" = false | .builder.gc.enabled = false' \
+            "$config" > "${config}.local"
+          mv "${config}.local" "$config"
+        fi
         sudo install -m 0644 "$config" /etc/docker/daemon.json
         sudo systemctl kill --kill-whom=main --signal=HUP docker.service
         for attempt in {1..10}; do

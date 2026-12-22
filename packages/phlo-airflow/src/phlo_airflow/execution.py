@@ -32,7 +32,13 @@ from phlo.orchestrators.execution import (
     run_group_function,
     verify_isolated_write,
 )
-from phlo.orchestrators.results import check_entry, group_step_attributes, summarise_results
+from phlo.orchestrators.results import (
+    NOT_BLOCKING,
+    check_entry,
+    check_severity,
+    group_step_attributes,
+    summarise_results,
+)
 from phlo.runs.capture import capture_user_output, describe_error
 
 from phlo_airflow import alerting, descriptor, naming
@@ -391,9 +397,7 @@ def run_check(
                 result = check_fn(runtime)
         else:
             result = check_fn(runtime)
-        severity = (
-            result.severity or check.severity or ("info" if result.passed else "error")
-        ).lower()
+        severity = check_severity(result, check.severity, blocking=check.blocking)
         entry = check_entry(
             PRODUCER, runtime, check.asset_key, result.check_name or check.name, result, severity
         )
@@ -402,7 +406,7 @@ def run_check(
         summary = {**entry, "checks": [entry]}
         if not result.passed:
             message = f"Check {check.name} on {check.asset_key} did not pass"
-            if check.blocking and severity not in {"warn", "warning", "info"}:
+            if check.blocking and severity not in NOT_BLOCKING:
                 raise _fail_without_retry(message)
             logger.warning(
                 "airflow_asset_check_failed", asset_key=check.asset_key, check=check.name

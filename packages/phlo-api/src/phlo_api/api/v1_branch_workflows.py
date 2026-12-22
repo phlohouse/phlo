@@ -16,7 +16,9 @@ from uuid import uuid4
 import httpx
 from anyio import to_thread
 from fastapi import APIRouter, Header, HTTPException, Query, Request
+from phlo.application.discovery import discover_capabilities
 from phlo.audit.events import AuditEventType, CanonicalAuditEvent
+from phlo.capabilities import get_capability_registry, resolve_capability
 from phlo.capabilities.authentication import AuthPrincipal
 from phlo.capabilities.orchestrator_reads import FEATURE_LAUNCH
 from phlo.compliance.signatures.types import SignatureMeaning, SignatureRequest
@@ -204,6 +206,14 @@ class BranchActionResult(WireModel):
     target_hash: str | None
     resulting_hash: str | None
     details: dict[str, Any]
+
+
+def tables_have_branches() -> bool:
+    """Whether the project's table store writes to branches; without them there is one live copy."""
+    if not get_capability_registry().list("table_store"):
+        discover_capabilities()
+    store = resolve_capability("table_store")
+    return store is None or store.support.supports_refs
 
 
 def _base_url() -> str:
@@ -1106,6 +1116,8 @@ async def _trial_merge_with_resolutions(
 async def v1_branch_refs(request: Request, env: Environment = Query()) -> BranchReferencePage:
     target = _target(request, env)
     require_scope(request, "lakehouse:read")
+    if not tables_have_branches():
+        return BranchReferencePage(env=env, items=[])
     value = await _nessie("GET", "/api/v1/trees", params={"fetch": "ALL"})
     payload = _object(value, "Nessie returned an invalid reference list.")
     rows = payload.get("references")

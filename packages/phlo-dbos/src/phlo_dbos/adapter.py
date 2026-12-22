@@ -1,16 +1,25 @@
 """DBOS orchestrator adapter: phlo capability specs in, runnable units out.
 
 Selected with ``PHLO_ORCHESTRATOR=dbos`` (``phlo init --orchestrator dbos``
-sets it). DBOS is a library, so nothing here names a service: runs happen in
-the process of ``phlo materialize`` or ``phlo worker``.
+sets it). DBOS is a library: runs happen in the process of ``phlo materialize``
+or ``phlo worker``, on this machine or, for a project whose data is behind its
+stack's services, in the stack's ``dbos-worker`` container.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from typing import Any
 
-from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, ResourceSpec
+from phlo.capabilities.load_history import AssetLoad
+from phlo.capabilities.orchestrator_reads import OrchestratorReadModelSpec
+from phlo.capabilities.specs import (
+    AssetCheckSpec,
+    AssetSpec,
+    EvidenceProfileContributionSpec,
+    OrchestratorLauncherSpec,
+    ResourceSpec,
+)
 from phlo.plugins.base import OrchestratorAdapterPlugin, PluginMetadata
 
 
@@ -27,14 +36,64 @@ class DbosOrchestratorAdapter(OrchestratorAdapterPlugin):
         )
 
     def exec_service_name(self) -> str | None:
-        """None: the project's runtime is the environment phlo itself runs in."""
-        return None
+        """The worker's container when the stack has one, else None: phlo's own environment."""
+        from phlo_dbos.stack import worker_service
+
+        return worker_service()
 
     def load_user_workflows(self) -> None:
         """Import the project's workflow modules so their decorators register specs."""
         from phlo_dbos.project import load_project
 
         load_project()
+
+    def list_loads(self) -> list[AssetLoad]:
+        """The newest write of every asset and partition (``LoadHistory``)."""
+        from phlo_dbos.load_history import list_loads
+
+        return list_loads()
+
+    def accept_loads(self, loads: Sequence[AssetLoad]) -> int:
+        """Record another orchestrator's loads without running anything (``LoadHistory``)."""
+        from phlo_dbos.load_history import accept_loads
+
+        return accept_loads(loads)
+
+    def run_ref_tag_services(self) -> frozenset[str]:
+        """Launches keep the ``phlo/ref`` tag they were made with in their plan."""
+        from phlo_dbos.stack import WORKER_SERVICE
+
+        return frozenset({WORKER_SERVICE})
+
+    def get_evidence_profile_contributions(self) -> list[EvidenceProfileContributionSpec]:
+        """A published launch needs its terminal event and the resources it wrote."""
+        from phlo.run_evidence.profiles import EvidenceProfileContribution
+        from phlo.run_evidence.reconciliation import RequiredEvidenceRecord
+
+        contribution = EvidenceProfileContribution(
+            contribution_id="dbos.terminal",
+            provider="dbos",
+            profile_id="wap",
+            profile_version="1",
+            required_records=(RequiredEvidenceRecord(family="resource", minimum=1),),
+            requires_terminal_event=True,
+        )
+        return [EvidenceProfileContributionSpec(name="dbos.terminal", provider=contribution)]
+
+    def get_orchestrator_launchers(self) -> list[OrchestratorLauncherSpec]:
+        """None: the Observatory launches through the read model."""
+        return []
+
+    def get_orchestrator_read_models(self) -> list[OrchestratorReadModelSpec]:
+        """What the Observatory reads and drives: the run database."""
+        from phlo_dbos.read_model import DbosReadModel
+        from phlo_dbos.stack import WORKER_SERVICE
+
+        return [
+            OrchestratorReadModelSpec(
+                name="dbos", provider=DbosReadModel(), metadata={"service_id": WORKER_SERVICE}
+            )
+        ]
 
     def build_definitions(
         self,

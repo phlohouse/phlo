@@ -29,10 +29,9 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import quote
-from zoneinfo import ZoneInfo
 
 import httpx
 from phlo.capabilities.orchestrator_reads import (
@@ -56,9 +55,15 @@ from phlo.capabilities.orchestrator_reads import (
 )
 from phlo.config.env import project_env_value
 from phlo.config.network import resolve_url
-from phlo.orchestrators.partition_keys import DAILY_START_DATE, DAILY_TIMEZONE
+from phlo.orchestrators.read_model_support import (
+    asset_key,
+    daily_partition_keys,
+    default_ref,
+    key_string,
+)
 
 from phlo_airflow import descriptor, naming
+from phlo_airflow.wap import BATCH_TAG
 
 DEFAULT_API_URL = "http://airflow:8080"
 RUN_ID_SEPARATOR = "~"
@@ -107,16 +112,6 @@ def split_run_id(run_id: str) -> tuple[str, str]:
     return dag_id, dag_run_id
 
 
-def asset_key(key: str) -> AssetKey:
-    """A phlo asset key string as a key path (``a.b`` is ``("a", "b")``, as on Dagster)."""
-    return tuple(key.split(".")) if "." in key else (key,)
-
-
-def key_string(key: AssetKey) -> str:
-    """The phlo asset key string of a key path."""
-    return ".".join(key)
-
-
 def _time(value: Any) -> datetime | None:
     if value is None:
         return None
@@ -127,26 +122,6 @@ def _time(value: Any) -> datetime | None:
     except ValueError as exc:
         raise OrchestratorInvalid("Airflow returned an invalid timestamp.") from exc
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
-
-
-def _default_ref() -> str | None:
-    """The default environment's ref: where a run started without one writes."""
-    from phlo.config.project import get_default_environment, get_environment_targets
-
-    try:
-        return get_environment_targets()[get_default_environment()].nessie_ref
-    except (OSError, ValueError, TypeError, KeyError):
-        return None
-
-
-def daily_partition_keys(spec: Mapping[str, Any], now: datetime | None = None) -> list[str]:
-    """Every complete day of a daily partition, newest first (as Dagster lists them)."""
-    zone = ZoneInfo(spec.get("timezone") or DAILY_TIMEZONE)
-    start = date.fromisoformat(spec.get("start_date") or DAILY_START_DATE)
-    moment = (now or datetime.now(UTC)).astimezone(zone)
-    newest = moment.date() - timedelta(days=1)
-    days = (newest - start).days
-    return [(newest - timedelta(days=offset)).isoformat() for offset in range(max(days + 1, 0))]
 
 
 class AirflowClient:
@@ -386,7 +361,7 @@ class AirflowReadModel:
             raise OrchestratorActionRefused("Invalid Airflow run cursor.") from exc
         states = sorted({_STATES_TO_AIRFLOW[status] for status in statuses or ()})
         rows = await self._runs(limit=limit, offset=offset, dag_id=job_id, states=states)
-        ref = _default_ref()
+        ref = default_ref()
         runs = await self._with_assets([_run(row, ref) for row in rows])
         if statuses:
             runs = [run for run in runs if run.status in statuses]
@@ -406,7 +381,7 @@ class AirflowReadModel:
         row = await self._dag_run(run_id)
         if row is None:
             return None
-        return (await self._with_assets([_run(row, _default_ref())]))[0]
+        return (await self._with_assets([_run(row, default_ref())]))[0]
 
     async def _task_instances(self, run_id: str) -> list[dict[str, Any]]:
         dag_id, dag_run_id = split_run_id(run_id)
@@ -420,7 +395,7 @@ class AirflowReadModel:
         row = await self._dag_run(run_id)
         if row is None:
             return []
-        run = _run(row, _default_ref())
+        run = _run(row, default_ref())
         events: list[OrchestratorRunEvent] = [
             OrchestratorRunEvent(
                 event_type="RUN_ENQUEUED",
@@ -535,7 +510,7 @@ class AirflowReadModel:
         }
         if not wanted:
             return {}
-        ref = _default_ref()
+        ref = default_ref()
         found: dict[tuple[str, str], OrchestratorRun] = {}
         for row in await self._runs(limit=_PAGE):
             dag_id, dag_run_id = row.get("dag_id"), row.get("dag_run_id")
@@ -568,7 +543,7 @@ class AirflowReadModel:
             if isinstance(check, dict) and isinstance(check.get("name"), str)
         ]
         blocking = {check["name"]: bool(check.get("blocking", True)) for check in checks}
-        ref = _default_ref()
+        ref = default_ref()
         runs: dict[str, OrchestratorRun | None] = {}
 
         async def run_for(dag_run_id: str) -> OrchestratorRun | None:
@@ -717,7 +692,7 @@ class AirflowReadModel:
         )
         if not isinstance(row, dict):
             raise OrchestratorInvalid("Airflow returned an invalid run.")
-        return _run(row, _default_ref())
+        return _run(row, default_ref())
 
     async def start_queued_launch(self, logical_run_id: str) -> None:
         from phlo_airflow import wap_schedules
@@ -765,7 +740,7 @@ class AirflowReadModel:
         run = await self.get_run(run_id)
         if run is None:
             raise OrchestratorActionRefused("Airflow has no such run.")
-        if run.tags.get("phlo/wap_branch") or run.tags.get("phlo/airflow_batch"):
+        if run.tags.get("phlo/wap_branch") or run.tags.get(BATCH_TAG):
             raise OrchestratorActionRefused(
                 "A Write-Audit-Publish run is retried with a new phlo materialize, "
                 "which stages a fresh branch."
@@ -791,7 +766,7 @@ class AirflowReadModel:
         if row is None:
             raise OrchestratorActionRefused("Airflow has no such run.")
         row = await self._client.request("PATCH", path, json={"note": note[:1000]}) or row
-        return _run(row, _default_ref())
+        return _run(row, default_ref())
 
 
 def _mapping(value: Any) -> dict[str, Any]:
@@ -904,6 +879,7 @@ def _run(row: Mapping[str, Any], default_ref: str | None) -> OrchestratorRun:
         started_at=_time(row.get("start_date")),
         ended_at=_time(row.get("end_date")),
         tags=tags,
+        launch_run_id=tags.get(BATCH_TAG),
     )
 
 

@@ -1,7 +1,9 @@
 """``phlo materialize``, ``phlo status`` and ``phlo worker`` when DBOS is the orchestrator.
 
 ``phlo materialize`` runs the assets in its own process: there is no server to
-reach and no container to start. The launch and each finished step are kept in
+reach and no container to start, unless the project's stack has the
+``dbos-worker`` service, in whose container the command then runs
+(:mod:`phlo_dbos.stack`). The launch and each finished step are kept in
 the run database, so a launch whose terminal was closed or whose machine went
 down carries on with ``phlo materialize --resume`` or when ``phlo worker`` runs.
 """
@@ -67,9 +69,23 @@ def _answer_only_on_stdout(active: bool) -> Generator[None]:
     is_flag=True,
     help="Carry on with launches that were interrupted, keeping their finished steps",
 )
+@click.option(
+    "--wait",
+    is_flag=True,
+    help="With Write-Audit-Publish, wait until the launch is published; exit non-zero otherwise",
+)
+@click.option(
+    "--timeout",
+    type=float,
+    default=3600.0,
+    show_default=True,
+    help="With --wait, seconds to wait for publication once the assets are built",
+)
 @click.option("--dry-run", is_flag=True, help="Show what would run without running it")
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
+@click.pass_context
 def materialize(
+    ctx: click.Context,
     asset_name: str | None,
     partition: str | None,
     partition_range: str | None,
@@ -79,6 +95,8 @@ def materialize(
     no_contract_refresh: bool,
     tags: tuple[str, ...],
     resume: bool,
+    wait: bool,
+    timeout: float,
     dry_run: bool,
     output_json: bool,
 ) -> None:
@@ -87,12 +105,19 @@ def materialize(
     An omitted ``--partition`` builds partitioned assets for the latest
     complete day, as on Dagster. Ctrl-C cancels the launch.
     """
+    from phlo_dbos.stack import handed_to_worker, run_in_worker
+
     selection = select or asset_name
+    if handed_to_worker():
+        run_in_worker(ctx, launched_by=_launched_by())
+        return
     if resume:
         if selection or partition or partition_range or tags:
             raise click.UsageError("--resume carries on with what was launched; pass it alone.")
         with _answer_only_on_stdout(output_json):
-            answer, code = _resume(output_json=output_json, dry_run=dry_run)
+            answer, code = _resume(
+                output_json=output_json, dry_run=dry_run, wait=timeout if wait else None
+            )
         _finish(answer, code, output_json=output_json)
         return
     if not selection:
@@ -111,6 +136,7 @@ def materialize(
             tags=launch_tags,
             keep_going=keep_going,
             refresh=not no_contract_refresh,
+            wait=timeout if wait else None,
             dry_run=dry_run,
             output_json=output_json,
         )
@@ -142,6 +168,10 @@ def _launched_by() -> str | None:
 
     from phlo.cli.authorization import CliPrincipalResolver
 
+    from phlo_dbos.settings import get_process_settings
+
+    if given := get_process_settings().phlo_dbos_launched_by:
+        return given
     subject = CliPrincipalResolver.resolve().subject
     if subject and subject != "anonymous":
         return subject
@@ -173,14 +203,17 @@ def _materialize(
     tags: dict[str, str],
     keep_going: bool,
     refresh: bool,
+    wait: float | None,
     dry_run: bool,
     output_json: bool,
 ) -> tuple[str | None, int]:
     from phlo.orchestrators.asset_selection import SelectionError, resolve_selection
 
+    from phlo_dbos import engine
     from phlo_dbos.project import load_project, plan_launch
 
-    project = load_project()
+    with engine.interrupt_kept():
+        project = load_project()
     launch_id = uuid.uuid4().hex
     try:
         keys = resolve_selection(selection, list(project.assets.values()))
@@ -199,9 +232,8 @@ def _materialize(
         return _show_plan(selection, partitions, plan, output_json=output_json), 0
     warnings: list[str] = []
     if refresh:
-        _refresh_contracts(keys, warnings, quiet=output_json)
-
-    from phlo_dbos import engine
+        with engine.interrupt_kept():
+            _refresh_contracts(keys, warnings, quiet=output_json)
 
     store = engine.open_store()
     locks = engine.open_locks(store, on_lost=engine.database_lost)
@@ -214,9 +246,9 @@ def _materialize(
             state = engine.run_launch(
                 launch_id, project=project, store=store, locks=locks, emit=_printer(output_json)
             )
-        return _report(store, [launch_id], selection, warnings, output_json=output_json), (
-            0 if state == "success" else 1
-        )
+        outcomes, held = _outcomes(store, locks, project, [launch_id], wait, quiet=output_json)
+        answer = _report(store, [launch_id], selection, warnings, outcomes, output_json=output_json)
+        return answer, 0 if state == "success" and not held else 1
     finally:
         with contextlib.suppress(Exception):
             engine.forget_expired(store)
@@ -272,7 +304,44 @@ def _mention_interrupted(store: Any, locks: Any) -> None:
         )
 
 
-def _resume(*, output_json: bool, dry_run: bool) -> tuple[str | None, int]:
+def _outcomes(
+    store: Any,
+    locks: Any,
+    project: Any,
+    launch_ids: list[str],
+    wait: float | None,
+    *,
+    quiet: bool,
+) -> tuple[list[dict[str, Any]], bool]:
+    """What became of staged launches, and whether that makes the command fail.
+
+    A launch that waits for a person's approval did what it could, so it only
+    fails the command with ``--wait``, as does one not published in time.
+    """
+    from phlo_dbos import wap
+
+    found: list[dict[str, Any]] = []
+    failed = False
+    for launch_id in launch_ids:
+        launch = store.launch(launch_id)
+        if wap.WAP_RUN_ID_TAG not in launch["plan"]["tags"]:
+            continue
+        ended = wap.outcome(launch)
+        if ended is None and wait is not None:
+            ended = wap.wait_until_settled(store, locks, project, launch, wait)
+            if not quiet:
+                from phlo_dbos.console import outcome_lines
+
+                for line in outcome_lines(ended.to_dict()):
+                    click.echo(line)
+        if ended is not None:
+            found.append(ended.to_dict())
+            waits_for_person = ended.reason_code == wap.APPROVAL_REQUIRED
+            failed |= not ended.published and (wait is not None or not waits_for_person)
+    return found, failed
+
+
+def _resume(*, output_json: bool, dry_run: bool, wait: float | None) -> tuple[str | None, int]:
     from phlo_dbos import engine
     from phlo_dbos.project import load_environment, load_project
 
@@ -306,15 +375,22 @@ def _resume(*, output_json: bool, dry_run: bool) -> tuple[str | None, int]:
                         emit=_printer(output_json),
                     )
                 failed = failed or state != "success"
-        answer = _report(store, ids, "interrupted launches", [], output_json=output_json)
-        return answer, 1 if failed else 0
+        outcomes, held = _outcomes(store, locks, project, ids, wait, quiet=output_json)
+        answer = _report(store, ids, "interrupted launches", [], outcomes, output_json=output_json)
+        return answer, 1 if failed or held else 0
     finally:
         locks.close()
         store.close()
 
 
 def _report(
-    store: Any, launch_ids: list[str], selection: str, warnings: list[str], *, output_json: bool
+    store: Any,
+    launch_ids: list[str],
+    selection: str,
+    warnings: list[str],
+    outcomes: list[dict[str, Any]],
+    *,
+    output_json: bool,
 ) -> str | None:
     """The launches' result: an answer for ``--json``, else closing lines."""
     from phlo.runs.journal import short_run_id
@@ -354,7 +430,11 @@ def _report(
     failures = [f"{', '.join(assets)}: {error}" for error, assets in failed.items()]
     if output_json:
         return json_envelope(
-            data={"selection": selection, "runs": runs},
+            data={
+                "selection": selection,
+                "runs": runs,
+                **({"wap": outcomes} if outcomes else {}),
+            },
             errors=broken + failures,
             warnings=warnings,
             reason_code="materialization_completed" if ok else "materialization_failed",
@@ -380,21 +460,27 @@ def _when(moment: float | None) -> str:
 
 @click.command(cls=PhloCommand, help="Show the latest run of each asset and what is unfinished.")
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
-def status(output_json: bool) -> None:
+@click.pass_context
+def status(ctx: click.Context, output_json: bool) -> None:
     """The newest run of every asset, from the run database, and whether a worker runs."""
     from phlo.runs.journal import short_run_id
 
     from phlo_dbos import engine
     from phlo_dbos.locks import is_free
     from phlo_dbos.project import load_project
+    from phlo_dbos.stack import handed_to_worker, run_in_worker
     from phlo_dbos.worker import WORKER_LOCK
 
+    if handed_to_worker():
+        run_in_worker(ctx)
+        return
     with _answer_only_on_stdout(output_json):
         project = load_project()
     store = engine.open_store()
     locks = engine.open_locks(store)
     try:
         latest = store.latest_assets()
+        loaded = store.last_loaded()
         interrupted = [launch["launch_id"] for launch in _interrupted(store, locks)]
         running = [
             launch["launch_id"]
@@ -408,7 +494,8 @@ def status(output_json: bool) -> None:
     rows: list[dict[str, Any]] = []
     for key in sorted(spec.key for unit in project.units for spec in unit):
         run = latest.get(key)
-        state = run["state"] if run else None
+        # Without a run here, its data came from the orchestrator the project used before.
+        state = run["state"] if run else "loaded" if key in loaded else None
         if run and state in {"running", "waiting"} and run["launch_id"] in interrupted:
             state = "interrupted"
         rows.append(
@@ -418,7 +505,7 @@ def status(output_json: bool) -> None:
                 "run_id": run["run_id"] if run else None,
                 "partition": run["partition_key"] if run else None,
                 "started_at": run["started_at"] if run else None,
-                "finished_at": run["finished_at"] if run else None,
+                "finished_at": run["finished_at"] if run else loaded.get(key),
                 "error": run["error"] if run else None,
             }
         )
@@ -461,6 +548,14 @@ def worker() -> None:
     Also carries on with launches that were interrupted. Stop it with Ctrl-C:
     launches it is running stop too and resume when it next starts.
     """
+    from phlo.cli.output import user_error
+
+    from phlo_dbos.stack import WORKER_SERVICE, handed_to_worker
     from phlo_dbos.worker import supervise
 
+    if handed_to_worker():
+        raise user_error(
+            f"This project's worker runs in its stack, as the {WORKER_SERVICE} service.",
+            run="phlo services start",
+        )
     sys.exit(supervise())

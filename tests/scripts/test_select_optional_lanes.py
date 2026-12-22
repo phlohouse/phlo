@@ -18,6 +18,7 @@ SPEC.loader.exec_module(LANES)
 
 DAGSTER = {"orchestrator": "dagster", "secure": False}
 AIRFLOW = {"orchestrator": "airflow", "secure": False}
+DBOS = {"orchestrator": "dbos", "secure": False}
 DAGSTER_TLS = {"orchestrator": "dagster", "secure": True}
 
 
@@ -34,7 +35,7 @@ def test_without_a_base_every_job_runs() -> None:
     }
     assert with_live_tests
     assert set(run("live")) == with_live_tests
-    assert run("wap") == [DAGSTER, AIRFLOW, DAGSTER_TLS]
+    assert run("wap") == [DAGSTER, AIRFLOW, DBOS, DAGSTER_TLS]
 
 
 @pytest.mark.parametrize(
@@ -72,6 +73,7 @@ def test_a_changed_live_harness_runs_every_package() -> None:
         ({"packages/phlo-dagster/src/phlo_dagster/adapter.py"}, [DAGSTER]),
         ({".github/workflows/wap-matrix.yml"}, [DAGSTER]),
         ({"packages/phlo-airflow/src/phlo_airflow/dags.py", "docs/index.md"}, [AIRFLOW]),
+        ({"packages/phlo-dbos/src/phlo_dbos/wap.py"}, [DBOS]),
         (
             {"packages/phlo-airflow/src/phlo_airflow/wap.py", "src/phlo/wap_discard.py"},
             [DAGSTER, AIRFLOW],

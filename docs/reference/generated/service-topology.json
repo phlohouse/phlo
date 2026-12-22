@@ -262,6 +262,21 @@
     },
     {
       "default": false,
+      "depends_on": [
+        "nessie",
+        "postgres",
+        "trino"
+      ],
+      "name": "dbos-worker",
+      "package": "phlo-dbos",
+      "ports": [],
+      "profile": null,
+      "provides": [],
+      "requires": [],
+      "source": "packages/phlo-dbos/src/phlo_dbos/service.yaml"
+    },
+    {
+      "default": false,
       "depends_on": [],
       "name": "dex",
       "package": "phlo-oauth2-proxy",

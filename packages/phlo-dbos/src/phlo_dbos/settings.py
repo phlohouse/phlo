@@ -6,6 +6,7 @@ from pathlib import Path
 
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
+from phlo.config.process_base import ProcessOverrides
 from pydantic import Field, PrivateAttr
 
 
@@ -47,6 +48,26 @@ class DbosSettings(BaseConfig):
             if url.startswith(scheme):
                 return "postgresql+psycopg://" + url.removeprefix(scheme)
         return url
+
+
+class DbosProcessSettings(ProcessOverrides):
+    """What the ``dbos-worker`` container, or the command that runs one in it, says."""
+
+    phlo_dbos_in_worker: bool = Field(
+        False,
+        validation_alias="PHLO_DBOS_IN_WORKER",
+        description="Set in the dbos-worker container, where phlo commands run what they are asked to instead of handing it over; default false.",
+    )
+    phlo_dbos_launched_by: str | None = Field(
+        None,
+        validation_alias="PHLO_DBOS_LAUNCHED_BY",
+        description="Who ran `phlo materialize` on the host, passed to the command in the dbos-worker container; no default.",
+    )
+
+
+def get_process_settings() -> DbosProcessSettings:
+    """The environment of this process now."""
+    return DbosProcessSettings()
 
 
 @project_root_cached

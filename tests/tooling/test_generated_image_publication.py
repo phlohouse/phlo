@@ -91,6 +91,8 @@ def test_every_generated_build_uses_a_versioned_ghcr_image() -> None:
     }
     assert airflow_images == {f"ghcr.io/phlohouse/phlo-airflow:{_package_version('phlo-airflow')}"}
     release_images |= airflow_images
+    # The same goes for the DBOS worker.
+    release_images.add(f"ghcr.io/phlohouse/phlo-dbos:{_package_version('phlo-dbos')}")
     assert {image for _, image in build_definitions} == release_images
     for service_file, image in build_definitions:
         assert image.startswith("ghcr.io/phlohouse/phlo-"), service_file
@@ -343,6 +345,7 @@ def test_staging_renders_all_services_with_generated_credentials(
     assert {target["service"] for target in targets} == {
         "airflow",
         "dagster",
+        "dbos-worker",
         "observatory",
         "phlo-api",
         "phlo-notebook-kernels",

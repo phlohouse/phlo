@@ -699,7 +699,8 @@ class NessieResource:
                 return None
             entry = self._commit_entry(scratch, rebased)
             parents = (entry or {}).get("commitMeta", {}).get("parentCommitHashes")
-            if parents != [onto_hash, expected_hash]:
+            # A branch that changed nothing has nothing to merge: the target is its result.
+            if rebased != onto_hash and parents != [onto_hash, expected_hash]:
                 logger.warning(
                     "nessie_resource_rebase_unexpected_parents",
                     branch_name=name,

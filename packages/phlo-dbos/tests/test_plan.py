@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-
 import pytest
 from phlo.capabilities.specs import AssetSpec, PartitionSpec
-from phlo.exceptions import PhloConfigError
 from phlo.orchestrators.asset_selection import SelectionError
 
-from phlo_dbos.project import Project, plan_launch, plan_tick, refuse_wap
+from phlo_dbos.project import Project, plan_launch, plan_tick
 
 DAILY = PartitionSpec(kind="daily")
 
@@ -57,11 +54,3 @@ def test_an_asset_another_system_writes_cannot_be_selected():
     project = Project.from_specs([source], [], [])
     with pytest.raises(SelectionError, match="another system writes it"):
         _plan(project, ["crm"])
-
-
-def test_write_audit_publish_is_refused(monkeypatch):
-    monkeypatch.setattr(
-        "phlo.infrastructure.load_wap_config", lambda: SimpleNamespace(enabled=True)
-    )
-    with pytest.raises(PhloConfigError, match="not available on DBOS"):
-        refuse_wap()

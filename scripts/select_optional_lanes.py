@@ -22,8 +22,10 @@ LIVE_SAMPLE = "phlo-postgrest"
 
 WAP_DAGSTER = {"orchestrator": "dagster", "secure": False}
 WAP_AIRFLOW = {"orchestrator": "airflow", "secure": False}
+WAP_DBOS = {"orchestrator": "dbos", "secure": False}
 WAP_DAGSTER_TLS = {"orchestrator": "dagster", "secure": True}
 AIRFLOW_PACKAGE = "packages/phlo-airflow/"
+DBOS_PACKAGE = "packages/phlo-dbos/"
 SELECTOR = "scripts/select_optional_lanes.py"
 
 
@@ -48,14 +50,19 @@ def live_packages(paths: set[str] | None, root: Path = ROOT) -> list[str]:
 def wap_matrix(paths: set[str] | None) -> list[dict[str, object]]:
     """Return the WAP matrix entries to run; ``None`` means all of them."""
     if paths is None:
-        return [WAP_DAGSTER, WAP_AIRFLOW, WAP_DAGSTER_TLS]
+        return [WAP_DAGSTER, WAP_AIRFLOW, WAP_DBOS, WAP_DAGSTER_TLS]
     airflow = any(path.startswith(AIRFLOW_PACKAGE) for path in paths)
-    # Shared WAP code runs on Dagster, the shorter of the two.
+    dbos = any(path.startswith(DBOS_PACKAGE) for path in paths)
+    # Shared WAP code runs on Dagster, the one most projects use.
     shared = any(
         path.startswith(("src/phlo/", "packages/phlo-dagster/", "scripts/", ".github/"))
         for path in paths
     )
-    return [WAP_DAGSTER] * (shared or not airflow) + [WAP_AIRFLOW] * airflow
+    return (
+        [WAP_DAGSTER] * (shared or not (airflow or dbos))
+        + [WAP_AIRFLOW] * airflow
+        + [WAP_DBOS] * dbos
+    )
 
 
 def changed_paths(base: str, root: Path = ROOT) -> set[str]:

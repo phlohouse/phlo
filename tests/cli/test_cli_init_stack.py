@@ -126,12 +126,20 @@ def test_airflow_readme_names_airflow(tmp_path: Path) -> None:
     assert "Airflow is available at" in readme and "Dagster" not in readme
 
 
-def test_dbos_refuses_a_stack_reached_from_inside_docker(tmp_path: Path) -> None:
+def test_dbos_runs_in_a_service_of_the_lakehouse_stack(tmp_path: Path) -> None:
+    project = tmp_path / "proj"
     result = CliRunner().invoke(
-        cli, ["init", str(tmp_path / "p"), "--orchestrator", "dbos", "--stack", "lakehouse"]
+        cli, ["init", str(project), "--orchestrator", "dbos", "--stack", "lakehouse"]
     )
-    assert result.exit_code == 2
-    assert "use --stack ducklake" in result.output
+    assert result.exit_code == 0, result.output
+    assert "phlo services start" in result.output
+    dependencies = (project / "pyproject.toml").read_text(encoding="utf-8")
+    assert '"phlo[lakehouse-core,dbos' in dependencies
+    config = yaml.safe_load((project / "phlo.yaml").read_text(encoding="utf-8"))
+    assert config["env"]["PHLO_ORCHESTRATOR"] == "dbos"
+    assert config["services"]["dbos-worker"] == {"enabled": True}
+    readme = (project / "README.md").read_text(encoding="utf-8")
+    assert "dbos-worker" in readme and "Dagster" not in readme
 
 
 def _pyproject(extras: str) -> str:

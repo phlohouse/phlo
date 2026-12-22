@@ -101,13 +101,18 @@ def _evidence() -> WapEvidence:
     return WapEvidence(_project_root())
 
 
+def _registered_run_id(row: dict[str, Any]) -> Any:
+    """The run ID a WAP launch was registered with: the run's own, unless it started several."""
+    return row.get("launchRunId") or row.get("runId")
+
+
 def _publication_ref(row: dict[str, Any], *, promoted_only: bool = False) -> str | None:
     """Correlate WAP's staging run to its immutable configured publication target."""
     from phlo_api.api.v1 import _targets
 
     tags = _launch_tags(row)
     logical_id = tags.get("phlo/run_id", "")
-    run_id = row.get("runId")
+    run_id = _registered_run_id(row)
     if not isinstance(run_id, str) or not run_id:
         return None
     verified = _evidence().verify(logical_id, run_id, tags)
@@ -197,7 +202,7 @@ async def _observation(
         raise BadGatewayError("WAP run has inconsistent launch identity.")
     run = v1_jobs._run(row, location, staging_ref)
     assert run is not None
-    verified = await run_sync(evidence.verify, logical_id, run.run_id, tags)
+    verified = await run_sync(evidence.verify, logical_id, _registered_run_id(row), tags)
     report = verified.report if verified else None
     report_state: Literal["verified", "missing", "invalid"] = (
         "verified" if verified else "invalid" if report_path.exists() else "missing"
@@ -280,6 +285,7 @@ async def _runs(request: Request, env: Environment) -> WapRunPage:
     references, catalog_available = await _references()
     items = []
     seen: set[str] = set()
+    launches: set[str] = set()
     for row in rows:
         item = await _observation(
             row, target.dagster_location, references, catalog_available, target.nessie_ref
@@ -288,6 +294,11 @@ async def _runs(request: Request, env: Environment) -> WapRunPage:
             if item.run_id in seen:
                 raise BadGatewayError("Dagster returned duplicate WAP runs.")
             seen.add(item.run_id)
+            # One launch's runs are one staged run: its newest stands for it.
+            launch = row.get("launchRunId")
+            if launch and launch in launches:
+                continue
+            launches.add(launch)
             items.append(item)
     return WapRunPage(
         env=env,
