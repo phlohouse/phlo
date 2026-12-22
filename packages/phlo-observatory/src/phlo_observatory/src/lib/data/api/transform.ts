@@ -25,6 +25,7 @@ const transformModelSchema = z.object({
   materialization: z.string().nullable().optional(),
   version: z.string().nullable().optional(),
   path: z.string().nullable().optional(),
+  editable: z.boolean(),
   tags: z.array(z.string()).optional(),
   dependencies: z.array(z.array(z.string())),
   sources: z.array(z.string()).optional(),

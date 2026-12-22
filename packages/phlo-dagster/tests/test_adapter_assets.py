@@ -822,3 +822,30 @@ def test_a_wap_cron_runs_unpartitioned_and_partitioned_assets_as_one_run(
             ["fct_orders", "orders"],
         )
     ]
+
+
+def test_a_contract_that_fails_before_the_error_is_recorded():
+    def run(runtime):
+        yield CheckResult(check_name="contract", asset_key="orders", passed=False)
+        # Dagster refuses a check the asset does not declare; it must not hide the error.
+        yield CheckResult(check_name="undeclared", asset_key="orders", passed=False)
+        raise ValueError("3 rows break the contract")
+
+    spec = AssetSpec(
+        key="orders",
+        group=None,
+        description=None,
+        run=RunSpec(fn=run),
+        checks=[AssetCheckSpec("contract", "orders")],
+    )
+    definitions = adapter.DagsterOrchestratorAdapter().build_definitions(
+        assets=[spec], checks=[], resources=[]
+    )
+    result = dg.materialize([definitions.resolve_assets_def("orders")], raise_on_error=False)
+
+    assert not result.success
+    (evaluation,) = result.get_asset_check_evaluations()
+    assert (evaluation.check_name, evaluation.passed) == ("contract", False)
+    (failure,) = [event for event in result.all_events if event.is_step_failure]
+    assert "3 rows break the contract" in str(failure.step_failure_data)
+    assert not result.asset_materializations_for_node("orders")

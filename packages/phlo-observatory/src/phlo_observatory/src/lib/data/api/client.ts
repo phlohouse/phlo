@@ -59,6 +59,7 @@ export const servicesSchema = z.object({
         .enum(['configured', 'available', 'disabled', 'unknown'])
         .optional(),
       reason: z.string().nullable().optional(),
+      detail: z.string().nullable().optional(),
       health_origin: z.string().nullable().optional(),
     }),
   ),
@@ -68,12 +69,33 @@ export const servicesSchema = z.object({
 export type ObservatoryOverview = z.infer<typeof overviewSchema>
 export type ObservatoryServiceList = z.infer<typeof servicesSchema>
 
+const unlistedReasons = new Set([
+  'no_environment_binding',
+  'disabled',
+  // A setup job that did its work and ended.
+  'completed',
+])
+
+/** The services of this environment, with the ones that need someone first. */
 export function environmentServices(services: ObservatoryServiceList['items']) {
-  return services.filter(
-    (service) =>
-      service.reason !== 'no_environment_binding' &&
-      service.reason !== 'disabled',
+  const listed = services.filter(
+    (service) => !unlistedReasons.has(service.reason ?? ''),
   )
+  const bad = listed.filter((service) => serviceHealthTone(service) === 'bad')
+  return [...bad, ...listed.filter((service) => !bad.includes(service))]
+}
+
+const reasonLabels: Partial<Record<string, string>> = {
+  no_environment_binding: 'not bound',
+  probe_not_configured: 'not configured',
+  health_probe_failed: 'probe failed',
+  health_probe_http_error: 'probe failed',
+  health_probe_deadline_exceeded: 'probe timed out',
+  restarting: 'keeps restarting',
+  failed: 'failed',
+  starting: 'starting',
+  stopped: 'stopped',
+  not_watched: 'not watched',
 }
 
 export function serviceHealthTone(
@@ -97,15 +119,8 @@ export function serviceHealthLabel(
   service: ObservatoryServiceList['items'][number],
   now = Date.now(),
 ): string {
-  if (service.reason === 'no_environment_binding') return 'not bound'
-  if (service.reason === 'probe_not_configured') return 'not configured'
-  if (
-    service.reason === 'health_probe_failed' ||
-    service.reason === 'health_probe_http_error'
-  )
-    return 'probe failed'
-  if (service.reason === 'health_probe_deadline_exceeded')
-    return 'probe timed out'
+  const label = reasonLabels[service.reason ?? '']
+  if (label) return label
   if (
     (service.status === 'healthy' || service.status === 'degraded') &&
     serviceHealthTone(service, now) === 'neutral'
@@ -118,38 +133,53 @@ export function serviceHealthLabel(
   return service.status
 }
 
-const apiErrorMessages: Partial<Record<number, string>> = {
-  401: 'Sign in to access Phlo. Your session may have expired.',
-  403: 'Your account does not have permission for this page or action. Contact a Phlo administrator.',
-}
-const publicApiErrorSchema = z.object({
+const signInMessage = 'Sign in to access Phlo. Your session may have expired.'
+const permissionMessage =
+  'Your account does not have permission for this page or action. Contact a Phlo administrator.'
+
+// The API writes these messages for the people who use it; other bodies are not shown.
+const apiErrorSchema = z.object({
   error: z.object({
-    code: z.enum(['backend_unavailable', 'bad_gateway']),
-    message: z
-      .string()
-      .max(280)
-      .refine((message) => message.trim() === message)
-      .refine(
-        (message) =>
-          !Array.from(message).some((character) => {
-            const point = character.codePointAt(0) ?? 0
-            return point < 32 || point === 127
-          }),
-      )
-      .refine(
-        (message) =>
-          !/\b(authorization|bearer|token|password|secret|api[_-]?key)\s*[:=]\s*\S+/i.test(
-            message,
-          ),
-      )
-      .refine(
-        (message) => !/\b(select|insert|update|delete)\s+|:\/\//i.test(message),
-      ),
+    code: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
+    message: z.string(),
   }),
 })
 
+const maximumDetailLength = 600
+
+/** Make an API message safe to show, or return nothing when it explains nothing. */
+function safeDetail(message: string | undefined): string | undefined {
+  const text = Array.from(message ?? '')
+    .map((character) => {
+      const point = character.codePointAt(0) ?? 0
+      return point < 32 || point === 127 ? ' ' : character
+    })
+    .join('')
+    .replace(/ {2,}/g, ' ')
+    .replace(
+      /\b(authorization|bearer|token|password|secret|api[_-]?key)\s*[:=]\s*(?:bearer\s+)?\S+/gi,
+      '$1=[redacted]',
+    )
+    .replace(/:\/\/[^\s/@]+@/g, '://[redacted]@')
+    .trim()
+  // A bare code such as access_denied says no more than the status does.
+  if (!text.includes(' ')) return
+  // A quoted statement is the server's own query, not an explanation.
+  if (/(?:^|[:("'`]\s*)(?:SELECT|INSERT|UPDATE|DELETE)\s/.test(text)) return
+  return text.length > maximumDetailLength
+    ? `${text.slice(0, maximumDetailLength - 1).trimEnd()}…`
+    : text
+}
+
+function errorSummary(status: number, detail: string | undefined) {
+  if (status === 401) return signInMessage
+  if (status === 403)
+    return detail ? `${permissionMessage} ${detail}` : permissionMessage
+  return detail ?? `Phlo API request failed (${status}).`
+}
+
 export class PhloApiError extends Error {
-  /** The server's own explanation, when it passed the safety filter. */
+  /** The server's own explanation, when it gave one that is safe to show. */
   readonly detail: string | undefined
   constructor(
     readonly status: number,
@@ -157,31 +187,18 @@ export class PhloApiError extends Error {
     readonly reasonCode?: string,
     readonly correlationId?: string,
   ) {
-    const safeDetail = detail
-      ?.split('')
-      .filter((character) => {
-        const code = character.charCodeAt(0)
-        return code >= 32 && code !== 127
-      })
-      .join('')
-      .replace(
-        /\b(authorization|bearer|token|password|secret|api[_-]?key)\s*[:=]\s*\S+/gi,
-        '$1=[redacted]',
-      )
-      .trim()
-      .slice(0, 240)
+    const explanation = safeDetail(detail)
     super(
       [
-        apiErrorMessages[status] ?? `Phlo API request failed (${status}).`,
-        safeDetail && safeDetail.length > 0 ? safeDetail : undefined,
-        reasonCode ? `Reason: ${reasonCode}.` : undefined,
+        errorSummary(status, explanation),
+        reasonCode && !explanation ? `Reason: ${reasonCode}.` : undefined,
         correlationId ? `Reference: ${correlationId}.` : undefined,
       ]
         .filter(Boolean)
         .join(' '),
     )
     this.name = 'PhloApiError'
-    this.detail = safeDetail || undefined
+    this.detail = explanation
   }
 }
 
@@ -200,50 +217,27 @@ export async function optionalRead<T>(request: Promise<T>) {
   }
 }
 
-const notebookApiErrorSchema = z.object({
-  error: z.object({
-    code: z.string().regex(/^notebook_[a-z_]{1,48}$/),
-    message: publicApiErrorSchema.shape.error.shape.message,
-  }),
-})
+const reclamationExplanations = {
+  retention_minimum_not_elapsed:
+    'The configured minimum audit retention period has not elapsed. Archiving alone does not permit reclamation.',
+  reclamation_requires_resolved_mutations:
+    'Reclamation requires resolved mutation evidence. Reconcile durable receipts first; do not retry an unknown mutation.',
+}
 
 async function apiErrorDetail(response: Response) {
-  if (![403, 409, 422, 502, 503].includes(response.status)) return
   let payload: unknown
   try {
     payload = await response.json()
   } catch {
     return
   }
-  // Notebook errors explain what to change; the same safety filter applies.
-  const notebook = notebookApiErrorSchema.safeParse(payload)
-  if (notebook.success) return notebook.data.error
-  if (![409, 502, 503].includes(response.status)) return
-  if (response.status === 409) {
-    const result = z
-      .object({
-        error: z.object({
-          code: z.literal('bad_input'),
-          message: z.string().max(4000),
-        }),
-      })
-      .safeParse(payload)
-    if (!result.success) return
-    const reason =
-      /\b(retention_minimum_not_elapsed|reclamation_requires_resolved_mutations)\b/.exec(
-        result.data.error.message,
-      )?.[0]
-    if (!reason) return
-    return {
-      code: reason,
-      message:
-        reason === 'retention_minimum_not_elapsed'
-          ? 'The configured minimum audit retention period has not elapsed. Archiving alone does not permit reclamation.'
-          : 'Reclamation requires resolved mutation evidence. Reconcile durable receipts first; do not retry an unknown mutation.',
-    }
-  }
-  const result = publicApiErrorSchema.safeParse(payload)
-  return result.success ? result.data.error : undefined
+  const result = apiErrorSchema.safeParse(payload)
+  if (!result.success) return
+  const { code, message } = result.data.error
+  for (const [reason, explanation] of Object.entries(reclamationExplanations))
+    if (new RegExp(`\\b${reason}\\b`).test(message))
+      return { code: reason, message: explanation }
+  return { code, message }
 }
 
 export async function parseApiResponse<T>({
@@ -331,6 +325,14 @@ function apiRequestContent(
   }
 }
 
+/** What to say when the API is up but slow. A change may still finish after we stop waiting. */
+function timedOut(timeoutMs: number, method: string) {
+  const waited = `Phlo API did not answer within ${Math.round(timeoutMs / 1000)} seconds.`
+  return method === 'GET'
+    ? `${waited} Try again.`
+    : `${waited} It may still be working, so reload the page to see the result before you try again.`
+}
+
 export const phloApi = createServerOnlyFn(
   async <T>(
     path: string,
@@ -371,15 +373,18 @@ export const phloApi = createServerOnlyFn(
     if (options.idempotencyKey)
       headers.set('idempotency-key', options.idempotencyKey)
 
+    const timeoutMs = options.timeoutMs ?? 10_000
     let response: Response
     try {
       response = await fetch(new URL(path, `${baseUrl.replace(/\/$/, '')}/`), {
         headers,
         ...content,
         cache: 'no-store',
-        signal: AbortSignal.timeout(options.timeoutMs ?? 10_000),
+        signal: AbortSignal.timeout(timeoutMs),
       })
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.name === 'TimeoutError')
+        throw new Error(timedOut(timeoutMs, content.method ?? 'GET'))
       throw new Error('Phlo API is unreachable.')
     }
 

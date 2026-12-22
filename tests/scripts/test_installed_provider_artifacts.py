@@ -608,3 +608,30 @@ def test_compose_builder_runs_in_isolated_installed_interpreter(tmp_path, monkey
 def test_a_prebuilt_image_must_name_a_rendered_service(entry):
     with pytest.raises(ValueError, match="SERVICE=IMAGE"):
         HARNESS.tag_prebuilt_images({"services": {"store": {"image": "example/store:1"}}}, [entry])
+
+
+@pytest.mark.parametrize("built", [False, True])
+def test_health_checks_build_only_images_the_build_step_did_not(tmp_path, monkeypatch, built):
+    import json
+    import subprocess
+
+    commands = []
+    monkeypatch.setattr(HARNESS, "_run", lambda *_a, **_k: json.dumps(["docker", "compose"]))
+
+    def run_container(command, **_kwargs):
+        commands.append(command)
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(HARNESS.subprocess, "run", run_container)
+    HARNESS.health_shard(
+        {"services": {"api": {"build": {"context": "."}, "healthcheck": {"test": "true"}}}},
+        consumer=tmp_path,
+        environment=tmp_path / "environment",
+        shard_index=0,
+        shard_count=1,
+        env={},
+        built=built,
+    )
+
+    (start,) = [command for command in commands if "up" in command]
+    assert ("--build" in start) is not built

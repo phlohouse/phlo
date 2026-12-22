@@ -1,0 +1,52 @@
+/** Shows what starts a job by itself: whole-job schedules and per-asset crons. */
+import { Mono } from '@/components/phlo/status'
+import type { JobSchedule } from '@/lib/data/api/pipelines'
+
+function cronText(item: { cron: string | null; timezone: string | null }) {
+  return item.cron ? `${item.cron} (${item.timezone ?? 'UTC'})` : null
+}
+
+function stateText(schedule: JobSchedule) {
+  if (schedule.status === 'RUNNING') return 'On'
+  if (schedule.status === 'STOPPED') return 'Paused'
+  return schedule.status
+}
+
+/** One line per cron: an automation lists the assets it starts, a schedule itself. */
+export function JobSchedules({ schedules }: { schedules: Array<JobSchedule> }) {
+  if (!schedules.length) return <>None configured</>
+  return (
+    <ul className="m-0 flex list-none flex-col gap-1 p-0">
+      {schedules.flatMap((schedule) =>
+        schedule.kind === 'automation'
+          ? schedule.assets.map((asset) => (
+              <li key={`${schedule.id}:${asset.asset_id}`}>
+                <Mono>{asset.asset_id}</Mono>:{' '}
+                {cronText(asset) ?? asset.condition ?? 'automation condition'} ·{' '}
+                {stateText(schedule)}
+              </li>
+            ))
+          : [
+              <li key={schedule.id}>
+                <Mono>{schedule.id}</Mono>:{' '}
+                {cronText(schedule) ?? 'custom timing'} · {stateText(schedule)}
+              </li>,
+            ],
+      )}
+    </ul>
+  )
+}
+
+/** Names the change in full, since pausing an automation stops every asset it starts. */
+export function scheduleConfirmation(schedule: JobSchedule, env: string) {
+  const verb = schedule.status === 'RUNNING' ? 'pausing' : 'resuming'
+  if (schedule.kind === 'schedule')
+    return `I confirm ${verb} ${schedule.id} in ${env}.`
+  const count = schedule.assets.length
+  return `I confirm ${verb} the automatic runs of ${count} asset${count === 1 ? '' : 's'} in ${env}: ${schedule.assets.map((asset) => asset.asset_id).join(', ')}.`
+}
+
+export function scheduleActionLabel(schedule: JobSchedule) {
+  const verb = schedule.status === 'RUNNING' ? 'Pause' : 'Resume'
+  return `${verb} ${schedule.kind === 'automation' ? 'automatic runs' : schedule.id}`
+}

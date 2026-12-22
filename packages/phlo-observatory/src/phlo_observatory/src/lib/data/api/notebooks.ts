@@ -62,6 +62,8 @@ const listSchema = z.object({
   // The selected engine, and every installed engine a SQL cell can pick instead.
   query_engine: queryEngineSchema,
   query_engines: z.array(queryEngineSchema).default([]),
+  // Why no notebook can run in this deployment, even for someone who may not run one.
+  kernels_off: z.string().nullable().default(null),
 })
 const kernelSchema = z.object({
   id: z.string(),
@@ -156,7 +158,7 @@ const pathInput = envInput.extend({ path: notebookPathSchema })
 const kernelInput = envInput.extend({ kernel: z.string().min(1).max(64) })
 
 const kernelsOff =
-  'Notebook kernels are off. An operator can turn them on with PHLO_NOTEBOOK_KERNELS=1 on a single-process API.'
+  'Notebook kernels are not installed. Add them with: phlo services add notebooks'
 
 function kernelsDisabled(error: PhloApiError) {
   return (
@@ -249,7 +251,13 @@ export const getNotebookWorkspace = createServerFn({ method: 'GET' })
     const notebook = path
       ? await readNotebook(env, path)
       : { state: 'none' as const }
-    return { list, kernels, notebook }
+    return {
+      list,
+      kernels: list.kernels_off
+        ? { state: 'disabled' as const, message: list.kernels_off }
+        : kernels,
+      notebook,
+    }
   })
 
 /** Saves cells and packages. A changed file on disk comes back as a conflict, never an overwrite. */

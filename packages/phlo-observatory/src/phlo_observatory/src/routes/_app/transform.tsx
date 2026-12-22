@@ -2,6 +2,7 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { SparklesIcon } from 'lucide-react'
 import { TransformEditor } from '@/components/transform/editor'
+import { TransformSourceView } from '@/components/transform/source-view'
 import { transformSearchSchema } from '@/components/transform/search'
 import { getTransformWorkspace } from '@/lib/data/api/transform'
 import { Eyebrow, PageBody, PageHeader } from '@/components/phlo/page'
@@ -114,6 +115,26 @@ function TransformPage() {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const selected = data.models.find((model) => model.model === search.model)
+  const closeModel = () =>
+    void navigate({
+      search: (previous) => ({
+        ...previous,
+        model: undefined,
+        focus: '0',
+        draft: undefined,
+        revision: undefined,
+      }),
+    })
+  if (selected && !selected.editable)
+    return (
+      <TransformSourceView
+        key={`${data.env}:${selected.model}`}
+        env={data.env}
+        engine={data.engine}
+        model={selected}
+        onClose={closeModel}
+      />
+    )
   if (selected)
     return (
       <TransformEditor
@@ -131,17 +152,7 @@ function TransformPage() {
             }),
           })
         }
-        onClose={() =>
-          void navigate({
-            search: (previous) => ({
-              ...previous,
-              model: undefined,
-              focus: '0',
-              draft: undefined,
-              revision: undefined,
-            }),
-          })
-        }
+        onClose={closeModel}
         onSaved={(draft) =>
           void navigate({
             search: (previous) => ({

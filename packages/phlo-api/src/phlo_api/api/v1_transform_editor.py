@@ -6,6 +6,7 @@ import asyncio
 import hashlib
 from dataclasses import replace
 from importlib import import_module
+from pathlib import Path as FilePath
 from typing import Annotated, Any, Literal
 from urllib.parse import urlencode
 from uuid import uuid4
@@ -28,10 +29,10 @@ from phlo_api.api.operation_controls import (
     validate_payload_retention,
 )
 from phlo_api.api.v1 import _target
-from phlo_api.api.v1_assets import _assets, v1_transform
+from phlo_api.api.v1_assets import TransformModelView, _assets, v1_transform
 from phlo_api.api.v1_query_sql import InvalidWorkspaceQuery, validate_workspace_query
 from phlo_api.candidate_runtime import CandidateEvidence, CandidateHandoff, CandidateReconciliation
-from phlo_api.errors import BackendUnavailableError, NotFoundError
+from phlo_api.errors import BackendUnavailableError, NotFoundError, UnprocessableInputError
 from phlo_api.observatory_api.v1_preview import (
     PreviewUnavailable,
     preview_catalog,
@@ -47,14 +48,20 @@ Digest = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
 DraftId = Annotated[str, StringConstraints(pattern=r"^[a-f0-9-]{36}$")]
 
 
+_SOURCE_LIMIT_BYTES = 256 * 1024
+
+
 class TransformSource(WireModel):
+    """A model's file. Only an ``editable`` one can become drafts, against its digests."""
+
     env: Environment
     model: str
     path: str
     sql: str
+    editable: bool
     source_digest: Digest
-    workspace_digest: Digest
-    model_version: str
+    workspace_digest: Digest | None = None
+    model_version: str | None = None
     project_path: str | None = None
 
 
@@ -150,6 +157,17 @@ async def _model_scope(
     *,
     allowed_query: frozenset[str] = frozenset({"env"}),
 ) -> tuple[str, str]:
+    actor, ref, _ = await _selected_model(request, env, model, allowed_query=allowed_query)
+    return actor, ref
+
+
+async def _selected_model(
+    request: Request,
+    env: Environment,
+    model: str,
+    *,
+    allowed_query: frozenset[str] = frozenset({"env"}),
+) -> tuple[str, str, TransformModelView]:
     target = _target(request, env, allowed_query=allowed_query)
     scoped = Request({**request.scope, "query_string": urlencode({"env": env}).encode()})
     workspace = await v1_transform(scoped, env)
@@ -162,7 +180,32 @@ async def _model_scope(
     principal = get_request_principal(request)
     if principal is None:
         raise HTTPException(401, "Authentication is required.")
-    return principal.subject, target.nessie_ref
+    return principal.subject, target.nessie_ref, selected
+
+
+def _project_source(selected: TransformModelView) -> dict[str, Any]:
+    """Read a model's file from the project, for a provider that keeps no drafts of it."""
+    if not selected.path:
+        raise NotFoundError("The transformation provider does not say which file this model is in.")
+    root = project_root().resolve()
+    path = FilePath(selected.workspace or root, selected.path).resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        raise NotFoundError(f"{selected.path} was not found in this project's files.")
+    if path.stat().st_size > _SOURCE_LIMIT_BYTES:
+        raise UnprocessableInputError(f"{selected.path} is too large to show here.")
+    content = path.read_bytes()
+    try:
+        sql = content.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise UnprocessableInputError(f"{selected.path} is not a text file.") from exc
+    return {
+        "model": selected.model,
+        "path": selected.path,
+        "project_path": path.relative_to(root).as_posix(),
+        "sql": sql,
+        "source_digest": hashlib.sha256(content).hexdigest(),
+        "model_version": selected.version,
+    }
 
 
 def _draft_view(payload: dict[str, Any]) -> TransformDraft:
@@ -175,9 +218,12 @@ def _draft_view(payload: dict[str, Any]) -> TransformDraft:
 async def v1_transform_model_source(
     request: Request, model_id: ModelId, env: Environment = Query()
 ) -> TransformSource:
-    await _model_scope(request, env, model_id)
-    payload = await _call("read_model_source", project_root(), model_id)
-    return TransformSource(env=env, **payload)
+    _, _, selected = await _selected_model(request, env, model_id)
+    if selected.editable:
+        payload = await _call("read_model_source", project_root(), model_id)
+    else:
+        payload = await asyncio.to_thread(_project_source, selected)
+    return TransformSource(env=env, editable=selected.editable, **payload)
 
 
 @router.post("/transform/models/{model_id}/drafts", response_model=TransformDraft, status_code=201)

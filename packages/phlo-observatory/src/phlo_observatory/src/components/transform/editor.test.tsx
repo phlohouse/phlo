@@ -96,6 +96,7 @@ const model: TransformModel = {
   key: ['review', 'inspection'],
   model: 'review.inspection',
   path: 'transforms/inspection.sql',
+  editable: true,
   dependencies: [['gold', 'batches']],
 }
 const source = {

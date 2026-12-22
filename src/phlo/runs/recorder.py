@@ -12,7 +12,8 @@ There is one recorder per project. Any phlo command that works with the
 running stack makes sure it is there; it stops by itself once the project has
 no containers left. It keeps a state file, ``.phlo/runs/recorder.json``, with
 the periods it was watching, so a run can say whether its whole time window
-was recorded.
+was recorded, and how each service is, for readers that cannot ask the
+runtime themselves (the API in its container).
 
 Run as ``python -m phlo.runs.recorder <project root>``.
 """
@@ -38,6 +39,7 @@ from phlo.infrastructure.container_activity import (
     ContainerEvent,
     parse_event,
 )
+from phlo.infrastructure.service_states import ServiceState, service_states
 from phlo.runs import journal, normal
 
 HEARTBEAT_SECONDS = 10.0
@@ -45,6 +47,8 @@ HEARTBEAT_SECONDS = 10.0
 STALE_SECONDS = 45.0
 _EMPTY_CHECKS_BEFORE_EXIT = 3
 _CHECK_SECONDS = 60.0
+_FIRST_READS = 5
+_FIRST_READ_WAIT_SECONDS = 2.0
 _PERIODS_KEPT_DAYS = journal.DEFAULT_RETENTION_DAYS
 SESSION = "services"
 # How often each service's new output is read to learn what is normal for it.
@@ -93,6 +97,20 @@ def is_running(root: Path, *, now: datetime | None = None) -> bool:
     """Whether a recorder has written its heartbeat recently."""
     alive = _parse(str(read_state(root).get("alive_at") or ""))
     return alive is not None and ((now or _now()) - alive).total_seconds() < STALE_SECONDS
+
+
+def recorded_services(root: Path) -> tuple[str, datetime, list[ServiceState]] | None:
+    """The project the recorder watches, when it last looked, and how each service was."""
+    state = read_state(root)
+    seen = _parse(str(state.get("services_at") or ""))
+    entries = state.get("services")
+    if seen is None or not isinstance(entries, list):
+        return None
+    try:
+        found = [ServiceState(**entry) for entry in entries]
+    except TypeError:
+        return None
+    return str(state.get("project") or ""), seen, found
 
 
 def periods(root: Path) -> list[tuple[datetime, datetime]]:
@@ -154,6 +172,8 @@ class Recorder:
         self._started = _now()
         self._process: subprocess.Popen[str] | None = None
         self._details: dict[str, ContainerDetail] = {}
+        self._services: dict[str, Any] = {}
+        self._changed = threading.Event()
         self._drain = journal.RunJournalDrain(root, session=SESSION)
 
     def _beat(self) -> bool:
@@ -186,6 +206,7 @@ class Recorder:
                     "project": self.project_name,
                     "alive_at": _stamp(now),
                     "periods": kept,
+                    **self._services,
                 },
             )
         return True
@@ -193,7 +214,22 @@ class Recorder:
     def _refresh(self) -> int:
         details = self.backend.project_container_details(self.project_name)
         self._details = {detail.container_id: detail for detail in details}
+        # A runtime that does not answer lists nothing: what was last seen stays, with its time.
+        if details:
+            self._services = {
+                "services_at": _stamp(_now()),
+                "services": [state.to_dict() for state in service_states(details)],
+            }
         return len(details)
+
+    def _find_containers(self) -> bool:
+        """Read the containers, trying again while the command that began this replaces some."""
+        for _ in range(_FIRST_READS):
+            if self._refresh():
+                return True
+            if self._stop.wait(_FIRST_READ_WAIT_SECONDS):
+                break
+        return False
 
     def _note_running(self) -> None:
         """Record the containers already up, whose starts happened before the watch began."""
@@ -217,13 +253,14 @@ class Recorder:
         empty = 0
         last_check = 0.0
         while not self._stop.is_set():
-            if not self._beat():
-                break
             if time.monotonic() - last_check >= _CHECK_SECONDS:
                 last_check = time.monotonic()
                 empty = 0 if self._refresh() else empty + 1
-                if empty >= _EMPTY_CHECKS_BEFORE_EXIT:
-                    break
+            elif self._changed.is_set():
+                self._changed.clear()
+                self._refresh()
+            if not self._beat() or empty >= _EMPTY_CHECKS_BEFORE_EXIT:
+                break
             self._stop.wait(HEARTBEAT_SECONDS)
         self.stop()
 
@@ -276,6 +313,8 @@ class Recorder:
             raw = json.loads(line)
         except ValueError:
             return
+        # Some changes, like a health check that passes again, are not recorded as events.
+        self._changed.set()
         event = parse_event(raw) if isinstance(raw, dict) else None
         if event is None or event.project != self.project_name:
             return
@@ -287,7 +326,7 @@ class Recorder:
 
     def run(self) -> None:
         """Record until stopped, restarting the stream if the runtime drops it."""
-        if not self._beat() or not self._refresh():
+        if not self._beat() or not self._find_containers():
             return
         self._note_running()
         threading.Thread(target=self._keep_alive, daemon=True).start()

@@ -1310,3 +1310,127 @@ def test_operational_windows_merge_without_overriding_operator_policy(api):
 
     monkeypatch.setattr(settings, "get_operational_maintenance_windows", unavailable)
     assert client.get("/api/v1/maintenance-windows?env=prod").status_code == 503
+
+
+@pytest.fixture
+def automated(api, monkeypatch, tmp_path):
+    """Assets with a cron: Dagster runs them through a sensor and lists no schedule."""
+    client, _, _ = api
+    from phlo_api.api import operation_controls
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    for gate in ("SINGLE_REPLICA", "SINGLE_PROCESS", "REF_TAG_CONTRACT"):
+        monkeypatch.setenv(f"PHLO_V1_ACTIONS_{gate}", "1")
+    monkeypatch.setattr(
+        operation_controls,
+        "require_scope",
+        lambda request, required_scope: {"subject": "operator", "scopes": [required_scope]},
+    )
+    sensor = {"status": "RUNNING"}
+    repository = {"name": "repo", "location": {"name": "prod_loc"}}
+    labels = {
+        "events": "on_cron(0 6 * * *, Europe/London)",
+        "orders": "eager",
+        "manual": None,
+    }
+
+    async def graphql(url, query, variables=None):
+        if "V1SensorStop" in query:
+            assert variables == {"sensorId": "sensor-id"}
+            sensor["status"] = "STOPPED"
+            return {
+                "data": {
+                    "stopSensor": {
+                        "__typename": "StopSensorMutationResult",
+                        "instigationState": {"status": "STOPPED"},
+                    }
+                }
+            }
+        if "V1SensorStart" in query:
+            assert variables["sensorSelector"] == {
+                "repositoryLocationName": "prod_loc",
+                "repositoryName": "repo",
+                "sensorName": "cron_sensor",
+            }
+            sensor["status"] = "RUNNING"
+            return {
+                "data": {
+                    "startSensor": {
+                        "__typename": "Sensor",
+                        "sensorState": {"status": "RUNNING"},
+                    }
+                }
+            }
+        if "V1AssetJobs" in query:
+            nodes = [
+                {
+                    "assetKey": {"path": [name]},
+                    "jobNames": ["__ASSET_JOB", "daily"],
+                    "automationCondition": {"label": label} if label else None,
+                    "repository": repository,
+                }
+                for name, label in labels.items()
+            ]
+            return {
+                "data": {"repositoryOrError": {"__typename": "Repository", "assetNodes": nodes}}
+            }
+        sensors = [
+            {
+                "id": "sensor-id",
+                "name": "cron_sensor",
+                "sensorType": "AUTOMATION",
+                "assetSelection": {"assetKeys": [{"path": [name]} for name in labels]},
+                "sensorState": {"id": "sensor-id", "status": sensor["status"]},
+            },
+            {
+                "id": "other",
+                "name": "file_arrived",
+                "sensorType": "STANDARD",
+                "assetSelection": None,
+                "sensorState": {"id": "other", "status": "RUNNING"},
+            },
+        ]
+        jobs = [{"name": name, "description": None} for name in ("__ASSET_JOB", "daily")]
+        node = {**repository, "pipelines": jobs, "schedules": [], "sensors": sensors}
+        return {
+            "data": {"repositoriesOrError": {"__typename": "RepositoryConnection", "nodes": [node]}}
+        }
+
+    monkeypatch.setattr(v1_jobs, "graphql_request", graphql)
+    return client
+
+
+def test_assets_with_a_cron_are_listed_as_schedules(automated):
+    (item,) = automated.get("/api/v1/schedules?env=prod").json()["items"]
+    assert (item["id"], item["job_id"], item["kind"], item["status"]) == (
+        "cron_sensor",
+        "__ASSET_JOB",
+        "automation",
+        "RUNNING",
+    )
+    assert [(a["asset_id"], a["cron"], a["timezone"], a["condition"]) for a in item["assets"]] == [
+        ("events", "0 6 * * *", "Europe/London", "on_cron(0 6 * * *, Europe/London)"),
+        ("orders", None, None, "eager"),
+    ]
+    of_job = automated.get("/api/v1/jobs/__ASSET_JOB/schedules?env=prod").json()["items"]
+    assert of_job == [item]
+    assert automated.get("/api/v1/jobs/daily/schedules?env=prod").json()["items"] == []
+
+
+def test_automatic_runs_can_be_paused_and_resumed(automated):
+    def act(action, expected):
+        response = automated.post(
+            f"/api/v1/schedules/cron_sensor/{action}?env=prod",
+            json={
+                "idempotency_key": f"{action}-automatic-runs",
+                "expected_status": expected,
+                "confirmed": True,
+            },
+        )
+        assert response.status_code == 200, response.text
+        return response.json()["result"]["schedule_status"]
+
+    assert act("pause", "RUNNING") == "STOPPED"
+    (item,) = automated.get("/api/v1/schedules?env=prod").json()["items"]
+    assert item["status"] == "STOPPED"
+    assert act("resume", "STOPPED") == "RUNNING"

@@ -7,6 +7,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from phlo.infrastructure.container_activity import (
     ContainerActivity,
     ContainerDetail,
@@ -610,3 +612,83 @@ def test_the_recorder_notes_containers_already_up(tmp_path: Path) -> None:
     assert [(e.service, e.action, e.at) for e in kept] == [
         ("nessie", "started", "2026-12-10T13:45:00.123Z")
     ]
+
+
+def test_the_recorder_keeps_how_each_service_is(tmp_path: Path) -> None:
+    root = _project(tmp_path, _failed_run())
+    assert recorder.recorded_services(root) is None
+    runtime = FakeRuntime(
+        [
+            _detail("nessie", "bbbbbbbbbbbb", health="healthy"),
+            _detail("charts", "cccccccccccc", status="restarting", restart_count=3, exit_code=3),
+        ]
+    )
+    watcher = recorder.Recorder(root, runtime, "fresh")
+    assert watcher._beat() and watcher._find_containers() and watcher._beat()
+
+    recorded = recorder.recorded_services(root)
+    assert recorded is not None
+    project, seen, states = recorded
+    assert project == "fresh" and (datetime.now(UTC) - seen).total_seconds() < 60
+    assert [(s.service, s.state) for s in states] == [
+        ("charts", "restarting"),
+        ("nessie", "healthy"),
+    ]
+
+    # A runtime that stops answering does not empty the list.
+    runtime.details = []
+    watcher._refresh()
+    watcher._beat()
+    watcher._drain.close()
+    assert recorder.recorded_services(root) == recorded
+
+
+def test_the_recorder_waits_for_containers_a_command_is_replacing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(recorder, "_FIRST_READ_WAIT_SECONDS", 0)
+    root = _project(tmp_path, _failed_run())
+    answers = iter([[], [], [_detail("nessie", "bbbbbbbbbbbb")]])
+
+    class Replacing(FakeRuntime):
+        def project_container_details(self, project_name: str):
+            return next(answers, [])
+
+    watcher = recorder.Recorder(root, Replacing([]), "fresh")
+    assert watcher._find_containers()
+    assert not watcher._find_containers()
+    watcher._drain.close()
+
+
+@pytest.mark.parametrize(
+    ("message", "blamed"),
+    [
+        ("column amount: 3 values are not numbers", False),
+        ("connection refused", True),
+        ("HTTPConnectionPool(host='charts', port=8088): read failed", True),
+        ("could not connect to nessie:19120", False),
+    ],
+)
+def test_why_blames_a_service_only_for_an_error_it_could_cause(
+    tmp_path: Path, message: str, blamed: bool
+) -> None:
+    recorded = json.dumps(_failed_run("bad-run", 9))
+    recorded = recorded.replace("connection refused", message)
+    failed = json.loads(recorded.replace("ConnectionError", "ValueError"))
+    root = _project(tmp_path, _good_run("good-run", 1), failed)
+    drain = journal.RunJournalDrain(root, session=recorder.SESSION)
+    for service, hostname, action, at, code in (
+        ("charts", "cccccccccccc", "died", "2026-12-10T14:09:10.000Z", 3),
+        ("nessie", "bbbbbbbbbbbb", "started", "2026-12-10T14:09:11.000Z", None),
+    ):
+        event = ContainerEvent(service, f"fresh-{service}-1", hostname + "0" * 52, action, at, code)
+        drain.emit_raw([recorder.event_record(event, _detail(service, hostname))])
+    drain.close()
+
+    found = find_subject(root, ASSET)
+    assert found is not None
+    answer = explain(root, *found)
+
+    assert any("charts" in line for line in answer.probably) is blamed
+    ruled_out = "charts exited with code 3 meanwhile, but the error is not about it"
+    assert (ruled_out in answer.not_cause) is not blamed

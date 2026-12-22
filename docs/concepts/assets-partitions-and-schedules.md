@@ -93,6 +93,8 @@ This runs every day at 06:00 UTC. The five fields are minute, hour, day of the m
 
 Restart Dagster's code after you change it: `uv run phlo services restart --service dagster-code`. The computer and the services must be running at that time.
 
+To pause the scheduled runs, or start them again, open the job's page in Observatory. It lists the assets and their times.
+
 ## Sensors
 
 A sensor starts something when a condition is met instead of at a set time. Phlo uses them for you: to load a file when it changes (`watch=`), to send alerts, and to publish data once its checks pass. They appear in Dagster under **Automation**.

@@ -97,7 +97,7 @@ const featureDefinitions: Array<{
     title: 'Notebooks',
     description:
       'Interactive SQL and Python notebook workspace backed by lakehouse tables.',
-    hint: 'Kernel execution requires PHLO_NOTEBOOK_KERNELS=1 on the stack.',
+    hint: 'Running cells needs the kernels: phlo services add notebooks.',
     Icon: NotebookIcon,
   },
   {
@@ -1275,11 +1275,13 @@ function ConnectionRow({
   const router = useRouter()
   const [testing, setTesting] = React.useState(false)
   const state = serviceHealthLabel(service)
-  const source = service.health_origin
-    ? `Health host: ${service.health_origin}`
-    : service.reason?.startsWith('docker_')
-      ? 'Container health check'
-      : 'Environment health check'
+  const source =
+    service.detail ??
+    (service.health_origin
+      ? `Health host: ${service.health_origin}`
+      : service.reason?.startsWith('docker_')
+        ? 'Container health check'
+        : 'Environment health check')
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-t border-line-soft py-2.5 md:h-11 md:grid-cols-[150px_minmax(0,1fr)_190px_64px] md:py-0">
       <span className="text-sm font-medium">{name}</span>

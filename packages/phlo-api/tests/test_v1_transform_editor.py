@@ -38,7 +38,11 @@ def setup_editor(monkeypatch, tmp_path):
 
     async def workspace(request, env):
         return SimpleNamespace(
-            models=[SimpleNamespace(model="review.inspection", asset_id="review/inspection")]
+            models=[
+                SimpleNamespace(
+                    model="review.inspection", asset_id="review/inspection", editable=True
+                )
+            ]
             if env == "sandbox"
             else []
         )
@@ -717,3 +721,47 @@ def test_reclamation_passes_full_retention_validated_record_to_provider(
     assert response.status_code == 409, response.text
     assert "changed after retention validation" in response.text
     assert any(method == method_name for method, _ in calls)
+
+
+def test_a_model_without_drafts_is_read_from_the_project(setup_editor, monkeypatch, tmp_path):
+    _, calls = setup_editor
+    model = SimpleNamespace(
+        model="shop.stg_events",
+        asset_id="stg_events",
+        editable=False,
+        workspace=str(tmp_path / "dbt"),
+        path="models/stg_events.sql",
+        version=None,
+    )
+
+    async def workspace(request, env):
+        return SimpleNamespace(models=[model])
+
+    monkeypatch.setattr(editor, "v1_transform", workspace)
+    source = tmp_path / "dbt/models/stg_events.sql"
+    source.parent.mkdir(parents=True)
+    source.write_text("select 1", encoding="utf-8")
+    client = authenticated_client("operator")
+    url = "/api/v1/transform/models/shop.stg_events/source?env=sandbox"
+
+    shown = client.get(url)
+    assert shown.status_code == 200, shown.text
+    body = shown.json()
+    assert (body["sql"], body["editable"]) == ("select 1", False)
+    assert body["project_path"] == "dbt/models/stg_events.sql"
+    assert body["workspace_digest"] is None
+    # The provider that keeps drafts is not asked about a model it does not have.
+    assert calls == []
+
+    source.write_bytes(b"\xff\xfe")
+    assert client.get(url).status_code == 422
+    source.write_text("x" * (editor._SOURCE_LIMIT_BYTES + 1), encoding="utf-8")
+    assert client.get(url).status_code == 422
+    source.unlink()
+    assert client.get(url).status_code == 404
+    outside = tmp_path.parent / f"{tmp_path.name}-outside.sql"
+    outside.write_text("secret", encoding="utf-8")
+    source.symlink_to(outside)
+    assert client.get(url).status_code == 404
+    model.path = None
+    assert client.get(url).status_code == 404

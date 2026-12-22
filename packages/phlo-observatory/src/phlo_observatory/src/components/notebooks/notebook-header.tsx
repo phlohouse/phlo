@@ -124,6 +124,7 @@ export function NotebookHeader({
   env,
   saving,
   canRunAll,
+  runBlocked,
   hasSchedule,
   packageCount,
   onNew,
@@ -145,6 +146,8 @@ export function NotebookHeader({
   env: string
   saving: boolean
   canRunAll: boolean
+  /** Why this notebook cannot run at all, when that is so */
+  runBlocked?: string
   hasSchedule: boolean
   packageCount: number
   onNew: () => void
@@ -206,6 +209,7 @@ export function NotebookHeader({
           env={env}
           phase={phase}
           kernelId={kernelId}
+          blocked={runBlocked}
           onStart={onStart}
           onRestart={() => onKernel('restart')}
           onInterrupt={() => onKernel('interrupt')}
@@ -238,10 +242,23 @@ export function NotebookHeader({
             {saving ? 'Saving…' : 'Save'}
           </Button>
         ) : null}
-        <Button size="sm" disabled={!canRunAll} onClick={onRunAll}>
+        <Button
+          size="sm"
+          disabled={!canRunAll}
+          aria-describedby={runBlocked ? 'notebook-run-blocked' : undefined}
+          onClick={onRunAll}
+        >
           <PlayIcon className="fill-current" /> Run all
         </Button>
       </div>
+      {runBlocked ? (
+        <p
+          id="notebook-run-blocked"
+          className="m-0 w-full text-xs text-warn-text lg:text-right"
+        >
+          {runBlocked}
+        </p>
+      ) : null}
     </header>
   )
 }

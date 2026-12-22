@@ -33,6 +33,11 @@ import {
   runDuration,
 } from '@/components/pipelines/bits'
 import { ConfirmedAction } from '@/components/pipelines/controls'
+import {
+  JobSchedules,
+  scheduleActionLabel,
+  scheduleConfirmation,
+} from '@/components/pipelines/schedules'
 import { formatRunLogTimestamp } from '@/components/pipelines/run-logs'
 
 export const Route = createFileRoute('/_app/pipelines/$jobName')({
@@ -66,14 +71,7 @@ function JobSummary({ data }: { data: PipelineData }) {
     ['Repository', job.repository_name],
     ['Domain', job.domain ?? 'Not declared'],
     ['Source', job.source ?? 'Not declared'],
-    [
-      'Schedules',
-      schedules.length
-        ? schedules
-            .map((schedule) => `${schedule.id}: ${schedule.status}`)
-            .join(', ')
-        : 'None configured',
-    ],
+    ['Schedules', <JobSchedules key="schedules" schedules={schedules} />],
     ['Owner', job.owners.join(' · ') || 'Not declared'],
     [
       'Average',
@@ -244,12 +242,8 @@ function PipelinePage() {
                           <ConfirmedAction
                             key={`${env}:${schedule.id}:${schedule.status}`}
                             storageKey={`phlo:schedule:${env}:${schedule.id}:${schedule.status}`}
-                            confirmation={`I confirm ${schedule.status === 'RUNNING' ? 'pausing' : 'resuming'} ${schedule.id} in ${env}.`}
-                            actionLabel={
-                              schedule.status === 'RUNNING'
-                                ? `Pause ${schedule.id}`
-                                : `Resume ${schedule.id}`
-                            }
+                            confirmation={scheduleConfirmation(schedule, env)}
+                            actionLabel={scheduleActionLabel(schedule)}
                             acceptedMessage={`The orchestrator accepted the schedule ${schedule.status === 'RUNNING' ? 'pause' : 'resume'}.`}
                             execute={async (idempotencyKey) => {
                               await changeSchedule({

@@ -12,7 +12,7 @@ Every resource requires exactly one `env=prod|staging` selector. The API resolve
 | `GET /api/v1/jobs/{job_id}?env=...` | Returns one unambiguous job definition. Duplicate job names in different repositories are not collapsed. |
 | `GET /api/v1/jobs/{job_id}/summary?env=...` | Counts statuses and groups measured run durations into fixed second ranges from at most 200 recent location/ref-verified runs. The output reports the number of job runs included; it is not a lifetime total. |
 | `GET /api/v1/jobs/{job_id}/patterns?env=...` | Derives failed-run groups and slow-run outliers from at most 200 recent verified runs. A run is slow when its duration exceeds both 60 seconds and twice the median duration of successful runs in that sample. This is a read-time heuristic, not a persisted incident or detector. |
-| `GET /api/v1/schedules?env=...` | Lists schedules in the selected location with their Dagster-reported state and associated job. |
+| `GET /api/v1/schedules?env=...` | Lists what starts jobs by itself in the selected location, with its state and associated job. `kind` is `schedule` for a job started on `cron`, or `automation` for assets that each start on their own: `assets` then holds each asset's `cron` and `timezone`, or its `condition`. An asset's `cron` argument is one of these. |
 | `GET /api/v1/jobs/{job_id}/schedules?env=...` | Lists schedules associated with one unambiguous job. |
 | `GET /api/v1/runs?env=...&limit=...&job_id=...` | Returns up to 100 recent runs; `job_id` filters that bounded sample. |
 | `GET /api/v1/runs/{run_id}?env=...` | Returns status, timestamps, duration, selected assets, and a run-log link after location/ref validation. |
@@ -29,7 +29,7 @@ The API asks Dagster for at most 100 runs for run listing and at most 200 for pe
 | Method and path | Preconditions |
 | --- | --- |
 | `POST /api/v1/jobs/{job_id}/launch?env=...` | Requires `run.manage` policy, `lakehouse:operate`, a non-blank idempotency key, shared operation controls or the single-replica/process assertions, and the run-ref-tag operator gate. Defaults to dry-run; a live launch also requires `dry_run=false` and `confirmed=true`. The API pins the Dagster location/repository and tags the run with the selected environment and Nessie ref. |
-| `POST /api/v1/schedules/{schedule_id}/pause?env=...` | Requires the same authorization, idempotency and deployment gates, explicit `confirmed=true`, and an `expected_status` matching the current Dagster schedule state. |
+| `POST /api/v1/schedules/{schedule_id}/pause?env=...` | Requires the same authorization, idempotency and deployment gates, explicit `confirmed=true`, and an `expected_status` matching the current Dagster state. Pausing an `automation` pauses the automatic runs of every asset it lists. |
 | `POST /api/v1/schedules/{schedule_id}/resume?env=...` | Same as pause. |
 | `POST /api/v1/runs/{run_id}/cancel?env=...` | Requires the same authorization, idempotency and deployment gates, `expected_status=STARTED`, and explicit confirmation for a live action. |
 | `POST /api/v1/runs/{run_id}/retry?env=...` | Requires the same authorization, idempotency and deployment gates, `expected_status=FAILURE`, and explicit confirmation for a live action. |

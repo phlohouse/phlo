@@ -22,7 +22,9 @@ from phlo.capabilities import (
     ResourceRef,
 )
 from phlo.config.project import get_default_environment, get_environment_targets, load_project_model
+from phlo.infrastructure.service_states import State
 from phlo.plugins.discovery import ServiceDiscovery
+from phlo.runs import journal, recorder
 from phlo.security import enforce, is_regulated
 from phlo.security.enforcement import EnforcementContext
 
@@ -32,6 +34,7 @@ from phlo_api.api.authorization import (
     get_authorization_backend,
     resolve_request_principal,
 )
+from phlo_api.api.operation_controls import project_root
 from phlo_api.errors import (
     BackendUnavailableError,
     BadGatewayError,
@@ -307,6 +310,54 @@ async def _event_source_snapshots(target: EnvironmentTarget) -> dict[str, Servic
     return snapshots
 
 
+# The recorder looks at least once a minute; after a few misses it is not watching.
+_RECORDED_SERVICES_MAX_AGE_SECONDS = 180.0
+_RECORDED_STATES: dict[State, tuple[str, str]] = {
+    "healthy": ("healthy", "running"),
+    "starting": ("degraded", "starting"),
+    "restarting": ("unhealthy", "starting"),
+    "unhealthy": ("unhealthy", "running"),
+    "failed": ("unhealthy", "stopped"),
+    "stopped": ("inactive", "stopped"),
+    "completed": ("inactive", "stopped"),
+}
+
+
+def _recorded_service_snapshots(target: EnvironmentTarget) -> dict[str, ServiceSnapshot]:
+    """What the project's recorder last saw of the services in this API's own stack.
+
+    The API's container cannot ask the container runtime. The recorder can, and
+    keeps what it saw in the project. An environment bound to another stack has
+    no such record here.
+    """
+    root = journal.journal_root(project_root())
+    recorded = recorder.recorded_services(root) if root is not None else None
+    if recorded is None:
+        return {}
+    project, seen, states = recorded
+    if target.compose_project and target.compose_project != project:
+        return {}
+    current = (datetime.now(UTC) - seen).total_seconds() <= _RECORDED_SERVICES_MAX_AGE_SECONDS
+    snapshots: dict[str, ServiceSnapshot] = {}
+    for state in states:
+        status, runtime = _RECORDED_STATES[state.state]
+        snapshots[state.service] = ServiceSnapshot.model_validate(
+            {
+                "id": state.service,
+                "status": status if current else "unknown",
+                "observed_at": seen,
+                "response_time_seconds": None,
+                "runtime_state": runtime if current else "unknown",
+                "definition_state": "configured",
+                "reason": state.state if current else "not_watched",
+                "detail": state.detail
+                if current
+                else "last seen a while ago; any phlo command on the host watches again",
+            }
+        )
+    return snapshots
+
+
 async def _service_snapshots(target: EnvironmentTarget) -> list[ServiceSnapshot]:
     try:
         definitions = ServiceDiscovery().discover()
@@ -330,6 +381,7 @@ async def _service_snapshots(target: EnvironmentTarget) -> list[ServiceSnapshot]
         )
         for name, definition in definitions.items()
     }
+    items.update(await run_sync(_recorded_service_snapshots, target))
     if target.compose_project:
         containers = await run_sync(load_docker_containers)
         observations = await run_sync(
