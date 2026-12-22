@@ -344,6 +344,18 @@ def test_a_service_already_down_is_reported_as_not_running(tmp_path: Path) -> No
     assert "nessie  was not running (exit code 137)  since " in "\n".join(render_tree(tree))
 
 
+def test_a_setup_job_that_finished_during_the_run_did_not_go_down() -> None:
+    finished = services.ServiceEvent("minio-setup", "died", "2026-12-10T14:09:10.000Z", exit_code=0)
+    stopped = [
+        services.ServiceEvent("trino", "killed", "2026-12-10T14:09:10.000Z", signal="15"),
+        services.ServiceEvent("trino", "died", "2026-12-10T14:09:11.000Z", exit_code=0),
+    ]
+
+    report = services.ServiceReport(events=[finished, *stopped])
+
+    assert [(event.service, event.action) for event in report.went_down] == [("trino", "killed")]
+
+
 def test_why_guesses_from_services_and_rules_out_the_usual(tmp_path: Path) -> None:
     root = _project(tmp_path, _good_run("good-run", 1), _failed_run("bad-run", 9))
     recorded = [

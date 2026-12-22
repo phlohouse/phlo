@@ -42,6 +42,7 @@ from typing import Any
 
 import click
 
+from phlo.application.discovery import discover_capabilities
 from phlo.cli.authorization import CliPrincipalResolver
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
@@ -217,6 +218,8 @@ def _transition_payload(outcome: Any) -> dict[str, Any]:
 
 def _authority(store_mode: str | None) -> DatasetAuthority:
     """Build the canonical authority, failing closed with guidance."""
+    # The state store and evidence sources come from installed packages.
+    discover_capabilities()
     try:
         return build_dataset_authority(_project_root(), store_mode=store_mode)
     except Exception as exc:
@@ -424,6 +427,7 @@ def _confirmed_plan(source: Path, plan_path: Path, digest: str) -> MigrationPlan
 
 
 def _migration_store(store_mode: str | None) -> MigrationStore:
+    discover_capabilities()
     store = resolve_dataset_state_store(_project_root(), mode=store_mode)
     if not isinstance(store, MigrationStore):
         raise click.ClickException(

@@ -91,6 +91,7 @@ dev = [
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+extend-exclude = [".phlo"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I"]

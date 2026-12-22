@@ -771,6 +771,7 @@ def _is_settings_store_unavailable(exc: BaseException) -> bool:
 def main():
     """Main entry point for CLI."""
     from phlo.cli.launcher_link import stop_with_launcher
+    from phlo.config.project import ProjectConfigError
     from phlo.config.project_secrets import ProjectSecretsError
     from phlo.exceptions import PhloError
 
@@ -778,9 +779,10 @@ def main():
     stop_with_launcher()
     try:
         cli()
-    except ProjectSecretsError as exc:
+    except (ProjectConfigError, ProjectSecretsError) as exc:
         # Raised below a command (for example while Compose is prepared) when
-        # the project's secrets cannot be read; say why instead of a traceback.
+        # phlo.yaml or the project's secrets cannot be read; say why instead of
+        # a traceback.
         click.echo(f"Error: {exc}", err=True)
         sys.exit(1)
     except PhloError as exc:

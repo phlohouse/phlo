@@ -453,7 +453,9 @@ def test_wap_wait_exits_non_zero_with_the_reason(monkeypatch, output_json) -> No
         assert payload["reason_code"] == "approval_required"
         assert payload["data"]["publication"]["published"] is False
     else:
-        assert "approval_required" in result.output
+        assert "waiting for approval" in result.output
+        assert "Run: phlo wap approve request-42" in result.output
+        assert "failed" not in result.output
 
 
 def test_timeout_needs_wait() -> None:

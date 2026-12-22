@@ -22,7 +22,7 @@ from unittest.mock import ANY, patch
 import click
 import pytest
 from click.testing import CliRunner
-from phlo.cli.infrastructure.container_backend import PodmanBackend
+from phlo.cli.infrastructure.container_backend import DockerBackend, PodmanBackend
 from phlo.plugins.compose.secret_env import with_secret_env
 from rich.console import Console
 
@@ -1320,3 +1320,69 @@ def test_wap_backfill_rebuilds_unpartitioned_assets_in_each_partition_run(monkey
         call["asset_selection"] == ["dlt_orders", "orders_export", "seed_regions"]
         for call in launched
     )
+
+
+def test_a_failed_partition_names_its_cause_and_how_to_look_closer(monkeypatch, tmp_path):
+    """The process only says "Materialization failed."; the run's journal says why."""
+    import json
+
+    from phlo.runs import journal
+
+    from phlo_dagster import cli_backfill
+
+    root = tmp_path / ".phlo" / "runs" / "journal"
+    root.mkdir(parents=True)
+    monkeypatch.setattr(journal, "journal_root", lambda: root)
+    run_id = "65342bd3-0000-4000-8000-000000000000"
+
+    def run_command(cmd, **_kwargs):
+        session = next(part for part in cmd if part.startswith("PHLO_RUN_SESSION=")).split("=", 1)[
+            1
+        ]
+        drain = journal.RunJournalDrain(root, session=session)
+        event = {
+            "event_id": "1",
+            "event": "pipeline.step",
+            "outcome": "failure",
+            "started_at": "2026-12-20T10:00:00Z",
+            "observed_at": "2026-12-20T10:00:01Z",
+            "attributes": {},
+            "error": {
+                "exception_type": "ConnectionError",
+                "message": "503 from the shop API " + "x" * 400,
+            },
+            "correlation": {"run_id": run_id, "span_id": "s", "asset_key": "dlt_orders"},
+        }
+        drain.emit_raw([json.dumps(event).encode()])
+        drain.close()
+        return CompletedProcess(cmd, 1, stdout="", stderr="Error: Materialization failed.")
+
+    monkeypatch.setattr(cli_backfill.subprocess, "run", run_command)
+
+    ok, error = cli_backfill._materialize_partition(
+        "dlt_orders", "2026-12-20", 0, "demo-dagster-1", DockerBackend()
+    )
+
+    assert not ok
+    assert error.startswith("ConnectionError: 503 from the shop API")
+    # The table shortens the message, never the command that shows the rest.
+    shown = cli_backfill._shorten(error)
+    assert len(shown) < 350
+    assert shown.endswith("...\nphlo why 65342bd3")
+
+
+def test_a_failure_with_no_journal_keeps_the_process_output(monkeypatch):
+    from phlo.runs import journal
+
+    from phlo_dagster import cli_backfill
+
+    monkeypatch.setattr(journal, "journal_root", lambda: None)
+    monkeypatch.setattr(
+        cli_backfill.subprocess,
+        "run",
+        lambda cmd, **_kwargs: CompletedProcess(cmd, 1, stdout="", stderr="Error: no such asset"),
+    )
+
+    assert cli_backfill._materialize_partition(
+        "nope", "2026-12-20", 0, "demo-dagster-1", DockerBackend()
+    ) == (False, "no such asset")

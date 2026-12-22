@@ -11,6 +11,7 @@ from phlo.exceptions import (
     RetryableError,
     non_retryable_cause,
     retry_refusal,
+    temporary_cause,
 )
 
 
@@ -132,3 +133,13 @@ def test_retryable_error_can_mark_an_unknown_error_temporary():
             raise RetryableError("try again shortly") from unknown
     except RetryableError as error:
         assert non_retryable_cause(error) is None
+
+
+def test_a_commit_that_lost_the_race_is_worth_another_try():
+    """Two partitions of one table can finish at the same moment."""
+    exceptions = pytest.importorskip("pyiceberg.exceptions")
+    error = exceptions.CommitFailedException("branch was updated by another commit")
+
+    assert non_retryable_cause(error) is None
+    assert non_retryable_cause(_wrapped(error)) is None
+    assert temporary_cause(_wrapped(error)) is error

@@ -921,9 +921,19 @@ class _GuardedContext:
                 except Exception:
                     value = getattr(inner, name)
                 return value
+            if name == "partition_key" and _is_unpartitioned_asset(inner):
+                # The run's partition is not this asset's: it has none.
+                return None
             return getattr(inner, name)
         except Exception:  # noqa: BLE001 - guarded attributes read as missing
             return None
+
+
+def _is_unpartitioned_asset(context: Any) -> bool:
+    try:
+        return context.assets_def.partitions_def is None
+    except Exception:  # noqa: BLE001  # reason: Dagster raises its own types when an op or a sensor has no asset
+        return False
 
 
 def _guarded(context: Any) -> Any:

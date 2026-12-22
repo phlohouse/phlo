@@ -72,10 +72,13 @@ from phlo.orchestrators.wap.launch import (
 )
 from phlo.orchestrators.wap.serial import WaitInLineTimeout, waiting_in_line
 from phlo.plugins.compose.secret_env import display_command
+from phlo.runs import journal
+from phlo.runs.tree import build_run_tree
 from phlo.wap_evidence import WapEvidence
 from rich.console import Console
 from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
+from rich.text import Text
 
 from phlo_dagster.cli_materialize import wait_for_dagster_runtime
 from phlo_dagster.containers import find_dagster_container
@@ -1077,7 +1080,10 @@ def _materialize_partition(
     if delay > 0:
         time.sleep(delay)
 
-    cmd = build_materialization_command(backend, container_name, asset_name, partition_date)
+    session = f"cli{uuid.uuid4().hex[:12]}"
+    cmd = build_materialization_command(
+        backend, container_name, asset_name, partition_date, session=session
+    )
     logger.debug(
         "dagster_backfill_partition_materialize_started",
         asset_name=asset_name,
@@ -1094,7 +1100,9 @@ def _materialize_partition(
 
         if result.returncode == 0:
             return True, f"Materialized {partition_date}"
-        error_msg = _summarize_materialize_error(result.stderr or result.stdout)
+        error_msg = _recorded_error(session) or _summarize_materialize_error(
+            result.stderr or result.stdout
+        )
         logger.warning(
             "dagster_backfill_partition_materialize_nonzero_exit",
             asset_name=asset_name,
@@ -1126,6 +1134,23 @@ def _materialize_partition(
             exc_info=True,
         )
         return False, str(e)
+
+
+def _recorded_error(session: str) -> str | None:
+    """The cause the partition's run recorded, and the command that shows that run."""
+    root = journal.journal_root()
+    if root is None:
+        return None
+    by_run: dict[str, list[dict[str, Any]]] = {}
+    for event in journal.iter_events(root, session=session):
+        if run_id := journal.event_run_id(event):
+            by_run.setdefault(run_id, []).append(event)
+    for run_id, events in by_run.items():
+        cause = build_run_tree(run_id, events).cause()
+        if cause is not None:
+            kind = f"{cause.error_type}: " if cause.error_type else ""
+            return f"{kind}{cause.message}\nphlo why {journal.short_run_id(run_id)}"
+    return None
 
 
 def _summarize_materialize_error(output: str) -> str:
@@ -1250,6 +1275,16 @@ def _remove_backfill_state() -> None:
         raise
 
 
+def _shorten(error: str, limit: int = 300) -> str:
+    """The error cut to ``limit`` characters, keeping a closing ``phlo why`` line whole."""
+    message, newline, command = error.rpartition("\n")
+    if not command.startswith("phlo why "):
+        message, newline, command = error, "", ""
+    if len(message) > limit:
+        message = message[:limit].rstrip() + "..."
+    return f"{message}{newline}{command}"
+
+
 def _display_backfill_results(results: dict[str, Any]) -> None:
     """
     Print backfill results as a summary table plus per-partition failures;
@@ -1289,7 +1324,7 @@ def _display_backfill_results(results: dict[str, Any]) -> None:
                 date = item
                 error = "unknown"
 
-            fail_table.add_row(date, error[:200])
+            fail_table.add_row(date, Text(_shorten(error)))
 
         console.print(fail_table)
 

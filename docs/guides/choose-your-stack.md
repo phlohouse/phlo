@@ -17,7 +17,7 @@ phlo init --help
 phlo init demo --template dbt-medallion
 ```
 
-The current template set includes `minimal`, `basic`, `dbt-medallion`, `csv-batch`, `api-ingestion`, `observability-demo`, and `sling-replication`. The initialiser creates the workflow tree and the service configuration that the template declares.
+The current template set includes `minimal`, `basic`, `dbt-medallion`, `csv-batch`, `api-ingestion`, and `observability-demo`; `phlo-sling` adds `sling-replication`. The initialiser creates the workflow tree and the service configuration that the template declares.
 
 ## 2. Understand capability names
 

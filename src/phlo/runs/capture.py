@@ -57,7 +57,8 @@ def _project_root() -> Path | None:
 
 def is_user_path(path: str | None, root: Path | None) -> bool:
     """Whether a source file belongs to the project (not an installed package)."""
-    if not path or root is None:
+    if not path or root is None or path.startswith("<"):
+        # "<string>" and "<frozen os>" are Python's own generated code, not files.
         return False
     try:
         relative = Path(path).resolve().relative_to(root)
@@ -410,6 +411,23 @@ class _Capture:
 def capture_user_output() -> _Capture:
     """Capture the project's log lines and prints for the enclosed step."""
     return _Capture()
+
+
+def describe_error(error: BaseException) -> dict[str, Any]:
+    """What a failed step records about its error: where and what went wrong.
+
+    A library that wraps a temporary failure (dlt's ``PipelineStepFailed``)
+    buries it in text that names a new load id each time, so the failure
+    itself is recorded as the step's error.
+    """
+    from phlo.exceptions import temporary_cause
+
+    described = user_error_location(error)
+    temporary = temporary_cause(error)
+    if temporary is not None and temporary is not error and str(temporary):
+        described["error_type"] = type(temporary).__name__
+        described["error_message"] = str(temporary)
+    return described
 
 
 def user_error_location(error: BaseException) -> dict[str, Any]:

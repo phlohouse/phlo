@@ -13,6 +13,7 @@ from pandera.pandas import DataFrameModel, Field
 from pandera.typing import Series  # type: ignore[possibly-missing-import]
 
 from phlo_dlt.pandera_checks import (
+    PanderaContractValidationError,
     _nullable_series_for_schema_column,
     evaluate_pandera_contract,
     evaluate_pandera_contract_parquet_files,
@@ -100,6 +101,38 @@ def test_evaluate_pandera_contract_does_not_mutate_input_dataframe() -> None:
     )
 
     assert list(df.columns) == ["id"]
+
+
+def test_a_failed_contract_names_the_columns_and_rules_but_never_the_values(tmp_path) -> None:
+    class OrderSchema(DataFrameModel):
+        id: Series[int]
+        amount: Series[float] = Field(ge=0, nullable=False)
+
+    path = tmp_path / "orders.parquet"
+    pd.DataFrame({"id": [1, 2, 3], "amount": [9.5, None, -41.25]}).to_parquet(path)
+
+    evaluation = evaluate_pandera_contract_parquet_files([path], schema_class=OrderSchema)
+    message = str(PanderaContractValidationError(evaluation=evaluation, parquet_paths=(path,)))
+
+    assert "2 of 3 rows failed" in message
+    assert "amount has empty values (1)" in message
+    assert "greater_than_or_equal_to(0)" in message
+    assert "41.25" not in message
+
+
+def test_a_failed_contract_survives_a_generator_context_manager(tmp_path) -> None:
+    """contextlib sets the traceback of an exception passing through it."""
+    from contextlib import contextmanager
+
+    @contextmanager
+    def scope():
+        yield
+
+    evaluation = evaluate_pandera_contract(
+        pd.DataFrame([{"id": None, "name": "a"}]), schema_class=MultiFileSchema
+    )
+    with pytest.raises(PanderaContractValidationError), scope():
+        raise PanderaContractValidationError(evaluation=evaluation, parquet_paths=())
 
 
 def test_full_batches_find_late_failures_and_sample_stays_explicit(tmp_path) -> None:

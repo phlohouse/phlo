@@ -538,6 +538,7 @@ class _InvocationBoundary(click.Command):
             ctx.exit(CANCELLED_EXIT_CODE)
 
     def _execute_json(self, args, prog_name, complete_var, extra):
+        from phlo.config.project import ProjectConfigError
         from phlo.config.project_secrets import ProjectSecretsError
         from phlo.exceptions import PhloError
 
@@ -575,7 +576,7 @@ class _InvocationBoundary(click.Command):
                     exit_code = CANCELLED_EXIT_CODE
                 except SystemExit as exc:
                     exit_code = exc.code if isinstance(exc.code, int) else 1
-                except (PhloError, ProjectSecretsError) as exc:
+                except (PhloError, ProjectConfigError, ProjectSecretsError) as exc:
                     # Says what is wrong and what to do, as it does without --json.
                     error = user_error(str(exc), reason_code=type(exc).__name__)
                     exit_code = 1

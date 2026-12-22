@@ -397,3 +397,28 @@ def test_every_bundled_generated_secret_declares_how_it_rotates():
                 module, _, function = target.partition(":")
                 assert callable(getattr(importlib.import_module(module), function)), target
     assert undeclared == []
+
+
+@pytest.mark.parametrize("bring_up", ["start", "recreate"])
+def test_services_phlo_replaces_are_recorded_as_asked_for(monkeypatch, bring_up):
+    asked: list[list[str]] = []
+
+    class Asked:
+        def __init__(self, _action, services):
+            asked.append(services)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_raised):
+            return None
+
+    monkeypatch.setattr(rotation, "Asked", Asked)
+    stack = object.__new__(rotation.RotationStack)
+    monkeypatch.setattr(stack, "profiles_for", lambda _services: ())
+    monkeypatch.setattr(stack, "_compose", lambda *_args: [])
+    monkeypatch.setattr(stack, "_run_input", lambda *_args: types.SimpleNamespace(returncode=0))
+
+    getattr(stack, bring_up)(["trino"])
+
+    assert asked == [["trino"]]

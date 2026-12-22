@@ -4,7 +4,10 @@ validation, generated workflow structure, dependency requirements."""
 from __future__ import annotations
 
 import importlib.util
+import os
 import re
+import subprocess
+import sys
 import tomllib
 from datetime import UTC, datetime
 from pathlib import Path
@@ -215,7 +218,8 @@ def test_scaffold_can_generate_partitioned_sql_source(
     compile(asset_text, "orders.py", "exec")
     assert "partitioned_sql_resource(" in asset_text
     assert "PartitionedSqlConfig(" in asset_text
-    assert 'Path(__file__).resolve().parents[2] / "sql" / "warehouse" / "orders.sql"' in asset_text
+    assert 'Path(__file__).resolve().parents[2] / "sql" / "warehouse"' in asset_text
+    assert 'sql_template_path=str(sql_dir / "orders.sql")' in asset_text
     assert "WHERE updated_at >= :partition_start" in sql_text
     assert "AND updated_at < :partition_end" in sql_text
 
@@ -369,7 +373,7 @@ def test_scaffold_appends_required_imports_to_existing_template_schema(
     assert "from pandera.typing import Series" in schema_text
     assert "from phlo_pandera.schemas import PhloSchema" in schema_text
     assert "class RawPurchases(PhloSchema):" in schema_text
-    assert '"""Raw api RawPurchases records."""' in schema_text
+    assert '"""Raw Purchases records from api."""' in schema_text
 
 
 def test_scaffold_uses_normalized_table_identifier(
@@ -394,3 +398,67 @@ def test_scaffold_uses_normalized_table_identifier(
     asset_text = asset_path.read_text()
     assert 'table_name="bad_name"' in asset_text
     assert '"path": "bad-name"' in asset_text
+
+
+def test_generated_code_passes_the_projects_own_lint_and_tests(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``phlo init`` configures ruff; what ``phlo workflow create`` writes must satisfy it."""
+    monkeypatch.setattr(
+        scaffold_module,
+        "_resolve_schema_base_import",
+        lambda: ("phlo_pandera.schemas", "PhloSchema"),
+    )
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "ruff.toml").write_text(
+        'line-length = 100\ntarget-version = "py312"\n[lint]\nselect = ["E", "F", "I"]\n'
+    )
+    create_ingestion_workflow(
+        "shop", "orders", "id", api_base_url="http://shop", fields=["amount:float", "note:str?"]
+    )
+    create_ingestion_workflow("shop", "refunds", "id", fields=["day:date"])
+    create_ingestion_workflow("shop", "events", "id", fields=["at:datetime"])
+    create_ingestion_workflow("shop", "stock", "id", source_kind="partitioned-sql")
+
+    ruff = [sys.executable, "-m", "ruff"]
+    for command in (["check", "."], ["format", "--check", "."]):
+        done = subprocess.run([*ruff, *command], capture_output=True, text=True, check=False)
+        assert done.returncode == 0, done.stdout + done.stderr
+    schemas = (tmp_path / "workflows" / "schemas" / "shop.py").read_text()
+    assert "from datetime import date, datetime\n\nimport pandera as pa\n" in schemas
+    # The generated tests build a row with every field, nullable ones included.
+    tests = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests"],
+        capture_output=True,
+        text=True,
+        check=False,
+        env={**os.environ, "PYTHONPATH": str(tmp_path)},
+    )
+    assert tests.returncode == 0, tests.stdout
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        '"""Shop schemas."""\n\nfrom __future__ import annotations\n\nimport pandera as pa\n',
+        "from __future__ import annotations\n",
+        '"""Shop schemas."""\n',
+        "from pandera.typing import (\n    DataFrame,\n)\n",
+        "",
+    ],
+)
+def test_imports_added_to_an_existing_module_leave_it_valid(tmp_path: Path, header: str) -> None:
+    from phlo_dlt.scaffold import _append_missing_imports
+
+    path = tmp_path / "shop.py"
+    path.write_text(f"{header}\nLIMIT = 1\n")
+    _append_missing_imports(
+        path, "from datetime import datetime\nfrom phlo_pandera.schemas import PhloSchema\n"
+    )
+
+    source = path.read_text()
+    compile(source, "shop.py", "exec")
+    assert "from datetime import datetime\n" in source
+    assert "from phlo_pandera.schemas import PhloSchema\n" in source
+    if header.startswith('"""'):
+        assert source.startswith('"""')

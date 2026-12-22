@@ -461,16 +461,18 @@ async def _diff(source: BranchReference, target: BranchReference, env: Environme
             or not all(isinstance(part, str) and part for part in elements)
         ):
             raise BadGatewayError("Nessie returned an invalid branch key.")
-        before, after = item.get("from"), item.get("to")
+        # Nessie's "from" side is the source branch. The status says what the
+        # source changes on the target: a table only the source has is added.
+        on_source, on_target = item.get("from"), item.get("to")
         status: Literal["added", "modified", "deleted"] = (
-            "added" if before is None else "deleted" if after is None else "modified"
+            "added" if on_target is None else "deleted" if on_source is None else "modified"
         )
         changes.append(
             BranchChange(
                 key=".".join(elements),
                 status=status,
-                from_content_id=_content_id(before),
-                to_content_id=_content_id(after),
+                from_content_id=_content_id(on_source),
+                to_content_id=_content_id(on_target),
             )
         )
     return BranchDiff(
