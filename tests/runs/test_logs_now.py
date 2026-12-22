@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -366,6 +367,21 @@ def test_the_recorder_learns_each_running_service(tmp_path: Path) -> None:
     assert watcher.learn_once(NOW) == 0
     assert normal.load(root, "trino").templates["query N finished"].count == 2
     assert normal.known_services(root) == ["trino"]
+
+
+def test_the_recorder_does_not_bring_back_a_deleted_project(tmp_path: Path) -> None:
+    project = tmp_path / "shop"
+    project.mkdir()
+    root = _project(project)
+    line = ContainerLine(at="2026-12-10T14:00:00.000000001Z", text="query 12 finished")
+    runtime = FakeRuntime([_detail("trino")], output={"fresh-trino-1": [line]})
+    watcher = recorder.Recorder(root, runtime, "fresh")
+    watcher._refresh()
+    assert watcher._beat()
+    shutil.rmtree(project)
+    watcher.learn_once(NOW)
+    assert not watcher._beat()
+    assert not project.exists()
 
 
 # -- runs ------------------------------------------------------------------------

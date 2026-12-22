@@ -157,7 +157,9 @@ class Recorder:
         self._drain = journal.RunJournalDrain(root, session=SESSION)
 
     def _beat(self) -> bool:
-        """Write the heartbeat; False when another recorder has taken over."""
+        """Write the heartbeat; False when another recorder has taken over or the project is gone."""
+        if not self.root.is_dir():
+            return False
         state = read_state(self.root)
         mine = state.get("token") == self.token
         if not mine and is_running(self.root):
@@ -249,7 +251,8 @@ class Recorder:
                     ((line.at, line.text) for line in lines),
                     up_since=detail.started_at,
                 )
-            if read:
+            # Saving would bring back the folder of a project deleted meanwhile.
+            if read and self.root.is_dir():
                 normal.save(self.root, known)
             taken += read
         return taken
