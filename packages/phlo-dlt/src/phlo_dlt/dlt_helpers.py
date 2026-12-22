@@ -39,7 +39,7 @@ import contextlib
 import os
 import time
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
@@ -60,10 +60,12 @@ from phlo.capabilities.runtime import DataInterval
 from phlo.capabilities.table_store import schema_policy_kwargs
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
+from phlo.operations.parquet_validation import align_datetime_series
 
 from phlo_dlt import telemetry as dlt_telemetry
 from phlo_dlt.registry import TableConfig
 from phlo_dlt.schema_change import contract_violation
+from phlo_dlt.source_state import read_source_state, restore_source_state
 
 logger = get_logger(__name__)
 DLT_TABLE_STORE_SUPPORT = CapabilitySupport(supports_refs=True)
@@ -440,7 +442,9 @@ def validate_with_pandera(
 
         for col in datetime_columns:
             if col in df.columns:
-                df[col] = pd.to_datetime(df[col], errors="coerce")
+                df[col] = align_datetime_series(
+                    pd.to_datetime(df[col], errors="coerce"), schema.columns[col].dtype
+                )
 
         schema_class.validate(df, lazy=True)
         context.log.info("Pandera validation passed")
@@ -505,6 +509,7 @@ class DltStagingResult:
     parquet_paths: list[Path]
     elapsed_seconds: float
     load_info: LoadInfo
+    source_state: dict[str, Any] | None = None
 
 
 class DltStagingError(RuntimeError):
@@ -526,11 +531,16 @@ def extract_to_parquet(
 
     Bind the dataset and relative job root to this pipeline's identity, not
     its asset group. Custom pipelines use ``stage_to_parquet`` directly.
+
+    The run starts from the source state the last successful table write kept,
+    and returns the new one for the caller to keep once its own write succeeds.
     """
     pipeline, staging_root = setup_dlt_pipeline(
         pipeline_name=pipeline_name, dataset_name=pipeline_name
     )
-    return stage_to_parquet(log, pipeline, dlt_source, staging_root, allow_empty=allow_empty)
+    restore_source_state(pipeline, pipeline_name)
+    staged = stage_to_parquet(log, pipeline, dlt_source, staging_root, allow_empty=allow_empty)
+    return replace(staged, source_state=read_source_state(pipeline))
 
 
 def _require_arrow_load_columns() -> None:

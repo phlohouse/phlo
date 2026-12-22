@@ -16,11 +16,11 @@ from phlo_pandera.partitioning import PartitionScope, apply_partition_scope
     [
         (
             "SELECT * FROM some_table",
-            "SELECT * FROM some_table\nWHERE _phlo_partition_date = DATE '2024-01-02'",
+            "SELECT * FROM some_table\nWHERE _phlo_partition_date = '2024-01-02'",
         ),
         (
             "SELECT * FROM some_table\nWHERE x = 1",
-            "SELECT * FROM some_table\nWHERE x = 1\nAND _phlo_partition_date = DATE '2024-01-02'",
+            "SELECT * FROM some_table\nWHERE x = 1\nAND _phlo_partition_date = '2024-01-02'",
         ),
     ],
     ids=["adds-where", "appends-and"],
@@ -63,7 +63,7 @@ def test_apply_partition_scope_rolling_window(monkeypatch) -> None:
     )
     assert (
         apply_partition_scope("SELECT * FROM some_table", scope=scope)
-        == "SELECT * FROM some_table\nWHERE _phlo_partition_date >= DATE '2024-01-03'"
+        == "SELECT * FROM some_table\nWHERE _phlo_partition_date >= '2024-01-03'"
     )
     assert requested_zones == [UTC]
 
@@ -80,3 +80,36 @@ def test_apply_partition_scope_full_table_noop() -> None:
     assert (
         apply_partition_scope("SELECT * FROM some_table", scope=scope) == "SELECT * FROM some_table"
     )
+
+
+def test_own_partition_column_is_compared_as_text() -> None:
+    """Phlo's column holds ISO text in every store; other columns stay dates."""
+
+    def scoped(column: str) -> str:
+        scope = PartitionScope(
+            partition_key="2024-01-02",
+            partition_column=column,
+            rolling_window_days=None,
+            full_table=False,
+        )
+        return apply_partition_scope("SELECT 1", scope=scope).splitlines()[1]
+
+    assert scoped("_phlo_partition_date") == "WHERE _phlo_partition_date = '2024-01-02'"
+    assert scoped("event_date") == "WHERE event_date = DATE '2024-01-02'"
+
+
+def test_rolling_window_keeps_rows_of_an_unpartitioned_load() -> None:
+    """The default window of a quality rule covers a table loaded without partitions."""
+
+    import duckdb
+
+    scope = PartitionScope(
+        partition_key=None,
+        partition_column="_phlo_partition_date",
+        rolling_window_days=7,
+        full_table=False,
+    )
+    with duckdb.connect() as conn:
+        conn.execute("CREATE TABLE t AS SELECT 'unpartitioned' AS _phlo_partition_date")
+        sql = apply_partition_scope("SELECT count(*) FROM t", scope=scope)
+        assert conn.execute(sql).fetchone() == (1,)

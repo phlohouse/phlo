@@ -38,6 +38,7 @@ from phlo.capabilities.specs import CheckResult
 from phlo.exceptions import NonRetryableError
 from phlo.operations.parquet_validation import (
     ValidationMode,
+    align_datetime_series,
     evaluate_parquet_contract,
 )
 
@@ -366,13 +367,20 @@ def evaluate_pandera_contract(
             continue
         series = validated_df[column_name]
         if pd.api.types.is_datetime64_any_dtype(series):
+            aligned = align_datetime_series(series, schema.columns[column_name].dtype)
+            if aligned is not series:
+                if validated_df is df:
+                    validated_df = df.copy()
+                validated_df[column_name] = aligned
             continue
         if not (pd.api.types.is_object_dtype(series) or pd.api.types.is_string_dtype(series)):
             continue
         try:
             if validated_df is df:
                 validated_df = df.copy()
-            validated_df[column_name] = pd.to_datetime(series)
+            validated_df[column_name] = align_datetime_series(
+                pd.to_datetime(series), schema.columns[column_name].dtype
+            )
         except (ValueError, TypeError):
             pass
 

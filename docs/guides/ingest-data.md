@@ -109,6 +109,10 @@ An unpartitioned source has no partition to read, so its function can leave out 
 
 A partitioned source that returns no rows for a day (a weekend, a holiday, an instrument that did nothing) is an empty load, not a failure. The run succeeds with status `no_data` and 0 rows, the table is left unchanged, and the asset's checks still run. `quality_checks` receive an empty frame with the table's columns, so a check such as `lambda frame: None if len(frame) else "no rows"` makes an empty day fail where that matters. To fail every empty run instead, set `allow_empty=False`. Unpartitioned sources still fail on no rows unless you set `allow_empty=True`. Failed DLT loader jobs always fail the run.
 
+### Incremental sources
+
+A source that uses `dlt.sources.incremental` continues from the last value it loaded. Phlo keeps that cursor in `.phlo/state/dlt/`, one file per pipeline, and moves it only after the table write succeeded, so a load that fails validation is read again on the next run. If the table no longer exists, the cursor is dropped and the source is read from its start. A cursor file that cannot be read fails the run instead of silently starting again. To start over on purpose, delete the file. Do the same after a [WAP](govern-a-dataset.md) candidate was rejected: the cursor has already moved past the rows that were never published.
+
 ### Preserve immutable versions
 
 Use `merge_strategy="history"` when a source can replay immutable versions. Install `phlo-iceberg` as the table-store provider. Providers without atomic history support reject this mode before creating or writing a table.

@@ -17,7 +17,7 @@ Example:
         full_table=False,
     )
     sql = apply_partition_scope("SELECT * FROM events", scope=scope)
-    # Result: SELECT * FROM events\nWHERE _phlo_partition_date = DATE '2024-01-15'
+    # Result: SELECT * FROM events\nWHERE _phlo_partition_date = '2024-01-15'
 
     # Rolling window (last 7 days)
     scope = PartitionScope(
@@ -49,6 +49,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+
+from phlo.helpers.lineage import PHLO_PARTITION_COLUMN
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,7 +145,7 @@ def apply_partition_scope(sql: str, *, scope: PartitionScope) -> str:
             full_table=False,
         )
         result = apply_partition_scope("SELECT * FROM events", scope=scope)
-        # Returns: SELECT * FROM events\nWHERE _phlo_partition_date = DATE '2024-01-15'
+        # Returns: SELECT * FROM events\nWHERE _phlo_partition_date = '2024-01-15'
 
         # Apply rolling window
         scope = PartitionScope(
@@ -163,14 +165,29 @@ def apply_partition_scope(sql: str, *, scope: PartitionScope) -> str:
 
     if scope.partition_key is not None:
         return _append_where(
-            sql, f"{scope.partition_column} = {_date_literal(scope.partition_key)}"
+            sql,
+            f"{scope.partition_column} = {_partition_literal(scope.partition_column, scope.partition_key)}",
         )
 
     if scope.rolling_window_days is None:
         return sql
 
     cutoff = datetime.now(UTC).date() - timedelta(days=scope.rolling_window_days)
-    return _append_where(sql, f"{scope.partition_column} >= {_date_literal(cutoff.isoformat())}")
+    literal = _partition_literal(scope.partition_column, cutoff.isoformat())
+    return _append_where(sql, f"{scope.partition_column} >= {literal}")
+
+
+def _partition_literal(column: str, value: str) -> str:
+    """Return ``value`` as a literal of the partition column's type.
+
+    Every table store keeps Phlo's own partition column as ISO text, and engines
+    refuse to compare text with a DATE. Text also keeps an unpartitioned load in
+    a rolling window: its rows say ``unpartitioned``, which sorts after any date.
+    """
+    if column.rsplit(".", 1)[-1].strip('"') == PHLO_PARTITION_COLUMN:
+        escaped = value.replace("'", "''")
+        return f"'{escaped}'"
+    return _date_literal(value)
 
 
 def _date_literal(value: str) -> str:

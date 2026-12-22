@@ -7,6 +7,8 @@ Int64, datetime64[ns]), and never mutates the input DataFrame.
 
 from __future__ import annotations
 
+from datetime import datetime
+
 import pandas as pd
 import pytest
 from pandera.pandas import DataFrameModel, Field
@@ -177,3 +179,31 @@ def test_full_validation_never_silently_weakens_global_uniqueness(tmp_path) -> N
             mode="full",
             batch_size=2,
         )
+
+
+def test_datetime_column_accepts_staged_utc_microseconds(tmp_path) -> None:
+    """DLT stages every timestamp as UTC microseconds; ``datetime`` means any instant."""
+
+    class Seen(DataFrameModel):
+        at: datetime
+        maybe: datetime = Field(nullable=True)
+
+    path = tmp_path / "seen.parquet"
+    stamp = pd.Timestamp("2025-01-01T12:00:00Z")
+    frame = pd.DataFrame({"at": [stamp, stamp], "maybe": [stamp, None]})
+    frame.astype("datetime64[us, UTC]").to_parquet(path)
+
+    evaluation = evaluate_pandera_contract_parquet_files([path], schema_class=Seen)
+    assert evaluation.passed, evaluation.error
+
+
+def test_datetime_column_keeps_its_instant_for_checks() -> None:
+    """A check on the column sees the UTC wall time, and text still parses."""
+
+    class Seen(DataFrameModel):
+        at: datetime = Field(ge=pd.Timestamp("2025-01-01T10:00:00"))
+
+    aware = pd.DataFrame({"at": pd.to_datetime(["2025-01-01T11:30:00+02:00"])})
+    assert not evaluate_pandera_contract(aware, schema_class=Seen).passed
+    text = pd.DataFrame({"at": ["2025-01-01T10:00:00"]})
+    assert evaluate_pandera_contract(text, schema_class=Seen).passed
