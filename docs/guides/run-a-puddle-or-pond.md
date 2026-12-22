@@ -42,7 +42,7 @@ uv run phlo services start
 uv run phlo materialize dlt_events --partition 2025-01-15
 ```
 
-Five services start: PostgreSQL, SeaweedFS, the worker, the API and Observatory (<http://localhost:3001>). `phlo.yaml` holds what makes the project a pond:
+Five services start: PostgreSQL, SeaweedFS, the worker, the API and Observatory ([localhost:3001](http://localhost:3001)). `phlo.yaml` holds what makes the project a pond:
 
 ```yaml
 env:
