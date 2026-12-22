@@ -60,13 +60,13 @@ def _import_path_state() -> tuple[tuple[str, int], ...]:
     return tuple(state)
 
 
-@lru_cache(maxsize=64)
+@lru_cache(maxsize=1)
 def _scan(
-    scan: Callable[..., metadata.EntryPoints], group: str, _state: tuple[tuple[str, int], ...]
+    scan: Callable[[], metadata.EntryPoints], _state: tuple[tuple[str, int], ...]
 ) -> metadata.EntryPoints:
-    return scan(group=group)
+    return scan()
 
 
 def entry_points(*, group: str) -> metadata.EntryPoints:
     """Return a group's entry points, scanning again only after a package was installed."""
-    return _scan(metadata.entry_points, group, _import_path_state())
+    return _scan(metadata.entry_points, _import_path_state()).select(group=group)
