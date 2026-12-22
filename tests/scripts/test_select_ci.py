@@ -48,6 +48,7 @@ def test_trino_manifest_selects_reverse_dependency_groups() -> None:
     # Nessie depends on Trino; Iceberg and Dagster depend on Nessie.
     assert {entry["group"] for entry in selection["groups"]} == {
         "api",
+        "orchestrators",
         "data",
         "interfaces",
         "platform",
@@ -57,7 +58,8 @@ def test_trino_manifest_selects_reverse_dependency_groups() -> None:
     assert selection["integration"] is True
     # PRs run each selected group once on the 3.12 baseline; 3.13 runs nightly.
     assert sorted((entry["group"], entry["python-version"]) for entry in selection["groups"]) == [
-        (group, "3.12") for group in ("api", "data", "interfaces", "platform", "runtime")
+        (group, "3.12")
+        for group in ("api", "data", "interfaces", "orchestrators", "platform", "runtime")
     ]
 
 
@@ -66,6 +68,7 @@ def test_workspace_manifests_and_empty_diff_run_everything() -> None:
         selection = select(paths)
         assert {entry["group"] for entry in selection["groups"]} == {
             "platform",
+            "orchestrators",
             "data",
             "api",
             "runtime",

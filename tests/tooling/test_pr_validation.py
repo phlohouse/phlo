@@ -173,6 +173,7 @@ def test_merge_queue_executes_full_selection(tmp_path) -> None:
     selection = json.loads(values["selection"])
     assert {entry["group"] for entry in selection["groups"]} == {
         "platform",
+        "orchestrators",
         "data",
         "api",
         "runtime",
@@ -501,7 +502,8 @@ def test_supported_python_versions_run_on_prs_or_nightly() -> None:
     selection_spec.loader.exec_module(selector)
     groups = selector.select(set())["groups"]
     assert {(entry["group"], entry["python-version"]) for entry in groups} == {
-        (group, "3.12") for group in ("platform", "data", "api", "runtime", "interfaces")
+        (group, "3.12")
+        for group in ("platform", "orchestrators", "data", "api", "runtime", "interfaces")
     }
     nightly = workflow("nightly.yml")["jobs"]
     newer_python = nightly["newer-python"]
@@ -533,6 +535,7 @@ def test_nightly_runs_every_isolated_package_group_through_ci(tmp_path) -> None:
     selection = json.loads(output.read_text().split("=", 1)[1])
     assert {entry["group"] for entry in selection["groups"]} == {
         "platform",
+        "orchestrators",
         "data",
         "api",
         "runtime",
@@ -623,6 +626,7 @@ def test_a_reused_queue_entry_runs_the_isolated_tests_and_the_cheap_lanes(tmp_pa
     # PRs leave the isolated package tests to the queue, reused or not.
     assert {entry["group"] for entry in selection["groups"]} == {
         "platform",
+        "orchestrators",
         "data",
         "api",
         "runtime",

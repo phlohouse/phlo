@@ -956,6 +956,26 @@ def test_cleanup_removes_owned_paths_when_compose_down_fails(tmp_path: Path, mon
     assert not operator_env.exists()
 
 
+@pytest.mark.parametrize(("failures", "succeeds"), [(2, True), (3, False)])
+def test_image_pull_is_retried_and_says_why_it_failed(
+    monkeypatch, capsys, failures: int, succeeds: bool
+) -> None:
+    monkeypatch.setattr(release_golden_path, "_sleep", lambda _: None)
+    left = [failures]
+
+    def pull() -> None:
+        if left[0]:
+            left[0] -= 1
+            raise subprocess.CalledProcessError(1, "pull", stderr="502 Bad Gateway")
+
+    if succeeds:
+        release_golden_path.pull_with_retries(pull)
+    else:
+        with pytest.raises(subprocess.CalledProcessError):
+            release_golden_path.pull_with_retries(pull)
+    assert capsys.readouterr().out.count("502 Bad Gateway") == failures
+
+
 def test_cleanup_outlasts_a_recorder_that_still_writes(tmp_path: Path, monkeypatch) -> None:
     config = _config(tmp_path)
     config.project_dir.mkdir()

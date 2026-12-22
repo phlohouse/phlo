@@ -247,8 +247,9 @@ jobs:
       - name: Run package test group
         env:
           PACKAGES: ${{ matrix.packages }}
-          # The two longest groups use the whole four-core runner.
-          PYTEST_WORKERS: ${{ contains(fromJSON('["api", "data"]'), matrix.group) && '4' || '2' }}
+          # phlo-api is a single large package and fills a four-core runner. In
+          # the other groups each package would pay the start of more workers.
+          PYTEST_WORKERS: ${{ matrix.group == 'api' && '4' || '2' }}
         shell: bash
         run: |
           set -euo pipefail
