@@ -31,7 +31,7 @@ from phlo.orchestrators.execution import (
     run_group_function,
     verify_isolated_write,
 )
-from phlo.orchestrators.results import check_entry, summarise_results
+from phlo.orchestrators.results import check_entry, group_step_attributes, summarise_results
 from phlo.runs.capture import capture_user_output, describe_error
 
 from phlo_airflow import alerting, descriptor, naming
@@ -164,11 +164,19 @@ def _record_writes(runtime: AirflowRuntime, summary: Mapping[str, Any]) -> None:
 
 
 def _step(
-    runtime: AirflowRuntime, task_id: str, run: Callable[[], Any], *, check: str | None = None
+    runtime: AirflowRuntime,
+    task_id: str,
+    run: Callable[[], Any],
+    *,
+    check: str | None = None,
+    notes: Mapping[str, Any] | None = None,
 ) -> Any:
-    """Run ``run`` inside phlo's run and step telemetry, keeping the project's output."""
+    """Run ``run`` inside phlo's run and step telemetry, keeping the project's output.
+
+    ``notes`` are attributes for the step, which ``run`` may still add to.
+    """
     try:
-        return _observed_step(runtime, task_id, run, check)
+        return _observed_step(runtime, task_id, run, check, notes or {})
     finally:
         # Airflow ends a task's process without running atexit handlers, so
         # the step's last events (its outcome above all) are delivered here.
@@ -176,7 +184,11 @@ def _step(
 
 
 def _observed_step(
-    runtime: AirflowRuntime, task_id: str, run: Callable[[], Any], check: str | None
+    runtime: AirflowRuntime,
+    task_id: str,
+    run: Callable[[], Any],
+    check: str | None,
+    notes: Mapping[str, Any],
 ) -> Any:
     ti = runtime.context.get("ti")
     retry_number = max(0, int(getattr(ti, "try_number", 1) or 1) - 1)
@@ -192,7 +204,7 @@ def _observed_step(
         # A retried task reports its evidence again: not as a replay.
         step_try_scope(retry_number),
         phlo_observe.orchestrator_step(
-            PRODUCER, name=task_id, airflow_task=task_id, check=check
+            PRODUCER, name=task_id, airflow_task=task_id, check=check, step=notes.get("step")
         ) as step,
         capture_user_output(),
     ):
@@ -203,6 +215,9 @@ def _observed_step(
             with suppress(Exception):
                 step.set(**describe_error(exc))
             raise
+        finally:
+            with suppress(Exception):
+                step.set(**notes)
 
 
 def _runtime(spec: AssetSpec, resources: Mapping[str, Any], context: Any) -> AirflowRuntime:
@@ -283,6 +298,7 @@ def run_group(
     except (PhloConfigError, ValueError) as refused:
         raise _fail_without_retry(str(refused)) from refused
     selected = frozenset(spec.key for spec in members)
+    notes = group_step_attributes(selected)
 
     def execute() -> dict[str, Any]:
         result = run_group_function(group, runtime, selected)
@@ -294,12 +310,17 @@ def run_group(
             )
         summaries = []
         failures = []
+        reasons: dict[str, str] = {}
         by_key = {spec.key: spec for spec in members}
         for key, outcomes in result.outcomes.items():
             try:
                 summaries.append(_report(by_key[key], runtime, outcomes))
             except AssetRunFailed as failed:
                 failures.append(str(failed))
+                reasons[key] = str(failed).removeprefix(f"{key}: ")
+        if reasons or not result.error:
+            built = [summary["asset"] for summary in summaries]
+            notes.update(group_step_attributes(selected, built, reasons))
         if result.error:
             failures.append(result.error)
         if failures:
@@ -310,7 +331,7 @@ def run_group(
             alerting.record_materialized(spec.key)
         return {"group": group.name, "assets": summaries}
 
-    return _step(runtime, "materialize", execute)
+    return _step(runtime, "materialize", execute, notes=notes)
 
 
 def run_check(

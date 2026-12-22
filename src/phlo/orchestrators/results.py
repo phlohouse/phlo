@@ -135,6 +135,25 @@ def summarise_results(
     return summary, failures
 
 
+def group_step_attributes(
+    assets: Iterable[str],
+    built: Iterable[str] | None = None,
+    failed: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """What the step of a provider group records, so ``phlo why`` can answer for one asset.
+
+    ``built`` and ``failed`` (each failed asset's reason) are known once the
+    provider answered; without them the step's own outcome holds for all.
+    """
+    names = sorted(assets)
+    attributes: dict[str, Any] = {"step": ", ".join(names), "assets": names}
+    if built is not None:
+        reasons = dict(failed or {})
+        attributes["asset_errors"] = reasons
+        attributes["not_built"] = sorted(set(names) - set(built) - set(reasons))
+    return attributes
+
+
 def checks_by_asset(
     assets: Iterable[AssetSpec], checks: Iterable[AssetCheckSpec]
 ) -> dict[str, list[AssetCheckSpec]]:

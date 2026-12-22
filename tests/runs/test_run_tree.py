@@ -759,6 +759,59 @@ def test_every_failed_step_says_why() -> None:
     assert cause is not None and cause.message == "no refunds"
 
 
+def _group_step(second: int, *, error: str | None = None, **about: Any) -> dict:
+    """A provider's one step for several assets, as the DBOS and Airflow adapters record it."""
+    from phlo.orchestrators.results import group_step_attributes
+
+    attributes = group_step_attributes(["orders", "refunds", "later"], **about)
+    event = _step("", second, error=error, **attributes)
+    event["correlation"]["asset_key"] = None
+    return event
+
+
+def test_why_answers_for_one_asset_of_a_group(tmp_path: Path) -> None:
+    from phlo.runs.why import explain, find_subject
+
+    (tmp_path / ".phlo").mkdir()
+    root = journal.journal_root(tmp_path)
+    assert root is not None
+    event = _group_step(
+        1, error="the tool ended with 1", built=["orders"], failed={"refunds": "no refunds"}
+    )
+    drain = journal.RunJournalDrain(root, session="cli123")
+    drain.emit_raw([json.dumps(event).encode()])
+    drain.close()
+
+    def why(asset: str) -> Any:
+        found = find_subject(root, asset)
+        assert found is not None
+        return explain(root, *found)
+
+    assert why("orders").status == "ok"
+    refunds = why("refunds")
+    assert refunds.status == "failed" and refunds.cause == ["no refunds"]
+    assert why("later").status == "not_run"
+
+
+def test_a_groups_failure_names_an_asset_only_when_it_is_known_which() -> None:
+    [known] = build_run_tree(
+        RUN, [_group_step(1, error="broke", built=["orders"], failed={"refunds": "no"})]
+    ).steps
+    assert known.key == "later, orders, refunds" and known.failed_asset == "refunds"
+    whole = build_run_tree(RUN, [_group_step(1, error="broke")])
+    assert whole.steps[0].failed_asset is None
+    cause = whole.only({"orders"}).cause("orders")
+    assert cause is not None and cause.message == "broke"
+
+
+def test_a_check_of_a_grouped_asset_fails_only_that_asset() -> None:
+    group = _group_step(1, built=["orders", "refunds", "later"])
+    check = _step("refunds", 2, check="sane", step="later, orders, refunds", error="not sane")
+    tree = build_run_tree(RUN, [group, check])
+    assert tree.steps[0].failed_asset == "refunds"
+    assert tree.only({"refunds"}).failed and not tree.only({"orders"}).failed
+
+
 def test_steps_side_by_side_keep_their_own_output(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

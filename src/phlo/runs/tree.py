@@ -14,7 +14,7 @@ stage that ran it, without either naming the other.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from phlo.runs.services import (
@@ -117,6 +117,48 @@ class Step:
         """A step failed when its last try failed, or a blocking check on it did."""
         return self.last.failed or bool(self.failed_checks)
 
+    @property
+    def assets(self) -> list[str]:
+        """The assets it built: several when a provider built them together."""
+        together = self.last.node.attributes.get("assets")
+        return [str(asset) for asset in together] if isinstance(together, list) else [self.key]
+
+    @property
+    def failed_asset(self) -> str | None:
+        """The asset to name for its failure, when it is known which one failed."""
+        if len(self.assets) == 1:
+            return self.assets[0]
+        named = [*(self.last.node.attributes.get("asset_errors") or {})]
+        named += [str(check.attributes.get("asset")) for check in self.failed_checks]
+        return next((asset for asset in named if asset in self.assets), None)
+
+    def about(self, asset: str) -> Step | None:
+        """What this step did for one of the assets it built; None when it left that one out."""
+        if asset == self.key:
+            return self
+        attempts = [
+            Attempt(attempt.number, node)
+            for attempt in self.attempts
+            if (node := _about(attempt.node, asset)) is not None
+        ]
+        if not attempts:
+            return None
+        checks = [node for node in self.failed_checks if node.attributes.get("asset") == asset]
+        return Step(key=asset, attempts=attempts, failed_checks=checks)
+
+
+def _about(node: Node, asset: str) -> Node | None:
+    """One try at building several assets together, as a try at one of them."""
+    if asset in (node.attributes.get("not_built") or []):
+        return None
+    errors = node.attributes.get("asset_errors")
+    if not node.failed or not errors:
+        return node  # The whole step went one way.
+    if asset not in errors:
+        return replace(node, outcome="success", severity="info", error=None)
+    rest = {key: value for key, value in node.attributes.items() if not key.startswith("error_")}
+    return replace(node, attributes=rest, error={"message": str(errors[asset])})
+
 
 @dataclass
 class RunTree:
@@ -187,6 +229,11 @@ class RunTree:
     def only(self, keys: set[str]) -> RunTree:
         """This run narrowed to some of its steps, judged on those steps alone."""
         steps = [step for step in self.steps if step.key in keys]
+        whole = {step.key for step in steps}
+        for step in self.steps:
+            if step.key not in whole:
+                parts = [step.about(asset) for asset in step.assets if asset in keys]
+                steps += [part for part in parts if part is not None]
         return RunTree(
             run_id=self.run_id,
             steps=steps,
@@ -446,8 +493,10 @@ def _note_run_facts(tree: RunTree, event: Mapping[str, Any]) -> None:
     """Fold one event into the run's own facts: when, which partition, verdict."""
     correlation = _correlation(event)
     asset = correlation.get("asset_key")
-    if asset and str(asset) not in tree.assets:
-        tree.assets.append(str(asset))
+    together = _attributes(event).get("assets") if event.get("event") == STEP_EVENT else None
+    for name in [asset, *(together if isinstance(together, list) else [])]:
+        if name and str(name) not in tree.assets:
+            tree.assets.append(str(name))
     if partition := correlation.get("partition_key"):
         if tree.partition is None:
             tree.partition = str(partition)
@@ -570,6 +619,7 @@ def _attach_check(
     last try, and its error, if any, fails the asset's step.
     """
     node.label = f"check {node.attributes['check']}"
+    node.attributes["asset"] = step_key(event)
     # A check of an asset built together with others belongs to their shared step.
     step = steps.get(step_key(event)) or steps.get(str(_attributes(event).get("step")))
     if step is None:

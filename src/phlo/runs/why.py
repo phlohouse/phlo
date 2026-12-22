@@ -269,9 +269,9 @@ def explain(root: Path, summary: journal.RunSummary, asset: str | None) -> Answe
     answer.next_steps = [(f"phlo logs --run {short}", "the full run")]
     if diff is not None:
         answer.next_steps.append((f"phlo logs --run {short} --diff", "against the last good run"))
-    target = asset or (tree.steps[0].key if tree.steps else None)
+    target = asset or (",".join(tree.steps[0].assets) if tree.steps else None)
     if target:
-        key = tree.partitions.get(target)
+        key = tree.partitions.get(target) or (tree.partition if "," in target else None)
         partition = f" --partition {key}" if key else ""
         answer.next_steps.append((f"phlo materialize {target}{partition}", "try again"))
     return answer

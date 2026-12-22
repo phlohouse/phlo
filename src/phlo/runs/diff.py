@@ -334,9 +334,9 @@ def earlier_good_runs(root: Path, tree: RunTree, *, limit: int = HISTORY_RUNS) -
         candidate = build_run_tree(
             summary.run_id, services.recorded_run_events(root, summary.run_id)
         )
+        candidate = candidate.only(wanted)
         if not wanted <= {step.key for step in candidate.steps}:
             continue
-        candidate = candidate.only(wanted)
         if candidate.failed:
             continue
         found.append(candidate)

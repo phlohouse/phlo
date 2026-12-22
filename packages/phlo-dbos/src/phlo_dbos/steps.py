@@ -23,7 +23,7 @@ from phlo.orchestrators.execution import (
     run_group_function,
     verify_isolated_write,
 )
-from phlo.orchestrators.results import check_entry, summarise_results
+from phlo.orchestrators.results import check_entry, group_step_attributes, summarise_results
 from phlo.runs.capture import capture_user_output, describe_error
 
 from phlo_dbos.calls import GroupFailed, StepFailed, stoppable
@@ -68,8 +68,12 @@ def _observed(
     work: Callable[[], Any],
     *,
     check: str | None = None,
+    notes: Mapping[str, Any] | None = None,
 ) -> Any:
-    """Run ``work`` inside phlo's run and step telemetry, keeping the project's output."""
+    """Run ``work`` inside phlo's run and step telemetry, keeping the project's output.
+
+    ``notes`` are attributes for the step, which ``work`` may still add to.
+    """
     retry = runtime.attempt - 1
     try:
         with (
@@ -84,7 +88,7 @@ def _observed(
             # A step tried again reports its evidence again: not as a replay.
             step_try_scope(retry),
             phlo_observe.orchestrator_step(
-                PRODUCER, name=name, step=", ".join(unit["assets"]), check=check
+                PRODUCER, name=name, step=", ".join(sorted(unit["assets"])), check=check
             ) as step,
             capture_user_output(),
         ):
@@ -95,6 +99,9 @@ def _observed(
                 with suppress(Exception):
                     step.set(**describe_error(error))
                 raise
+            finally:
+                with suppress(Exception):
+                    step.set(**(notes or {}))
     except StepFailed:
         raise
     except (NonRetryableRunError, PhloConfigError) as refused:
@@ -138,6 +145,7 @@ def materialize(
     """
     specs = _specs(project, unit)
     runtime = _runtime(project, plan, run, unit, specs[0].key, attempt, group=unit["group"])
+    notes = group_step_attributes(unit["assets"]) if unit["group"] else {}
 
     def work() -> list[dict[str, Any]]:
         refuse_wap()
@@ -169,6 +177,9 @@ def materialize(
                 failures += [f"{key}: {failure}" for failure in failed]
             else:
                 summaries.append(summary)
+        if unit["group"] and (reasons or not group_error):
+            built_keys = [summary["asset"] for summary in summaries]
+            notes.update(group_step_attributes(unit["assets"], built_keys, reasons))
         # Which asset failed first; the group's own error may be a whole tool's output.
         failures += group_error
         if failures:
@@ -178,7 +189,7 @@ def materialize(
             raise StepFailed(message)
         return summaries
 
-    return _observed(runtime, unit, "materialize", work)
+    return _observed(runtime, unit, "materialize", work, notes=notes)
 
 
 def run_check(

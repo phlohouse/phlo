@@ -13,6 +13,8 @@
   `phlo why <asset>` explains that asset when several failed
 - phlo: a check that runs as its own step (Airflow) is shown under its asset instead of as another
   attempt at it, and a run you cancelled is no longer listed as unusual
+- phlo: `phlo why <asset>` answers for an asset that a provider built together with others in one
+  step (dbt models on Airflow), instead of saying that it did not run
 - phlo-dbt: `phlo dbt compile`, `run` and `test` on the host write the profile for the project's
   query engine; on DuckLake they tried to reach Trino
 - phlo: the README of an Airflow project names Airflow's address instead of Dagster's

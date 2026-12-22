@@ -348,7 +348,7 @@ def _failed(tree: RunTree) -> Unusual:
             message = message[: _MESSAGE_LENGTH - 1].rstrip() + "…"
         text = f"failed: {cause.error_type or 'error'}" + (f": {message}" if message else "")
     subject = _title(tree)
-    asset = next((step.key for step in tree.steps if step.failed), None)
+    asset = next((step.failed_asset for step in tree.steps if step.failed), None)
     return Unusual(
         at=tree.ended_at or tree.started_at,
         kind="failed",
