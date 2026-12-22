@@ -12,7 +12,7 @@ from phlo.cli.templates.stacks import (
     STACKS,
     ProjectStack,
     current_stack,
-    switch_capabilities,
+    switch_config,
     switch_extras,
 )
 from phlo.config.env import resolve_project_root
@@ -46,44 +46,30 @@ def _stacks(root: Path, target_name: str) -> tuple[ProjectStack, ProjectStack]:
         )
     if source is target:
         raise StackMoveError(message=f"This project is already on the {target.name} stack")
-    for stack in (source, target):
-        if stack.env or stack.services:
-            # The copy reads the old store with the new stack's phlo.yaml, which would
-            # look for this stack's tables in the wrong place.
-            raise StackMoveError(message=f"phlo cannot move a project to or from {stack.name} yet")
     return source, target
 
 
 def _edit(root: Path, source: ProjectStack, target: ProjectStack) -> StackEdit:
+    from phlo.orchestrators.selection import get_active_orchestrator
+
     pyproject = (root / "pyproject.toml").read_text(encoding="utf-8")
     try:
-        phlo_yaml = switch_capabilities(
-            (root / "phlo.yaml").read_text(encoding="utf-8"), source, target
+        phlo_yaml = switch_config(
+            (root / "phlo.yaml").read_text(encoding="utf-8"),
+            source,
+            target,
+            get_active_orchestrator().metadata.name,
         )
     except ValueError as exc:
         raise StackMoveError(message=str(exc)) from exc
-    return StackEdit(
-        phlo_yaml=phlo_yaml,
-        pyproject_both=switch_extras(pyproject, source, target, keep_source=True),
-        pyproject_new=switch_extras(pyproject, source, target, keep_source=False),
-    )
+    return StackEdit(phlo_yaml=phlo_yaml, pyproject=switch_extras(pyproject, source, target))
 
 
-def _exec_service() -> str:
-    """The service whose container copies the tables, where every store can be reached."""
+def _exec_service() -> str | None:
+    """The service whose container runs the assets; None when they run on this machine."""
     from phlo.orchestrators.selection import get_active_orchestrator
 
-    adapter = get_active_orchestrator()
-    service = adapter.exec_service_name()
-    if service is None:
-        raise StackMoveError(
-            message=(
-                f"{adapter.metadata.name} runs this project's assets on this machine, and phlo "
-                "cannot move such a project to another stack yet"
-            ),
-            suggestions=["Start on the other stack with `phlo init`, and load the data there"],
-        )
-    return service
+    return get_active_orchestrator().exec_service_name()
 
 
 def _mover(root: Path, uv: str, *, quiet: bool) -> tuple[StackMove, ProjectCommands]:
@@ -109,7 +95,6 @@ def run_move(
     """Check, ask, move and report."""
     root = resolve_project_root()
     source, target = _stacks(root, target_name)
-    _exec_service()  # Before anything else: without one there is nothing to check.
     edit = _edit(root, source, target)
     found = sql_problems(root, read=source.dialect, write=target.dialect)
     problems = [problem.text for problem in found if problem.certain]
@@ -131,9 +116,11 @@ def run_move(
     _require_replace(root, target, replace=replace)
     uv = require_uv_project(root)
     mover, commands = _mover(root, uv, quiet=output_json)
-    local = not commands.has_containers(mover.exec_service)
+    service = mover.exec_service
+    # An orchestrator with a service can also run on this machine (`phlo dev`).
+    local = service is not None and not commands.has_containers(service)
     if not yes:
-        _confirm(source, target, local=local)
+        _confirm(source, target, here=local or service is None)
     record = new_record(
         root,
         source=source.name,
@@ -155,11 +142,11 @@ def _require_replace(root: Path, target: ProjectStack, *, replace: bool) -> None
         )
 
 
-def _confirm(source: ProjectStack, target: ProjectStack, *, local: bool) -> None:
+def _confirm(source: ProjectStack, target: ProjectStack, *, here: bool) -> None:
     click.echo(f"This moves the project from {source.name} to {target.name}.")
     click.echo("Its services stop while the tables are copied. The old tables are not changed.")
-    if local:
-        click.echo("Stop `phlo dev` first, so that nothing loads meanwhile.")
+    if here:
+        click.echo("Stop `phlo dev` or `phlo worker` first, so that nothing loads meanwhile.")
     click.confirm("Move now?", abort=True)
 
 
@@ -197,9 +184,9 @@ def _report_move(record: MoveRecord, *, output_json: bool) -> None:
     rows = sum(table["target_rows"] or 0 for table in tables)
     click.echo(f"\nThe project now runs on {record.target}.")
     click.echo(f"  Tables copied and read back: {len(tables)}, with {rows} rows")
-    # Two stacks in Docker share the record, so there is nothing to hand over.
-    if result.get("history", {}).get("loads"):
-        click.echo(f"  Loads marked as done: {result['history']['loads']}")
+    # Two stacks in Docker share the record, so there is nothing new to hand over.
+    if result.get("history", {}).get("new_loads"):
+        click.echo(f"  Loads marked as done: {result['history']['new_loads']}")
     built = [view["name"] for view in views if not view["error"]]
     if built:
         click.echo(f"  Views created: {', '.join(built)}")

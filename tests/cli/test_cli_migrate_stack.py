@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -20,7 +19,7 @@ PYPROJECT = '[project]\nname = "shop"\ndependencies = ["phlo[{extras}]"]\n'
 class FakeMove:
     """Stands in for the move itself; its steps are tested on their own."""
 
-    exec_service = "runner"
+    exec_service: str | None = "runner"
 
     def __init__(self) -> None:
         self.calls: list[tuple[str, dict[str, Any]]] = []
@@ -30,7 +29,7 @@ class FakeMove:
         record.status = "completed"
         record.result = {
             "tables": [{"target_rows": 3}, {"target_rows": 4}],
-            "history": {"loads": 5},
+            "history": {"loads": 9, "new_loads": 5},
             "views": [{"name": "ok", "error": None}, {"name": "broken", "error": "no column"}],
         }
 
@@ -163,17 +162,12 @@ def test_a_failed_move_exits_with_its_advice(
     assert "it broke\ntry this" in result.output
 
 
-@pytest.mark.parametrize("option", ["--check", "--yes"])
-def test_a_project_without_an_orchestrator_service_is_refused_unchanged(
-    project: Path, monkeypatch: pytest.MonkeyPatch, option: str
+@pytest.mark.parametrize("target", ["pond", "lake"])
+def test_a_project_that_runs_on_this_machine_moves_too(
+    project: Path, fake: FakeMove, target: str
 ) -> None:
-    adapter = SimpleNamespace(
-        metadata=SimpleNamespace(name="local"), exec_service_name=lambda: None
-    )
-    monkeypatch.setattr("phlo.orchestrators.selection.get_active_orchestrator", lambda: adapter)
-    before = (project / "pyproject.toml").read_text()
-    result = _run("lake", option)
-    assert result.exit_code != 0
-    assert "local runs this project's assets on this machine" in result.output
-    assert (project / "pyproject.toml").read_text() == before
-    assert moves(project) == []
+    fake.exec_service = None
+    result = _run(target, answer="y\n")
+    assert result.exit_code == 0, result.output
+    assert "`phlo worker`" in result.output
+    assert fake.calls == [(f"puddle to {target}", {"replace": False, "local": False})]

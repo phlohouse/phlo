@@ -716,27 +716,51 @@ def migrate_stack_cmd(
 
 
 @migrate_group.command("stack-check", hidden=True)
-def migrate_stack_check_cmd() -> None:
-    """Check that the selected providers can do what the assets ask for."""
+@click.option("--json", "output_json", is_flag=True, help="Emit machine-readable results.")
+def migrate_stack_check_cmd(output_json: bool) -> None:
+    """Check that the selected providers can do what the assets ask for.
+
+    Also says in which service's container the assets run on this stack, if any.
+    """
     from phlo.config.env import resolve_project_root
     from phlo.operations.stack_checks import unsupported_policies
+    from phlo.orchestrators.selection import get_active_orchestrator
 
     problems = unsupported_policies(resolve_project_root())
     if problems:
         raise click.ClickException("\n".join(problems))
+    service = get_active_orchestrator().exec_service_name()
+    if output_json:
+        echo_json({"exec_service": service})
+    else:
+        click.echo(f"Assets run in: {service or 'this environment'}")
 
 
-@migrate_group.command("stack-copy", hidden=True)
+@migrate_group.command("stack-export", hidden=True)
 @click.argument("move_id")
-@click.option("--replace", is_flag=True)
 @click.option("--history", is_flag=True)
 @require_mutation_authorization("migrate.stack")
-def migrate_stack_copy_cmd(move_id: str, replace: bool, history: bool) -> None:
-    """Copy a move's tables, history and views; runs beside the stores."""
+def migrate_stack_export_cmd(move_id: str, history: bool) -> None:
+    """Export a move's tables and history; runs with the old stack's settings."""
     from phlo.config.env import resolve_project_root
-    from phlo.operations.stack_move import copy_into_new_stack
+    from phlo.operations.stack_copy import export_from_old_stack
 
-    result = copy_into_new_stack(resolve_project_root(), move_id, replace=replace, history=history)
+    _exit_for_tables(export_from_old_stack(resolve_project_root(), move_id, history=history))
+
+
+@migrate_group.command("stack-import", hidden=True)
+@click.argument("move_id")
+@click.option("--replace", is_flag=True)
+@require_mutation_authorization("migrate.stack")
+def migrate_stack_import_cmd(move_id: str, replace: bool) -> None:
+    """Load a move's tables, history and views; runs with the new stack's settings."""
+    from phlo.config.env import resolve_project_root
+    from phlo.operations.stack_copy import import_into_new_stack
+
+    _exit_for_tables(import_into_new_stack(resolve_project_root(), move_id, replace=replace))
+
+
+def _exit_for_tables(result: dict[str, Any]) -> None:
     if any(table["state"] == "failed" for table in result["tables"]):
         sys.exit(1)
 

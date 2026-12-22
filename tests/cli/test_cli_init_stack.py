@@ -17,7 +17,7 @@ from phlo.cli.main import cli
 from phlo.cli.templates.stacks import (
     STACKS,
     current_stack,
-    switch_capabilities,
+    switch_config,
     switch_extras,
 )
 
@@ -191,21 +191,19 @@ def test_switching_extras_there_and_back_leaves_the_text_as_it_was(extras: str) 
     small, big = STACKS["puddle"], STACKS["lake"]
     text = _pyproject(extras)
     assert current_stack(text) is small
-    both = switch_extras(text, small, big, keep_source=True)
-    assert current_stack(both) is None
-    moved = switch_extras(text, small, big, keep_source=False)
+    moved = switch_extras(text, small, big)
     assert current_stack(moved) is big
     assert ">=0.20" in moved and "phlo-dlt" in moved
-    assert switch_extras(moved, big, small, keep_source=False) == text
+    assert switch_extras(moved, big, small) == text
 
 
 def test_defaults_is_the_lake_stack_on_dagster() -> None:
     small, big = STACKS["puddle"], STACKS["lake"]
     text = _pyproject("defaults,files")
     assert current_stack(text) is big
-    moved = switch_extras(text, big, small, keep_source=False)
+    moved = switch_extras(text, big, small)
     assert "phlo[puddle,dagster,files]" in moved
-    assert switch_extras(moved, small, big, keep_source=False) == text
+    assert switch_extras(moved, small, big) == text
 
 
 def test_switching_providers_keeps_comments_and_other_choices() -> None:
@@ -221,22 +219,61 @@ def test_switching_providers_keeps_comments_and_other_choices() -> None:
         "# keep me\n"
         "schedules: {}\n"
     )
-    moved = switch_capabilities(text, small, big)
+    moved = switch_config(text, small, big, "airflow")
     assert "# ours" in moved and "# keep me" in moved
     assert yaml.safe_load(moved)["capabilities"]["defaults"] == {
         **big.capabilities,
         "orchestrator": "airflow",
     }
-    assert yaml.safe_load(switch_capabilities(moved, big, small)) == yaml.safe_load(text)
+    assert yaml.safe_load(switch_config(moved, big, small, "airflow")) == yaml.safe_load(text)
 
 
 def test_switching_a_project_that_chose_no_providers_selects_the_new_ones() -> None:
     small, big = STACKS["puddle"], STACKS["lake"]
-    moved = switch_capabilities("name: shop\n", big, small)
+    moved = switch_config("name: shop\n", big, small, "dagster")
     assert yaml.safe_load(moved)["capabilities"]["defaults"] == small.capabilities
 
 
 def test_switching_refuses_a_provider_of_another_stack() -> None:
     text = "capabilities:\n  defaults:\n    table_store: delta\n"
     with pytest.raises(ValueError, match="table_store: delta"):
-        switch_capabilities(text, STACKS["lake"], STACKS["puddle"])
+        switch_config(text, STACKS["lake"], STACKS["puddle"], "dagster")
+
+
+def _config(root: Path, stack: str) -> tuple[str, dict[str, object]]:
+    result = CliRunner().invoke(cli, ["init", str(root / stack), "--stack", stack])
+    assert result.exit_code == 0, result.output
+    text = (root / stack / "phlo.yaml").read_text()
+    config = yaml.safe_load(text)
+    return text, {key: config.get(key) for key in ("capabilities", "env", "services")}
+
+
+@pytest.mark.parametrize(("source", "target"), [("puddle", "pond"), ("pond", "puddle")])
+def test_a_moved_project_is_set_up_like_a_new_one(tmp_path: Path, source: str, target: str) -> None:
+    text, _before = _config(tmp_path, source)
+    _text, wanted = _config(tmp_path, target)
+    moved = yaml.safe_load(switch_config(text, STACKS[source], STACKS[target], "dbos"))
+    assert {key: moved.get(key) or None for key in wanted} == wanted
+
+
+def test_switching_keeps_settings_and_services_the_stack_does_not_decide() -> None:
+    text = (
+        "env:\n  DUCKLAKE_CATALOG: postgres\n  PHLO_API_PORT: 4001\n"
+        "services:\n  enabled: [seaweedfs, hasura]\n"
+        "  dbos-worker:\n    enabled: true\n    environment: {A: b}\n"
+    )
+    pond, puddle, lake = STACKS["pond"], STACKS["puddle"], STACKS["lake"]
+    moved = yaml.safe_load(switch_config(text, pond, puddle, "dbos"))
+    assert moved["env"] == {"PHLO_API_PORT": 4001}
+    assert moved["services"] == {
+        "enabled": ["hasura"],
+        "dbos-worker": {"environment": {"A": "b"}},
+    }
+    moved = yaml.safe_load(switch_config(text, pond, lake, "dbos"))
+    assert moved["services"]["dbos-worker"] == {"enabled": True, "environment": {"A": "b"}}
+
+
+def test_switching_refuses_a_catalogue_of_the_projects_own() -> None:
+    text = "env:\n  DUCKLAKE_CATALOG: postgresql://elsewhere/lake\n"
+    with pytest.raises(ValueError, match="DUCKLAKE_CATALOG"):
+        switch_config(text, STACKS["puddle"], STACKS["pond"], "dbos")

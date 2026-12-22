@@ -3,22 +3,24 @@
 The old stack's data is only ever read. A move
 
 1. checks the project's SQL against the new query engine;
-2. saves the orchestrator's history when it runs on this machine, and stops the
-   old stack so that nothing loads while tables are copied;
-3. installs both stacks' packages, selects the new providers and checks that
-   they can do what the project's assets ask for;
-4. starts only what copying needs, without the schedules, and copies every
-   table, reads it back, hands the history over and creates the views;
-5. drops the old stack's packages and starts the new stack.
+2. stops the old stack so that nothing loads meanwhile, starts only its stores,
+   and exports every table and the record of loaded days to files;
+3. installs the new stack's packages, selects its providers and checks that they
+   can do what the project's assets ask for;
+4. starts only the new stack's stores, without the schedules, loads every table,
+   reads it back, hands the history over and creates the views;
+5. starts the new stack.
 
 A failure in any step puts the project's files, packages and services back as
 they were. Afterwards the old stack's data is still in place, so the move can
 be undone until something is loaded on the new one: from then on the two differ,
 and going back is another move, which takes the new rows along.
 
-Steps run as separate ``phlo`` processes, because the installed packages change
-between them. Steps 2 to 4 of a table copy run in the orchestrator's container,
-which is where every table store of a stack can be reached.
+Steps run as separate ``phlo`` processes, because the installed packages and the
+settings change between them. The export and the import run where the project's
+assets run on that stack (:mod:`phlo.operations.stack_copy`): in the orchestrator's
+container, which reaches every store of the stack, or on this machine for a stack
+that needs no services.
 """
 
 from __future__ import annotations
@@ -49,7 +51,8 @@ _FILES = (
     ".phlo/authorization/roles.yaml",
     ".phlo/authorization/policies.yaml",
 )
-_COPY_RESULT = "copy.json"
+COPY_RESULT = "copy.json"
+EXPORT_FOLDER = "tables"
 
 
 class StackMoveError(Exception):
@@ -76,11 +79,10 @@ class Commands(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class StackEdit:
-    """The new contents of the project's files, with and without the old packages."""
+    """The new contents of the project's files."""
 
     phlo_yaml: str
-    pyproject_both: str
-    pyproject_new: str
+    pyproject: str
 
 
 @dataclass
@@ -97,6 +99,8 @@ class MoveRecord:
     copied_at: str | None = None
     copied: list[str] = field(default_factory=list)
     was_running: bool = False
+    # Whether the old stack had services at all, for putting it back.
+    had_services: bool = False
     # The old stack's orchestrator ran on this machine and kept its own record.
     local: bool = False
     result: dict[str, Any] = field(default_factory=dict)
@@ -107,6 +111,11 @@ class MoveRecord:
 
 def _now() -> str:
     return datetime.now(UTC).isoformat()
+
+
+def move_folder(root: Path, move_id: str) -> Path:
+    """Where one move keeps its record, the project's old files and the exported tables."""
+    return root / _MOVES / move_id
 
 
 def moves(root: Path) -> list[MoveRecord]:
@@ -125,21 +134,23 @@ class StackMove:
         root: Path,
         commands: Commands,
         *,
-        exec_service: str,
+        exec_service: str | None,
         progress: Callable[[str], None] = lambda _message: None,
     ) -> None:
         self.root = root
         self.commands = commands
+        # The container the assets run in on the stack the project is on now.
         self.exec_service = exec_service
         self.progress = progress
 
     def move(self, record: MoveRecord, edit: StackEdit, *, replace: bool, local: bool) -> None:
         """Move the project; raises StackMoveError after putting everything back."""
         record.was_running = bool(self.commands.running())
+        record.had_services = self._has_services()
         self._keep_files(record)
         self._save(record)
         try:
-            self._forward(record, edit, self.exec_service, replace=replace, local=local)
+            self._forward(record, edit, replace=replace, local=local)
         except BaseException as exc:
             record.status = "failed"
             record.copied = sorted({*record.copied, *self._copied(record)})
@@ -156,34 +167,41 @@ class StackMove:
                 if record.copied
                 else [],
             ) from exc
+        finally:
+            shutil.rmtree(self._folder(record) / EXPORT_FOLDER, ignore_errors=True)
         record.status = "completed"
         self._save(record)
 
-    def _forward(
-        self, record: MoveRecord, edit: StackEdit, service: str, *, replace: bool, local: bool
-    ) -> None:
+    def _forward(self, record: MoveRecord, edit: StackEdit, *, replace: bool, local: bool) -> None:
         if local:
             self.progress("Saving which days are loaded")
             self.commands.phlo("migrate", "history", "save", "--local", "--if-any")
             # A stopped stack has no containers either, but no record here.
             record.local = self._saved_history()["ran"]
         self._stop()
+        self.progress(f"Exporting the {record.source} tables")
+        # A project can have an orchestrator with a service and never have used it.
+        beside = self.exec_service if record.had_services else None
+        self._run_part(record, beside, "stack-export", [] if record.local else ["--history"])
+        self._stop()
         self.progress(f"Installing the {record.target} packages")
         self._write("phlo.yaml", edit.phlo_yaml)
-        self._write("pyproject.toml", edit.pyproject_both)
+        self._write("pyproject.toml", edit.pyproject)
         self.commands.sync(frozen=False)
-        self.commands.phlo("migrate", "stack-check")
-        self.progress("Starting what copying needs")
-        self.commands.phlo("services", "init", "--force")
-        self.progress("Copying tables and reading them back")
-        self._copy(record, service, replace=replace, history=local)
+        checked = json.loads(self.commands.phlo("migrate", "stack-check", "--json"))["data"]
+        service = checked["exec_service"]
+        self._write_services(wanted=service is not None)
+        self.progress("Loading the tables and reading them back")
+        try:
+            self._run_part(record, service, "stack-import", ["--replace"] if replace else [])
+        finally:
+            record.result = self._result(record)
+            record.copied = sorted({*record.copied, *self._copied(record)})
         record.status, record.copied_at = "copied", _now()
         self._save(record)
+        if service is None:
+            return
         self._stop()
-        self.progress(f"Removing the {record.source} packages")
-        self._write("pyproject.toml", edit.pyproject_new)
-        self.commands.sync(frozen=False)
-        self.commands.phlo("services", "init", "--force")
         self.progress(f"Starting the {record.target} stack")
         try:
             self.commands.phlo(*_START)
@@ -205,19 +223,21 @@ class StackMove:
             for move in moves(self.root)
         )
 
-    def _copy(self, record: MoveRecord, service: str, *, replace: bool, history: bool) -> None:
-        argv = ["phlo", "migrate", "stack-copy", record.id]
-        argv += ["--replace"] if replace else []
-        argv += ["--history"] if history else []
+    def _run_part(
+        self, record: MoveRecord, service: str | None, part: str, options: list[str]
+    ) -> None:
+        """Run one half of the copy where the assets run; raises naming the tables that failed."""
+        argv = ["migrate", part, record.id, *options]
         error: Exception | None = None
         try:
-            self.commands.run_beside(service, argv)
+            if service is None:
+                self.commands.phlo(*argv)
+            else:
+                self.commands.run_beside(service, ["phlo", *argv])
         except StackMoveError as exc:
             error = exc
-        record.result = self._result(record)
-        record.copied = sorted({*record.copied, *self._copied(record)})
         failed: dict[str, list[str]] = {}
-        for table in record.result.get("tables", []):
+        for table in self._result(record).get("tables", []):
             if table["state"] == "failed":
                 failed.setdefault(table["message"], []).append(table["table_name"])
         if failed:
@@ -227,11 +247,24 @@ class StackMove:
         if error is not None:
             raise error
 
+    def _compose_file(self) -> Path:
+        return self.root / ".phlo" / "docker-compose.yml"
+
+    def _has_services(self) -> bool:
+        return self._compose_file().is_file()
+
+    def _write_services(self, *, wanted: bool) -> None:
+        """Generate the stack's services, or leave none behind that the project no longer has."""
+        if wanted:
+            self.commands.phlo("services", "init", "--force")
+        else:
+            self._compose_file().unlink(missing_ok=True)
+
     def undo(self, record: MoveRecord) -> None:
         """Return to the stack the project came from; its tables never changed."""
         if record.status != "completed" or record.copied_at is None:
             raise StackMoveError(message=f"The move to {record.target} was not completed")
-        if not self.commands.running():
+        if self.exec_service is not None and not self.commands.running():
             raise StackMoveError(
                 message="The stack is not running, so phlo cannot tell whether it loaded anything",
                 suggestions=["Run `phlo services start`, then try again"],
@@ -254,7 +287,7 @@ class StackMove:
         self._save(record)
 
     def _loads_since(self, moment: datetime) -> list[str]:
-        self.commands.phlo("migrate", "history", "save")
+        self.commands.phlo("migrate", "history", "save", "--if-any")
         return [
             load["asset"] + (f" for {load['partition']}" if load["partition"] else "")
             for load in self._saved_history()["loads"]
@@ -274,7 +307,7 @@ class StackMove:
             else:
                 (self.root / name).unlink(missing_ok=True)
         self.commands.sync(frozen=True)
-        self.commands.phlo("services", "init", "--force")
+        self._write_services(wanted=record.had_services)
         if record.was_running:
             self.commands.phlo(*_START)
 
@@ -287,7 +320,7 @@ class StackMove:
         (self.root / name).write_text(text, encoding="utf-8")
 
     def _folder(self, record: MoveRecord) -> Path:
-        return self.root / _MOVES / record.id
+        return move_folder(self.root, record.id)
 
     def _keep_files(self, record: MoveRecord) -> None:
         kept = self._folder(record) / "files"
@@ -302,7 +335,7 @@ class StackMove:
         path.write_text(json.dumps(record.to_dict(), indent=1) + "\n", encoding="utf-8")
 
     def _result(self, record: MoveRecord) -> dict[str, Any]:
-        path = self._folder(record) / _COPY_RESULT
+        path = self._folder(record) / COPY_RESULT
         return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
 
     def _copied(self, record: MoveRecord) -> list[str]:
@@ -333,57 +366,6 @@ def new_record(root: Path, *, source: str, target: str, stores: tuple[str, str])
         target_store=stores[1],
         copied=sorted(leftovers),
     )
-
-
-def copy_into_new_stack(
-    root: Path, move_id: str, *, replace: bool, history: bool
-) -> dict[str, Any]:
-    """The part of a move that runs beside the stores: tables, history and views."""
-    from phlo.operations.run_history import restore_history
-    from phlo.operations.table_migration import migrate_tables, resolve_transfer_store
-
-    folder = root / _MOVES / move_id
-    record = MoveRecord(**json.loads((folder / "move.json").read_text(encoding="utf-8")))
-    report = migrate_tables(
-        resolve_transfer_store(record.source_store),
-        resolve_transfer_store(record.target_store),
-        source_name=record.source_store,
-        target_name=record.target_store,
-        replace=replace or record.copied,
-        verify_values=True,
-    )
-    result: dict[str, Any] = {"tables": report.to_dict()["tables"], "views": []}
-    _write_result(folder, result)
-    if not report.ok:
-        return result
-    if history:
-        result["history"] = restore_history().to_dict()
-    result["views"] = build_views()
-    _write_result(folder, result)
-    return result
-
-
-def _write_result(folder: Path, result: dict[str, Any]) -> None:
-    (folder / _COPY_RESULT).write_text(json.dumps(result, default=str), encoding="utf-8")
-
-
-def build_views() -> list[dict[str, Any]]:
-    """Create the views of every transformation provider the project uses."""
-    from phlo.config.transformation import active_transformation_provider
-    from phlo.plugins.base.transformation_provider import TransformationProviderPlugin
-    from phlo.plugins.discovery._plugin_loading import discover_plugins
-
-    providers = discover_plugins(plugin_type="transformation_provider", auto_register=False)
-    selected = active_transformation_provider()
-    built: list[dict[str, Any]] = []
-    for provider in providers["transformation_provider"]:
-        if not isinstance(provider, TransformationProviderPlugin):
-            continue
-        builder = provider.get_view_builder()
-        if builder is None or (selected and provider.metadata.name != selected):
-            continue
-        built.extend(asdict(view) for view in builder())
-    return built
 
 
 class ProjectCommands:

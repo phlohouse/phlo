@@ -120,22 +120,20 @@ def current_stack(pyproject: str) -> ProjectStack | None:
     return found[0] if len(found) == 1 else None
 
 
-def switch_extras(
-    pyproject: str, source: ProjectStack, target: ProjectStack, *, keep_source: bool
-) -> str:
-    """Return pyproject.toml text that installs ``target`` (and still ``source``)."""
-    replacement = [target.name, source.name] if keep_source else [target.name]
-    extras: list[str] = []
-    for extra in _phlo_extras(pyproject):
-        extras += replacement if extra == source.name else [extra]
+def switch_extras(pyproject: str, source: ProjectStack, target: ProjectStack) -> str:
+    """Return pyproject.toml text that installs ``target`` instead of ``source``."""
+    extras = [target.name if extra == source.name else extra for extra in _phlo_extras(pyproject)]
     return _with_phlo_extras(pyproject, extras)
 
 
-def switch_capabilities(config_text: str, source: ProjectStack, target: ProjectStack) -> str:
-    """Return phlo.yaml text that selects ``target``'s providers, comments kept.
+def switch_config(
+    config_text: str, source: ProjectStack, target: ProjectStack, orchestrator: str
+) -> str:
+    """Return phlo.yaml text for ``target``: its providers, settings and services.
 
-    Raises ValueError when the project selects a provider that is not
-    ``source``'s: what it runs on is then not the stack that would be moved.
+    Comments, and everything the stack does not decide, are kept. Raises ValueError
+    when the project chose something else than ``source`` does: what it runs on is
+    then not the stack that would be moved.
     """
     import copy
 
@@ -145,16 +143,65 @@ def switch_capabilities(config_text: str, source: ProjectStack, target: ProjectS
 
     config = yaml.safe_load(config_text) or {}
     changed = copy.deepcopy(config)
-    selected = changed.setdefault("capabilities", {}).setdefault("defaults", {})
-    for family in {**source.capabilities, **target.capabilities}:
-        chosen = selected.pop(family, None)
-        if chosen is not None and chosen != source.capabilities.get(family):
-            raise ValueError(
-                f"phlo.yaml selects {family}: {chosen}, which is not part of the "
-                f"{source.name} stack"
-            )
-    changed["capabilities"]["defaults"] = {**target.capabilities, **selected}
+    capabilities = changed.setdefault("capabilities", {})
+    capabilities["defaults"] = _switched(
+        capabilities.get("defaults") or {}, source.capabilities, target.capabilities, source.name
+    )
+    env = _switched(changed.get("env") or {}, source.env, target.env, source.name)
+    services = _switched_services(
+        changed.get("services") or {},
+        _services_of(source, orchestrator),
+        _services_of(target, orchestrator),
+    )
+    for block, entries in (("env", env), ("services", services)):
+        if entries or block in changed:
+            changed[block] = entries
     return render_changes(config_text, changed)
+
+
+def _switched(
+    chosen: dict[str, object], before: dict[str, str], after: dict[str, str], stack: str
+) -> dict[str, object]:
+    """``chosen`` with one stack's entries replaced by another's; ValueError for other values."""
+    kept = dict(chosen)
+    for name in {**before, **after}:
+        value = kept.pop(name, None)
+        if value is not None and value != before.get(name):
+            raise ValueError(
+                f"phlo.yaml selects {name}: {value}, which is not part of the {stack} stack"
+            )
+    return {**after, **kept}
+
+
+def _services_of(stack: ProjectStack, orchestrator: str) -> tuple[str, ...]:
+    """The services phlo.yaml switches on for ``orchestrator`` on ``stack``."""
+    service = _STACK_SERVICES.get(orchestrator)
+    if service is None or runs_here(orchestrator, stack.name):
+        return stack.services
+    return (*stack.services, service)
+
+
+def _switched_services(
+    chosen: dict[str, object], before: tuple[str, ...], after: tuple[str, ...]
+) -> dict[str, object]:
+    """``chosen`` with one stack's services off and another's on, their settings kept."""
+    switched = dict(chosen)
+    listed = switched.get("enabled")
+    if isinstance(listed, list):  # The short form: services: {enabled: [name, ...]}.
+        switched["enabled"] = [name for name in listed if name not in before]
+    for name in before:
+        if name not in after:
+            entry = _without_enabled(switched.pop(name, None))
+            if entry:
+                switched[name] = entry
+    for name in after:
+        switched[name] = {"enabled": True, **_without_enabled(switched.get(name))}
+    return switched
+
+
+def _without_enabled(entry: object) -> dict[str, object]:
+    settings = entry if isinstance(entry, dict) else {}
+    return {key: value for key, value in settings.items() if key != "enabled"}
 
 
 def _add_extras(project_dir: Path, *extras: str) -> None:
