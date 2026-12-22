@@ -130,6 +130,24 @@ def _killed_on_the_second_day(project) -> str:
     return launch
 
 
+def _run_as_the_worker_does(project, launch: str) -> tuple[int, str]:
+    ran = subprocess.run(
+        [sys.executable, "-m", "phlo_dbos.runner", launch],
+        cwd=project,
+        env={**os.environ, "PHLO_PROJECT_PATH": str(project)},
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    return ran.returncode, ran.stderr
+
+
+def _starts_and_stops(project) -> tuple[int, int]:
+    with sqlite3.connect(project / ".phlo" / "dbos" / "runs.sqlite") as db:
+        return db.execute("SELECT starts, stops FROM launches").fetchone()
+
+
 def _run_states(project) -> list[tuple[str, str]]:
     with sqlite3.connect(project / "elsewhere.sqlite") as db:
         return db.execute("SELECT partition_key, state FROM runs ORDER BY position").fetchall()
@@ -147,21 +165,26 @@ def test_a_day_finished_before_the_kill_keeps_its_result(project, by):
     if by == "resume":
         code, _out, err = _phlo(project, "materialize", "--resume")
     else:
-        environment = {**os.environ, "PHLO_PROJECT_PATH": str(project)}
-        ran = subprocess.run(
-            [sys.executable, "-m", "phlo_dbos.runner", launch],
-            cwd=project,
-            env=environment,
-            capture_output=True,
-            text=True,
-            timeout=120,
-            check=False,
-        )
-        code, err = ran.returncode, ran.stderr
+        code, err = _run_as_the_worker_does(project, launch)
     assert code == 0, err
     assert _run_states(project) == [("2026-01-01", "success"), ("2026-01-02", "success")]
     assert _built(project) == ["daily 1", "daily 1", "daily 2"]
     assert not (project / ".phlo" / "dbos" / "runs.sqlite").exists()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows ends a process without asking it")
+def test_a_stop_is_told_from_a_death_even_while_the_project_loads(project):
+    process = _start(project, "materialize", "first+")
+    _until_second_is_running(project)
+    process.terminate()
+    process.communicate(timeout=60)
+    assert _starts_and_stops(project) == (1, 1)
+    _code, out, _err = _phlo(project, "status", "--json")
+    [launch] = json.loads(out)["data"]["interrupted"]
+    with (project / "workflows" / "shop.py").open("a", encoding="utf-8") as workflow:
+        workflow.write("\nimport os\n\nos._exit(9)\n")
+    assert _run_as_the_worker_does(project, launch)[0] == 9
+    assert _starts_and_stops(project) == (2, 1)
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows cannot send another process Ctrl-C")

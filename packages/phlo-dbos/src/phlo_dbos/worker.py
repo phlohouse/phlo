@@ -134,7 +134,7 @@ class Launcher:
             or (launch["launch_id"] not in idle_ids and launch["origin"] != "cli")
         )
         for launch in idle:
-            if launch["starts"] >= MAX_STARTS:
+            if launch["starts"] - launch["stops"] >= MAX_STARTS:
                 self._give_up(launch)
             elif (
                 # A schedule or watch waits for its last launch however old it
@@ -158,11 +158,12 @@ class Launcher:
     def _give_up(self, launch: dict[str, Any]) -> None:
         from phlo_dbos import reporting
 
-        message = f"its process died {launch['starts']} times without finishing"
+        deaths = launch["starts"] - launch["stops"]
+        message = f"its process died {deaths} times without finishing"
         _say(f"{launch['plan']['job']}: given up, {message}")
-        self._store.fail_launch(launch["launch_id"], message)
+        ended = self._store.fail_launch(launch["launch_id"], message)
         assets = self._store.assets_of(launch["launch_id"])
-        for run in self._store.runs_of(launch["launch_id"]):
+        for run in ended:
             reporting.run_ended(run, assets)
 
     def stop(self) -> None:

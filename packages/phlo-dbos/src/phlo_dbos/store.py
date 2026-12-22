@@ -38,6 +38,8 @@ launches = sa.Table(
     sa.Column("finished_at", sa.Float),
     # How often a runner started it: more than once means it was resumed.
     sa.Column("starts", sa.Integer, nullable=False, default=0),
+    # How often one stopped because it was asked to, which is no sign of trouble.
+    sa.Column("stops", sa.Integer, nullable=False, default=0),
     sa.Column("host", sa.Text),
     sa.Column("pid", sa.Integer),
     sa.Column("error", sa.Text),
@@ -152,6 +154,7 @@ class Store:
                     state="waiting",
                     created_at=time.time(),
                     starts=0,
+                    stops=0,
                 )
                 .on_conflict_do_nothing()
             ).rowcount
@@ -215,6 +218,15 @@ class Store:
                 ).scalar_one()
             )
 
+    def note_stop(self, launch_id: str) -> None:
+        """Note that the launch's runner is ending because it was asked to."""
+        with self._db.begin() as db:
+            db.execute(
+                sa.update(launches)
+                .where(launches.c.launch_id == launch_id)
+                .values(stops=launches.c.stops + 1)
+            )
+
     def finish_launch(self, launch_id: str, state: str, error: str | None = None) -> None:
         """End a launch; anything in it that never ended ends the same way."""
         now = time.time()
@@ -236,10 +248,20 @@ class Store:
                     .values(state=ended, finished_at=now)
                 )
 
-    def fail_launch(self, launch_id: str, message: str) -> None:
-        """End a launch nothing will run any more: everything left in it failed for ``message``."""
+    def fail_launch(self, launch_id: str, message: str) -> list[dict[str, Any]]:
+        """End a launch nothing will run any more: everything left in it failed for ``message``.
+
+        Returns the runs this ended; those that had ended before are left as they were.
+        """
         now = time.time()
         with self._db.begin() as db:
+            left = set(
+                db.execute(
+                    sa.select(runs.c.run_id).where(
+                        runs.c.launch_id == launch_id, runs.c.state.in_(UNFINISHED)
+                    )
+                ).scalars()
+            )
             for table in (asset_runs, runs):
                 values: dict[str, Any] = {"state": "failed", "finished_at": now}
                 if table is asset_runs:
@@ -250,6 +272,7 @@ class Store:
                     .values(**values)
                 )
         self.finish_launch(launch_id, "failed", message)
+        return [run for run in self.runs_of(launch_id) if run["run_id"] in left]
 
     # Runs and assets
 

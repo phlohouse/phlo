@@ -514,9 +514,17 @@ def _stop(session: Session, number: int) -> None:
         for row in session.store.runs_of(session.launch_id):
             if row["state"] == CANCELLED and row["started_at"]:
                 reporting.run_ended(row, [])
+    else:
+        with suppress(OperationalError):
+            session.store.note_stop(session.launch_id)
     session.emit("stopped", cancelled=cancel)
     session.locks.close()
     _leave(EXIT_CANCELLED if cancel else EXIT_INTERRUPTED)
+
+
+def note_start(store: Store, launch_id: str) -> int:
+    """Record this process as the launch's runner; returns how many it has had."""
+    return store.start_launch(launch_id, host=socket.gethostname(), pid=os.getpid())
 
 
 def run_launch(
@@ -527,8 +535,12 @@ def run_launch(
     locks: Locks,
     emit: Emit,
     settings: DbosSettings | None = None,
+    starts: int | None = None,
 ) -> str:
-    """Run (or resume) a :func:`claimed` launch in this process; returns its state."""
+    """Run (or resume) a :func:`claimed` launch in this process; returns its state.
+
+    ``starts`` is what :func:`note_start` returned, when the caller already noted it.
+    """
     global _session
     settings = settings or get_settings()
     launch = store.launch(launch_id)
@@ -547,7 +559,8 @@ def run_launch(
     requested: list[int] = []
     try:
         with _stop_signals(requested):
-            starts = store.start_launch(launch_id, host=socket.gethostname(), pid=os.getpid())
+            if starts is None:
+                starts = note_start(store, launch_id)
             if starts > 1:
                 session.remember_finished_units()
                 session.emit("resumed", starts=starts)

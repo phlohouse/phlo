@@ -17,9 +17,9 @@ def _could_not_load(store: Store, launch_id: str, job: str, error: Exception) ->
 
     message = f"The workflows could not be loaded: {error}"
     click.echo(f"[{job}] {message}", err=True)
-    store.fail_launch(launch_id, message)
+    ended = store.fail_launch(launch_id, message)
     assets = store.assets_of(launch_id)
-    for run in store.runs_of(launch_id):
+    for run in ended:
         reporting.run_ended(run, assets)
     return 1
 
@@ -45,6 +45,10 @@ def main(argv: list[str]) -> int:
         with engine.claimed(locks, launch_id):
             launch = store.launch(launch_id)
             job = launch["plan"]["job"] if launch else launch_id
+            starts = None
+            if launch and launch["finished_at"] is None:
+                # Counted before the project loads: that can be what kills it.
+                starts = engine.note_start(store, launch_id)
             try:
                 project = load_project()
             except Exception as exc:  # noqa: BLE001  # reason: recorded as the launch's failure
@@ -54,6 +58,7 @@ def main(argv: list[str]) -> int:
                 project=project,
                 store=store,
                 locks=locks,
+                starts=starts,
                 emit=LaunchPrinter(lambda line: click.echo(line), prefix=f"[{job}] "),
             )
         return 0 if state == "success" else 1

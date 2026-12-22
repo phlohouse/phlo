@@ -806,7 +806,7 @@ def test_a_groups_failure_names_an_asset_only_when_it_is_known_which() -> None:
 
 def test_a_check_of_a_grouped_asset_fails_only_that_asset() -> None:
     group = _group_step(1, built=["orders", "refunds", "later"])
-    check = _step("refunds", 2, check="sane", step="later, orders, refunds", error="not sane")
+    check = _step("refunds", 2, check="sane", error="not sane")
     tree = build_run_tree(RUN, [group, check])
     assert tree.steps[0].failed_asset == "refunds"
     assert tree.only({"refunds"}).failed and not tree.only({"orders"}).failed

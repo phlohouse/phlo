@@ -619,9 +619,10 @@ def _attach_check(
     last try, and its error, if any, fails the asset's step.
     """
     node.label = f"check {node.attributes['check']}"
-    node.attributes["asset"] = step_key(event)
     # A check of an asset built together with others belongs to their shared step.
-    step = steps.get(step_key(event)) or steps.get(str(_attributes(event).get("step")))
+    asset = step_key(event)
+    node.attributes["asset"] = asset
+    step = steps.get(asset) or next((s for s in steps.values() if asset in s.assets), None)
     if step is None:
         tree.loose.append(node)
         return

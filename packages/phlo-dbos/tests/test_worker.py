@@ -6,6 +6,7 @@ import time
 
 import pytest
 import sqlalchemy as sa
+from phlo.capabilities.specs import PartitionSpec
 
 from phlo_dbos import reporting, worker
 from phlo_dbos.engine import launch_lock
@@ -91,6 +92,25 @@ def test_an_interrupted_launch_goes_on_unless_it_is_old_or_keeps_dying(shop, lau
     assert _Process.started == [recent]
     assert shop.store.launch(broken)["state"] == "failed"
     assert shop.store.launch(old)["state"] == "running"
+
+
+def test_stopping_a_launch_on_request_does_not_count_as_dying(shop, launcher):
+    launch = shop.plan("a")
+    _set(shop, launch, starts=worker.MAX_STARTS, stops=1, state="running")
+    launcher.tick()
+    assert _Process.started == [launch]
+
+
+def test_giving_up_reports_only_the_runs_it_ended(shop, launcher, monkeypatch, asset):
+    shop.add(asset("daily", partitions=PartitionSpec(kind="daily")))
+    launch = shop.plan("daily", partitions=("2026-01-01", "2026-01-02"))
+    first, second = (run["run_id"] for run in shop.store.runs_of(launch))
+    shop.store.finish_run(first, "failed")
+    _set(shop, launch, starts=worker.MAX_STARTS, state="running")
+    reported = []
+    monkeypatch.setattr(reporting, "run_ended", lambda run, _assets: reported.append(run["run_id"]))
+    launcher.tick()
+    assert reported == [second]
 
 
 @pytest.mark.parametrize("folder", ["shop", "logs/target"])
