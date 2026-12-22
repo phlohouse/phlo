@@ -177,7 +177,7 @@ def backup_create(
             _alert_backup_failed(exc.message)
             raise
     if output_json:
-        click.echo(json_envelope(data=data))
+        click.echo(json_envelope(data=data, warnings=result.warnings))
         return
     click.echo(f"Backup {result.backup_id} created at {result.path}")
     if uploaded:
@@ -333,7 +333,9 @@ def backup_run(output_json: bool) -> None:
         _alert_backup_failed(str(exc), command="Scheduled backup (phlo backup run)")
         raise _fail(exc) from exc
     if output_json:
-        click.echo(json_envelope(data=record, status=record["status"]))
+        click.echo(
+            json_envelope(data=record, status=record["status"], warnings=record.get("warnings"))
+        )
         return
     if record["status"] == "skipped":
         click.echo(f"Skipped: {record.get('error')}")

@@ -62,6 +62,12 @@ class FakeStack:
         self.calls.append(("start", names))
         self._running = sorted({*self._running, *names})
 
+    unready: tuple[str, ...] = ()
+
+    def wait_healthy(self, services, timeout: float) -> list[str]:
+        self.calls.append(("wait", tuple(services)))
+        return [name for name in services if name in self.unready]
+
     def up(self, services, *, wait: bool = True) -> None:
         names = tuple(services)
         self.calls.append(("up", names))
@@ -212,6 +218,7 @@ def test_create_quiesces_writers_then_starts_exactly_them_again(tmp_path, fake_p
     assert [c for c in stack.calls if c[0] != "run"] == [
         ("stop", ("dagster", "minio")),
         ("start", ("dagster", "minio")),
+        ("wait", ("dagster", "minio")),
     ]
     assert result.path == tmp_path.resolve() / ".phlo" / "backups" / result.backup_id
     manifest = json.loads((result.path / "manifest.json").read_text())
@@ -220,6 +227,36 @@ def test_create_quiesces_writers_then_starts_exactly_them_again(tmp_path, fake_p
     assert manifest["images"]["postgres"] == "postgres:18"
     assert "phlo" in manifest["phlo_versions"]
     assert verify_backup(result.path).ok
+
+
+def test_create_keeps_the_backup_and_names_services_that_stay_unready(tmp_path, fake_parts) -> None:
+    project = _project(tmp_path)
+    stack = FakeStack(project, running=["dagster", "minio", "postgres"], model=_model(project))
+    stack.unready = ("dagster",)
+    messages: list[str] = []
+
+    result = create_backup(project, stack=stack, progress=messages.append)
+
+    assert verify_backup(result.path).ok
+    (warning,) = result.warnings
+    assert "dagster did not become ready" in warning
+    assert warning in messages
+
+
+def test_create_holds_the_lock_until_the_services_are_ready(tmp_path, fake_parts) -> None:
+    project = _project(tmp_path)
+    other = FakeStack(project, running=["postgres"], model=_model(project))
+
+    class WaitingStack(FakeStack):
+        def wait_healthy(self, services, timeout: float) -> list[str]:
+            with pytest.raises(engine.BackupBusy):
+                create_backup(project, stack=other)
+            return super().wait_healthy(services, timeout)
+
+    stack = WaitingStack(project, running=["minio", "postgres"], model=_model(project))
+    create_backup(project, stack=stack)
+
+    assert stack.calls[-1] == ("wait", ("minio",))
 
 
 def test_create_starts_a_stopped_postgres_only_for_the_dump(tmp_path, fake_parts) -> None:
@@ -810,6 +847,8 @@ def test_backup_engine_imports_without_posix_only_modules(monkeypatch):
     import sys
 
     monkeypatch.setitem(sys.modules, "fcntl", None)
+    # The import below replaces the package's ``engine`` attribute: put it back after.
+    monkeypatch.setattr("phlo.backup.engine", engine)
     monkeypatch.delitem(sys.modules, "phlo.backup.engine", raising=False)
     module = importlib.import_module("phlo.backup.engine")
     assert callable(module._project_lock)

@@ -321,6 +321,7 @@ def run_job(project_dir: Path, *, progress: Progress = lambda _message: None) ->
         record["backup_id"] = result.backup_id
         record["mode"] = result.manifest.get("mode")
         record["paused_services"] = result.manifest.get("paused_services")
+        record["warnings"] = list(result.warnings)
         store = configured_store(project_dir, progress=progress)
         if store is not None:
             record["remote_warnings"] = store.upload(result.path)
