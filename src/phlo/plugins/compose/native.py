@@ -80,23 +80,22 @@ class NativeProcessManager:
         return bool(service.dev and service.dev.get("command"))
 
     def _expand_env_vars(self, value: str, env: dict[str, str]) -> str:
-        """Expand ``${VAR}`` and ``${VAR:-default}`` placeholders in ``value``.
+        """Expand ``${VAR}``, ``${VAR:-default}`` and ``${VAR:?why}`` in ``value``.
 
-        Substitutes from ``env``; raise KeyError when a placeholder has neither a
-        matching env value nor a default.
+        As in Compose, ``:-`` and ``:?`` treat an empty value as missing. Raise
+        KeyError when a placeholder has neither a usable value nor a default.
         """
 
-        pattern = re.compile(r"\$\{([A-Z0-9_]+)(?::-([^}]*))?\}")
+        pattern = re.compile(r"\$\{([A-Z0-9_]+)(?::([-?])([^}]*))?\}")
 
         def repl(match: Match[str]) -> str:
             """Resolve a single environment placeholder match."""
 
-            var = match.group(1)
-            default = match.group(2)
-            if var in env:
+            var, operator, argument = match.groups()
+            if env.get(var) or (operator is None and var in env):
                 return env[var]
-            if default is not None:
-                return default
+            if operator == "-":
+                return argument
             raise KeyError(var)
 
         return pattern.sub(repl, value)
@@ -110,19 +109,26 @@ class NativeProcessManager:
 
         Return the NativeProcess handle, or None when the service is not supported.
         """
-        prepared = self._prepare_service_start(service, env_overrides)
-        if prepared is None:
+        try:
+            prepared = self._prepare_service_start(service, env_overrides)
+            if prepared is None:
+                return None
+            command, env, cwd = prepared
+            health_check_url = service.dev.get("health_check")
+            if isinstance(health_check_url, str):
+                health_check_url = self._expand_env_vars(health_check_url, env)
+        except KeyError as missing:
+            # A required ${NAME} with no value: nothing was launched yet.
+            logger.error(
+                "service_dev_value_unset", service_name=service.name, variable=missing.args[0]
+            )
             return None
-        command, env, cwd = prepared
         launched = self._launch_service_process(service, command, env, cwd)
         if launched is None:
             return None
         process, log_file, previous_signal_mask = launched
 
         try:
-            health_check_url = service.dev.get("health_check")
-            if isinstance(health_check_url, str):
-                health_check_url = self._expand_env_vars(health_check_url, env)
             native_process = NativeProcess(
                 name=service.name,
                 process=process,
@@ -171,17 +177,23 @@ class NativeProcessManager:
             logger.error("service_missing_dev_command", service_name=service.name)
             return None
 
-        # Build environment
+        # Build environment. The manifest's dev environment is expanded against
+        # the project's values too, so it can hand a project secret to a process
+        # under another name (SEAWEEDFS_SECRET_KEY as AWS_SECRET_ACCESS_KEY);
+        # the project's values still win over it.
         env = os.environ.copy()
+        overrides: dict[str, str] = {}
+        if env_overrides:
+            overrides = {k: self._expand_env_vars(v, env) for k, v in env_overrides.items()}
         if dev_env := dev_config.get("environment"):
+            context = {**env, **overrides}
             env.update(
                 {
-                    k: self._expand_env_vars(v, env) if isinstance(v, str) else str(v)
+                    k: self._expand_env_vars(v, context) if isinstance(v, str) else str(v)
                     for k, v in dev_env.items()
                 }
             )
-        if env_overrides:
-            env.update({k: self._expand_env_vars(v, env) for k, v in env_overrides.items()})
+        env.update(overrides)
 
         project_venv = self.project_root / ".venv"
         project_venv_bin = project_venv / "bin"

@@ -669,3 +669,50 @@ def test_published_source_falls_back_to_the_head_without_history() -> None:
 
     stack.nessie = unreachable
     assert stack.published_source("main") == "h" * 16
+
+
+def test_object_store_scenarios_kill_the_chosen_store() -> None:
+    """With --object-store seaweedfs, every scenario that killed MinIO kills SeaweedFS."""
+    swapped = crash.with_object_store(crash.SCENARIOS, ("seaweedfs",))
+    assert [s[0] for s in swapped] == [s[0] for s in crash.SCENARIOS]
+    killed = {name: services for name, _, services, _ in swapped}
+    assert killed["ingest: object store"] == ("seaweedfs",)
+    assert "minio" not in killed["approval: everything, then orchestrator"]
+    assert "seaweedfs" in killed["approval: everything, then orchestrator"]
+    assert killed["ingest: orchestrator"] == ("dagster",)
+
+
+def test_use_object_store_restarts_the_chosen_store(monkeypatch) -> None:
+    monkeypatch.setattr(crash, "ALL_SERVICES", crash.ALL_SERVICES)
+    crash._use_object_store(("seaweedfs",))
+    assert "seaweedfs" in crash.ALL_SERVICES
+    assert "minio" not in crash.ALL_SERVICES
+
+
+def test_object_store_option_defaults_to_minio() -> None:
+    assert crash.parse_args([]).object_store == "minio"
+    assert crash.parse_args(["--object-store", "seaweedfs"]).object_store == "seaweedfs"
+
+
+def test_swap_object_store_moves_a_fresh_project_off_minio(tmp_path, monkeypatch) -> None:
+    calls: list[list[str]] = []
+    monkeypatch.setattr(crash.subprocess, "run", lambda cmd, **_: calls.append(cmd))
+    (tmp_path / "phlo.yaml").write_text("name: p\n", encoding="utf-8")
+    phlo_calls: list[list[str]] = []
+    run = SimpleNamespace(
+        project_dir=tmp_path,
+        project_python=tmp_path / ".venv/bin/python",
+        phlo_source=ROOT,
+        phlo=lambda cmd, timeout: phlo_calls.append(cmd),
+        reload_env=dict,
+    )
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import run_golden_path as golden
+
+    crash._swap_object_store(run, golden, "seaweedfs")
+    assert run.object_store == "seaweedfs"
+    assert str(ROOT / "packages/phlo-seaweedfs") in calls[0]
+    config = (tmp_path / "phlo.yaml").read_text(encoding="utf-8")
+    assert "enabled: [seaweedfs]" in config and "disabled: [minio]" in config
+    assert phlo_calls[0][:2] == ["services", "init"]
+    assert golden._core_services(run) == ["postgres", "seaweedfs", "nessie", "trino", "dagster"]

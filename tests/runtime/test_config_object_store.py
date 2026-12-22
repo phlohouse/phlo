@@ -52,7 +52,7 @@ def test_the_selected_provider_answers_outside_the_stack(monkeypatch) -> None:
     )
     monkeypatch.setattr(
         "phlo.plugins.object_store.resolve_capability",
-        lambda family: SimpleNamespace(provider=provider),
+        lambda family, name=None: SimpleNamespace(provider=provider),
     )
     monkeypatch.setattr(
         "phlo.plugins.object_store.get_capability_registry",
@@ -64,7 +64,9 @@ def test_the_selected_provider_answers_outside_the_stack(monkeypatch) -> None:
 def test_a_selected_provider_that_is_not_installed_fails_closed(monkeypatch) -> None:
     from phlo.exceptions import PhloConfigError
 
-    monkeypatch.setattr("phlo.plugins.object_store.resolve_capability", lambda family: None)
+    monkeypatch.setattr(
+        "phlo.plugins.object_store.resolve_capability", lambda family, name=None: None
+    )
     monkeypatch.setattr("phlo.plugins.object_store.configured_capability_name", lambda family: "s3")
     monkeypatch.setattr(
         "phlo.plugins.object_store.get_capability_registry",
@@ -177,3 +179,75 @@ def test_clients_configure_themselves_for_s3_and_refuse_another_protocol_without
     monkeypatch.setattr(module, "selected_object_store", lambda: None)
     with pytest.raises(PhloConfigError, match="reached over gs://"):
         module.object_store_clients(gs)
+
+
+@pytest.mark.parametrize(
+    ("services", "expected"),
+    [
+        ({"enabled": ["store"], "disabled": ["minio"]}, "store"),
+        ({"enabled": ["store", "trino"]}, "store"),
+        ({"enabled": ["store", "minio"]}, None),
+        ({"enabled": ["store"], "disabled": ["store"]}, None),
+        ({}, None),
+    ],
+)
+def test_the_store_whose_service_phlo_yaml_enables_is_the_projects_store(
+    tmp_path, monkeypatch, services, expected
+) -> None:
+    """Clients on this machine follow the in-stack store the project switched on."""
+    from phlo.capabilities.registry import CapabilityRegistry
+    from phlo.capabilities.specs import ObjectStoreSpec
+    from phlo.config.env import use_project_root
+    from phlo.plugins import object_store
+
+    registry = CapabilityRegistry()
+    for name in ("minio", "store"):
+        registry.register(
+            "object_store",
+            ObjectStoreSpec(name=name, provider=SimpleNamespace(name=name), metadata={}),
+        )
+    monkeypatch.setattr(object_store, "get_capability_registry", lambda: registry)
+    monkeypatch.setattr(object_store, "configured_capability_name", lambda family: None)
+    monkeypatch.setattr(
+        object_store,
+        "resolve_capability",
+        lambda family, name=None: SimpleNamespace(provider=SimpleNamespace(name=name)),
+    )
+    (tmp_path / "phlo.yaml").write_text(yaml.safe_dump({"name": "p", "services": services}))
+    with use_project_root(tmp_path):
+        enabled = object_store.enabled_object_store()
+        assert (enabled is None) == (expected is None)
+        assert (object_store.selected_object_store() is None) == (expected is None)
+    if expected:
+        assert enabled.name == expected
+
+
+def test_a_generated_container_reaches_the_chosen_store_without_its_package(monkeypatch) -> None:
+    """The project's image holds only its own dependencies, so the stack's word is enough."""
+    from phlo.plugins.object_store import enabled_object_store
+
+    values = {
+        "PHLO_OBJECT_STORE_ROOT": "s3://lake",
+        "S3_ENDPOINT": "http://store:8333",
+        "AWS_REGION": "us-east-1",
+        "S3_PATH_STYLE_ACCESS": "true",
+        "AWS_ACCESS_KEY_ID": "phloadmin",
+        "AWS_SECRET_ACCESS_KEY": "generated",
+    }
+    for name, value in values.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(
+        "phlo.plugins.object_store.resolve_capability",
+        lambda *args: pytest.fail("no provider package is needed in the stack"),
+    )
+    # A store the stack merely includes is not one the project chose.
+    monkeypatch.setenv("PHLO_OBJECT_STORE_SELECTED", "false")
+    assert enabled_object_store() is None
+    monkeypatch.setenv("PHLO_OBJECT_STORE_SELECTED", "true")
+    store = enabled_object_store()
+    assert store is not None
+    assert store.addressing().root == "s3://lake"
+    access = store.s3_access()
+    assert (access.endpoint, access.access_key) == ("http://store:8333", "phloadmin")
+    assert (access.secret_key, access.secret_name) == ("generated", "AWS_SECRET_ACCESS_KEY")
+    assert "generated" not in repr(store)

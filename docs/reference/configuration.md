@@ -599,4 +599,4 @@ The default executor runs a run's steps on threads (up to 16 at once), because p
 
 ### Other package settings
 
-The remaining package settings classes are `AirbyteSettings`, `AlertingSettings`, `ClickHouseSettings`, `DbtSettings`, `DeltaSettings`, `KafkaSettings`, `LineageSettings`, `OpenMetadataSettings`, `PolarisSettings`, `RustfsSettings`, `SlingSettings`, and `SupersetSettings`. Their fields and aliases are defined in the corresponding `packages/<package>/src/<module>/settings.py` file.
+The remaining package settings classes are `AirbyteSettings`, `AlertingSettings`, `ClickHouseSettings`, `DbtSettings`, `DeltaSettings`, `KafkaSettings`, `LineageSettings`, `OpenMetadataSettings`, `PolarisSettings`, `RustfsSettings`, `SeaweedfsSettings`, `SlingSettings`, and `SupersetSettings`. Their fields and aliases are defined in the corresponding `packages/<package>/src/<module>/settings.py` file.

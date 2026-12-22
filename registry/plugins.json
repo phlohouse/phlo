@@ -136,6 +136,16 @@
       "verified": true,
       "core": true
     },
+    "seaweedfs": {
+      "type": "service",
+      "package": "phlo-seaweedfs",
+      "description": "SeaweedFS S3-compatible object storage for data lake",
+      "author": "Phlo Team",
+      "homepage": "https://github.com/iamgp/phlo/tree/main/packages/phlo-seaweedfs",
+      "tags": ["core", "storage", "s3"],
+      "verified": true,
+      "core": false
+    },
     "rustfs": {
       "type": "service",
       "package": "phlo-rustfs",

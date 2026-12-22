@@ -34,6 +34,13 @@ def _uses_ducklake(config: Mapping[str, object]) -> bool:
     return cast(Mapping[str, object], defaults).get("table_store") == "ducklake"
 
 
+def _has_own_keys(context: ConnectContext) -> bool:
+    return any(
+        name in context.env
+        for name in ("DUCKLAKE_S3_ACCESS_KEY_ID", "DUCKLAKE_S3_SECRET_ACCESS_KEY")
+    )
+
+
 class DuckLakeConnectEndpoint:
     """Describe the project's DuckLake for tools outside the stack."""
 
@@ -79,11 +86,15 @@ class DuckLakeConnectEndpoint:
                 properties[f"s3_{key}"] = str(value).lower() if isinstance(value, bool) else value
             if settings.ducklake_s3_credential_chain:
                 properties["s3_provider"] = "credential_chain"
-            else:
-                own = "DUCKLAKE_S3_SECRET_ACCESS_KEY" in context.env or (
-                    "DUCKLAKE_S3_ACCESS_KEY_ID" in context.env
+            elif not _has_own_keys(context) and (access := settings.bundled_access(data_path)):
+                credential = ConnectCredential(
+                    sign_in="access_key",
+                    access="read",
+                    user=access.access_key,
+                    secret=access.secret_name,
                 )
-                prefix = "DUCKLAKE_S3_" if own else "S3_"
+            else:
+                prefix = "DUCKLAKE_S3_" if _has_own_keys(context) else "S3_"
                 secret = f"{prefix}SECRET_ACCESS_KEY"
                 properties["s3_key_id_secret"] = f"{prefix}ACCESS_KEY_ID"
                 credential = ConnectCredential(

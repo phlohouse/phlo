@@ -439,6 +439,13 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 - Applicable gates: none.
 - Blockers: none.
 
+### `phlo-seaweedfs`
+
+- Target profile: `optional`; target status: `preview`.
+- Current maturity: `preview`; readiness: `not gated`.
+- Applicable gates: none.
+- Blockers: none.
+
 ### `phlo-sling`
 
 - Target profile: `optional`; target status: `supported`.
@@ -858,6 +865,13 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 
 - Target profile: `optional`; target status: `supported`.
 - Current maturity: `alpha`; readiness: `not gated`.
+- Applicable gates: none.
+- Blockers: none.
+
+### `seaweedfs`
+
+- Target profile: `optional`; target status: `preview`.
+- Current maturity: `preview`; readiness: `not gated`.
 - Applicable gates: none.
 - Blockers: none.
 

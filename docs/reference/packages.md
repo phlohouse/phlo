@@ -52,6 +52,7 @@ Each package's support status (supported, preview, or development only), whether
 | `phlo-polaris` | Polaris catalog |
 | `phlo-prometheus` | Metrics storage |
 | `phlo-rustfs` | S3-compatible object storage |
+| `phlo-seaweedfs` | S3-compatible object storage, with or without Docker |
 | `phlo-s3` | S3 bucket outside the stack |
 | `phlo-gcs` | Google Cloud Storage bucket outside the stack |
 | `phlo-azure` | Azure storage container outside the stack |
@@ -302,6 +303,12 @@ Provides RustFS object-storage integration and service metadata. Install with `u
 
 **Enable:** Run `phlo services add --service rustfs`. **Settings:** Set `RUSTFS_API_PORT`, default `9000`, and `RUSTFS_CONSOLE_PORT`, default `9001`, through `RustfsSettings`. **Runs through Dagster as:** Object storage used by provider assets.
 
+## phlo-seaweedfs
+
+Provides SeaweedFS object storage (`weed mini`) and service metadata. Install with `uv add phlo-seaweedfs`. Support tier: preview. Settings class: `SeaweedfsSettings`. Services: `seaweedfs`.
+
+**Enable:** Add `seaweedfs` to `services.enabled` in `phlo.yaml`, which puts it in place of MinIO, or run it without Docker with `phlo services start --native --service seaweedfs` once the `weed` binary is installed. **Settings:** Set `SEAWEEDFS_S3_PORT`, default `8333`, through `SeaweedfsSettings`. **Runs through Dagster as:** Object storage used by provider assets.
+
 ## phlo-s3
 
 Keeps tables and staged files in an Amazon S3 bucket or an S3-compatible service outside the stack, in place of MinIO. Install with `uv add "phlo[s3]"`. Support tier: supported optional. Service: `s3` (external, no container). Object store capability: `s3`.
@@ -388,6 +395,7 @@ Provides the first-party testing harness used by packages and repository test su
 | `phlo-polaris` | Catalog integration | [README](../../packages/phlo-polaris/README.md) |
 | `phlo-prometheus` | Prometheus service | [README](../../packages/phlo-prometheus/README.md) |
 | `phlo-rustfs` | Object storage and service | [README](../../packages/phlo-rustfs/README.md) |
+| `phlo-seaweedfs` | Object storage and service | [README](../../packages/phlo-seaweedfs/README.md) |
 | `phlo-s3` | Object storage outside the stack | [README](../../packages/phlo-s3/README.md) |
 | `phlo-gcs` | Object storage outside the stack | [README](../../packages/phlo-gcs/README.md) |
 | `phlo-azure` | Object storage outside the stack | [README](../../packages/phlo-azure/README.md) |

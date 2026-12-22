@@ -1,0 +1,53 @@
+[build-system]
+build-backend = "setuptools.build_meta"
+requires = [
+    "setuptools>=77",
+    "wheel",
+]
+
+[project]
+dependencies = ["botocore>=1.40", "phlo>=0.20.0,<0.21"]
+description = "SeaweedFS service plugin for Phlo"
+name = "phlo-seaweedfs"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+version = "0.1.0"
+
+[[project.authors]]
+email = "team@phlo.dev"
+name = "Phlo Team"
+
+[project.entry-points."phlo.plugins.resources"]
+seaweedfs = "phlo_seaweedfs.plugin:SeaweedfsResourceProvider"
+
+[project.entry-points."phlo.plugins.services"]
+seaweedfs = "phlo_seaweedfs.plugin:SeaweedfsServicePlugin"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "ruff>=0.1.0",
+]
+
+[project.readme]
+content-type = "text/plain"
+text = "SeaweedFS S3-compatible object storage service plugin for Phlo."
+
+[tool.ruff]
+extend = "../../pyproject.toml"
+line-length = 100
+target-version = "py312"
+
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.package-data]
+phlo_seaweedfs = ["service.yaml"]
+
+[tool.setuptools.package-dir]
+"" = "src"
+
+[tool.setuptools.packages.find]
+where = ["src"]

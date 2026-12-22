@@ -80,6 +80,7 @@ notebooks = [
 ]
 prometheus = ["phlo-prometheus>=0.17.0,<0.18"]
 rustfs = ["phlo-rustfs>=0.17.0,<0.18"]
+seaweedfs = ["phlo-seaweedfs>=0.1.0,<0.2"]
 s3 = ["phlo-s3>=0.1.0,<0.2"]
 sling = ["phlo-sling>=0.17.0,<0.18"]
 snowflake = ["phlo-snowflake>=0.1.0,<0.2"]

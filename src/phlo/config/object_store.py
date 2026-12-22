@@ -24,7 +24,7 @@ Cloud Storage, configures those clients itself: its provider implements
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Protocol, runtime_checkable
 from urllib.parse import urlsplit
@@ -33,6 +33,9 @@ ROOT_ENV = "PHLO_OBJECT_STORE_ROOT"
 ENDPOINT_ENV = "S3_ENDPOINT"
 REGION_ENV = "AWS_REGION"
 PATH_STYLE_ENV = "S3_PATH_STYLE_ACCESS"
+# "true" when phlo.yaml switched the bound store on by name.
+SELECTED_ENV = "PHLO_OBJECT_STORE_SELECTED"
+SECRET_KEY_ENV = "AWS_SECRET_ACCESS_KEY"
 
 # The bundled MinIO: one "lake" bucket, path-style requests, the default region.
 BUNDLED_ROOT = "s3://lake"
@@ -90,6 +93,33 @@ class AddressableObjectStore(Protocol):
     """An ``object_store`` provider that says where its data lives."""
 
     def addressing(self) -> ObjectStoreAddressing: ...
+
+
+@dataclass(frozen=True, slots=True)
+class S3Access:
+    """How a client in this process reaches an S3 store, with the store's own keys.
+
+    ``secret_name`` is the project secret ``secret_key`` comes from, for messages
+    and recipes that name it without printing it.
+    """
+
+    endpoint: str
+    access_key: str
+    secret_key: str = field(repr=False)
+    secret_name: str
+
+
+@runtime_checkable
+class S3AccessibleObjectStore(Protocol):
+    """An ``object_store`` provider that hands clients its address and keys.
+
+    A store that runs with the stack implements it: inside the stack the
+    endpoint is the service's own address, on this machine the one it is
+    published on. The keys are the store's; a key this process can't read is
+    empty, and the caller refuses to go on without it.
+    """
+
+    def s3_access(self) -> S3Access: ...
 
 
 @runtime_checkable
@@ -229,6 +259,42 @@ def addressing_from_environment(env: Mapping[str, str]) -> ObjectStoreAddressing
     )
 
 
+@dataclass(frozen=True, slots=True)
+class StackObjectStore:
+    """The bound ``object_store`` role as a generated container's environment gives it.
+
+    It needs no provider package: a container that runs only the project's own
+    dependencies reaches the store all the same.
+    """
+
+    _addressing: ObjectStoreAddressing
+    _access: S3Access
+
+    def addressing(self) -> ObjectStoreAddressing:
+        """Where the bound store keeps its data."""
+        return self._addressing
+
+    def s3_access(self) -> S3Access:
+        """The bound store's address in the stack and the keys the stack handed over."""
+        return self._access
+
+
+def selected_store_from_environment(env: Mapping[str, str]) -> StackObjectStore | None:
+    """The in-stack store phlo.yaml switched on, for a generated container, else None."""
+    addressing = addressing_from_environment(env)
+    if addressing is None or not _true(env.get(SELECTED_ENV, "")):
+        return None
+    return StackObjectStore(
+        addressing,
+        S3Access(
+            endpoint=addressing.endpoint,
+            access_key=env.get("AWS_ACCESS_KEY_ID", "").strip(),
+            secret_key=env.get(SECRET_KEY_ENV, "").strip(),
+            secret_name=SECRET_KEY_ENV,
+        ),
+    )
+
+
 def bundled_addressing() -> ObjectStoreAddressing:
     """The bundled MinIO layout: one path-style ``lake`` bucket."""
     return ObjectStoreAddressing(
@@ -245,6 +311,9 @@ __all__ = [
     "ListedObject",
     "ObjectListPage",
     "CheckableObjectStore",
+    "S3Access",
+    "S3AccessibleObjectStore",
+    "StackObjectStore",
     "ObjectStoreUnreachable",
     "BUNDLED_ENDPOINT",
     "BUNDLED_REGION",
@@ -255,4 +324,5 @@ __all__ = [
     "configured_protocol",
     "bundled_addressing",
     "parse_location",
+    "selected_store_from_environment",
 ]

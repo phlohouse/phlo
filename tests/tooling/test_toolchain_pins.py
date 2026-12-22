@@ -201,6 +201,7 @@ def test_releasex_prepares_derived_workspace_versions_transactionally() -> None:
                 "phlo-nessie",
                 "phlo-minio",
                 "phlo-rustfs",
+                "phlo-seaweedfs",
                 "phlo-dlt",
                 "phlo-dbt",
                 "phlo-files",
