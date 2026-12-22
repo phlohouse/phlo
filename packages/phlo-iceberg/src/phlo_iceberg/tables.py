@@ -148,7 +148,7 @@ def _snapshot_sizes(table) -> dict[str, int]:
             "table_bytes": summary.get("total-files-size"),
         }
         return {name: int(size) for name, size in sizes.items() if isinstance(size, str)}
-    except Exception:  # noqa: BLE001 - snapshot introspection must not break writes
+    except (AttributeError, TypeError, ValueError):
         return {}
 
 
