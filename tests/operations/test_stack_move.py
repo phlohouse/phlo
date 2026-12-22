@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -40,6 +40,7 @@ class RecordedCommands:
         self.loads: list[dict[str, Any]] = []
         self.ran = True
         self.load_at_start = False
+        self.on_init: Callable[[], Any] = lambda: None
 
     def _step(self, step: str) -> None:
         packages = (self.root / "pyproject.toml").read_text()
@@ -55,6 +56,8 @@ class RecordedCommands:
             if self.load_at_start:
                 now = datetime.now(UTC).isoformat()
                 self.loads = [{"asset": "a", "partition": None, "loaded_at": now}]
+        elif args[:2] == ("services", "init") and "old" not in self.steps[-1]:
+            self.on_init()
         elif args[:2] == ("services", "stop"):
             self.up = False
         elif args[:3] == ("migrate", "history", "save"):
@@ -185,6 +188,21 @@ def test_one_reason_is_said_once_for_all_its_tables(root: Path) -> None:
     commands.tables = [_table("a", "failed", "no answer"), _table("b", "failed", "no answer")]
     with pytest.raises(StackMoveError, match="copied: a, b: no answer$"):
         _move(root, commands)
+
+
+@pytest.mark.parametrize("before", [None, "ours"])
+def test_a_failed_move_leaves_no_authorization_of_the_new_stack(
+    root: Path, before: str | None
+) -> None:
+    roles = root / ".phlo" / "authorization" / "roles.yaml"
+    roles.parent.mkdir(parents=True)
+    if before:
+        roles.write_text(before)
+    commands = RecordedCommands(root, fail_at=START, times=2)
+    commands.on_init = lambda: roles.write_text("new")
+    with pytest.raises(StackMoveError):
+        _move(root, commands)
+    assert (roles.read_text() if roles.exists() else None) == before
 
 
 def test_the_next_try_may_replace_only_what_a_failed_move_wrote(root: Path) -> None:

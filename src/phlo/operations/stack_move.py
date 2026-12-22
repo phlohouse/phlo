@@ -40,7 +40,15 @@ from phlo.operations.run_history import history_dir
 # a busy machine. Giving up on it would throw the copied tables away.
 _START = ("services", "start", "--ready-timeout", "300")
 _MOVES = Path(".phlo") / "state" / "stack-moves"
-_FILES = ("pyproject.toml", "uv.lock", "phlo.yaml")
+# A project's first `phlo services init` sets up its API and web UI in phlo.yaml and
+# the two authorization files together, and leaves both out when it finds only these.
+_FILES = (
+    "pyproject.toml",
+    "uv.lock",
+    "phlo.yaml",
+    ".phlo/authorization/roles.yaml",
+    ".phlo/authorization/policies.yaml",
+)
 _COPY_RESULT = "copy.json"
 
 
@@ -261,6 +269,7 @@ class StackMove:
         kept = self._folder(record) / "files"
         for name in _FILES:
             if (kept / name).is_file():
+                (self.root / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(kept / name, self.root / name)
             else:
                 (self.root / name).unlink(missing_ok=True)
@@ -285,6 +294,7 @@ class StackMove:
         kept.mkdir(parents=True, mode=0o700)
         for name in _FILES:
             if (self.root / name).is_file():
+                (kept / name).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(self.root / name, kept / name)
 
     def _save(self, record: MoveRecord) -> None:
