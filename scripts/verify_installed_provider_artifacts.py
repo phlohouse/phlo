@@ -394,6 +394,19 @@ def select_buildable_services(
     return [service for family in list(families.values())[start:stop] for service in family]
 
 
+def tag_prebuilt_images(compose: dict[str, Any], prebuilt: list[str]) -> frozenset[str]:
+    """Give each ``SERVICE=IMAGE`` image the name Compose uses and return those names."""
+    names = set()
+    for entry in prebuilt:
+        service, separator, image = entry.partition("=")
+        name = ((compose.get("services") or {}).get(service) or {}).get("image")
+        if not separator or not image or not name:
+            raise ValueError(f"--prebuilt-image needs a rendered SERVICE=IMAGE, not {entry!r}")
+        subprocess.run(["docker", "tag", image, name], check=True)
+        names.add(name)
+    return frozenset(names)
+
+
 def build_shard(
     compose: dict[str, Any],
     *,
@@ -402,6 +415,7 @@ def build_shard(
     shard_index: int,
     shard_count: int,
     env: dict[str, str],
+    prebuilt: frozenset[str] = frozenset(),
 ) -> list[dict[str, Any]]:
     """Docker-compose-build this shard's buildable services and report pass/fail per service."""
     selected = select_buildable_services(compose, shard_index=shard_index, shard_count=shard_count)
@@ -432,8 +446,13 @@ def build_shard(
     # Image families build side by side; aliases of one image build in turn, so
     # they reuse the layers of the first. The health checks start dependencies
     # from other shards too, so those images build here as well instead of one
-    # by one later; their own shard reports them.
-    dependencies = buildable_dependencies(compose, [name for name, _config in selected])
+    # by one later; their own shard reports them. An image the job already built
+    # from this checkout is not built again.
+    dependencies = [
+        (name, config)
+        for name, config in buildable_dependencies(compose, [name for name, _ in selected])
+        if config.get("image") not in prebuilt
+    ]
     families: dict[str, list[tuple[str, dict[str, Any]]]] = {}
     for name, config in [*selected, *dependencies]:
         families.setdefault(build_family(config), []).append((name, config))
@@ -451,8 +470,12 @@ def health_shard(
     shard_index: int,
     shard_count: int,
     env: dict[str, str],
+    built: bool = False,
 ) -> list[dict[str, Any]]:
-    """Exercise declared container health checks without treating them as runtime acceptance."""
+    """Exercise declared container health checks without treating them as runtime acceptance.
+
+    ``built`` says that ``build_shard`` already built every image these services start.
+    """
     selected = select_buildable_services(compose, shard_index=shard_index, shard_count=shard_count)
     results = []
     command = None
@@ -470,7 +493,7 @@ def health_shard(
                 "up",
                 # Dependencies from another shard run this checkout's code, not
                 # the published image, so health evidence matches the build.
-                "--build",
+                *([] if built else ["--build"]),
                 "--detach",
                 "--wait",
                 "--wait-timeout",
@@ -561,6 +584,7 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
             {"service": name, "image": value.get("image"), "build": value.get("build")}
             for name, value in (compose.get("services") or {}).items()
         ]
+        prebuilt = tag_prebuilt_images(compose, getattr(args, "prebuilt_image", None) or [])
         builds = (
             build_shard(
                 compose,
@@ -569,6 +593,7 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
                 shard_index=args.docker_shard_index,
                 shard_count=args.docker_shard_count,
                 env=container_env,
+                prebuilt=prebuilt,
             )
             if args.include_docker_builds
             else []
@@ -584,6 +609,7 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
                 shard_index=args.docker_shard_index,
                 shard_count=args.docker_shard_count,
                 env=container_env,
+                built=args.include_docker_builds,
             )
             if args.include_docker_health
             else []
@@ -629,6 +655,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--constraints", type=Path, help="Lock external dependencies for CI checks")
     parser.add_argument("--docker-shard-index", type=int, default=0)
     parser.add_argument("--docker-shard-count", type=int, default=1)
+    parser.add_argument(
+        "--prebuilt-image",
+        action="append",
+        metavar="SERVICE=IMAGE",
+        help="Start this image, already built from the checkout, for a service of another shard",
+    )
     parser.add_argument("--keep-temp", action="store_true")
     args = parser.parse_args(argv)
     if not 0 <= args.docker_shard_index < args.docker_shard_count:
