@@ -27,7 +27,6 @@ Accepted (2026-12-22).
 - phlo-transform has to run on a user's machine, so its engine is published for macOS and Windows as well as Linux, in the same pinned image, and downloaded on first use.
 - A move needs disk space for one more copy of the tables, and builds the new stack's images before it copies.
 - A puddle has no Observatory: that needs Docker.
-- `phlo try` runs dbt models on Dagster only, so a puddle or a pond has it when it is started with `--orchestrator dagster --transform dbt`. Elsewhere it says so and runs nothing.
 
 ## Alternatives considered
 

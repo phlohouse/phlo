@@ -1,5 +1,5 @@
 {
-  "field_count": 408,
+  "field_count": 409,
   "model_count": 61,
   "models": [
     {
@@ -4928,6 +4928,17 @@
             "PHLO_TRANSFORM_ROOT"
           ],
           "name": "root",
+          "required": false
+        },
+        {
+          "alias": "AliasChoices(choices=['PHLO_STATE_URL'])",
+          "annotation": "str | None",
+          "default": null,
+          "description": "Where the engine remembers what it built: a SQLite file or a postgresql:// address; a file in the project when unset.",
+          "environment_names": [
+            "PHLO_STATE_URL"
+          ],
+          "name": "state_url",
           "required": false
         },
         {

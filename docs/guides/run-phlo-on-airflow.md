@@ -51,7 +51,7 @@ uv run phlo materialize --select group:shop --partition-range 2026-12-01..2026-1
 uv run phlo status                                  # latest run of each asset
 ```
 
-Selections take asset keys separated by commas or spaces, `key+` (and downstream), `+key` (and upstream), `group:<name>`, `kind:<kind>` and `tag:<key>=<value>`. Runs go upstream first and each is awaited before the next starts. Partitioned assets run once per partition; an omitted `--partition` builds the latest complete day, as on Dagster.
+Selections take asset keys separated by commas or spaces, `key+` (and downstream), `+key` (and upstream), `group:<name>`, `kind:<kind>`, `tag:<key>=<value>` and `'*'` (every asset). Runs go upstream first and each is awaited before the next starts. Partitioned assets run once per partition; an omitted `--partition` builds the latest complete day, as on Dagster.
 
 A failed run prints its cause from the run journal:
 

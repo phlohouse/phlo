@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from typing import Any
 
+from phlo.capabilities.interfaces import PrivateRunResult
 from phlo.capabilities.load_history import AssetLoad
 from phlo.capabilities.orchestrator_reads import OrchestratorReadModelSpec
 from phlo.capabilities.specs import (
@@ -58,6 +59,14 @@ class DbosOrchestratorAdapter(OrchestratorAdapterPlugin):
         from phlo_dbos.load_history import accept_loads
 
         return accept_loads(loads)
+
+    def run_privately(
+        self, assets: Sequence[str], *, ref: str, partition: str | None = None
+    ) -> PrivateRunResult:
+        """Run ``assets`` on a private copy of the lake (``PrivateRunOrchestrator``)."""
+        from phlo_dbos.private_run import run_privately
+
+        return run_privately(assets, ref=ref, partition=partition)
 
     def run_ref_tag_services(self) -> frozenset[str]:
         """Launches keep the ``phlo/ref`` tag they were made with in their plan."""

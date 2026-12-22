@@ -83,12 +83,18 @@ def failure_events(run: Mapping[str, Any], assets: Iterable[Mapping[str, Any]]) 
 
 
 def run_ended(run: Mapping[str, Any], assets: Iterable[Mapping[str, Any]]) -> None:
-    """Note a run's result, which ``phlo logs`` reads, and send its alerts."""
+    """Note a run's result, which ``phlo logs`` reads, and send its alerts.
+
+    A run on a private copy sends none: nothing live failed.
+    """
+    from phlo.config.process import get_process_settings
+
     try:
         _emit_run(run)
     except Exception as exc:  # noqa: BLE001  # reason: noting the result must never fail the run
         logger.warning("dbos_run_end_not_noted", run_id=run["run_id"], error=str(exc))
-    send(failure_events(run, assets))
+    if not get_process_settings().phlo_private_run:
+        send(failure_events(run, assets))
 
 
 def _emit_run(run: Mapping[str, Any]) -> None:

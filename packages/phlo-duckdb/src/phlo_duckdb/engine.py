@@ -440,13 +440,15 @@ class DuckDBEngine:
             has_more=len(rows) > page,
         )
 
-    def engine_session(self, *, read_only: bool = False) -> EngineSession:
+    def engine_session(self, *, read_only: bool = False, ref: str | None = None) -> EngineSession:
         """Describe a DuckDB session on the table store (``SessionQueryEngine``).
 
         DuckDB runs in the caller's process, so the session is its setup SQL:
-        the table store attached and selected, as ``connect`` does here.
+        the table store attached and selected, as ``connect`` does here. For a
+        private copy (``ref``) only the copy is attached, under the live
+        catalog's name, so nothing in the session can reach the live tables.
         """
-        attachment = table_store_attachment(read_only=read_only)
+        attachment = table_store_attachment(read_only=read_only, ref=ref)
         return EngineSession(
             dialect=ENGINE_NAME,
             catalog=attachment.alias,

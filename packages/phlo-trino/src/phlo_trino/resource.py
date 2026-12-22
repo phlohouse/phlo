@@ -708,12 +708,12 @@ class TrinoResource:
                 raise
         return True
 
-    def engine_session(self, *, read_only: bool = False) -> EngineSession:
+    def engine_session(self, *, read_only: bool = False, ref: str | None = None) -> EngineSession:
         """Describe the Trino session another SQL tool opens (``SessionQueryEngine``).
 
         Trino has no read-only session; ``read_only`` callers rely on the
-        catalog's own grants. The catalog is the base one: ref-owned catalogs
-        come from ``provision_ref_query_catalog``.
+        catalog's own grants. The catalog is the base one, or the one
+        ``provision_ref_query_catalog`` makes for ``ref``.
         """
         del read_only
         settings = get_trino_settings()
@@ -725,7 +725,11 @@ class TrinoResource:
             endpoint=f"{settings.trino_scheme()}://{host}:{port}",
             user=credentials[0] if credentials else self.user,
             password=credentials[1] if credentials else None,
-            catalog=self.catalog or config.trino_catalog,
+            catalog=(
+                self.provision_ref_query_catalog(ref)
+                if ref
+                else self.catalog or config.trino_catalog
+            ),
             ca_file=getattr(settings, "_ca_file", None) or None,
         )
 

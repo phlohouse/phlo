@@ -374,6 +374,14 @@ def test_dbt_builds_a_private_copy_with_only_the_copy_attached(
     assert attached["path"].endswith(f"{REF}.duckdb")
 
 
+def test_a_session_on_a_private_copy_attaches_only_the_copy(attachment: EngineAttachment) -> None:
+    session = DuckDBEngine().engine_session(ref=REF)
+    setup = "\n".join(session.setup_sql)
+    assert session.catalog == "lake"
+    assert f'{REF}.duckdb\' AS "lake"' in setup
+    assert attachment.path not in setup
+
+
 def test_a_store_that_does_not_answer_does_not_show_its_password() -> None:
     class Refused:
         def execute(self, statement: str) -> None:

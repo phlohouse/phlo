@@ -6,16 +6,15 @@ JSON files.
 
 from __future__ import annotations
 
-import json
 import sys
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from contextlib import suppress
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 from phlo.logging import get_logger
+from phlo.orchestrators.private_runs import answer_request, note_private_run
 
 from phlo_dagster.private_run import ASSET_ERRORS_METADATA
 
@@ -135,7 +134,7 @@ def _execute(request: Mapping[str, Any]) -> dict[str, Any]:
     from phlo_dagster.adapter import asset_key_from_string
     from phlo_dagster.framework import definitions
     from phlo_dagster.partition_keys import last_daily_partition_key
-    from phlo_dagster.run_end import note_private_run, note_run_end
+    from phlo_dagster.run_end import note_run_end
 
     names = [str(name) for name in request["assets"]]
     keys = [asset_key_from_string(name) for name in names]
@@ -154,7 +153,7 @@ def _execute(request: Mapping[str, Any]) -> dict[str, Any]:
         raise SystemExit("A partition was given, but none of the assets are partitioned")
     run_id = str(uuid.uuid4())
     started = datetime.now(UTC)
-    note_private_run(run_id)
+    note_private_run(run_id, producer="dagster")
     with DagsterInstance.ephemeral() as instance:
         result = job.execute_in_process(
             instance=instance,
@@ -193,13 +192,5 @@ def _execute(request: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    """Run the request file and write the result file."""
-    request, result = sys.argv[1:] if argv is None else argv
-    payload = _execute(json.loads(Path(request).read_text(encoding="utf-8")))
-    Path(result).write_text(json.dumps(payload), encoding="utf-8")
-    return 0
-
-
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(answer_request(_execute))
