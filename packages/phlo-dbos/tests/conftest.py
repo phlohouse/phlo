@@ -125,9 +125,11 @@ def _measure_child_processes(tmp_path_factory: pytest.TempPathFactory) -> Iterat
     config = tmp_path_factory.mktemp("coverage") / "coveragerc"
     config.write_text(
         "[run]\nbranch = true\nparallel = true\nsigterm = true\n"
-        f"data_file = {Path(data_file).resolve()}\nsource = {source}\n",
+        f"source = {source}\n",
         encoding="utf-8",
     )
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("COVERAGE_PROCESS_START", str(config))
+        # The processes run in the test's project, and CI's path is relative.
+        patch.setenv("COVERAGE_FILE", str(Path(data_file).resolve()))
         yield
