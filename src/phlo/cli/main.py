@@ -114,7 +114,7 @@ _BUILTIN_COMMANDS = {
     ),
     "metrics": (
         "phlo.cli.commands.metrics:metrics_group",
-        "Pipeline and data metrics exposure.",
+        "How recent runs went: counts, durations, and data written.",
     ),
     "migrate": ("phlo.cli.commands.migrate:migrate_group", "Data migration commands."),
     "operations": (
