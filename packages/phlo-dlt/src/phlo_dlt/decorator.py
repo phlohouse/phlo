@@ -70,6 +70,7 @@ from phlo.capabilities.specs import IsolatedWriteSpec
 from phlo.contracts import SLA, Consumer, normalize_consumers, serialize_consumers, serialize_sla
 from phlo.exceptions import PhloConfigError
 from phlo.ingest_policies import OnSchemaChange, resolve_ingest_policies
+from phlo.ingest_policies.rejected_rows import REJECTED_CHECK_NAME, rejected_table_name
 from phlo.logging import log_event
 from phlo.operations.parquet_validation import ValidationMode
 from phlo.retention import normalize_retention, retention_metadata
@@ -336,6 +337,7 @@ def phlo_ingestion(
     retention: Mapping[str, Any] | None = None,
     pii: Mapping[str, Literal["hash", "drop", "redact"]] | None = None,
     change_tracking: bool | Mapping[str, Any] | None = None,
+    rejected_rows: bool | Mapping[str, Any] | None = None,
     approve: bool = False,
     validation_mode: ValidationMode = "materialized",
     validation_batch_size: int = 65_536,
@@ -425,6 +427,13 @@ def phlo_ingestion(
           and ``current_view`` (a ``<namespace>_current.<table>`` view of live
           rows). It needs ``merge_strategy="merge"``, one ``unique_key`` column
           and a table store that declares these merge policies (DuckLake does).
+        - `rejected_rows` loads the good rows of a batch and keeps the bad ones in
+          ``<table>_rejected``, each with the row as JSON and the rules it broke.
+          ``True`` turns it on; ``{"max_percent": 5}`` also fails the load, writing
+          nothing, when more than 5% of its rows are bad. A load where every row
+          is bad always fails, and so does a failure that is not about one row,
+          such as a missing column. It needs a `validation_schema`. Omitted,
+          one bad row fails the load.
         - `approve` holds publication until a person approves the run's audited
           WAP candidate (``phlo wap approve`` or Observatory). It needs WAP;
           a non-WAP run of the asset is refused before anything is written.
@@ -567,11 +576,19 @@ def phlo_ingestion(
         unique_key=unique_key,
         approve=approve,
         change_tracking=change_tracking,
+        rejected_rows=rejected_rows,
     )
     if policies.change_tracking is not None and merge_strategy != "merge":
         raise PhloConfigError(
             message=f"change_tracking needs merge_strategy='merge', not {merge_strategy!r}",
             suggestions=["Set merge_strategy='merge' or remove change_tracking"],
+        )
+    if policies.rejected_rows is not None and (
+        not validate or validation_schema is None or validation_mode == "sample"
+    ):
+        raise PhloConfigError(
+            message="rejected_rows needs a validation_schema that every row is checked against",
+            suggestions=["Give the asset a validation_schema, and leave validation_mode as it is"],
         )
     schema_policy = policies.schema_policy
     pii_policy = policies.pii
@@ -605,6 +622,7 @@ def phlo_ingestion(
         on_schema_change=on_schema_change,
         pii=pii_policy,
         change_tracking=policies.change_tracking,
+        rejected_rows=policies.rejected_rows,
         namespace=namespace,
         asset_key=asset_key,
         interval_column=interval_column,
@@ -634,6 +652,16 @@ def phlo_ingestion(
                     asset_key=table_config.ingestion_asset_key,
                     blocking=bool(strict_validation),
                     description=f"Pandera schema contract for {table_config.table_name}",
+                )
+            )
+        if table_config.rejected_rows is not None:
+            check_specs.append(
+                AssetCheckSpec(
+                    name=REJECTED_CHECK_NAME,
+                    asset_key=table_config.ingestion_asset_key,
+                    blocking=False,
+                    description="Rows kept in "
+                    f"{rejected_table_name(table_config.full_table_name)} instead of loaded",
                 )
             )
         for index, quality_check in enumerate(quality_checks or ()):
@@ -795,6 +823,7 @@ def phlo_ingestion(
                                 "rows_conflicting",
                                 "rows_updated",
                                 "rows_unchanged",
+                                "rows_rejected",
                             )
                             if key in result.metadata
                         },
@@ -852,6 +881,14 @@ def phlo_ingestion(
                 **(
                     {"change_tracking": table_config.change_tracking.as_metadata()}
                     if table_config.change_tracking is not None
+                    else {}
+                ),
+                **(
+                    {
+                        "rejected_rows": table_config.rejected_rows.as_metadata(),
+                        "rejected_rows_table": rejected_table_name(table_config.full_table_name),
+                    }
+                    if table_config.rejected_rows is not None
                     else {}
                 ),
                 "group": table_config.group_name,

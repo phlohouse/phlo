@@ -10,6 +10,7 @@ tables' files in SeaweedFS, with nothing of the lake on disk.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 from uuid import uuid4
 
@@ -39,6 +40,32 @@ ROWS = [
     {"name": "alpha", "events": 1, "total": 10},
     {"name": "beta", "events": 1, "total": 20},
 ]
+
+ORDERS = """import pandera.pandas as pa
+import phlo
+
+
+class Orders(pa.DataFrameModel):
+    id: int
+    status: str = pa.Field(isin=["paid", "open"])
+    amount: float
+
+
+@phlo.ingest.dlt(
+    table_name="orders",
+    unique_key="id",
+    group="csv",
+    validation_schema=Orders,
+    rejected_rows={"max_percent": 60},
+)
+def orders(partition_date: str):
+    return [
+        {"id": 1, "status": "paid", "amount": 10.0},
+        {"id": 2, "status": "stolen", "amount": 4.0},
+        {"id": 3, "status": "open", "amount": "n/a"},
+        {"id": 4, "status": "open", "amount": 2.5},
+    ]
+"""
 
 
 def _build(project: LiveProject) -> None:
@@ -86,14 +113,28 @@ def _query(project: LiveProject) -> None:
     assert refused.returncode == 1 and "read-only" in refused.stderr
 
 
+def _keeps_rejected_rows(project: LiveProject) -> None:
+    """Good rows load and bad ones are kept, once however often the day is loaded."""
+    project.write("workflows/ingestion/csv/orders.py", ORDERS)
+    for _ in range(2):
+        project.phlo("materialize", "dlt_orders", "--partition", "2025-01-15", timeout=300)
+    loaded = project.phlo_json("query", "select id from raw.orders order by id")["rows"]
+    assert loaded == [{"id": 1}, {"id": 4}]
+    kept = project.phlo_json("query", "select reasons from raw.orders_rejected")["rows"]
+    assert sorted(json.loads(row["reasons"])[0]["rule"] for row in kept) == [
+        "fails isin(['paid', 'open'])",
+        "has the wrong type",
+    ]
+
+
 def test_a_puddle_needs_no_containers() -> None:
     with live_project("puddle", template="csv-batch", stack="puddle", services=False) as project:
         _build(project)
         _build(project)  # Loading a day again replaces it.
         assert _rows(project, "select * from gold.by_name order by name") == ROWS
         _try_a_change(project)
-
         _query(project)
+        _keeps_rejected_rows(project)
         assert (project.phlo_dir / "ducklake" / "catalog.sqlite").is_file()
         assert not (project.phlo_dir / "docker-compose.yml").exists()
 
@@ -214,3 +255,7 @@ def test_a_model_change_can_be_tried_on_a_pond(pond: LiveProject) -> None:
 
 def test_a_ponds_worker_is_running(pond: LiveProject) -> None:
     assert "Worker: running" in pond.phlo("status").stdout
+
+
+def test_a_pond_keeps_rejected_rows(pond: LiveProject) -> None:
+    _keeps_rejected_rows(pond)

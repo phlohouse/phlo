@@ -11,6 +11,7 @@ When Phlo loads a row it has seen before, it updates it. Other rows are added. I
 | Can be asked for new rows only | [`dlt.sources.incremental`](#read-only-new-rows) |
 | Returns every record on every call | [`change_tracking`](#write-only-what-changed) |
 | Publishes numbered versions you must keep | [`merge_strategy="history"`](#preserve-immutable-versions) |
+| Sends some bad rows among good ones | [`rejected_rows`](#load-the-good-rows-and-keep-the-bad-ones) |
 | Adds or changes columns | [`on_schema_change`](#decide-what-happens-when-the-source-schema-changes) |
 | Contains personal data | [`pii`](#hide-personal-data-before-it-is-stored) |
 
@@ -98,6 +99,53 @@ Before you turn on `soft_delete`, check these:
 Your table format must support this. DuckLake, which a [puddle or a pond](run-a-puddle-or-pond.md) uses, does. With one that does not, the run fails before it reads the source. The [reference](../reference/python-api.md#change-tracking) lists every option.
 
 If records contain lists of objects, dlt splits them into child tables such as `papers__authors`. Phlo refuses that run and names the field, because it writes one table per asset. Either store the field as JSON, with `columns={"authors": {"data_type": "json"}}` on the resource, or set `max_table_nesting=0` on the source.
+
+## Load the good rows and keep the bad ones
+
+By default one row that breaks the `validation_schema` fails the whole load. Set `rejected_rows` to load the rows that pass and keep the others in a table of their own:
+
+```python
+class OrderSchema(DataFrameModel):
+    id: int
+    status: str = Field(isin=["paid", "open"])
+    amount: float = Field(ge=0)
+
+
+@phlo.ingest.dlt(
+    table_name="orders",
+    unique_key="id",
+    group="raw",
+    validation_schema=OrderSchema,
+    rejected_rows={"max_percent": 5},
+)
+def orders(partition_date: str): ...
+```
+
+Rows that break a rule go to `raw.orders_rejected`, each with the row as JSON and the rules it broke. Read them like any other table:
+
+```bash
+uv run phlo query "SELECT rejected_row, reasons FROM raw.orders_rejected"
+```
+
+```text
+{"amount": -4.0, "id": 2, "status": "stolen"}	[{"column": "status", "rule": "fails isin(['paid', 'open'])"}, ...]
+```
+
+The run succeeds, reports `rows_rejected`, and its `rejected_rows` check shows a warning with the number of rows per rule.
+
+A load still fails, and writes nothing, when:
+
+- more than `max_percent` of its rows are bad. `rejected_rows=True` sets no limit.
+- every row is bad.
+- the problem is not about one row, such as a missing column.
+
+Loading the same bad row for the same partition again updates its entry instead of adding a second one. An entry is not removed when the source later sends a corrected row, so compare `rejected_at` with your last run, or delete the entries you have dealt with.
+
+Before you turn it on, check these:
+
+- The rejected table holds copies of source rows. If `access_policies` protects the table, phlo refuses to run until the rejected table has an entry too. `pii` columns are pseudonymised before rows are checked, so they are in the rejected table as well.
+- `retention` on the asset does not cover the rejected table. Give `raw.orders_rejected` its own entry under `retention:` in `phlo.yaml`.
+- It cannot be combined with `soft_delete`, because a rejected row would look like one the source no longer has.
 
 ## Preserve immutable versions
 

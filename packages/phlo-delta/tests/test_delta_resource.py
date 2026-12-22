@@ -13,7 +13,7 @@ from unittest.mock import MagicMock, patch
 import pyarrow as pa
 import pytest
 from deltalake import write_deltalake
-from phlo.capabilities.interfaces import TableStateObserver
+from phlo.capabilities.interfaces import ArrowSchemaTableStore, TableStateObserver
 from phlo.exceptions import PhloConfigError
 
 from phlo_delta.resource import DeltaResource
@@ -210,3 +210,10 @@ def test_delta_resource_observes_present_and_absent_tables(
     observed = resource.observe_table_state(table_name="raw.events", override_ref="main")
     assert (observed.state, observed.revision) == ("present", "0")
     assert observed.schema_hash
+
+
+def test_delta_resource_creates_tables_from_an_arrow_schema() -> None:
+    schema = pa.schema([("id", pa.string())])
+
+    assert isinstance(DeltaResource(), ArrowSchemaTableStore)
+    assert DeltaResource().schema_from_arrow(schema) is schema

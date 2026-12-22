@@ -10,6 +10,7 @@ from unittest.mock import MagicMock
 
 import pyarrow as pa
 import pytest
+from phlo.capabilities.interfaces import ArrowSchemaTableStore
 
 from phlo_clickhouse.resource import CLICKHOUSE_QUERY_ENGINE_SUPPORT, ClickHouseResource
 
@@ -271,3 +272,10 @@ def test_there_is_no_session_on_a_private_copy() -> None:
 
     with pytest.raises(PhloConfigError, match="no private copies"):
         ClickHouseResource().engine_session(ref="try-orders-1")
+
+
+def test_clickhouse_resource_creates_tables_from_an_arrow_schema():
+    schema = pa.schema([("id", pa.string())])
+
+    assert isinstance(ClickHouseResource(), ArrowSchemaTableStore)
+    assert ClickHouseResource().schema_from_arrow(schema) is schema
