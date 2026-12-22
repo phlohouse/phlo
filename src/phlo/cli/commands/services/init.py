@@ -1092,10 +1092,8 @@ def _wants_local_observatory(
         return False
     if config.get("authentication"):
         return False
-    services = config.get("services") or {}
-    if any(
-        (services.get(name) or {}).get("enabled") is False for name in ("phlo-api", "observatory")
-    ):
+    _enabled, disabled = get_enabled_disabled_service_names(config)
+    if disabled & {"phlo-api", "observatory"}:
         return False
     environment = load_project_env(Path.cwd()).get("PHLO_ENVIRONMENT", "development")
     return environment.lower() in {"dev", "development", "local", "test"}

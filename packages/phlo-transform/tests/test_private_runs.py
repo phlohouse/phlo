@@ -136,6 +136,7 @@ def test_a_service_engine_gets_the_copys_catalog_and_the_live_memory(
     [
         (_Engine("duckdb"), {"PHLO_TRANSFORM_DUCKDB_PATH": "own.duckdb"}, "database of its own"),
         (_Engine("trino"), {"PHLO_TRANSFORM_ADAPTER": "duckdb"}, "not the project's query engine"),
+        (_Engine("trino"), {"PHLO_TRANSFORM_TRINO_ENDPOINT": "http://other:8080"}, "other than"),
     ],
 )
 def test_models_that_would_not_be_on_the_copy_are_refused(

@@ -29,7 +29,12 @@ from phlo.cli.infrastructure.secure_files import write_sensitive_file
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import json_envelope, user_error
 from phlo.config.process import get_process_settings
-from phlo.config.project import get_default_environment, get_environment_targets, load_project_model
+from phlo.config.project import (
+    get_default_environment,
+    get_enabled_disabled_service_names,
+    get_environment_targets,
+    load_project_model,
+)
 from phlo.config.project_secrets import project_env_layers
 from phlo.infrastructure.sign_in import (
     LOCAL_SIGN_IN_SERVICES,
@@ -406,9 +411,12 @@ def prepare_observatory_start(
 ) -> tuple[tuple[str, ...], tuple[str, str, str] | None]:
     """Activate the saved explicit local profile, never infer identity from missing auth."""
     authentication = project.get("authentication") or {}
-    configured_observatory = project.get("services", {}).get("observatory", {}).get(
-        "enabled"
-    ) is True and not (native or profile or service)
+    _enabled, disabled = get_enabled_disabled_service_names(project)
+    configured_observatory = (
+        project.get("services", {}).get("observatory", {}).get("enabled") is True
+        and not disabled & {"phlo-api", "observatory"}
+        and not (native or profile or service)
+    )
     if configured_observatory:
         service = tuple(
             dict.fromkeys(

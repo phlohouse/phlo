@@ -206,3 +206,8 @@ def test_previews_quote_names_the_way_snowflake_stores_them() -> None:
     )
     assert page.rows == [{"ID": 1}, {"ID": 2}]
     assert page.has_more is True
+
+
+def test_there_is_no_session_on_a_private_copy() -> None:
+    with pytest.raises(PhloConfigError, match="no private copies"):
+        SnowflakeQueryEngine(settings=_settings()).engine_session(ref="try-orders-1")
