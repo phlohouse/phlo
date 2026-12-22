@@ -116,7 +116,8 @@ jobs:
           provenance: mode=max
           sbom: true
           cache-from: type=gha,scope=${{ matrix.target.service }}-${{ matrix.architecture.name }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.target.service }}-${{ matrix.architecture.name }}
+          # Only main's cache can be read by every branch.
+          cache-to: ${{ github.ref == 'refs/heads/main' && format('type=gha,mode=max,scope={0}-{1}', matrix.target.service, matrix.architecture.name) || '' }}
 
       - name: Record architecture digest
         env:

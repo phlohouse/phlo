@@ -64,6 +64,11 @@ jobs queue. Two rules keep that wait short:
   lane is part of `pr / required`. To run one in full for a branch, start its
   workflow by hand.
 
+Image build caches are written on `main` only, by Nightly. GitHub lets a branch
+read the cache of `main` but not of another branch, and it deletes the oldest
+caches when storage is full. A PR that wrote its own spent longer uploading it
+than building, and pushed out the one that every PR can use.
+
 The ReleaseX PR is updated once a day instead of after every merge, and the
 agent reviews a PR when it opens instead of on every push. When several PRs are
 open at once, land related ones together on one branch.

@@ -267,6 +267,10 @@ def test_minio_build_preserves_checkout_source_and_exports_one_local_image() -> 
     }
     assert "scope=integration-minio-amd64" in build["cache-to"]
     assert "ignore-error=true" in build["cache-to"]
+    # A cache written by another branch is read by nobody and evicts main's.
+    assert build["cache-to"].startswith("${{ github.ref == 'refs/heads/main' &&")
+    services = (WORKFLOW_ROOT / "build-service-images.yml").read_text(encoding="utf-8")
+    assert "cache-to: ${{ github.ref == 'refs/heads/main' &&" in services
     assert image["outputs"]["image_id"] == "${{ steps.export.outputs.image_id }}"
     upload = _step_named(image, "Upload the checkout-built MinIO image")["with"]
     assert upload["name"] == "integration-minio-image"
