@@ -1107,12 +1107,12 @@ def _dagster_console_loggers(context: Any) -> list[logging.Logger]:
             found.append(candidate)
 
     dagster_handler = getattr(getattr(context, "log", None), "_dagster_handler", None)
+    # type(), not isinstance(): isinstance reads ``__class__``, which lazy proxies
+    # (Airflow's operators) resolve by importing.
     for run_logger in getattr(dagster_handler, "_loggers", ()) or ():
-        if isinstance(run_logger, logging.Logger):
+        if issubclass(type(run_logger), logging.Logger):
             _collect(run_logger)
     # This runs for every step over every live object, so it compares exact types.
-    # isinstance would also read ``__class__``, which lazy proxies swept up by gc
-    # (Airflow's operators) resolve by importing.
     logger_types = _with_subclasses(logging.Logger)
     for logger in [obj for obj in gc.get_objects() if type(obj) in logger_types]:
         _collect(logger)
