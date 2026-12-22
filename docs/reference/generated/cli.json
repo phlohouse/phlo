@@ -5662,7 +5662,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Import a Python module or .py file that registers Phlo declarations.",
+          "help": "Read only this Python module or .py file instead of the project's workflows.",
           "is_flag": false,
           "kind": "option",
           "multiple": true,
@@ -5707,7 +5707,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Import a Python module or .py file that registers Phlo declarations.",
+          "help": "Read only this Python module or .py file instead of the project's workflows.",
           "is_flag": false,
           "kind": "option",
           "multiple": true,

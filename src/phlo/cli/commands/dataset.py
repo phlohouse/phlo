@@ -218,8 +218,12 @@ def _transition_payload(outcome: Any) -> dict[str, Any]:
 
 def _authority(store_mode: str | None) -> DatasetAuthority:
     """Build the canonical authority, failing closed with guidance."""
-    # The state store and evidence sources come from installed packages.
+    from phlo.orchestrators.workflows import import_project_workflows
+
+    # The state store and evidence sources come from installed packages, the
+    # governed tables from the project's workflows.
     discover_capabilities()
+    import_project_workflows(_project_root())
     try:
         return build_dataset_authority(_project_root(), store_mode=store_mode)
     except Exception as exc:

@@ -61,6 +61,7 @@ def list_payload() -> dict:
                 "target": "analytics.orders",
                 "version": "def5678",
                 "path": "transforms/orders.sql",
+                "owner": "sales",
                 "depends_on": ["analytics.stg_orders"],
                 "sources": [],
             },
@@ -117,6 +118,7 @@ def fake_workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Transform
             path="transforms/orders.sql",
             tags=(),
             depends_on=("analytics.stg_orders",),
+            owner="sales",
             sources=(),
         ),
     ]

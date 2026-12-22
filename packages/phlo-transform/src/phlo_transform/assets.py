@@ -770,6 +770,7 @@ def build_workspace_asset_specs(
                     "transform_model": model.name,
                     **({"phlo/relation": model.relation} if model.relation else {}),
                     **({UNIQUE_KEY_METADATA: list(model.key)} if model.key else {}),
+                    **({"owner": model.owner} if model.owner else {}),
                     "transform_target": model.target,
                     "transform_materialization": model.materialization,
                     "transform_version": model.version,

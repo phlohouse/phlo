@@ -1974,7 +1974,7 @@ Supports `--json`.
 | Parameter | Description | Default |
 | --- | --- | --- |
 | `--json` | Emit machine-readable JSON. |  |
-| `--module` `TEXT` | Import a Python module or .py file that registers Phlo declarations. Repeatable. |  |
+| `--module` `TEXT` | Read only this Python module or .py file instead of the project's workflows. Repeatable. |  |
 
 ## `phlo governance export`
 
@@ -1989,7 +1989,7 @@ Supports `--json`.
 | Parameter | Description | Default |
 | --- | --- | --- |
 | `--json` | Emit machine-readable JSON. |  |
-| `--module` `TEXT` | Import a Python module or .py file that registers Phlo declarations. Repeatable. |  |
+| `--module` `TEXT` | Read only this Python module or .py file instead of the project's workflows. Repeatable. |  |
 
 ## `phlo hasura`
 

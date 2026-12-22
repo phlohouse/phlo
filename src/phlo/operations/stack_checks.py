@@ -69,17 +69,14 @@ def unsupported_policies(root: Path) -> list[str]:
     from phlo.application.discovery import discover_capabilities
     from phlo.capabilities.registry import get_capability_registry
     from phlo.capabilities.resolver import resolve_capability
-    from phlo.config.env import load_project_env
     from phlo.exceptions import PhloCapabilitySetupError
-    from phlo.orchestrators.workflows import import_workflow_modules
+    from phlo.orchestrators.workflows import import_project_workflows
 
     with suppress(PhloCapabilitySetupError):
         # Models may need an engine that is in the stack's images and not on
         # this machine. Table stores are registered before the models are read.
         discover_capabilities()
-    env = load_project_env(root)
-    folder = env.get("PHLO_WORKFLOWS_PATH") or env.get("WORKFLOWS_PATH") or "workflows"
-    import_workflow_modules(root / folder)
+    import_project_workflows(root)
     store = resolve_capability("table_store")
     if store is None:
         return ["No table store is selected"]

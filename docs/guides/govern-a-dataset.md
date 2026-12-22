@@ -43,7 +43,7 @@ This code does not load anything. It only describes the table.
 uv run phlo governance check
 ```
 
-`Governance check passed` means nothing important is missing. The command fails when something is, so you can also run it in CI.
+`Governance check passed` means nothing important is missing, and tells you how many tables were checked. The command fails when something is missing or a workflow has an error, so you can also run it in CI.
 
 ## 3. See the state of the table
 

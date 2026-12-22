@@ -172,6 +172,69 @@ def customer_health_access():
     _assert_ok_payload(json.loads(result.output))
 
 
+def _project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, workflow: str) -> None:
+    (tmp_path / "phlo.yaml").write_text("name: shop\n", encoding="utf-8")
+    (tmp_path / "workflows").mkdir()
+    (tmp_path / "workflows" / "governed_orders.py").write_text(workflow, encoding="utf-8")
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.delenv("PHLO_WORKFLOWS_PATH", raising=False)
+    monkeypatch.delenv("WORKFLOWS_PATH", raising=False)
+
+
+UNOWNED = """
+import phlo
+
+@phlo.publish(table="marts.orders", audience=["everyone"])
+def orders():
+    pass
+"""
+
+
+def test_governance_check_reads_the_projects_own_workflows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _project(tmp_path, monkeypatch, UNOWNED)
+
+    result = CliRunner().invoke(governance_group, ["check"])
+
+    assert result.exit_code == 1
+    assert "marts.orders is published but has no owner" in result.output
+
+
+def test_governance_check_fails_when_a_workflow_does_not_import(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _project(tmp_path, monkeypatch, "raise RuntimeError('broken workflow')\n")
+
+    result = CliRunner().invoke(governance_group, ["check"])
+
+    assert result.exit_code != 0
+    assert "passed" not in result.output
+
+
+def test_governance_check_says_when_there_was_nothing_to_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _project(tmp_path, monkeypatch, "")
+
+    result = CliRunner().invoke(governance_group, ["check"])
+
+    assert result.exit_code == 0
+    assert result.output.startswith("Nothing to check")
+
+
+def test_dataset_list_reads_the_projects_own_workflows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _project(tmp_path, monkeypatch, UNOWNED)
+
+    result = CliRunner().invoke(cli, ["dataset", "list", "--store-mode", "memory", "--json"])
+
+    assert result.exit_code == 0, result.output
+    datasets = json.loads(result.output)["data"]["datasets"]
+    assert [dataset["table_id"] for dataset in datasets] == ["marts.orders"]
+
+
 def test_governance_check_bad_module_is_clean_error(tmp_path: Path) -> None:
     workflow_file = tmp_path / "bad_flow.py"
     workflow_file.write_text("def broken(:\n", encoding="utf-8")

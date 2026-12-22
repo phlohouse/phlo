@@ -69,11 +69,12 @@ alerts:
   events: [run_failed, check_failed, backup_failed, service_unhealthy]
 ```
 
-All the events are `run_failed`, `check_failed`, `approval_waiting`, `backup_failed` and `service_unhealthy`. Without `events` you get all of them.
+All the events are `run_failed`, `check_failed`, `approval_waiting`, `backup_failed` and `service_unhealthy`. Without `events` you get all of them. A table that is later than its `freshness_hours` is sent as `check_failed`.
 
 ## What to expect
 
 - **Failed runs, checks and approvals** arrive within about a minute. Dagster looks for them once a minute. Things that failed before you turned alerts on are not sent.
+- **A late table** is reported once, and again only if it catches up and becomes late again. A table that has never been loaded counts as late.
 - **An unhealthy service** is reported once, and once more when it is healthy again. If Phlo cannot find out how the services are, it tells you that too.
 - **A failed backup** is reported by the backup command itself.
 - **The same alert can arrive twice.** If one of your destinations does not answer, Phlo tries again a minute later, at all of them.

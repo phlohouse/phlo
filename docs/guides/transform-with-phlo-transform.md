@@ -94,6 +94,8 @@ Each model is one asset, named after its file. Each file in the `tests/` folder 
 
 In Observatory, the **Transform** page lists every model with its sources, its tests and its last run, and says whether the model was built or skipped and why.
 
+To say which team owns a model, put `-- @owner sales` at the top of its file. Phlo records the owner on the asset.
+
 ## Build one day at a time
 
 To rebuild one day of a large table instead of all of it, put this line at the top of the model, with the name of its date column:
