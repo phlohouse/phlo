@@ -90,7 +90,8 @@ dev:
     - -master.telemetry=false
   environment:
     AWS_ACCESS_KEY_ID: ${SEAWEEDFS_ACCESS_KEY:-phloadmin}
-    AWS_SECRET_ACCESS_KEY: ${SEAWEEDFS_SECRET_KEY}
+    # An empty key would leave the store open to anyone.
+    AWS_SECRET_ACCESS_KEY: ${SEAWEEDFS_SECRET_KEY:?Run phlo services init to generate SEAWEEDFS_SECRET_KEY}
   health_check: http://127.0.0.1:${SEAWEEDFS_S3_PORT:-8333}/healthz
 
 hooks:

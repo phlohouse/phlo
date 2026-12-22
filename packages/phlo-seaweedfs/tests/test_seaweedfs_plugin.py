@@ -57,8 +57,8 @@ def test_native_mode_runs_weed_on_loopback_with_the_project_secret() -> None:
     assert "-ip.bind=127.0.0.1" in dev["command"]
     assert "-dir=.phlo/seaweedfs" in dev["command"]
     assert dev["cwd"] == "{project_root}"
-    # No default: a missing secret stops the start instead of running unsigned.
-    assert dev["environment"]["AWS_SECRET_ACCESS_KEY"] == "${SEAWEEDFS_SECRET_KEY}"
+    # Required: a missing or empty secret stops the start instead of running unsigned.
+    assert dev["environment"]["AWS_SECRET_ACCESS_KEY"].startswith("${SEAWEEDFS_SECRET_KEY:?")
     assert dev["health_check"].endswith("/healthz")
 
 

@@ -307,7 +307,7 @@ Provides RustFS object-storage integration and service metadata. Install with `u
 
 Provides SeaweedFS object storage (`weed mini`) and service metadata. Install with `uv add phlo-seaweedfs`. Support tier: preview. Settings class: `SeaweedfsSettings`. Services: `seaweedfs`.
 
-**Enable:** Add `seaweedfs` to `services.enabled` and `minio` to `services.disabled` in `phlo.yaml`, or run it without Docker with `phlo services start --native --service seaweedfs` once the `weed` binary is installed. **Settings:** Set `SEAWEEDFS_S3_PORT`, default `8333`, through `SeaweedfsSettings`. **Runs through Dagster as:** Object storage used by provider assets.
+**Enable:** Add `seaweedfs` to `services.enabled` in `phlo.yaml`, which puts it in place of MinIO, or run it without Docker with `phlo services start --native --service seaweedfs` once the `weed` binary is installed. **Settings:** Set `SEAWEEDFS_S3_PORT`, default `8333`, through `SeaweedfsSettings`. **Runs through Dagster as:** Object storage used by provider assets.
 
 ## phlo-s3
 

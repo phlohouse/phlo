@@ -19,6 +19,10 @@ from phlo.cli.commands.services.utils import (
 )
 from phlo.cli.contract import PhloCommand
 from phlo.cli.infrastructure.compose import compose_base_cmd
+from phlo.cli.infrastructure.container_backend import (
+    ContainerRuntimeUnavailable,
+    select_project_container_backend,
+)
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import json_envelope, user_error
 from phlo.logging import get_logger
@@ -52,8 +56,12 @@ def status_cmd(backend_name: str | None, output_json: bool, service: tuple[str, 
     services_list = parse_service_args(service)
     native = _running_native_services(Path.cwd(), services_list)
     only_native_asked = set(services_list) <= {str(row["service"]) for row in native}
-    if native and only_native_asked and not _container_backend_available(backend_name):
-        # A stack run with --native alone needs no container runtime. A named
+    if (
+        native
+        and only_native_asked
+        and not _container_backend_available(backend_name, project_name)
+    ):
+        # A stack run with --native alone needs no running container runtime. A named
         # service that is not native does: leaving it out would hide it.
         _report_native_only(native, output_json)
         return
@@ -189,10 +197,14 @@ def _running_native_services(
     return rows
 
 
-def _container_backend_available(backend_name: str | None) -> bool:
+def _container_backend_available(backend_name: str | None, project_name: str) -> bool:
+    """Report whether the runtime is installed and answers for this project."""
     try:
         require_container_backend(backend_name)
-    except click.ClickException:
+        select_project_container_backend(cli_backend=backend_name).list_project_containers(
+            project_name
+        )
+    except (click.ClickException, ContainerRuntimeUnavailable):
         return False
     return True
 

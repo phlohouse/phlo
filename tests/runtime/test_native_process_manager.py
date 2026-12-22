@@ -434,6 +434,24 @@ class TestDevEnvironment:
         )
         assert asyncio.run(mgr.start_service(svc, {})) is None
 
+    def test_empty_required_value_refuses_to_start(self, tmp_path: Path) -> None:
+        """An empty secret must not start a store with no key at all."""
+        mgr = NativeProcessManager(tmp_path)
+        svc = _svc(
+            "store",
+            dev={
+                "command": ["weed", "mini"],
+                "environment": {"AWS_SECRET_ACCESS_KEY": "${STORE_SECRET_KEY:?set it}"},
+            },
+        )
+        assert asyncio.run(mgr.start_service(svc, {"STORE_SECRET_KEY": ""})) is None
+
+    def test_empty_value_uses_the_default(self, tmp_path: Path) -> None:
+        """An empty value falls back to the default, as it does in Compose."""
+        mgr = NativeProcessManager(tmp_path)
+        assert mgr._expand_env_vars("${PORT:-8333}", {"PORT": ""}) == "8333"
+        assert mgr._expand_env_vars("a${NOTE}b", {"NOTE": ""}) == "ab"
+
     @pytest.mark.parametrize(
         ("dev", "overrides"),
         [
