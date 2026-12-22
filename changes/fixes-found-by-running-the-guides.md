@@ -9,3 +9,8 @@
 - phlo-dlt: running a partition again after a column was renamed or removed from its schema no longer fails with `Unexpected columns`. dlt remembered the old column and wrote it into every later load of that partition
 - phlo: `phlo test --coverage` works in a new project, which does not declare `pytest-cov`, and measures `workflows/` rather than phlo itself
 - phlo-testing: pytest no longer collects `test_asset_execution` and its siblings as tests when a test module imports them
+- phlo: `phlo services add` now finishes setting up what it adds. PostgREST, Hasura, Superset and Kafka each need a step once they are ready, which only `phlo services start` ran, so a newly added PostgREST could not find any published table
+- phlo-postgrest: adding another service, or running `phlo services init` again, no longer hides the published tables. PostgREST now reads the schemas to serve from the database, not from a file that both commands overwrite
+- phlo-hasura: callers without credentials can read published tables, as documented. The permissions phlo asked for were rejected by Hasura every time and nothing said so
+- phlo-hasura: the service tracks the published schema only. It used to track every table in the database, including Dagster's run storage
+- phlo-hasura: `phlo hasura auto-setup` prints what it configured, exits 1 when something failed, can be run again, and uses the published schema by default. `sync-permissions` replaces a permission that already exists

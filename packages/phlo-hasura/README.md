@@ -32,34 +32,30 @@ This package is **fully auto-configured**:
 
 | Feature            | How It Works                                           |
 | ------------------ | ------------------------------------------------------ |
-| **Table Tracking** | Auto-tracks tables in `api` schema via post_start hook |
-| **Metrics Labels** | Exposes Hasura metrics at `/v1/metrics`                |
-| **Anonymous Role** | Configured with `anonymous` role for public access     |
+| **Table Tracking** | A post_start hook tracks the published tables (`POSTGRES_MART_SCHEMA`, default `marts`) |
+| **Anonymous Role** | Callers without credentials act as `anon`, which may only read published tables |
 
-### Post-Start Hook
+Dagster, Nessie and phlo keep tables in the same database. Hasura does not
+track them, so no GraphQL client can read them.
 
-```yaml
-hooks:
-  post_start:
-    - name: track-tables
-      command: python -m phlo_hasura.hooks track-tables api
-```
+The hook runs when the service starts. After you publish a new table, run
+`phlo hasura auto-setup` to serve it. To give a role fewer rows or columns,
+describe the permissions in a file and run `phlo hasura sync-permissions`.
 
 ## Usage
 
 ```bash
 # Start with API profile
-phlo services start --profile api
+phlo services add --profile api
 
 # Or start individually
-phlo services start --service hasura
+phlo services add hasura
 ```
 
 ## Endpoints
 
 - **GraphQL**: `http://localhost:8082/v1/graphql`
 - **Console**: `http://localhost:8082/console`
-- **Metrics**: `http://localhost:8082/v1/metrics`
 
 ## Entry Points
 

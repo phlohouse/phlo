@@ -8,7 +8,7 @@ The hooks are designed to be called from the phlo CLI or programmatically
 to automate Hasura setup.
 
 Example:
-    $ python -m phlo_hasura.hooks track-tables auto
+    $ python -m phlo_hasura.hooks track-tables
     $ python -m phlo_hasura.hooks track-tables api,marts
 
 Functions:
@@ -46,41 +46,25 @@ def _load_env_files() -> None:
                 os.environ.setdefault(key, value)
 
 
-def track_tables(schemas: str = "api") -> None:
-    """Auto-track tables in the specified schema(s).
+def track_tables(schemas: list[str]) -> None:
+    """Track every table of the given schemas and let readers query them.
 
-    Automatically discovers and tracks all tables in the specified schemas.
-    Can track multiple schemas at once or auto-discover all user schemas.
-
-    ``schemas`` is a comma-separated list (e.g. "marts,api") or "auto" to
-    discover all user schemas; failures during auto-tracking are propagated.
-
-    Example:
-        >>> track_tables("api")  # Track single schema
-        >>> track_tables("marts,api")  # Track multiple schemas
-        >>> track_tables("auto")  # Auto-discover all schemas
-
+    Raises RuntimeError naming what could not be configured, so the service
+    hook reports it.
     """
-    from phlo_hasura.track import auto_track, auto_track_all
+    from phlo_hasura.track import auto_track
 
-    if schemas == "auto":
-        logger.info("Auto-discovering all user schemas...")
-        try:
-            result = auto_track_all(verbose=True)
-            logger.info("Auto-discovery complete: %d schemas processed", len(result))
-        except Exception as e:
-            logger.error("Failed to auto-track tables: %s", e)
-            raise
-    else:
-        schema_list = [s.strip() for s in schemas.split(",") if s.strip()]
-        for schema in schema_list:
-            logger.info("Auto-tracking tables in schema: %s", schema)
-            try:
-                result = auto_track(schema=schema, verbose=True)
-                logger.info("Tracking complete for %s: %s", schema, result)
-            except Exception as e:
-                logger.error("Failed to auto-track tables in schema %s: %s", schema, e)
-                # Continue with other schemas even if one fails
+    failed: list[str] = []
+    for schema in schemas:
+        results = auto_track(schema=schema, verbose=False)
+        failed += [
+            f"{kind} {name if isinstance(name, str) else '.'.join(name)} in {schema}"
+            for kind, items in results.items()
+            for name, ok in items.items()
+            if not ok
+        ]
+    if failed:
+        raise RuntimeError(f"Hasura could not configure {', '.join(failed)}")
 
 
 if __name__ == "__main__":
@@ -90,8 +74,10 @@ if __name__ == "__main__":
     _load_env_files()
 
     if len(sys.argv) > 1 and sys.argv[1] == "track-tables":
-        schemas = sys.argv[2] if len(sys.argv) > 2 else "auto"
-        track_tables(schemas=schemas)
+        from phlo_hasura.track import published_schema
+
+        requested = sys.argv[2] if len(sys.argv) > 2 else published_schema()
+        track_tables([name.strip() for name in requested.split(",") if name.strip()])
     else:
         logger.info("Usage: python -m phlo_hasura.hooks track-tables [schemas]")
-        logger.info("  schemas: comma-separated list (e.g., 'marts,api'), or 'auto' to discover")
+        logger.info("  schemas: comma-separated list; default is the published schema (marts)")

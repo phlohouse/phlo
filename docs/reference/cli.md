@@ -1995,7 +1995,7 @@ relationship configuration, permission setup, and metadata export/import.
 
 Example:
     $ phlo hasura --help
-    $ phlo hasura track --schema api
+    $ phlo hasura track
     $ phlo hasura export --output metadata.json
 ```
 
@@ -2031,7 +2031,7 @@ Run track, relationships, and permissions in sequence — one-command
 setup for a new schema.
 
 Example:
-    $ phlo hasura auto-setup --schema api
+    $ phlo hasura auto-setup
     $ phlo hasura auto-setup --schema marts --verbose
 ```
 
@@ -2043,7 +2043,7 @@ Supports `--json`.
 
 | Parameter | Description | Default |
 | --- | --- | --- |
-| `--schema` `TEXT` | Schema to auto-track (default: api). | `api` |
+| `--schema` `TEXT` | Schema to auto-track (default: the published schema, marts). |  |
 | `-v`, `--verbose` | Verbose output. |  |
 | `--json` | Return a structured result. |  |
 
@@ -2071,11 +2071,11 @@ Supports `--json`.
 ## `phlo hasura permissions`
 
 ```text
-Create default SELECT permissions for standard roles (anon, analyst,
-admin) on all tracked tables in the schema.
+Create default SELECT permissions for standard roles (anon,
+analyst) on all tracked tables in the schema.
 
 Example:
-    $ phlo hasura permissions --schema api
+    $ phlo hasura permissions
     $ phlo hasura permissions --schema marts --verbose
 ```
 
@@ -2087,7 +2087,7 @@ Supports `--json`.
 
 | Parameter | Description | Default |
 | --- | --- | --- |
-| `--schema` `TEXT` | Schema to set up permissions for (default: api). | `api` |
+| `--schema` `TEXT` | Schema to set up permissions for (default: the published schema, marts). |  |
 | `-v`, `--verbose` | Verbose output. |  |
 | `--json` | Return a structured result. |  |
 
@@ -2098,7 +2098,7 @@ Analyze foreign key constraints in the schema and create object
 relationships (many-to-one) in Hasura metadata.
 
 Example:
-    $ phlo hasura relationships --schema api
+    $ phlo hasura relationships
     $ phlo hasura relationships --schema marts --verbose
 ```
 
@@ -2110,7 +2110,7 @@ Supports `--json`.
 
 | Parameter | Description | Default |
 | --- | --- | --- |
-| `--schema` `TEXT` | Schema to set up relationships for (default: api). | `api` |
+| `--schema` `TEXT` | Schema to set up relationships for (default: the published schema, marts). |  |
 | `-v`, `--verbose` | Verbose output. |  |
 | `--json` | Return a structured result. |  |
 
@@ -2162,7 +2162,7 @@ Auto-discover and track tables in Hasura, optionally excluding specific
 tables, and print a summary of tracked tables.
 
 Example:
-    $ phlo hasura track --schema api
+    $ phlo hasura track
     $ phlo hasura track --schema marts --exclude staging_table --verbose
 ```
 
@@ -2174,7 +2174,7 @@ Supports `--json`.
 
 | Parameter | Description | Default |
 | --- | --- | --- |
-| `--schema` `TEXT` | Schema to track tables from (default: api). | `api` |
+| `--schema` `TEXT` | Schema to track tables from (default: the published schema, marts). |  |
 | `--exclude` `TEXT` | Tables to exclude from tracking. Repeatable. |  |
 | `-v`, `--verbose` | Verbose output. |  |
 | `--json` | Return a structured result. |  |
@@ -4881,7 +4881,7 @@ Supports `--json`.
 | --- | --- | --- |
 | `ASSET_NAME` |  |  |
 | `--local` | Run tests locally without Docker. |  |
-| `--coverage` | Generate coverage report. |  |
+| `--coverage` | Report which lines of workflows/ the tests ran. |  |
 | `-v`, `--verbose` | Verbose output. |  |
 | `-m`, `--marker` `TEXT` | Run tests with specific pytest marker. |  |
 | `--json` | Return a structured result. |  |

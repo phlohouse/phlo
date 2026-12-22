@@ -5791,9 +5791,9 @@
       "package": "phlo-hasura",
       "parameters": [
         {
-          "default": "api",
+          "default": "<factory:published_schema>",
           "envvar": null,
-          "help": "Schema to auto-track (default: api)",
+          "help": "Schema to auto-track (default: the published schema, marts)",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -5893,14 +5893,14 @@
         "json": true
       },
       "command": "phlo hasura permissions",
-      "description": "Create default SELECT permissions for standard roles (anon, analyst, admin) on all tracked tables in the schema.",
+      "description": "Create default SELECT permissions for standard roles (anon, analyst) on all tracked tables in the schema.",
       "kind": "command",
       "package": "phlo-hasura",
       "parameters": [
         {
-          "default": "api",
+          "default": "<factory:published_schema>",
           "envvar": null,
-          "help": "Schema to set up permissions for (default: api)",
+          "help": "Schema to set up permissions for (default: the published schema, marts)",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -5960,9 +5960,9 @@
       "package": "phlo-hasura",
       "parameters": [
         {
-          "default": "api",
+          "default": "<factory:published_schema>",
           "envvar": null,
-          "help": "Schema to set up relationships for (default: api)",
+          "help": "Schema to set up relationships for (default: the published schema, marts)",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -6096,9 +6096,9 @@
       "package": "phlo-hasura",
       "parameters": [
         {
-          "default": "api",
+          "default": "<factory:published_schema>",
           "envvar": null,
-          "help": "Schema to track tables from (default: api)",
+          "help": "Schema to track tables from (default: the published schema, marts)",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -14990,7 +14990,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Generate coverage report",
+          "help": "Report which lines of workflows/ the tests ran",
           "is_flag": true,
           "kind": "option",
           "multiple": false,

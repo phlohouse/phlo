@@ -1,113 +1,155 @@
 # Expose data
 
-This guide publishes a table through Phlo's API and shows how the optional REST, GraphQL, and BI services fit around the default Trino path.
+People and programs read phlo's tables in one of four ways. Pick by who is asking, then follow that section. They do not depend on each other.
+
+| Who reads | Use | Runs by default |
+| --- | --- | --- |
+| A BI tool, SQL client or another engine | [`phlo connect`](#connect-a-bi-tool-or-sql-client), straight to Trino | Yes |
+| An application that wants REST | [PostgREST](#serve-tables-over-rest) over published tables | No |
+| An application that wants GraphQL | [Hasura](#serve-tables-over-graphql) over published tables | No |
+| A script that wants assets, runs and previews | [The Phlo API](#read-assets-through-the-phlo-api) | With Observatory |
+
+REST and GraphQL read copies in Postgres, which answers many small lookups faster than Trino. You choose which tables to copy.
 
 ## Before you start
 
-- You have a materialised table such as `raw.events` and know which audience may read it.
-- The default stack is running, or you have installed the optional package for the surface you need.
-- You can edit `phlo.yaml` and regenerate `.phlo/` with `phlo services init`.
+- The stack is running and holds a table to share. The examples use `raw.events` and a dbt model `event_summary`.
+- Decide who may read the data. In a plain project, nothing here asks for a sign-in; see [who can read what](#who-can-read-what).
 
-## 1. Declare the published surface
+## Connect a BI tool or SQL client
 
-Create a publish asset that records ownership, audience, and freshness metadata:
+```bash
+phlo connect
+phlo connect metabase
+```
+
+The first command lists every tool phlo knows how to connect: Power BI, Tableau, Looker, Metabase, DBeaver, JDBC, DuckDB, Snowflake and others. The second prints the values to type into one of them:
+
+```text
+Metabase, through Trino SQL
+
+  Host         localhost
+  Port         10005
+  Catalog      iceberg
+  User name    phlo
+  SSL / HTTPS  off
+```
+
+[Connect tools](connect-tools.md) covers read-only sign-ins and tools outside your network. For dashboards inside the stack, run `phlo services add superset`.
+
+## Publish tables to Postgres
+
+REST and GraphQL serve what is in the `marts` schema of the stack's Postgres. A small asset copies tables there. Save this as `workflows/marts.py`:
 
 ```python
-from phlo.flow import publish
+import dagster as dg
+
+from phlo_trino.publishing import publish_marts_to_postgres
 
 
-@publish(
-    table="raw.events",
-    audience=["analytics"],
-    owner="data-platform",
-    freshness_hours=24,
-)
-def published_events():
-    return None
+@dg.asset(deps=["event_summary"], required_resource_keys={"trino", "postgres"})
+def publish_marts(context):
+    publish_marts_to_postgres(
+        context=context,
+        trino=context.resources.trino,
+        postgres=context.resources.postgres,
+        tables_to_publish={"event_summary": "iceberg.raw.event_summary"},
+        data_source="events",
+    )
 ```
 
-The declaration adds a governed publish surface. It does not copy the table or create a second storage engine.
+`tables_to_publish` maps the name in Postgres to the table in Trino. `deps` names the assets that build those tables, so the copy is made after them.
 
-## 2. Enable the Phlo API
+```bash
+phlo services restart --service dagster-code
+phlo materialize publish_marts
+```
 
-`phlo-api` is the native API surface and is opt-in in the generated local stack. Enable it in `phlo.yaml`:
+Each run replaces the copy. If the table has an [access policy](../reference/configuration.md#column-masks-and-row-filters-access_policies), the copy holds masked columns and only the rows that pass the filter, because Postgres readers are people Trino never sees.
 
-```yaml
-infrastructure:
-  services:
-    phlo-api:
-      enabled: true
+## Serve tables over REST
+
+```bash
+phlo services add postgrest
+curl "http://localhost:3002/event_summary?name=eq.alpha&select=event_id,value"
+```
+
+```json
+[{"event_id":"1-2025-01-17","value":10},
+ {"event_id":"1-2025-01-15","value":10}]
+```
+
+Every published table is a path. Filters, ordering and paging are query parameters, described in the [PostgREST documentation](https://docs.postgrest.org/). `http://localhost:3002/` returns an OpenAPI description of all of them.
+
+PostgREST keeps a list of tables in memory. After you publish a table under a new name, refresh it:
+
+```bash
+phlo postgrest reload-schema
+```
+
+## Serve tables over GraphQL
+
+```bash
+phlo services add hasura
+curl http://localhost:8082/v1/graphql \
+  -d '{"query": "{ marts_event_summary(limit: 2) { event_id value } }"}'
+```
+
+```json
+{"data":{"marts_event_summary":[{"event_id":"1-2025-01-17","value":10}, {"event_id":"1-2025-01-15","value":10}]}}
+```
+
+A field is named after its schema and table. After you publish a table under a new name, add it to the API:
+
+```bash
+phlo hasura auto-setup
+```
+
+To give a role fewer columns or rows, describe its permissions in a file and run `phlo hasura sync-permissions --config permissions.yaml`.
+
+## Read assets through the Phlo API
+
+The Phlo API serves what phlo knows about the data: assets, runs, checks, lineage and a preview of rows. Observatory is built on it. If `phlo services status` does not list it, run `phlo services add phlo-api`.
+
+Every request names an environment. Ask for yours first:
+
+```bash
+curl http://localhost:4000/api/v1/environments
+```
+
+```json
+{"items":[{"env":"sandbox","status":"available"}],"default_environment":"sandbox","promotion_source_environment":null}
 ```
 
 ```bash
-phlo services init
-phlo services start --service phlo-api
+curl "http://localhost:4000/api/v1/assets?env=sandbox"
+curl "http://localhost:4000/api/v1/assets/dlt_events/preview?env=sandbox&limit=2"
 ```
 
-The service listens on host port `4000` by default. Its routes live under `/api/v1`, for example `/api/v1/config`, `/api/v1/service-definitions` and `/api/v1/observability/health`. The [HTTP API reference](../reference/http-api.md) lists them all.
+An environment that does not exist answers `403 access_denied`, not `404`. Outside development, send `Authorization: Bearer <token>` with every request. The [HTTP API reference](../reference/http-api.md) lists every route.
 
-## 3. Inspect a table through phlo-api
+## Who can read what
 
-List assets for an environment to find an asset ID, then preview its rows:
+All ports listen on this machine only unless you change that.
 
-```bash
-curl "http://localhost:4000/api/v1/assets?env=<env>"
-curl "http://localhost:4000/api/v1/assets/{asset_id}/preview?env=<env>"
-```
+| Surface | Without sign-in, a caller can |
+| --- | --- |
+| Trino | Read and change every table. |
+| PostgREST, Hasura | Read published tables. Not write, and not see any other schema. |
+| Phlo API | In development, act as the development user. Otherwise, nothing. |
 
-Replace `<env>` with one of your environments and `{asset_id}` with the URL-encoded `id` of an item returned by the first call. `/api/v1` routes always require identity, so send the same `Authorization: Bearer <token>` header your other API calls use. The preview uses the configured query-engine capability; inspect `state` and `message` before treating rows as live table contents. A publish declaration alone does not guarantee that the table appears in Observatory.
+`phlo services init --auth` puts PostgREST, Hasura and the API behind one sign-in page, and `phlo services init --query-auth` gives Trino users and passwords. [Secure the stack](secure-the-stack.md) explains both.
 
-## 4. Add REST, GraphQL, or BI services
+## If something is missing
 
-`phlo-postgrest`, `phlo-hasura`, and `phlo-superset` are optional service plugins. Enable only the surfaces required by consumers:
-
-```yaml
-infrastructure:
-  services:
-    postgrest:
-      enabled: true
-    hasura:
-      enabled: true
-    superset:
-      enabled: true
-```
-
-```bash
-phlo services init
-phlo services start --service postgrest
-phlo services start --service hasura
-phlo services start --service superset
-```
-
-The verified default package mappings expose PostgREST on `3002`, Hasura on `8082`, and Superset on `10007`. Inspect `phlo services ports` after generation to confirm host overrides.
-
-| Surface | Default or opt-in | Use |
-| --- | --- | --- |
-| Trino | Default | SQL access through `phlo trino --catalog iceberg`. |
-| `phlo-api` | Opt-in | Phlo-native metadata, preview, lineage, and observability routes. |
-| PostgREST | Opt-in | REST over published PostgreSQL schemas. |
-| Hasura | Opt-in | GraphQL and subscriptions over PostgreSQL. |
-| Superset | Opt-in (`10007`) | Browser dashboards and SQL exploration. |
-
-## 5. Inspect generated routes and ports
-
-```bash
-phlo services ports
-phlo services status
-```
-
-The ports command prints the actual host mappings from the generated Compose project, while status confirms the service health before a consumer receives a URL.
-
-## Verify
-
-```bash
-curl -fsS http://localhost:4000/api/v1/observability/health
-```
-
-A healthy API returns a JSON health response with HTTP status `200`. If the route is unavailable, check that `phlo-api` is enabled, regenerated, and running.
+| You see | Do this |
+| --- | --- |
+| `PGRST205 Could not find the table` | Run `phlo postgrest reload-schema`. If it stays, check that the publish asset ran: `phlo logs --runs`. |
+| `field 'marts_...' not found` from GraphQL | Run `phlo hasura auto-setup`. |
+| Connection refused | Run `phlo services status`, then `phlo services ports` for the port in use. |
 
 ## Related
 
-- [Secure the stack](secure-the-stack.md) for API authorisation and service boundaries.
-- [Choose your stack](choose-your-stack.md) for optional service providers.
-- [Auth and access](../reference/auth-and-access.md) for access decorators and policy metadata.
+- [Deliver exports](deliver-exports.md) to send files to a bucket, SFTP server or warehouse instead.
+- [Define metrics](define-metrics.md) so every tool computes a number the same way.
+- [Govern a dataset](govern-a-dataset.md) to record an owner, an audience and a publication state for a table.

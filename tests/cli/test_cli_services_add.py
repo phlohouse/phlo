@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import subprocess
 
+import click
 import pytest
 import yaml
 from click.testing import CliRunner
@@ -526,3 +527,61 @@ def test_services_remove_json_reports_a_failed_stop(
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout)["data"]["stopped"] is False
     assert "Could not stop prometheus" in result.stderr
+
+
+def test_added_services_run_their_post_start_hooks_once_ready(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    """PostgREST, Hasura and Superset are only usable after their post_start hook."""
+    from phlo.cli.commands.services import add as add_module
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "docker-compose.yml").write_text(
+        yaml.dump({"services": {"postgrest": {"image": "x"}, "postgres": {"image": "x"}}})
+    )
+    waited: list[list[str]] = []
+    hooks: list[tuple[str, list[str]]] = []
+
+    def ready(**kwargs) -> list[str]:
+        assert hooks == []
+        waited.append(kwargs["service_names"])
+        return kwargs["service_names"]
+
+    monkeypatch.setattr(add_module, "select_project_container_backend", lambda: None)
+    monkeypatch.setattr(add_module, "_wait_for_services_ready", ready)
+    monkeypatch.setattr(
+        add_module,
+        "_run_service_hooks",
+        lambda name, services, **_kwargs: hooks.append((name, services)),
+    )
+
+    add_module._run_post_start_hooks(
+        phlo_dir=tmp_path, project_name="shop", started=["postgrest", "phlo-s3"]
+    )
+
+    assert waited == [["postgrest"]]
+    assert hooks == [("post_start", ["postgrest"])]
+
+
+def test_a_new_service_that_never_gets_ready_is_reported_not_set_up(
+    monkeypatch: pytest.MonkeyPatch, tmp_path, capsys
+) -> None:
+    from phlo.cli.commands.services import add as add_module
+
+    (tmp_path / "docker-compose.yml").write_text(yaml.dump({"services": {"hasura": {}}}))
+
+    def never_ready(**_kwargs) -> list[str]:
+        raise click.ClickException("hasura is unhealthy")
+
+    def no_hooks(*_args, **_kwargs) -> None:
+        raise AssertionError("hooks must not run against a service that is not ready")
+
+    monkeypatch.setattr(add_module, "select_project_container_backend", lambda: None)
+    monkeypatch.setattr(add_module, "_wait_for_services_ready", never_ready)
+    monkeypatch.setattr(add_module, "_run_service_hooks", no_hooks)
+
+    add_module._run_post_start_hooks(phlo_dir=tmp_path, project_name="shop", started=["hasura"])
+
+    captured = capsys.readouterr()
+    assert "hasura is unhealthy" in captured.err
+    assert "phlo services start" in captured.err
