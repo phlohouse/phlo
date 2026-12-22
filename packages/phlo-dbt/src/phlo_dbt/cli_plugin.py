@@ -70,7 +70,7 @@ def _should_run_in_container(local: bool) -> bool:
 
     Determines whether dbt commands should run in the orchestrator container
     or on the local host. Container execution is preferred when a Phlo
-    project directory exists.
+    project directory exists and the orchestrator runs assets in a container.
 
     Example:
         >>> # In a project with .phlo directory
@@ -89,21 +89,14 @@ def _should_run_in_container(local: bool) -> bool:
         ensure_phlo_dir()
     except (SystemExit, click.ClickException):
         return False
-    return True
+    return _exec_service_name() is not None
 
 
-def _resolve_exec_service_name() -> str:
-    """Resolve the execution service from the active orchestrator adapter."""
+def _exec_service_name() -> str | None:
+    """The service the active orchestrator runs assets in, or None when it runs them here."""
     from phlo.orchestrators import get_active_orchestrator
 
-    adapter = get_active_orchestrator()
-    service_name = adapter.exec_service_name()
-    if not service_name:
-        raise click.ClickException(
-            "The active orchestrator does not expose a container execution service. "
-            "Use --local to run dbt on the host."
-        )
-    return service_name
+    return get_active_orchestrator().exec_service_name()
 
 
 def _import_manifest_lineage(manifest_path: Path) -> dict[str, int]:
@@ -151,7 +144,9 @@ def _run_dbt_in_container(
     settings = get_settings()
     project_root = Path.cwd()
     projects = _activated_dbt_projects()
-    exec_service_name = _resolve_exec_service_name()
+    exec_service_name = _exec_service_name()
+    if exec_service_name is None:
+        raise click.ClickException("The active orchestrator runs assets without a container.")
 
     phlo_dir = ensure_phlo_dir()
     compose_cmd = compose_base_cmd(phlo_dir=phlo_dir, project_name=get_project_name())
@@ -233,9 +228,14 @@ def _run_dbt_local(subcommand: str, target: str, select_expr: str | None = None)
     Exits with the worst return code across projects; single-project
     activation keeps the original behavior.
     """
+    from phlo.application.discovery import discover_resources
+
     from phlo_dbt.settings import get_settings
     from phlo_dbt.transformer import resolve_dbt_executable
 
+    # The profile is written for the project's query engine, which has to be known.
+    # Not the assets: a model that does not compile must not stop dbt from saying so.
+    discover_resources()
     logger = get_logger(f"phlo.dbt.{subcommand}")
     settings = get_settings()
     projects = _activated_dbt_projects()

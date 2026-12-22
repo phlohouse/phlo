@@ -2661,6 +2661,7 @@ requires-dist = [
     { name = "phlo-dagster", marker = "extra == 'defaults'", editable = "../../../packages/phlo-dagster" },
     { name = "phlo-dagster", marker = "extra == 'ducklake'", editable = "../../../packages/phlo-dagster" },
     { name = "phlo-databricks", marker = "extra == 'databricks'", editable = "../../../packages/phlo-databricks" },
+    { name = "phlo-dbos", marker = "extra == 'dbos'", editable = "../../../packages/phlo-dbos" },
     { name = "phlo-dbt", marker = "extra == 'defaults'", editable = "../../../packages/phlo-dbt" },
     { name = "phlo-dbt", marker = "extra == 'ducklake'", editable = "../../../packages/phlo-dbt" },
     { name = "phlo-dbt", marker = "extra == 'ducklake-core'", editable = "../../../packages/phlo-dbt" },
@@ -2731,7 +2732,7 @@ requires-dist = [
     { name = "sqlglot", specifier = ">=30.2.1,<31" },
     { name = "structlog", specifier = ">=25.5.0" },
 ]
-provides-extras = ["codemods", "core-services", "defaults", "ducklake", "airflow", "lakehouse-core", "ducklake-core", "files", "fivetran", "observe", "openbao", "openmetadata", "s3", "snowflake", "bigquery", "databricks", "gcs", "azure", "runtime", "transform"]
+provides-extras = ["codemods", "core-services", "defaults", "ducklake", "airflow", "dbos", "lakehouse-core", "ducklake-core", "files", "fivetran", "observe", "openbao", "openmetadata", "s3", "snowflake", "bigquery", "databricks", "gcs", "azure", "runtime", "transform"]
 
 [package.metadata.requires-dev]
 coverage-report = [{ name = "coverage", specifier = "==7.18.0" }]
@@ -2761,6 +2762,7 @@ dev = [
     { name = "phlo-core-plugins", editable = "../../../packages/phlo-core-plugins" },
     { name = "phlo-dagster", editable = "../../../packages/phlo-dagster" },
     { name = "phlo-databricks", editable = "../../../packages/phlo-databricks" },
+    { name = "phlo-dbos", editable = "../../../packages/phlo-dbos" },
     { name = "phlo-dbt", editable = "../../../packages/phlo-dbt" },
     { name = "phlo-delta", editable = "../../../packages/phlo-delta" },
     { name = "phlo-dlt", editable = "../../../packages/phlo-dlt" },

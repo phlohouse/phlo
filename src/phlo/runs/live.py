@@ -33,7 +33,7 @@ from phlo.runs.tree import (
     step_key,
 )
 
-_LIVE_EVENTS = {STEP_EVENT, STAGE_EVENT, LOG_EVENT, "iceberg.commit", "trino.query"}
+_LIVE_EVENTS = {STEP_EVENT, STAGE_EVENT, LOG_EVENT, "iceberg.commit", "table.commit", "trino.query"}
 
 
 def _style() -> Style:

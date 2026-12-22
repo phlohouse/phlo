@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 from phlo.capabilities.specs import AssetSpec, RunSpec
+from phlo.orchestrators.platform_jobs import freshness_events
 
 from phlo_airflow import alerting, platform
 
@@ -43,7 +44,7 @@ def test_freshness_alerts_only_for_assets_past_their_fail_window():
     assets = [_fresh("old", (1, 2)), _fresh("new", (1, 2)), _fresh("never", (1, 2))]
     assets.append(_fresh("unwatched", None))
     last = {"old": NOW - timedelta(hours=3), "new": NOW - timedelta(hours=1)}
-    events, stale = platform.freshness_events(assets, NOW, last.get)
+    events, stale = freshness_events(assets, NOW, last.get)
     assert stale == {"old", "never"}
     assert {event.subject for event in events} == {"old", "never"}
     assert all(event.kind == "check_failed" for event in events)
@@ -66,11 +67,12 @@ def test_send_alerts_sends_each_stale_spell_once(monkeypatch, variables):
 
 
 def test_retention_fails_the_task_when_a_table_failed(monkeypatch):
-    import phlo.retention
+    import phlo.retention.collect
+    import phlo.retention.enforce
 
     report = SimpleNamespace(rows=3, outcomes=[1], failed=False, to_dict=lambda: {"rows": 3})
-    monkeypatch.setattr(phlo.retention, "collect_policies", lambda: ["policy"])
-    monkeypatch.setattr(phlo.retention, "run_retention", lambda policies: report)
+    monkeypatch.setattr(phlo.retention.collect, "collect_policies", lambda: ["policy"])
+    monkeypatch.setattr(phlo.retention.enforce, "run_retention", lambda policies: report)
     assert platform.enforce_retention() == {"rows": 3}
     report.failed = True
     with pytest.raises(RuntimeError, match="could not process"):

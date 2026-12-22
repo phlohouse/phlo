@@ -208,6 +208,13 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 - Applicable gates: none.
 - Blockers: none.
 
+### `phlo-dbos`
+
+- Target profile: `outside_v1`; target status: `preview`.
+- Current maturity: `preview`; readiness: `not gated`.
+- Applicable gates: none.
+- Blockers: none.
+
 ### `phlo-dbt`
 
 - Target profile: `blessed_core`; target status: `supported`.

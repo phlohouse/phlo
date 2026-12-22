@@ -156,15 +156,6 @@ def _convert_metadata(metadata: dict[str, Any]) -> dict[str, dg.MetadataValue]:
     return converted
 
 
-def _rows_out(metadata: dict[str, Any]) -> int | None:
-    """Best-effort row count from materialization metadata."""
-    for key in ("dagster/row_count", "row_count", "rows", "rows_out"):
-        value = metadata.get(key)
-        if isinstance(value, (int, float)) and not isinstance(value, bool):
-            return int(value)
-    return None
-
-
 def _severity_from_string(value: str | None) -> dg.AssetCheckSeverity | None:
     """Map a string severity label to a Dagster severity, or ``None`` if unrecognized."""
     if not value:
@@ -1041,7 +1032,7 @@ def _execute_asset(
             # Close the materialization scope before yielding so no ambient
             # context survives suspension on the executor thread.
             with phlo_observe.emit_materialization(
-                context, asset_key=spec.key, rows=_rows_out(result.metadata)
+                context, asset_key=spec.key, rows=phlo_observe.rows_written(result.metadata)
             ):
                 pass
             materialized = True

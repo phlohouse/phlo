@@ -6265,11 +6265,12 @@
         {
           "choices": [
             "dagster",
-            "airflow"
+            "airflow",
+            "dbos"
           ],
           "default": "dagster",
           "envvar": null,
-          "help": "Orchestrator that runs the project's assets and schedules: dagster, or airflow (Apache Airflow 3 in place of Dagster).",
+          "help": "Orchestrator that runs the project's assets and schedules: dagster, airflow (Apache Airflow 3), or dbos (runs in phlo's own process, no Docker).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -7578,7 +7579,7 @@
         "json": false
       },
       "command": "phlo metrics",
-      "description": "Pipeline and data metrics exposure.",
+      "description": "How recent runs went: counts, durations, and data written.",
       "kind": "group",
       "package": "phlo",
       "parameters": []
@@ -7590,7 +7591,7 @@
         "json": true
       },
       "command": "phlo metrics asset",
-      "description": "Show per-asset metrics.",
+      "description": "Show an asset's recent runs.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -7645,7 +7646,7 @@
         "json": true
       },
       "command": "phlo metrics export",
-      "description": "Export metrics to JSON, CSV, or Prometheus text.",
+      "description": "Export the summary to JSON, CSV, or Prometheus text.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -7689,7 +7690,7 @@
         {
           "default": "24h",
           "envvar": null,
-          "help": "Time period to analyze (e.g., 24h, 7d)",
+          "help": "How far back to look (e.g., 24h, 7d, 2w).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -7727,14 +7728,14 @@
         "json": true
       },
       "command": "phlo metrics summary",
-      "description": "Show key metrics overview.",
+      "description": "Show runs, durations, and data written across the project.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
         {
           "default": "24h",
           "envvar": null,
-          "help": "Time period to analyze (e.g., 24h, 7d)",
+          "help": "How far back to look (e.g., 24h, 7d, 2w).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,

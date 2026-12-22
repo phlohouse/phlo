@@ -24,6 +24,7 @@ from urllib.parse import quote
 import requests
 from phlo.capabilities.alerts import AlertEvent
 from phlo.logging_context import get_logger
+from phlo.orchestrators.selection import runs_in_container
 
 logger = get_logger(__name__)
 
@@ -83,6 +84,9 @@ class ContainerHealthSource:
         return compose_project_name(name) if name else None
 
     def collect(self, state: Mapping[str, Any]) -> tuple[list[AlertEvent], dict[str, Any]]:
+        if not runs_in_container():
+            # Alerts are checked on the machine itself: there is no stack to watch.
+            return [], {}
         previous: dict[str, str] = dict(state.get("unhealthy") or {})
         try:
             containers = self._containers()

@@ -1,83 +1,135 @@
 """Core metrics CLI commands.
 
-Exposes pipeline and per-asset metric summaries from the shared
-metrics collector, plus export to JSON, CSV, or Prometheus text.
-Every command accepts --json for stable machine-readable output;
-period strings (24h/7d/2w) are parsed to hours with a documented
-fallback for unknown suffixes.
-Imported by the phlo CLI main (src/phlo/cli/main.py) to expose metric commands.
-Surfaces phlo.metrics collector data and phlo.capabilities.maintenance rendering.
+Prints how recent runs went, for the whole project or one asset, and exports
+the same numbers to JSON, CSV or Prometheus text. The numbers come from the
+project's run journal (see :mod:`phlo.metrics`), so no service has to be up.
+
+Wired into the phlo CLI command tree by src/phlo/cli/main.py.
 """
 
 from __future__ import annotations
 
+import csv
+import difflib
 import json
+import re
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, cast
 
 import click
 from rich.console import Console
-from rich.panel import Panel
 from rich.table import Table
 
-from phlo.capabilities.maintenance import render_maintenance_prometheus
-from phlo.cli.output import json_envelope
-from phlo.logging import get_logger
-from phlo.metrics import get_metrics_collector
+from phlo.cli.output import json_envelope, user_error
+from phlo.metrics import (
+    AssetMetrics,
+    SummaryMetrics,
+    collect_asset,
+    collect_summary,
+    known_assets,
+    render_prometheus,
+)
+from phlo.runs import journal
 
 console = Console()
-logger = get_logger(__name__)
+
+_PERIOD = re.compile(r"(\d+)([hdw])")
+_HOURS = {"h": 1, "d": 24, "w": 24 * 7}
+_STATUS_COLOURS = {"ok": "green", "failed": "red", "running": "cyan", "cancelled": "yellow"}
+_UNKNOWN = "not recorded"
+
+
+def _hours(_ctx: click.Context, _param: click.Parameter, value: str) -> int:
+    """The hours a period such as ``24h``, ``7d`` or ``2w`` stands for; refuse anything else."""
+    match = _PERIOD.fullmatch(value.strip())
+    hours = int(match[1]) * _HOURS[match[2]] if match else 0
+    # Ten years: far past any journal, and short of dates before year 1.
+    if not 0 < hours <= 10 * 366 * 24:
+        raise click.BadParameter(
+            f"'{value}' is not a period; use hours, days or weeks: 24h, 7d, 2w."
+        )
+    return hours
+
+
+_period_option = click.option(
+    "--period",
+    type=str,
+    callback=_hours,
+    default="24h",
+    show_default=True,
+    help="How far back to look (e.g., 24h, 7d, 2w).",
+)
+
+
+def _root() -> Path:
+    root = journal.journal_root()
+    if root is None:
+        raise user_error(
+            "this directory is not a phlo project",
+            details=["Run the command from the project folder (the one holding .phlo)."],
+        )
+    return root
 
 
 @click.group(name="metrics")
 def metrics_group() -> None:
-    """Pipeline and data metrics exposure."""
+    """How recent runs went: counts, durations, and data written."""
 
 
 @metrics_group.command(name="summary")
-@click.option("--period", type=str, default="24h", help="Time period to analyze (e.g., 24h, 7d)")
+@_period_option
 @click.option("--json", "output_json", is_flag=True, help="Emit machine-readable JSON.")
-def metrics_summary(period: str, output_json: bool) -> None:
-    """Show key metrics overview."""
-    collector = get_metrics_collector()
-    period_hours = _parse_period(period)
-    metrics = collector.collect_summary(period_hours)
+def metrics_summary(period: int, output_json: bool) -> None:
+    """Show runs, durations, and data written across the project."""
+    metrics = collect_summary(_root(), period_hours=period)
     if output_json:
-        click.echo(
-            json_envelope(
-                data={
-                    "period": period,
-                    "period_hours": period_hours,
-                    "metrics": _dataclass_to_dict(metrics),
-                }
-            )
-        )
+        click.echo(json_envelope(data=metrics.to_dict()))
         return
-    summary_text = f"""
-[bold]Platform Metrics Summary[/bold]
-
-[cyan]Runs (last {period})[/cyan]
-  Total:     {metrics.total_runs_24h}
-  Success:   {metrics.successful_runs_24h} ({_percentage(metrics.successful_runs_24h, metrics.total_runs_24h)}%)
-  Failure:   {metrics.failed_runs_24h} ({_percentage(metrics.failed_runs_24h, metrics.total_runs_24h)}%)
-
-[cyan]Data Volume[/cyan]
-  Rows:      {_format_number(metrics.total_rows_processed_24h)}
-  Bytes:     {_format_bytes(metrics.total_bytes_written_24h)}
-
-[cyan]Latency (seconds)[/cyan]
-  p50:       {metrics.p50_duration_seconds:.2f}s
-  p95:       {metrics.p95_duration_seconds:.2f}s
-  p99:       {metrics.p99_duration_seconds:.2f}s
-
-[cyan]Assets[/cyan]
-  Active:    {metrics.active_assets_count}
-  Success:   {metrics.assets_by_status.get("success", 0)}
-  Warning:   {metrics.assets_by_status.get("warning", 0)}
-  Failure:   {metrics.assets_by_status.get("failure", 0)}
-"""
-    console.print(Panel(summary_text, title="Metrics Summary", expand=False))
+    if not metrics.runs:
+        console.print(f"No runs recorded in the last {_period_text(period)}.")
+        console.print("Runs appear here once something is materialized.")
+        _note_history(metrics)
+        return
+    table = Table(title=f"Runs in the last {_period_text(period)}", show_header=False)
+    table.add_column("Metric", style="cyan")
+    table.add_column("Value")
+    table.add_row("Runs", f"{metrics.runs:,}")
+    for label, count in (
+        ("  ok", metrics.runs_ok),
+        ("  failed", metrics.runs_failed),
+        ("  cancelled", metrics.runs_cancelled),
+        ("  running", metrics.runs_running),
+    ):
+        if count or label.strip() in {"ok", "failed"}:
+            table.add_row(label, f"{count:,} ({count / metrics.runs:.0%})")
+    table.add_section()
+    table.add_row(
+        "Rows written",
+        _written(
+            f"{metrics.rows_written:,}" if metrics.rows_written is not None else None,
+            metrics.asset_writes_with_rows,
+            metrics.asset_writes,
+        ),
+    )
+    table.add_row(
+        "Data written",
+        _written(
+            _format_bytes(metrics.bytes_written) if metrics.bytes_written is not None else None,
+            metrics.asset_writes_with_bytes,
+            metrics.asset_writes,
+        ),
+    )
+    table.add_section()
+    table.add_row("Run duration p50", _seconds(metrics.p50_duration_seconds))
+    table.add_row("Run duration p95", _seconds(metrics.p95_duration_seconds))
+    table.add_row("Run duration p99", _seconds(metrics.p99_duration_seconds))
+    table.add_section()
+    table.add_row("Assets run", f"{metrics.assets:,}")
+    table.add_row("  last run ok", f"{metrics.assets_ok:,}")
+    table.add_row("  ok, a check failed", f"{metrics.assets_warning:,}")
+    table.add_row("  last run failed", f"{metrics.assets_failed:,}")
+    console.print(table)
+    _note_history(metrics)
 
 
 @metrics_group.command(name="asset")
@@ -85,56 +137,68 @@ def metrics_summary(period: str, output_json: bool) -> None:
 @click.option("--runs", type=int, default=10, help="Number of past runs to display")
 @click.option("--json", "output_json", is_flag=True, help="Emit machine-readable JSON.")
 def metrics_asset(asset_name: str, runs: int, output_json: bool) -> None:
-    """Show per-asset metrics."""
-    collector = get_metrics_collector()
-    metrics = collector.collect_asset(asset_name, runs=runs)
-    if output_json:
-        click.echo(
-            json_envelope(
-                data={
-                    "asset_name": asset_name,
-                    "runs": runs,
-                    "metrics": _dataclass_to_dict(metrics),
-                }
-            )
+    """Show an asset's recent runs."""
+    if runs < 1:
+        raise click.BadParameter("show at least 1 run.", param_hint="'--runs'")
+    root = _root()
+    metrics = collect_asset(root, asset_name, runs=runs)
+    if metrics is None:
+        close = difflib.get_close_matches(asset_name, known_assets(root), n=3)
+        details = ["Runs are kept in .phlo/runs for 14 days unless PHLO_RUN_JOURNAL_DAYS is set."]
+        if close:
+            details.insert(0, f"Did you mean: {', '.join(close)}?")
+        raise user_error(
+            f"no recorded run of an asset called '{asset_name}'",
+            details=details,
+            run="phlo logs --runs",
         )
+    if output_json:
+        click.echo(json_envelope(data=metrics.to_dict()))
         return
+    _print_asset(metrics)
 
-    table = Table(title=f"Metrics for {asset_name}")
+
+def _print_asset(metrics: AssetMetrics) -> None:
+    last = metrics.runs[0]
+    table = Table(title=metrics.asset_name, show_header=False)
     table.add_column("Metric", style="cyan")
-    table.add_column("Value", style="magenta")
-    table.add_row("Last Run Status", metrics.last_run.status if metrics.last_run else "-")
+    table.add_column("Value")
+    table.add_row("Last run", _status(last.status))
+    table.add_row("Last duration", _seconds(last.duration_seconds))
+    table.add_row("Average duration", _seconds(metrics.average_duration_seconds))
     table.add_row(
-        "Last Run Duration",
-        (
-            f"{metrics.last_run.duration_seconds:.2f}s"
-            if metrics.last_run and metrics.last_run.duration_seconds
-            else "-"
-        ),
+        "Failure rate",
+        f"{metrics.failure_rate:.1%}" if metrics.failure_rate is not None else _UNKNOWN,
     )
-    table.add_row("Average Duration", f"{metrics.average_duration:.2f}s")
-    table.add_row("Failure Rate", f"{metrics.failure_rate:.1%}")
-    table.add_row("Avg Rows/Run", f"{metrics.average_rows_per_run:,.0f}")
-    table.add_row("Data Size", _format_bytes(metrics.data_growth_bytes))
+    table.add_row(
+        "Average rows per run",
+        f"{metrics.average_rows_per_run:,.0f}"
+        if metrics.average_rows_per_run is not None
+        else _UNKNOWN,
+    )
+    table.add_row(
+        "Table size after last load",
+        _format_bytes(metrics.table_bytes) if metrics.table_bytes is not None else _UNKNOWN,
+    )
     console.print(table)
+    console.print()
 
-    if metrics.last_10_runs:
-        console.print()
-        run_table = Table(title=f"Last {len(metrics.last_10_runs)} Runs")
-        run_table.add_column("Run ID", style="cyan")
-        run_table.add_column("Status", style="magenta")
-        run_table.add_column("Duration", style="yellow")
-        run_table.add_column("Rows", style="green")
-        for run in metrics.last_10_runs:
-            status_color = "green" if run.status == "success" else "red"
-            duration_str = f"{run.duration_seconds:.2f}s" if run.duration_seconds else "-"
-            run_table.add_row(
-                run.run_id[:8],
-                f"[{status_color}]{run.status}[/{status_color}]",
-                duration_str,
-                f"{run.rows_processed:,}",
-            )
-        console.print(run_table)
+    count = len(metrics.runs)
+    runs = Table(title=f"Last {count} runs" if count > 1 else "Last run")
+    runs.add_column("Run", style="cyan")
+    runs.add_column("Status")
+    runs.add_column("Duration", justify="right")
+    runs.add_column("Rows written", justify="right")
+    runs.add_column("Data written", justify="right")
+    for run in metrics.runs:
+        runs.add_row(
+            journal.short_run_id(run.run_id),
+            _status(run.status),
+            _seconds(run.duration_seconds, unknown="-"),
+            f"{run.rows_written:,}" if run.rows_written is not None else "-",
+            _format_bytes(run.bytes_written) if run.bytes_written is not None else "-",
+        )
+    console.print(runs)
 
 
 @metrics_group.command(name="export")
@@ -146,37 +210,35 @@ def metrics_asset(asset_name: str, runs: int, output_json: bool) -> None:
     help="Export format",
 )
 @click.option("--output", type=Path, required=True, help="Output file path")
-@click.option("--period", type=str, default="24h", help="Time period to analyze (e.g., 24h, 7d)")
+@_period_option
 @click.option("--json", "output_json", is_flag=True, help="Emit machine-readable JSON.")
-def metrics_export(export_format: str, output: Path, period: str, output_json: bool) -> None:
-    """Export metrics to JSON, CSV, or Prometheus text."""
-    collector = get_metrics_collector()
-    period_hours = _parse_period(period)
-    metrics = collector.collect_summary(period_hours)
-    try:
-        if export_format == "json":
-            _export_json(metrics, output)
-        elif export_format == "csv":
-            _export_csv(metrics, output)
-        else:
-            output.write_text(render_maintenance_prometheus(), encoding="utf-8")
-    except Exception:
-        logger.warning(
-            "metrics_export_failed",
-            export_format=export_format,
-            output_path=str(output),
-            period=period,
-            exc_info=True,
+def metrics_export(export_format: str, output: Path, period: int, output_json: bool) -> None:
+    """Export the summary to JSON, CSV, or Prometheus text.
+
+    Prometheus text also holds the table maintenance metrics.
+    """
+    metrics = collect_summary(_root(), period_hours=period)
+    if export_format == "json":
+        output.write_text(json.dumps(_export_row(metrics), indent=2), encoding="utf-8")
+    elif export_format == "csv":
+        row = _export_row(metrics)
+        with output.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=row.keys())
+            writer.writeheader()
+            writer.writerow(row)
+    else:
+        from phlo.capabilities.maintenance import render_maintenance_prometheus
+
+        output.write_text(
+            render_prometheus(metrics) + render_maintenance_prometheus(), encoding="utf-8"
         )
-        raise
     if output_json:
         click.echo(
             json_envelope(
                 data={
                     "format": export_format,
                     "output": str(output),
-                    "period": period,
-                    "period_hours": period_hours,
+                    "period_hours": period,
                     "exported": True,
                 }
             )
@@ -185,115 +247,48 @@ def metrics_export(export_format: str, output: Path, period: str, output_json: b
     console.print(f"[green]✓[/green] Metrics exported to {output}")
 
 
-def _parse_period(period_str: str) -> int:
-    """Parse a period suffix like ``24h``, ``7d``, or ``2w`` into hours.
-
-    Unparsable or unrecognized values fall back to 24 hours instead of
-    failing the command.
-    """
-    raw_period = period_str
-    period_str = period_str.strip()
-    fallback_hours = 24
-    if period_str.endswith("h"):
-        try:
-            return int(period_str[:-1])
-        except ValueError:
-            logger.debug("metrics_period_parse_invalid_hours", period=raw_period)
-            return fallback_hours
-    if period_str.endswith("d"):
-        try:
-            return int(period_str[:-1]) * 24
-        except ValueError:
-            logger.debug("metrics_period_parse_invalid_days", period=raw_period)
-            return fallback_hours
-    if period_str.endswith("w"):
-        try:
-            return int(period_str[:-1]) * 24 * 7
-        except ValueError:
-            logger.debug("metrics_period_parse_invalid_weeks", period=raw_period)
-            return fallback_hours
-    logger.warning(
-        "metrics_period_parse_unrecognized",
-        period=raw_period,
-        fallback_hours=fallback_hours,
-        hint="Use a suffix: h (hours), d (days), or w (weeks)",
-    )
-    return fallback_hours
+def _export_row(metrics: SummaryMetrics) -> dict[str, object]:
+    return {**metrics.to_dict(), "exported_at": datetime.now(UTC).isoformat()}
 
 
-def _percentage(part: int, total: int) -> float:
-    if total == 0:
-        return 0.0
-    return (part / total) * 100
+def _note_history(metrics: SummaryMetrics) -> None:
+    """Say when the journal does not reach back over the whole period."""
+    first = metrics.recorded_since
+    start = datetime.now(UTC).timestamp() - metrics.period_hours * 3600
+    if first and datetime.fromtimestamp(start, UTC).strftime("%Y-%m-%d") < first:
+        console.print(f"The period starts before the first recorded day, {first}.")
 
 
-def _format_number(num: int) -> str:
-    return f"{num:,}"
+def _period_text(hours: int) -> str:
+    if hours % 24 or hours == 24:
+        return f"{hours} hour{'s' if hours != 1 else ''}"
+    return f"{hours // 24} days"
 
 
-def _format_bytes(bytes_val: int | float) -> str:
-    val = float(bytes_val)
-    for unit in ["B", "KB", "MB", "GB", "TB"]:
-        if val < 1024:
-            return f"{val:.2f} {unit}"
-        val /= 1024
-    return f"{val:.2f} PB"
+def _written(amount: str | None, reported: int, writes: int) -> str:
+    """An amount, saying so when only some of the writes reported one."""
+    if amount is None:
+        return _UNKNOWN
+    if reported == writes:
+        return amount
+    return f"{amount} (from {reported:,} of {writes:,} asset writes; the rest reported none)"
 
 
-def _export_json(metrics: object, output: Path) -> None:
-    result = _dataclass_to_dict(metrics)
-    if isinstance(result, dict):
-        result_dict = cast(dict[str, Any], result)
-        result_dict["exported_at"] = datetime.now(UTC).isoformat()
-        output.write_text(json.dumps(result_dict, indent=2, default=str), encoding="utf-8")
-        return
-    output.write_text(
-        json.dumps(
-            {"data": result, "exported_at": datetime.now(UTC).isoformat()},
-            indent=2,
-            default=str,
-        ),
-        encoding="utf-8",
-    )
+def _status(status: str) -> str:
+    colour = _STATUS_COLOURS[status]
+    return f"[{colour}]{status}[/{colour}]"
 
 
-def _export_csv(metrics: object, output: Path) -> None:
-    import csv
-
-    result = _dataclass_to_dict(metrics)
-    if isinstance(result, dict):
-        result_dict = cast(dict[str, Any], result)
-        result_dict["exported_at"] = datetime.now(UTC).isoformat()
-        with output.open("w", newline="", encoding="utf-8") as handle:
-            writer = csv.DictWriter(handle, fieldnames=result_dict.keys())
-            writer.writeheader()
-            writer.writerow(result_dict)
-        return
-
-    with output.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.writer(handle)
-        writer.writerow(["data", "exported_at"])
-        writer.writerow([str(result), datetime.now(UTC).isoformat()])
+def _seconds(value: float | None, *, unknown: str = _UNKNOWN) -> str:
+    return f"{value:.2f}s" if value is not None else unknown
 
 
-def _dataclass_to_dict(obj: object) -> dict[str, Any] | object:
-    import dataclasses
-
-    if not dataclasses.is_dataclass(obj):
-        return obj
-
-    result: dict[str, Any] = {}
-    for field in dataclasses.fields(obj):
-        value = getattr(obj, field.name)
-        if dataclasses.is_dataclass(value):
-            result[field.name] = _dataclass_to_dict(value)
-        elif isinstance(value, dict):
-            result[field.name] = {k: _dataclass_to_dict(v) for k, v in value.items()}
-        elif isinstance(value, list):
-            result[field.name] = [
-                _dataclass_to_dict(item) if dataclasses.is_dataclass(item) else item
-                for item in value
-            ]
-        else:
-            result[field.name] = value
-    return result
+def _format_bytes(count: int) -> str:
+    if count < 1024:
+        return f"{count} B"
+    value = float(count)
+    for unit in ("KB", "MB", "GB", "TB"):
+        value /= 1024
+        if value < 1024:
+            return f"{value:.2f} {unit}"
+    return f"{value / 1024:.2f} PB"

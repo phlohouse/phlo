@@ -7,9 +7,7 @@ assets, each selected asset's DAG is started in dependency order (once per
 partition), and each run is awaited before the next starts, so downstream
 assets read what upstream ones just wrote.
 
-Selection syntax: asset keys separated by commas or spaces; ``key+`` adds the
-assets downstream of ``key``, ``+key`` those upstream; ``group:<name>``,
-``kind:<kind>`` and ``tag:<key>=<value>`` select by attribute.
+The selection syntax is :mod:`phlo.orchestrators.asset_selection`'s.
 """
 
 from __future__ import annotations
@@ -20,68 +18,17 @@ import sys
 import time
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from graphlib import TopologicalSorter
 from typing import Any
 
 from phlo.capabilities.specs import AssetSpec
+from phlo.orchestrators.asset_selection import (
+    SelectionError,
+    partition_batches,
+    resolve_selection,
+)
 
 TERMINAL_STATES = {"success", "failed"}
 POLL_SECONDS = 2.0
-
-
-class SelectionError(ValueError):
-    """The selection names nothing, or names an asset the project lacks."""
-
-
-def _closure(start: set[str], edges: dict[str, set[str]]) -> set[str]:
-    seen = set(start)
-    pending = list(start)
-    while pending:
-        for nxt in edges.get(pending.pop(), set()):
-            if nxt not in seen:
-                seen.add(nxt)
-                pending.append(nxt)
-    return seen
-
-
-def resolve_selection(selection: str, assets: Sequence[AssetSpec]) -> list[str]:
-    """Asset keys ``selection`` names, upstream before downstream."""
-    by_key = {spec.key: spec for spec in assets}
-    upstream = {spec.key: {dep for dep in spec.deps if dep in by_key} for spec in assets}
-    downstream: dict[str, set[str]] = {}
-    for key, deps in upstream.items():
-        for dep in deps:
-            downstream.setdefault(dep, set()).add(key)
-    chosen: set[str] = set()
-    terms = [term for term in selection.replace(",", " ").split() if term]
-    if not terms:
-        raise SelectionError("Name at least one asset to materialize")
-    for term in terms:
-        if term.startswith("group:"):
-            matched = {s.key for s in assets if s.group == term.removeprefix("group:")}
-        elif term.startswith("kind:"):
-            matched = {s.key for s in assets if term.removeprefix("kind:") in s.kinds}
-        elif term.startswith("tag:"):
-            name, _, value = term.removeprefix("tag:").partition("=")
-            matched = {
-                s.key for s in assets if name in s.tags and (not value or s.tags.get(name) == value)
-            }
-        else:
-            key = term.strip("+")
-            if key not in by_key:
-                raise SelectionError(f"No asset named {key!r} in this project")
-            matched = {key}
-            if term.endswith("+"):
-                matched = _closure(matched, downstream)
-            if term.startswith("+"):
-                matched |= _closure({key}, upstream)
-        if not matched:
-            raise SelectionError(f"{term!r} selects no assets")
-        chosen |= matched
-    # Order by every path between chosen assets, not only direct edges: in
-    # ``a,c`` where c reads b and b reads a, a still goes first.
-    graph = {key: (_closure({key}, upstream) - {key}) & chosen for key in chosen}
-    return list(TopologicalSorter(graph).static_order())
 
 
 @dataclass
@@ -109,19 +56,8 @@ def plan_runs(
     before the partitions when nothing partitioned is upstream of them in the
     selection, otherwise after the last partition.
     """
-    by_key = {spec.key: spec for spec in assets}
-    upstream = {spec.key: {dep for dep in spec.deps if dep in by_key} for spec in assets}
-    partitioned = [key for key in keys if by_key[key].partitions is not None]
-    after = {
-        key
-        for key in keys
-        if key not in partitioned and _closure({key}, upstream) & set(partitioned)
-    }
-    before = [key for key in keys if key not in partitioned and key not in after]
-
     runs: list[PlannedRun] = []
-
-    def add(batch: Sequence[str], partition: str | None) -> None:
+    for partition, batch in partition_batches(keys, assets, partitions):
         seen: dict[str, PlannedRun] = {}
         for key in batch:
             dag_id = dag_ids[key]
@@ -130,12 +66,6 @@ def plan_runs(
                 continue
             seen[dag_id] = PlannedRun(dag_id=dag_id, assets=[key], partition=partition)
             runs.append(seen[dag_id])
-
-    add(before, None)
-    if partitioned:
-        for partition in partitions:
-            add(partitioned, partition)
-    add([key for key in keys if key in after], None)
     return runs
 
 

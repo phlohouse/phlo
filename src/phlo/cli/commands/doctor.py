@@ -346,7 +346,16 @@ def check_environment(*, verbose: bool = False) -> list[DiagnosticResult]:
 
     configured_backend = _configured_container_backend()
     selected_backend = _selected_container_backend(configured_backend)
-    if configured_backend not in {"docker", "podman", "auto"}:
+    if not _needs_services():
+        results.append(
+            DiagnosticResult(
+                "env.container_backend",
+                "Environment",
+                DiagnosticStatus.OK,
+                "This project needs no containers",
+            )
+        )
+    elif configured_backend not in {"docker", "podman", "auto"}:
         results.append(
             DiagnosticResult(
                 "env.container_backend",
@@ -440,7 +449,38 @@ def check_project(*, verbose: bool = False) -> list[DiagnosticResult]:
             )
         )
 
-    phlo_dir = Path.cwd() / ".phlo"
+    results.extend(_check_generated_stack(Path.cwd() / ".phlo", verbose))
+    backup = _backup_schedule_diagnostic(Path.cwd())
+    if backup is not None:
+        results.append(backup)
+    store = _object_store_diagnostic(verbose)
+    if store is not None:
+        results.append(store)
+    return results
+
+
+def _needs_services() -> bool:
+    """Whether the project needs a local stack: it has one, or its assets run inside one."""
+    from phlo.orchestrators.selection import runs_in_container
+
+    root = Path.cwd()
+    if not (root / "phlo.yaml").exists() or (root / ".phlo" / "docker-compose.yml").exists():
+        return True
+    return runs_in_container()
+
+
+def _check_generated_stack(phlo_dir: Path, verbose: bool) -> list[DiagnosticResult]:
+    """Check the files ``phlo services init`` writes."""
+    if not _needs_services():
+        return [
+            DiagnosticResult(
+                "project.compose",
+                "Project",
+                DiagnosticStatus.OK,
+                "Assets run on this machine; no services to generate",
+            )
+        ]
+    results: list[DiagnosticResult] = []
     compose_file = phlo_dir / "docker-compose.yml"
     if not compose_file.exists():
         results.append(
@@ -490,12 +530,6 @@ def check_project(*, verbose: bool = False) -> list[DiagnosticResult]:
         )
     )
     results.append(_secrets_diagnostic(phlo_dir, verbose))
-    backup = _backup_schedule_diagnostic(Path.cwd())
-    if backup is not None:
-        results.append(backup)
-    store = _object_store_diagnostic(verbose)
-    if store is not None:
-        results.append(store)
     return results
 
 
@@ -805,6 +839,8 @@ def check_ports(*, verbose: bool = False) -> list[DiagnosticResult]:
 def check_live_services(*, verbose: bool = False) -> list[DiagnosticResult]:
     """Check that the generated stack's long-running services are up and healthy."""
     compose_file = Path.cwd() / ".phlo" / "docker-compose.yml"
+    if not _needs_services():
+        return []
     if not compose_file.exists():
         return [
             DiagnosticResult(

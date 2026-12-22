@@ -1,113 +1,312 @@
-"""Core metrics runtime tests.
+"""Metrics runtime tests.
 
-Covers MetricsCollector initialization and caching, default metric shapes,
-asset-run queries against Postgres, table-name resolution from
-materialization metadata, and Iceberg table stats handling including
-malformed responses, missing dependencies, and catalog resolution.
+Covers the summary and per-asset numbers read from a run journal, how asset
+results say what they wrote, and the core telemetry hook provider.
 """
 
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 
+from phlo.capabilities.specs import MaterializeResult
 from phlo.hooks import TelemetryEvent
 from phlo.hooks.telemetry import CoreTelemetryHookProvider
-from phlo.metrics import (
-    AssetMetrics,
-    MetricsCollector,
-    MetricsDependencyError,
-    MetricsMalformedResponseError,
-    SummaryMetrics,
-    get_metrics_collector,
-)
+from phlo.metrics import collect_asset, collect_summary, known_assets, render_prometheus
+from phlo.runs.journal import PRIVATE_RUN_EVENT
+from phlo.telemetry import rows_written
+
+NOW = datetime(2026, 12, 22, 12, 0, tzinfo=UTC)
 
 
-@pytest.fixture(autouse=True)
-def _generated_postgres_password(monkeypatch: pytest.MonkeyPatch) -> None:
-    # `phlo services init` generates this; tests stand in for it.
-    monkeypatch.setenv("POSTGRES_PASSWORD", "generated")
+class Journal:
+    """Writes runs the way an orchestrator's processes do."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+
+    def event(
+        self,
+        run: str,
+        name: str,
+        at: datetime,
+        *,
+        asset: str | None = None,
+        outcome: str = "success",
+        duration_ms: float | None = None,
+        attributes: dict[str, Any] | None = None,
+        process: int = 1,
+    ) -> None:
+        moment = at.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        day = self.root / f"{at:%Y-%m-%d}"
+        day.mkdir(parents=True, exist_ok=True)
+        with (day / f"run-host-{process}.jsonl").open("a") as handle:
+            handle.write(
+                json.dumps(
+                    {
+                        "event": name,
+                        "outcome": outcome,
+                        "started_at": moment,
+                        "observed_at": moment,
+                        "duration_ms": duration_ms,
+                        "attributes": attributes or {},
+                        "correlation": {"run_id": run, "asset_key": asset},
+                    }
+                )
+                + "\n"
+            )
+
+    def run(
+        self,
+        run: str,
+        at: datetime,
+        *,
+        seconds: float = 2.0,
+        asset: str = "dlt_events",
+        outcome: str = "success",
+        rows: int | None = None,
+        size: int | None = None,
+        check: bool | None = None,
+    ) -> None:
+        """One finished run of one asset."""
+        self.event(run, "work.started", at, asset=asset)
+        if size is not None:
+            self.event(
+                run,
+                "table.commit",
+                at,
+                asset=asset,
+                attributes={"bytes_written": size, "table_bytes": size * 10},
+            )
+        if check is not None:
+            self.event(run, "quality.check", at, asset=asset, attributes={"passed": check})
+        self.event(
+            run,
+            "pipeline.step",
+            at,
+            asset=asset,
+            outcome=outcome,
+            duration_ms=seconds * 500,
+            attributes={"dagster_op": asset},
+        )
+        if outcome == "success":
+            attributes = {"rows_out": rows} if rows is not None else {}
+            self.event(run, "asset.materialize", at, asset=asset, attributes=attributes)
+        self.event(run, "pipeline.run", at, outcome=outcome, duration_ms=seconds * 1000)
 
 
-def test_metrics_collector_is_a_process_singleton() -> None:
-    assert get_metrics_collector() is get_metrics_collector()
+@pytest.fixture
+def journal(tmp_path: Path) -> Journal:
+    return Journal(tmp_path / "journal")
 
 
-def test_summary_metrics_defaults() -> None:
-    metrics = SummaryMetrics()
-    assert metrics.total_runs_24h == 0
-    assert metrics.successful_runs_24h == 0
-    assert metrics.failed_runs_24h == 0
-    assert metrics.assets_by_status == {"success": 0, "warning": 0, "failure": 0}
+def _ago(**period: float) -> datetime:
+    return NOW - timedelta(**period)
 
 
-def test_asset_metrics_defaults() -> None:
-    metrics = AssetMetrics(asset_name="test_asset")
-    assert metrics.asset_name == "test_asset"
-    assert metrics.last_run is None
-    assert metrics.last_10_runs == []
-    assert metrics.average_duration == 0.0
-    assert metrics.failure_rate == 0.0
+def test_runs_on_a_private_copy_are_left_out(journal: Journal) -> None:
+    journal.run("live", _ago(hours=2), rows=10)
+    journal.run("try", _ago(hours=1), rows=500)
+    journal.event("try", PRIVATE_RUN_EVENT, _ago(hours=1))
+
+    summary = collect_summary(journal.root, now=NOW)
+    asset = collect_asset(journal.root, "dlt_events")
+
+    assert (summary.runs, summary.rows_written) == (1, 10)
+    assert asset is not None
+    assert [run.rows_written for run in asset.runs] == [10]
 
 
-def test_collect_summary_computes_once_per_period_then_serves_from_cache(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    collector = MetricsCollector()
-    prometheus_calls: list[int] = []
-    postgres_calls: list[int] = []
+def test_assets_built_by_one_step_are_told_apart(journal: Journal) -> None:
+    from phlo.orchestrators.results import group_step_attributes
 
-    def _fake_prometheus(period_hours: int) -> SummaryMetrics:
-        prometheus_calls.append(period_hours)
-        return SummaryMetrics(total_runs_24h=7, failed_runs_24h=1)
-
-    monkeypatch.setattr(collector, "_collect_from_prometheus", _fake_prometheus)
-    monkeypatch.setattr(
-        collector,
-        "_collect_from_postgres",
-        lambda period_hours: postgres_calls.append(period_hours) or {"rows_processed": 55},
+    at = _ago(hours=1)
+    attributes = group_step_attributes(
+        ["orders", "refunds", "later"],
+        built=["orders"],
+        failed={"refunds": "no refunds"},
+        outcomes={"orders": [MaterializeResult(metadata={"transform_duration_ms": 40})]},
     )
+    journal.event(
+        "g", "pipeline.step", at, outcome="failure", duration_ms=9000, attributes=attributes
+    )
+    journal.event("g", "asset.materialize", at, asset="orders", attributes={"rows_out": 3})
+    journal.event("g", "pipeline.run", at, outcome="failure", duration_ms=9000)
 
-    first = collector.collect_summary(period_hours=24)
-    second = collector.collect_summary(period_hours=24)
+    summary = collect_summary(journal.root, now=NOW)
+    orders = collect_asset(journal.root, "orders")
+    refunds = collect_asset(journal.root, "refunds")
 
-    assert prometheus_calls == [24]
-    assert postgres_calls == [24]
-    assert first.total_runs_24h == 7
-    assert first.total_rows_processed_24h == 55
-    assert second == first
+    assert (summary.assets, summary.assets_ok, summary.assets_failed) == (2, 1, 1)
+    assert summary.rows_written == 3
+    assert orders is not None and refunds is not None
+    assert collect_asset(journal.root, "later") is None
+    assert (orders.runs[0].status, orders.runs[0].duration_seconds) == ("ok", 0.04)
+    # The step took nine seconds; nothing says how much of that was this asset's.
+    assert (refunds.runs[0].status, refunds.runs[0].duration_seconds) == ("failed", None)
 
 
-@pytest.mark.parametrize("close_fails", [False, True], ids=["close-succeeds", "close-fails"])
-def test_collect_summary_releases_postgres_connection_after_query_failure(
-    monkeypatch: pytest.MonkeyPatch, close_fails: bool
+def test_summary_counts_runs_rows_bytes_and_durations(journal: Journal) -> None:
+    journal.run("a", _ago(hours=3), seconds=1, rows=10, size=100)
+    journal.run("b", _ago(hours=2), seconds=3, rows=5, size=50)
+    journal.run("c", _ago(hours=1), seconds=2, asset="dlt_broken", outcome="failure")
+
+    summary = collect_summary(journal.root, now=NOW)
+
+    assert (summary.runs, summary.runs_ok, summary.runs_failed) == (3, 2, 1)
+    assert (summary.rows_written, summary.bytes_written) == (15, 150)
+    assert summary.asset_writes == 2
+    assert summary.p50_duration_seconds == 2.0
+    assert summary.p95_duration_seconds == pytest.approx(2.9)
+    assert (summary.assets, summary.assets_ok, summary.assets_failed) == (2, 1, 1)
+
+
+def test_summary_only_covers_runs_started_in_the_period(journal: Journal) -> None:
+    journal.run("old", _ago(hours=25), rows=1000)
+    journal.run("new", _ago(hours=23), rows=1)
+
+    assert collect_summary(journal.root, now=NOW).rows_written == 1
+    assert collect_summary(journal.root, period_hours=48, now=NOW).rows_written == 1001
+
+
+def test_numbers_nothing_recorded_are_unknown_not_zero(journal: Journal) -> None:
+    journal.run("a", _ago(hours=1), rows=0)
+    journal.run("b", _ago(hours=1), asset="view")
+
+    summary = collect_summary(journal.root, now=NOW)
+
+    assert summary.rows_written == 0
+    assert (summary.asset_writes, summary.asset_writes_with_rows) == (2, 1)
+    assert summary.bytes_written is None
+
+
+def test_summary_without_runs(journal: Journal) -> None:
+    summary = collect_summary(journal.root, now=NOW)
+    assert summary.runs == 0
+    assert summary.rows_written is None
+    assert summary.p50_duration_seconds is None
+    assert summary.recorded_since is None
+
+
+def test_asset_status_is_its_last_finished_run(journal: Journal) -> None:
+    journal.run("a", _ago(hours=5), outcome="failure")
+    journal.run("b", _ago(hours=4), check=False)
+    journal.event("c", "work.started", _ago(minutes=1), asset="dlt_events")
+
+    summary = collect_summary(journal.root, now=NOW)
+
+    assert summary.runs_running == 1
+    assert (summary.assets_ok, summary.assets_warning, summary.assets_failed) == (0, 1, 0)
+
+
+def test_step_that_passed_on_a_retry_did_not_fail(journal: Journal) -> None:
+    # The two tries are written by different processes, the later one to the
+    # file that sorts first.
+    step = {"dagster_op": "dlt_events"}
+    journal.event(
+        "a",
+        "pipeline.step",
+        _ago(minutes=9),
+        asset="dlt_events",
+        outcome="failure",
+        duration_ms=1000,
+        attributes=step,
+        process=2,
+    )
+    journal.event(
+        "a",
+        "pipeline.step",
+        _ago(minutes=8),
+        asset="dlt_events",
+        duration_ms=2000,
+        attributes=step,
+        process=1,
+    )
+    journal.event("a", "pipeline.run", _ago(minutes=7), duration_ms=5000)
+
+    metrics = collect_asset(journal.root, "dlt_events")
+
+    assert metrics is not None
+    assert metrics.runs[0].status == "ok"
+    assert metrics.runs[0].duration_seconds == 3.0
+
+
+def test_run_reported_twice_keeps_its_own_duration(journal: Journal) -> None:
+    journal.run("a", _ago(hours=1), seconds=2)
+    # The later report is in the file that is read first.
+    journal.event("a", "pipeline.run", _ago(minutes=30), duration_ms=90_000, process=0)
+
+    assert collect_summary(journal.root, now=NOW).p99_duration_seconds == 2.0
+
+
+def test_asset_metrics_average_its_recent_runs(journal: Journal) -> None:
+    journal.run("a", _ago(days=3), rows=10, size=100, seconds=2)
+    journal.run("b", _ago(days=2), outcome="failure", seconds=4)
+    journal.run("c", _ago(days=1), rows=20, size=300, seconds=6)
+    journal.run("other", _ago(hours=1), asset="dlt_other", rows=999)
+
+    metrics = collect_asset(journal.root, "dlt_events")
+
+    assert metrics is not None
+    assert [run.run_id for run in metrics.runs] == ["c", "b", "a"]
+    assert [run.rows_written for run in metrics.runs] == [20, None, 10]
+    assert metrics.average_rows_per_run == 15
+    assert metrics.average_duration_seconds == 2.0
+    assert metrics.failure_rate == pytest.approx(1 / 3)
+    assert metrics.table_bytes == 3000
+
+    last = collect_asset(journal.root, "dlt_events", runs=1)
+    assert last is not None and [run.run_id for run in last.runs] == ["c"]
+
+
+def test_table_size_is_not_taken_from_an_older_write(journal: Journal) -> None:
+    journal.run("a", _ago(days=2), size=100)
+    journal.run("b", _ago(days=1), rows=1)
+    journal.run("c", _ago(hours=1), outcome="failure")
+
+    metrics = collect_asset(journal.root, "dlt_events")
+
+    assert metrics is not None and metrics.table_bytes is None
+
+
+def test_asset_without_runs_is_not_an_empty_answer(journal: Journal) -> None:
+    journal.run("a", _ago(hours=1))
+    assert collect_asset(journal.root, "nope") is None
+    assert known_assets(journal.root) == ["dlt_events"]
+
+
+def test_prometheus_text_leaves_out_unknown_numbers(journal: Journal) -> None:
+    journal.run("a", _ago(hours=1), rows=7)
+    text = render_prometheus(collect_summary(journal.root, now=NOW))
+    assert 'phlo_runs{period_hours="24",status="ok"} 1' in text
+    assert 'phlo_rows_written{period_hours="24"} 7' in text
+    assert "phlo_bytes_written" not in text
+
+
+@pytest.mark.parametrize(
+    ("metadata", "expected"),
+    [
+        ({"rows_inserted": 3, "rows_deleted": 1}, 3),
+        ({"rows_inserted": 3, "rows_updated": 2, "rows_unchanged": 9}, 5),
+        # A table's total is not what the run wrote.
+        ({"rows_inserted": 3, "dagster/row_count": 1000}, 3),
+        ({"rows_loaded": 0, "status": "no_data"}, 0),
+        ({"rows_merged": 4}, 4),
+        ({"rows_out": 6}, 6),
+        ({"dagster/row_count": 8, "row_count": 8}, None),
+        ({"rows_inserted": None}, None),
+        ({"rows_out": True}, None),
+        ({}, None),
+    ],
+)
+def test_rows_written_reads_what_each_engine_reports(
+    metadata: dict[str, Any], expected: int | None
 ) -> None:
-    """A failed metrics query still releases its connection; close errors stay best-effort."""
-
-    class FailingConnection:
-        close_calls = 0
-
-        def cursor(self, **_kwargs):
-            raise RuntimeError("query unavailable")
-
-        def close(self) -> None:
-            FailingConnection.close_calls += 1
-            if close_fails:
-                raise RuntimeError("close unavailable")
-
-    connection = FailingConnection()
-    monkeypatch.setattr("phlo.metrics.psycopg2.connect", lambda **_kwargs: connection)
-    collector = MetricsCollector()
-    monkeypatch.setattr(collector, "_collect_from_prometheus", lambda _hours: SummaryMetrics())
-    monkeypatch.setattr(collector, "_collect_from_iceberg", dict)
-
-    result = collector.collect_summary(period_hours=24)
-
-    assert result.total_rows_processed_24h == 0
-    assert FailingConnection.close_calls == 1
+    assert rows_written(metadata) == expected
 
 
 def test_core_telemetry_hook_provider_records_telemetry(
@@ -139,197 +338,3 @@ def test_core_telemetry_hook_provider_ignores_non_telemetry_events(
     provider._handle_telemetry({"event_type": "telemetry.log"})
 
     assert not sink.exists()
-
-
-def test_get_asset_runs_from_postgres_success(monkeypatch: pytest.MonkeyPatch) -> None:
-    class FakeCursor:
-        last_params = None
-
-        def execute(self, _query, _params):
-            FakeCursor.last_params = _params
-
-        def fetchall(self):
-            return [
-                {
-                    "run_id": "run-123",
-                    "start_time": datetime(2026, 2, 1, 10, 0, tzinfo=UTC),
-                    "end_time": datetime(2026, 2, 1, 10, 5, tzinfo=UTC),
-                    "status": "SUCCESS",
-                }
-            ]
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, exc_type, exc, tb):
-            return False
-
-    class FakeConnection:
-        def cursor(self, **_kwargs):
-            return FakeCursor()
-
-        def close(self):
-            return None
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, exc_type, exc, tb):
-            return False
-
-    monkeypatch.setattr("phlo.metrics.psycopg2.connect", lambda **_kwargs: FakeConnection())
-
-    collector = MetricsCollector()
-    runs = collector._get_asset_runs_from_postgres("dlt_users", limit=5)
-
-    assert len(runs) == 1
-    assert runs[0].run_id == "run-123"
-    assert runs[0].status == "success"
-    assert runs[0].duration_seconds == 300.0
-    assert FakeCursor.last_params is not None
-    assert FakeCursor.last_params[1] == r"%dlt\_users%"
-    assert FakeCursor.last_params[2] == r"%dlt\_users%"
-
-
-def test_resolve_asset_table_name_from_materialization_metadata(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    event = {
-        "dagster_event": {
-            "event_specific_data": {
-                "materialization": {
-                    "metadata_entries": [
-                        {
-                            "label": "table_name",
-                            "entry_data": {"text": "raw.orders"},
-                        }
-                    ]
-                }
-            }
-        }
-    }
-
-    class FakeCursor:
-        def execute(self, _query, _params):
-            return None
-
-        def fetchall(self):
-            return [{"event": json.dumps(event)}]
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, exc_type, exc, tb):
-            return False
-
-    class FakeConnection:
-        def cursor(self, **_kwargs):
-            return FakeCursor()
-
-        def close(self):
-            return None
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, exc_type, exc, tb):
-            return False
-
-    monkeypatch.setattr("phlo.metrics.psycopg2.connect", lambda **_kwargs: FakeConnection())
-
-    collector = MetricsCollector()
-
-    assert collector._resolve_asset_table_name_from_postgres("dlt_orders") == "raw.orders"
-
-
-def test_get_iceberg_table_stats_dependency_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
-    collector = MetricsCollector()
-    monkeypatch.setattr(
-        collector,
-        "_load_query_engine",
-        lambda: (_ for _ in ()).throw(MetricsDependencyError("missing")),
-    )
-    with pytest.raises(MetricsDependencyError):
-        collector._get_iceberg_table_stats("dlt_users")
-
-
-def test_get_iceberg_table_stats_success(monkeypatch: pytest.MonkeyPatch) -> None:
-    class FakeQueryEngine:
-        def __init__(self, rows):
-            self.rows = rows
-
-        def execute(self, _sql, params=None, schema=None):
-            return self.rows.pop(0)
-
-    collector = MetricsCollector()
-    collector.settings.metrics_query_catalog = "iceberg"
-    monkeypatch.setattr(
-        collector,
-        "_load_query_engine",
-        lambda: FakeQueryEngine([[("bronze",)], [(1024, 42)]]),
-    )
-    stats = collector._get_iceberg_table_stats("dlt_users")
-    assert stats == {"total_bytes": 1024, "row_count": 42}
-
-
-def test_get_iceberg_table_stats_malformed_response(monkeypatch: pytest.MonkeyPatch) -> None:
-    class FakeQueryEngine:
-        def __init__(self, rows):
-            self.rows = rows
-
-        def execute(self, _sql, params=None, schema=None):
-            return self.rows.pop(0)
-
-    collector = MetricsCollector()
-    collector.settings.metrics_query_catalog = "iceberg"
-    monkeypatch.setattr(
-        collector,
-        "_load_query_engine",
-        lambda: FakeQueryEngine([[("bronze",)], [("bad-shape",)]]),
-    )
-    with pytest.raises(MetricsMalformedResponseError):
-        collector._get_iceberg_table_stats("dlt_users")
-
-
-def test_get_iceberg_table_stats_uses_query_engine_default_catalog(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    class FakeQueryEngine:
-        def __init__(self, rows):
-            self.rows = rows
-
-        def execute(self, _sql, params=None, schema=None):
-            return self.rows.pop(0)
-
-    collector = MetricsCollector()
-    collector.settings.metrics_query_catalog = None
-    monkeypatch.setattr(
-        collector, "_load_query_engine", lambda: FakeQueryEngine([[("bronze",)], [(1, 2)]])
-    )
-    monkeypatch.setattr("phlo.metrics.discover_capabilities", lambda: None)
-    monkeypatch.setattr(
-        "phlo.metrics.resolve_capability",
-        lambda capability, name=None: type(
-            "Resolution",
-            (),
-            {"metadata": {"default_catalog": "lakehouse"}},
-        )(),
-    )
-
-    stats = collector._get_iceberg_table_stats("dlt_users")
-    assert stats == {"total_bytes": 1, "row_count": 2}
-
-
-def test_get_iceberg_table_stats_requires_catalog_metadata_when_unconfigured(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    collector = MetricsCollector()
-    collector.settings.metrics_query_catalog = None
-    monkeypatch.setattr("phlo.metrics.discover_capabilities", lambda: None)
-    monkeypatch.setattr(
-        "phlo.metrics.resolve_capability",
-        lambda capability, name=None: type("Resolution", (), {"metadata": {}})(),
-    )
-
-    with pytest.raises(MetricsDependencyError, match="default catalog"):
-        collector._resolve_query_engine_catalog()

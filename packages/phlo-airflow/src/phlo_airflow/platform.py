@@ -17,18 +17,13 @@ exists only when the project opts in, exactly as there:
 
 from __future__ import annotations
 
-import json
-from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from phlo.capabilities.alerts import AlertEvent
 from phlo.capabilities.specs import AssetSpec
-from phlo.logging import get_logger
+from phlo.orchestrators.platform_jobs import enforce_retention, freshness_events
 
 from phlo_airflow import alerting, naming
-
-logger = get_logger(__name__)
 
 ALERTS_DAG = naming.platform_dag_id("alerts")
 RETENTION_DAG = naming.platform_dag_id("retention")
@@ -39,43 +34,6 @@ WAP_CLEANUP_DAG = naming.platform_dag_id("wap_cleanup")
 _WAP_CURSOR_VARIABLE = "phlo_wap_promotion_cursor"
 _SOURCE_STATE_VARIABLE = "phlo_alert_source_state"
 _STALE_SENT_VARIABLE = "phlo_alert_stale_sent"
-
-
-def freshness_events(
-    assets: Iterable[AssetSpec], now: datetime, last: Any
-) -> tuple[list[AlertEvent], set[str]]:
-    """Alerts for assets older than their freshness fail window, and which are stale.
-
-    ``last`` maps an asset key to when it last materialized (or None).
-    """
-    events: list[AlertEvent] = []
-    stale: set[str] = set()
-    for spec in assets:
-        window = spec.run.freshness_hours if spec.run else None
-        if not window:
-            continue
-        warn_hours, fail_hours = window
-        materialized = last(spec.key)
-        age = None if materialized is None else now - materialized
-        if age is not None and age <= timedelta(hours=fail_hours):
-            continue
-        stale.add(spec.key)
-        when = "never" if materialized is None else materialized.isoformat(timespec="minutes")
-        events.append(
-            AlertEvent(
-                kind="check_failed",
-                key=f"freshness:{spec.key}:{when}",
-                title=f"Freshness check failed: {spec.key}",
-                message=(
-                    f"{spec.key} should materialize at least every {fail_hours} hours "
-                    f"(warning after {warn_hours}); it last materialized {when}."
-                ),
-                severity="error",
-                subject=spec.key,
-                details={"freshness_hours": fail_hours},
-            )
-        )
-    return events, stale
 
 
 def send_alerts(assets: list[AssetSpec]) -> int:
@@ -93,20 +51,6 @@ def send_alerts(assets: list[AssetSpec]) -> int:
     Variable.set(_SOURCE_STATE_VARIABLE, next_state, serialize_json=True)
     Variable.set(_STALE_SENT_VARIABLE, sorted(stale), serialize_json=True)
     return sent
-
-
-def enforce_retention() -> dict[str, Any]:
-    """Apply every configured retention policy; fail when a table could not be processed."""
-    from phlo.retention import collect_policies, run_retention
-
-    report = run_retention(collect_policies())
-    result = report.to_dict()
-    logger.info("airflow_retention_finished", rows=report.rows, tables=len(report.outcomes))
-    if report.failed:
-        raise RuntimeError(
-            "retention could not process every table: " + json.dumps(result, default=str)
-        )
-    return json.loads(json.dumps(result, default=str))
 
 
 def promote_wap(assets: list[AssetSpec]) -> str | None:

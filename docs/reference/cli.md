@@ -41,7 +41,7 @@ Every command of the `phlo` CLI with all first-party packages installed: 270 com
 | [`phlo logs`](#phlo-logs) | View logs from Phlo infrastructure services. |
 | [`phlo materialize`](#phlo-materialize) | Materialize Dagster assets via the configured container backend. |
 | [`phlo mcp`](#phlo-mcp) | Run and inspect the Phlo MCP server. |
-| [`phlo metrics`](#phlo-metrics) | Pipeline and data metrics exposure. |
+| [`phlo metrics`](#phlo-metrics) | How recent runs went: counts, durations, and data written. |
 | [`phlo migrate`](#phlo-migrate) | Data migration commands. |
 | [`phlo minio`](#phlo-minio) | Run MinIO client (mc) commands inside the project service container. |
 | [`phlo monitor`](#phlo-monitor) | Watch the lakehouse live: services, assets, pipelines and runs. |
@@ -2219,6 +2219,7 @@ Examples:
     phlo init notes --stack ducklake   # Tables on local disk, no storage services
     phlo init shop --transform phlo-transform  # SQL models without dbt
     phlo init shop --orchestrator airflow  # Run assets on Apache Airflow
+    phlo init notes --orchestrator dbos  # Tables on local disk and no Docker at all
     phlo init shop --object-store s3://acme-lake/phlo --region eu-west-2
     phlo init shop --object-store gs://acme-lake/phlo   # Google Cloud Storage
     phlo init shop --object-store abfss://lake@acme.dfs.core.windows.net/phlo  # Azure
@@ -2236,7 +2237,7 @@ Supports `--json`.
 | `--template` `TEXT` | Project template to use. | `minimal` |
 | `--stack` `CHOICE` | Data stack: lakehouse (Iceberg, Nessie, MinIO, Trino) or ducklake (DuckLake tables on disk, DuckDB queries, no storage services). One of `lakehouse`, `ducklake`. | `lakehouse` |
 | `--transform` `CHOICE` | SQL transformation engine: dbt, or phlo-transform (a phlo.toml workspace run by the Phlo Transform engine). One of `dbt`, `phlo-transform`. | `dbt` |
-| `--orchestrator` `CHOICE` | Orchestrator that runs the project's assets and schedules: dagster, or airflow (Apache Airflow 3 in place of Dagster). One of `dagster`, `airflow`. | `dagster` |
+| `--orchestrator` `CHOICE` | Orchestrator that runs the project's assets and schedules: dagster, airflow (Apache Airflow 3), or dbos (runs in phlo's own process, no Docker). One of `dagster`, `airflow`, `dbos`. | `dagster` |
 | `--object-store` `TEXT` | Keep tables in your own bucket instead of the bundled MinIO, for example s3://acme-lake/phlo, gs://acme-lake/phlo or abfss://lake@acme.dfs.core.windows.net/phlo. The bucket must exist. |  |
 | `--region` `TEXT` | Region of the --object-store bucket (S3), for example eu-west-2. |  |
 | `--force` | Initialize in non-empty directory. |  |
@@ -2756,7 +2757,7 @@ Supports `--json`.
 
 ## `phlo metrics`
 
-Pipeline and data metrics exposure.
+How recent runs went: counts, durations, and data written.
 
 ```console
 phlo metrics COMMAND [ARGS]...
@@ -2764,7 +2765,7 @@ phlo metrics COMMAND [ARGS]...
 
 ## `phlo metrics asset`
 
-Show per-asset metrics.
+Show an asset's recent runs.
 
 ```console
 phlo metrics asset [OPTIONS] ASSET_NAME
@@ -2780,7 +2781,11 @@ Supports `--json`.
 
 ## `phlo metrics export`
 
-Export metrics to JSON, CSV, or Prometheus text.
+```text
+Export the summary to JSON, CSV, or Prometheus text.
+
+Prometheus text also holds the table maintenance metrics.
+```
 
 ```console
 phlo metrics export [OPTIONS]
@@ -2792,12 +2797,12 @@ Supports `--json`.
 | --- | --- | --- |
 | `--format` `CHOICE` | Export format. One of `json`, `csv`, `prometheus`. | `json` |
 | `--output` `PATH` | Output file path. Required. |  |
-| `--period` `TEXT` | Time period to analyze (e.g., 24h, 7d). | `24h` |
+| `--period` `TEXT` | How far back to look (e.g., 24h, 7d, 2w). | `24h` |
 | `--json` | Emit machine-readable JSON. |  |
 
 ## `phlo metrics summary`
 
-Show key metrics overview.
+Show runs, durations, and data written across the project.
 
 ```console
 phlo metrics summary [OPTIONS]
@@ -2807,7 +2812,7 @@ Supports `--json`.
 
 | Parameter | Description | Default |
 | --- | --- | --- |
-| `--period` `TEXT` | Time period to analyze (e.g., 24h, 7d). | `24h` |
+| `--period` `TEXT` | How far back to look (e.g., 24h, 7d, 2w). | `24h` |
 | `--json` | Emit machine-readable JSON. |  |
 
 ## `phlo migrate`

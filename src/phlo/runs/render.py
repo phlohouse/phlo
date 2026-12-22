@@ -5,11 +5,12 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import datetime
 
+from phlo.orchestrators.selection import runs_in_container
 from phlo.runs.diff import Change, RunDiff, ranked, template
 from phlo.runs.journal import RunSummary, short_run_id
 from phlo.runs.now import Running, Unusual, View
 from phlo.runs.services import DOWN_ACTIONS, ServiceLine, describe
-from phlo.runs.tree import Attempt, Node, RunTree, Step
+from phlo.runs.tree import Attempt, Node, RunTree, Step, step_cause
 from phlo.runs.why import Answer
 
 Style = Callable[..., str]
@@ -95,7 +96,10 @@ def _line(node: Node, style: Style) -> str:
     parts = [style(node.label, bold=node.kind == "stage")]
     if node.summary:
         parts.append(node.summary)
-    if node.kind in {"stage", "step", "commit", "query"} or node.failed:
+    if node.kind == "check" and node.summary:
+        # Its summary ends in the verdict.
+        parts[-1] = style(node.summary, fg="red") if node.failed else node.summary
+    elif node.kind in {"stage", "step", "commit", "query"} or node.failed:
         parts.append(_outcome(node, style))
     took = duration(node.duration_ms)
     if took and node.kind != "check":
@@ -142,15 +146,19 @@ def _step(
     attempt: int | None,
     verbose: bool,
     min_level: int,
+    told: bool,
 ) -> None:
+    """Add a step's lines; ``told`` says the run's cause at the end is this step's error."""
     total = len(step.attempts)
     chosen = attempt if attempt is not None else step.last.number
     if total == 1:
         only = step.last.node
-        head = [style(step.key, bold=True), _outcome(only, style)]
+        failed = style("failed", fg="red", bold=True)
+        head = [style(step.key, bold=True), failed if step.failed else _outcome(only, style)]
         head.append(style(duration(only.duration_ms), dim=True))
         lines.append("  ".join(p for p in head if p))
         _children(only, "", lines, style, verbose=verbose, min_level=min_level)
+        _step_error(step, lines, style, told=told)
         return
     lines.append(style(step.key, bold=True))
     for index, item in enumerate(step.attempts):
@@ -165,6 +173,17 @@ def _step(
                 verbose=verbose,
                 min_level=min_level,
             )
+    _step_error(step, lines, style, told=told)
+
+
+def _step_error(step: Step, lines: list[str], style: Style, *, told: bool) -> None:
+    """Say why a step failed, unless the end of the listing does."""
+    if told or not step.failed:
+        return
+    cause = step_cause(step)
+    kind = f"{cause.error_type}: " if cause.error_type else ""
+    first = cause.message.splitlines()[0] if cause.message else ""
+    lines.append(style(f"   error {kind}{first}", fg="red"))
 
 
 def render_cause(tree: RunTree, style: Style = plain) -> list[str]:
@@ -265,7 +284,7 @@ def service_lines(tree: RunTree, *, style: Style = plain, verbose: bool = False)
     """What the project's services did while the run was going."""
     report = tree.services
     if not report.swept:
-        if not tree.failed:
+        if not tree.failed or not runs_in_container():
             return []
         return [style("services  what they did during this run is not known", dim=True)]
     by_service = _service_events(tree, style, verbose)
@@ -348,8 +367,17 @@ def render_tree(
     if started:
         head.append(f"started {started}")
     lines = ["  ".join(head), ""]
+    cause = tree.cause()
     for step in tree.steps:
-        _step(step, lines, style, attempt=attempt, verbose=verbose, min_level=min_level)
+        _step(
+            step,
+            lines,
+            style,
+            attempt=attempt,
+            verbose=verbose,
+            min_level=min_level,
+            told=cause is not None and cause.step == step.key,
+        )
         lines.append("")
     loose = [n for n in tree.loose if _visible(n, verbose=verbose, min_level=min_level)]
     if loose:
@@ -361,9 +389,9 @@ def render_tree(
     if about_services:
         lines.extend(about_services)
         lines.append("")
-    cause = render_cause(tree, style)
-    if cause:
-        lines.extend(cause)
+    about_cause = render_cause(tree, style)
+    if about_cause:
+        lines.extend(about_cause)
         lines.append("")
     kept = kept_detail(tree)
     if kept and not verbose and min_level > 10:
@@ -375,7 +403,7 @@ def render_tree(
                 dim=True,
             )
         )
-    if not tree.steps and not loose and not cause:
+    if not tree.steps and not loose and not about_cause:
         lines.append(_no_steps(tree))
     while lines and not lines[-1]:
         lines.pop()

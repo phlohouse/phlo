@@ -327,8 +327,13 @@ def _note_event(summary: RunSummary, event: Mapping[str, Any]) -> Any:
     # Stage receipts (a table store's publish observation) are keyed by the
     # table they wrote, not by an asset of the run.
     receipt = event.get("event") in _RECEIPT_EVENTS
-    if asset and not receipt and asset not in summary.assets:
-        summary.assets.append(str(asset))
+    attributes = event.get("attributes") or {}
+    together = attributes.get("assets") if event.get("event") == "pipeline.step" else None
+    # A step that built several assets together names them all.
+    names = together if isinstance(together, list) else [] if receipt else [asset]
+    for name in names:
+        if name and str(name) not in summary.assets:
+            summary.assets.append(str(name))
     if correlation.get("partition_key") and summary.partition is None:
         summary.partition = str(correlation["partition_key"])
     if event.get("severity") in {"error", "critical"}:
@@ -392,7 +397,8 @@ def list_runs(
                 summary.cancelled = event.get("outcome") == "cancelled"
             else:
                 # A step that failed and then passed on a retry did not fail.
-                step = str(asset or (event.get("attributes") or {}).get("dagster_op") or "")
+                attributes = event.get("attributes") or {}
+                step = str(asset or attributes.get("step") or attributes.get("dagster_op") or "")
                 last_step_failed[(run_id, step)] = failed
                 summary.finished = True
     for (run_id, _step), failed in last_step_failed.items():

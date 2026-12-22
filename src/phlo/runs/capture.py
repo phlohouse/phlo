@@ -28,6 +28,7 @@ import threading
 import traceback
 import uuid
 from collections import deque
+from collections.abc import Callable
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from pathlib import Path
@@ -40,6 +41,9 @@ _CAPTURING: ContextVar[bool] = ContextVar("phlo_user_capture", default=False)
 _EMITTING: ContextVar[bool] = ContextVar("phlo_user_capture_emitting", default=False)
 # The level log records are normally kept from, while debug detail is held.
 _ROUTED_FROM: ContextVar[int | None] = ContextVar("phlo_user_capture_routed", default=None)
+# The step the current code belongs to. Steps of one process may run side by
+# side on threads, so what they write is told apart by context.
+_STEP: ContextVar[_Step | None] = ContextVar("phlo_user_capture_step", default=None)
 _SEVERITY = {"warning": "warn", "fatal": "critical"}
 _NOT_USER_PARTS = {"site-packages", "dist-packages", ".venv", "node_modules"}
 _MAX_MESSAGE = 4000
@@ -178,18 +182,60 @@ def _held_message(record: logging.LogRecord) -> str:
     return "  ".join(part for part in (message or "", " ".join(shown)) if part)
 
 
+class _Step:
+    """What one step's code wrote: an unfinished printed line and held detail."""
+
+    def __init__(self, keeps_detail: bool) -> None:
+        self.keeps_detail = keeps_detail
+        self.held: deque[dict[str, Any]] = deque(maxlen=HELD_LINES)
+        self.seen = 0
+        self._line = ""
+        self._lock = threading.Lock()
+
+    def printed(self, text: str, stream: str) -> None:
+        """Emit the lines ``text`` finishes, keeping an unfinished one."""
+        with self._lock:
+            *lines, self._line = (self._line + text).split("\n")
+        self._emit_lines(lines, stream)
+
+    def finish(self, stream: str) -> None:
+        """Emit a last line that never got its newline."""
+        with self._lock:
+            rest, self._line = self._line, ""
+        self._emit_lines([rest], stream)
+
+    def _emit_lines(self, lines: list[str], stream: str) -> None:
+        for line in lines:
+            if line.strip():
+                with contextlib.suppress(Exception):
+                    _emit(line.rstrip(), level="info", stream=stream)
+
+    def keep(self) -> int:
+        """Write what is held to the run journal; return how many lines."""
+        from phlo import telemetry
+
+        records = list(self.held)
+        self.held.clear()
+        if records and self.seen > len(records):
+            # Say so when the step wrote more than is held.
+            records[0]["attributes"]["earlier_lines_dropped"] = self.seen - len(records)
+        telemetry.write_to_journal(records)
+        return len(records)
+
+
 class _HeldDetail(logging.Handler):
-    """Hold the records nothing else keeps, until the step is known to have failed."""
+    """Hold the records nothing else keeps, until their step is known to have failed."""
 
     def __init__(self, root: Path | None, routed_from: int) -> None:
         super().__init__(level=logging.DEBUG)
         self._root = root
         self._routed_from = routed_from
-        self.held: deque[dict[str, Any]] = deque(maxlen=HELD_LINES)
-        self.seen = 0
 
     def emit(self, record: logging.LogRecord) -> None:
         """Keep a record that is below every level that is already recorded."""
+        step = _current_step()
+        if step is None or not step.keeps_detail:
+            return
         if _EMITTING.get() or record.levelno >= self._routed_from:
             return
         user = is_user_path(record.pathname, self._root)
@@ -216,8 +262,8 @@ class _HeldDetail(logging.Handler):
                 attributes["file"] = _relative(record.pathname, self._root)
                 attributes["line"] = record.lineno
             at = datetime.fromtimestamp(record.created, UTC)
-            self.seen += 1
-            self.held.append(
+            step.seen += 1
+            step.held.append(
                 {
                     "schema_version": "2.0",
                     "event_id": uuid.uuid4().hex,
@@ -232,18 +278,6 @@ class _HeldDetail(logging.Handler):
             )
         except Exception:  # noqa: BLE001  # reason: holding detail must never fail the step
             return
-
-    def keep(self) -> int:
-        """Write what is held to the run journal; return how many lines."""
-        from phlo import telemetry
-
-        records = list(self.held)
-        self.held.clear()
-        if records and self.seen > len(records):
-            # Say so when the step wrote more than is held.
-            records[0]["attributes"]["earlier_lines_dropped"] = self.seen - len(records)
-        telemetry.write_to_journal(records)
-        return len(records)
 
 
 def _detail_loggers(users: list[logging.Logger]) -> list[logging.Logger]:
@@ -262,81 +296,20 @@ def _detail_loggers(users: list[logging.Logger]) -> list[logging.Logger]:
     return [*loggers, *users]
 
 
-def _hold_detail(
-    root: Path | None, root_logger: logging.Logger, users: list[logging.Logger]
-) -> tuple[Any, Any] | None:
-    """Start holding debug detail; return the handler and how to stop."""
-    from phlo import telemetry
-
-    routed_from = root_logger.getEffectiveLevel()
-    if not telemetry.keeps_debug_on_failure():
-        return None
-    lowered = [
-        (logger, logger.level)
-        for logger in _detail_loggers(users)
-        if logger.getEffectiveLevel() > logging.DEBUG
-    ]
-    if not lowered:
-        return None
-    handler = _HeldDetail(root, routed_from)
-    # The lowered loggers pass their records on to the root logger's handlers.
-    # Any of those with no level of its own is pinned to the configured one,
-    # so nothing more reaches the console or a file. The handler that puts the
-    # project's own lines in the run is left alone: it has its own, lower bar.
-    pinned = [
-        h
-        for h in root_logger.handlers
-        if h.level < routed_from and not isinstance(h, _UserLogHandler)
-    ]
-    levels = [h.level for h in pinned]
-    for existing in pinned:
-        existing.setLevel(routed_from)
-    root_logger.addHandler(handler)
-    for logger, _level in lowered:
-        logger.setLevel(logging.DEBUG)
-    token = _ROUTED_FROM.set(routed_from)
-
-    def undo() -> None:
-        _ROUTED_FROM.reset(token)
-        for logger, level in lowered:
-            logger.setLevel(level)
-        root_logger.removeHandler(handler)
-        for existing, level in zip(pinned, levels, strict=True):
-            existing.setLevel(level)
-
-    return handler, undo
-
-
 class _Tee:
-    """Pass writes through to the real stream and emit each finished line."""
+    """Pass writes through to the real stream and give each step its own lines."""
 
     def __init__(self, stream: Any, name: str) -> None:
         self._stream = stream
         self._name = name
-        self._buffer = ""
-        self._lock = threading.Lock()
 
     def write(self, text: str) -> int:
         """Write through, then emit whole lines."""
         written = self._stream.write(text)
-        if not isinstance(text, str) or _EMITTING.get():
-            return written
-        with self._lock:
-            self._buffer += text
-            *lines, self._buffer = self._buffer.split("\n")
-        for line in lines:
-            if line.strip():
-                with contextlib.suppress(Exception):
-                    _emit(line.rstrip(), level="info", stream=self._name)
+        step = _current_step()
+        if step is not None and isinstance(text, str) and not _EMITTING.get():
+            step.printed(text, self._name)
         return written
-
-    def finish(self) -> None:
-        """Emit a last line that never got its newline."""
-        with self._lock:
-            rest, self._buffer = self._buffer, ""
-        if rest.strip():
-            with contextlib.suppress(Exception):
-                _emit(rest.rstrip(), level="info", stream=self._name)
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._stream, name)
@@ -354,6 +327,104 @@ def _user_loggers(root: Path | None) -> list[logging.Logger]:
     return found
 
 
+class _Listening:
+    """The process-wide part of capturing: loggers, handlers and standard output.
+
+    Put in place when the first step starts and taken away when the last one
+    ends, however the steps in between overlap.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._steps: list[_Step] = []
+        self._undo: list[Callable[[], None]] = []
+        self._routed_from = logging.WARNING
+
+    def only_step(self) -> _Step | None:
+        """The running step, when there is just one."""
+        steps = self._steps
+        return steps[0] if len(steps) == 1 else None
+
+    def start(self, step: _Step) -> int:
+        """Begin listening for ``step``; return the level log records are normally kept from."""
+        with self._lock:
+            root = _project_root()
+            if not self._steps:
+                self._routed_from = logging.getLogger().getEffectiveLevel()
+                self._attach(root)
+            self._steps.append(step)
+            # Also for a later step: its project modules may have loggers of their own.
+            with contextlib.suppress(Exception):
+                self._lower(root, detail=step.keeps_detail)
+            return self._routed_from
+
+    def stop(self, step: _Step) -> None:
+        """End listening for ``step``."""
+        with self._lock:
+            self._steps.remove(step)
+            if not self._steps:
+                while self._undo:
+                    self._undo.pop()()
+
+    def _attach(self, root: Path | None) -> None:
+        root_logger = logging.getLogger()
+        # The lowered loggers pass their records on to the root logger's handlers.
+        # Any of those with no level of its own is pinned to the configured one,
+        # so nothing more reaches the console or a file.
+        pinned = [(h, h.level) for h in root_logger.handlers if h.level < self._routed_from]
+        for existing, _level in pinned:
+            existing.setLevel(self._routed_from)
+        handlers = [
+            _UserLogHandler(root, routed_from=self._routed_from),
+            _HeldDetail(root, self._routed_from),
+        ]
+        for handler in handlers:
+            root_logger.addHandler(handler)
+        stdout, tee = sys.stdout, _Tee(sys.stdout, "stdout")
+        sys.stdout = tee
+
+        def undo() -> None:
+            if sys.stdout is tee:
+                sys.stdout = stdout
+            for handler in handlers:
+                root_logger.removeHandler(handler)
+            for existing, level in pinned:
+                existing.setLevel(level)
+
+        self._undo.append(undo)
+
+    def _lower(self, root: Path | None, *, detail: bool) -> None:
+        users = _user_loggers(root)
+        wanted = [(logger, logging.INFO) for logger in users]
+        if detail:
+            wanted = [(logger, logging.DEBUG) for logger in _detail_loggers(users)]
+        lowered = [
+            (logger, logger.level, level)
+            for logger, level in wanted
+            if logger.getEffectiveLevel() > level
+        ]
+        for logger, _before, level in lowered:
+            logger.setLevel(level)
+
+        def undo() -> None:
+            for logger, before, _level in reversed(lowered):
+                logger.setLevel(before)
+
+        self._undo.append(undo)
+
+
+_LISTENING = _Listening()
+
+
+def _current_step() -> _Step | None:
+    """The step the calling code belongs to.
+
+    A thread the project started itself carries no context; what it writes
+    belongs to the running step when there is only one.
+    """
+    return _STEP.get() or _LISTENING.only_step()
+
+
 class _Capture:
     """Context manager that captures the project's log lines and prints.
 
@@ -363,49 +434,33 @@ class _Capture:
     """
 
     def __init__(self) -> None:
-        self._undo: list[Any] = []
-        self._held: _HeldDetail | None = None
+        self._step: _Step | None = None
+        self._tokens: list[tuple[ContextVar[Any], Any]] = []
 
     def __enter__(self) -> None:
         from phlo import telemetry
 
         if _CAPTURING.get() or not telemetry.enabled():
             return
-        root = _project_root()
-        root_logger = logging.getLogger()
-        handler = _UserLogHandler(root, routed_from=root_logger.getEffectiveLevel())
-        users = _user_loggers(root)
-        lowered = [logger for logger in users if logger.getEffectiveLevel() > logging.INFO]
-        stdout, tee = sys.stdout, _Tee(sys.stdout, "stdout")
-        token = _CAPTURING.set(True)
-        root_logger.addHandler(handler)
-        for logger in lowered:
-            logger.setLevel(logging.INFO)
-        sys.stdout = tee
-
-        def undo() -> None:
-            if sys.stdout is tee:
-                sys.stdout = stdout
-            tee.finish()
-            for logger in lowered:
-                logger.setLevel(logging.NOTSET)
-            root_logger.removeHandler(handler)
-            _CAPTURING.reset(token)
-
-        self._undo.append(undo)
-        with contextlib.suppress(Exception):
-            holding = _hold_detail(root, root_logger, users)
-            if holding is not None:
-                self._held, stop = holding
-                self._undo.append(stop)
+        step = _Step(keeps_detail=telemetry.keeps_debug_on_failure())
+        routed_from = _LISTENING.start(step)
+        self._step = step
+        self._tokens = [(_STEP, _STEP.set(step)), (_CAPTURING, _CAPTURING.set(True))]
+        if step.keeps_detail:
+            self._tokens.append((_ROUTED_FROM, _ROUTED_FROM.set(routed_from)))
 
     def __exit__(self, error_type: object, *_: object) -> None:
-        while self._undo:
-            self._undo.pop()()
-        held, self._held = self._held, None
-        if held is not None and error_type is not None:
+        step, self._step = self._step, None
+        if step is None:
+            return
+        step.finish("stdout")
+        while self._tokens:
+            variable, token = self._tokens.pop()
+            variable.reset(token)
+        _LISTENING.stop(step)
+        if error_type is not None:
             with contextlib.suppress(Exception):
-                held.keep()
+                step.keep()
 
 
 def capture_user_output() -> _Capture:

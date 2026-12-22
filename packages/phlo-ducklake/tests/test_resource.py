@@ -316,3 +316,29 @@ def test_deduplication_runs_in_utc_whatever_the_host_timezone(monkeypatch) -> No
     deduplicated = resource_module._deduplicate(table, "id", "last", None)
     assert deduplicated.column("name").to_pylist() == ["new"]
     assert configs == [{"TimeZone": "UTC"}]
+
+
+def test_writes_are_recorded_with_their_rows_and_size(
+    store: DuckLakeResource, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    recorded: list[dict] = []
+    monkeypatch.setattr(resource_module.telemetry, "enabled", lambda: True)
+    monkeypatch.setattr(
+        resource_module.telemetry,
+        "emit",
+        lambda name, **event: recorded.append({"name": name, **event["attributes"]}),
+    )
+    store.ensure_table(table_name="raw.events", schema=SCHEMA)
+    ids = list(range(5000))
+    path = _parquet(tmp_path, "many", id=ids, name=[str(i) for i in ids], ts=[NOW] * len(ids))
+    store.append_parquet(table_name="raw.events", data_path=path)
+    store.merge_parquet(table_name="raw.events", data_path=path, unique_key="id")
+
+    appended, merged = recorded
+    assert appended["name"] == "table.commit"
+    assert (appended["operation"], appended["rows_added"]) == ("append", 5000)
+    assert appended["bytes_written"] == appended["table_bytes"] > 0
+    assert (merged["operation"], merged["rows_removed"]) == ("merge", 5000)
+    # The first file was replaced, so the table is what the merge wrote.
+    assert merged["bytes_written"] == merged["table_bytes"] > 0
+    assert int(merged["snapshot_id_after"]) > int(appended["snapshot_id_after"])

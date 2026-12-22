@@ -327,6 +327,22 @@ def configure(**overrides: Any) -> bool:
     return True
 
 
+def configure_run_journal() -> bool:
+    """Configure telemetry with this process's run journal attached. Returns success.
+
+    A command that loads its project's settings itself may have logged before
+    that (``PHLO_LOG_LEVEL=DEBUG``), which configured telemetry without the
+    journal the project asks for. That configuration is delivered and replaced.
+    Call it from the main thread, before any run starts.
+    """
+    global _configured, _configure_failed, _pretty_drain_attached, _pretty_attach_attempted
+    if _configured and _journal_drain is None and _journal_root() is not None:
+        _shutdown_runtime()
+        _configured = _configure_failed = False
+        _pretty_drain_attached = _pretty_attach_attempted = False
+    return configure()
+
+
 def _flush_when_worker_exits() -> None:
     """In a ``multiprocessing`` worker, deliver queued events before it exits.
 
@@ -489,13 +505,19 @@ class _Announced:
         self._scope = scope
         self._kind = kind
         self._name = name
+        self._entered: Any = None
 
     def __enter__(self) -> Any:
-        entered = self._scope.__enter__()
+        self._entered = self._scope.__enter__()
         _note_started(self._kind, self._name)
-        return entered
+        return self._entered
 
     def __exit__(self, *raised: Any) -> Any:
+        kind = raised[0]
+        if isinstance(kind, type) and not issubclass(kind, Exception):
+            # An interrupt, not an error of the work: someone stopped it.
+            with contextlib.suppress(Exception):
+                self._entered.set(stopped=True)
         return self._scope.__exit__(*raised)
 
 
@@ -1249,6 +1271,8 @@ def orchestrator_run_scope(
 def orchestrator_step(producer: str, *, name: str | None = None, **attributes: Any) -> Any:
     """Wrap one orchestrator task; emits ``pipeline.step`` when it ends."""
     attrs = {key: value for key, value in attributes.items() if value is not None}
+    if name is not None:
+        attrs.setdefault("step", name)
     return _Announced(
         observe("pipeline.step", category="pipeline", attributes=attrs, producer=producer),
         "step",
@@ -1266,6 +1290,30 @@ def _orchestrator_entities(producer: str, run_id: str | None, asset_key: str | N
     if asset_key:
         entities["asset"] = identifiers.asset_id(asset_key)
     return entities
+
+
+def rows_written(metadata: Mapping[str, Any]) -> int | None:
+    """How many rows an asset wrote, from its result's metadata; None when it does not say.
+
+    ``rows_inserted`` is what table stores return from a write. A merge that
+    tells new keys from changed ones also returns ``rows_updated``. A
+    ``row_count`` is the table's total, not what the run wrote, so it is not read.
+    """
+
+    def count(name: str) -> int | None:
+        value = metadata.get(name)
+        if isinstance(value, bool) or not isinstance(value, int | float):
+            return None
+        return int(value)
+
+    inserted = count("rows_inserted")
+    if inserted is not None:
+        return inserted + (count("rows_updated") or 0)
+    for name in ("rows_out", "rows_loaded", "rows_merged", "rows"):
+        value = count(name)
+        if value is not None:
+            return value
+    return None
 
 
 def orchestrator_materialization(

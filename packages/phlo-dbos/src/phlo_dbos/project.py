@@ -1,0 +1,214 @@
+"""The project a launch runs, and the plan that says what the launch does.
+
+The plan is plain JSON, decided once when the launch is created and stored
+with it. A launch that is resumed therefore runs what was asked for at the
+time, in the same order, whatever the schedule or selection would say now.
+"""
+
+from __future__ import annotations
+
+import os
+import uuid
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from graphlib import TopologicalSorter
+from pathlib import Path
+from typing import Any
+
+from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, ResourceSpec, RunGroupSpec
+from phlo.exceptions import PhloConfigError
+from phlo.orchestrators.asset_selection import SelectionError, partition_batches, reachable
+from phlo.orchestrators.grouping import group_asset_specs
+from phlo.orchestrators.results import checks_by_asset
+
+_RUN_NAMESPACE = uuid.UUID("5b0c2c4e-3a0f-4a53-9a63-0f6f0a9d6c11")
+
+
+@dataclass(frozen=True)
+class Project:
+    """A project's assets as units: one asset, or a provider group that runs together."""
+
+    assets: dict[str, AssetSpec]
+    checks: dict[str, list[AssetCheckSpec]]
+    resources: dict[str, Any]
+    units: list[list[AssetSpec]] = field(default_factory=list)
+
+    @classmethod
+    def from_specs(
+        cls,
+        assets: Iterable[AssetSpec],
+        checks: Iterable[AssetCheckSpec],
+        resources: Iterable[ResourceSpec],
+    ) -> Project:
+        """Index the specs, refusing assets declared twice."""
+        asset_list = list(assets)
+        return cls(
+            assets={spec.key: spec for spec in asset_list},
+            checks=checks_by_asset(asset_list, checks),
+            resources={resource.name: resource.resource for resource in resources},
+            units=group_asset_specs(asset_list),
+        )
+
+    def group_of(self, keys: Sequence[str]) -> RunGroupSpec:
+        """The provider group that builds ``keys`` together."""
+        run = self.assets[keys[0]].run
+        if run is None or run.group is None:
+            raise PhloConfigError(message=f"{', '.join(keys)} no longer run as one group")
+        return run.group
+
+
+def refuse_wap() -> None:
+    """Refuse a Write-Audit-Publish project, whose runs must not write directly."""
+    from phlo.infrastructure import load_wap_config
+
+    if load_wap_config().enabled:
+        raise PhloConfigError(
+            message="Write-Audit-Publish (wap.enabled in phlo.yaml) is not available on DBOS.",
+            suggestions=[
+                "Set wap.enabled: false in phlo.yaml",
+                "Or run this project on Dagster or Airflow",
+            ],
+        )
+
+
+def load_environment() -> Path:
+    """Put the project's environment in this process; returns the project's folder.
+
+    Settings are read from it, so this comes before the run database is opened.
+    """
+    from phlo.config.env import load_project_env, resolve_project_root
+
+    root: Path = resolve_project_root(None)
+    os.environ.setdefault("PHLO_PROJECT_PATH", str(root))
+    # A container gets phlo.yaml's env and the project's secrets as variables;
+    # here the project's code runs in this process and finds them the same way.
+    for name, value in load_project_env(root, include_os=False).items():
+        os.environ.setdefault(name, value)
+    return root
+
+
+def load_project() -> Project:
+    """Import the project's workflows in this process, with the project's environment."""
+    from phlo import telemetry
+    from phlo.logging import setup_logging
+    from phlo.orchestrators.workflows import load_workflow_specs
+
+    root = load_environment()
+    # The services of other orchestrators set this; `phlo logs` reads the journal.
+    os.environ.setdefault("PHLO_RUN_JOURNAL", "true")
+    if (root / "workflows").is_dir():
+        # Git ignores this folder, and a fresh clone would keep no record of its first run.
+        (root / ".phlo").mkdir(exist_ok=True)
+    setup_logging()
+    # Steps run on threads, and only the main thread may set telemetry up.
+    telemetry.configure_run_journal()
+    refuse_wap()
+    specs = load_workflow_specs(root / "workflows")
+    return Project.from_specs(specs.assets, specs.checks, specs.resources)
+
+
+PartitionFor = Callable[[AssetSpec], str | None]
+
+
+def _plan_units(
+    project: Project, keys: Sequence[str], partition_for: PartitionFor
+) -> list[dict[str, Any]]:
+    """The units that build ``keys``, upstream first, each naming the units it waits for."""
+    owner = {spec.key: number for number, unit in enumerate(project.units) for spec in unit}
+    edges = {
+        number: {owner[dep] for spec in unit for dep in spec.deps if dep in owner} - {number}
+        for number, unit in enumerate(project.units)
+    }
+    wanted: dict[int, list[str]] = {}
+    for key in keys:
+        if key not in owner:
+            raise SelectionError(f"{key} has nothing to run: another system writes it")
+        wanted.setdefault(owner[key], []).append(key)
+    text_edges = {str(number): {str(up) for up in ups} for number, ups in edges.items()}
+    upstream = {
+        number: {int(up) for up in reachable({str(number)}, text_edges) if int(up) != number}
+        & set(wanted)
+        for number in wanted
+    }
+    order = list(TopologicalSorter(upstream).static_order())
+    position = {number: index for index, number in enumerate(order)}
+    units = []
+    for number in order:
+        members = wanted[number]
+        spec = project.assets[members[0]]
+        units.append(
+            {
+                "assets": members,
+                "group": len(project.units[number]) > 1,
+                "partition": partition_for(spec) if spec.partitions is not None else None,
+                "checks": [
+                    {"asset": key, "name": check.name}
+                    for key in members
+                    for check in project.checks.get(key, [])
+                    if check.fn is not None
+                ],
+                "upstream": sorted(position[up] for up in upstream[number]),
+            }
+        )
+    return units
+
+
+def _run(launch_id: str, number: int, units: list[dict[str, Any]]) -> dict[str, Any]:
+    built = {unit["partition"] for unit in units if unit["partition"]}
+    return {
+        # Distinct from its first characters on: phlo logs shortens run ids.
+        "run_id": uuid.uuid5(_RUN_NAMESPACE, f"{launch_id}:{number}").hex,
+        # The one partition the run builds; units say theirs when they differ.
+        "partition": built.pop() if len(built) == 1 else None,
+        "units": units,
+    }
+
+
+def plan_launch(
+    launch_id: str,
+    project: Project,
+    keys: Sequence[str],
+    partitions: Sequence[str],
+    *,
+    job: str,
+    tags: Mapping[str, str],
+    keep_going: bool = False,
+) -> dict[str, Any]:
+    """Plan the runs that build ``keys`` for each of ``partitions``.
+
+    One partition (or none) is one run. Several are one run each, in order,
+    with the assets that have no partitions built once before or after them.
+    """
+    if len(partitions) <= 1:
+        partition = partitions[0] if partitions else None
+        batches = [(partition, list(keys))]
+    else:
+        batches = partition_batches(keys, list(project.assets.values()), list(partitions))
+    return {
+        "job": job,
+        "tags": dict(tags),
+        "keep_going": keep_going,
+        "runs": [
+            _run(launch_id, number, _plan_units(project, batch, lambda _spec, key=key: key))
+            for number, (key, batch) in enumerate(batches)
+        ],
+    }
+
+
+def plan_tick(
+    launch_id: str,
+    project: Project,
+    keys: Sequence[str],
+    partition_for: PartitionFor,
+    *,
+    job: str,
+    tags: Mapping[str, str],
+) -> dict[str, Any]:
+    """Plan the one run a schedule or watch starts; each asset builds its own partition."""
+    units = _plan_units(project, keys, partition_for)
+    return {
+        "job": job,
+        "tags": dict(tags),
+        "keep_going": False,
+        "runs": [_run(launch_id, 0, units)],
+    }
