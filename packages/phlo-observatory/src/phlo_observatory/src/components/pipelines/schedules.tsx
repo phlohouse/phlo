@@ -42,8 +42,12 @@ export function scheduleConfirmation(schedule: JobSchedule, env: string) {
   const verb = schedule.status === 'RUNNING' ? 'pausing' : 'resuming'
   if (schedule.kind === 'schedule')
     return `I confirm ${verb} ${schedule.id} in ${env}.`
-  const count = schedule.assets.length
-  return `I confirm ${verb} the automatic runs of ${count} asset${count === 1 ? '' : 's'} in ${env}: ${schedule.assets.map((asset) => asset.asset_id).join(', ')}.`
+  const assets = [
+    ...schedule.assets.map((asset) => asset.asset_id),
+    ...schedule.other_assets,
+  ]
+  const count = assets.length
+  return `I confirm ${verb} the automatic runs of ${count} asset${count === 1 ? '' : 's'} in ${env}: ${assets.join(', ')}.`
 }
 
 export function scheduleActionLabel(schedule: JobSchedule) {

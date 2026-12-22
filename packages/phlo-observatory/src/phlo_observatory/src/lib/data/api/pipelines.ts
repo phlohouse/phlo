@@ -105,6 +105,7 @@ const schedulesSchema = z.object({
           condition: z.string().nullable(),
         }),
       ),
+      other_assets: z.array(z.string()),
     }),
   ),
 })

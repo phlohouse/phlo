@@ -29,7 +29,7 @@ The API asks Dagster for at most 100 runs for run listing and at most 200 for pe
 | Method and path | Preconditions |
 | --- | --- |
 | `POST /api/v1/jobs/{job_id}/launch?env=...` | Requires `run.manage` policy, `lakehouse:operate`, a non-blank idempotency key, shared operation controls or the single-replica/process assertions, and the run-ref-tag operator gate. Defaults to dry-run; a live launch also requires `dry_run=false` and `confirmed=true`. The API pins the Dagster location/repository and tags the run with the selected environment and Nessie ref. |
-| `POST /api/v1/schedules/{schedule_id}/pause?env=...` | Requires the same authorization, idempotency and deployment gates, explicit `confirmed=true`, and an `expected_status` matching the current Dagster state. Pausing an `automation` pauses the automatic runs of every asset it lists. |
+| `POST /api/v1/schedules/{schedule_id}/pause?env=...` | Requires the same authorization, idempotency and deployment gates, explicit `confirmed=true`, and an `expected_status` matching the current Dagster state. Pausing an `automation` pauses the automatic runs of every asset in `assets` and `other_assets`, which the same automation starts through other jobs. |
 | `POST /api/v1/schedules/{schedule_id}/resume?env=...` | Same as pause. |
 | `POST /api/v1/runs/{run_id}/cancel?env=...` | Requires the same authorization, idempotency and deployment gates, `expected_status=STARTED`, and explicit confirmation for a live action. |
 | `POST /api/v1/runs/{run_id}/retry?env=...` | Requires the same authorization, idempotency and deployment gates, `expected_status=FAILURE`, and explicit confirmation for a live action. |

@@ -198,6 +198,36 @@ describe('Phlo API response boundary', () => {
     )
   })
 
+  it.each([
+    ['Trino failed: select * from secret_table', undefined],
+    ['Could not run Insert Into gold.pay values (1)', undefined],
+    ['Query failed near select id, pay from staff', undefined],
+    [
+      'Select a table before you upload the file.',
+      'Select a table before you upload the file.',
+    ],
+    [
+      'Cannot read https://store/bucket/a.csv?X-Amz-Signature=abc now',
+      'Cannot read https://store/bucket/a.csv now',
+    ],
+  ])('filters %s', (message, shown) => {
+    expect(new PhloApiError(503, message).detail).toBe(shown)
+  })
+
+  it('keeps an internal error generic', async () => {
+    await expect(
+      parseApiResponse({
+        response: Response.json(
+          { error: { code: 'internal_error', message: 'pool of db-1 broke' } },
+          { status: 500 },
+        ),
+        schema: snapshot,
+      }),
+    ).rejects.toThrow(
+      /^Phlo API request failed \(500\)\. Reason: internal_error\.$/,
+    )
+  })
+
   it('passes notebook explanations through the same safety filter', async () => {
     const refused = (code: string, message: string, status = 422) =>
       parseApiResponse({
