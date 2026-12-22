@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import os
 import threading
 import uuid
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
 from phlo.capabilities.specs import AssetSpec, MaterializeResult, RunSpec
 
+import phlo_dbos
 from phlo_dbos import engine
 from phlo_dbos.locks import FileLocks
 from phlo_dbos.project import Project, plan_launch
@@ -109,3 +112,22 @@ def shop(tmp_path, monkeypatch) -> Iterator[Shop]:
     yield shop
     shop.locks.close()
     shop.store.close()
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _measure_child_processes(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+    """Count the coverage of launches and runners, which tests start as real processes."""
+    data_file = os.environ.get("COVERAGE_FILE")
+    if data_file is None:
+        yield
+        return
+    source = Path(phlo_dbos.__file__).resolve().parent
+    config = tmp_path_factory.mktemp("coverage") / "coveragerc"
+    config.write_text(
+        "[run]\nbranch = true\nparallel = true\nsigterm = true\n"
+        f"data_file = {Path(data_file).resolve()}\nsource = {source}\n",
+        encoding="utf-8",
+    )
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("COVERAGE_PROCESS_START", str(config))
+        yield
