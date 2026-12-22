@@ -51,7 +51,12 @@ def engine(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> SimpleNamespace:
         calls.create.append(
             {"reason": reason, "target": target, "online": online, "space_check": space_check}
         )
-        return SimpleNamespace(backup_id=BACKUP_ID, path=set_dir, manifest={"mode": "offline"})
+        return SimpleNamespace(
+            backup_id=BACKUP_ID,
+            path=set_dir,
+            manifest={"mode": "offline"},
+            warnings=("dagster did not become ready",),
+        )
 
     monkeypatch.setattr(backup, "restore_backup", restore)
     monkeypatch.setattr(backup, "create_backup", create)
@@ -107,6 +112,15 @@ def test_backup_create_reports_how_to_restore(engine) -> None:
         {"reason": "nightly", "target": None, "online": False, "space_check": True}
     ]
     assert f"phlo restore {BACKUP_ID}" in result.output
+
+
+def test_backup_create_json_keeps_the_warnings(engine) -> None:
+    result = CliRunner().invoke(backup_group, ["create", "--json"])
+
+    assert result.exit_code == 0, result.output
+    envelope = json.loads(result.output)
+    assert envelope["status"] == "success"
+    assert envelope["warnings"] == ["dagster did not become ready"]
 
 
 def test_backup_list_says_how_to_start(tmp_path, monkeypatch) -> None:

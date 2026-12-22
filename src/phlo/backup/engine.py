@@ -43,6 +43,8 @@ MANIFEST_NAME = "manifest.json"
 DEFAULT_DIR = Path(".phlo/backups")
 _LOCK_NAME = ".phlo/backup.lock"
 _ID_PATTERN = re.compile(r"^\d{8}T\d{6}Z-[0-9a-f]{6}$")
+# How long a backup waits for the services it stopped to answer again.
+_READY_TIMEOUT = 300
 _PART_DIRS = ("postgres", "volumes", "project")
 
 Progress = Callable[[str], None]
@@ -58,11 +60,16 @@ class BackupBusy(BackupError):
 
 @dataclass(frozen=True, slots=True)
 class BackupResult:
-    """One finished backup."""
+    """One finished backup.
+
+    ``warnings`` name what needs attention although the backup is complete,
+    such as a restarted service that did not become ready.
+    """
 
     backup_id: str
     path: Path
     manifest: dict[str, Any]
+    warnings: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -319,6 +326,11 @@ def create_backup(
         manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
         manifest_path.chmod(0o600)
         staging.rename(set_dir)
+        # Still under the lock: another backup or restore would stop the
+        # services this one is waiting for.
+        warnings = _wait_until_serving(stack, stopped, progress) if paused else ()
+    for warning in warnings:
+        progress(warning)
     if outside:
         progress(
             f"Table files in {outside} live outside the stack and are not in this backup; "
@@ -326,7 +338,7 @@ def create_backup(
             "backup needs the bucket to still hold the files its catalogue refers to."
         )
     progress(f"Backup {backup_id} written to {set_dir}")
-    return BackupResult(backup_id=backup_id, path=set_dir, manifest=manifest)
+    return BackupResult(backup_id=backup_id, path=set_dir, manifest=manifest, warnings=warnings)
 
 
 # Room kept free beyond the estimate: the stack keeps writing logs and, online,
@@ -414,6 +426,26 @@ def _restart_after_backup(
     if stopped:
         progress(f"Starting {', '.join(stopped)} again")
         stack.start(stopped)
+
+
+def _wait_until_serving(
+    stack: ComposeStack, services: list[str], progress: Progress
+) -> tuple[str, ...]:
+    """Return once the restarted services answer again, so the next command works.
+
+    The backup is already complete, so a slow service is returned as a warning, not raised.
+    """
+    progress("Waiting for the restarted services to be ready")
+    try:
+        pending = stack.wait_healthy(services, _READY_TIMEOUT)
+    except StackError as exc:
+        return (f"The backup is complete, but the services could not be checked: {exc}",)
+    if pending:
+        return (
+            f"The backup is complete, but {', '.join(pending)} did not become ready within "
+            f"{_READY_TIMEOUT // 60} minutes; check `phlo status`.",
+        )
+    return ()
 
 
 def _apply_restore(

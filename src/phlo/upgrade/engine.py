@@ -1434,23 +1434,9 @@ class ComposeStack:
                 raise UpgradeError(f"could not stop containers:\n{result.tail()}")
 
     def wait_healthy(self, services: Sequence[str], timeout: float) -> list[str]:
-        backend = self._backend()
-        deadline = time.monotonic() + timeout
-        pending = set(services)
-        while True:
-            statuses = backend.project_service_statuses(
-                self._project_name(), deadline=time.monotonic() + 30
-            )
-            ready = {
-                status.service
-                for status in statuses
-                if (status.state == "running" and status.health in (None, "", "healthy"))
-                or (status.state == "exited" and status.exit_code == 0)
-            }
-            pending = set(services) - ready
-            if not pending or time.monotonic() >= deadline:
-                return sorted(pending)
-            time.sleep(3)
+        from phlo.infrastructure.container_backend import wait_for_healthy_services
+
+        return wait_for_healthy_services(self._backend(), self._project_name(), services, timeout)
 
     def _compose(self, profiles: Sequence[str], *args: str) -> list[str]:
         return [

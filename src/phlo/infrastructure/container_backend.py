@@ -13,6 +13,7 @@ import os
 import platform
 import shutil
 import subprocess
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -895,6 +896,29 @@ _ROOTLESS_PROBES = {
     "docker": ["docker", "info", "--format", "{{json .SecurityOptions}}"],
     "podman": ["podman", "info", "--format", "{{.Host.Security.Rootless}}"],
 }
+
+
+def wait_for_healthy_services(
+    backend: ContainerBackend, project_name: str, services: Sequence[str], timeout: float
+) -> list[str]:
+    """Wait until ``services`` run and are healthy; return those that are not in time.
+
+    A service without a health check counts once it runs, a setup job once it
+    exited successfully.
+    """
+    deadline = _monotonic() + timeout
+    while True:
+        statuses = backend.project_service_statuses(project_name, deadline=_monotonic() + 30)
+        ready = {
+            status.service
+            for status in statuses
+            if (status.state == "running" and status.health in (None, "", "healthy"))
+            or (status.state == "exited" and status.exit_code == 0)
+        }
+        pending = set(services) - ready
+        if not pending or _monotonic() >= deadline:
+            return sorted(pending)
+        time.sleep(3)
 
 
 @cache

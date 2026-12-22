@@ -19,6 +19,7 @@ import yaml
 from phlo.infrastructure.container_backend import (
     ContainerBackend,
     select_container_backend,
+    wait_for_healthy_services,
 )
 from phlo.infrastructure.utils import compose_project_name
 
@@ -191,6 +192,15 @@ class ComposeStack:
         names = list(services)
         if names:
             self.run(self.compose_cmd("start", *names, all_profiles=True), timeout=1200)
+
+    def wait_healthy(self, services: Iterable[str], timeout: float) -> list[str]:
+        """Wait for the named services; return those not healthy within ``timeout``."""
+        try:
+            return wait_for_healthy_services(
+                self.backend, self.project_name, list(services), timeout
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise StackError(f"cannot read the project's service states: {exc}") from exc
 
     def up(self, services: Iterable[str], *, wait: bool = True) -> None:
         """Create or recreate the named services so they pick up current files."""

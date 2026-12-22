@@ -323,7 +323,9 @@ def test_run_job_creates_prunes_and_records(
 
     def fake_create(project_dir, *, reason, progress, online):
         calls["create"] = {"reason": reason, "online": online}
-        return engine.BackupResult("20261208T000000Z-aaaaaa", project_dir, {"mode": "online"})
+        return engine.BackupResult(
+            "20261208T000000Z-aaaaaa", project_dir, {"mode": "online"}, ("minio is not ready",)
+        )
 
     def fake_prune(project_dir, policy, *, apply, store, progress):
         calls["prune"] = {"keep_last": policy.keep_last, "apply": apply, "store": store}
@@ -337,6 +339,7 @@ def test_run_job_creates_prunes_and_records(
     assert calls["prune"] == {"keep_last": 1, "apply": True, "store": None}
     saved = schedule.read_last_run(project)
     assert saved["backup_id"] == "20261208T000000Z-aaaaaa"
+    assert saved["warnings"] == ["minio is not ready"]
     assert saved["last_success_at"] == saved["finished_at"]
 
 
