@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from phlo.capabilities import AssetSpec, CheckResult, EngineSession, MaterializeResult
 from phlo.capabilities.asset_roles import is_transform, supports_full_refresh
-from phlo.exceptions import PhloCapabilitySetupError
+from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError
 from phlo.helpers.testing import FakeRuntimeContext
 
 from phlo_transform import assets as assets_module
@@ -209,6 +209,31 @@ def test_run_translates_materialization_and_only_own_tests(
     assert materializations[0].metadata["transform_duration_ms"] == 7
     assert seen[0][:3] == ["run", "--select", "analytics.orders"]
     assert "duckdb" in seen[0]
+
+
+def test_a_workspace_that_does_not_compile_names_the_broken_model(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    transform_settings: TransformSettings,
+    fake_workspace,
+) -> None:
+    """The engine then answers with its blocked plan, whose tests never ran."""
+    monkeypatch.setattr(assets_module, "load_workspace", lambda *args, **kwargs: fake_workspace)
+    payload = {
+        "blocked": True,
+        "models": [{"id": "analytics.orders", "action": "unknown"}],
+        "diagnostics": [
+            {"severity": "warning", "message": "slow", "path": "analytics.orders"},
+            {"severity": "error", "message": "unknown column `nme`", "path": "analytics.totals"},
+        ],
+    }
+    monkeypatch.setattr(
+        assets_module, "run_json", lambda *args, **kwargs: (payload, _invocation(returncode=1))
+    )
+    specs = {spec.key: spec for spec in build_workspace_asset_specs(tmp_path, transform_settings)}
+
+    with pytest.raises(PhloConfigError, match="errors: analytics.totals: unknown column `nme`"):
+        specs["orders"].run.fn(FakeRuntimeContext())
 
 
 def test_failed_run_materialises_as_failure(

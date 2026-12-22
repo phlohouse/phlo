@@ -13,6 +13,8 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any
 
+from phlo.capabilities.asset_roles import supports_private_run
+from phlo.capabilities.refs import is_try_ref
 from phlo.capabilities.runtime import RuntimeContext
 from phlo.capabilities.specs import AssetSpec, MaterializeResult
 from phlo.capabilities.write_scope import table_write_scope
@@ -31,6 +33,27 @@ class NonRetryableRunError(RuntimeError):
         super().__init__(f"{type(cause).__name__}: {cause} (not retried: {reason})")
         self.cause = cause
         self.reason = reason
+
+
+def verify_private_run(spec: AssetSpec, ref: str | None) -> bool:
+    """Whether this run is on a private copy (``phlo try``); refuses one that may not be.
+
+    A try is never published, so nothing about promotion or approval applies to
+    it. The asset must keep to the run's ref, or it would write the live
+    tables. A run tag is anyone's to set, so the ref alone does not make a try:
+    only the process that phlo starts for one says it is.
+    """
+    if not is_try_ref(ref):
+        return False
+    from phlo.config.process import get_process_settings
+
+    if not get_process_settings().phlo_private_run:
+        raise PhloConfigError(
+            message=f"{spec.key} can build on a private copy only through `phlo try run`"
+        )
+    if not supports_private_run(spec):
+        raise PhloConfigError(message=f"{spec.key} cannot run on a private copy of the lake")
+    return True
 
 
 def verify_isolated_write(spec: AssetSpec, tags: Mapping[str, str]) -> bool:

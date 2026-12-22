@@ -14,6 +14,7 @@ from typing import Any
 
 from phlo.capabilities import CapabilitySupport
 from phlo.capabilities.interfaces import EngineSession, QueryPreviewResult, QueryRows
+from phlo.exceptions import PhloConfigError
 
 from phlo_snowflake.client import SnowflakeClient
 from phlo_snowflake.settings import SnowflakeSettings, get_settings
@@ -90,7 +91,7 @@ class SnowflakeQueryEngine:
             has_more=len(result.rows) > page_size,
         )
 
-    def engine_session(self, *, read_only: bool = False) -> EngineSession:
+    def engine_session(self, *, read_only: bool = False, ref: str | None = None) -> EngineSession:
         """Describe the session another SQL tool opens (``SessionQueryEngine``).
 
         The database is the session's catalog. Account, warehouse, role and
@@ -99,6 +100,8 @@ class SnowflakeQueryEngine:
         the role's own grants.
         """
         del read_only
+        if ref:
+            raise PhloConfigError(message="Snowflake keeps no private copies of the lake")
         settings = self._settings()
         options = {
             "account": settings.snowflake_account,

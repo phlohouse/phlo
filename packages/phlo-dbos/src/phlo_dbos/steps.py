@@ -13,6 +13,7 @@ from typing import Any
 
 import phlo.telemetry as phlo_observe
 from phlo.capabilities.refs import is_wap_ref
+from phlo.capabilities.runtime import runtime_ref_from_tags
 from phlo.capabilities.specs import AssetSpec
 from phlo.exceptions import PhloConfigError
 from phlo.hooks.step_try import step_try_scope
@@ -23,6 +24,7 @@ from phlo.orchestrators.execution import (
     run_asset_function,
     run_group_function,
     verify_isolated_write,
+    verify_private_run,
 )
 from phlo.orchestrators.results import (
     NOT_BLOCKING,
@@ -151,6 +153,8 @@ def _may_write(launch_id: str, plan: Mapping[str, Any], spec: AssetSpec, staged:
     A staged launch must be the one its staging ref was prepared for; outside
     Write-Audit-Publish an ``approve=True`` asset would publish directly.
     """
+    if verify_private_run(spec, runtime_ref_from_tags(plan["tags"])):
+        return
     if verify_isolated_write(spec, plan["tags"]):
         return
     if staged:

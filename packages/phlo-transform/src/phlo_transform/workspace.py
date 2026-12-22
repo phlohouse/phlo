@@ -41,6 +41,7 @@ class WorkspaceModel:
     sources: tuple[str, ...]
     incremental_strategy: str | None = None
     incremental_columns: tuple[str, ...] = ()
+    key: tuple[str, ...] = ()
 
     @property
     def partition_column(self) -> str | None:
@@ -214,6 +215,7 @@ def _parse_models(payload: dict) -> tuple[WorkspaceModel, ...]:
         incremental = raw.get("incremental")
         incremental = incremental if isinstance(incremental, dict) else {}
         columns = incremental.get("columns")
+        key = raw.get("key")
         models.append(
             WorkspaceModel(
                 id=str(raw.get("id") or f"model://{name}"),
@@ -232,6 +234,7 @@ def _parse_models(payload: dict) -> tuple[WorkspaceModel, ...]:
                 incremental_columns=(
                     tuple(str(column) for column in columns) if isinstance(columns, list) else ()
                 ),
+                key=tuple(str(column) for column in key) if isinstance(key, list) else (),
             )
         )
     return tuple(models)

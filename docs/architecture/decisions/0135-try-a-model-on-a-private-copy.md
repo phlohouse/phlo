@@ -30,7 +30,7 @@ A write-audit-publish run already builds on a branch, but it exists to be publis
 
 ## Consequences
 
-- A store, engine, orchestrator or transform package joins by implementing its capability. phlo-transform and Airflow can follow with no change to the commands.
+- A store, engine, orchestrator or transform package joins by implementing its capability. DBOS and phlo-transform joined that way, with no change to the commands; Airflow can follow.
 - Nessie projects pay for two short-lived branches per try, DuckLake projects for two copies of the catalogue.
 - Clean-up frees less while a try is open. Copies expire after 7 days, when the next try starts.
 - The comparison runs on the project's query engine with plain SQL, so its cost grows with the size of the tables compared.

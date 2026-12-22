@@ -26,15 +26,23 @@ from phlo.capabilities import (
     resolve_capability,
     routing_from_context,
 )
-from phlo.capabilities.asset_roles import ASSET_TYPE_TAG, FULL_REFRESH_TAG, SUPPORTED, TRANSFORM
+from phlo.capabilities.asset_roles import (
+    ASSET_TYPE_TAG,
+    FULL_REFRESH_TAG,
+    PRIVATE_RUN_TAG,
+    SUPPORTED,
+    TRANSFORM,
+    UNIQUE_KEY_METADATA,
+)
 from phlo.capabilities.interfaces import (
     EngineSession,
     RefQueryCatalogManager,
     SessionQueryEngine,
 )
+from phlo.capabilities.refs import is_try_ref
 from phlo.config.env import resolve_project_root
 from phlo.config.transformation import active_transformation_provider
-from phlo.exceptions import PhloCapabilitySetupError
+from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError
 from phlo.logging import get_logger
 from phlo.run_evidence.declared import evidence_providers_tag
 from phlo.transform import get_transform_assets
@@ -43,6 +51,12 @@ from phlo.wap_approval import model_approval
 from phlo_transform.binary import binary_capabilities, require_feature, run_json
 from phlo_transform.evidence import PROVIDER as EVIDENCE_PROVIDER
 from phlo_transform.evidence import RunEvents
+from phlo_transform.private_runs import (
+    isolated_workspace,
+    private_copy,
+    refuse_without_copy,
+    state_environment,
+)
 from phlo_transform.settings import TransformSettings, get_settings
 from phlo_transform.workspace import TransformWorkspace, WorkspaceModel, load_workspace
 
@@ -152,12 +166,19 @@ def _query_engine_resolution(runtime: RuntimeContext | None, *, discover: bool =
         return None
 
 
-def _engine_session(resolution: Any) -> EngineSession | None:
-    """Return the session the resolved engine describes, if it describes one."""
+def _engine_session(resolution: Any, copy: str | None = None) -> EngineSession | None:
+    """Return the session the resolved engine describes, if it describes one.
+
+    ``copy`` is the ref of the private copy the session must be on.
+    """
     provider = getattr(resolution, "provider", None)
     if not isinstance(provider, SessionQueryEngine):
         return None
-    return provider.engine_session(read_only=False)
+    if copy is None:
+        return provider.engine_session(read_only=False)
+    if not isinstance(provider, RefQueryCatalogManager):
+        return None
+    return provider.engine_session(read_only=False, ref=copy)
 
 
 def _run_catalog(
@@ -172,6 +193,10 @@ def _run_catalog(
     if runtime is not None:
         routing = routing_from_context(runtime)
         ref = routing.ref
+    if is_try_ref(ref) and session is not None:
+        # The session is on the copy already. Its state is a copy too, kept
+        # under the live environment, so there is no other one to name.
+        return session.catalog, None
     catalog = settings.trino_catalog or (session.catalog if session is not None else None)
     if ref and ref != "main" and session is not None:
         provider = getattr(resolution, "provider", None)
@@ -284,14 +309,17 @@ def adapter_invocation(
     ``binary``, the adapter must be one the binary reports it ships.
     """
 
+    copy = private_copy(runtime)
     resolution = _query_engine_resolution(runtime, discover=discover)
-    session = _engine_session(resolution) if resolution is not None else None
+    session = _engine_session(resolution, copy) if resolution is not None else None
     adapters = (
         binary_capabilities(binary, settings).adapters if binary is not None else DEFAULT_ADAPTERS
     )
     adapter, session = _resolve_adapter(
         settings, resolution, session, infer=infer, adapters=adapters
     )
+    if copy is not None:
+        refuse_without_copy(settings, adapter, session)
     if adapter is None:
         return [], {}
 
@@ -346,6 +374,20 @@ def _failure_detail(payload: dict[str, Any]) -> str:
             name = entry.get("model") or entry.get("test") or entry.get("name") or "?"
             reasons.append(f"{name}: {message.strip()[:500]}")
     return ": " + "; ".join(reasons[:5]) if reasons else ""
+
+
+def _workspace_errors(payload: dict[str, Any]) -> PhloConfigError:
+    """The engine's refusal to run a workspace it cannot compile, which may be any model's fault."""
+    found = [
+        f"{item.get('path') or 'workspace'}: {item.get('message')}"
+        for item in payload.get("diagnostics") or ()
+        if isinstance(item, dict) and item.get("severity") == "error"
+    ]
+    return PhloConfigError(
+        message="Nothing was built, because the transform workspace has errors: "
+        + ("; ".join(found[:5]) or "the engine did not name them"),
+        suggestions=["See them all: phlo transform plan"],
+    )
 
 
 def adapter_args(
@@ -450,6 +492,9 @@ def _run_models(
     runtime: RuntimeContext | None,
 ) -> RunGroupResult:
     """Run selected models once, preserving node outcomes and invocation errors."""
+    copy = private_copy(runtime)
+    if copy is not None:
+        workspace = isolated_workspace(workspace, copy, models.values(), settings)
     args = ["run"]
     for model in models.values():
         args.extend(["--select", model.name])
@@ -476,6 +521,8 @@ def _run_models(
     adapter, environment = adapter_invocation(
         runtime, settings, discover=runtime is None, binary=workspace.binary
     )
+    if copy is not None:
+        environment.update(state_environment(workspace))
     args.extend(["--jobs", str(settings.jobs), *adapter])
     events = RunEvents(workspace, models, runtime, _key_map(workspace, settings.asset_key_mode))
     events.start()
@@ -501,6 +548,11 @@ def _run_models(
             ),
             suggestions=["Run the same command with --json to inspect the failure"],
         )
+
+    if payload.get("blocked"):
+        refused = _workspace_errors(payload)
+        events.finish(error=str(refused), payload=None)
+        raise refused
 
     status = payload.get("status")
     error = (
@@ -709,6 +761,7 @@ def build_workspace_asset_specs(
                     "provider": "transform",
                     ASSET_TYPE_TAG: TRANSFORM,
                     FULL_REFRESH_TAG: SUPPORTED,
+                    PRIVATE_RUN_TAG: SUPPORTED,
                     **model_approval(tags=tuple(model.tags)),
                     **evidence_providers_tag(EVIDENCE_PROVIDER),
                 },
@@ -716,6 +769,7 @@ def build_workspace_asset_specs(
                     "transform_engine": "phlo-transform",
                     "transform_model": model.name,
                     **({"phlo/relation": model.relation} if model.relation else {}),
+                    **({UNIQUE_KEY_METADATA: list(model.key)} if model.key else {}),
                     "transform_target": model.target,
                     "transform_materialization": model.materialization,
                     "transform_version": model.version,

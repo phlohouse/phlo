@@ -80,6 +80,14 @@ class TransformSettings(BaseConfig):
             "name segment (dbt-compatible); logical keeps the namespace prefix."
         ),
     )
+    state_url: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("PHLO_STATE_URL"),
+        description=(
+            "Where the engine remembers what it built: a SQLite file or a postgresql:// address; "
+            "a file in the project when unset."
+        ),
+    )
     timeout_seconds: float = Field(
         default=900.0,
         validation_alias=AliasChoices("PHLO_TRANSFORM_TIMEOUT_SECONDS"),
@@ -112,6 +120,7 @@ _ENV_KEYS = (
     "PHLO_TRANSFORM_GROUP_EXECUTION",
     "PHLO_TRANSFORM_ASSET_KEY",
     "PHLO_TRANSFORM_TIMEOUT_SECONDS",
+    "PHLO_STATE_URL",
 )
 
 

@@ -4,8 +4,8 @@
 
 ## Before you start
 
-- A dbt project whose models have run at least once (see [Transform with dbt](transform-with-dbt.md)), run by Dagster. That is what a lake starts with; a puddle or a pond has both when you create it with `--orchestrator dagster --transform dbt`.
-- The stack running (`phlo services start`). A DuckLake project on Dagster can also run without containers: add `--local`.
+- A project whose models have run at least once. A [puddle, a pond and a lake](choose-your-stack.md) can all do it as `phlo init` creates them, with models in dbt or in phlo-transform, run by Dagster or DBOS.
+- The stack running (`phlo services start`). A puddle needs nothing running. Any other DuckLake project on Dagster can also run without containers: add `--local`.
 
 ## 1. Edit the model and try it
 
@@ -48,7 +48,7 @@ A partitioned model is built for the latest complete day. Name another with `--p
 
 ## 2. Tell it what identifies a row
 
-To say that a row *changed*, phlo has to know which row it was. It uses the model's `unique_key`, or the column of a `unique` test:
+To say that a row *changed*, phlo has to know which row it was. In dbt it uses the model's `unique_key`, or the column of a `unique` test:
 
 ```yaml
 models:
@@ -59,7 +59,7 @@ models:
             combination_of_columns: [day, country]
 ```
 
-You can also name the key for one try. It applies to the model you try, not to the ones downstream:
+For a phlo-transform model, or when a dbt model has neither, name the key for one try. It applies to the model you try, not to the ones downstream:
 
 ```bash
 uv run phlo try run daily_revenue --key day --key country
@@ -100,7 +100,8 @@ While a try exists, table clean-up keeps the data files it reads, so storage tha
 - **Only models are built.** Sources are not loaded again, and exports downstream are not delivered. The try lists what it left out.
 - **An old live table looks like a difference.** If a live table is older than the data it reads, building it again changes it even without your edit. The try warns you and gives the command that brings it up to date.
 - **An incremental model adds to what is there.** It runs as it would live, on a copy of the live table.
-- **Fixed catalog names are refused.** A model that sets `database`, or a hook that names the live catalog, would write the live tables. The try stops before dbt starts and names the model. Use `{{ target.database }}` instead.
+- **Every phlo-transform model has to compile.** phlo-transform checks the whole workspace before it builds anything, so an edit that breaks a model downstream stops the try before it starts. The error names that model.
+- **Fixed catalog names are refused in dbt.** A model that sets `database`, or a hook that names the live catalog, would write the live tables. The try stops before dbt starts and names the model. Use `{{ target.database }}` instead.
 - **Tiny float differences are ignored.** Sums of floating point numbers can differ in their last digits between two runs of the same model, so values that agree to about nine digits count as equal.
 - **Runs stay out of your history.** A try sends no alerts and leaves no run in the orchestrator. `phlo logs --runs` lists it, marked as a private copy, and `phlo why` ignores it unless you give its run id.
 
@@ -112,7 +113,7 @@ While a try exists, table clean-up keeps the data files it reads, so storage tha
 | --- | --- | --- |
 | Table store | Private copies, or a catalog with branches | Iceberg on Nessie; DuckLake with a SQLite or Postgres catalogue |
 | Query engine | A query catalog per copy | Trino, DuckDB |
-| Orchestrator | Runs on a private copy | Dagster |
-| Models | Building only on the copy they are given | dbt |
+| Orchestrator | Runs on a private copy | Dagster, DBOS |
+| Models | Building only on the copy they are given | dbt, phlo-transform (its incremental models need the default SQLite state) |
 
 A plugin joins in by implementing the matching capability: see [ADR 0135](../architecture/decisions/0135-try-a-model-on-a-private-copy.md).

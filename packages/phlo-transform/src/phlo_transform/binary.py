@@ -297,6 +297,8 @@ def run_cli(
     command.extend(args)
     public_command = _public_command(command)
     env = {**os.environ}
+    if settings.state_url:
+        env["PHLO_STATE_URL"] = settings.state_url
     for key, value in (environment or {}).items():
         if value is None:
             env.pop(key, None)

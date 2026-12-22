@@ -4,7 +4,8 @@ Shared by the orchestrator adapters that resolve a selection themselves.
 
 Selection syntax: asset keys separated by commas or spaces; ``key+`` adds the
 assets downstream of ``key``, ``+key`` those upstream; ``group:<name>``,
-``kind:<kind>`` and ``tag:<key>=<value>`` select by attribute.
+``kind:<kind>`` and ``tag:<key>=<value>`` select by attribute, and ``*`` is every
+asset.
 """
 
 from __future__ import annotations
@@ -44,7 +45,9 @@ def resolve_selection(selection: str, assets: Sequence[AssetSpec]) -> list[str]:
     if not terms:
         raise SelectionError("Name at least one asset to materialize")
     for term in terms:
-        if term.startswith("group:"):
+        if term == "*":
+            matched = set(by_key)
+        elif term.startswith("group:"):
             matched = {s.key for s in assets if s.group == term.removeprefix("group:")}
         elif term.startswith("kind:"):
             matched = {s.key for s in assets if term.removeprefix("kind:") in s.kinds}

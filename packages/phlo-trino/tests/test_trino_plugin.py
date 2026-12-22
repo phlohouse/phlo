@@ -139,6 +139,16 @@ def test_trino_describes_its_session_for_external_tools() -> None:
     assert session.setup_sql == ()
 
 
+def test_a_trino_session_on_a_private_copy_names_its_catalog(monkeypatch) -> None:
+    from phlo_trino.resource import TrinoResource
+
+    resource = TrinoResource(host="trino", port=8080, catalog="iceberg")
+    monkeypatch.setattr(
+        TrinoResource, "provision_ref_query_catalog", lambda _self, ref: f"iceberg_{ref}"
+    )
+    assert resource.engine_session(ref="try-a").catalog == "iceberg_try-a"
+
+
 def test_trino_is_healthy_only_once_it_has_finished_starting():
     """Trino reports ACTIVE while still loading catalogs; queries then fail as initializing."""
     from importlib import resources
