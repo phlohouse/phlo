@@ -27,3 +27,4 @@
 - phlo: `phlo contracts` uses the project's own database without a setting, and `phlo contracts snapshot` accepts the file that `phlo migrate schema export-contract` writes
 - phlo-lineage: `phlo lineage inspect dlt_events` finds the table that the asset writes, and exits 1 when an asset is not found
 - phlo: `phlo logs` and `phlo why` no longer list a number that did not change as unusual
+- phlo-dbt: projects created with a dbt template ignore dbt's `target/`, `logs/`, `dbt_packages/` and `.user.yml` in git
