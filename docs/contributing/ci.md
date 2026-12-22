@@ -124,7 +124,9 @@ image and build settings together. A second service using the same image can
 reuse its runner's build cache. This limits concurrent provider runners while
 retaining a build result and applicable health check for every buildable service.
 Each runner builds its image families, and the images its health checks depend
-on, side by side.
+on, side by side. Shard 0 builds MinIO from the installed package. The other
+shard only needs it as a dependency, so it builds the checkout's MinIO with the
+shared cache first and starts that image.
 Local image scans use the resulting image IDs. Uploaded build evidence retains
 complete standard output, standard error and elapsed time for each service.
 

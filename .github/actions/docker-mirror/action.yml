@@ -22,10 +22,8 @@ runs:
         fi | jq '."registry-mirrors" = ["https://mirror.gcr.io"] | ."live-restore" = true' > "$config"
         if [ "$BUILDS_IMAGES" = "true" ]; then
           # Docker's default store compresses and unpacks every built image, which
-          # takes longer than building it. A nearly full disk also makes Docker drop
-          # layers that the next build needs.
-          jq '.features."containerd-snapshotter" = false | .builder.gc.enabled = false' \
-            "$config" > "${config}.local"
+          # takes longer than building it.
+          jq '.features."containerd-snapshotter" = false' "$config" > "${config}.local"
           mv "${config}.local" "$config"
         fi
         sudo install -m 0644 "$config" /etc/docker/daemon.json
