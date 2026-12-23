@@ -30,7 +30,7 @@ export function homeView(activity: Activity, teams: Array<string> | null) {
     stopped,
     late,
     neverLoaded,
-    upToDate: total - stopped - late - neverLoaded,
+    fresh: total - stopped - late - neverLoaded,
     problems,
   }
 }
@@ -54,10 +54,10 @@ export function homeTitle(view: HomeView, down: number) {
 
 /** The tables that are not held up, in a sentence. */
 export function homeRest(view: HomeView) {
-  const { problems, total, upToDate, late, neverLoaded } = view
+  const { problems, total, fresh, late, neverLoaded } = view
   if (!total) return 'Add a source, and its tables show up here.'
   const parts = [
-    upToDate ? `${number(upToDate)} ${are(upToDate)} up to date` : '',
+    fresh ? `${number(fresh)} ${are(fresh)} up to date` : '',
     late && problems.length ? `${number(late)} ${are(late)} late` : '',
     neverLoaded && neverLoaded < total
       ? `${number(neverLoaded)} ${are(neverLoaded, 'has', 'have')} never been loaded`

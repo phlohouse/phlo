@@ -537,7 +537,7 @@ function TablesPanel({ env, view }: { env: Env; view: HomeView }) {
       label="Tables"
       to="/assets"
       env={env}
-      fact={`${number(view.upToDate)} of ${number(view.total)} up to date`}
+      fact={`${number(view.fresh)} of ${number(view.total)} up to date`}
     >
       {rows.map((row) => {
         const share = (count: number) => `${(100 * count) / row.tables}%`
