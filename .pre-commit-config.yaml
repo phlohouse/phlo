@@ -98,6 +98,11 @@ repos:
         entry: uvx --from zizmor==1.31.0 zizmor --no-online-audits --no-progress --min-severity low
         language: system
         files: ^\.github/(workflows/.*\.(yml|yaml)|dependabot\.yml)$
+      - id: actionlint
+        name: actionlint (GitHub Actions syntax and shell)
+        entry: uvx --from actionlint-py==1.7.7.23 --with shellcheck-py==0.10.0.1 actionlint
+        language: system
+        files: ^\.github/workflows/.*\.(yml|yaml)$
       - id: sqlfluff-dbt
         name: sqlfluff (dbt models)
         entry: uv run --locked sqlfluff lint
