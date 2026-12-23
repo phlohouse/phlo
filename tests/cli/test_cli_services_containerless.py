@@ -7,9 +7,11 @@ them is the real thing.
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 from collections.abc import Iterator
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import click
@@ -23,14 +25,8 @@ from phlo.cli.commands.services import containerless, processes
 from phlo.cli.main import cli
 from phlo.config.project import clear_config_cache, runs_without_containers
 from phlo.config.project_secrets import read_project_secrets
+from phlo.plugins.compose import native
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
-
-# A command leaves its services running and exits. Here the test process outlives it, so the
-# services' handles are only collected later.
-pytestmark = [
-    pytest.mark.filterwarnings("ignore::pytest.PytestUnraisableExceptionWarning"),
-    pytest.mark.filterwarnings("ignore::ResourceWarning"),
-]
 
 # Answers every request with the password it was started with.
 _SERVER = """
@@ -102,8 +98,19 @@ def project(
         "format_version: 2\nname: shop\n# mine\ninfrastructure:\n  container_backend: none\n"
     )
     clear_config_cache()
+    started: list[subprocess.Popen[str]] = []
+
+    def popen(*args: Any, **options: Any) -> subprocess.Popen[str]:
+        started.append(subprocess.Popen(*args, **options))
+        return started[-1]
+
+    monkeypatch.setattr(
+        native, "subprocess", SimpleNamespace(**vars(subprocess) | {"Popen": popen})
+    )
     yield tmp_path
     processes.stop()
+    for process in started:  # A command leaves its processes behind; this one outlives them.
+        process.wait(10)
     clear_config_cache()
 
 

@@ -374,7 +374,6 @@ def test_stop_service_escalates_after_leader_exits_but_child_ignores_sigterm(
 
         assert asyncio.run(manager.stop_service("api", timeout=0.1)) is True
         assert manager.get_process("api") is None
-        assert native_process.log_file is None
 
         while time.monotonic() < deadline:
             if not _process_is_live(child_pid):
@@ -383,12 +382,11 @@ def test_stop_service_escalates_after_leader_exits_but_child_ignores_sigterm(
         else:
             pytest.fail("native child ignoring SIGTERM survived group cleanup")
     finally:
-        # Reap the leader and close its log so a failure here cannot leak
+        # Reap the leader so a failure here cannot leak
         # ResourceWarnings into a later test on the same worker.
         with suppress(ProcessLookupError):
             os.killpg(leader_pid, signal.SIGKILL)
         native_process.process.wait(timeout=5)
-        native_process.close_log_file()
 
 
 class TestDevEnvironment:

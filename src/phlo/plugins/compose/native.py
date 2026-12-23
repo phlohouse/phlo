@@ -41,7 +41,6 @@ class NativeProcess:
     process: subprocess.Popen[str]
     health_check_url: str | None = None
     started_at: float = field(default_factory=time.time)
-    log_file: TextIO | None = None
 
     @property
     def is_running(self) -> bool:
@@ -52,18 +51,6 @@ class NativeProcess:
     def pid(self) -> int:
         """Get process ID."""
         return self.process.pid
-
-    def close_log_file(self) -> None:
-        """Close the process log file handle when one is open."""
-
-        if self.log_file is None:
-            return
-        try:
-            self.log_file.close()
-        except Exception:
-            logger.exception("Failed to close log file for native process")
-        finally:
-            self.log_file = None
 
 
 class NativeProcessManager:
@@ -147,18 +134,17 @@ class NativeProcessManager:
         launched = self._launch_service_process(service, command, env, cwd)
         if launched is None:
             return None
-        process, log_file, previous_signal_mask = launched
+        process, previous_signal_mask = launched
 
         try:
             native_process = NativeProcess(
                 name=service.name,
                 process=process,
                 health_check_url=health_check_url,
-                log_file=log_file,
             )
             self._processes[service.name] = native_process
         except BaseException:
-            self._stop_untracked_process(process, log_file)
+            self._stop_untracked_process(process)
             raise
         finally:
             if previous_signal_mask is not None:
@@ -166,7 +152,6 @@ class NativeProcessManager:
 
         if not native_process.is_running:
             logger.warning("service_exited_during_start", service_name=service.name)
-            native_process.close_log_file()
             del self._processes[service.name]
             return None
 
@@ -177,7 +162,6 @@ class NativeProcessManager:
 
         if not native_process.is_running:
             logger.warning("service_exited_during_start", service_name=service.name)
-            native_process.close_log_file()
             del self._processes[service.name]
             return None
         return native_process
@@ -285,7 +269,7 @@ class NativeProcessManager:
         command: list[str],
         env: dict[str, str],
         cwd: Path,
-    ) -> tuple[subprocess.Popen[str], TextIO | None, set[int] | None] | None:
+    ) -> tuple[subprocess.Popen[str], set[int] | None] | None:
         logger.info(
             "service_dev_starting",
             service_name=service.name,
@@ -326,13 +310,11 @@ class NativeProcessManager:
             logger.exception("service_start_failed", service_name=service.name)
             if previous_signal_mask is not None:
                 signal.pthread_sigmask(signal.SIG_SETMASK, previous_signal_mask)
-            if log_file is not None:
-                try:
-                    log_file.close()
-                except Exception:
-                    logger.exception("Failed to close log file after start failure")
             return None
-        return process, log_file, previous_signal_mask
+        finally:
+            if log_file is not None:
+                log_file.close()  # The process has its own handle.
+        return process, previous_signal_mask
 
     async def stop_service(self, name: str, timeout: float = 10) -> bool:
         """Stop a native service, waiting up to ``timeout`` seconds for shutdown.
@@ -345,7 +327,6 @@ class NativeProcessManager:
 
         process = native_process.process
         if not native_process.is_running:
-            native_process.close_log_file()
             del self._processes[name]
             return True
 
@@ -384,7 +365,6 @@ class NativeProcessManager:
             logger.exception("service_reap_failed", service_name=name)
             return False
 
-        native_process.close_log_file()
         del self._processes[name]
         return True
 
@@ -408,9 +388,7 @@ class NativeProcessManager:
         except (AttributeError, OSError):
             process.send_signal(sig)
 
-    def _stop_untracked_process(
-        self, process: subprocess.Popen[str], log_file: TextIO | None
-    ) -> None:
+    def _stop_untracked_process(self, process: subprocess.Popen[str]) -> None:
         """Terminate and reap a process that failed before manager registration."""
         try:
             self._signal_process_group(process, signal.SIGTERM)
@@ -423,12 +401,6 @@ class NativeProcessManager:
                 logger.exception("service_untracked_cleanup_failed", pid=process.pid)
         except Exception:
             logger.exception("service_untracked_cleanup_failed", pid=process.pid)
-        finally:
-            if log_file is not None:
-                try:
-                    log_file.close()
-                except Exception:
-                    logger.exception("service_untracked_log_close_failed", pid=process.pid)
 
     async def _wait_for_process_group_exit(
         self, process: subprocess.Popen[str], deadline: float

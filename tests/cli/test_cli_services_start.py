@@ -1583,7 +1583,6 @@ def test_native_start_uses_rendered_dependency_overrides(
         for process in processes:
             process.process.terminate()
             process.process.wait(timeout=5)
-            process.close_log_file()
 
 
 @pytest.mark.parametrize("explicit", [False, True], ids=["default", "through-container"])
@@ -1672,7 +1671,6 @@ def test_native_start_launches_the_complete_ordered_selection(
         for process in processes:
             process.process.terminate()
             process.process.wait(timeout=5)
-            process.close_log_file()
 
 
 def test_services_start_rejects_a_rendered_dependency_cycle(monkeypatch, tmp_path) -> None:
