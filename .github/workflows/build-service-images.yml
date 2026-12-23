@@ -98,7 +98,9 @@ jobs:
           echo "repository=$repository" >> "$GITHUB_OUTPUT"
 
       - name: Build and publish native architecture image
-        id: build
+        id: first
+        # The registry sometimes loses an upload half-way, so a failure is tried again.
+        continue-on-error: true
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
         with:
           context: ${{ matrix.target.root }}/${{ matrix.target.context }}
@@ -119,6 +121,33 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.target.service }}-${{ matrix.architecture.name }}
           # Only main's cache can be read by every branch.
           cache-to: ${{ github.ref == 'refs/heads/main' && format('type=gha,mode=max,scope={0}-{1}', matrix.target.service, matrix.architecture.name) || '' }}
+
+      - name: Build and publish native architecture image again
+        id: second
+        if: steps.first.outcome == 'failure'
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
+        with:
+          context: ${{ matrix.target.root }}/${{ matrix.target.context }}
+          file: ${{ matrix.target.root }}/${{ matrix.target.dockerfile }}
+          build-args: ${{ steps.args.outputs.value }}
+          platforms: ${{ matrix.architecture.platform }}
+          outputs: type=image,name=${{ steps.image.outputs.repository }},push-by-digest=true,name-canonical=true,push=true
+          no-cache-filters: |
+            runtime
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ inputs.candidate_sha }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha,scope=${{ matrix.target.service }}-${{ matrix.architecture.name }}
+          cache-to: ${{ github.ref == 'refs/heads/main' && format('type=gha,mode=max,scope={0}-{1}', matrix.target.service, matrix.architecture.name) || '' }}
+
+      - name: Take the digest of the build that was published
+        id: build
+        env:
+          DIGEST: ${{ steps.first.outcome == 'success' && steps.first.outputs.digest || steps.second.outputs.digest }}
+        shell: bash
+        run: echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
 
       - name: Record architecture digest
         env:

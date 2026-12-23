@@ -51,7 +51,7 @@ COVERAGE_SOURCE_ARGS := --cov=src/phlo --cov=scripts $(addprefix --cov=,$(wildca
 	check-example-locks \
 	validate-support-manifest \
 	lint-ts format-ts typecheck-ts test-core-regression test-quickstart-smoke fix-sql \
-	prek-install prek-run prek-validate zizmor actionlint docs-reference-generate docs-reference-check \
+	prek-install prek-run prek-files prek-validate zizmor actionlint docs-reference-generate docs-reference-check \
 	docs-generate docs-dev docs-build docs-serve docs-clean observatory-server
 
 # The web server that published phlo-observatory packages carry, so that a project can run
@@ -274,6 +274,9 @@ prek-install:
 
 prek-run:
 	uvx --from prek==$(PREK_VERSION) prek run --all-files
+
+prek-files:
+	SKIP=$(SKIP) uvx --from prek==$(PREK_VERSION) prek run --files $(FILES)
 
 prek-validate:
 	uvx --from prek==$(PREK_VERSION) prek validate-config

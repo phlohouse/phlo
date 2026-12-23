@@ -7,7 +7,7 @@ Select checks by changed surface. Run the focused check first, then the broader 
 After Python (`make install`), application (`make setup-js`) or full (`make setup`)
 bootstrap, `make check-changed BASE=origin/main` uses the CI selector for committed
 and working-tree changes. It runs native checks without provisioning Docker or
-scanners. `make check-quick BASE=origin/main` runs linting, typing and only the tests
+scanners. `make check-quick BASE=origin/main` runs the commit hooks, linting, typing and only the tests
 nearest to the change, for a first answer before each push. Preview with `python3 scripts/check_changed.py --dry-run`; local success
 does not satisfy required CI. See [CI contracts](ci.md).
 

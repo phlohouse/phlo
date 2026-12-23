@@ -100,9 +100,15 @@ def _platform_jobs(tmp_path, jobs: list[dict]) -> dict[str, str]:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     payload = tmp_path / "jobs.json"
-    payload.write_text(json.dumps(jobs))
+    # GitHub lists every step of every job, which is too long for one argument.
+    steps = [{"name": "Run a step", "conclusion": "success", "number": n} for n in range(30)]
+    others = [
+        {"name": f"nightly / package {n}", "conclusion": "success", "runner_name": "x"}
+        for n in range(90)
+    ]
+    payload.write_text(json.dumps({"jobs": [{**job, "steps": steps} for job in jobs + others]}))
     fake = bin_dir / "gh"
-    fake.write_text(f'#!/usr/bin/env bash\njq -c . "{payload}"\n')
+    fake.write_text(f'#!/usr/bin/env bash\njq -c "${{@: -1}}" "{payload}"\n')
     fake.chmod(0o755)
     return {
         "PATH": f"{bin_dir}:{os.environ['PATH']}",
