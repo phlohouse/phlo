@@ -1,0 +1,302 @@
+/** Starts failed runs again: one, or everything a reason stopped. */
+import * as React from 'react'
+import { Link, useRouter } from '@tanstack/react-router'
+import { RotateCwIcon } from 'lucide-react'
+import {
+  getRunPage,
+  retriedTogether,
+  retryReason,
+} from '@/lib/data/api/activity'
+import { retryRun } from '@/lib/data/api/pipelines'
+import { counted, number } from '@/lib/words'
+import { ActionButton } from '@/components/phlo/action-button'
+import type { Env } from '@/lib/data/types'
+
+/** The same key until a request is known to have arrived, so asking twice starts one run. */
+function operationKey(name: string) {
+  const known = sessionStorage.getItem(name)
+  if (known) return known
+  const key = crypto.randomUUID()
+  sessionStorage.setItem(name, key)
+  return key
+}
+
+const message = (error: unknown) =>
+  error instanceof Error ? error.message : 'It could not be started again.'
+
+async function startAgain(env: Env, runId: string) {
+  const name = `phlo:retry:${env}:${runId}`
+  const { run_id } = await retryRun({
+    data: {
+      env,
+      run_id: runId,
+      idempotency_key: operationKey(name),
+      confirmed: true,
+    },
+  })
+  sessionStorage.removeItem(name)
+  return run_id
+}
+
+/** "Run it again" for one run. It opens the new run. */
+export function RetryRunButton({ env, runId }: { env: Env; runId: string }) {
+  const router = useRouter()
+  const [busy, setBusy] = React.useState(false)
+  const [error, setError] = React.useState<string>()
+  async function retry() {
+    setBusy(true)
+    setError(undefined)
+    try {
+      const started = await startAgain(env, runId)
+      await router.navigate({
+        to: '/runs/$runId',
+        params: { runId: started },
+        search: { env },
+      })
+    } catch (caught) {
+      setError(message(caught))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <ActionButton
+        operation="v1_run_retry"
+        actionContext={{ run_id: runId }}
+        disabled={busy}
+        onClick={() => void retry()}
+      >
+        <RotateCwIcon /> {busy ? 'Starting…' : 'Run it again'}
+      </ActionButton>
+      {error ? (
+        <p role="alert" className="m-0 text-[13px] text-bad-text">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+type Trial =
+  | { step: 'ready' }
+  | { step: 'starting' }
+  | { step: 'running' | 'worked' | 'failed'; runId: string }
+
+type Rest =
+  | { step: 'ready' }
+  | { step: 'starting'; done: number; total: number }
+  | { step: 'started'; count: number; problems: Array<string> }
+
+const secondsBetweenLooks = 2
+
+/** Wait for a run to end. Resolves to whether it worked, or null when no longer wanted. */
+async function outcome(env: Env, id: string, wanted: () => boolean) {
+  while (wanted()) {
+    const { story } = await getRunPage({ data: { env, id } })
+    if (story.run.state === 'worked') return true
+    if (story.run.state === 'failed' || story.run.state === 'cancelled')
+      return false
+    await new Promise((resolve) =>
+      window.setTimeout(resolve, secondsBetweenLooks * 1000),
+    )
+  }
+  return null
+}
+
+type Asked = {
+  env: Env
+  reasonId: string
+  runIds: Array<string>
+  /** What to call a run: the table it is for. */
+  tableOf: (runId: string) => string
+}
+
+function useRetries({ env, reasonId, runIds, tableOf }: Asked) {
+  const router = useRouter()
+  const [trial, setTrial] = React.useState<Trial>({ step: 'ready' })
+  const [rest, setRest] = React.useState<Rest>({ step: 'ready' })
+  const [error, setError] = React.useState<string>()
+  // The runs as they were when someone began. The page is read again meanwhile.
+  const [begun, setBegun] = React.useState<Array<string>>()
+  const mounted = React.useRef(true)
+  React.useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+  const ids = begun ?? runIds
+
+  async function tryOne(first: string) {
+    setBegun(ids)
+    setError(undefined)
+    setTrial({ step: 'starting' })
+    try {
+      const started = await startAgain(env, first)
+      setTrial({ step: 'running', runId: started })
+      const worked = await outcome(env, started, () => mounted.current)
+      if (worked === null) return
+      setTrial({ step: worked ? 'worked' : 'failed', runId: started })
+      void router.invalidate()
+    } catch (caught) {
+      setError(message(caught))
+      setTrial({ step: 'ready' })
+    }
+  }
+
+  async function runAll(remaining: Array<string>) {
+    setBegun(ids)
+    setError(undefined)
+    const problems: Array<string> = []
+    let count = 0
+    try {
+      for (let done = 0; done < remaining.length; done += retriedTogether) {
+        setRest({ step: 'starting', done, total: remaining.length })
+        const some = remaining.slice(done, done + retriedTogether)
+        const key = `phlo:retry:${env}:${reasonId}:${some[0]}:${some.length}`
+        const { items } = await retryReason({
+          data: {
+            env,
+            reason_id: reasonId,
+            run_ids: some,
+            idempotency_key: operationKey(key),
+            confirmed: true,
+          },
+        })
+        sessionStorage.removeItem(key)
+        count += items.filter((item) => item.new_run_id).length
+        for (const item of items)
+          if (!item.new_run_id)
+            problems.push(
+              `${tableOf(item.run_id)}: ${item.problem ?? 'not started'}`,
+            )
+      }
+      setRest({ step: 'started', count, problems })
+      void router.invalidate()
+    } catch (caught) {
+      setError(
+        `${message(caught)}${count ? ` ${counted(count, 'run')} had already been started.` : ''}`,
+      )
+      setRest({ step: 'ready' })
+    }
+  }
+  return { ids, trial, rest, error, tryOne, runAll }
+}
+
+/**
+ * Tries one run before the rest. When a source is still broken, one more
+ * failure says so just as well as hundreds do.
+ */
+export function RetryAll(asked: Asked) {
+  const { ids, trial, rest, error, tryOne, runAll } = useRetries(asked)
+  const [first, ...others] = ids
+  if (!first) return null
+  const name = asked.tableOf(first)
+  const worked = trial.step === 'worked'
+  const trying = trial.step === 'starting' || trial.step === 'running'
+  const remaining = worked ? others : ids
+  const context = { run_id: first }
+  const showRest =
+    rest.step !== 'started' && (worked ? others.length > 0 : ids.length > 1)
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div className="flex flex-wrap items-center gap-2.5">
+        {!worked && rest.step === 'ready' ? (
+          <ActionButton
+            operation="v1_run_retry"
+            actionContext={context}
+            disabled={trying}
+            onClick={() => void tryOne(first)}
+          >
+            <RotateCwIcon />
+            {trying ? `Trying ${name}…` : tryLabel(ids.length, trial)}
+          </ActionButton>
+        ) : null}
+        {showRest ? (
+          <ActionButton
+            operation="v1_run_retry"
+            actionContext={context}
+            variant={worked ? 'default' : 'outline'}
+            disabled={trying || rest.step === 'starting'}
+            onClick={() => void runAll(remaining)}
+          >
+            {rest.step === 'starting'
+              ? `Starting ${number(rest.done)} of ${number(rest.total)}…`
+              : `Run ${worked ? 'the other' : 'all'} ${number(remaining.length)}`}
+          </ActionButton>
+        ) : null}
+      </div>
+      <Progress env={asked.env} name={name} trial={trial} rest={rest} />
+      {rest.step === 'started' ? <NotStarted problems={rest.problems} /> : null}
+      {error ? (
+        <p role="alert" className="m-0 text-[13px] text-bad-text">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+function Progress({
+  env,
+  name,
+  trial,
+  rest,
+}: {
+  env: Env
+  name: string
+  trial: Trial
+  rest: Rest
+}) {
+  return (
+    <div role="status" className="text-[13px] text-text-2 empty:hidden">
+      {'runId' in trial ? (
+        <p className="m-0">
+          {trialSays[trial.step](name)}{' '}
+          <Link
+            to="/runs/$runId"
+            params={{ runId: trial.runId }}
+            search={{ env: env }}
+          >
+            Open the run
+          </Link>
+        </p>
+      ) : null}
+      {rest.step === 'started' ? (
+        <p className="m-0">
+          {rest.count
+            ? `${counted(rest.count, 'run')} started. They load a few at a time.`
+            : 'None were started.'}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+const trialSays = {
+  running: (name: string) => `Loading ${name}.`,
+  worked: (name: string) => `${name} loaded.`,
+  failed: (name: string) => `${name} failed again.`,
+}
+
+function tryLabel(runs: number, trial: Trial) {
+  if (runs === 1) return 'Run it again'
+  return trial.step === 'failed' ? 'Try one again' : 'Try one first'
+}
+
+function NotStarted({ problems }: { problems: Array<string> }) {
+  if (!problems.length) return null
+  return (
+    <details className="text-[13px] text-bad-text">
+      <summary className="cursor-pointer">
+        {counted(problems.length, 'run')} could not be started
+      </summary>
+      <ul className="mt-1 max-h-40 overflow-y-auto pl-5">
+        {problems.map((problem) => (
+          <li key={problem}>{problem}</li>
+        ))}
+      </ul>
+    </details>
+  )
+}

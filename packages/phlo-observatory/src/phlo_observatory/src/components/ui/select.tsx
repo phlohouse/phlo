@@ -53,7 +53,7 @@ function Select<T extends string>({
           className="z-50"
           alignItemWithTrigger={false}
         >
-          <SelectPrimitive.Popup className="min-w-[var(--anchor-width)] rounded-xl border border-border-card bg-popover p-1.5 shadow-dialog outline-none">
+          <SelectPrimitive.Popup className="max-h-[min(24rem,var(--available-height))] min-w-[var(--anchor-width)] overflow-y-auto rounded-xl border border-border-card bg-popover p-1.5 shadow-dialog outline-none">
             <SelectPrimitive.List>
               {options.map((o) => (
                 <SelectPrimitive.Item

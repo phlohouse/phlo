@@ -999,6 +999,15 @@ async def _run_detail(
         env,
         allowed_query=frozenset({"env", "limit", "after_cursor"}),
     )
+    return await _scoped_run(
+        run_id, target.dagster_location, target.nessie_ref, event_limit, after_cursor
+    )
+
+
+async def _scoped_run(
+    run_id: str, location: str, ref: str, event_limit: int = 1, after_cursor: str | None = None
+) -> tuple[Run, dict[str, Any]]:
+    """One run of an environment, with a page of its events."""
     model = active_read_model()
     if model is not None:
         result = await _read_model_run(model, run_id, event_limit, after_cursor)
@@ -1013,7 +1022,7 @@ async def _run_detail(
         raise NotFoundError("Run was not found.")
     if not isinstance(value, dict) or value.get("__typename") != "Run":
         raise BadGatewayError("Dagster returned an invalid run response.")
-    run = _run(value, target.dagster_location, target.nessie_ref)
+    run = _run(value, location, ref)
     if run is None:
         raise NotFoundError("Run was not found.")
     return run, value
@@ -1695,6 +1704,18 @@ async def _run_action(
     run_action_contract.require_idempotency_key(payload.idempotency_key)
     if not payload.dry_run and not payload.confirmed:
         raise HTTPException(status_code=422, detail=f"Live run {action} requires confirmation.")
+    return await _act_on_run(request, run_id, payload, env, action, auth)
+
+
+async def _act_on_run(
+    request: Request,
+    run_id: str,
+    payload: RunActionRequest,
+    env: Environment,
+    action: Literal["cancel", "retry"],
+    auth: dict[str, Any],
+) -> ActionResult:
+    """Cancel or retry a run for someone who has already been let through."""
     target = _target(request, env, allowed_query=frozenset({"env"}))
     action_target = f"{auth['subject']}:{env}:{target.dagster_location}:{run_id}@{target.nessie_ref}:{action}:{_digest(payload)}"
 

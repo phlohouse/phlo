@@ -117,7 +117,7 @@ function AssetPage() {
   return (
     <>
       <PageHeader
-        crumbs={[{ label: 'Assets', to: '/assets' }]}
+        crumbs={[{ label: 'Tables', to: '/assets' }]}
         title={<Mono className="text-[13.5px]">{asset.id}</Mono>}
         actions={
           <>

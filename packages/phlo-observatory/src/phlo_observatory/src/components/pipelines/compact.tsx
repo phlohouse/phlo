@@ -273,8 +273,8 @@ function RunInspector({
             variant="outline"
             render={
               <Link
-                to="/pipelines/$jobName/runs/$runId"
-                params={{ jobName: job.id, runId: run.run_id }}
+                to="/runs/$runId"
+                params={{ runId: run.run_id }}
                 search={{ env }}
               />
             }

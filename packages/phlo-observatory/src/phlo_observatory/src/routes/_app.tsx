@@ -8,8 +8,14 @@ import {
 } from '@tanstack/react-router'
 import { getEnvironments, getShell } from '@/lib/data/api/core'
 import { environmentSearchSchema } from '@/lib/data/api/client'
+import { navAreas } from '@/components/phlo/nav-items'
+import { navBadges } from '@/components/phlo/nav-badges'
 import { Sidebar } from '@/components/phlo/sidebar'
-import { MobileTabBar, MobileTopBar } from '@/components/phlo/mobile-nav'
+import {
+  MobileAreaPages,
+  MobileTabBar,
+  MobileTopBar,
+} from '@/components/phlo/mobile-nav'
 import { CommandPaletteProvider } from '@/components/phlo/command-palette'
 import { ActionAvailabilityProvider } from '@/components/phlo/action-availability'
 import {
@@ -53,10 +59,9 @@ export const Route = createFileRoute('/_app')({
 function AppLayout() {
   const {
     env,
-    overview,
+    activity,
     services,
     me,
-    incidents,
     panelErrors,
     availability,
     extensions = [],
@@ -79,11 +84,12 @@ function AppLayout() {
   const apiUnavailable = useRouterState({
     select: (s) => s.matches.some((match) => match.status === 'error'),
   })
-  const openIncidentCount =
-    apiUnavailable || !overview || !incidents
-      ? null
-      : (overview.incident_counts.open ?? 0) +
-        (overview.incident_counts.acknowledged ?? 0)
+  const menu = React.useMemo(
+    () => navAreas(workspaceFeatures, enabledExtensions),
+    // Read again only when the workspace itself was read again.
+    [workspaceFeatures, extensions, disabledExtensions],
+  )
+  const badges = apiUnavailable ? {} : navBadges(activity, services)
 
   return (
     <ActionAvailabilityProvider
@@ -91,27 +97,20 @@ function AppLayout() {
       env={env}
       initial={availability}
     >
-      <CommandPaletteProvider env={env} extensions={enabledExtensions}>
+      <CommandPaletteProvider env={env} menu={menu}>
         <div className="flex h-dvh overflow-hidden bg-background">
           <a
             href="#main-content"
-            className="fixed top-2 left-2 z-[100] -translate-y-16 rounded-md bg-card px-4 py-2 font-medium text-foreground shadow-dialog focus:translate-y-0 focus:outline-2 focus:outline-offset-2 focus:outline-ring"
+            className="fixed top-2 left-2 z-[100] -translate-y-16 rounded-md bg-card px-4 py-2 font-medium text-foreground focus:translate-y-0 focus:shadow-dialog focus:outline-2 focus:outline-offset-2 focus:outline-ring"
           >
             Skip to main content
           </a>
           <div className="hidden lg:flex">
-            <Sidebar
-              env={env}
-              openIncidentCount={openIncidentCount}
-              incidents={incidents ?? []}
-              services={services}
-              extensions={enabledExtensions}
-              workspaceFeatures={workspaceFeatures}
-              identity={me}
-            />
+            <Sidebar env={env} menu={menu} badges={badges} identity={me} />
           </div>
           <div className="flex min-w-0 flex-1 flex-col">
             <MobileTopBar env={env} />
+            <MobileAreaPages env={env} menu={menu} />
             <main
               id="main-content"
               tabIndex={-1}
@@ -138,7 +137,7 @@ function AppLayout() {
               ) : null}
               <Outlet key={actor} />
             </main>
-            <MobileTabBar env={env} openIncidents={openIncidentCount} />
+            <MobileTabBar env={env} menu={menu} badges={badges} />
           </div>
         </div>
       </CommandPaletteProvider>

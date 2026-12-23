@@ -73,8 +73,8 @@ function MembersPage() {
       <SettingsFrame
         header={
           <PageHeader
-            crumbs={[{ label: 'Settings', to: '/settings' }]}
-            title="Members and access"
+            crumbs={[{ label: 'Lakehouse', to: '/services' }]}
+            title="People and access"
             actions={<InviteButton onDone={refresh} />}
           />
         }

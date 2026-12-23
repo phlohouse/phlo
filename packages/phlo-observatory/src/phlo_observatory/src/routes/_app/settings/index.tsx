@@ -19,7 +19,6 @@ import {
   PhloApiError,
   environmentServices,
   optionalRead,
-  serviceHealthLabel,
   serviceHealthTone,
 } from '@/lib/data/api/client'
 import { getShell } from '@/lib/data/api/core'
@@ -43,7 +42,6 @@ import { getReadiness } from '@/lib/data/api/readiness'
 import { QueryPreviewStatus } from '@/components/query/preview-status'
 import type { Settings, WorkspaceFeatures } from '@/lib/data/api/settings'
 import type { InstalledExtension } from '@/lib/data/api/extensions'
-import type { ObservatoryServiceList } from '@/lib/data/api/client'
 
 export const Route = createFileRoute('/_app/settings/')({
   loaderDeps: ({ search }) => ({ env: search.env }),
@@ -75,15 +73,6 @@ export const Route = createFileRoute('/_app/settings/')({
 })
 
 type SettingsTab = 'features' | 'policies' | 'health'
-
-const connectionNames: Record<string, string> = {
-  nessie: 'Nessie catalog',
-  dagster: 'Dagster',
-  postgres: 'Postgres',
-  minio: 'Object store',
-  trino: 'Trino',
-  'phlo-api': 'Phlo API',
-}
 
 const featureDefinitions: Array<{
   key: keyof WorkspaceFeatures
@@ -559,7 +548,6 @@ function SettingsPage() {
             uiExtensions={uiExtensions}
             backendExtensions={backendExtensions}
             environmentBinding={environmentBinding}
-            services={services}
             readiness={readiness}
             healthyServices={healthyServices}
             totalServices={totalServices}
@@ -581,7 +569,6 @@ function SettingsTabContent({
   uiExtensions,
   backendExtensions,
   environmentBinding,
-  services,
   readiness,
   healthyServices,
   totalServices,
@@ -596,7 +583,6 @@ function SettingsTabContent({
   uiExtensions: Array<InstalledExtension>
   backendExtensions: Array<InstalledExtension>
   environmentBinding: Awaited<ReturnType<typeof getShell>>['environmentBinding']
-  services: ObservatoryServiceList['items'] | null
   readiness: Awaited<
     ReturnType<typeof optionalRead<Awaited<ReturnType<typeof getReadiness>>>>
   >
@@ -627,7 +613,6 @@ function SettingsTabContent({
   return (
     <div className="flex flex-col gap-4">
       <EnvironmentBindingCard env={env} binding={environmentBinding} />
-      <ServiceHealthCard services={services} />
       <FeatureReadinessCard readiness={readiness} />
     </div>
   )
@@ -972,43 +957,6 @@ function PoliciesTab({
   )
 }
 
-function ServiceHealthCard({
-  services,
-}: {
-  services: ObservatoryServiceList['items'] | null
-}) {
-  return (
-    <SettingsCard
-      title="Service health"
-      description="Environment-bound health checks. Connection strings and credentials stay on the server."
-      inline
-      className="gap-2"
-    >
-      <div className="flex flex-col">
-        {services === null ? (
-          <PanelUnavailable
-            title="Services"
-            message="Service observations could not be loaded."
-          />
-        ) : (
-          environmentServices(services).map((service) => (
-            <ConnectionRow
-              key={service.id}
-              name={connectionNames[service.id] ?? service.id}
-              service={service}
-              detail={
-                service.response_time_seconds == null
-                  ? undefined
-                  : `${service.response_time_seconds.toFixed(3)} s`
-              }
-            />
-          ))
-        )}
-      </div>
-    </SettingsCard>
-  )
-}
-
 function ReadinessAlertBanner({
   readiness,
 }: {
@@ -1260,64 +1208,5 @@ function TextRow({
         <span className="text-[13px] text-muted-foreground">{unit}</span>
       ) : null}
     </Field>
-  )
-}
-
-function ConnectionRow({
-  name,
-  service,
-  detail,
-}: {
-  name: string
-  service: ObservatoryServiceList['items'][number]
-  detail?: string
-}) {
-  const router = useRouter()
-  const [testing, setTesting] = React.useState(false)
-  const state = serviceHealthLabel(service)
-  const source =
-    service.detail ??
-    (service.health_origin
-      ? `Health host: ${service.health_origin}`
-      : service.reason?.startsWith('docker_')
-        ? 'Container health check'
-        : 'Environment health check')
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-t border-line-soft py-2.5 md:h-11 md:grid-cols-[150px_minmax(0,1fr)_190px_64px] md:py-0">
-      <span className="text-sm font-medium">{name}</span>
-      <span
-        className="col-start-1 row-start-2 truncate text-[13px] text-muted-foreground md:col-start-auto md:row-start-auto"
-        title={source}
-      >
-        {source}
-      </span>
-      <span
-        className="col-start-1 row-start-3 flex items-center gap-2 text-[13.5px] md:col-start-auto md:row-start-auto"
-        aria-live="polite"
-      >
-        <Dot tone={serviceHealthTone(service)} />
-        {state}
-        {detail ? (
-          <span className="text-[13px] text-muted-foreground">· {detail}</span>
-        ) : null}
-      </span>
-      <Button
-        variant="outline"
-        size="sm"
-        className="col-start-2 row-span-3 row-start-1 h-10 md:col-start-auto md:row-span-1 md:row-start-auto md:h-7"
-        disabled={testing}
-        aria-label={`Refresh ${name} health check`}
-        onClick={async () => {
-          setTesting(true)
-          try {
-            await router.invalidate()
-          } finally {
-            setTesting(false)
-          }
-        }}
-      >
-        {testing ? <Loader2Icon className="animate-spin" /> : 'Refresh'}
-      </Button>
-    </div>
   )
 }

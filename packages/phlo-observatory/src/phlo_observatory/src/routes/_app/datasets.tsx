@@ -29,7 +29,7 @@ function DatasetsPage() {
     <>
       <PageHeader
         title="Governed Datasets"
-        crumbs={[{ label: 'Assets', to: '/assets' }]}
+        crumbs={[{ label: 'Tables', to: '/assets' }]}
       />
       <div className="min-h-0 overflow-y-auto p-4 lg:p-7">
         <p className="text-sm text-muted-foreground">

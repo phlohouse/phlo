@@ -1,0 +1,96 @@
+/** Says in words and with a sign why loads failed. */
+import {
+  CircleXIcon,
+  Columns3Icon,
+  FileCodeIcon,
+  LockKeyholeIcon,
+  OctagonXIcon,
+  UnplugIcon,
+} from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { counted, listed, tableName, teamName } from '@/lib/words'
+import type { LucideIcon } from 'lucide-react'
+import type { FailureReason } from '@/lib/data/api/activity'
+
+const icons: Record<FailureReason['kind'], LucideIcon> = {
+  unreachable: UnplugIcon,
+  refused: LockKeyholeIcon,
+  stopped: OctagonXIcon,
+  column: Columns3Icon,
+  check: CircleXIcon,
+  code: FileCodeIcon,
+  error: CircleXIcon,
+}
+
+export function ProblemTile({
+  Icon,
+  tone = 'bad',
+}: {
+  Icon: LucideIcon
+  tone?: 'bad' | 'warn' | 'ok'
+}) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'inline-flex size-[34px] shrink-0 items-center justify-center rounded-lg',
+        tone === 'bad' && 'bg-bad-soft text-bad-text',
+        tone === 'warn' && 'bg-warn-soft text-warn-ink',
+        tone === 'ok' && 'bg-ok-soft text-ok-text',
+      )}
+    >
+      <Icon className="size-4" />
+    </span>
+  )
+}
+
+export function ReasonTile({
+  kind,
+  fixed = false,
+}: {
+  kind: FailureReason['kind']
+  fixed?: boolean
+}) {
+  return <ProblemTile Icon={icons[kind]} tone={fixed ? 'ok' : 'bad'} />
+}
+
+/** "38 tables in 3 teams", or the names when there are few. */
+export function stoppedTables(reason: FailureReason, stopped: number) {
+  if (stopped <= 3 && reason.affected.length >= stopped)
+    return listed(reason.affected.slice(0, stopped).map(tableName))
+  const teams = reason.teams
+  const where =
+    teams.length > 1
+      ? ` in ${counted(teams.length, 'team')}`
+      : teams[0]
+        ? ` in ${teamName(teams[0].team)}`
+        : ''
+  return `${counted(stopped, 'table')}${where}`
+}
+
+const why: Record<FailureReason['kind'], string> = {
+  unreachable: 'could not be loaded without it.',
+  refused: 'could not be loaded: it did not accept the sign-in.',
+  stopped: 'stopped part way because the process loading them was ended.',
+  column: 'need that column and stopped without it.',
+  check: 'did not pass a check, so nothing was written.',
+  code: 'stopped on an error in the code.',
+  error: 'stopped with this error.',
+}
+
+/** What a reason stopped, and what that means for people using the tables. */
+export function reasonStory(reason: FailureReason, stopped: number) {
+  if (stopped === 0)
+    return `Everything it stopped has loaded since: ${counted(reason.recovered_count, 'table')}.`
+  const still =
+    stopped === 1
+      ? 'It still shows what it last loaded.'
+      : 'They still show what they last loaded.'
+  const said =
+    stopped === 1
+      ? why[reason.kind]
+          .replace(/^need /, 'needs ')
+          .replace('loading them', 'loading it')
+      : why[reason.kind]
+  return `${stoppedTables(reason, stopped)} ${said} ${still}`
+}

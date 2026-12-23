@@ -15,11 +15,13 @@ import {
 import type { Env } from '@/lib/data/types'
 
 const destinations = {
-  o: { to: '/', label: 'Overview' },
-  i: { to: '/incidents', label: 'Incidents' },
-  a: { to: '/assets', label: 'Assets' },
+  h: { to: '/', label: 'Home' },
+  t: { to: '/assets', label: 'Tables' },
   q: { to: '/query', label: 'Query' },
-  p: { to: '/pipelines', label: 'Pipelines' },
+  r: { to: '/runs', label: 'Runs' },
+  l: { to: '/logs', label: 'Logs' },
+  i: { to: '/incidents', label: 'Incidents' },
+  j: { to: '/pipelines', label: 'Jobs and schedules' },
   b: { to: '/branches', label: 'Branches' },
   s: { to: '/settings', label: 'Settings' },
 } as const
@@ -72,7 +74,7 @@ export function KeyboardShortcuts({ env }: { env: Env }) {
     {
       name: 'Everywhere',
       items: [
-        ['Quick actions', '⌘ / Ctrl K'],
+        ['Search or do', '⌘ / Ctrl K'],
         ['Show keyboard shortcuts', '?'],
         ...Object.entries(destinations).map(([key, value]) => [
           `Go to ${value.label}`,
@@ -94,11 +96,11 @@ export function KeyboardShortcuts({ env }: { env: Env }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-soft hover:text-foreground"
+        className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-nav-hover hover:text-foreground"
         aria-label="Keyboard shortcuts"
+        title="Keyboard shortcuts (?)"
       >
-        <KeyboardIcon className="size-3.5" />
-        Keyboard shortcuts<Kbd className="ml-auto">?</Kbd>
+        <KeyboardIcon className="size-4" />
       </button>
       <Dialog
         open={open}

@@ -5903,6 +5903,7 @@ version = "0.20.0"
 source = { editable = "packages/phlo-api" }
 dependencies = [
     { name = "anyio" },
+    { name = "croniter" },
     { name = "fastapi" },
     { name = "httpx" },
     { name = "phlo" },
@@ -5985,7 +5986,6 @@ notebook-host = [
     { name = "pandas" },
 ]
 notebooks = [
-    { name = "croniter" },
     { name = "websockets" },
 ]
 prometheus = [
@@ -6016,7 +6016,7 @@ trino = [
 [package.metadata]
 requires-dist = [
     { name = "anyio", specifier = ">=4.14.2" },
-    { name = "croniter", marker = "extra == 'notebooks'", specifier = ">=2.0" },
+    { name = "croniter", specifier = ">=2.0" },
     { name = "duckdb", marker = "extra == 'notebook-host'", specifier = ">=1.1" },
     { name = "fastapi", specifier = ">=0.142.0,<0.169" },
     { name = "httpx", specifier = ">=0.28.1" },

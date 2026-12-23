@@ -48,8 +48,8 @@ export const Route = createFileRoute('/_app/pipelines/$jobName')({
   loader: ({ params, deps }) => {
     if (deps.run)
       throw redirect({
-        to: '/pipelines/$jobName/runs/$runId',
-        params: { jobName: params.jobName, runId: deps.run },
+        to: '/runs/$runId',
+        params: { runId: deps.run },
         search: { env: deps.env },
         replace: true,
       })
@@ -135,7 +135,7 @@ function PipelinePage() {
   return (
     <>
       <PageHeader
-        crumbs={[{ label: 'Jobs', to: '/pipelines' }]}
+        crumbs={[{ label: 'Jobs and schedules', to: '/pipelines' }]}
         title={<Mono className="text-[13.5px]">{job.id}</Mono>}
         meta={`${job.domain ?? 'Unknown domain'} · ${env}`}
         actions={
@@ -227,8 +227,8 @@ function PipelinePage() {
                           })
                           setControlsOpen(null)
                           await navigate({
-                            to: '/pipelines/$jobName/runs/$runId',
-                            params: { jobName: job.id, runId: result.run_id },
+                            to: '/runs/$runId',
+                            params: { runId: result.run_id },
                             search: { env },
                           })
                         }}
@@ -298,8 +298,8 @@ function PipelinePage() {
                   .map((run) => (
                     <Link
                       key={run.run_id}
-                      to="/pipelines/$jobName/runs/$runId"
-                      params={{ jobName: job.id, runId: run.run_id }}
+                      to="/runs/$runId"
+                      params={{ runId: run.run_id }}
                       search={{ env }}
                       aria-label={`${run.status} run ${run.run_id}`}
                       title={`${run.status} · ${run.created_at}`}
@@ -342,8 +342,8 @@ function PipelinePage() {
               {runs.slice(0, historyLimit).map((run) => (
                 <Link
                   key={run.run_id}
-                  to="/pipelines/$jobName/runs/$runId"
-                  params={{ jobName: job.id, runId: run.run_id }}
+                  to="/runs/$runId"
+                  params={{ runId: run.run_id }}
                   search={{ env }}
                   className="flex min-h-11 w-full items-center gap-3 border-b border-line-soft px-2 text-left text-xs hover:bg-primary-soft"
                 >
@@ -392,8 +392,8 @@ function PipelinePage() {
                   {pattern.run_ids.map((runId) => (
                     <li key={runId} className="list-none">
                       <Link
-                        to="/pipelines/$jobName/runs/$runId"
-                        params={{ jobName: job.id, runId }}
+                        to="/runs/$runId"
+                        params={{ runId }}
                         search={{ env }}
                         className="font-mono text-xs underline"
                       >

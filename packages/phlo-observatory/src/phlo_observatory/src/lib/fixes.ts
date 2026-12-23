@@ -1,0 +1,83 @@
+/** Says what someone can do about a reason that loads failed. */
+import type { FailureReason } from './data/api/activity'
+
+export type Fix = { title: string; says: string; run?: boolean }
+
+type Failed = Pick<
+  FailureReason,
+  'kind' | 'subject' | 'file' | 'line' | 'stage'
+>
+
+const place = ({ file, line }: Failed) =>
+  file ? `${file}${line ? ` line ${line}` : ''}` : null
+
+export function fixesFor(reason: Failed): Array<Fix> {
+  const { kind, subject } = reason
+  const where = place(reason)
+  switch (kind) {
+    case 'unreachable':
+      return [
+        {
+          title: subject ? `Get ${subject} answering` : 'Check the connection',
+          says: `Make sure ${subject ?? 'it'} is running and can be reached from phlo. Then run this again.`,
+          run: true,
+        },
+      ]
+    case 'refused':
+      return [
+        {
+          title: 'Check the sign-in',
+          says: `${subject ?? 'The other side'} answered and said no. Check that the user, password or key is right and still allowed in. Then run this again.`,
+          run: true,
+        },
+      ]
+    case 'column':
+      return [
+        {
+          title: 'It should be there',
+          says: `Put the column ${subject} back where the data comes from, then run this again.`,
+          run: true,
+        },
+        {
+          title: 'It was renamed or removed on purpose',
+          says: `Change the table to match${where ? `, in ${where}` : ''}: its schema, and anything that reads ${subject}.`,
+        },
+      ]
+    case 'check':
+      return [
+        {
+          title: 'The data is wrong',
+          says: 'Correct it where it comes from, then run this again.',
+          run: true,
+        },
+        {
+          title: 'The data is right',
+          says: `Change the check to allow it${where ? `, in ${where}` : ', in the schema of the table'}. Then run this again.`,
+        },
+      ]
+    case 'stopped':
+      return [
+        {
+          title: 'Run it again',
+          says: 'The process loading it was ended from outside. If this keeps happening it probably needs more memory.',
+          run: true,
+        },
+      ]
+    case 'code':
+      return [
+        {
+          title: 'Fix the code',
+          says: `The error is in ${where}. Change it, then run this again.`,
+          run: true,
+        },
+      ]
+    default:
+      return [
+        {
+          title: 'Run it again',
+          says: 'The lines around the error below usually say what went wrong.',
+          run: true,
+        },
+      ]
+  }
+}

@@ -41,7 +41,7 @@ _MIN_HISTORY = 3
 _CHANGES_PER_RUN = 3
 _NEW_PER_SERVICE = 3
 # A run with no verdict is taken as over after this long without a word.
-_SILENT = timedelta(minutes=15)
+SILENT_AFTER = timedelta(minutes=15)
 _SETTLED = timedelta(minutes=15)
 # An asset counts as regular when its last runs were this evenly spaced.
 _REGULAR_RUNS = 5
@@ -82,6 +82,8 @@ class Unusual:
     subject: str
     text: str
     hint: str = ""
+    # The run it was seen in, when it was seen in one.
+    run_id: str = ""
     # What stays the same when this finding is found again, where its text
     # does not (a count or an age in it moves on with every look).
     same: str = ""
@@ -355,6 +357,7 @@ def _failed(tree: RunTree) -> Unusual:
         subject=subject,
         text=text,
         hint=f"phlo why {asset or short_run_id(tree.run_id)}",
+        run_id=tree.run_id,
     )
 
 
@@ -410,7 +413,7 @@ def _unfinished(
 ) -> str:
     """``running``, ``silent`` or ``over`` for a run that gave no verdict."""
     quiet = now - (normal.parse_time(run.ended_at) or now)
-    alive = quiet < _SILENT or bool(journal.run_hosts(root, run.run_id) & up)
+    alive = quiet < SILENT_AFTER or bool(journal.run_hosts(root, run.run_id) & up)
     if alive and (tree.open_work() or quiet < timedelta(seconds=60)):
         return "running"
     return "silent" if tree.open_work() else "over"
@@ -424,7 +427,9 @@ def _with_services(root: Path, run_id: str) -> list[dict[str, Any]]:
         return journal.run_events(root, run_id)
 
 
-def _runs(root: Path, view: View, start: datetime, now: datetime, up: set[str]) -> None:
+def _runs(
+    root: Path, view: View, start: datetime, now: datetime, up: set[str], *, failures: bool
+) -> None:
     runs = journal.list_runs(root)
     view.runs_seen = len(runs)
     history, recent = run_history(root, runs, now)
@@ -453,11 +458,13 @@ def _runs(root: Path, view: View, start: datetime, now: datetime, up: set[str]) 
                         subject=_title(tree),
                         text=f"went quiet in {where} and gave no result",
                         hint=f"phlo logs --run {short_run_id(run.run_id)}",
+                        run_id=run.run_id,
                     )
                 )
                 continue
         # A run someone cancelled is not news to them.
-        if not run.cancelled and (run.failed or (tree is not None and tree.failed)):
+        failed = run.failed or (tree is not None and tree.failed)
+        if failures and failed and not run.cancelled:
             if tree is None or not tree.services.swept:
                 tree = build_run_tree(run.run_id, _with_services(root, run.run_id))
             view.unusual.append(_failed(tree))
@@ -472,6 +479,7 @@ def _runs(root: Path, view: View, start: datetime, now: datetime, up: set[str]) 
                     subject=where,
                     text=said,
                     hint=f"phlo logs --run {short_run_id(run.run_id)} --diff",
+                    run_id=run.run_id,
                 )
             )
     view.unusual.extend(_overdue(history, now))
@@ -547,6 +555,12 @@ def _learned(
 
 _ASKED_MARGIN = timedelta(seconds=5)
 _ASKED_LOOK_BACK = timedelta(days=2)
+# The recorder looks at least once a minute; after a few misses it is not watching.
+_RECORDED_IS_CURRENT = timedelta(minutes=3)
+_UP_STATES = frozenset({"healthy", "starting", "unhealthy"})
+_OFF_STATES = frozenset({"stopped", "completed"})
+# A service that went down this often in one window is not coming back by itself.
+_KEEPS_STOPPING = 5
 
 
 def _expected(event: services.ServiceEvent, on_request: list[tuple[str, str, list[str]]]) -> bool:
@@ -569,14 +583,33 @@ def _expected(event: services.ServiceEvent, on_request: list[tuple[str, str, lis
     return False
 
 
-def _services(root: Path, view: View, start: datetime, now: datetime) -> set[str]:
-    """Add what the services did; return the hostnames of the containers that are up."""
-    project = services._project()
-    if project is None:
-        if runs_in_container():
-            view.note = "no container runtime here, so the services were not looked at"
-        return set()
-    backend, project_name = project
+def _recorded_activity(
+    root: Path, start: datetime, now: datetime
+) -> tuple[services.ServiceReport, dict[str, str]] | None:
+    """What the project's recorder saw of the services, and which of them are up.
+
+    Inside a container there is no runtime to ask, but the recorder on the
+    host keeps what it sees in the project.
+    """
+    recorded = recorder.recorded_services(root)
+    if recorded is None:
+        return None
+    _project, seen, states = recorded
+    if now - seen > _RECORDED_IS_CURRENT:
+        return None
+    up = {state.service: "" for state in states if state.state in _UP_STATES}
+    if all(state.state in _OFF_STATES for state in states):
+        return services.ServiceReport(), {}
+    return services.ServiceReport(events=services.recorded_events(root, start, now)), up
+
+
+def _live_activity(
+    root: Path, backend: object, project_name: str, start: datetime, now: datetime
+) -> tuple[services.ServiceReport, dict[str, str], set[str]]:
+    """The same from the container runtime itself, with the hostnames of the containers that are up.
+
+    A stack that is switched off has nothing to report, whatever it did before.
+    """
     recorder.ensure_running(backend=backend, project_name=project_name)
     report = services.read_activity(
         backend, project_name, start=start, end=now, root=root, with_output=False
@@ -585,12 +618,54 @@ def _services(root: Path, view: View, start: datetime, now: datetime) -> set[str
     if isinstance(backend, ContainerActivity):
         with contextlib.suppress(Exception):
             details = backend.project_container_details(project_name)
-    running = {detail.service: detail for detail in details if detail.status == "running"}
     if not details:
-        # A stack that is switched off has nothing unusual to say.
+        return services.ServiceReport(), {}, set()
+    running = [detail for detail in details if detail.status == "running"]
+    return (
+        report,
+        {detail.service: detail.started_at for detail in running},
+        {detail.hostname for detail in running if detail.hostname},
+    )
+
+
+def _services(root: Path, view: View, start: datetime, now: datetime) -> set[str]:
+    """Add what the services did; return the hostnames of the containers that are up."""
+    project = services._project()
+    hosts: set[str] = set()
+    report, up = services.ServiceReport(), {}
+    if project is not None:
+        report, up, hosts = _live_activity(root, *project, start, now)
+    # A client without a runtime to talk to sees no containers at all.
+    if project is None or (not up and not report.events and runs_in_container()):
+        recorded = _recorded_activity(root, start, now)
+        if recorded is None:
+            if runs_in_container():
+                view.note = "no container runtime here, so the services were not looked at"
+            return hosts
+        report, up = recorded
+    if not up and not report.events:
         if runs_in_container():
             view.note = "the services are not running"
         return set()
+    troubled = _service_events(root, view, report, up, start, now)
+    for name, up_since in sorted(up.items()):
+        if _learned(root, view, name, up_since, start, now):
+            troubled.add(name)
+        if name not in troubled and name not in view.learning:
+            view.quiet.append(name)
+            view.quiet_lines += normal.load(root, name).lines_between(start, now)
+    return hosts
+
+
+def _service_events(
+    root: Path,
+    view: View,
+    report: services.ServiceReport,
+    up: Mapping[str, str],
+    start: datetime,
+    now: datetime,
+) -> set[str]:
+    """Add the services that went down, restarted or turned unhealthy; return their names."""
     troubled: set[str] = set()
     # A service stopped on request days ago is still down on request.
     on_request = recorder.asked(root, start - _ASKED_LOOK_BACK, now)
@@ -599,13 +674,24 @@ def _services(root: Path, view: View, start: datetime, now: datetime) -> set[str
         for event in report.went_down
         if not _expected(event, on_request)
         # Down before the window and up now: whatever it was is over.
-        and not (event.action == "not_running" and event.service in running)
+        and not (event.action == "not_running" and event.service in up)
     }
     for event in down.values():
+        # A service seen up without saying since when came back after it went down.
         back = report.came_back(event) or (
-            event.service in running and running[event.service].started_at > event.at
+            event.service in up and (not up[event.service] or up[event.service] > event.at)
         )
-        text = services.describe(event) + (" and came back" if back else " and is still down")
+        times = sum(
+            other.service == event.service and other.action in {"died", "out_of_memory"}
+            for other in report.events
+        )
+        if times >= _KEEPS_STOPPING:
+            text = f"keeps stopping, {times} times now: {services.describe(event)}"
+            event = next(
+                other for other in reversed(report.events) if other.service == event.service
+            )
+        else:
+            text = services.describe(event) + (" and came back" if back else " and is still down")
         view.unusual.append(Unusual(at=event.at, kind="down", subject=event.service, text=text))
         troubled.add(event.service)
     for event in report.events:
@@ -618,19 +704,21 @@ def _services(root: Path, view: View, start: datetime, now: datetime) -> set[str
             )
         )
         troubled.add(event.service)
-    for name, detail in sorted(running.items()):
-        if _learned(root, view, name, detail.started_at, start, now):
-            troubled.add(name)
-        if name not in troubled and name not in view.learning:
-            view.quiet.append(name)
-            view.quiet_lines += normal.load(root, name).lines_between(start, now)
-    return {detail.hostname for detail in running.values() if detail.hostname}
+    return troubled
 
 
 def build_view(
-    root: Path, *, window: timedelta = DEFAULT_WINDOW, now: datetime | None = None
+    root: Path,
+    *,
+    window: timedelta = DEFAULT_WINDOW,
+    now: datetime | None = None,
+    failures: bool = True,
 ) -> View:
-    """Read the journal, the learned records and the runtime into one view."""
+    """Read the journal, the learned records and the runtime into one view.
+
+    ``failures`` can be left out by a caller that lists the failed runs itself:
+    each one's services are looked up, which adds up when hundreds failed.
+    """
     now = now or datetime.now(UTC)
     start = now - window
     view = View(at=_stamp(now), window_seconds=window.total_seconds())
@@ -639,6 +727,6 @@ def build_view(
         up = _services(root, view, start, now)
     except Exception:  # noqa: BLE001  # reason: runs can always be shown without the services
         view.note = "the container runtime did not answer, so the services were not looked at"
-    _runs(root, view, start, now, up)
+    _runs(root, view, start, now, up, failures=failures)
     view.unusual.sort(key=lambda item: item.at, reverse=True)
     return view

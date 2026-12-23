@@ -1,0 +1,476 @@
+/** Reads what the lakehouse has been doing: runs by outcome, team and cause, and their logs. */
+import { createServerFn } from '@tanstack/react-start'
+import { z } from 'zod'
+import { environmentSchema, optionalRead, phloApi } from './client'
+import { maintenanceSchema } from './pipelines'
+
+const count = z.number().int().nonnegative()
+const seconds = z.number().nonnegative()
+
+export const runStateSchema = z.enum([
+  'worked',
+  'failed',
+  'running',
+  'waiting',
+  'cancelled',
+])
+const reasonKindSchema = z.enum([
+  'unreachable',
+  'refused',
+  'stopped',
+  'column',
+  'check',
+  'code',
+  'error',
+])
+const teamCountSchema = z.object({ team: z.string(), count })
+const failureReasonSchema = z.object({
+  id: z.string(),
+  kind: reasonKindSchema,
+  title: z.string(),
+  detail: z.string(),
+  subject: z.string().nullable(),
+  error_type: z.string().nullable(),
+  file: z.string().nullable(),
+  line: z.number().int().nullable(),
+  stage: z.string().nullable(),
+  first_failed_at: z.string(),
+  last_failed_at: z.string(),
+  latest_run_id: z.string(),
+  run_count: count,
+  stopped_count: count,
+  recovered_count: count,
+  teams: z.array(teamCountSchema),
+  affected: z.array(z.string()),
+})
+export const activitySchema = z.object({
+  env: environmentSchema,
+  observed_at: z.string(),
+  since: z.string(),
+  buckets_since: z.string(),
+  bucket_seconds: z.number().int().positive(),
+  complete: z.boolean(),
+  runs: z.object({
+    worked: count,
+    failed: count,
+    running: count,
+    waiting: count,
+    cancelled: count,
+  }),
+  tables: z.object({
+    total: count,
+    stopped: count,
+    late: count,
+    never_loaded: count,
+    without_owner: count,
+    teams: z.array(
+      z.object({
+        team: z.string(),
+        tables: count,
+        stopped: count,
+        late: count,
+        never_loaded: count,
+      }),
+    ),
+  }),
+  reasons: z.array(failureReasonSchema),
+  teams: z.array(
+    z.object({
+      team: z.string(),
+      runs: count,
+      buckets: z.array(z.object({ runs: count, failed: count })),
+    }),
+  ),
+  running: z.array(
+    z.object({
+      run_id: z.string(),
+      tables: z.array(z.string()),
+      table_count: count,
+      started_at: z.string(),
+      doing: z.string().nullable(),
+      elapsed_seconds: seconds,
+      usual_seconds: seconds.nullable(),
+      slow: z.boolean(),
+    }),
+  ),
+})
+const reasonDetailSchema = failureReasonSchema.extend({
+  env: environmentSchema,
+  tables: z.array(
+    z.object({
+      asset_id: z.string(),
+      team: z.string(),
+      state: z.enum(['failed', 'held', 'retrying', 'recovered']),
+      run_id: z.string(),
+      failed_at: z.string(),
+      last_worked_at: z.string().nullable(),
+    }),
+  ),
+  retry_run_ids: z.array(z.string()),
+  downstream_count: count,
+})
+const activityRunSchema = z.object({
+  run_id: z.string(),
+  job_id: z.string(),
+  state: runStateSchema,
+  created_at: z.string(),
+  started_at: z.string().nullable(),
+  ended_at: z.string().nullable(),
+  duration_seconds: seconds.nullable(),
+  tables: z.array(z.string()),
+  table_count: count,
+  teams: z.array(z.string()),
+  partition: z.string().nullable(),
+  reason_id: z.string().nullable(),
+  reason: z.string().nullable(),
+})
+const runPageSchema = z.object({
+  env: environmentSchema,
+  total: count,
+  items: z.array(activityRunSchema),
+  next_cursor: z.string().nullable(),
+})
+const upcomingSchema = z.object({
+  env: environmentSchema,
+  until: z.string(),
+  count,
+  next_at: z.string().nullable(),
+  next: z.array(z.string()),
+  paused: count,
+})
+const levelSchema = z.enum(['debug', 'info', 'warning', 'error'])
+const storySchema = z.object({
+  env: environmentSchema,
+  run: activityRunSchema,
+  status: z.string(),
+  launched_by: z.string().nullable(),
+  tags: z.record(z.string(), z.string()),
+  tables: z.array(
+    z.object({
+      asset_id: z.string(),
+      team: z.string(),
+      state: z.enum([
+        'worked',
+        'failed',
+        'held',
+        'running',
+        'waiting',
+        'cancelled',
+      ]),
+      duration_seconds: seconds.nullable(),
+      attempts: count,
+      stages: z.array(
+        z.object({
+          name: z.string(),
+          state: z.enum(['worked', 'failed', 'running', 'not_run']),
+          duration_seconds: seconds.nullable(),
+        }),
+      ),
+      reason: z.string().nullable(),
+    }),
+  ),
+  reason: failureReasonSchema
+    .pick({
+      id: true,
+      kind: true,
+      title: true,
+      detail: true,
+      subject: true,
+      error_type: true,
+      file: true,
+      line: true,
+      stage: true,
+    })
+    .extend({ attempts: count })
+    .nullable(),
+  probably: z.array(z.string()),
+  effect: z.array(z.string()),
+  failing_since: z.string().nullable(),
+  last_worked_at: z.string().nullable(),
+  usual_seconds: seconds.nullable(),
+  recorded: z.boolean(),
+})
+const linesSchema = z.object({
+  env: environmentSchema,
+  run_id: z.string(),
+  finished: z.boolean(),
+  total: count,
+  errors: count,
+  warnings: count,
+  matching: count,
+  first_error: count.nullable(),
+  items: z.array(
+    z.object({
+      number: count,
+      at: z.string(),
+      level: levelSchema,
+      source: z.string(),
+      stage: z.string().nullable(),
+      text: z.string(),
+      detail: z.string().nullable(),
+    }),
+  ),
+})
+const logsSchema = z.object({
+  env: environmentSchema,
+  observed_at: z.string(),
+  since: z.string(),
+  bucket_seconds: count,
+  buckets: z.array(z.object({ lines: count, errors: count, warnings: count })),
+  lines: count,
+  unusual: z.array(
+    z.object({
+      at: z.string(),
+      kind: z.string(),
+      subject: z.string(),
+      text: z.string(),
+      count,
+      run_id: z.string().nullable(),
+      reason_id: z.string().nullable(),
+      teams: z.array(z.string()),
+    }),
+  ),
+  entries: z.array(
+    z.object({
+      at: z.string(),
+      first_at: z.string(),
+      level: levelSchema,
+      origin: z.enum(['run', 'service']),
+      source: z.string(),
+      source_count: count,
+      text: z.string(),
+      count,
+      run_id: z.string().nullable(),
+      teams: z.array(z.string()),
+    }),
+  ),
+  entry_count: count,
+  services: z.array(z.string()),
+  teams: z.array(z.string()),
+  learning: z.array(z.string()),
+})
+
+export type Activity = z.infer<typeof activitySchema>
+export type FailureReason = z.infer<typeof failureReasonSchema>
+export type ReasonDetail = z.infer<typeof reasonDetailSchema>
+export type ActivityRun = z.infer<typeof activityRunSchema>
+export type RunState = z.infer<typeof runStateSchema>
+export type RunStory = z.infer<typeof storySchema>
+export type RunLines = z.infer<typeof linesSchema>
+export type RunLine = RunLines['items'][number]
+export type ActivityLogs = z.infer<typeof logsSchema>
+export type Upcoming = z.infer<typeof upcomingSchema>
+
+/** The stretches of time the runs pages look back over. */
+export const rangeSchema = z.enum(['24h', '7d', '30d'])
+export type ActivityRange = z.infer<typeof rangeSchema>
+export const rangeHours: Record<ActivityRange, number> = {
+  '24h': 24,
+  '7d': 168,
+  '30d': 720,
+}
+
+function query(values: Record<string, string | number | undefined>) {
+  const params = new URLSearchParams()
+  for (const [name, value] of Object.entries(values))
+    if (value !== undefined && value !== '') params.set(name, String(value))
+  return params.toString()
+}
+
+export const readActivity = (env: string, range: ActivityRange) =>
+  phloApi(
+    `api/v1/run-activity?${query({ env, hours: rangeHours[range] })}`,
+    activitySchema,
+    { env, timeoutMs: 30_000 },
+  )
+
+const runsFilter = z.object({
+  env: environmentSchema,
+  range: rangeSchema,
+  state: runStateSchema.optional(),
+  team: z.string().optional(),
+  reason: z.string().optional(),
+  q: z.string().optional(),
+  start: z.string().optional(),
+  end: z.string().optional(),
+  cursor: z.string().optional(),
+})
+type RunsFilter = z.infer<typeof runsFilter>
+
+const readRuns = ({ range, ...filter }: RunsFilter) =>
+  phloApi(
+    `api/v1/run-activity/runs?${query({ ...filter, hours: rangeHours[range] })}`,
+    runPageSchema,
+    { env: filter.env, timeoutMs: 30_000 },
+  )
+
+export const getActivityRuns = createServerFn({ method: 'GET' })
+  .validator(runsFilter)
+  .handler(({ data }) => readRuns(data))
+
+export const getRunsPage = createServerFn({ method: 'GET' })
+  .validator(runsFilter)
+  .handler(async ({ data }) => {
+    const [activity, runs, upcoming] = await Promise.all([
+      readActivity(data.env, data.range),
+      readRuns(data),
+      optionalRead(
+        phloApi(
+          `api/v1/run-activity/upcoming?${query({ env: data.env })}`,
+          upcomingSchema,
+          { env: data.env },
+        ),
+      ),
+    ])
+    return {
+      activity,
+      runs,
+      upcoming: upcoming.state === 'available' ? upcoming.data : null,
+    }
+  })
+
+export const getReason = createServerFn({ method: 'GET' })
+  .validator(
+    z.object({
+      env: environmentSchema,
+      id: z.string().min(1),
+      range: rangeSchema,
+    }),
+  )
+  .handler(({ data: { env, id, range } }) =>
+    phloApi(
+      `api/v1/run-activity/reasons/${encodeURIComponent(id)}?${query({ env, hours: rangeHours[range] })}`,
+      reasonDetailSchema,
+      { env, timeoutMs: 30_000 },
+    ),
+  )
+
+const linesRequest = z.object({
+  env: environmentSchema,
+  run: z.string().min(1),
+  level: z.enum(['problems', 'info', 'debug']),
+  q: z.string().max(512).optional(),
+  after: count.optional(),
+  before: count.optional(),
+  limit: z.number().int().positive().max(2000),
+})
+
+const readLines = ({ run, ...rest }: z.infer<typeof linesRequest>) =>
+  phloApi(
+    `api/v1/runs/${encodeURIComponent(run)}/lines?${query(rest)}`,
+    linesSchema,
+    { env: rest.env },
+  )
+
+export const getRunLines = createServerFn({ method: 'GET' })
+  .validator(linesRequest)
+  .handler(({ data }) => readLines(data))
+
+export const getRunPage = createServerFn({ method: 'GET' })
+  .validator(z.object({ env: environmentSchema, id: z.string().min(1) }))
+  .handler(async ({ data: { env, id } }) => {
+    const [story, maintenance] = await Promise.all([
+      phloApi(
+        `api/v1/runs/${encodeURIComponent(id)}/story?${query({ env })}`,
+        storySchema,
+        { env, timeoutMs: 30_000 },
+      ),
+      optionalRead(
+        phloApi(
+          `api/v1/maintenance-windows?${query({ env })}`,
+          maintenanceSchema,
+          { env },
+        ),
+      ),
+    ])
+    return {
+      env,
+      story,
+      maintenance:
+        maintenance.state === 'available' ? maintenance.data.items : [],
+    }
+  })
+
+export const getActivityLogs = createServerFn({ method: 'GET' })
+  .validator(
+    z.object({
+      env: environmentSchema,
+      hours: z.number().int().min(1).max(72),
+      q: z.string().max(512).optional(),
+      team: z.string().optional(),
+      service: z.string().optional(),
+      level: z.enum(['problems', 'info']).optional(),
+      limit: z.number().int().positive().max(1000).optional(),
+    }),
+  )
+  .handler(({ data }) =>
+    phloApi(`api/v1/run-activity/logs?${query(data)}`, logsSchema, {
+      env: data.env,
+      timeoutMs: 30_000,
+    }),
+  )
+
+const standingTablesSchema = z.object({
+  env: environmentSchema,
+  total: count,
+  items: z.array(
+    z.object({
+      asset_id: z.string(),
+      team: z.string(),
+      state: z.enum(['stopped', 'late', 'never_loaded', 'up_to_date']),
+      owned: z.boolean(),
+    }),
+  ),
+})
+
+export const getStandingTables = createServerFn({ method: 'GET' })
+  .validator(
+    z.object({
+      env: environmentSchema,
+      state: z.enum(['stopped', 'late', 'never_loaded']).optional(),
+      owned: z.boolean().optional(),
+      teams: z.array(z.string()).max(100).optional(),
+    }),
+  )
+  .handler(({ data: { env, state, owned, teams = [] } }) => {
+    const params = new URLSearchParams({ env, limit: '5000' })
+    if (state) params.set('state', state)
+    if (owned !== undefined) params.set('owned', String(owned))
+    for (const team of teams) params.append('team', team)
+    return phloApi(
+      `api/v1/run-activity/tables?${params.toString()}`,
+      standingTablesSchema,
+      { env, timeoutMs: 30_000 },
+    )
+  })
+
+/** How many runs one request starts again. More are asked for in turns, so progress shows. */
+export const retriedTogether = 20
+
+export const retryReason = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      env: environmentSchema,
+      reason_id: z.string().min(1),
+      run_ids: z.array(z.string().min(1)).min(1).max(retriedTogether),
+      idempotency_key: z.string().uuid(),
+      confirmed: z.literal(true),
+    }),
+  )
+  .handler(({ data: { env, reason_id, ...body } }) =>
+    phloApi(
+      `api/v1/run-activity/reasons/${encodeURIComponent(reason_id)}/retry?${query({ env })}`,
+      z.object({
+        env: environmentSchema,
+        reason_id: z.string(),
+        items: z.array(
+          z.object({
+            run_id: z.string(),
+            new_run_id: z.string().nullable(),
+            problem: z.string().nullable(),
+          }),
+        ),
+      }),
+      { env, body, timeoutMs: 120_000 },
+    ),
+  )

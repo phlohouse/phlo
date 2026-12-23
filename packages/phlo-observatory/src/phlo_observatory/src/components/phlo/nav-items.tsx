@@ -1,27 +1,19 @@
-/** Defines the primary Observatory navigation destinations and icons. */
+/** Defines the five areas of Observatory and the pages in each. */
 import {
-  BarChart3Icon,
-  BoxIcon,
   DatabaseIcon,
-  DownloadIcon,
-  GitBranchIcon,
-  LayoutGridIcon,
-  NotebookIcon,
-  PlugIcon,
-  SlidersHorizontalIcon,
-  SparklesIcon,
+  HomeIcon,
+  ServerIcon,
   SquareTerminalIcon,
-  TriangleAlertIcon,
   WorkflowIcon,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import type { InstalledExtension } from '@/lib/data/api/extensions'
+import type { WorkspaceFeatures } from '@/lib/data/api/settings'
 
-export type NavSection = 'observe' | 'data' | 'build' | 'footer'
-
-type NavItem = {
+export type NavPage = {
+  label: string
   to:
     | '/'
-    | '/incidents'
     | '/assets'
     | '/sources'
     | '/data-products'
@@ -29,121 +21,142 @@ type NavItem = {
     | '/connect'
     | '/query'
     | '/notebooks'
-    | '/pipelines'
     | '/transform'
     | '/branches'
+    | '/runs'
+    | '/incidents'
+    | '/pipelines'
+    | '/logs'
+    | '/services'
+    | '/settings/members'
+    | '/settings/audit-log'
     | '/settings'
-  label: string
-  Icon: LucideIcon
-  exact: boolean
-  section: NavSection
-  /** Shown in the phone tab bar */
-  mobile: boolean
+    | '/extensions/$name'
+  /** The extension a page belongs to. */
+  extension?: string
+  /** Pages that are not in the menu themselves but belong under this one. */
+  covers?: Array<string>
+  feature?: keyof WorkspaceFeatures
 }
 
-export const navItems: Array<NavItem> = [
+export type NavAreaId = 'home' | 'data' | 'build' | 'runs' | 'lakehouse'
+export type NavArea = {
+  id: NavAreaId
+  label: string
+  Icon: LucideIcon
+  pages: Array<NavPage>
+}
+
+const areas: Array<NavArea> = [
   {
-    to: '/',
-    label: 'Overview',
-    Icon: LayoutGridIcon,
-    exact: true,
-    section: 'observe',
-    mobile: true,
+    id: 'home',
+    label: 'Home',
+    Icon: HomeIcon,
+    pages: [{ label: 'Home', to: '/' }],
   },
   {
-    to: '/incidents',
-    label: 'Incidents',
-    Icon: TriangleAlertIcon,
-    exact: false,
-    section: 'observe',
-    mobile: true,
-  },
-  {
-    to: '/pipelines',
-    label: 'Pipelines',
-    Icon: WorkflowIcon,
-    exact: false,
-    section: 'observe',
-    mobile: true,
-  },
-  {
-    to: '/assets',
-    label: 'Assets',
+    id: 'data',
+    label: 'Data',
     Icon: DatabaseIcon,
-    exact: false,
-    section: 'data',
-    mobile: true,
+    pages: [
+      { label: 'Tables', to: '/assets', covers: ['/datasets'] },
+      { label: 'Sources', to: '/sources' },
+      {
+        label: 'Data products',
+        to: '/data-products',
+        feature: 'dataProducts',
+      },
+      { label: 'Metrics', to: '/metrics', feature: 'metrics' },
+      { label: 'Connect', to: '/connect' },
+    ],
   },
   {
-    to: '/sources',
-    label: 'Sources',
-    Icon: DownloadIcon,
-    exact: false,
-    section: 'data',
-    mobile: false,
-  },
-  {
-    to: '/data-products',
-    label: 'Data products',
-    Icon: BoxIcon,
-    exact: false,
-    section: 'data',
-    mobile: false,
-  },
-  {
-    to: '/metrics',
-    label: 'Metrics',
-    Icon: BarChart3Icon,
-    exact: false,
-    section: 'data',
-    mobile: false,
-  },
-  {
-    to: '/connect',
-    label: 'Connect',
-    Icon: PlugIcon,
-    exact: false,
-    section: 'data',
-    mobile: false,
-  },
-  {
-    to: '/query',
-    label: 'Query',
+    id: 'build',
+    label: 'Build',
     Icon: SquareTerminalIcon,
-    exact: false,
-    section: 'build',
-    mobile: false,
+    pages: [
+      { label: 'Query', to: '/query', feature: 'query' },
+      { label: 'Notebooks', to: '/notebooks', feature: 'notebooks' },
+      { label: 'Transform', to: '/transform', feature: 'transform' },
+      { label: 'Branches', to: '/branches', covers: ['/staging'] },
+    ],
   },
   {
-    to: '/notebooks',
-    label: 'Notebooks',
-    Icon: NotebookIcon,
-    exact: false,
-    section: 'build',
-    mobile: false,
+    id: 'runs',
+    label: 'Runs',
+    Icon: WorkflowIcon,
+    pages: [
+      { label: 'All runs', to: '/runs', covers: ['/reports'] },
+      { label: 'Incidents', to: '/incidents' },
+      { label: 'Jobs and schedules', to: '/pipelines' },
+      { label: 'Logs', to: '/logs' },
+    ],
   },
   {
-    to: '/transform',
-    label: 'Transform',
-    Icon: SparklesIcon,
-    exact: false,
-    section: 'build',
-    mobile: false,
-  },
-  {
-    to: '/branches',
-    label: 'Branches',
-    Icon: GitBranchIcon,
-    exact: false,
-    section: 'build',
-    mobile: false,
-  },
-  {
-    to: '/settings',
-    label: 'Settings',
-    Icon: SlidersHorizontalIcon,
-    exact: false,
-    section: 'footer',
-    mobile: false,
+    id: 'lakehouse',
+    label: 'Lakehouse',
+    Icon: ServerIcon,
+    pages: [
+      { label: 'Services', to: '/services' },
+      { label: 'People and access', to: '/settings/members' },
+      { label: 'Audit log', to: '/settings/audit-log' },
+      { label: 'Settings', to: '/settings' },
+    ],
   },
 ]
+
+/** The menu for a workspace: its switched-on features, and pages that extensions add to Data. */
+export function navAreas(
+  features?: WorkspaceFeatures,
+  extensions: Array<InstalledExtension> = [],
+): Array<NavArea> {
+  const added = extensions
+    .filter((extension) =>
+      (extension.manifest.ui?.routes ?? []).some((route) =>
+        Boolean(route.module),
+      ),
+    )
+    .flatMap((extension) =>
+      (extension.manifest.ui?.nav ?? []).map((item): NavPage => ({
+        label: item.title,
+        to: '/extensions/$name',
+        extension: extension.name,
+      })),
+    )
+  return areas.map((area) => ({
+    ...area,
+    pages: [
+      ...area.pages.filter(
+        (page) => !page.feature || !features || features[page.feature],
+      ),
+      ...(area.id === 'data' ? added : []),
+    ],
+  }))
+}
+
+const under = (pathname: string, path: string) =>
+  path === '/'
+    ? pathname === '/'
+    : pathname === path || pathname.startsWith(`${path}/`)
+
+export const pageKey = (page: NavPage) =>
+  [page.to, page.extension].filter(Boolean).join('#')
+
+/** Where someone is in the menu: the page whose address fits best, and its area. */
+export function currentPage(
+  menu: Array<NavArea>,
+  pathname: string,
+): { area: NavAreaId; page: string } | null {
+  let best: { area: NavAreaId; page: string; fit: number } | null = null
+  for (const area of menu)
+    for (const page of area.pages) {
+      const address = page.extension
+        ? `/extensions/${encodeURIComponent(page.extension)}`
+        : page.to
+      for (const path of [address, ...(page.covers ?? [])]) {
+        if (under(pathname, path) && path.length > (best?.fit ?? 0))
+          best = { area: area.id, page: pageKey(page), fit: path.length }
+      }
+    }
+  return best && { area: best.area, page: best.page }
+}

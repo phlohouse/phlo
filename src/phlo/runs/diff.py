@@ -301,6 +301,9 @@ def compare(tree: RunTree, good: list[RunTree]) -> RunDiff:
             ratio = _outside(measure, value, values)
             if ratio is None:
                 continue
+            # Work that failed is over sooner than work that did not.
+            if measure == "duration_ms" and fact.outcome == "failed" and value < min(values):
+                continue
             diff.changed.append(
                 Change(
                     fact.title,
