@@ -44,6 +44,7 @@ SECRET_ENV_EXEC = (
 ROUTES = {
     "": "Home",
     "assets": "Tables",
+    "map": "Map",
     "incidents": "Incidents",
     "runs": "All runs",
     "logs": "Logs",

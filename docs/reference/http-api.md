@@ -12,7 +12,7 @@ The 67 `/api/observatory` routes were removed in `0.20.0` ([ADR 0053](../archite
 
 The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`, `/api/loki` and the rest) were also removed in `0.20.0`; each is served under `/api/v1` under the v1 contract. [Unversioned route replacements](#unversioned-route-replacements) lists each one. The [stability policy](stability-policy.md) states the rules.
 
-## Endpoints (268)
+## Endpoints (275)
 
 | Method | Path | Summary | Tags |
 | --- | --- | --- | --- |
@@ -245,6 +245,13 @@ The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`
 | `GET` | `/api/v1/staging/promotions/candidate` | V1 Staging Candidate | `v1 staging` |
 | `POST` | `/api/v1/staging/promotions/candidate/checks` | V1 Staging Checks | `v1 staging` |
 | `POST` | `/api/v1/staging/resync` | V1 Staging Resync | `v1 staging` |
+| `GET` | `/api/v1/table-lists` | V1 Table Lists | `v1 tables` |
+| `POST` | `/api/v1/table-lists` | V1 Table List Create | `v1 tables` |
+| `DELETE` | `/api/v1/table-lists/{list_id}` | V1 Table List Delete | `v1 tables` |
+| `PUT` | `/api/v1/table-lists/{list_id}` | V1 Table List Update | `v1 tables` |
+| `GET` | `/api/v1/tables` | V1 Tables | `v1 tables` |
+| `GET` | `/api/v1/tables/about` | V1 Table About | `v1 tables` |
+| `GET` | `/api/v1/tables/map` | V1 Table Map | `v1 tables` |
 | `GET` | `/api/v1/tables/{table_name}/access` | V1 Table Access | `v1 assets` |
 | `POST` | `/api/v1/tables/{table_name}/rollback` | V1 Table Rollback | `v1 assets` |
 | `GET` | `/api/v1/tables/{table_name}/schema-history` | V1 Table Schema History | `v1 assets` |

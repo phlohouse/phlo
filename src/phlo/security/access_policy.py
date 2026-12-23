@@ -383,11 +383,15 @@ class AccessPolicySurface:
     as a service identity rather than as the person (a preview server, an
     in-process engine with no users). ``nobody``: the engine serves raw data
     there (pipelines, an operator's own CLI), declared so the gap is visible.
+
+    ``in_observatory`` marks the surface that people read tables through in
+    Observatory, so that it can say what is hidden from whoever is looking.
     """
 
     name: str
     description: str
     applies_to: AppliesTo
+    in_observatory: bool = False
 
     def __post_init__(self) -> None:
         if self.applies_to not in ("listed_users", "everyone", "nobody"):

@@ -1,0 +1,269 @@
+"""Finding tables among hundreds, lists of them, and the map, over an orchestrator read model."""
+
+from __future__ import annotations
+
+from collections import Counter
+from datetime import UTC, datetime
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+import test_orchestrator_read_model_api as model_api
+import test_v1_run_activity as activity_api
+from phlo.capabilities.orchestrator_reads import OrchestratorAsset
+from phlo.capabilities.read_only_query import ReadOnlyCatalogRelations
+
+from phlo_api import activity, engine_columns, lookup
+
+client = model_api.client
+airflowish = model_api.airflowish
+lakehouse = activity_api.lakehouse
+
+
+def _table(
+    name: str, team: str, *built_from: str, says: str | None = None, **metadata: Any
+) -> OrchestratorAsset:
+    return OrchestratorAsset(
+        key=(name,),
+        group=team,
+        description=says,
+        deps=tuple((parent,) for parent in built_from),
+        metadata={"phlo/relation": f"shop.{name}", **metadata},
+    )
+
+
+TABLES = [
+    _table("orders", "shop", "shop_files", says="Orders, as they arrived"),
+    _table("customers", "shop", "shop_files"),
+    _table("stg_orders", "shop", "orders", "customers"),
+    *(_table(f"orders_by_{number}", "finance", "stg_orders") for number in range(6)),
+    _table("daily_sales", "marketing", "orders_by_0"),
+    _table("weekly_sales", "marketing", "daily_sales", **{"phlo/reports": ["Board pack"]}),
+]
+
+
+@pytest.fixture
+def tables(airflowish, monkeypatch):
+    """The tables above, with the columns that a query engine says they have."""
+    http, model = airflowish
+
+    async def list_assets() -> list[OrchestratorAsset]:
+        return TABLES
+
+    model.list_assets = list_assets
+    asked: list[str] = []
+
+    async def run(sql: str, **_: Any) -> dict[str, Any]:
+        asked.append(sql)
+        rows = [("customers", "id"), ("customers", "email"), ("orders", "id")]
+        return {
+            "rows": [
+                {
+                    "table_schema": "shop",
+                    "table_name": table,
+                    "column_name": column,
+                    "data_type": "varchar",
+                }
+                for table, column in rows
+            ],
+            "has_more": False,
+        }
+
+    engine = SimpleNamespace(
+        sql_dialect="duckdb",
+        scope=lambda env, ref: "lake",
+        run=run,
+        catalog_relations=lambda scope: ReadOnlyCatalogRelations("", "", "SELECT 1"),
+        describe_table=lambda *_: None,
+    )
+    for module in (lookup, engine_columns):
+        monkeypatch.setattr(module, "resolve_read_only_query", lambda: ("any", engine))
+    activity.forget()
+    lookup.forget()
+    yield SimpleNamespace(http=http, asked=asked, engine=engine)
+    activity.forget()
+    lookup.forget()
+
+
+def _get(http: Any, path: str) -> Any:
+    response = http.get(f"/api/v1/{path}{'&' if '?' in path else '?'}env=prod")
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def _names(page: dict[str, Any]) -> list[str]:
+    return [item["asset_id"] for item in page["items"]]
+
+
+def test_all_tables_are_counted_by_team_whatever_is_asked_for(tables) -> None:
+    page = _get(tables.http, "tables?team=shop&limit=2&sort=name")
+
+    assert (page["total"], page["matched"]) == (11, 3)
+    assert _names(page) == ["customers", "orders"]
+    assert [(row["team"], row["tables"]) for row in page["teams"]] == [
+        ("finance", 6),
+        ("shop", 3),
+        ("marketing", 2),
+    ]
+    assert _names(_get(tables.http, "tables?team=shop&limit=2&sort=name&offset=2")) == [
+        "stg_orders"
+    ]
+
+
+def test_a_search_looks_at_names_descriptions_and_columns(tables) -> None:
+    assert _names(_get(tables.http, "tables?q=arrived")) == ["orders"]
+
+    found = _get(tables.http, "tables?q=email")
+    assert [(item["asset_id"], item["column"]) for item in found["items"]] == [
+        ("customers", "email")
+    ]
+    assert found["columns_searched"] is True
+    # Every word has to be there, but not in the same place.
+    assert _names(_get(tables.http, "tables?q=email+shop")) == ["customers"]
+    assert _names(_get(tables.http, "tables?q=email+finance")) == []
+
+
+def test_a_table_called_what_someone_typed_comes_first(tables) -> None:
+    names = _names(_get(tables.http, "tables?q=orders"))
+
+    # The most is built from orders and stg_orders, and customers is not called that.
+    assert set(names[:2]) == {"orders", "stg_orders"}
+    assert len(names) == 8
+
+
+def test_a_misspelt_word_gets_the_nearest_one(tables) -> None:
+    page = _get(tables.http, "tables?q=ordres")
+    assert (page["matched"], page["did_you_mean"]) == (0, "orders")
+    assert _get(tables.http, "tables?q=emial+shop")["did_you_mean"] == "email shop"
+    assert _get(tables.http, "tables?q=zzzzzz")["did_you_mean"] is None
+
+
+def test_columns_that_cannot_be_read_do_not_stop_a_search(tables, monkeypatch) -> None:
+    def refuse(env: str, ref: str) -> str:
+        raise engine_columns.ReadOnlyQueryUnavailable("not set up")
+
+    monkeypatch.setattr(tables.engine, "scope", refuse)
+
+    page = _get(tables.http, "tables?q=orders")
+
+    assert page["columns_searched"] is False
+    assert page["matched"] == 8
+
+
+def test_the_most_used_come_first(tables, monkeypatch) -> None:
+    monkeypatch.setattr(lookup, "_queried", lambda *_: Counter({"shop.weekly_sales": 9}))
+    monkeypatch.setattr(lookup, "_opened", lambda *_: Counter({"daily_sales": 2}))
+
+    items = _get(tables.http, "tables")["items"]
+
+    assert [(item["asset_id"], item["uses"]) for item in items[:3]] == [
+        ("weekly_sales", 9),
+        ("daily_sales", 2),
+        ("stg_orders", 0),
+    ]
+
+
+def test_what_a_query_reads_leaves_out_names_it_made_itself() -> None:
+    query = """
+        WITH recent AS (SELECT * FROM shop.orders)
+        SELECT * FROM recent JOIN "shop"."Customers" c ON true
+    """
+    assert lookup.tables_read(query, "duckdb") == {"shop.orders", "shop.customers"}
+    assert lookup.tables_read("not a query (", "duckdb") == frozenset()
+
+
+def test_previews_are_counted_for_the_last_week_only(monkeypatch) -> None:
+    def record(day: int, **more: Any) -> dict[str, Any]:
+        return {
+            "timestamp": f"2026-12-{day:02d}T10:00:00+00:00",
+            "payload": {"env": "prod", "nessie_ref": "main", "asset_id": "orders", **more},
+        }
+
+    monkeypatch.setattr(
+        lookup,
+        "read_operation_audit",
+        lambda _: [record(1), record(20), record(21), record(21, env="sandbox")],
+    )
+    assert lookup._opened("prod", "main", datetime(2026, 12, 16, tzinfo=UTC)) == {"orders": 2}
+
+
+def test_the_map_shows_the_nearest_tables_and_groups_the_rest(tables) -> None:
+    drawn = _get(tables.http, "tables/map?table=stg_orders")
+
+    assert drawn["depends"] == 9
+    assert [t["asset_id"] for t in drawn["built_from"][0]["tables"]] == ["customers", "orders"]
+    assert drawn["more_back"] is True
+    direct = drawn["direct"]
+    assert direct["tables"][0]["asset_id"] == "orders_by_0"
+    assert len(direct["tables"]) == 4
+    assert [(g["id"], g["count"]) for g in direct["groups"]] == [("direct", 2)]
+    assert [(g["id"], g["count"]) for g in drawn["further"]["groups"]] == [
+        ("team:marketing", 2),
+        ("reports", 1),
+    ]
+    edges = {(edge["source"], edge["target"]) for edge in drawn["edges"]}
+    assert {
+        ("orders", "stg_orders"),
+        ("stg_orders", "direct"),
+        ("orders_by_0", "team:marketing"),
+        ("team:marketing", "reports"),
+    } <= edges
+    assert drawn["teams"] == ["finance", "marketing"]
+
+
+def test_the_map_goes_back_to_where_the_data_comes_from(tables) -> None:
+    drawn = _get(tables.http, "tables/map?table=stg_orders&back=3")
+
+    assert len(drawn["built_from"]) == 2
+    [outside] = drawn["built_from"][1]["tables"]
+    assert (outside["asset_id"], outside["inside"]) == ("shop_files", False)
+    assert drawn["more_back"] is False
+    # A source can be the centre too.
+    assert _get(tables.http, "tables/map?table=shop_files")["depends"] == 12
+
+
+def test_the_map_begins_with_the_table_the_most_is_built_from(tables) -> None:
+    assert _get(tables.http, "tables/map")["centre"]["asset_id"] == "customers"
+    assert tables.http.get("/api/v1/tables/map?env=prod&table=nowhere").status_code == 404
+
+
+def test_someone_keeps_lists_of_tables(tables) -> None:
+    http = tables.http
+    made = http.post(
+        "/api/v1/table-lists?env=prod",
+        json={"name": " Month end ", "tables": ["orders", "daily_sales", "orders"]},
+    )
+    assert made.status_code == 201, made.text
+    kept = made.json()
+    assert (kept["name"], kept["tables"]) == ("Month end", ["orders", "daily_sales"])
+    assert _names(_get(http, f"tables?list={kept['id']}&sort=name")) == ["daily_sales", "orders"]
+    same = http.post("/api/v1/table-lists?env=prod", json={"name": "month end", "tables": []})
+    assert same.status_code == 409
+
+    url = f"/api/v1/table-lists/{kept['id']}?env=prod"
+    http.put(url, json={"name": "Close", "tables": ["orders"]}).raise_for_status()
+    assert [(item["name"], item["tables"]) for item in _get(http, "table-lists")["items"]] == [
+        ("Close", ["orders"])
+    ]
+    assert http.delete(url).json()["items"] == []
+    assert http.get(f"/api/v1/tables?env=prod&list={kept['id']}").status_code == 404
+
+
+def test_about_a_table_says_what_stopped_it_and_how_each_try_went(lakehouse) -> None:
+    http, lake = lakehouse
+    lake.ran("old", "shop_0", 90)
+    lake.ran("bad", "shop_0", 30, failed=activity_api.DOWN.format("orders"))
+    lake.ran("other", "shop_1", 20)
+
+    about = _get(http, "tables/about?table=shop_0")
+
+    assert about["table"]["state"] == "stopped"
+    assert about["stopped_by"]["run_id"] == "bad"
+    assert about["stopped_by"]["retrying"] is False
+    assert [(run["run_id"], run["state"]) for run in about["runs"]] == [
+        ("bad", "failed"),
+        ("old", "worked"),
+    ]
+    assert about["runs"][0]["reason_id"] == about["stopped_by"]["reason_id"]
+    assert _get(http, "tables/about?table=shop_1")["stopped_by"] is None
+    assert http.get("/api/v1/tables/about?env=prod&table=nowhere").status_code == 404

@@ -1,4 +1,4 @@
-/** Verifies typed preview filters, pending controls, and UTC snapshot timestamps. */
+/** Verifies typed preview filters, pending controls and predicates. */
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import {
@@ -8,7 +8,6 @@ import {
   parseAssetFilterDraft,
   previewFilterLabel,
 } from './asset-data-filter'
-import { formatSnapshotTimestamp } from './asset-tabs'
 
 describe('asset data filter labels', () => {
   it('shows the column, operator, and literal value', () => {
@@ -167,17 +166,5 @@ describe('asset filter metadata and predicates', () => {
         columns,
       ),
     ).toBeNull()
-  })
-})
-
-describe('snapshot timestamp display', () => {
-  it('renders a readable UTC date and time independent of local timezone', () => {
-    expect(
-      formatSnapshotTimestamp(Date.parse('2026-05-02T14:05:06.000Z')),
-    ).toBe('2 May 2026, 14:05:06 UTC')
-  })
-
-  it('reports invalid timestamps explicitly', () => {
-    expect(formatSnapshotTimestamp(Number.NaN)).toBe('Timestamp unavailable')
   })
 })

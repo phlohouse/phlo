@@ -27,6 +27,7 @@ from pydantic import AwareDatetime, Field
 
 from phlo_api.api import v1_assets, v1_jobs
 from phlo_api.api.operation_controls import project_root
+from phlo_api.api.v1 import _target
 from phlo_api.api.v1_jobs import Run
 from phlo_api.errors import BackendUnavailableError, BadGatewayError, NotFoundError
 from phlo_api.kept import Kept
@@ -41,6 +42,8 @@ ReasonKind = Literal[
     "unreachable", "refused", "stopped", "table", "column", "check", "code", "error"
 ]
 TableState = Literal["failed", "held", "retrying", "recovered"]
+TableStanding = Literal["stopped", "late", "never_loaded", "up_to_date"]
+Layer = Literal["bronze", "silver", "gold"]
 
 STATES: Mapping[str, RunState] = {
     "SUCCESS": "worked",
@@ -147,13 +150,21 @@ class ActivityRun(WireModel):
 
 @dataclass(slots=True)
 class Table:
-    """One table of the environment, for counting."""
+    """One table of the environment, for counting, finding and mapping."""
 
     team: str
     owned: bool
     late: bool
     loaded: bool
+    # Tables built from this one, and the tables and outside sources it is built from.
     feeds: list[str]
+    built_from: list[str] = field(default_factory=list)
+    description: str | None = None
+    layer: Layer | None = None
+    relation: str | None = None
+    updated_at: datetime | None = None
+    columns: tuple[str, ...] = ()
+    reports: tuple[str, ...] = ()
 
 
 @dataclass(slots=True)
@@ -213,6 +224,22 @@ class Scene:
         table = self.tables.get(asset)
         return table is not None and not table.loaded and asset not in self.last_worked
 
+    def standing(self, asset: str) -> TableStanding:
+        """How a table is doing now."""
+        stop = self.stops.get(asset)
+        if stop is not None and stop.state != "recovered":
+            return "stopped"
+        if self.tables[asset].late:
+            return "late"
+        if self.never_loaded(asset):
+            return "never_loaded"
+        return "up_to_date"
+
+    def updated_at(self, asset: str) -> datetime | None:
+        """When a table was last loaded."""
+        moments = (self.tables[asset].updated_at, self.last_worked.get(asset))
+        return max((moment for moment in moments if moment is not None), default=None)
+
     def teams(self, assets: Iterable[str]) -> list[str]:
         return sorted({self.team(asset) for asset in assets}) or [NO_TEAM]
 
@@ -252,7 +279,13 @@ def history(target: EnvironmentTarget) -> RunHistory[Run]:
 async def _read_inventory(
     request: Request, env: Environment, allowed: frozenset[str]
 ) -> dict[str, Table]:
-    assets = await v1_assets._assets(request, env, allowed_query=allowed)
+    target = _target(request, env, allowed_query=allowed)
+    nodes = await v1_assets._asset_nodes(request, env, allowed_query=allowed)
+    assets = [v1_assets._asset_view(node, target.nessie_ref) for node in nodes]
+    columns = {
+        asset.id: v1_assets.node_columns(node, target.nessie_ref)[0]
+        for asset, node in zip(assets, nodes, strict=True)
+    }
     try:
         policies, defaults = await run_sync(v1_assets._freshness_policy_inputs, request, env)
     except BackendUnavailableError:
@@ -274,8 +307,15 @@ async def _read_inventory(
             # table's own latest snapshot also says that it has been loaded.
             loaded=(asset.last_materialization_at or asset.freshness_observed_at) is not None,
             feeds=feeds[asset.id],
+            built_from=["/".join(parent) for parent in asset.dependencies],
+            description=asset.description,
+            layer=asset.layer,
+            relation=asset.relation,
+            updated_at=asset.last_materialization_at or asset.freshness_observed_at,
+            columns=tuple(column.name for column in columns[asset.id]),
+            reports=tuple(asset.reports),
         )
-        for asset in assets
+        for asset in sorted(assets, key=lambda asset: asset.id)
         if not asset.is_source
     }
 
@@ -457,6 +497,19 @@ async def read_scene(
     await _explain(scene, target)
     _follow(scene)
     return scene
+
+
+def downstream(tables: Mapping[str, Table], start: set[str]) -> set[str]:
+    """Every table built from these ones, however far on."""
+    found: set[str] = set()
+    waiting = list(start)
+    while waiting:
+        table = tables.get(waiting.pop())
+        for asset in table.feeds if table is not None else ():
+            if asset not in found and asset not in start:
+                found.add(asset)
+                waiting.append(asset)
+    return found
 
 
 # -- summaries ---------------------------------------------------------------------------------

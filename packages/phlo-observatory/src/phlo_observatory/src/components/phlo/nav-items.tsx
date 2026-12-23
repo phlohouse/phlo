@@ -18,6 +18,7 @@ export type NavPage = {
     | '/sources'
     | '/data-products'
     | '/metrics'
+    | '/map'
     | '/connect'
     | '/query'
     | '/notebooks'
@@ -67,6 +68,7 @@ const areas: Array<NavArea> = [
         feature: 'dataProducts',
       },
       { label: 'Metrics', to: '/metrics', feature: 'metrics' },
+      { label: 'Map', to: '/map' },
       { label: 'Connect', to: '/connect' },
     ],
   },

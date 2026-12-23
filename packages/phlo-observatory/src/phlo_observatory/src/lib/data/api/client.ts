@@ -105,6 +105,16 @@ export function serviceHealthLabel(
   return service.status
 }
 
+/** The query string of an API address, without the values nobody chose. */
+export function query(
+  values: Record<string, string | number | boolean | undefined>,
+) {
+  const params = new URLSearchParams()
+  for (const [name, value] of Object.entries(values))
+    if (value !== undefined && value !== '') params.set(name, String(value))
+  return params.toString()
+}
+
 const signInMessage = 'Sign in to access Phlo. Your session may have expired.'
 const permissionMessage =
   'Your account does not have permission for this page or action. Contact a Phlo administrator.'

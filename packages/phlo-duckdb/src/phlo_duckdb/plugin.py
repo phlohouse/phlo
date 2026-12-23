@@ -68,6 +68,7 @@ class DuckDBResourceProvider(ResourceProviderPlugin):
                             "cells; DuckDB has no users, so every reader is restricted"
                         ),
                         applies_to="everyone",
+                        in_observatory=True,
                     ),
                     AccessPolicySurface(
                         name="duckdb-pipelines",

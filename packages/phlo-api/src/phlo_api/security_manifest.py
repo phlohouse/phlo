@@ -289,6 +289,23 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_keys=("env", "asset_id"),
         resource_sources=(("env", "query"), ("asset_id", "path")),
     ),
+    # A list is its owner's own note of tables they may already read, so
+    # keeping one needs no more than reading them does.
+    *_specs(
+        (
+            "v1_tables",
+            "v1_table_map",
+            "v1_table_about",
+            "v1_table_lists",
+            "v1_table_list_create",
+            "v1_table_list_update",
+            "v1_table_list_delete",
+        ),
+        action=CanonicalAction.ASSET_READ.value,
+        resource_type="asset",
+        resource_keys=("env",),
+        resource_sources=(("env", "query"),),
+    ),
     *_specs(
         ("v1_table_snapshots", "v1_table_schema_history", "v1_table_access"),
         action=CanonicalAction.ASSET_READ.value,

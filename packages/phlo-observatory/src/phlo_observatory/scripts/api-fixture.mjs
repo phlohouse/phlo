@@ -1,6 +1,7 @@
 /** Controlled HTTP fixture for the built-app smoke, never live-service evidence. */
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
+import { tableAnswer } from './tables-fixture.mjs'
 
 const sqlCell = (id, name, source, engine = 'trino') => ({
   id,
@@ -1141,7 +1142,7 @@ export function startApiFixture({
         .end(handled.status === 204 ? '' : JSON.stringify(handled.body))
       return
     }
-    const response = responses[url.pathname]
+    const response = responses[url.pathname] ?? tableAnswer(url, env, ref)
     if (!response) {
       res
         .writeHead(404)

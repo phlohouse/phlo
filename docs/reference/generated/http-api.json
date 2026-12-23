@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 268,
+  "endpoint_count": 275,
   "endpoints": [
     {
       "deprecated": false,
@@ -2272,6 +2272,76 @@
       "summary": "V1 Staging Resync",
       "tags": [
         "v1 staging"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_table_lists_api_v1_table_lists_get",
+      "path": "/api/v1/table-lists",
+      "summary": "V1 Table Lists",
+      "tags": [
+        "v1 tables"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_table_list_create_api_v1_table_lists_post",
+      "path": "/api/v1/table-lists",
+      "summary": "V1 Table List Create",
+      "tags": [
+        "v1 tables"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "DELETE",
+      "operation_id": "v1_table_list_delete_api_v1_table_lists__list_id__delete",
+      "path": "/api/v1/table-lists/{list_id}",
+      "summary": "V1 Table List Delete",
+      "tags": [
+        "v1 tables"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "PUT",
+      "operation_id": "v1_table_list_update_api_v1_table_lists__list_id__put",
+      "path": "/api/v1/table-lists/{list_id}",
+      "summary": "V1 Table List Update",
+      "tags": [
+        "v1 tables"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_tables_api_v1_tables_get",
+      "path": "/api/v1/tables",
+      "summary": "V1 Tables",
+      "tags": [
+        "v1 tables"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_table_about_api_v1_tables_about_get",
+      "path": "/api/v1/tables/about",
+      "summary": "V1 Table About",
+      "tags": [
+        "v1 tables"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_table_map_api_v1_tables_map_get",
+      "path": "/api/v1/tables/map",
+      "summary": "V1 Table Map",
+      "tags": [
+        "v1 tables"
       ]
     },
     {

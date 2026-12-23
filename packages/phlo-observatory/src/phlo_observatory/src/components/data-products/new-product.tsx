@@ -8,17 +8,17 @@ import {
 import { Input } from '@/components/ui/input'
 import { ActionButton as Button } from '@/components/phlo/action-button'
 import type { DataProduct } from '@/lib/data/api/data-products'
-import type { ApiAsset } from '@/lib/data/api/assets'
+import type { ListedTable } from '@/lib/data/api/tables'
 
 export function NewProduct({
   env,
-  assets,
+  tables,
   onCreated,
   onCancel,
   product,
 }: {
   env: string
-  assets: Array<ApiAsset>
+  tables: Array<ListedTable>
   onCreated: (product: DataProduct) => void
   onCancel: () => void
   product?: DataProduct
@@ -41,8 +41,8 @@ export function NewProduct({
   const relations = [
     ...new Set([
       ...(product?.member_dataset_ids ?? []),
-      ...assets
-        .map((asset) => asset.relation)
+      ...tables
+        .map((table) => table.relation)
         .filter((relation): relation is string => Boolean(relation)),
     ]),
   ]
@@ -220,7 +220,7 @@ export function NewProduct({
               ))
             ) : (
               <p className="text-sm text-muted-foreground">
-                No asset relations are available in this environment.
+                There are no tables here yet.
               </p>
             )}
           </fieldset>

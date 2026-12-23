@@ -9,7 +9,7 @@ import {
 } from '@/lib/data/api/data-products'
 import { NewProduct } from './new-product'
 import type * as ProductsModule from '@/lib/data/api/data-products'
-import type { ApiAsset } from '@/lib/data/api/assets'
+import type { ListedTable } from '@/lib/data/api/tables'
 
 vi.mock('@/lib/data/api/data-products', async (original) => ({
   ...(await original<typeof ProductsModule>()),
@@ -20,21 +20,12 @@ afterEach(() => {
   cleanup()
   vi.clearAllMocks()
 })
-const assets: Array<ApiAsset> = [
+const tables = [
   {
-    id: 'gold/batch_release_metrics',
-    key: ['gold', 'batch_release_metrics'],
-    description: null,
-    compute_kind: 'python',
-    group_name: 'gold',
-    is_source: false,
-    dependencies: [],
-    last_materialization_at: null,
-    last_run_id: null,
+    asset_id: 'gold/batch_release_metrics',
     relation: 'gold.batch_release_metrics',
-    history_scoped: true,
   },
-]
+] as Array<ListedTable>
 describe('new product review', () => {
   it('edits the existing version and preserves selections when returning from review', async () => {
     const product: ProductsModule.DataProduct = {
@@ -63,7 +54,7 @@ describe('new product review', () => {
       <NewProduct
         env="sandbox"
         product={product}
-        assets={assets}
+        tables={tables}
         onCancel={() => {}}
         onCreated={saved}
       />,
@@ -110,7 +101,7 @@ describe('new product review', () => {
     render(
       <NewProduct
         env="sandbox"
-        assets={assets}
+        tables={tables}
         onCancel={() => {}}
         onCreated={created}
       />,
@@ -152,7 +143,7 @@ describe('new product review', () => {
     render(
       <NewProduct
         env="sandbox"
-        assets={[]}
+        tables={[]}
         onCancel={() => {}}
         onCreated={() => {}}
       />,

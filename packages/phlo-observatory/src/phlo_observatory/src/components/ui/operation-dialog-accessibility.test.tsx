@@ -64,15 +64,17 @@ describe('current materialisation and signature dialogs', () => {
       name: 'Open materialize dialog',
     })
     await user.click(opener)
-    const dialog = await screen.findByRole('dialog', { name: 'Materialize' })
+    const dialog = await screen.findByRole('dialog', { name: 'Update now' })
     await waitFor(() => expect(branchApi.getBranchesPage).toHaveBeenCalled())
     await waitFor(() =>
       expect(dialog.contains(document.activeElement)).toBe(true),
     )
     expect(
-      within(dialog).getByRole('radio', { name: /Next increment only/ }),
+      within(dialog).getByRole('radio', { name: /What’s new/ }),
     ).toBeTruthy()
-    expect(within(dialog).getByRole('button', { name: 'Run now' })).toBeTruthy()
+    expect(
+      within(dialog).getByRole('button', { name: 'Update now' }),
+    ).toBeTruthy()
     await user.tab()
     expect(dialog.contains(document.activeElement)).toBe(true)
     const results = await axe(document.body)
@@ -99,11 +101,11 @@ describe('current materialisation and signature dialogs', () => {
         jobs={[]}
       />,
     )
-    await screen.findByText(/table store has no branches/)
-    const plan = screen.getByRole('button', { name: 'Review plan' })
+    await screen.findByText('The table everyone sees.')
+    const plan = screen.getByRole('button', { name: 'See what will run' })
     expect((plan as HTMLButtonElement).disabled).toBe(false)
     expect(
-      screen.queryByRole('button', { name: 'Create work branch' }),
+      screen.queryByRole('button', { name: 'Make a branch to try it on' }),
     ).toBeNull()
   })
 

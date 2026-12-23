@@ -41,7 +41,7 @@ after(() => server?.kill('SIGKILL'))
 
 for (const path of [
   '/?env=sandbox',
-  '/assets/silver%2Fqc_results?env=sandbox&tab=audits',
+  '/assets/silver%2Fqc_results?env=sandbox&tab=checks',
   '/_serverFn/missing-function',
 ]) {
   test(`dynamic response ${path} cannot be stored in a browser or shared cache`, async () => {

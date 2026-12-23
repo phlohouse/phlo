@@ -56,24 +56,21 @@ export function isRestricted(
 /** One sentence naming who the policy restricts where engines know the user. */
 export function restrictedReaders(policy: Policy): string {
   if (policy.users) {
-    const names = policy.users.join(', ')
-    return policy.users.length === 1
-      ? `Only ${names} is restricted.`
-      : `Only ${names} are restricted.`
+    return `Some of it is hidden from ${policy.users.join(', ')}.`
   }
-  return `Everyone except ${(policy.except_users ?? []).join(', ')} is restricted.`
+  return `Some of it is hidden from everyone except ${(policy.except_users ?? []).join(', ')}.`
 }
 
 export const appliesToLabel: Record<AppliesTo, string> = {
-  listed_users: 'Listed users',
-  everyone: 'Everyone',
-  nobody: 'Nobody (raw)',
+  listed_users: 'By person',
+  everyone: 'From everyone',
+  nobody: 'From nobody',
 }
 
 /** What a restricted reader gets: masked columns, filtered rows, or both. */
 export function restrictedLabel(policy: Policy): string {
   const masked = policy.column_masks.length > 0
   const filtered = policy.row_filter !== null
-  if (masked && filtered) return 'Masked and filtered'
-  return filtered ? 'Filtered' : 'Masked'
+  if (masked && filtered) return 'Some columns and rows hidden'
+  return filtered ? 'Some rows hidden' : 'Some columns hidden'
 }

@@ -198,7 +198,7 @@ Run `uv run phlo services init` and `uv run phlo services restart` to apply the 
 
 Turn on [query sign-in](#sign-in-for-the-query-engine) as well. Without passwords, someone can avoid the rules by using another name. In a project that uses DuckDB, the rules apply to everyone who reads through notebooks and previews.
 
-To check the result, open a table in Observatory and choose **Access**. Type a user's name to see what that person sees. [Column masks and row filters](../reference/configuration.md#column-masks-and-row-filters-access_policies) lists every setting.
+To check the result, open a table in Observatory and choose **Who can see it**. Type a user's name to see what that person sees. [Column masks and row filters](../reference/configuration.md#column-masks-and-row-filters-access_policies) lists every setting.
 
 ## Decide who may do what
 

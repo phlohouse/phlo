@@ -2,8 +2,9 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { transformRunSchema } from './transform'
-import { environmentSchema, phloApi } from './client'
+import { environmentSchema, optionalRead, phloApi, query } from './client'
 import { jobsSchema } from './pipelines'
+import { readTableAbout, readTableMap } from './tables'
 
 const exactCountSubmissionSchema = z.object({
   env: environmentSchema,
@@ -112,21 +113,14 @@ const assetDetailSchema = assetSchema.extend({
     .optional(),
   downstream: z.array(assetSchema).optional(),
 })
-const assetPageSchema = z.object({
-  env: environmentSchema,
-  items: z.array(assetSchema),
-  next_cursor: z.string().nullable(),
-})
-const assetPageSize = 100
 export const assetTabSchema = z.enum([
   'overview',
   'data',
-  'schema',
+  'columns',
   'lineage',
-  'snapshots',
-  'audits',
+  'history',
+  'checks',
   'access',
-  'usage',
 ])
 const tableAccessSchema = z.object({
   env: environmentSchema,
@@ -158,6 +152,7 @@ const tableAccessSchema = z.object({
           name: z.string(),
           description: z.string(),
           applies_to: z.enum(['listed_users', 'everyone', 'nobody']),
+          in_observatory: z.boolean(),
         }),
       ),
     }),
@@ -271,6 +266,7 @@ const checksSchema = z.object({
       check_name: z.string(),
       passed: z.boolean().nullable(),
       severity: z.string().nullable(),
+      metadata: z.array(z.object({ label: z.string(), value: z.json() })),
     }),
   ),
 })
@@ -370,21 +366,22 @@ export const previewFilterSchema = z.union([
 ])
 export type PreviewFilter = z.infer<typeof previewFilterSchema>
 
+type PreviewOptions = {
+  limit: number
+  filters?: Array<PreviewFilter>
+  /** Text to look for in every column. */
+  find?: string
+}
+
 export const getAssetPreview = createServerFn({ method: 'GET' })
   .validator(
-    z.object({
-      env: environmentSchema,
-      id: z.string().min(1),
-      filters: z.array(previewFilterSchema).max(20),
+    assetRequest.pick({ env: true, id: true }).extend({
+      filters: z.array(previewFilterSchema).max(20).optional(),
+      find: z.string().max(200).optional(),
+      limit: z.number().int().min(1).max(100).default(100),
     }),
   )
-  .handler(({ data: { env, id, filters } }) =>
-    phloApi(
-      `api/v1/assets/${encodeURIComponent(id)}/preview?env=${env}&limit=20&filters=${encodeURIComponent(JSON.stringify(filters))}`,
-      previewSchema,
-      { env },
-    ),
-  )
+  .handler(({ data: { env, id, ...options } }) => readPreview(env, id, options))
 
 export const rollbackAssetSnapshot = createServerFn({ method: 'POST' })
   .validator(
@@ -438,37 +435,6 @@ export function assetFreshness(
   return now - observed > asset.freshness_sla_seconds * 1000 ? 'stale' : 'fresh'
 }
 
-export function assetWriteSummary(asset: ApiAsset) {
-  const materializations = asset.materializations
-  if (!materializations) return 'Unavailable'
-  if (!materializations.length)
-    return asset.materialization_history_truncated === undefined
-      ? 'Unavailable'
-      : asset.materialization_history_truncated
-        ? 'History truncated'
-        : 'No writes observed'
-
-  const inserted = materializations.every((run) => run.rows_inserted !== null)
-    ? materializations.reduce(
-        (total, run) => total + (run.rows_inserted ?? 0),
-        0,
-      )
-    : null
-  const deleted = materializations.every((run) => run.rows_deleted !== null)
-    ? materializations.reduce(
-        (total, run) => total + (run.rows_deleted ?? 0),
-        0,
-      )
-    : null
-  const prefix = asset.materialization_history_truncated ? '≥' : ''
-  const runCount = materializations.length
-  const counts =
-    inserted === null && deleted === null
-      ? 'counts unavailable'
-      : `${inserted === null ? '?' : `+${inserted.toLocaleString()}`}/${deleted === null ? '?' : `−${deleted.toLocaleString()}`} rows`
-  return `${prefix}${runCount} ${runCount === 1 ? 'run' : 'runs'} · ${counts}`
-}
-
 export function materializationJob(
   jobId: string | null | undefined,
   jobs: ReadonlyArray<{ id: string }>,
@@ -476,184 +442,146 @@ export function materializationJob(
   return jobs.find((job) => job.id === jobId)
 }
 
-export function assetListCursorForEnv(
-  cursor: string | undefined,
-  cursorEnv: string | undefined,
+const readPreview = (
   env: string,
-) {
-  return cursorEnv === env ? cursor : undefined
-}
-
-type AssetListCursorState<TEnv extends string> = {
-  cursor: string | undefined
-  cursorEnv: TEnv | undefined
-  previousCursors: Array<string>
-}
-
-export function nextAssetListPage<TEnv extends string>(
-  state: AssetListCursorState<TEnv>,
-  nextCursor: string | null,
-  env: TEnv,
-): AssetListCursorState<TEnv> {
-  return {
-    cursor: nextCursor ?? undefined,
-    cursorEnv: env,
-    previousCursors:
-      state.cursorEnv !== env
-        ? []
-        : state.cursor
-          ? [...state.previousCursors, state.cursor]
-          : state.previousCursors,
-  }
-}
-
-export function previousAssetListPage<TEnv extends string>(
-  state: AssetListCursorState<TEnv>,
-  env: TEnv,
-): AssetListCursorState<TEnv> {
-  const cursor = state.previousCursors.at(-1)
-  return {
-    cursor,
-    cursorEnv: cursor === undefined ? undefined : env,
-    previousCursors: state.previousCursors.slice(0, -1),
-  }
-}
-
-export function assetListPosition(page: number, itemCount: number) {
-  const start = (page - 1) * assetPageSize + 1
-  const end = start + itemCount - 1
-  return { start, end, loaded: end }
-}
-
-export const getAssetList = createServerFn({ method: 'GET' })
-  .validator(
-    z.union([
-      environmentSchema,
-      z.object({ env: environmentSchema, cursor: z.string().optional() }),
-    ]),
+  id: string,
+  { limit, filters = [], find = '' }: PreviewOptions,
+) =>
+  phloApi(
+    `api/v1/assets/${encodeURIComponent(id)}/preview?${query({
+      env,
+      limit,
+      filters: filters.length ? JSON.stringify(filters) : undefined,
+      find: find || undefined,
+    })}`,
+    previewSchema,
+    { env, timeoutMs: 30_000 },
   )
-  .handler(({ data }) => {
-    const { env, cursor } =
-      typeof data === 'string' ? { env: data, cursor: undefined } : data
-    const query = new URLSearchParams({ env, limit: String(assetPageSize) })
-    if (cursor) query.set('cursor', cursor)
-    return phloApi(`api/v1/assets?${query}`, assetPageSchema, { env })
-  })
+
+const readChecks = (env: string, id: string) =>
+  phloApi(
+    `api/v1/assets/${encodeURIComponent(id)}/checks?${query({ env })}`,
+    checksSchema,
+    { env },
+  )
+
+const readAccess = (env: string, relation: string) =>
+  phloApi(
+    `api/v1/tables/${encodeURIComponent(relation)}/access?${query({ env })}`,
+    tableAccessSchema,
+    { env },
+  )
+
+/** What was read, or nothing. The rest of the page does not need it. */
+async function ifThere<T>(request: Promise<T>) {
+  const read = await optionalRead(request)
+  return read.state === 'available' ? read.data : null
+}
+
+/** What one part of a table's page shows, besides the table itself. */
+async function readTab(
+  env: string,
+  asset: ApiAssetDetail,
+  tab: z.infer<typeof assetTabSchema>,
+) {
+  const { id, relation } = asset
+  switch (tab) {
+    case 'overview':
+      return { kind: tab, about: await readTableAbout(env, id) }
+    case 'data': {
+      const [data, access] = await Promise.all([
+        readPreview(env, id, { limit: 100 }),
+        relation ? ifThere(readAccess(env, relation)) : null,
+      ])
+      return { kind: tab, data, access }
+    }
+    case 'columns': {
+      const [history, access] = relation
+        ? await Promise.all([
+            ifThere(
+              phloApi(
+                `api/v1/tables/${encodeURIComponent(relation)}/schema-history?${query({ env })}`,
+                schemaHistorySchema,
+                { env },
+              ),
+            ),
+            ifThere(readAccess(env, relation)),
+          ])
+        : [null, null]
+      return { kind: tab, history, access }
+    }
+    case 'lineage':
+      return { kind: tab, map: await readTableMap({ env, table: id, back: 2 }) }
+    case 'history': {
+      const [about, versions] = await Promise.all([
+        readTableAbout(env, id),
+        relation
+          ? ifThere(
+              phloApi(
+                `api/v1/tables/${encodeURIComponent(relation)}/snapshots?${query({ env })}`,
+                snapshotsSchema,
+                { env },
+              ),
+            )
+          : null,
+      ])
+      return { kind: tab, about, versions }
+    }
+    case 'checks':
+      return { kind: tab, checks: await readChecks(env, id) }
+    case 'access': {
+      const [access, opened, queries] = await Promise.all([
+        relation ? readAccess(env, relation) : null,
+        ifThere(
+          phloApi(
+            `api/v1/assets/${encodeURIComponent(id)}/usage?${query({ env, limit: 100 })}`,
+            usageSchema,
+            { env },
+          ),
+        ),
+        ifThere(
+          phloApi(
+            `api/v1/assets/${encodeURIComponent(id)}/query-usage?${query({ env, limit: 100 })}`,
+            queryUsageSchema,
+            { env },
+          ),
+        ),
+      ])
+      return { kind: tab, access, opened, queries }
+    }
+  }
+}
+
+export const getTableAccess = createServerFn({ method: 'GET' })
+  .validator(z.object({ env: environmentSchema, relation: z.string().min(1) }))
+  .handler(({ data: { env, relation } }) => readAccess(env, relation))
+
+export const getAssetChecks = createServerFn({ method: 'GET' })
+  .validator(assetRequest.pick({ env: true, id: true }))
+  .handler(({ data: { env, id } }) => readChecks(env, id))
 
 export const getAssetDetail = createServerFn({ method: 'GET' })
   .validator(assetRequest)
   .handler(async ({ data: { env, id, tab } }) => {
-    const asset = await phloApi(
-      `api/v1/assets/${encodeURIComponent(id)}?env=${env}`,
-      assetDetailSchema,
-    )
-    const jobs = await phloApi(`api/v1/jobs?env=${env}`, jobsSchema, { env })
+    const [asset, jobs] = await Promise.all([
+      phloApi(
+        `api/v1/assets/${encodeURIComponent(id)}?env=${env}`,
+        assetDetailSchema,
+      ),
+      phloApi(`api/v1/jobs?env=${env}`, jobsSchema, { env }),
+    ])
     const matchingJobs = jobs.items.filter((job) =>
       job.selected_assets.some((key) => key.join('/') === asset.key.join('/')),
     )
     const base = { asset, jobs: matchingJobs, env }
     try {
-      switch (tab) {
-        case 'usage': {
-          const [preview, queries] = await Promise.all([
-            phloApi(
-              `api/v1/assets/${encodeURIComponent(id)}/usage?env=${env}&limit=100`,
-              usageSchema,
-              { env },
-            ),
-            phloApi(
-              `api/v1/assets/${encodeURIComponent(id)}/query-usage?env=${env}&limit=100`,
-              queryUsageSchema,
-              { env },
-            ),
-          ])
-          return { ...base, kind: 'usage' as const, preview, queries }
-        }
-        case 'data':
-          return {
-            ...base,
-            kind: 'data' as const,
-            data: await phloApi(
-              `api/v1/assets/${encodeURIComponent(id)}/preview?env=${env}&limit=20`,
-              previewSchema,
-              { env },
-            ),
-          }
-        case 'schema':
-          if (!asset.relation)
-            return {
-              ...base,
-              kind: 'unavailable' as const,
-              message:
-                'No Iceberg table relation has been observed for this asset.',
-            }
-          return {
-            ...base,
-            kind: 'schema' as const,
-            data: await phloApi(
-              `api/v1/tables/${encodeURIComponent(asset.relation)}/schema-history?env=${env}`,
-              schemaHistorySchema,
-              { env },
-            ),
-          }
-        case 'snapshots':
-          if (!asset.relation)
-            return {
-              ...base,
-              kind: 'unavailable' as const,
-              message:
-                'No Iceberg table relation has been observed for this asset.',
-            }
-          return {
-            ...base,
-            kind: 'snapshots' as const,
-            data: await phloApi(
-              `api/v1/tables/${encodeURIComponent(asset.relation)}/snapshots?env=${env}`,
-              snapshotsSchema,
-              { env },
-            ),
-          }
-        case 'access':
-          if (!asset.relation)
-            return {
-              ...base,
-              kind: 'unavailable' as const,
-              message:
-                'No table relation has been observed for this asset, so no access policy can be matched to it.',
-            }
-          return {
-            ...base,
-            kind: 'access' as const,
-            data: await phloApi(
-              `api/v1/tables/${encodeURIComponent(asset.relation)}/access?env=${env}`,
-              tableAccessSchema,
-              { env },
-            ),
-          }
-        case 'audits':
-          return {
-            ...base,
-            kind: 'audits' as const,
-            data: await phloApi(
-              `api/v1/assets/${encodeURIComponent(id)}/checks?env=${env}`,
-              checksSchema,
-              {
-                env,
-              },
-            ),
-          }
-        case 'overview':
-        case 'lineage':
-          return { ...base, kind: tab }
-      }
+      return { ...base, ...(await readTab(env, asset, tab)) }
     } catch (error) {
       return {
         ...base,
         kind: 'unavailable' as const,
         message:
-          error instanceof Error
-            ? error.message
-            : 'This asset view is unavailable.',
+          error instanceof Error ? error.message : 'This could not be read.',
       }
     }
   })
@@ -723,16 +651,13 @@ export type MaterializationInput = z.infer<typeof materializationInputSchema>
 
 export const getMaterializationEstimate = createServerFn({ method: 'GET' })
   .validator(materializationInputSchema)
-  .handler(({ data: { id, ...data } }) => {
-    const query = new URLSearchParams()
-    for (const [key, value] of Object.entries(data))
-      if (value !== undefined) query.set(key, String(value))
-    return phloApi(
-      `api/v1/assets/${encodeURIComponent(id)}/materialization-estimate?${query}`,
+  .handler(({ data: { id, ...data } }) =>
+    phloApi(
+      `api/v1/assets/${encodeURIComponent(id)}/materialization-estimate?${query(data)}`,
       materializationEstimateSchema,
       { env: data.env, timeoutMs: 120_000 },
-    )
-  })
+    ),
+  )
 
 export const materializeAsset = createServerFn({ method: 'POST' })
   .validator(
