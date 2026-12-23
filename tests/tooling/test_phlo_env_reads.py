@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import ast
 import json
+import re
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -22,6 +23,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 ALLOWLIST = Path(__file__).with_name("phlo_env_reads_allowlist.json")
 DYNAMIC_ALLOWLIST = Path(__file__).with_name("phlo_env_dynamic_reads_allowlist.json")
+
+
+_ENVIRONMENT_READER = re.compile(r"\b(?:environ|getenv)\b")
 
 
 def _source_roots() -> list[Path]:
@@ -130,7 +134,7 @@ def _files_that_can_read_the_environment() -> Iterator[tuple[str, ast.AST]]:
     for root in _source_roots():
         for path in sorted(root.rglob("*.py")):
             source = path.read_text(encoding="utf-8")
-            if "environ" in source or "getenv" in source:
+            if _ENVIRONMENT_READER.search(source):
                 yield path.relative_to(ROOT).as_posix(), ast.parse(source)
 
 
