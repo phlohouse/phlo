@@ -82,7 +82,8 @@ COPY --from=phlo-build-context /opt/phlo-build-context/pyproject.toml \
 # alternative dependency graph. `--no-install-project` keeps the project source
 # out of the image because the project is bind-mounted at /app at runtime; the
 # entrypoint installs the mounted project into this venv.
-RUN if [ "$PHLO_UV_LOCKED" = "true" ]; then \
+RUN set -e; \
+    if [ "$PHLO_UV_LOCKED" = "true" ]; then \
         test -s /tmp/project/pyproject.toml || { \
             echo "PHLO_UV_LOCKED=true but pyproject.toml is missing or empty in the build context; run 'phlo services init' to stage project lock metadata" >&2; \
             exit 1; \

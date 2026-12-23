@@ -310,7 +310,6 @@ def test_docs_reusable_without_duplicate_pr_trigger_or_queue_deployment() -> Non
 # does not fail its workflow, so every other reason to skip would be a hole.
 SELECTED = {
     ("ci.yml", "installed-provider-artifacts"): "fromJSON(inputs.selection).python",
-    ("ci.yml", "python-package-tests"): "toJSON(fromJSON(inputs.selection).groups) != '[]'",
     ("ci.yml", "python-coverage-workspace"): "fromJSON(inputs.selection).python",
     ("ci.yml", "python-coverage-postgres"): "fromJSON(inputs.selection).python",
     ("ci.yml", "python-coverage"): "always() && fromJSON(inputs.selection).python",

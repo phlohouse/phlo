@@ -138,20 +138,55 @@ def test_container_install_includes_runtime_dependencies(tmp_path: Path, package
     subprocess.run(["uv", "pip", "check", "--python", str(python)], check=True)
 
 
+def _install_steps() -> list[tuple[str, str, str]]:
+    """Every (Dockerfile, shell, command) that installs with uv."""
+    steps = []
+    for dockerfile in sorted((REPO_ROOT / "packages").glob("*/src/**/Dockerfile*")):
+        source = re.sub(r"^ *#.*\n", "", dockerfile.read_text(), flags=re.MULTILINE)
+        shell = "/bin/bash" if '"/bin/bash"' in source else "/bin/sh"
+        for block in re.findall(r"^RUN (.*)$", source.replace("\\\n", " "), re.MULTILINE):
+            if re.search(r"\buv (pip install|sync)\b", block):
+                steps.append((dockerfile.relative_to(REPO_ROOT).as_posix(), shell, block))
+    return steps
+
+
 def test_image_steps_that_install_remove_the_uv_cache() -> None:
     # Removing it in a later step leaves it in the image, only hidden.
     keep = [
-        f"{dockerfile.relative_to(REPO_ROOT)}: {block[:80]}"
-        for dockerfile in sorted((REPO_ROOT / "packages").glob("*/src/**/Dockerfile*"))
-        for block in re.findall(
-            r"^RUN (.*)$",
-            re.sub(r"^ *#.*\n", "", dockerfile.read_text(), flags=re.MULTILINE).replace(
-                "\\\n", " "
-            ),
-            re.MULTILINE,
-        )
-        if re.search(r"\buv (pip install|sync)\b", block)
-        and "--no-cache" not in block
-        and "rm -rf /root/.cache" not in block
+        f"{dockerfile}: {block[:80]}"
+        for dockerfile, _shell, block in _install_steps()
+        if "--no-cache" not in block and "rm -rf /root/.cache" not in block
     ]
     assert keep == []
+
+
+@pytest.mark.parametrize("locked", ["true", ""])
+@pytest.mark.parametrize(("dockerfile", "shell", "block"), _install_steps())
+def test_a_failed_install_fails_the_image_build(
+    tmp_path: Path, dockerfile: str, shell: str, block: str, locked: str
+) -> None:
+    if f'"$PHLO_UV_LOCKED" {"!=" if locked else "="} "true"' in block:
+        pytest.skip("this step installs nothing in this mode")
+    project = tmp_path / "project"
+    project.mkdir()
+    for name in ("pyproject.toml", "uv.lock"):
+        (project / name).write_text("present\n")
+    uv = tmp_path / "bin" / "uv"
+    uv.parent.mkdir()
+    uv.write_text("#!/bin/sh\necho uv-ran\nexit 3\n")
+    uv.chmod(0o755)
+    script = block.replace("/root/", f"{tmp_path}/root/").replace("/tmp/project", str(project))
+    result = subprocess.run(
+        [shell, "-c", script],
+        env={
+            "PATH": f"{uv.parent}:/usr/bin:/bin",
+            "PHLO_UV_LOCKED": locked,
+            # The build arguments a step reads under `set -u`, at their empty defaults.
+            **dict.fromkeys(("PHLO_VERSION", "PHLO_API_VERSION", "PHLO_WHEELHOUSE"), ""),
+        },
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+    )
+    assert "uv-ran" in result.stdout, f"{dockerfile}: {result.stderr}"
+    assert result.returncode != 0

@@ -121,9 +121,8 @@ generation does not trigger a full workspace installation. See
 commands. Nightly Windows portability builds its own wheels.
 
 Python dependency caches use separate keys for each environment purpose. Full
-workspace jobs share a cache; wheel preparation, provider installation and
-individual package groups use their own keys. Reporting and dependency-risk jobs
-do not restore or save Python dependency caches. This prevents a small, early job
+workspace jobs share a cache; wheel preparation and provider installation use
+their own keys. Reporting and dependency-risk jobs do not restore or save Python dependency caches. This prevents a small, early job
 from reserving the cache key needed to retain the full workspace's built
 dependency wheels.
 
@@ -175,10 +174,8 @@ Docker is required and provisioned containers are removed afterwards.
 See [parallel integration contracts](testing-gates.md#parallel-integration-contracts)
 for individual group commands and timing diagnostics.
 
-Package-specific test environments and their coverage reports remain separate
-from the full-workspace measurement. When they run, the six package groups place the API and
-Dagster tests in different jobs while retaining each package's own dependency
-environment; the API group uses four work-stealing workers because it contains a
+The nightly package groups use the same workspace environment and do not measure
+coverage. The API group uses four work-stealing workers because it contains a
 single large package. The workspace shards also include
 quickstart; its integration-lane execution retains the smoke-test artifacts.
 Each measured source tree has independent line and branch coverage floors, or the
