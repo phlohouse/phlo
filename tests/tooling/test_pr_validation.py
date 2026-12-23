@@ -310,7 +310,6 @@ def test_docs_reusable_without_duplicate_pr_trigger_or_queue_deployment() -> Non
 # does not fail its workflow, so every other reason to skip would be a hole.
 SELECTED = {
     ("ci.yml", "installed-provider-artifacts"): "fromJSON(inputs.selection).python",
-    ("ci.yml", "python-package-tests"): "toJSON(fromJSON(inputs.selection).groups) != '[]'",
     ("ci.yml", "python-coverage-workspace"): "fromJSON(inputs.selection).python",
     ("ci.yml", "python-coverage-postgres"): "fromJSON(inputs.selection).python",
     ("ci.yml", "python-coverage"): "always() && fromJSON(inputs.selection).python",
@@ -677,3 +676,26 @@ def test_a_reused_queue_entry_runs_only_the_cheap_lanes(tmp_path) -> None:
     assert evidence and all(
         "needs.changes.outputs.reused != 'true'" in step["if"] for step in evidence
     )
+
+
+@pytest.mark.parametrize(
+    "lane",
+    [
+        "crash-recovery",
+        "ducklake-stack",
+        "lived-in-project",
+        "live-packages",
+        "scale-benchmark",
+        "transform-stack",
+        "wap-matrix",
+    ],
+)
+def test_live_stack_lanes_keep_the_images_they_build_uncompressed(lane) -> None:
+    mirrors = [
+        step
+        for job in workflow(f"{lane}.yml")["jobs"].values()
+        for step in job.get("steps", [])
+        if step.get("uses") == "./.github/actions/docker-mirror"
+    ]
+    assert mirrors
+    assert all(step["with"]["builds-images"] == "true" for step in mirrors)

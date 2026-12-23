@@ -164,7 +164,13 @@ def main() -> None:
         + "Local success is not CI acceptance. No Docker or scanners are provisioned.",
         flush=True,
     )
-    for command in quick_commands(selection, paths) if args.quick else commands(selection):
+    planned = quick_commands(selection, paths) if args.quick else commands(selection)
+    if args.quick:
+        planned.insert(0, ["python3", "scripts/check_new_suppressions.py", "--base", args.base])
+    # npm's own error for a missing install is a page of module paths.
+    if selection["frontend"] and not (select_ci.ROOT / OBSERVATORY / "node_modules").is_dir():
+        planned.insert(0, ["make", "setup-js"])
+    for command in planned:
         print("$ " + shlex.join(command), flush=True)
         if not args.dry_run:
             subprocess.run(command, cwd=select_ci.ROOT, check=True)

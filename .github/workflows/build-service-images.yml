@@ -34,7 +34,8 @@ jobs:
       packages: write
     strategy:
       fail-fast: false
-      max-parallel: 8
+      # A rehearsal must leave runners for the checks a merge waits for.
+      max-parallel: ${{ github.event_name == 'pull_request' && 3 || 8 }}
       matrix:
         target: ${{ fromJSON(inputs.targets) }}
         architecture:

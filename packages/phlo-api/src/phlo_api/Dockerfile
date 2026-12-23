@@ -59,7 +59,8 @@ COPY --from=phlo-build-context /opt/phlo-build-context/wheelhouse /opt/phlo-whee
 # Keep the if block outside an && chain, which would disable set -e inside it.
 # Dependencies resolve with if-necessary-or-explicit: some extras pull in
 # packages that only publish pre-releases (OpenTelemetry semantic conventions).
-# uv's cache goes in the same step: a later one would only hide it in the image.
+# uv's cache goes in the same step: installed files are linked to it, so removing it in a
+# later step hides them from vulnerability scanners.
 RUN set -eux; \
     PHLO_REQUIREMENT="phlo"; \
     if [ -n "$PHLO_VERSION" ]; then PHLO_REQUIREMENT="phlo==$PHLO_VERSION"; fi; \
