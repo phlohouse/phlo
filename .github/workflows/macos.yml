@@ -123,7 +123,7 @@ jobs:
           echo "9d588af1889c81152e0acb57e6408520e11f2104b88ad0cb543a2bc83541f40b  $settings" | shasum -a 256 -c -
           store='docker: {features: {buildkit: true, containerd-snapshotter: false}}'
           sed -i '' "s/^docker: {}$/$store/" "$settings"
-          colima start --cpu 4 --memory 12 --disk 60
+          colima start --vm-type vz --cpu 4 --memory 12 --disk 60
           docker info --format 'os={{.OperatingSystem}} arch={{.Architecture}} store={{.Driver}}'
           docker info --format '{{.Driver}}' | grep -qx overlay2
           docker compose version
