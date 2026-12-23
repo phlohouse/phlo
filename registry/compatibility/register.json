@@ -621,6 +621,15 @@
       "replacement": "POST /api/v1/changes",
       "decision": "A model is changed through /api/v1/changes, which every engine can try, put live and undo (ADR 0147). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
       "without_deprecation": true
+    },
+    {
+      "surface": "python",
+      "subject": "phlo.transform",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "A .sql model for Phlo Transform or dbt",
+      "decision": "phlo.transform.sql reported success without running its SQL, so no working use of it exists. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
     }
   ]
 }

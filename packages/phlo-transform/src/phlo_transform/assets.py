@@ -45,7 +45,6 @@ from phlo.config.transformation import active_transformation_provider
 from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError
 from phlo.logging import get_logger
 from phlo.run_evidence.declared import evidence_providers_tag
-from phlo.transform import get_transform_assets
 from phlo.wap_approval import model_approval
 
 from phlo_transform.binary import binary_capabilities, require_feature, run_json
@@ -813,15 +812,9 @@ def build_workspace_asset_specs(
 
 
 def build_transform_asset_specs(project_root: Path | None = None) -> list[AssetSpec]:
-    """Return every transform asset: Python declarations plus workspace models.
-
-    ``phlo.transform.sql`` declarations are ordinary Python assets and stay
-    available regardless of which execution engine owns SQL workspaces. The
-    native workspace contributes assets only when it is the active provider.
-    """
+    """Return one asset per workspace model, when this is the active provider."""
 
     root = resolve_project_root(project_root)
-    specs = list(get_transform_assets())
     settings = get_settings(root)
     if not provider_is_active(root):
         logger.info(
@@ -829,9 +822,8 @@ def build_transform_asset_specs(project_root: Path | None = None) -> list[AssetS
             active_provider=active_transformation_provider(root),
             workspace=settings.root,
         )
-        return specs
-    specs.extend(build_workspace_asset_specs(root, settings))
-    return specs
+        return []
+    return build_workspace_asset_specs(root, settings)
 
 
 __all__ = [
