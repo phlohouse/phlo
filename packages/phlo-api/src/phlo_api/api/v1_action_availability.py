@@ -22,7 +22,7 @@ from phlo_api.api.v1_branch_workflows import _check_job_names, _require_branch_a
 from phlo_api.api.v1_jobs import _require_single_replica_actions
 from phlo_api.api.v1_query import _workspace
 from phlo_api.api.v1_upload_ingestion import _require_load_runtime
-from phlo_api.errors import BackendUnavailableError
+from phlo_api.errors import BackendUnavailableError, UnprocessableInputError
 from phlo_api.observatory_api.observatory_workflow_wizard import file_upload_source_kind
 from phlo_api.observatory_api.v1_preview import preview_catalog, resolve_trino_url
 from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, enforce_http_operation
@@ -282,7 +282,7 @@ async def v1_action_availability(
                 else "Authorization is unavailable."
             )
             actions[operation] = ActionAvailability(allowed=False, reason=reason)
-        except BackendUnavailableError as exc:
+        except (BackendUnavailableError, UnprocessableInputError) as exc:
             actions[operation] = ActionAvailability(allowed=False, reason=exc.message)
         except (ImportError, AttributeError, OSError, RuntimeError, ValueError):
             actions[operation] = ActionAvailability(

@@ -635,6 +635,25 @@ def test_merge_rejects_a_stale_expected_head_before_running_checks(
     assert not any("/history/merge" in path for path in calls["paths"])
 
 
+def test_a_store_without_branches_says_so(branch_api, monkeypatch: pytest.MonkeyPatch) -> None:
+    client, calls = branch_api
+    _enable_branch_mutations(monkeypatch)
+    monkeypatch.setattr(v1_branch_workflows, "tables_have_branches", lambda: False)
+
+    created = client.post(
+        "/api/v1/branches?env=prod",
+        headers={"Idempotency-Key": "create-prod-feature"},
+        json={"name": "prod-new", "from_ref": "main"},
+    )
+    compared = client.get("/api/v1/branches/prod-feature/diff?env=prod&target=main")
+
+    for response in (created, compared):
+        assert response.status_code == 422
+        assert "no branches" in response.json()["error"]["message"]
+    # A Nessie that happens to run would have created the branch.
+    assert calls["paths"] == []
+
+
 def test_signed_merge_rechecks_exact_heads_and_records_the_result(
     branch_api, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -689,6 +708,56 @@ def test_signed_merge_rechecks_exact_heads_and_records_the_result(
     assert consumed == [("sig-123", "branch.merge", "prod:prod-feature->main", "p2:p3")]
     assert events[0]["signature_id"] == "sig-123"
     assert len([path for path in calls["paths"] if path.endswith("/history/merge")]) == 2
+
+
+def test_a_merge_refused_before_it_starts_can_be_asked_for_again(
+    branch_api, monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    client, _ = branch_api
+    remembering = v1_branch_workflows.replay_or_execute_async
+    _enable_branch_mutations(monkeypatch)
+    monkeypatch.setattr(v1_branch_workflows, "replay_or_execute_async", remembering)
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+
+    async def passing_checks(**kwargs):
+        return _passing_checks()
+
+    monkeypatch.setattr(v1_branch_workflows, "_premerge_checks", passing_checks)
+    # The settings change while the first merge checks, and not again.
+    revisions = iter([1, 2, 2, 2])
+    monkeypatch.setattr(
+        v1_branch_workflows,
+        "load_operational_settings",
+        lambda: SimpleNamespace(
+            require_merge_reason=False,
+            second_gold_reviewer=False,
+            settings_revision=next(revisions),
+        ),
+    )
+    from phlo_api.api import v1_admin_identity
+
+    monkeypatch.setattr(v1_admin_identity, "_authority", object)
+    monkeypatch.setattr(v1_admin_identity, "_consume_signature", lambda *args, **kwargs: None)
+    monkeypatch.setattr(v1_admin_identity, "_action_audit", lambda **kwargs: None)
+
+    responses = [
+        client.post(
+            "/api/v1/branches/prod-feature/merge?env=prod",
+            headers={"Idempotency-Key": f"merge-attempt-{attempt}"},
+            json={
+                "target": "main",
+                "expected_source_hash": "p2",
+                "expected_target_hash": "p3",
+                "signature_id": "sig-123",
+                "message": "Reviewed schema update",
+            },
+        )
+        for attempt in (1, 2)
+    ]
+
+    assert "Governance settings changed" in responses[0].text
+    assert responses[1].status_code == 200, responses[1].text
+    assert responses[1].json()["status"] == "succeeded"
 
 
 def test_signed_schema_merge_binds_the_signature_to_durable_decisions(

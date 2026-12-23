@@ -231,8 +231,18 @@ _register_observatory_routers()
 
 @app.exception_handler(PhloApiError)
 async def _phlo_api_error_handler(request: Request, exc: PhloApiError) -> JSONResponse:
-    """Serialize typed API errors into the shared envelope and status."""
-    del request
+    """Serialize typed API errors into the shared envelope and status.
+
+    The caller gets a safe message, so the log is the only place that can say
+    what a failing backend answered.
+    """
+    if exc.status_code >= 500 and exc.__cause__ is not None:
+        logger.warning(
+            "api_backend_failed",
+            path=request.url.path,
+            message_shown=exc.message,
+            error=f"{type(exc.__cause__).__name__}: {exc.__cause__}",
+        )
     return JSONResponse(status_code=exc.status_code, content=error_envelope(exc))
 
 

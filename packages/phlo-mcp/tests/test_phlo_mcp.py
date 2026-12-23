@@ -117,24 +117,6 @@ def test_api_client_wraps_observability_routes(monkeypatch) -> None:
             return _FakeResponse([{"title": "No alerts"}])
         if url.endswith("/dashboards"):
             return _FakeResponse([{"title": "ClickStack", "url": "http://example.test"}])
-        if "/api/v1/logs/runs/" in url:
-            return _FakeResponse(
-                {
-                    "entries": [
-                        {
-                            "timestamp": "2026-01-01T00:00:00Z",
-                            "level": "info",
-                            "message": "materialization started",
-                            "metadata": {
-                                "service": "dagster",
-                                "asset_key": "silver/orders",
-                                "trace_id": "abc123",
-                            },
-                        }
-                    ],
-                    "has_more": False,
-                }
-            )
         if "/api/v1/observability/traces/runs/" in url:
             return _FakeResponse(
                 [
@@ -222,7 +204,6 @@ def test_api_client_wraps_observability_routes(monkeypatch) -> None:
     assert client.get_service_status("prod")["items"][0]["id"] == "trino"
     assert client.get_recent_alerts(limit=3)[0]["title"] == "No alerts"
     assert client.get_dashboard_links()[0]["title"] == "ClickStack"
-    assert client.get_run_logs("run-123")["entries"][0]["metadata"]["trace_id"] == "abc123"
     assert client.get_run_trace_spans("run-123")[0]["span_id"] == "root"
     assert (
         client.get_trace_spans(
@@ -373,7 +354,6 @@ def test_api_client_wraps_operational_routes(monkeypatch) -> None:
         partitions=["2026-04-26"],
         idempotency_key="key-4",
     )
-    client.list_partitions("silver/orders", "staging", limit=5)
 
     assert [post["url"] for post in seen_posts] == [
         "http://example.test/api/v1/authoring/workflows",
@@ -419,12 +399,7 @@ def test_api_client_wraps_operational_routes(monkeypatch) -> None:
             "partitions": ["2026-04-26"],
         },
     ]
-    assert seen_gets == [
-        (
-            "http://example.test/api/v1/assets/silver/orders/partitions",
-            {"env": "staging", "limit": 5},
-        ),
-    ]
+    assert seen_gets == []
 
 
 def test_actions_generate_distinct_idempotency_keys_when_caller_omits_one(monkeypatch) -> None:
@@ -576,31 +551,6 @@ def test_search_contracts_propagates_api_errors(monkeypatch) -> None:
     assert client.search_contracts("orders") == {"error": "unavailable"}
 
 
-def test_follow_run_logs_flushes_final_sse_event(monkeypatch) -> None:
-    class _FakeStream:
-        def __enter__(self):  # noqa: ANN204
-            return self
-
-        def __exit__(self, *args):  # noqa: ANN002
-            return None
-
-        def raise_for_status(self) -> None:
-            return None
-
-        def iter_lines(self):  # noqa: ANN201
-            return iter(["event: log", 'data: {"message":"done"}'])
-
-    monkeypatch.setattr(
-        "phlo_mcp.api_client.httpx.stream",
-        lambda *args, **kwargs: _FakeStream(),  # noqa: ARG005
-    )
-    client = PhloApiClient(McpConfig(api_base_url="http://example.test"))
-
-    assert client.follow_run_logs("run-123")["events"] == [
-        {"event": "log", "data": {"message": "done"}}
-    ]
-
-
 def test_create_server_registers_expected_tools() -> None:
     server = create_server(McpConfig())
 
@@ -620,6 +570,8 @@ def test_create_server_registers_expected_tools() -> None:
         "get_run",
         "get_materialization_history",
         "get_run_logs",
+        "explain_run",
+        "list_failures",
         "get_run_trace_spans",
         "list_metrics",
         "query_metrics",
@@ -632,6 +584,7 @@ def test_create_server_registers_expected_tools() -> None:
         "get_asset_materialization_trace",
         "render_materialization_trace_tree",
         "render_run_trace_tree",
+        "list_environments",
         "list_assets",
         "get_asset",
         "list_workflows",
@@ -641,11 +594,22 @@ def test_create_server_registers_expected_tools() -> None:
         "search_assets",
         "search_contracts",
         "search_runs",
-        "search_run_logs",
-        "follow_run_logs",
         "get_quality_results",
         "get_lineage",
         "diff_schema",
+        "list_jobs",
+        "list_schedules",
+        "list_partitions",
+        "list_loads",
+        "list_checked_runs",
+        "list_branches",
+        "diff_branch",
+        "list_incidents",
+        "get_incident",
+        "get_table_history",
+        "get_table_access",
+        "list_models",
+        "get_model_source",
     ]
 
 
@@ -659,17 +623,15 @@ def test_create_server_hides_write_tools_by_default() -> None:
     assert "get_run_status" not in tool_names
 
 
-def test_create_server_registers_write_tools_only_with_auth() -> None:
-    unauthenticated = create_server(McpConfig(enable_write_tools=True))
-    authenticated = create_server(McpConfig(api_token="secret", enable_write_tools=True))
+def _tools(config: McpConfig) -> dict:
+    return {tool.name: tool for tool in create_server(config)._tool_manager.list_tools()}
 
-    unauthenticated_tool_names = [tool.name for tool in unauthenticated._tool_manager.list_tools()]
-    authenticated_tool_names = [tool.name for tool in authenticated._tool_manager.list_tools()]
 
-    assert "materialize_asset" not in unauthenticated_tool_names
-    assert "retry_failed_run" not in unauthenticated_tool_names
-    assert "get_run_status" not in unauthenticated_tool_names
-    assert authenticated_tool_names[-10:] == [
+def test_write_tools_need_the_gate_and_no_token() -> None:
+    # A project without sign-in has no token to give; the API decides who may write.
+    added = set(_tools(McpConfig(enable_write_tools=True))) - set(_tools(McpConfig()))
+
+    assert added == {
         "create_workflow",
         "validate_workflow",
         "validate_schema",
@@ -677,10 +639,166 @@ def test_create_server_registers_write_tools_only_with_auth() -> None:
         "retry_failed_run",
         "cancel_run",
         "backfill_asset",
-        "list_partitions",
-        "get_run_status",
         "install_plugin",
+        "set_schedule",
+        "decide_held_run",
+        "create_branch",
+        "delete_branch",
+        "create_incident",
+        "update_incident",
+        "save_model_draft",
+        "check_model_draft",
+    }
+
+
+class _Api:
+    """Answers GET routes from a table and records every request."""
+
+    def __init__(self, monkeypatch, replies: dict[str, object]) -> None:
+        self.replies = replies
+        self.seen: list[tuple[str, str, dict | None, dict | None]] = []
+        self.headers: list[dict[str, str]] = []
+        monkeypatch.setattr(
+            "phlo_mcp.api_client.httpx.get",
+            lambda url, params=None, **_: self.answer("GET", url, params, None),
+        )
+        monkeypatch.setattr(
+            "phlo_mcp.api_client.httpx.post",
+            lambda url, params=None, json=None, **_: self.answer("POST", url, params, json),
+        )
+
+        def request(method, url, *, params, json, headers, timeout):
+            self.headers.append(headers)
+            return self.answer(method, url, params, json)
+
+        monkeypatch.setattr("phlo_mcp.api_client.httpx.request", request)
+
+    def answer(self, method: str, url: str, params, json) -> httpx.Response:
+        path = httpx.URL(url).raw_path.decode().removeprefix("/api/v1")
+        self.seen.append((method, path, params, json))
+        reply = self.replies.get(path, {})
+        status = reply if isinstance(reply, int) else 200
+        body = {"detail": "refused"} if isinstance(reply, int) else reply
+        return httpx.Response(status, json=body, request=httpx.Request(method, url))
+
+
+_LINES = [
+    {"number": 1, "at": "t1", "level": "info", "source": "orders", "text": "started"},
+    {"number": 2, "at": "t2", "level": "error", "source": "orders", "text": "failed"},
+]
+
+
+def test_run_logs_come_from_the_run_itself(monkeypatch) -> None:
+    api = _Api(monkeypatch, {"/runs/run-1/lines": {"items": _LINES}})
+    tools = _tools(McpConfig())
+
+    page = tools["get_run_logs"].fn("run-1", "sandbox", level="problems", query="fail")
+    tree = tools["render_run_trace_tree"].fn("run-1", "sandbox")["tree"]
+
+    assert page["payload"]["items"] == _LINES
+    params = api.seen[0][2]
+    assert (params["env"], params["level"], params["q"]) == ("sandbox", "problems", "fail")
+    assert tree.index("orders: started") < tree.index("orders: failed")
+
+
+def test_a_log_that_cannot_be_read_is_named_and_hides_nothing_else(monkeypatch) -> None:
+    loads = {"items": [{"run_id": "run-1", "timestamp": "t1"}]}
+    _Api(monkeypatch, {"/runs/run-1/lines": 503, "/assets/orders/materializations": loads})
+    tools = _tools(McpConfig())
+
+    tree = tools["render_run_trace_tree"].fn("run-1", "sandbox")
+    inspected = tools["inspect_materialization"].fn("orders", "sandbox")
+
+    assert tree["error"]["code"] == "phlo.api.unavailable"
+    assert "tree" not in tree
+    assert inspected["events"] == loads["items"]
+    latest = inspected["latest_run"]
+    assert latest["log_error"]["code"] == "phlo.api.unavailable"
+    assert latest["log_summary"] is None
+
+
+def test_a_refused_environment_points_at_the_list_of_environments(monkeypatch) -> None:
+    _Api(monkeypatch, {"/assets": 403})
+
+    error = _tools(McpConfig())["list_assets"].fn("prod")["payload"]["error"]
+
+    assert error["code"] == "phlo.auth.forbidden"
+    assert "list_environments" in error["hint"]
+
+
+def test_the_api_picks_the_job_when_none_is_named(monkeypatch) -> None:
+    api = _Api(monkeypatch, {"/assets/orders/materialization-estimate": {"job_name": "daily"}})
+    tools = _tools(McpConfig(enable_write_tools=True))
+
+    tools["materialize_asset"].fn("orders", "sandbox")
+    tools["backfill_asset"].fn("orders", "sandbox", partitions=["2026-01-01"])
+
+    posts = [json for method, _, _, json in api.seen if method == "POST"]
+    assert [post["job_name"] for post in posts] == ["daily", "daily"]
+    assert posts[1]["partition_set_name"] == "daily_partition_set"
+
+
+def test_nothing_starts_when_the_job_cannot_be_found(monkeypatch) -> None:
+    api = _Api(monkeypatch, {"/assets/orders/materialization-estimate": 404})
+
+    result = _tools(McpConfig(enable_write_tools=True))["materialize_asset"].fn("orders", "sandbox")
+
+    assert result["payload"]["error"]["code"] == "phlo.resource.not_found"
+    assert [method for method, *_ in api.seen] == ["GET"]
+
+
+@pytest.mark.parametrize(
+    "name,arguments",
+    [
+        ("set_schedule", {"schedule_id": "daily", "running": False}),
+        (
+            "decide_held_run",
+            {"logical_run_id": "run-1", "candidate": "abc", "decision": "approved"},
+        ),
+        ("delete_branch", {"name": "sandbox-x", "expected_hash": "abc"}),
+    ],
+)
+def test_an_unconfirmed_change_sends_nothing(monkeypatch, name, arguments) -> None:
+    api = _Api(monkeypatch, {"/schedules": {"items": [{"id": "daily", "status": "RUNNING"}]}})
+    tool = _tools(McpConfig(enable_write_tools=True))[name]
+
+    skipped = tool.fn("sandbox", **arguments)
+
+    assert skipped["payload"]["status"] == "skipped"
+    assert skipped["audit_context"]["dry_run"] is True
+    assert api.seen == []
+
+    done = tool.fn("sandbox", **arguments, confirmed=True)
+
+    assert done["audit_context"]["dry_run"] is False
+    assert api.headers[0]["Idempotency-Key"].startswith("phlo-mcp-")
+
+
+def test_a_schedule_is_stopped_only_from_the_state_it_was_seen_in(monkeypatch) -> None:
+    api = _Api(monkeypatch, {"/schedules": {"items": [{"id": "daily", "status": "RUNNING"}]}})
+    tool = _tools(McpConfig(enable_write_tools=True))["set_schedule"]
+
+    tool.fn("sandbox", "daily", running=False, confirmed=True)
+    unknown = tool.fn("sandbox", "weekly", running=False, confirmed=True)
+
+    method, path, _, body = api.seen[1]
+    assert (method, path) == ("POST", "/schedules/daily/pause")
+    assert body["expected_status"] == "RUNNING"
+    assert unknown["payload"]["error"]["code"] == "phlo.resource.not_found"
+
+
+def test_an_incident_change_names_the_version_it_was_read_at(monkeypatch) -> None:
+    api = _Api(monkeypatch, {})
+    tool = _tools(McpConfig(enable_write_tools=True))["update_incident"]
+
+    tool.fn("sandbox", "inc-1", 3, status="acknowledged")
+
+    assert api.seen == [
+        ("PATCH", "/incidents/inc-1", {"env": "sandbox"}, {"status": "acknowledged"})
     ]
+    assert api.headers[0]["If-Match"] == "3"
+    # Resolving needs a person's signature, so it is not offered.
+    assert "resolved" not in json.dumps(tool.parameters)
 
 
 def test_write_tool_returns_audit_context_without_token(monkeypatch, tmp_path: Path) -> None:
@@ -1111,8 +1229,15 @@ def test_canonical_unreachable_api_is_not_empty_inventory(monkeypatch) -> None:
         ("retry_failed_run", True),
         ("cancel_run", True),
         ("backfill_asset", True),
-        ("list_partitions", True),
-        ("get_run_status", True),
+        ("list_partitions", False),
+        ("get_run_logs", False),
+        ("explain_run", False),
+        ("render_run_trace_tree", False),
+        ("list_branches", False),
+        ("get_table_history", False),
+        ("decide_held_run", True),
+        ("delete_branch", True),
+        ("save_model_draft", True),
     ],
 )
 def test_environment_scoped_tools_require_a_valid_env(name, write_tool) -> None:
@@ -1179,7 +1304,10 @@ def test_install_snippet_runs_the_server_through_uv_for_a_uv_project(tmp_path, m
 
     (tmp_path / "pyproject.toml").write_text("[project]\n")
     (tmp_path / "uv.lock").touch()
+    writing = cli_plugin._server_launch(subfolder, write_tools=True)
+    assert writing["args"][-1] == "--enable-write-tools"
     launch = cli_plugin._server_launch(subfolder)
+    assert "--enable-write-tools" not in launch["args"]
     assert launch["command"] == "uv"
     assert launch["args"][:4] == expected
 

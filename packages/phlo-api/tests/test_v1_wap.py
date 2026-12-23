@@ -594,6 +594,21 @@ def test_approval_refuses_stale_unexplained_or_foreign_decisions(wap_api, env, b
     assert WapApprovals(root).read("prod-one", "p1") is None
 
 
+def test_a_refused_decision_leaves_the_run_open_to_the_next_one(wap_api, monkeypatch):
+    client, runs, _, root, _ = wap_api
+    monkeypatch.setattr(v1_wap, "_audit_callback", lambda actor, **kwargs: lambda result: None)
+    _write_report(root, runs[0], **_held())
+    statuses = [
+        client.post(
+            "/api/v1/wap/runs/prod-one/approval?env=prod",
+            headers={"Idempotency-Key": f"decide-{candidate}"},
+            json={"decision": "approved", "candidate": candidate},
+        ).status_code
+        for candidate in ("p0", "p1")
+    ]
+    assert statuses == [409, 200]
+
+
 def test_approval_refuses_a_run_that_is_not_held(wap_api):
     client, runs, _, root, _ = wap_api
     _write_report(root, runs[0], status="promoted")

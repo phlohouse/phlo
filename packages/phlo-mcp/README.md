@@ -4,9 +4,10 @@ MCP server for Phlo observability and lakehouse operations.
 
 ## Overview
 
-`phlo-mcp` exposes curated read-only MCP tools over Phlo's observability and
-operator surfaces. It sits on top of `phlo-api` and gives MCP clients a stable,
-agent-friendly surface for lakehouse inspection.
+`phlo-mcp` gives an agent the tools to read a running lakehouse and, when you
+turn them on, to change it. Every tool calls `phlo-api`, so the API decides what
+the caller may do. The tools work the same on a puddle, a pond and a lake, except that
+only a lake's tables have branches.
 
 ## Install
 
@@ -16,50 +17,39 @@ uv pip install -e packages/phlo-mcp
 
 ## Exposed tools
 
-- `list_assets`
-- `get_asset`
-- `list_runs`
-- `get_run`
-- `get_platform_health`
-- `list_plugins`
-- `get_service_status`
-- `get_recent_alerts`
-- `get_dashboard_links`
-- `get_operation_context`
-- `get_logs_query_link`
-- `get_metrics_query_link`
-- `get_materialization_history`
-- `get_run_logs`
-- `get_run_trace_spans`
-- `get_trace_spans`
-- `render_trace_spans_tree`
-- `inspect_materialization`
-- `get_asset_materialization_trace`
-- `render_materialization_trace_tree`
-- `render_run_trace_tree`
-- `list_metrics`
-- `query_metrics`
-- `list_query_tables`
-- `describe_query_table`
-- `run_query`
+| To | Tools |
+|---|---|
+| Find your way around | `list_environments`, `list_assets`, `get_asset`, `search_assets`, `list_jobs`, `list_workflows`, `list_templates`, `list_plugins` |
+| Find out why something failed | `list_failures`, `explain_run`, `get_run_logs`, `list_runs`, `get_run`, `search_runs` |
+| Look at what was loaded | `list_loads`, `list_partitions`, `get_materialization_history`, `inspect_materialization`, `get_table_history` |
+| Check quality and contracts | `get_quality_results`, `search_contracts`, `diff_schema`, `get_lineage` |
+| Query data and metrics | `list_metrics`, `query_metrics`, `list_query_tables`, `describe_query_table`, `run_query` |
+| See branches, held runs and access | `list_branches`, `diff_branch`, `list_checked_runs`, `get_table_access` |
+| Read SQL models | `list_models`, `get_model_source` |
+| Follow incidents and schedules | `list_incidents`, `get_incident`, `list_schedules` |
+| Check the platform | `get_platform_health`, `get_service_status`, `get_recent_alerts`, `get_dashboard_links`, `get_logs_query_link`, `get_metrics_query_link`, `list_operations`, `get_operation_context`, `run_doctor`, `lint_project` |
+| Read traces | `get_run_trace_spans`, `get_trace_spans`, `render_trace_spans_tree`, `get_asset_materialization_trace`, `render_materialization_trace_tree`, `render_run_trace_tree` |
 
-The last five read the lakehouse's data. They need `env`, go through the same read-only path as the
-Query page, so access policies, masking, limits and the query audit apply, and return at most 100 rows.
-`list_metrics` and `query_metrics` need a [`semantic/` folder](../../docs/guides/define-metrics.md).
+The tools that query data go through the same read-only path as the Query page,
+so access policies, masking, limits and the query audit apply. They return at
+most 100 rows. `list_metrics` and `query_metrics` need a
+[`semantic/` folder](../../docs/guides/define-metrics.md).
 
-Optional guarded operational tools:
+These tools change things. They are off until you
+[turn them on](#turn-on-the-tools-that-change-things):
 
-- `materialize_asset`
-- `retry_failed_run`
-- `cancel_run`
-- `backfill_asset`
-- `list_partitions`
-- `create_workflow`
-- `validate_workflow`
-- `validate_schema`
-- `lint_project`
-- `install_plugin`
-- `get_run_status`
+| To | Tools |
+|---|---|
+| Run assets | `materialize_asset`, `backfill_asset`, `retry_failed_run`, `cancel_run`, `set_schedule` |
+| Approve or reject a held run | `decide_held_run` |
+| Work on branches | `create_branch`, `delete_branch` |
+| Record incidents | `create_incident`, `update_incident` |
+| Write workflows and models | `create_workflow`, `validate_workflow`, `validate_schema`, `save_model_draft`, `check_model_draft` |
+| Add a package | `install_plugin` |
+
+Merging a branch, resolving an incident and rolling a table back have no tool.
+Each needs a person's signature or a recent second sign-in factor, so a person
+does it in Observatory.
 
 Resources:
 
@@ -84,9 +74,9 @@ Resources:
 ### Explicit-environment asset and run reads
 
 The canonical tools `list_assets`, `get_asset`, `list_runs`, and `get_run`
-require `env` to name an environment the project declares (for example
-`prod` or `staging`). The client never supplies a default
-environment. These tools call `/api/v1/assets` and `/api/v1/runs` and return
+require `env` to name an environment the project declares.
+`list_environments` names them and says which one is the default. The client
+never supplies one itself. These tools call `/api/v1/assets` and `/api/v1/runs` and return
 the unchanged API object inside `payload`, alongside `api_base_url`.
 The corresponding environment resources return the API object directly.
 Asset detail accepts slash-separated IDs such as `silver/orders`.
@@ -133,12 +123,18 @@ environment:
 - `phlo://runtime/environments/{env}/schemas/{asset_id}` returns the asset's
   columns, column lineage, and schema source.
 
+- `get_run_logs` returns a run's own log, which every stack records. `level`
+  is `problems`, `info` or `debug`, `query` finds text, and `after` and `before`
+  page by line number.
+- `explain_run` returns why a run ended as it did: the cause with its file and
+  line, and what each asset did. `list_failures` groups the last day's failures
+  by cause.
+
 `list_operations`, `get_operation_context`, and
 `phlo://runtime/operations/{operation_id}` are project-scoped and take no `env`.
 
-Run-level and materialization tools rely on the backing `phlo-api` having access
-to Dagster asset history, Loki log queries, and ClickStack OTEL trace storage.
-Trace tools can be filtered by run id, asset key, job name, service name, span
+The tools that return spans need a trace store, such as ClickStack, behind
+`phlo-api`. Trace tools can be filtered by run id, asset key, job name, service name, span
 name, status code, and start/end time.
 Resource URIs are read-only and deterministic so MCP clients can attach Phlo
 runtime context without invoking parameterized tools.
@@ -154,10 +150,11 @@ When real spans are available, rendered trees include:
 
 ## Usage
 
-Start a backing API first:
+The API must be running first. A pond and a lake start it. A puddle gets it with
+one command, with or without Observatory:
 
 ```bash
-uv run --package phlo-api uvicorn phlo_api.main:app --host 127.0.0.1 --port 4000
+uv run phlo services add phlo-api
 ```
 
 Run the MCP server over stdio:
@@ -174,26 +171,33 @@ phlo-mcp \
   --api-token "$PHLO_API_TOKEN"
 ```
 
-Guarded operational tools are disabled by default. To expose asset
-materialization, retry, cancel, backfill, and authoring tools, set
-`PHLO_MCP_ENABLE_WRITE_TOOLS=true` or pass `--enable-write-tools` with an API
-token. Write tools return structured `audit_context` metadata and default to
-`dry_run=true` where supported. `phlo-api` enforces scopes, idempotency keys,
-rate limits, and API-side audit logging before dispatching live Dagster
-operations through the `phlo-dagster` capability adapter.
+### Turn on the tools that change things
 
-The asset and run write tools, `list_partitions`, and `get_run_status` require
-`env`:
+Set `PHLO_MCP_ENABLE_WRITE_TOOLS=true`, or pass `--enable-write-tools`. To put it
+in your client's configuration, run
+`uv run phlo mcp install claude-code --enable-write-tools`.
 
-- `materialize_asset` requires a `job_name` that contains the asset.
-- `backfill_asset` requires `job_name` and `partition_set_name`. Its
-  `selection` is `explicit` (with `partitions`), `latest`, or `all`.
-- `backfill_asset`, `retry_failed_run`, and `cancel_run` run live only with
-  `dry_run=false` and `confirmed=true`. `cancel_run` defaults to a dry run.
+A project without sign-in needs no token. With sign-in, give the server a token
+that has the [scopes](#scopes) below. `phlo-api` checks scopes, rate limits and
+repeated requests, and writes every change to its audit log. Each tool also
+returns what it did as `audit_context`.
+
+- `materialize_asset`, `backfill_asset`, `retry_failed_run` and `cancel_run` only
+  check the request until you pass `dry_run=false`. All but the first also need
+  `confirmed=true`.
+- `set_schedule`, `decide_held_run` and `delete_branch` do nothing until you pass
+  `confirmed=true`.
+- `materialize_asset` and `backfill_asset` run in the job the API picks for the
+  asset. Pass `job_name` to choose another.
+- `backfill_asset` takes `selection`: `explicit` (with `partitions`), `latest`
+  or `all`.
 - `retry_failed_run` retries from the failure. Other retry strategies are not
   available.
 - When `idempotency_key` is omitted, the client generates a new key for each
   call. Pass your own key so that a repeated call replays the first result.
+- `save_model_draft` keeps a draft next to the model and does not change the file.
+- `check_model_draft` needs a project whose models run on Trino. On a puddle or a
+  pond, change the model's file and run `phlo try run`.
 - `install_plugin` plans the install, then applies exactly that plan.
 
 HTTP and SSE transports accept loopback binds only (`127.0.0.1` or `::1`).
@@ -201,16 +205,14 @@ HTTP and SSE transports accept loopback binds only (`127.0.0.1` or `::1`).
 MCP clients. For remote access, keep MCP bound to loopback and put an
 authenticated reverse proxy in front of it.
 
-Required scopes:
+### Scopes
 
 | Tool | Scope |
 |---|---|
-| read/inspect/search/log/trace tools | `lakehouse:read` |
-| `list_metrics`, `query_metrics`, `list_query_tables`, `describe_query_table`, `run_query` | `lakehouse:read` |
-| `materialize_asset`, `retry_failed_run`, `cancel_run`, `backfill_asset` | `lakehouse:operate` |
-| `create_workflow`, `validate_workflow`, `validate_schema`, `lint_project` | `project:write` |
+| Every tool that only reads | `lakehouse:read` |
+| `materialize_asset`, `backfill_asset`, `retry_failed_run`, `cancel_run`, `set_schedule`, `decide_held_run`, `create_branch`, `delete_branch`, `create_incident`, `update_incident` | `lakehouse:operate` |
+| `create_workflow`, `validate_workflow`, `validate_schema`, `lint_project`, `save_model_draft`, `check_model_draft` | `project:write` |
 | `install_plugin` | `admin` |
-| `list_partitions`, `get_run_status` | `lakehouse:read` |
 
 Claude Code example:
 
@@ -228,7 +230,8 @@ Claude Code example:
 Example prompts once connected:
 
 - "Get the latest materializations for `silver/orders` in prod."
-- "Fetch logs for run `abc-123`."
+- "What failed today, and why?"
+- "Show the problems in the log of run `abc-123`."
 - "Inspect the latest materialization for `silver/orders`."
 - "Get the latest materialization trace for `silver/orders`."
 - "Render the materialization trace tree for `silver/orders`."
@@ -277,15 +280,14 @@ which is ignored by git.
 When the configured observability backend requires credentials, pass them to
 the backing `phlo-api` process with that backend's environment variables.
 
-To verify guarded write-tool registration without calling mutation endpoints:
+To verify write-tool registration without calling mutation endpoints:
 
 ```bash
 uv run python packages/phlo-mcp/tests/smoke_stack.py \
-  --enable-write-tools \
-  --api-token "$PHLO_MCP_SMOKE_API_TOKEN"
+  --enable-write-tools
 ```
 
-To call guarded write tools in dry-run mode, add `--exercise-write-tools` and
+To call write tools in dry-run mode, add `--exercise-write-tools` and
 `--start-stack`, or provide `--asset-key` when testing an existing project.
 This requires the backing `phlo-api` write endpoints to be available.
 Environment-scoped checks use `--env` (default `prod`). The materialisation
@@ -295,7 +297,6 @@ check launches `--job-name` (default `__ASSET_JOB`, the Dagster asset job).
 uv run python packages/phlo-mcp/tests/smoke_stack.py \
   --start-stack \
   --enable-write-tools \
-  --api-token "$PHLO_MCP_SMOKE_API_TOKEN" \
   --exercise-write-tools
 ```
 

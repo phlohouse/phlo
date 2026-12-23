@@ -164,6 +164,20 @@ def test_one_command_adds_and_starts_a_service_and_one_removes_it(project: Path)
     assert "services" not in yaml.safe_load((project / "phlo.yaml").read_text())
 
 
+def test_the_api_alone_may_be_called(project: Path, services) -> None:
+    port = {"PHLO_API_PORT": {"default": str(free_port())}}
+    services["phlo-api"] = _service("phlo-api", "PHLO_API_PORT", env_vars=port)
+
+    added = _phlo("services", "add", "phlo-api")
+
+    assert added.exit_code == 0, added.output
+    config = yaml.safe_load((project / "phlo.yaml").read_text())
+    # Without this the API answers every request with 401.
+    assert config["authentication"] and config["environments"]
+    assert config["services"]["enabled"] == ["phlo-api"]
+    assert "No sign-in" in added.output
+
+
 def test_stopped_services_are_listed_and_start_again(project: Path) -> None:
     _phlo("services", "add", "screen")
     assert _phlo("services", "stop").exit_code == 0

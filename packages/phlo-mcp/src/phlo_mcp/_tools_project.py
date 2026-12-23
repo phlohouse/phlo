@@ -14,12 +14,18 @@ from phlo_mcp.tracing import trace_tool
 def _register_project_tools(client: PhloApiClient, mcp: MCPServer) -> None:
     @mcp.tool()
     @trace_tool
+    def list_environments() -> dict[str, Any]:
+        """List the project's environments and its default. Other tools take one as env."""
+        return {"api_base_url": client.api_base_url, "payload": client.list_environments()}
+
+    @mcp.tool()
+    @trace_tool
     def list_assets(
         env: Environment,
         limit: Annotated[int, Field(ge=1, le=500)] = 100,
         cursor: str | None = None,
     ) -> dict[str, Any]:
-        """List canonical assets in prod or staging. No free-text search is supported."""
+        """List canonical assets. No free-text search is supported."""
         return {
             "api_base_url": client.api_base_url,
             "payload": client.list_assets(env, limit=limit, cursor=cursor),
@@ -28,7 +34,7 @@ def _register_project_tools(client: PhloApiClient, mcp: MCPServer) -> None:
     @mcp.tool()
     @trace_tool
     def get_asset(asset_id: str, env: Environment) -> dict[str, Any]:
-        """Read canonical asset detail in prod or staging."""
+        """Read canonical asset detail."""
         return {"api_base_url": client.api_base_url, "payload": client.get_asset(asset_id, env)}
 
     @mcp.tool()
@@ -69,7 +75,7 @@ def _register_project_tools(client: PhloApiClient, mcp: MCPServer) -> None:
     def search_assets(
         query: str, env: Environment, limit: int = 20, cursor: str | None = None
     ) -> dict[str, Any]:
-        """Search assets in prod or staging by ID, description, group, owner, or source."""
+        """Search assets by ID, description, group, owner, or source."""
         payload = client.search_assets(query, env, limit=limit, cursor=cursor)
         return {"api_base_url": client.api_base_url, "query": query, "payload": payload}
 
@@ -88,50 +94,16 @@ def _register_project_tools(client: PhloApiClient, mcp: MCPServer) -> None:
         limit: Annotated[int, Field(ge=1, le=100)] = 20,
         cursor: str | None = None,
     ) -> dict[str, Any]:
-        """Search the newest runs in prod or staging; without a query, list them."""
+        """Search the newest runs; without a query, list them."""
         payload = client.search_runs(env, query, limit=limit, cursor=cursor)
         return {"api_base_url": client.api_base_url, "query": query, "payload": payload}
-
-    @mcp.tool()
-    @trace_tool
-    def search_run_logs(
-        run_id: str,
-        query: str,
-        regex: str | None = None,
-        since: str | None = None,
-        until: str | None = None,
-        cursor: str | None = None,
-        limit: int = 200,
-    ) -> dict[str, Any]:
-        """Search logs for one run using text and optional regex filters."""
-        payload = client.search_run_logs(
-            run_id,
-            query=query,
-            regex=regex,
-            since=since,
-            until=until,
-            cursor=cursor,
-            limit=limit,
-        )
-        return {"api_base_url": client.api_base_url, "run_id": run_id, "payload": payload}
-
-    @mcp.tool()
-    @trace_tool
-    def follow_run_logs(run_id: str, timeout_seconds: int = 30) -> dict[str, Any]:
-        """Follow run logs through a bounded phlo-api Server-Sent Event stream."""
-        payload = client.follow_run_logs(
-            run_id,
-            timeout_seconds=timeout_seconds,
-            limit=min(max(timeout_seconds * 10, 1), 200),
-        )
-        return {"api_base_url": client.api_base_url, "run_id": run_id, "payload": payload}
 
     @mcp.tool()
     @trace_tool
     def get_quality_results(
         env: Environment, asset_key: str | None = None, run_id: str | None = None
     ) -> dict[str, Any]:
-        """Get quality check results in prod or staging, optionally filtered by asset or run."""
+        """Get quality check results, optionally filtered by asset or run."""
         payload = client.get_quality_results(env, asset_key=asset_key, run_id=run_id)
         return {"api_base_url": client.api_base_url, "payload": payload}
 
@@ -143,7 +115,7 @@ def _register_project_tools(client: PhloApiClient, mcp: MCPServer) -> None:
         direction: Literal["upstream", "downstream", "both"] = "both",
         depth: Annotated[int, Field(ge=1, le=10)] = 1,
     ) -> dict[str, Any]:
-        """Get bounded lineage around one asset in prod or staging."""
+        """Get bounded lineage around one asset."""
         payload = client.get_lineage(asset_key, env, direction=direction, depth=depth)
         return {"api_base_url": client.api_base_url, "asset_key": asset_key, "payload": payload}
 

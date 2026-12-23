@@ -3,7 +3,8 @@
 Starts a new project's default stack, runs the template pipeline, then
 launches ``phlo mcp serve`` the way an MCP client would (over stdio) and
 calls its tools. The assets and runs it returns are the ones the pipeline
-just produced.
+just produced. The tools that change things run without a token, as they do for
+a new project.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from typing import Any
 import pytest
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
-from phlo_testing.live import LiveProject, live_project
+from phlo_testing.live import LiveProject, live_project, wait_until
 
 pytestmark = [pytest.mark.integration, pytest.mark.live]
 
@@ -32,22 +33,45 @@ METRICS = """semantic_models:
 metrics:
   - {name: total_value, type: simple, measure: values, description: Sum of every value}
 """
+BROKEN = """import pandera.pandas as pa
+import phlo
+
+
+class Broken(pa.DataFrameModel):
+    id: int
+
+
+@phlo.ingest.dlt(table_name="broken", unique_key="id", group="csv", validation_schema=Broken)
+def broken(partition_date: str):
+    raise RuntimeError("source API said no")
+"""
 
 
 @pytest.fixture(scope="module")
 def project() -> Iterator[LiveProject]:
     with live_project("mcp", template="csv-batch", dev=True) as project:
+        project.write("workflows/ingestion/csv/broken.py", BROKEN)
         project.start(ready_timeout=900)
-        project.phlo("materialize", "--select", "*", timeout=900)
+        project.phlo("materialize", "dlt_events", timeout=900)
         project.write("semantic/events.yml", METRICS)
         yield project
 
 
-def _call(project: LiveProject, tool: str | None, arguments: dict[str, Any] | None = None) -> Any:
+def _call(
+    project: LiveProject,
+    tool: str | None,
+    arguments: dict[str, Any] | None = None,
+    *,
+    changes: bool = False,
+) -> Any:
     """Run one MCP session against the project: list tools, or call one."""
+    may_change = ["--enable-write-tools"] if changes else []
     server = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "phlo", "mcp", "serve", "--api-base-url", project.url("phlo-api")],
+        args=[
+            *("-m", "phlo", "mcp", "serve", "--api-base-url", project.url("phlo-api")),
+            *may_change,
+        ],
         cwd=str(project.directory),
     )
 
@@ -116,3 +140,83 @@ def test_an_agent_finds_a_table_and_queries_it(project: LiveProject) -> None:
 def test_an_agent_cannot_change_data(project: LiveProject) -> None:
     query = {"env": ENVIRONMENT, "sql": "delete from raw.events"}
     assert "read-only" in _call(project, "run_query", query)["payload"]["error"]["message"]
+
+
+def _change(project: LiveProject, tool: str, **arguments: Any) -> Any:
+    return _call(project, tool, arguments, changes=True)["payload"]
+
+
+def test_an_agent_finds_the_environment_it_must_name(project: LiveProject) -> None:
+    assert _call(project, "list_environments")["payload"]["default_environment"] == ENVIRONMENT
+    refused = _call(project, "list_assets", {"env": "prod"})["payload"]["error"]
+    assert "list_environments" in refused["hint"]
+
+
+def test_an_agent_finds_out_why_a_run_failed(project: LiveProject) -> None:
+    project.phlo("materialize", "dlt_broken", timeout=900, check=False)
+
+    def failed() -> dict[str, Any] | None:
+        page = _call(project, "list_runs", {"env": ENVIRONMENT, "status": "FAILURE"})
+        return next(iter(page["payload"]["items"]), None)
+
+    run = {"env": ENVIRONMENT, "run_id": wait_until(failed, describe="the failed run")["run_id"]}
+    assert "source API said no" in json.dumps(_call(project, "explain_run", run)["payload"])
+    problems = _call(project, "get_run_logs", {**run, "level": "problems"})["payload"]
+    assert "source API said no" in json.dumps(problems["items"])
+    assert "source API said no" in json.dumps(_call(project, "list_failures", {"env": ENVIRONMENT}))
+
+
+def test_an_agent_runs_an_asset_without_a_token(project: LiveProject) -> None:
+    asked = {"env": ENVIRONMENT, "asset_key_path": "dlt_events", "partition_key": "2025-01-16"}
+    checked = _change(project, "materialize_asset", **asked)
+    assert checked["result"]["status"] == "DRY_RUN"
+    run = _change(project, "materialize_asset", **asked, dry_run=False)["result"]["run_id"]
+
+    def finished() -> bool:
+        found = _call(project, "get_run", {"env": ENVIRONMENT, "run_id": run})["payload"]
+        assert found["status"] != "FAILURE", found
+        return found["status"] == "SUCCESS"
+
+    wait_until(finished, timeout=300, describe="the run the agent started")
+
+
+def test_a_refused_workflow_does_not_block_the_next_one(project: LiveProject) -> None:
+    asked = {"domain": "csv", "table": "events", "unique_key": "id", "provider": "dlt"}
+    for _ in range(2):
+        refused = _change(project, "create_workflow", **asked)["error"]
+        assert "already exist" in refused["message"]
+    made = _change(project, "create_workflow", **{**asked, "table": "gears"})
+    assert "workflows/ingestion/csv/gears.py" in made["files"]
+
+
+def test_an_agent_works_on_a_branch(project: LiveProject) -> None:
+    name = f"{ENVIRONMENT}-agent"
+    created = _change(project, "create_branch", env=ENVIRONMENT, name=name)
+    assert created["status"] == "succeeded", created
+    page = _call(project, "list_branches", {"env": ENVIRONMENT})["payload"]
+    (branch,) = [item for item in page["items"] if item["name"] == name]
+    asked = {"env": ENVIRONMENT, "name": name}
+    stale = _change(project, "delete_branch", **asked, expected_hash="0" * 64, confirmed=True)
+    assert "changed" in stale["error"]["message"]
+    deleted = _change(
+        project, "delete_branch", **asked, expected_hash=branch["hash"], confirmed=True
+    )
+    assert deleted["status"] == "succeeded", deleted
+
+
+def test_an_agent_reads_a_tables_history_and_records_an_incident(project: LiveProject) -> None:
+    history = _call(project, "get_table_history", {"env": ENVIRONMENT, "table": "raw.events"})
+    assert history["payload"]["snapshots"]["items"]
+    opened = _change(
+        project,
+        "create_incident",
+        env=ENVIRONMENT,
+        asset_id="dlt_events",
+        kind="freshness",
+        title="Events are late",
+        evidence_id="late-1",
+        evidence={"seen_by": "agent"},
+    )
+    change = {"env": ENVIRONMENT, "incident_id": opened["id"], "version": opened["version"]}
+    seen = _change(project, "update_incident", **change, status="acknowledged")
+    assert seen["status"] == "acknowledged"

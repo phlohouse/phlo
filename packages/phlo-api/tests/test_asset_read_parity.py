@@ -262,6 +262,14 @@ def test_rollback_failure_never_changes_disposable_table(
     )
 
 
+def test_a_refused_rollback_can_be_asked_for_again(rollback_data):
+    http, _, _, payload, _, _ = rollback_data
+    url = "/api/v1/tables/raw.events/rollback?env=staging"
+    stale = {**payload, "expected_metadata_location": "stale.json", "idempotency_key": "stale-one"}
+    assert http.post(url, json=stale).status_code == 409
+    assert http.post(url, json=payload).status_code == 200
+
+
 def test_snapshot_history_reports_actual_current_not_newest(rollback_data):
     http, catalogs, snapshots, payload, _, _ = rollback_data
     http.post("/api/v1/tables/raw.events/rollback?env=staging", json=payload).raise_for_status()

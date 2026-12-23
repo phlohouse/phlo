@@ -27,6 +27,8 @@ from pydantic import Field
 
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.operation_controls import (
+    MutationDeferred,
+    MutationRejected,
     audit_operation,
     enforce_rate_limit,
     load_operational_settings,
@@ -41,7 +43,13 @@ from phlo_api.branch_schema_resolution import (
     prepare_schema_resolutions,
     verify_schema_resolutions,
 )
-from phlo_api.errors import BackendUnavailableError, BadGatewayError, ConflictError, NotFoundError
+from phlo_api.errors import (
+    BackendUnavailableError,
+    BadGatewayError,
+    ConflictError,
+    NotFoundError,
+    UnprocessableInputError,
+)
 from phlo_api.observatory_api.http_client import backend_client
 from phlo_api.orchestrator_reads import active_read_model, require_feature
 from phlo_api.orchestrator_reads import call as orchestrator_call
@@ -216,6 +224,14 @@ def tables_have_branches() -> bool:
     return store is None or store.support.supports_refs
 
 
+def _require_table_branches() -> None:
+    """Refuse a branch that no table would be on, which a running Nessie would still create."""
+    if not tables_have_branches():
+        raise UnprocessableInputError(
+            "This project's tables have no branches: its table store keeps one live copy."
+        )
+
+
 def _base_url() -> str:
     configured = project_env_value("NESSIE_URL")
     if not configured:
@@ -288,6 +304,7 @@ def _validate_name(name: str, env: Environment) -> str:
 
 
 def _require_branch_actions() -> None:
+    _require_table_branches()
     settings = get_deployment_settings()
     if (
         shared_operation_controls() is None
@@ -562,7 +579,7 @@ def _consume_independent_review(payload: BranchMerge, expected: SignatureRequest
         or not payload.review_signature_id
         or payload.review_signature_id == payload.signature_id
     ):
-        raise HTTPException(
+        raise MutationDeferred(
             409, "Gold or unclassified changes require a different reviewer's MFA signature."
         )
     authority = v1_admin_identity._authority()
@@ -573,7 +590,9 @@ def _consume_independent_review(payload: BranchMerge, expected: SignatureRequest
         or member.principal_type != "user"
         or not {"admin", "operator"}.intersection(member.roles)
     ):
-        raise HTTPException(409, "The gold reviewer must be an active authorised human operator.")
+        raise MutationDeferred(
+            409, "The gold reviewer must be an active authorised human operator."
+        )
     reviewed = replace(expected, signer_subject=member.subject, meaning=SignatureMeaning.REVIEWED)
     review_id = payload.review_signature_id
     if not v1_admin_identity._identity_call(
@@ -581,7 +600,8 @@ def _consume_independent_review(payload: BranchMerge, expected: SignatureRequest
             payload.signature_id, expected, review=(review_id, reviewed)
         )
     ):
-        raise HTTPException(
+        # Neither signature is consumed unless both are valid.
+        raise MutationRejected(
             409, "Approval or independent review is missing, stale, reused or invalid."
         )
 
@@ -1162,6 +1182,7 @@ async def v1_branch_diff(
 ) -> BranchDiff:
     target = _target(request, env, allowed_query=frozenset({"env", "target"}))
     require_scope(request, "lakehouse:read")
+    _require_table_branches()
     source = await _scoped_reference(branch_name, env, target, branch_only=True)
     target_branch = await _scoped_reference(target_ref, env, target, branch_only=True)
     return await _diff(source, target_branch, env)
@@ -1269,7 +1290,7 @@ async def v1_branch_create(
 
     async def execute() -> dict[str, Any]:
         if await _reference(name) is not None:
-            raise HTTPException(status_code=409, detail="Branch already exists.")
+            raise MutationDeferred(status_code=409, detail="Branch already exists.")
         source = await _scoped_reference(from_ref, env, target_config)
         await _nessie(
             "POST",
@@ -1332,7 +1353,7 @@ async def v1_branch_delete(
     async def execute() -> dict[str, Any]:
         branch = await _scoped_reference(name, env, target_config, branch_only=True)
         if branch.hash != payload.expected_hash:
-            raise HTTPException(status_code=409, detail="Branch head changed; reload and retry.")
+            raise MutationDeferred(status_code=409, detail="Branch head changed; reload and retry.")
         await _nessie(
             "DELETE",
             f"/api/v1/trees/branch/{quote(branch.name, safe='')}",
@@ -1401,7 +1422,7 @@ async def v1_branch_rebase(
             source.hash != payload.expected_source_hash
             or target.hash != payload.expected_target_hash
         ):
-            raise HTTPException(status_code=409, detail="Branch head changed; reload and retry.")
+            raise MutationDeferred(status_code=409, detail="Branch head changed; reload and retry.")
         source_history, target_history = await asyncio.gather(
             _history(source.name, source.hash, limit=_HISTORY_LIMIT),
             _history(target.name, target.hash, limit=_HISTORY_LIMIT),
@@ -1413,7 +1434,9 @@ async def v1_branch_rebase(
             if (target_index := right_positions.get(commit.hash)) is not None
         ]
         if not common:
-            raise HTTPException(status_code=409, detail="Branches have no known common ancestor.")
+            raise MutationDeferred(
+                status_code=409, detail="Branches have no known common ancestor."
+            )
         _, source_ahead, target_behind = min(common)
         if not source_ahead:
             await _nessie(
@@ -1547,7 +1570,7 @@ async def v1_branch_checks(
     async def execute() -> dict[str, Any]:
         branch = await _scoped_reference(branch_name, env, target, branch_only=True)
         if branch.hash != payload.expected_hash:
-            raise HTTPException(status_code=409, detail="Branch head changed; reload and retry.")
+            raise MutationDeferred(status_code=409, detail="Branch head changed; reload and retry.")
         checks = await _premerge_checks(env=env, target=target, branch=branch)
         result = _check_result(checks)
         return {
@@ -1602,7 +1625,7 @@ async def v1_branch_trial_merge(
             source.hash != payload.expected_source_hash
             or target.hash != payload.expected_target_hash
         ):
-            raise HTTPException(status_code=409, detail="Branch head changed; reload and retry.")
+            raise MutationDeferred(status_code=409, detail="Branch head changed; reload and retry.")
         checks = await _premerge_checks(env=env, target=target_config, branch=source)
         if len(checks) != 3 or any(item.status != "passed" for item in checks):
             return {
@@ -1702,7 +1725,7 @@ async def v1_branch_merge(
             and target.name == target_config.nessie_ref
             and not payload.message.strip()
         ):
-            raise HTTPException(
+            raise MutationDeferred(
                 422,
                 "A non-blank reason is required for merges into the environment base reference.",
             )
@@ -1710,7 +1733,7 @@ async def v1_branch_merge(
             source.hash != payload.expected_source_hash
             or target.hash != payload.expected_target_hash
         ):
-            raise HTTPException(status_code=409, detail="Branch head changed; reload and retry.")
+            raise MutationDeferred(status_code=409, detail="Branch head changed; reload and retry.")
         checks = await _premerge_checks(env=env, target=target_config, branch=source)
         if len(checks) != 3 or any(item.status != "passed" for item in checks):
             return {
@@ -1754,7 +1777,7 @@ async def v1_branch_merge(
                 _scoped_reference(target.name, env, target_config, branch_only=True),
             )
             if current_source.hash != source.hash or current_target.hash != target.hash:
-                raise HTTPException(
+                raise MutationDeferred(
                     status_code=409, detail="Branch head changed during pre-merge checks."
                 )
             expected = SignatureRequest(
@@ -1775,7 +1798,7 @@ async def v1_branch_merge(
             async with _MERGE_LOCK:
                 current_settings = await to_thread.run_sync(load_operational_settings)
                 if current_settings.settings_revision != settings.settings_revision:
-                    raise HTTPException(409, "Governance settings changed; reload and retry.")
+                    raise MutationDeferred(409, "Governance settings changed; reload and retry.")
                 if independent_review:
                     await to_thread.run_sync(_consume_independent_review, payload, expected)
                 else:

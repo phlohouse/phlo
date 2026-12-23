@@ -52,6 +52,8 @@ uv run phlo services start
 uv run phlo services status
 ```
 
+If you want only the API, for example to [connect a coding agent](../getting-started/coding-agents.md), add `phlo-api` instead of `observatory`.
+
 To take Observatory out again, run `uv run phlo services remove observatory`. Your tables and runs stay.
 
 | If | Then |

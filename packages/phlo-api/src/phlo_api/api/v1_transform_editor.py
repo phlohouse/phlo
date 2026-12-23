@@ -329,7 +329,10 @@ async def v1_transform_model_compile(
         catalog = preview_catalog(env, ref)
         endpoint = resolve_trino_url()
     except PreviewUnavailable as exc:
-        raise BackendUnavailableError(str(exc)) from exc
+        raise BackendUnavailableError(
+            f"{exc} Drafts are checked on Trino. In a project without it, "
+            "change the model's file and run `phlo try run`."
+        ) from exc
     visible_sources = await _visible_sources(request, env)
     draft = await _call(
         "read_model_draft",

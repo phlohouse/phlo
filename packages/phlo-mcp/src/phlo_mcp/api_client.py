@@ -11,23 +11,28 @@ traces, and use fixed timeouts (10s GET, 30s POST).
 
 from __future__ import annotations
 
-import json
 import re
 import time
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import quote
 from uuid import uuid4
 
 import httpx
 from phlo.config_schema import EnvironmentId
+from pydantic import Field
 
 from phlo_mcp.config import McpConfig
 from phlo_mcp.errors import PhloMcpError, map_httpx_error
 from phlo_mcp.tracing import CanonicalTracer, get_tracer
 
-Environment = EnvironmentId
+Environment = Annotated[
+    EnvironmentId,
+    Field(description="One of the project's environments. list_environments names them."),
+]
 
 _RUNNING = {"queued", "running", "cancelling"}
+# Past the end of any log: "the lines before this one" are the newest lines.
+_LAST_LINE = 2**31
 
 
 def _failed(code: str, message: str) -> dict[str, Any]:
@@ -40,7 +45,8 @@ def _environment_params(env: Environment) -> dict[str, Any]:
     return {"env": env}
 
 
-def _asset_path(asset_id: str) -> str:
+def asset_path(asset_id: str) -> str:
+    """The API path of one asset; its ID may contain slashes."""
     return f"/api/v1/assets/{quote(asset_id.strip('/'), safe='/')}"
 
 
@@ -71,6 +77,34 @@ class PhloApiClient:
         from phlo.infrastructure.sign_in import gateway_auth_headers
 
         return gateway_auth_headers(self.api_base_url)
+
+    def read(self, path: str, env: Environment, **params: Any) -> dict[str, Any]:
+        """Read one route of an environment, leaving out parameters that are None."""
+        given = {key: value for key, value in params.items() if value is not None}
+        return self._get_object(path, params={**_environment_params(env), **given})
+
+    def change(
+        self,
+        method: Literal["POST", "PATCH", "DELETE"],
+        path: str,
+        env: Environment,
+        *,
+        json: dict[str, Any] | None = None,
+        idempotency_key: str | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> dict[str, Any]:
+        """Call one route that changes an environment, with its key in the header."""
+        return self._send_object(
+            method,
+            path,
+            params=_environment_params(env),
+            json=json,
+            headers={"Idempotency-Key": _idempotency_key(idempotency_key), **(headers or {})},
+        )
+
+    def list_environments(self) -> dict[str, Any]:
+        """List the project's environments and which one it uses by default."""
+        return self._get_object("/api/v1/environments")
 
     def get_platform_health(self) -> dict[str, Any]:
         """Fetch the overall platform health report from the observability API."""
@@ -126,7 +160,7 @@ class PhloApiClient:
 
     def get_asset(self, asset_id: str, env: Environment) -> dict[str, Any]:
         """Read canonical asset detail in the explicitly selected environment."""
-        return self._get_object(_asset_path(asset_id), params=_environment_params(env))
+        return self._get_object(asset_path(asset_id), params=_environment_params(env))
 
     def list_runs(
         self,
@@ -404,7 +438,7 @@ class PhloApiClient:
     ) -> dict[str, Any]:
         """Fetch the asset's lineage neighbourhood within ``depth`` dependency hops."""
         return self._get_object(
-            f"{_asset_path(asset_key)}/neighbors",
+            f"{asset_path(asset_key)}/neighbors",
             params={**_environment_params(env), "direction": direction, "depth": depth},
         )
 
@@ -415,7 +449,7 @@ class PhloApiClient:
         params = {**_environment_params(env), "from_run": from_run}
         if to_run:
             params["to_run"] = to_run
-        return self._get_object(f"{_asset_path(asset_key)}/schema-diff", params=params)
+        return self._get_object(f"{asset_path(asset_key)}/schema-diff", params=params)
 
     def get_service_status(self, env: Environment) -> dict[str, Any]:
         """Fetch per-service health for one environment."""
@@ -437,104 +471,44 @@ class PhloApiClient:
     def get_run_logs(
         self,
         run_id: str,
+        env: Environment,
         *,
-        level: str | None = None,
-        limit: int = 200,
+        level: Literal["problems", "info", "debug"] = "info",
         query: str | None = None,
-        regex: str | None = None,
-        since: str | None = None,
-        until: str | None = None,
-        cursor: str | None = None,
-    ) -> dict[str, Any] | list[dict[str, Any]]:
-        """Fetch log entries for a run; unavailable logs degrade to an empty-entries envelope."""
-        params: dict[str, Any] = {"limit": limit}
-        for key, value in {
-            "level": level,
-            "query": query,
-            "regex": regex,
-            "since": since,
-            "until": until,
-            "cursor": cursor,
-        }.items():
-            if value:
-                params[key] = value
-        payload = self._get_json(f"/api/v1/logs/runs/{run_id}", params=params)
-        if isinstance(payload, dict) and payload.get("error"):
-            return {"entries": [], "has_more": False, "unavailable": payload["error"]}
-        return payload
-
-    def search_run_logs(
-        self,
-        run_id: str,
-        *,
-        query: str,
-        regex: str | None = None,
-        since: str | None = None,
-        until: str | None = None,
-        cursor: str | None = None,
+        after: int = 0,
+        before: int | None = None,
         limit: int = 200,
-    ) -> dict[str, Any] | list[dict[str, Any]]:
-        """Fetch run logs constrained by a required query term."""
-        return self.get_run_logs(
-            run_id,
-            query=query,
-            regex=regex,
-            since=since,
-            until=until,
-            cursor=cursor,
+    ) -> dict[str, Any]:
+        """Read a run's own log lines, which every stack records, by line number."""
+        return self.read(
+            f"/api/v1/runs/{quote(run_id, safe='')}/lines",
+            env,
+            level=level,
+            q=query,
+            after=after,
+            before=before,
             limit=limit,
         )
 
-    def follow_run_logs(
-        self,
-        run_id: str,
-        *,
-        timeout_seconds: int = 30,
-        limit: int = 200,
-    ) -> dict[str, Any]:
-        """Stream run logs over SSE until timeout, returning events or an unavailable envelope."""
-        url = f"{self.api_base_url}/api/v1/logs/runs/{run_id}/stream"
-        params = {"timeout_seconds": timeout_seconds, "limit": limit}
-        events: list[dict[str, Any]] = []
-        with self._tracer.start_as_current_span(
-            "http.client GET",
-            attributes={"http.request.method": "GET", "url.full": url},
-        ):
-            try:
-                with httpx.stream(
-                    "GET", url, params=params, headers=self.headers, timeout=timeout_seconds + 5
-                ) as response:
-                    response.raise_for_status()
-                    event_name = "message"
-                    data_lines: list[str] = []
-                    for line in response.iter_lines():
-                        if line.startswith("event: "):
-                            event_name = line[7:]
-                        elif line.startswith("data: "):
-                            data_lines.append(line[6:])
-                        elif line == "" and data_lines:
-                            raw_data = "\n".join(data_lines)
-                            try:
-                                data: Any = json.loads(raw_data)
-                            except json.JSONDecodeError:
-                                data = raw_data
-                            events.append({"event": event_name, "data": data})
-                            data_lines = []
-                            event_name = "message"
-                    if data_lines:
-                        raw_data = "\n".join(data_lines)
-                        try:
-                            data = json.loads(raw_data)
-                        except json.JSONDecodeError:
-                            data = raw_data
-                        events.append({"event": event_name, "data": data})
-                return {"run_id": run_id, "events": events}
-            except httpx.HTTPError as exc:
-                return {
-                    "run_id": run_id,
-                    "events": [],
-                    "unavailable": map_httpx_error(exc).to_payload(),
-                }
+    def get_run_log_entries(
+        self, run_id: str, env: Environment, *, limit: int = 200
+    ) -> list[dict[str, Any]] | dict[str, Any]:
+        """A run's newest log lines, newest first, in the shape the run summaries read.
+
+        Or the API's error: an empty list would read as "this run logged nothing".
+        """
+        page = self.get_run_logs(run_id, env, before=_LAST_LINE, limit=limit)
+        if "error" in page:
+            return page
+        return [
+            {
+                "timestamp": line["at"],
+                "level": line["level"],
+                "message": line["text"],
+                "metadata": {"service": line["source"]},
+            }
+            for line in reversed(page["items"])
+        ]
 
     def get_materialization_history(
         self,
@@ -548,7 +522,7 @@ class PhloApiClient:
         params: dict[str, Any] = {**_environment_params(env), "limit": limit}
         if cursor:
             params["cursor"] = cursor
-        return self._get_object(f"{_asset_path(asset_key_path)}/materializations", params=params)
+        return self._get_object(f"{asset_path(asset_key_path)}/materializations", params=params)
 
     def get_run_trace_spans(
         self,
@@ -610,26 +584,41 @@ class PhloApiClient:
         params = {"metric": metric} if metric else None
         return self._get_object("/api/v1/observability/links/metrics", params=params)
 
+    def _job_of(
+        self, asset_key_path: str, env: Environment, job_name: str | None
+    ) -> str | dict[str, Any]:
+        """The job named, else the one the API picks for the asset, else its refusal."""
+        if job_name is not None:
+            return job_name
+        plan = self.read(f"{asset_path(asset_key_path)}/materialization-estimate", env)
+        return plan if "error" in plan else plan["job_name"]
+
     def materialize_asset(
         self,
         asset_key_path: str,
         env: Environment,
         *,
-        job_name: str,
+        job_name: str | None = None,
         dry_run: bool = True,
         partition_key: str | None = None,
         idempotency_key: str | None = None,
     ) -> dict[str, Any]:
-        """Request a materialization of an asset through one of its jobs, dry-run by default."""
+        """Request a materialization of an asset, dry-run by default.
+
+        Without ``job_name`` the API picks the job, as it does for the Observatory.
+        """
+        job = self._job_of(asset_key_path, env, job_name)
+        if isinstance(job, dict):
+            return job
         payload: dict[str, Any] = {
-            "job_name": job_name,
+            "job_name": job,
             "dry_run": dry_run,
             "idempotency_key": _idempotency_key(idempotency_key),
         }
         if partition_key:
             payload["partition_key"] = partition_key
         return self._post_object(
-            f"{_asset_path(asset_key_path)}/materialize",
+            f"{asset_path(asset_key_path)}/materialize",
             params=_environment_params(env),
             json=payload,
         )
@@ -694,8 +683,8 @@ class PhloApiClient:
         asset_key_path: str,
         env: Environment,
         *,
-        job_name: str,
-        partition_set_name: str,
+        job_name: str | None = None,
+        partition_set_name: str | None = None,
         dry_run: bool = True,
         confirmed: bool = False,
         selection: Literal["explicit", "latest", "all"] = "explicit",
@@ -703,9 +692,13 @@ class PhloApiClient:
         idempotency_key: str | None = None,
     ) -> dict[str, Any]:
         """Request a partitioned backfill of an asset, dry-run by default."""
+        job = self._job_of(asset_key_path, env, job_name)
+        if isinstance(job, dict):
+            return job
         payload: dict[str, Any] = {
-            "job_name": job_name,
-            "partition_set_name": partition_set_name,
+            "job_name": job,
+            # The name an orchestrator gives a job's partitions unless told otherwise.
+            "partition_set_name": partition_set_name or f"{job}_partition_set",
             "selection": selection,
             "dry_run": dry_run,
             "confirmed": confirmed,
@@ -714,24 +707,29 @@ class PhloApiClient:
         if partitions:
             payload["partitions"] = partitions
         return self._post_object(
-            f"{_asset_path(asset_key_path)}/backfill",
+            f"{asset_path(asset_key_path)}/backfill",
             params=_environment_params(env),
             json=payload,
         )
 
-    def list_partitions(
-        self,
-        asset_key_path: str,
-        env: Environment,
-        *,
-        limit: int = 100,
-        cursor: str | None = None,
-    ) -> dict[str, Any]:
-        """List one page of an asset's partition keys, newest first."""
-        params: dict[str, Any] = {**_environment_params(env), "limit": limit}
-        if cursor:
-            params["cursor"] = cursor
-        return self._get_object(f"{_asset_path(asset_key_path)}/partitions", params=params)
+    def set_schedule(self, schedule_id: str, env: Environment, *, running: bool) -> dict[str, Any]:
+        """Start or stop a schedule, unless its state changes in between."""
+        page = self.read("/api/v1/schedules", env)
+        if "error" in page:
+            return page
+        found = next((item for item in page["items"] if item["id"] == schedule_id), None)
+        if found is None:
+            return _failed("phlo.resource.not_found", f"No schedule {schedule_id!r} in {env}.")
+        return self.change(
+            "POST",
+            f"/api/v1/schedules/{quote(schedule_id, safe='')}/{'resume' if running else 'pause'}",
+            env,
+            json={
+                "idempotency_key": _idempotency_key(None),
+                "expected_status": found["status"],
+                "confirmed": True,
+            },
+        )
 
     # Transport failures are returned as {"error": ...} payloads instead of being
     # raised, so every tool call yields a structured envelope the agent can act
@@ -802,6 +800,38 @@ class PhloApiClient:
     ) -> dict[str, Any]:
         """Post to an endpoint whose response contract is a JSON object."""
         payload = self._post_json(path, json=json, params=params)
+        if not isinstance(payload, dict):
+            raise TypeError(f"Expected JSON object from {path}, got {type(payload).__name__}")
+        return payload
+
+    def _send_object(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: dict[str, Any],
+        json: dict[str, Any] | None,
+        headers: dict[str, str],
+    ) -> dict[str, Any]:
+        """Call an endpoint with its own headers and an optional JSON body."""
+        url = f"{self.api_base_url}{path}"
+        with self._tracer.start_as_current_span(
+            f"http.client {method}",
+            attributes={"http.request.method": method, "url.full": url},
+        ):
+            try:
+                response = httpx.request(
+                    method,
+                    url,
+                    params=params,
+                    json=json,
+                    headers={**self.headers, **headers},
+                    timeout=30.0,
+                )
+                response.raise_for_status()
+                payload = response.json()
+            except httpx.HTTPError as exc:
+                return {"error": map_httpx_error(exc).to_payload()}
         if not isinstance(payload, dict):
             raise TypeError(f"Expected JSON object from {path}, got {type(payload).__name__}")
         return payload

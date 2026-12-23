@@ -7475,6 +7475,22 @@
         {
           "default": false,
           "envvar": null,
+          "help": "Also give the client the tools that change the lakehouse, such as materialize_asset.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "enable_write_tools",
+          "nargs": 1,
+          "options": [
+            "--enable-write-tools"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
           "help": "Print the config that would be written.",
           "is_flag": true,
           "kind": "option",

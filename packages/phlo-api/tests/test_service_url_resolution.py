@@ -144,6 +144,9 @@ def test_api_profile_uses_the_shared_run_evidence_store() -> None:
     )
 
     assert service["profile"] == "api"
+    # .env has the ports published on the host, which are closed inside the container.
+    environment = service["compose"]["environment"]
+    assert (environment["NESSIE_HOST"], environment["NESSIE_PORT"]) == ("nessie", 19120)
     # The DSN carries the password, so it travels in the secret_env file.
     assert "PHLO_RUN_EVIDENCE_DB_URL" not in service["compose"]["environment"]
     evidence_db_url = service["secret_env"]["variables"]["PHLO_RUN_EVIDENCE_DB_URL"]

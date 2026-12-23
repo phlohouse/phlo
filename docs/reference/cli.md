@@ -2744,6 +2744,7 @@ Supports `--json`.
 | Parameter | Description | Default |
 | --- | --- | --- |
 | `CLIENT` | One of `claude-code`, `amp`, `cursor`, `vscode`. Required. |  |
+| `--enable-write-tools` | Also give the client the tools that change the lakehouse, such as materialize_asset. |  |
 | `--dry-run` | Print the config that would be written. |  |
 | `--json` | Emit machine-readable JSON. |  |
 

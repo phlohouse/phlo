@@ -200,6 +200,10 @@ def test_a_puddle_takes_an_observatory_without_containers() -> None:
     with live_project(label, template="csv-batch", stack="puddle", services=False) as project:
         _build(project)
         try:
+            # The API alone answers, without the page that usually comes with it.
+            project.phlo("services", "add", "phlo-api", timeout=600)
+            alone = requests.get(project.url("phlo-api", "/api/v1/environments"), timeout=30)
+            assert alone.ok, alone.text
             project.phlo("services", "add", "observatory", timeout=600)
             running = {row["service"] for row in project.phlo_json("services", "status")}
             assert running == {"postgres", "phlo-api", "dbos-worker", "observatory"}
