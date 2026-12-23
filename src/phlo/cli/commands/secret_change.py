@@ -9,6 +9,7 @@ from pathlib import Path
 import click
 
 from phlo import secret_rotation as rotation
+from phlo.cli.output import user_error
 from phlo.config import project_secrets as store
 from phlo.config.project import runs_without_containers
 from phlo.config.secret_ages import secret_ages, set_secret_ages
@@ -46,8 +47,8 @@ def apply_change(
     phlo_dir = root / ".phlo"
     stack, reached, broken, made_by_phlo = _reached(root, name)
     if name in made_by_phlo:
-        raise click.ClickException(
-            f"phlo made {name}, and changes it with `phlo secrets rotate {name}`."
+        raise user_error(
+            f"phlo made {name}, and changes it itself.", run=f"phlo secrets rotate {name}"
         )
     before = store.read_project_secrets(phlo_dir).get(name)
     age = secret_ages(phlo_dir).get(name)
@@ -66,8 +67,8 @@ def apply_change(
         try:
             _restart(stack, reached, broken, report)
         except rotation.RotationError as exc:
-            raise click.ClickException(
-                f"{failure}\nThe old value is back, but {exc}. Run `phlo services start`."
+            raise user_error(
+                f"{failure}\nThe old value is back, but {exc}.", run="phlo services start"
             ) from failure
         raise click.ClickException(f"{failure}\nThe old value is back.") from failure
     return reached

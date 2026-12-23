@@ -29,7 +29,7 @@ const groupOf = (secret: Secret) => {
 }
 
 const groups = [
-  { key: 'yours', title: 'Yours' },
+  { key: 'yours', title: 'Everything else' },
   { key: 'phlo', title: 'Made by phlo' },
   { key: 'fixed', title: 'Made by phlo, and has to stay' },
   { key: 'empty', title: 'Not filled in' },
@@ -49,7 +49,7 @@ export const markFor = (secret: Secret, now: string): MarkTone => {
   return isOld(secret, now) && groupOf(secret) !== 'fixed' ? 'warn' : 'ok'
 }
 
-export const readBy = ({ used_by }: Secret) =>
+export const whoReads = ({ used_by }: Secret) =>
   used_by.length ? listed(used_by) : 'No service'
 
 /** Why phlo cannot swap one it made. */

@@ -4,7 +4,7 @@ import { HostChangeDialog } from '@/components/host/change-dialog'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Said } from '@/components/ui/notice'
-import { nameProblem, readBy, whatSwappingDoes } from '@/lib/secrets'
+import { nameProblem, whatSwappingDoes, whoReads } from '@/lib/secrets'
 import { counted } from '@/lib/words'
 import type { HostChange } from '@/components/host/change-dialog'
 import type { Secret, Secrets } from '@/lib/data/api/secrets'
@@ -110,7 +110,7 @@ function plain(
         title: `Remove ${name}`,
         changes: [
           'Its value is deleted, and phlo cannot bring it back.',
-          `What reads it restarts without it: ${readBy(ask.secret)}.`,
+          `What reads it restarts without it: ${whoReads(ask.secret)}.`,
           restored,
         ],
         stays: [

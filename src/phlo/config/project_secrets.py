@@ -29,7 +29,7 @@ import json
 import os
 import tempfile
 import threading
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -545,7 +545,7 @@ def write_project_secrets(
 
 
 @contextmanager
-def recording_changes(phlo_dir: Path) -> Iterator[None]:
+def recording_changes(phlo_dir: Path) -> Generator[None]:
     """Record which secrets have another value after the block than before it."""
     before = read_project_secrets(phlo_dir)
     yield

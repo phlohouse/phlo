@@ -33,7 +33,7 @@ def set_secret_ages(phlo_dir: Path, changes: Mapping[str, str | None]) -> None:
     if after == before:
         return
     path = phlo_dir / RECORD
-    path.parent.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     temporary.write_text(json.dumps(after, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     temporary.replace(path)

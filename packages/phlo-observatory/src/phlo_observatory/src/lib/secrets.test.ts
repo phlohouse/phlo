@@ -1,3 +1,4 @@
+/** Checks how passwords are grouped, and what the page says about each. */
 import { expect, test } from 'vitest'
 import {
   age,

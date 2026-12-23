@@ -30,9 +30,9 @@ import {
   grouped,
   isOld,
   markFor,
-  readBy,
   swappable,
   whereKept,
+  whoReads,
 } from '@/lib/secrets'
 import { usePick } from '@/lib/use-pick'
 import { useRefresh } from '@/lib/use-refresh'
@@ -196,7 +196,7 @@ function Listing({
                   >
                     {secret.description
                       ? sentence(secret.description)
-                      : `Read by ${readBy(secret)}`}
+                      : `Read by ${whoReads(secret)}`}
                   </PickLine>
                 ))}
               </PickLines>

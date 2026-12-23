@@ -1,3 +1,4 @@
+/** Checks what the page says each person and role can do. */
 import { describe, expect, it } from 'vitest'
 import { abilities, everyone, inShort } from './access'
 import type {

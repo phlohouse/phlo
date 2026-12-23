@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -2266,7 +2267,7 @@ def test_saved_local_configuration_starts_without_repeated_flag(
     generated = CliRunner().invoke(init_cmd, ["--observatory-dev", "--auth"])
     assert generated.exit_code == 0, generated.output
     for name in ("audit", "state", "observatory"):
-        (tmp_path / ".phlo" / name).rmdir()
+        shutil.rmtree(tmp_path / ".phlo" / name)
     retained = tmp_path / ".phlo/logs/retained.log"
     retained.write_text("existing operator data")
     retained_stat = retained.stat()
