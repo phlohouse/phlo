@@ -522,26 +522,21 @@ def test_retention_relays_a_failed_child_error_document(monkeypatch) -> None:
     assert json.loads(lines[0])["reason_code"] == "child_failed"
 
 
-def test_upgrade_relaunch_relays_a_failed_child_error_document(monkeypatch, capsys) -> None:
-    import subprocess
+def test_upgrade_relaunch_relays_a_failed_child_error_document(capsys) -> None:
+    import os
     import sys
 
-    from phlo.cli.commands import upgrade as upgrade_cli
+    from phlo.cli.commands.upgrade import _forward
 
-    def run(argv, env, capture_output, text):
-        assert capture_output
-        return subprocess.CompletedProcess(argv, 1, stdout="", stderr=_CHILD_ERROR + "\n")
+    child = f"import sys; sys.stderr.write('Going on\\n' + {_CHILD_ERROR + chr(10)!r}); sys.exit(1)"
 
-    monkeypatch.setattr(upgrade_cli.subprocess, "run", run)
-    monkeypatch.setattr(sys, "argv", ["phlo", "upgrade", "plan", "--json"])
-    with click.Context(click.Command("phlo")), pytest.raises(SystemExit) as stopped:
-        upgrade_cli._relaunch({"phlo": "9.9.9"})
+    assert _forward([sys.executable, "-c", child], dict(os.environ)) == 1
 
-    assert stopped.value.code == 1
     printed = capsys.readouterr()
     # The child's error document becomes this command's result, for the JSON boundary.
     assert json.loads(printed.out)["reason_code"] == "child_failed"
-    assert printed.err == ""
+    # What it said on the way is passed on beside it.
+    assert printed.err == "Going on\n"
 
 
 @pytest.mark.parametrize("child_code", [0, 1])

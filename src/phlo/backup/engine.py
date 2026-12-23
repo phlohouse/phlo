@@ -430,6 +430,8 @@ def _restart_after_backup(
 
 def _serving(stack: ComposeStack, services: list[str]) -> list[str]:
     """Those that answer now. One that already did not is not waited for later."""
+    if not services:
+        return []
     try:
         silent = set(stack.wait_healthy(services, 0))
     except StackError:
@@ -467,11 +469,16 @@ def _wait_after_restore(
     if not restarted:
         return ()
     progress("Waiting for the restarted services to be ready")
-    broken = [service for service in restarted if service not in served]
+    groups = (
+        ([name for name in restarted if name in served], _READY_TIMEOUT),
+        ([name for name in restarted if name not in served], _BROKEN_BEFORE_TIMEOUT),
+    )
     try:
         pending = [
-            *stack.wait_healthy([name for name in restarted if name in served], _READY_TIMEOUT),
-            *stack.wait_healthy(broken, _BROKEN_BEFORE_TIMEOUT),
+            name
+            for names, timeout in groups
+            if names
+            for name in stack.wait_healthy(names, timeout)
         ]
     except StackError as exc:
         return (f"Everything is back, but the services could not be checked: {exc}",)
