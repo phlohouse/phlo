@@ -15,6 +15,7 @@ from phlo_mcp._server_resources import _register_resources
 from phlo_mcp._tools_operations import _register_write_tools
 from phlo_mcp._tools_platform import _register_platform_tools
 from phlo_mcp._tools_project import _register_project_tools
+from phlo_mcp._tools_query import _register_query_tools
 from phlo_mcp._tools_runs import _register_run_tools
 from phlo_mcp._tools_traces import _register_materialization_tools, _register_trace_tools
 from phlo_mcp.api_client import PhloApiClient
@@ -78,6 +79,11 @@ def create_server(config: McpConfig | None = None) -> MCPServer:
         if tool_name == "install_plugin":
             return "admin"
         if tool_name.startswith(("get_", "search_")) or tool_name in {
+            "describe_query_table",
+            "list_metrics",
+            "list_query_tables",
+            "query_metrics",
+            "run_query",
             "list_operations",
             "list_assets",
             "list_runs",
@@ -92,6 +98,8 @@ def create_server(config: McpConfig | None = None) -> MCPServer:
     _register_platform_tools(client, tracer, mcp)
 
     _register_run_tools(client, tracer, mcp)
+
+    _register_query_tools(client, tracer, mcp)
 
     _register_trace_tools(client, tracer, mcp)
 

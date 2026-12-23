@@ -529,6 +529,10 @@ class ClickHouseResource(TableStore):
         }
         return type_map.get(arrow_type, "String")
 
+    def schema_from_arrow(self, arrow_schema: Any) -> pa.Schema:
+        """ClickHouse tables are created from the Arrow schema itself."""
+        return arrow_schema
+
     def schema_from_validation_schema(
         self, validation_schema: type[DataFrameModel] | type[Any]
     ) -> pa.Schema:

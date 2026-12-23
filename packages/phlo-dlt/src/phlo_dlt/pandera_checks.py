@@ -11,6 +11,7 @@ Key Components:
     - :func:`evaluate_pandera_contract`: Validate DataFrame against schema
     - :func:`evaluate_pandera_contract_parquet`: Validate single Parquet file
     - :func:`evaluate_pandera_contract_parquet_files`: Validate multiple Parquet files
+    - :func:`reject_failing_rows`: Take the failing rows out of the staged files
     - :func:`pandera_contract_asset_check_result`: Convert to Phlo check result
 
 Validation Flow:
@@ -31,16 +32,21 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import pandas as pd
 from phlo.capabilities.specs import CheckResult
 from phlo.exceptions import NonRetryableError
+from phlo.ingest_policies.rejected_rows import RejectedRows
 from phlo.operations.parquet_validation import (
     ValidationMode,
     align_datetime_series,
+    contract_frames,
     evaluate_parquet_contract,
 )
+
+if TYPE_CHECKING:
+    import pyarrow as pa
 
 PANDERA_CONTRACT_CHECK_NAME = "pandera_contract"
 _ISO_TIMESTAMP_LIKE = re.compile(r"\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2})?")
@@ -82,6 +88,7 @@ def _dlt_normalization_hint(failure_cases: pd.DataFrame, schema: Any) -> str | N
     return None
 
 
+_DLT_VARIANT = re.compile(r"__v_[a-z]+$")
 _MAX_FAILED_RULES = 5
 # Pandera's names for its own checks, in words.
 _RULE_WORDS = {
@@ -345,29 +352,8 @@ def evaluate_pandera_contract_parquet_files(
     )
 
 
-def evaluate_pandera_contract(
-    df: pd.DataFrame,
-    *,
-    schema_class: type[Any],
-) -> PanderaContractEvaluation:
-    """Validate a dataframe against a Pandera schema class.
-
-    Validates ``df`` against a Pandera DataFrameModel subclass. Before
-    validating, null columns are added for missing nullable fields and
-    string/object datetime columns are coerced; failures from either path
-    surface in the evaluation result.
-
-    Example:
-        ```python
-        import pandas as pd
-        from phlo_dlt.pandera_checks import evaluate_pandera_contract
-
-        df = pd.DataFrame({"id": [1, 2, 3], "name": ["a", "b", "c"]})
-        result = evaluate_pandera_contract(df, schema_class=UserSchema)
-        ```
-
-    """
-    schema = schema_class.to_schema()
+def _frame_for_contract(df: pd.DataFrame, schema: Any) -> pd.DataFrame:
+    """``df`` with missing nullable columns added and datetime text parsed; never changes ``df``."""
     missing_nullable = [
         name for name, col in schema.columns.items() if col.nullable and name not in df.columns
     ]
@@ -410,6 +396,129 @@ def evaluate_pandera_contract(
         except (ValueError, TypeError):
             pass
 
+    return validated_df
+
+
+def reject_failing_rows(
+    parquet_paths: list[Path],
+    *,
+    schema_class: type[Any],
+    mode: ValidationMode = "materialized",
+    batch_size: int = 65_536,
+) -> RejectedRows | None:
+    """Take the rows that break a rule of their own out of the staged files.
+
+    Returns them with the rules they broke, or None when there are none and the
+    files are untouched. A failure that names no row, such as a missing column,
+    is left for the contract check that follows.
+    """
+    broken: dict[int, list[tuple[str | None, str]]] = {}
+    for frame in contract_frames(
+        parquet_paths, schema_class=schema_class, mode=mode, batch_size=batch_size
+    ):
+        validated = _frame_for_contract(frame, schema_class.to_schema())
+        try:
+            schema_class.validate(validated, lazy=True)
+        except _pandera_schema_errors() as err:
+            for case in cast(Any, err).failure_cases.to_dict("records"):
+                if pd.isna(case["index"]):
+                    continue
+                # A rule over the whole frame reports every column of the row.
+                whole_row = case["schema_context"] == "DataFrameSchema"
+                column = None if whole_row or pd.isna(case["column"]) else str(case["column"])
+                rule = _RULE_WORDS.get(str(case["check"]), f"fails {case['check']}")
+                broken.setdefault(int(case["index"]), []).append((column, rule))
+        except Exception:  # noqa: BLE001,S112 # reason: the contract check that follows reports it
+            continue
+    if not broken:
+        return None
+    return _split_staged_rows(parquet_paths, broken)
+
+
+def _split_staged_rows(
+    parquet_paths: list[Path], broken: dict[int, list[tuple[str | None, str]]]
+) -> RejectedRows:
+    """Rewrite each staged file without its broken rows, numbered across the files."""
+    import numpy as np
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    total = 0
+    rejected: list[pa.Table] = []
+    kept_columns: set[str] = set()
+    for path in parquet_paths:
+        table = pq.read_table(str(path))
+        keep = np.ones(table.num_rows, dtype=bool)
+        keep[[row - total for row in broken if total <= row < total + table.num_rows]] = False
+        total += table.num_rows
+        good = table.filter(pa.array(keep))
+        kept_columns.update(
+            name for name in good.column_names if good[name].null_count < good.num_rows
+        )
+        if not keep.all():
+            _name_wrong_types(table, broken, first_row=total - table.num_rows)
+            rejected.append(table.filter(pa.array(~keep)))
+            pq.write_table(good, str(path))
+    rows = pa.concat_tables(rejected, promote_options="permissive")
+    # dlt puts a value of the wrong type in a column of its own ("amount__v_text").
+    # With the rows that had one gone, the table must not gain an empty column.
+    unused = {
+        name for name in rows.column_names if _DLT_VARIANT.search(name) and name not in kept_columns
+    }
+    for path in parquet_paths if unused else ():
+        table = pq.read_table(str(path))
+        pq.write_table(table.drop_columns(unused & set(table.column_names)), str(path))
+    return RejectedRows(rows=rows, reasons=[broken[row] for row in sorted(broken)], total=total)
+
+
+def _name_wrong_types(
+    table: pa.Table, broken: dict[int, list[tuple[str | None, str]]], *, first_row: int
+) -> None:
+    """Say "has the wrong type", not "has empty values", where dlt moved the value aside."""
+    variants: dict[str, list[str]] = {}
+    for name in table.column_names:
+        if match := _DLT_VARIANT.search(name):
+            variants.setdefault(name[: match.start()], []).append(name)
+    if not variants:
+        return
+    for row, rules in broken.items():
+        if not first_row <= row < first_row + table.num_rows:
+            continue
+        broken[row] = [
+            (column, "has the wrong type")
+            if rule == _RULE_WORDS["not_nullable"]
+            and any(
+                table[name][row - first_row].is_valid for name in variants.get(column or "", ())
+            )
+            else (column, rule)
+            for column, rule in rules
+        ]
+
+
+def evaluate_pandera_contract(
+    df: pd.DataFrame,
+    *,
+    schema_class: type[Any],
+) -> PanderaContractEvaluation:
+    """Validate a dataframe against a Pandera schema class.
+
+    Validates ``df`` against a Pandera DataFrameModel subclass. Before
+    validating, null columns are added for missing nullable fields and
+    string/object datetime columns are coerced; failures from either path
+    surface in the evaluation result.
+
+    Example:
+        ```python
+        import pandas as pd
+        from phlo_dlt.pandera_checks import evaluate_pandera_contract
+
+        df = pd.DataFrame({"id": [1, 2, 3], "name": ["a", "b", "c"]})
+        result = evaluate_pandera_contract(df, schema_class=UserSchema)
+        ```
+
+    """
+    schema = schema_class.to_schema()
+    validated_df = _frame_for_contract(df, schema)
     try:
         schema_class.validate(validated_df, lazy=True)
     except _pandera_schema_errors() as err:

@@ -71,6 +71,7 @@ The guarantee covers complete-set visibility on a local filesystem with atomic s
 | `on_schema_change` | `Literal["evolve", "freeze", "discard_columns", "discard_rows"] \| None` | `None` | What happens when the source schema drifts from the table. Enforced with DLT schema contracts and sets `schema_policy`. See [Source schema-change policy](#source-schema-change-policy). |
 | `pii` | `Mapping[str, Literal["hash", "drop", "redact"]] \| None` | `None` | Pseudonymise columns before staging. `hash` is a keyed HMAC-SHA256 hex digest using the project secret `PHLO_PII_HASH_KEY`. See [PII pseudonymisation](#pii-pseudonymisation). |
 | `change_tracking` | `bool \| Mapping[str, Any] \| None` | `None` | Write only new or changed rows, optionally soft-delete missing keys and keep a current-rows view. See [Change tracking](#change-tracking). |
+| `rejected_rows` | `bool \| Mapping[str, Any] \| None` | `None` | Load the rows that pass `validation_schema` and keep the others in `<table>_rejected`. See [Rejected rows](#rejected-rows). |
 | `retention` | `Mapping[str, Any] \| None` | `None` | Opt-in [data retention](#data-retention-policy): delete rows older than a window. |
 | `add_metadata_columns` | `bool` | `True` | Add Phlo metadata columns. |
 | `owner` | `str \| None` | `None` | Owning team. |
@@ -191,6 +192,19 @@ This replaces Iceberg's previous implicit extra-column dropping and warning-only
 It needs `merge_strategy="merge"` (dlt) and exactly one key column (`unique_key`, or one Sling `primary_key`); anything else raises `PhloConfigError` when the decorator runs. Sling accepts `soft_delete` only with `mode="full-refresh"`, since an incremental batch is not the full set of rows; its run is staged and commits with the change-tracking merge instead of overwriting. A dlt asset with `soft_delete` must return the full set of live rows on every run (the partition key does not narrow it); a load dlt stages as several files is combined into one batch first, so the soft delete sees every key. A run that returns no rows at all deletes nothing: an empty refetch is far more often a source outage than a source that emptied, so it is treated as no data rather than as "every record is gone".
 
 The table store does the work: it declares which parts it can do in `TableStoreSupport.merge_policies` and implements `phlo.capabilities.ChangeMergeTableStore.change_merge_parquet`, which returns `rows_inserted`, `rows_updated`, `rows_unchanged` and `rows_deleted` (rows soft-deleted). Those counts are the run's materialisation metadata. `require_change_merge_support` refuses, before the source is read or anything is written, a store that lacks a part the policy asks for. DuckLake declares all three. The asset records the policy in `change_tracking` metadata. Decision record: [ADR 0132](../architecture/decisions/0132-change-tracking-merge-policy.md).
+
+### Rejected rows
+
+`rejected_rows` on `phlo.ingest.dlt` is a shared ingestion policy (`phlo.ingest_policies.RejectedRowsPolicy`). `True` turns it on, and `{"max_percent": 5}` also fails a load in which more than 5% of the rows are bad. It needs a `validation_schema` and every row checked, so it is refused with `validate=False` or `validation_mode="sample"`.
+
+| Column of `<table>_rejected` | Meaning |
+| --- | --- |
+| `rejection_id` | Key made from the row's content and partition. |
+| `rejected_row` | The row as JSON, without load metadata (`_dlt_*`, `_phlo_*`). |
+| `reasons` | JSON list of `{"column", "rule"}`. `column` is null for a rule about the whole row. |
+| `partition_key`, `run_id`, `rejected_at` | The load that rejected it. |
+
+The rejected rows are written first, to the same branch as the good ones, so a run that is held or fails before publication publishes neither. The table store must be able to create a table from an Arrow schema (`phlo.capabilities.ArrowSchemaTableStore`), which Iceberg, DuckLake, Delta and ClickHouse can; another store is refused before the source is read. Sling has no row rules to check, so it does not take the argument. The guide is [Load the good rows and keep the bad ones](../guides/control-how-rows-are-written.md#load-the-good-rows-and-keep-the-bad-ones).
 
 ### Data retention policy
 

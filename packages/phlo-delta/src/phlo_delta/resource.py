@@ -225,6 +225,10 @@ class DeltaResource:
 
         return pandera_to_delta(validation_schema)
 
+    def schema_from_arrow(self, arrow_schema: Any) -> pa.Schema:
+        """Delta tables are created from the Arrow schema itself."""
+        return arrow_schema
+
     def ensure_table(
         self,
         table_name: str,

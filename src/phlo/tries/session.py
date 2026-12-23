@@ -100,18 +100,9 @@ def _private_orchestrator() -> PrivateRunOrchestrator:
 
 def _live_ref() -> str:
     """The ref the project's default environment publishes to."""
-    from phlo.config.process import get_process_settings
-    from phlo.config.project import (
-        get_default_environment,
-        get_environment_targets,
-        load_project_model,
-    )
+    from phlo.config.project import get_default_environment_ref
 
-    if not (
-        load_project_model().environments or get_process_settings().get("PHLO_V1_ENVIRONMENTS")
-    ):
-        return "main"
-    return get_environment_targets()[get_default_environment()].nessie_ref
+    return get_default_environment_ref()[1]
 
 
 def _snapshot_time(entry: Any) -> datetime | None:

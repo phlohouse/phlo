@@ -22,6 +22,16 @@ from phlo_testing.live import LiveProject, live_project
 pytestmark = [pytest.mark.integration, pytest.mark.live]
 
 ENVIRONMENT = "sandbox"
+METRICS = """semantic_models:
+  - name: events
+    table: raw.events
+    dimensions:
+      - {name: name}
+    measures:
+      - {name: values, agg: sum, expr: value}
+metrics:
+  - {name: total_value, type: simple, measure: values, description: Sum of every value}
+"""
 
 
 @pytest.fixture(scope="module")
@@ -29,6 +39,7 @@ def project() -> Iterator[LiveProject]:
     with live_project("mcp", template="csv-batch", dev=True) as project:
         project.start(ready_timeout=900)
         project.phlo("materialize", "--select", "*", timeout=900)
+        project.write("semantic/events.yml", METRICS)
         yield project
 
 
@@ -75,3 +86,33 @@ def test_platform_health_is_read_from_the_running_api(project: LiveProject) -> N
     health = _call(project, "get_platform_health")
     assert health["api_base_url"] == project.url("phlo-api")
     assert "components" in health["payload"]
+
+
+def test_an_agent_finds_and_computes_a_metric(project: LiveProject) -> None:
+    catalog = _call(project, "list_metrics", {"env": ENVIRONMENT})["payload"]
+    (metric,) = catalog["metrics"]
+    assert metric["description"] == "Sum of every value"
+    arguments = {"env": ENVIRONMENT, "metrics": [metric["name"]], "dimensions": ["name"]}
+    result = _call(project, "query_metrics", {**arguments, "order_by": ["name"]})["payload"]
+    assert [(row["name"], int(row["total_value"])) for row in result["rows"]] == [
+        ("alpha", 10),
+        ("beta", 20),
+    ]
+
+
+def test_an_agent_finds_a_table_and_queries_it(project: LiveProject) -> None:
+    tables = _call(project, "list_query_tables", {"env": ENVIRONMENT, "search": "events"})
+    assert {"raw"} <= {item["schema_name"] for item in tables["payload"]["items"]}
+    assert tables["payload"]["engines"][0]["sql_dialect"]
+    columns = _call(
+        project, "describe_query_table", {"env": ENVIRONMENT, "schema": "raw", "table": "events"}
+    )["payload"]["columns"]
+    assert "value" in {column["name"] for column in columns}
+    query = {"env": ENVIRONMENT, "sql": "select name from raw.events order by name"}
+    rows = _call(project, "run_query", query)["payload"]["result"]["rows"]
+    assert rows == [{"name": "alpha"}, {"name": "beta"}]
+
+
+def test_an_agent_cannot_change_data(project: LiveProject) -> None:
+    query = {"env": ENVIRONMENT, "sql": "delete from raw.events"}
+    assert "read-only" in _call(project, "run_query", query)["payload"]["error"]["message"]

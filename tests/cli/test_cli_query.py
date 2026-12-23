@@ -1,0 +1,130 @@
+"""``phlo query``: read-only SQL on whichever engine the project selects."""
+
+from __future__ import annotations
+
+import datetime
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from click.testing import CliRunner
+
+from phlo.capabilities import resolver
+from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid, ReadOnlyQueryRejected
+from phlo.cli.main import cli
+
+LAYER = """
+semantic_models:
+  - name: orders
+    table: marts.orders
+    measures:
+      - {name: order_total, agg: sum, expr: amount}
+metrics:
+  - {name: revenue, type: simple, measure: order_total}
+"""
+
+
+class Engine:
+    """An engine core has never heard of."""
+
+    sql_dialect = "duckdb"
+    display_name = "Example"
+
+    def __init__(self) -> None:
+        self.ran: list[tuple[str, int]] = []
+
+    def scope(self, env: str, ref: str) -> str:
+        return f"{env}@{ref}"
+
+    def validate(self, sql: str, scope: str) -> str:
+        if sql.lower().startswith("drop"):
+            raise ReadOnlyQueryInvalid("Only one read-only SQL query is allowed.")
+        return sql
+
+    async def run(self, sql, *, scope, limit, budget, should_cancel=None, on_query_id=None):
+        self.ran.append((sql, limit))
+        if "nope" in sql:
+            raise ReadOnlyQueryRejected("Example rejected the query (UnknownColumn).")
+        return {
+            "columns": [{"name": "day", "type": "date"}],
+            "rows": [{"day": datetime.date(2026, 1, 2)}],
+            "has_more": True,
+        }
+
+    def catalog_relations(self, scope: str):
+        return SimpleNamespace(tables="SELECT * FROM t", columns="SELECT * FROM c")
+
+    async def describe_table(self, *args, **kwargs):
+        raise NotImplementedError
+
+
+@pytest.fixture
+def engine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Engine:
+    (tmp_path / "phlo.yaml").write_text("name: shop\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.delenv("PHLO_V1_ENVIRONMENTS", raising=False)
+    found = Engine()
+    monkeypatch.setattr("phlo.application.discovery.discover_capabilities", lambda: None)
+    monkeypatch.setattr(
+        resolver, "resolve_read_only_query", lambda name=None: (name or "example", found)
+    )
+    return found
+
+
+def _run(*args: str, **kwargs):
+    return CliRunner().invoke(cli, ["query", *args], **kwargs)
+
+
+def test_rows_and_what_ran_as_json(engine: Engine) -> None:
+    result = _run("select day from marts.orders", "--limit", "5", "--json")
+
+    assert result.exit_code == 0, result.output
+    data = json.loads(result.output)["data"]
+    assert data["engine"] == "example" and data["dialect"] == "duckdb"
+    assert data["env"] == "sandbox", "a project that declares no environments has one lake"
+    assert data["rows"] == [{"day": "2026-01-02"}] and data["has_more"] is True
+    assert engine.ran == [("select day from marts.orders", 5)]
+
+
+def test_semantic_sql_reads_the_projects_metrics(engine: Engine) -> None:
+    Path("semantic").mkdir()
+    Path("semantic/shop.yml").write_text(LAYER, encoding="utf-8")
+
+    result = _run("-", input="SELECT revenue FROM semantic.metrics")
+
+    assert result.exit_code == 0, result.output
+    assert "marts.orders" in engine.ran[0][0].replace('"', "")
+
+
+def test_refusals_fail_with_a_reason(engine: Engine) -> None:
+    for sql, message in (("drop table x", "read-only"), ("select nope", "UnknownColumn")):
+        result = _run(sql, "--json")
+        assert result.exit_code == 1
+        document = json.loads(result.output)
+        assert document["reason_code"] == "invalid_query" and message in document["errors"][0]
+    result = _run("select 1", "--env", "nope")
+    assert result.exit_code == 1 and "'nope' is not configured" in result.output
+
+
+def test_tables_lists_what_the_engine_can_read(engine: Engine) -> None:
+    result = _run("--tables")
+    assert result.exit_code == 0, result.output
+    assert engine.ran[0][0].startswith("SELECT table_schema, table_name FROM (SELECT * FROM t)")
+    assert _run().exit_code == 2
+    assert _run("select 1", "--tables").exit_code == 2
+
+
+def test_sql_reaches_the_client_service_as_one_argument(engine: Engine, monkeypatch) -> None:
+    sent: list[tuple[list[str], list[str]]] = []
+    monkeypatch.setattr(
+        "phlo.cli.commands.query.run_in_query_client",
+        lambda command, options: sent.append((command, options)) or 0,
+    )
+    assert _run("-- top orders\nselect 1").exit_code == 2
+    result = _run("--env", "prod", "--", "-- top orders\nselect 1")
+    assert result.exit_code == 0, result.output
+    assert sent == [
+        (["query"], ["--env", "prod", "--limit", "100", "--", "-- top orders\nselect 1"])
+    ]

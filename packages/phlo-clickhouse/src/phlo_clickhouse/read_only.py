@@ -20,7 +20,7 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryRejected,
     ReadOnlyQueryUnavailable,
 )
-from phlo.config.project import get_default_environment
+from phlo.config.project import get_default_environment_ref
 from sqlglot import exp, parse
 from sqlglot.errors import ParseError
 
@@ -50,7 +50,7 @@ class ClickHouseReadOnlyQuery:
     display_name = "ClickHouse"
 
     def scope(self, env: str, ref: str) -> str:
-        default = get_default_environment()
+        default, _ = get_default_environment_ref()
         if env != default:
             raise ReadOnlyQueryUnavailable(
                 f"ClickHouse serves one environment, {default!r}; {env!r} has no ClickHouse data."
@@ -156,7 +156,8 @@ class ClickHouseReadOnlyQuery:
             raise
         except Exception as exc:  # the driver raises its own error types
             raise ReadOnlyQueryRejected(
-                "ClickHouse rejected the query.", error_name=type(exc).__name__
+                f"ClickHouse rejected the query ({type(exc).__name__}).",
+                error_name=type(exc).__name__,
             ) from exc
         finally:
             client.close()

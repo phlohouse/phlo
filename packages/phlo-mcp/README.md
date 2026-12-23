@@ -37,6 +37,15 @@ uv pip install -e packages/phlo-mcp
 - `get_asset_materialization_trace`
 - `render_materialization_trace_tree`
 - `render_run_trace_tree`
+- `list_metrics`
+- `query_metrics`
+- `list_query_tables`
+- `describe_query_table`
+- `run_query`
+
+The last five read the lakehouse's data. They need `env`, go through the same read-only path as the
+Query page, so access policies, masking, limits and the query audit apply, and return at most 100 rows.
+`list_metrics` and `query_metrics` need a [`semantic/` folder](../../docs/guides/define-metrics.md).
 
 Optional guarded operational tools:
 
@@ -197,6 +206,7 @@ Required scopes:
 | Tool | Scope |
 |---|---|
 | read/inspect/search/log/trace tools | `lakehouse:read` |
+| `list_metrics`, `query_metrics`, `list_query_tables`, `describe_query_table`, `run_query` | `lakehouse:read` |
 | `materialize_asset`, `retry_failed_run`, `cancel_run`, `backfill_asset` | `lakehouse:operate` |
 | `create_workflow`, `validate_workflow`, `validate_schema`, `lint_project` | `project:write` |
 | `install_plugin` | `admin` |

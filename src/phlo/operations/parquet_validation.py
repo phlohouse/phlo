@@ -119,6 +119,33 @@ def _parquet_validation_frames(
         yield empty
 
 
+def contract_frames(
+    paths: Path | Sequence[Path],
+    *,
+    schema_class: type[Any],
+    mode: ValidationMode = "materialized",
+    batch_size: int = 65_536,
+    sample_size: int = 1_000,
+) -> Iterator[pd.DataFrame]:
+    """The staged rows as ``mode`` reads them, numbered across all files.
+
+    Raises before reading when the options, or the contract in full mode, do not allow it.
+    """
+    if not paths:
+        raise FileNotFoundError("Missing parquet_paths in ingestion metadata")
+    if mode == "full":
+        _validate_batch_contract(schema_class.to_schema())
+    if mode not in {"materialized", "full", "sample"}:
+        raise ValueError(f"Unknown validation mode: {mode}")
+    if (mode != "materialized" or not isinstance(paths, Path)) and (
+        batch_size <= 0 or sample_size <= 0
+    ):
+        raise ValueError("Validation batch_size and sample_size must be positive")
+    return _parquet_validation_frames(
+        paths, mode=mode, batch_size=batch_size, sample_size=sample_size
+    )
+
+
 def evaluate_parquet_contract(
     paths: Path | Sequence[Path],
     *,
@@ -141,18 +168,12 @@ def evaluate_parquet_contract(
     only the first 20 failure cases and first error are retained. Read and
     evaluator exceptions propagate to the provider.
     """
-    if not paths:
-        raise FileNotFoundError("Missing parquet_paths in ingestion metadata")
-    if mode == "full":
-        _validate_batch_contract(schema_class.to_schema())
-    if mode not in {"materialized", "full", "sample"}:
-        raise ValueError(f"Unknown validation mode: {mode}")
-    if (mode != "materialized" or not isinstance(paths, Path)) and (
-        batch_size <= 0 or sample_size <= 0
-    ):
-        raise ValueError("Validation batch_size and sample_size must be positive")
-    frames = _parquet_validation_frames(
-        paths, mode=mode, batch_size=batch_size, sample_size=sample_size
+    frames = contract_frames(
+        paths,
+        schema_class=schema_class,
+        mode=mode,
+        batch_size=batch_size,
+        sample_size=sample_size,
     )
     passed, failed, total = True, 0, 0
     sample: list[dict[str, Any]] = []

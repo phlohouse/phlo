@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from typing import Any, Literal
 from urllib.parse import quote
 from uuid import uuid4
@@ -21,10 +22,16 @@ import httpx
 from phlo.config_schema import EnvironmentId
 
 from phlo_mcp.config import McpConfig
-from phlo_mcp.errors import map_httpx_error
+from phlo_mcp.errors import PhloMcpError, map_httpx_error
 from phlo_mcp.tracing import CanonicalTracer, get_tracer
 
 Environment = EnvironmentId
+
+_RUNNING = {"queued", "running", "cancelling"}
+
+
+def _failed(code: str, message: str) -> dict[str, Any]:
+    return {"error": PhloMcpError(code=code, message=message).to_payload()}
 
 
 def _environment_params(env: Environment) -> dict[str, Any]:
@@ -145,6 +152,79 @@ class PhloApiClient:
         return self._get_object(
             f"/api/v1/runs/{quote(run_id, safe='')}", params=_environment_params(env)
         )
+
+    def get_semantic_catalog(self, env: Environment) -> dict[str, Any]:
+        """Fetch the project's metrics and the dimensions each can be grouped by."""
+        return self._get_object("/api/v1/semantic", params=_environment_params(env))
+
+    def query_metrics(
+        self,
+        env: Environment,
+        *,
+        metrics: list[str],
+        dimensions: list[str],
+        where: list[str],
+        having: list[str],
+        order_by: list[str],
+        limit: int,
+    ) -> dict[str, Any]:
+        """Compute metrics by dimensions on the project's query engine."""
+        return self._post_object(
+            "/api/v1/semantic/query",
+            params=_environment_params(env),
+            json={
+                "metrics": metrics,
+                "dimensions": dimensions,
+                "where": where,
+                "having": having,
+                "order_by": order_by,
+                "limit": limit,
+            },
+        )
+
+    def list_query_tables(self, env: Environment, *, search: str | None = None) -> dict[str, Any]:
+        """List or search the tables the query engine can read, with its SQL dialect."""
+        params = _environment_params(env)
+        engines = self._get_object("/api/v1/query/engines", params=params)
+        if "error" in engines:
+            return engines
+        tables = (
+            self._get_object("/api/v1/query/catalog/search", params={**params, "q": search})
+            if search
+            else self._get_object("/api/v1/query/catalog", params=params)
+        )
+        if "error" in tables:
+            return tables
+        return {**tables, "engines": engines["items"]}
+
+    def describe_query_table(self, env: Environment, *, schema: str, table: str) -> dict[str, Any]:
+        """Fetch one table's columns, comments and definition from the query engine."""
+        return self._get_object(
+            "/api/v1/query/catalog/details",
+            params={**_environment_params(env), "schema": schema, "table": table},
+        )
+
+    def run_query(
+        self, env: Environment, sql: str, *, row_limit: int = 100, timeout: float = 30.0
+    ) -> dict[str, Any]:
+        """Submit one read-only query and wait for its rows, cancelling it after ``timeout``."""
+        params = _environment_params(env)
+        query = self._post_object(
+            "/api/v1/queries", params=params, json={"sql": sql, "row_limit": row_limit}
+        )
+        deadline = time.monotonic() + timeout
+        pause = 0.05
+        while query.get("status") in _RUNNING:
+            path = f"/api/v1/queries/{quote(query['id'], safe='')}"
+            if time.monotonic() > deadline:
+                self._post_json(f"{path}/cancel", params=params, json={})
+                return _failed("phlo.query.timeout", f"The query ran longer than {timeout:g}s.")
+            time.sleep(pause)
+            pause = min(pause * 2, 1.0)
+            query = self._get_object(path, params=params)
+        if query.get("status") in {"failed", "cancelled"}:
+            return _failed("phlo.query.failed", query["error"] or "The query was cancelled.")
+        return query
 
     def list_operations(
         self,

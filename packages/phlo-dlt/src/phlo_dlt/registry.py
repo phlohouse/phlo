@@ -50,6 +50,7 @@ from typing import Any, Literal
 
 from phlo.capabilities.change_merge import ChangeMergePolicy
 from phlo.capabilities.support import IngestionSupport
+from phlo.ingest_policies import RejectedRowsPolicy
 
 from phlo_dlt.settings import get_settings
 
@@ -100,6 +101,7 @@ class TableConfig:
     asset_key: str | None = None
     interval_column: str | None = None
     change_tracking: ChangeMergePolicy | None = None
+    rejected_rows: RejectedRowsPolicy | None = None
 
     @property
     def ingestion_asset_key(self) -> str:
