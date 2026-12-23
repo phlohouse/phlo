@@ -36,7 +36,7 @@ The encrypted secrets are in `.phlo/secrets.sops.env`. Phlo's own `.gitignore` l
 
 ## 2. Let the server read the secrets
 
-Sign in to the server and get the project. This guide keeps it in `/srv/shop`, with a user called `phlo` that owns it:
+Sign in to the server. This guide keeps the project in `/srv/shop`, with a user called `phlo` that owns it. The last two lines install uv for that user:
 
 ```bash
 sudo useradd --create-home --shell /bin/bash phlo
@@ -44,12 +44,19 @@ sudo install -d -o phlo -g phlo /srv/shop
 sudo -iu phlo
 curl -LsSf https://astral.sh/uv/install.sh | sh
 exec bash -l
+```
+
+If your repository is private, the server needs permission to read it. Make an SSH key for it with `ssh-keygen -t ed25519`, and add the public part to the repository as a [deploy key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys#deploy-keys), which can read this one repository and nothing else. If it is public, use its `https://` address below instead.
+
+Then get the project:
+
+```bash
 git clone git@github.com:you/shop.git /srv/shop
 cd /srv/shop
 uv sync
 ```
 
-The third and fourth lines install uv for this user. If the repository is private, first give the server a [deploy key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys#deploy-keys), which may only read this one repository. `uv sync` installs exactly the versions that you use yourself, because they are in `uv.lock`.
+`uv sync` installs exactly the versions that you use yourself, because they are in `uv.lock`.
 
 The server cannot read the secrets yet. It needs a key of its own. This makes one and shows the public part:
 

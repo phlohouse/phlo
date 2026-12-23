@@ -229,7 +229,7 @@ Did not materialize *
 Phlo could have added the column by itself. It stops, because it cannot know what the column is. The next one may hold telephone numbers, and then you want to decide before it is in five tables. You have three choices:
 
 - **Keep it.** The table gets the column.
-- **Leave it out**, with `on_schema_change="drop_extra"`. The load works again and the column is ignored.
+- **Leave it out**, with `on_schema_change="discard_columns"`. The load works again and the column is ignored.
 - **Keep stopping**, and talk to the shop first.
 
 This column is harmless and useful, so keep it. Change `orders` in `workflows/ingestion/shop.py` to:

@@ -298,7 +298,7 @@ def secrets_encrypt(recipients: tuple[str, ...], output_json: bool) -> None:
         )
     created: Path | None = None
     if not recipients:
-        _, created = age_keys.ensure_identity()
+        _, created = _guard(store.own_recipient)
     path = _guard(lambda: store.encrypt_project_secrets(phlo_dir, recipients))
     if output_json:
         echo_json(
@@ -429,9 +429,7 @@ def secrets_key(output_json: bool) -> None:
     Give the key to somebody who can already read a project's secrets. They run
     `phlo secrets recipients add` with it. The private part stays on this machine.
     """
-    # ensure_identity returns the private part, which is not for showing.
-    _, created = age_keys.ensure_identity()
-    recipient = age_keys.local_recipients()[0]
+    recipient, created = _guard(store.own_recipient)
     if output_json:
         echo_json(
             {"key": recipient, "created_age_key": str(created) if created is not None else None}

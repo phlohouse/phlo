@@ -63,6 +63,27 @@ def _seed_columns(schema: Any) -> dict[str, dict[str, Any]]:
     return columns
 
 
+def _ignore_nullability(
+    columns: dict[str, dict[str, Any]], resource: Any, declared: dict[str, Any]
+) -> dict[str, dict[str, Any]]:
+    """Make ``resource`` and the destination ``columns`` agree on what may be empty.
+
+    DLT counts nullability as part of a column's type, and a data frame always says
+    that a column may be empty, so every NOT NULL column would look changed. The
+    table store refuses empty values when it writes.
+    """
+    undeclared = {
+        name: {"name": name, "nullable": True} for name in columns if name not in declared
+    }
+    # A Pydantic model already declares its columns, and new hints would replace it.
+    if undeclared and resource.validator is None:
+        resource.apply_hints(columns=undeclared)
+    return {
+        name: {**hint, "nullable": declared.get(name, {}).get("nullable", True)}
+        for name, hint in columns.items()
+    }
+
+
 def _as_source(dlt_source: Any, name: str, policy: str = "on_schema_change") -> Any:
     """Return a DltSource, wrapping a resource or generator so its schema can be seeded."""
     from dlt.extract.resource import DltResource
@@ -137,9 +158,10 @@ def apply_schema_change_policy(
         resources = [r for r in resources if r.name == resource_name]
     for resource in resources:
         try:
-            resource_table = resource.compute_table_schema().get("name")
+            resource_schema = resource.compute_table_schema()
         except DataItemRequiredForDynamicTableHints:
-            resource_table = None
+            resource_schema = {}
+        resource_table = resource_schema.get("name")
         if not isinstance(resource_table, str):
             raise PhloConfigError(
                 message=f"on_schema_change cannot enforce a contract on resource {resource.name!r}",
@@ -149,7 +171,9 @@ def apply_schema_change_policy(
         source.schema.update_table(
             {
                 "name": resource_table,
-                "columns": {name: dict(hint) for name, hint in columns.items()},
+                "columns": _ignore_nullability(
+                    columns, resource, resource_schema.get("columns") or {}
+                ),
             }
         )
     return source
