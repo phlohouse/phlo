@@ -117,6 +117,28 @@ class AnUpgrade(_Details):
     token: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{16}$")]
 
 
+# As an environment variable is named; the command refuses those that steer programs.
+_SECRET = Annotated[str, StringConstraints(pattern=r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")]
+
+
+class SecretNames(_Details):
+    """Passwords that phlo made, to swap for new ones."""
+
+    names: list[_SECRET] = Field(min_length=1, max_length=200)
+
+
+class ASecret(_Details):
+    """A key of one's own."""
+
+    name: _SECRET
+
+
+class ASecretValue(ASecret):
+    """A key of one's own, and what it is from now on."""
+
+    value: Annotated[SecretStr, Field(min_length=1, max_length=20_000)]
+
+
 @dataclass(frozen=True, slots=True)
 class Command:
     """What to run after ``phlo``. A secret goes in on standard input, never as an argument."""
@@ -343,6 +365,51 @@ KINDS: dict[str, HostJobKind] = {
             title="Go back to the stack before",
             details=Nothing,
             command=lambda _details: Command(["migrate", "stack", "--undo", "--yes", "--json"]),
+        ),
+        HostJobKind(
+            name="secrets.look",
+            title="Look at the passwords and keys",
+            details=Nothing,
+            command=lambda _details: Command(["secrets", "list", "--details", "--json"]),
+            alone=False,
+            looks=True,
+        ),
+        HostJobKind(
+            name="secrets.swap",
+            title="Swap passwords for new ones",
+            details=SecretNames,
+            command=lambda details: Command(
+                ["secrets", "rotate", *details.names, "--yes", "--json"]
+            ),
+        ),
+        HostJobKind(
+            name="secrets.swap.undo",
+            title="Put the old passwords back",
+            details=Nothing,
+            command=lambda _details: Command(["secrets", "rotate", "--rollback", "--json"]),
+        ),
+        HostJobKind(
+            name="secrets.set",
+            title="Save a key",
+            details=ASecretValue,
+            command=lambda details: Command(
+                ["secrets", "set", details.name, "--stdin", "--apply", "--json"],
+                secret_input=details.value.get_secret_value(),
+            ),
+        ),
+        HostJobKind(
+            name="secrets.remove",
+            title="Remove a key",
+            details=ASecret,
+            command=lambda details: Command(
+                ["secrets", "unset", details.name, "--yes", "--apply", "--json"]
+            ),
+        ),
+        HostJobKind(
+            name="secrets.encrypt",
+            title="Encrypt the passwords",
+            details=Nothing,
+            command=lambda _details: Command(["secrets", "encrypt", "--json"]),
         ),
         HostJobKind(
             name="upgrades.look",

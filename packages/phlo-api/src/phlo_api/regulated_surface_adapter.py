@@ -50,6 +50,7 @@ class PhloAPIRegulatedSurfaceAdapter:
                     "path": spec.path,
                     "resource_keys": spec.resource_keys,
                     "public": spec.public,
+                    "any_signed_in": spec.any_signed_in,
                 },
             )
             for spec in specs

@@ -10,8 +10,14 @@ from typing import Annotated, Literal, TypeVar
 
 from fastapi import APIRouter, Header, HTTPException, Query, Request
 from phlo.audit.events import AuditEventType, CanonicalAuditEvent
+from phlo.capabilities.authentication import NO_AUTH_USER
 from phlo.capabilities.authorization import DefaultAuthorizationPolicyBackend
-from phlo.capabilities.interfaces import AuthenticatedSession, AuthPrincipal, ResourceRef
+from phlo.capabilities.interfaces import (
+    AuthenticatedSession,
+    AuthorizationDecision,
+    AuthPrincipal,
+    ResourceRef,
+)
 from phlo.compliance.audit.sealed import TamperEvidentAuditSink
 from phlo.compliance.signatures.service import SignatureService, SignatureServiceConfig
 from phlo.compliance.signatures.step_up import RecentMfaClaimsChallenge
@@ -28,17 +34,24 @@ from phlo.identity.authority import (
     StoredSignature,
     validate_roles,
 )
+from phlo.identity.bridge import DEFAULT_GROUP_ROLE_MAPPING
 from phlo.plugins.observatory_settings import (
     SettingsScope,
     StorageUnavailableError,
     get_settings_service,
     parse_operational_settings,
 )
-from phlo.security import enforce
+from phlo.rbac.models import CanonicalAction, CanonicalRBAC, SubjectAssignment
+from phlo.security.enforcement import EnforcementContext
+from phlo.security.mode import is_regulated
 from pydantic import Field, field_validator
 
 from phlo_api.api.authentication import authenticate_request, get_request_principal
-from phlo_api.api.authorization import create_decision_context, get_authorization_backend
+from phlo_api.api.authorization import (
+    create_decision_context,
+    get_authorization_backend,
+    resolve_request_principal,
+)
 from phlo_api.api.operation_controls import MutationRejected
 from phlo_api.api.v1_admin_audit import _audit_store
 from phlo_api.errors import BackendUnavailableError
@@ -88,13 +101,34 @@ class RolePolicyView(WireModel):
 
 
 class RoleView(WireModel):
-    name: Role
+    name: str
+    description: str | None = None
+    # Whether someone can get it here. The others exist only in roles.yaml.
+    assignable: bool
+    # People in these groups of the sign-in service have the role.
+    groups: list[str]
+    # Those that roles.yaml gives this role have these too.
+    includes: list[str]
     policies: list[RolePolicyView]
+
+
+class RoleSubjectView(WireModel):
+    """Someone, or a program, that roles.yaml gives roles."""
+
+    subject: str
+    kind: Literal["user", "service"]
+    roles: list[str]
+
+
+AccessChanges = Literal["possible", "no_sign_in", "not_allowed", "second_factor", "not_kept"]
 
 
 class RoleCatalog(WireModel):
     assignment_scope: Literal["installation"] = "installation"
     policy_status: Literal["available", "unavailable"]
+    # Whether you can give and take roles now, or what stands in the way.
+    changes: AccessChanges
+    subjects: list[RoleSubjectView]
     items: list[RoleView]
 
 
@@ -487,17 +521,91 @@ def v1_admin_settings_put(payload: AdminSettingsUpdate, request: Request) -> Adm
     return result
 
 
+def _decide(
+    request: Request, actor: AuthPrincipal, action: str, resource: ResourceRef, env: str | None
+) -> AuthorizationDecision | None:
+    """Ask the rules about this caller, as the API itself does. None means they cannot answer.
+
+    It is only a question, so it leaves no access decision in the audit log.
+    """
+    if is_regulated():
+        enforcement = EnforcementContext.get_instance()
+        principal = enforcement.canonicalize(actor)
+        backend = enforcement.authorization_backend
+    else:
+        principal = resolve_request_principal(request, require_auth=True)
+        backend = get_authorization_backend()
+    if principal is None or backend is None:
+        return None
+    decision = backend.explain_decision(
+        principal, action, resource, create_decision_context(request, env)
+    )
+    return None if decision.reason_code == "backend_unavailable" else decision
+
+
+def _access_changes(request: Request) -> AccessChanges:
+    """Say whether this session can give and take roles, or what is missing for it."""
+    try:
+        _authority()
+    except BackendUnavailableError:
+        # Switched off, or a lakehouse without the database that would keep them.
+        return "not_kept"
+    result = authenticate_request(request)
+    if result.principal is None or result.principal.subject == NO_AUTH_USER:
+        return "no_sign_in"
+    may = _decide(
+        request,
+        result.principal,
+        CanonicalAction.ADMIN_MANAGE.value,
+        ResourceRef(resource_type="admin", resource_id="project"),
+        None,
+    )
+    if may is None or not may.allowed:
+        return "not_allowed"
+    session = result.session
+    if not isinstance(session, AuthenticatedSession):
+        return "second_factor"
+    return "possible" if RecentMfaClaimsChallenge().challenge(session).success else "second_factor"
+
+
+def _role_groups(role: str) -> list[str]:
+    """List the groups of the sign-in service that have a role."""
+    if is_regulated():
+        # Groups give nobody a role there.
+        return []
+    return sorted(group for group, given in DEFAULT_GROUP_ROLE_MAPPING.items() if given == role)
+
+
 @router.get("/admin/roles", response_model=RoleCatalog)
-def v1_admin_roles() -> RoleCatalog:
-    """List the roles, and what each one allows."""
+def v1_admin_roles(request: Request) -> RoleCatalog:
+    """List the roles, what each one allows, and who has it in roles.yaml."""
     backend = get_authorization_backend()
-    available = isinstance(backend, DefaultAuthorizationPolicyBackend)
-    rules = backend.policy_rules() if isinstance(backend, DefaultAuthorizationPolicyBackend) else ()
+    rules = (
+        backend.policy_rules() if isinstance(backend, DefaultAuthorizationPolicyBackend) else None
+    )
+    rbac = getattr(backend, "rbac", None)
+    configured = rbac.roles if isinstance(rbac, CanonicalRBAC) else None
+    defined = configured.roles if configured else {}
+    assigned = configured.subjects if configured else SubjectAssignment()
     return RoleCatalog(
-        policy_status="available" if available else "unavailable",
+        policy_status="unavailable" if rules is None else "available",
+        changes=_access_changes(request),
+        subjects=[
+            RoleSubjectView(subject=subject, kind=kind, roles=roles)
+            for kind, subjects in (("user", assigned.users), ("service", assigned.services))
+            for subject, roles in sorted(subjects.items())
+        ],
         items=[
             RoleView(
                 name=role,
+                description=defined[role].description if role in defined else None,
+                assignable=role in SUPPORTED_ROLES,
+                groups=_role_groups(role),
+                includes=(
+                    sorted(configured.get_effective_roles(role) - {role})
+                    if configured and role in defined
+                    else []
+                ),
                 policies=[
                     RolePolicyView(
                         policy_id=rule.policy_id,
@@ -508,11 +616,11 @@ def v1_admin_roles() -> RoleCatalog:
                         principal_attribute_names=sorted(rule.principal_attributes),
                         resource_attribute_names=sorted(rule.resource_attributes),
                     )
-                    for rule in rules
+                    for rule in rules or ()
                     if not rule.principal_roles or role in rule.principal_roles
                 ],
             )
-            for role in sorted(SUPPORTED_ROLES)
+            for role in sorted({*SUPPORTED_ROLES, *defined})
         ],
     )
 
@@ -530,16 +638,16 @@ def v1_admin_permissions(
     This checks only the supplied resource identity, without resource attributes;
     it does not authorize a mutation or bypass that operation's own checks.
     """
-    result = enforce(
-        principal=_actor(request),
-        action=action,
-        resource=ResourceRef(resource_type=resource_type, resource_id=resource_id),
-        context=create_decision_context(request, environment),
-        surface="phlo-api",
+    decision = _decide(
+        request,
+        _actor(request),
+        action,
+        ResourceRef(resource_type=resource_type, resource_id=resource_id),
+        environment,
     )
-    if result.variant == "error":
+    if decision is None:
         raise BackendUnavailableError("Permission evaluation is unavailable.")
-    return PermissionView(allowed=result.allowed, reason_code=result.reason_code)
+    return PermissionView(allowed=decision.allowed, reason_code=decision.reason_code)
 
 
 @router.get("/admin/members", response_model=MemberPage)

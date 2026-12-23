@@ -49,6 +49,8 @@ class OperationSpec:
     action: str
     resource_type: str
     public: bool = False
+    # Whoever signed in may call it. The operation itself decides the rest.
+    any_signed_in: bool = False
     resource_keys: tuple[str, ...] = ()
     resource_sources: tuple[tuple[str, str], ...] = ()
     methods: tuple[str, ...] = ()
@@ -218,10 +220,14 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_keys=("package_name",),
         resource_sources=(("package_name", "path"),),
     ),
-    *_specs(
-        ("v1_invitation_accept",),
+    # Someone who was invited has no role yet, so no rule can allow them this. The
+    # operation asks for the invitation's token and the email it was made for.
+    OperationSpec(
+        operation_name="v1_invitation_accept",
+        surface="http",
         action=CanonicalAction.OBJECT_WRITE.value,
         resource_type="invitation",
+        any_signed_in=True,
     ),
     *_specs(
         ("v1_services", "v1_readiness"),
@@ -1358,6 +1364,8 @@ async def enforce_http_operation(
     if auth_principal is None:
         _raise_unauthorized()
     _validate_v1_principal_and_selection(request, spec, auth_principal)
+    if spec.any_signed_in:
+        return
 
     resource = await resolve_resource(request, spec, path_params)
     _enforce_scoped_run_report_service_identity(auth_principal, spec, resource)

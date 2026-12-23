@@ -336,3 +336,17 @@ class TestPolicyRule:
         rule = PolicyRule.from_dict(data)
 
         assert rule.effect == PolicyEffect.DENY
+
+
+def test_a_rule_may_be_about_a_built_in_role_that_roles_yaml_does_not_name() -> None:
+    """Observatory lists these roles, so a rule for one must not spoil both files."""
+
+    def problems(role: str) -> list[str]:
+        policy = {"policy_id": "p", "effect": "allow", "principal": {"roles": [role]}}
+        return CanonicalRBAC.from_configs(
+            RolesConfig.from_dict({"roles": {}, "subjects": {"users": {"ada": ["viewer"]}}}),
+            PoliciesConfig.from_dict({"policies": [policy]}),
+        ).validate()
+
+    assert problems("viewer") == []
+    assert problems("steward") == ["Policy p references unknown role: steward"]

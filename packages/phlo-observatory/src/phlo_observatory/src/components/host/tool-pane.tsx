@@ -1,6 +1,6 @@
 /** One tool: how it stands, what adding or removing it changes, and the button that does it. */
 import * as React from 'react'
-import { useRouter } from '@tanstack/react-router'
+import { Link, useRouter } from '@tanstack/react-router'
 import { ByAdmins } from '@/components/host/ask-block'
 import { HostProgress } from '@/components/host/change-dialog'
 import { NotSeen } from '@/components/host/not-seen'
@@ -69,7 +69,7 @@ export function ToolPane({
       <ToolDown tool={tool} env={env} />
       <Work tool={tool} work={work} />
       {work.busy ? null : (
-        <Change tool={tool} change={change} helperRuns={helperRuns} />
+        <Change env={env} tool={tool} change={change} helperRuns={helperRuns} />
       )}
     </>
   )
@@ -153,10 +153,12 @@ function Work({
 }
 
 function Change({
+  env,
   tool,
   change,
   helperRuns,
 }: {
+  env: Env
   tool: Tool
   change: ToolChangeLook | null
   helperRuns: boolean
@@ -165,7 +167,10 @@ function Change({
     return (
       <Notice strip>
         {tool.title} runs in a container, and this lakehouse runs without them.
-        Move it to a pond or a lake to use it.
+        <Link to="/upgrades/move" search={{ env }} className="underline">
+          Move it to a pond or a lake
+        </Link>{' '}
+        to use it.
       </Notice>
     )
   if (!change) return null

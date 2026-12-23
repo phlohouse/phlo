@@ -1555,6 +1555,12 @@ class ComposeStack:
             sorted({item.service for item in self._containers() if item.state == "running"})
         )
 
+    def restarting_services(self) -> tuple[str, ...]:
+        """The services whose container stopped with an error and is started once more."""
+        return tuple(
+            sorted({item.service for item in self._containers() if item.state == "restarting"})
+        )
+
     def created_services(self) -> tuple[str, ...]:
         """Every service with a container, finished setup jobs included."""
         statuses = self._backend().project_service_statuses(

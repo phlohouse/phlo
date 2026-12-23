@@ -139,7 +139,34 @@ export function hostAnswers() {
     ],
     moves: [],
   }
+  const secret = (name, more) => ({
+    name,
+    description: `Password of ${name}`,
+    made_by: 'phlo',
+    used_by: ['postgres', 'phlo-api'],
+    has_value: true,
+    changed_at: '2026-01-01T00:00:00Z',
+    swap: 'yes',
+    why_not: null,
+    waits_for: [],
+    effects: [],
+    changed_in: [],
+    ...more,
+  })
+  const secrets = {
+    kept: {
+      form: 'plaintext',
+      place: '.phlo/secrets/.env',
+      readable: true,
+      problem: null,
+      key_file: '/home/sam/.config/sops/age/keys.txt',
+    },
+    secrets: [secret('POSTGRES_PASSWORD', { changed_in: ['postgres'] })],
+    blockers: [],
+    unfinished: [],
+  }
   const looks = {
+    'secrets.look': () => secrets,
     'moves.look': () => moves,
     'backups.look': () => backups,
     'upgrades.look': () => upgrades,
@@ -154,6 +181,19 @@ export function hostAnswers() {
     'tools.remove.look': () => change({ stops: [service('superset')] }),
   }
   const does = {
+    'secrets.swap': ({ names }) =>
+      secrets.secrets
+        .filter(({ name }) => names.includes(name))
+        .forEach((one) => Object.assign(one, { changed_at: now() })),
+    'secrets.set': ({ name }) =>
+      secrets.secrets.push(
+        secret(name, {
+          description: null,
+          made_by: 'you',
+          swap: 'no',
+          changed_at: now(),
+        }),
+      ),
     'moves.go': ({ to }) => {
       moves.moves.unshift({
         id: String(moves.moves.length + 1),

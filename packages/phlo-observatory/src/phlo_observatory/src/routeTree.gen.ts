@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as HealthzRouteImport } from './routes/healthz'
+import { Route as JoinRouteImport } from './routes/join'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppBackupsRouteImport } from './routes/_app/backups'
 import { Route as AppBranchesRouteImport } from './routes/_app/branches'
@@ -21,6 +22,8 @@ import { Route as AppMapRouteImport } from './routes/_app/map'
 import { Route as AppMetricsRouteImport } from './routes/_app/metrics'
 import { Route as AppModelsRouteImport } from './routes/_app/models'
 import { Route as AppNotebooksRouteImport } from './routes/_app/notebooks'
+import { Route as AppPasswordsRouteImport } from './routes/_app/passwords'
+import { Route as AppPeopleRouteImport } from './routes/_app/people'
 import { Route as AppQueryRouteImport } from './routes/_app/query'
 import { Route as AppReportsRouteImport } from './routes/_app/reports'
 import { Route as AppServicesRouteImport } from './routes/_app/services'
@@ -45,7 +48,6 @@ import { Route as AppRunsIndexRouteImport } from './routes/_app/runs/index'
 import { Route as AppRunsRunIdRouteImport } from './routes/_app/runs/$runId'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
 import { Route as AppSettingsAuditLogRouteImport } from './routes/_app/settings/audit-log'
-import { Route as AppSettingsMembersRouteImport } from './routes/_app/settings/members'
 import { Route as AppUpgradesIndexRouteImport } from './routes/_app/upgrades/index'
 import { Route as AppUpgradesMoveRouteImport } from './routes/_app/upgrades/move'
 import { Route as AppFileTablesTableIndexRouteImport } from './routes/_app/file-tables/$table.index'
@@ -62,6 +64,11 @@ const AppRoute = AppRouteImport.update({
 const HealthzRoute = HealthzRouteImport.update({
   id: '/healthz',
   path: '/healthz',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JoinRoute = JoinRouteImport.update({
+  id: '/join',
+  path: '/join',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppIndexRoute = AppIndexRouteImport.update({
@@ -112,6 +119,16 @@ const AppModelsRoute = AppModelsRouteImport.update({
 const AppNotebooksRoute = AppNotebooksRouteImport.update({
   id: '/notebooks',
   path: '/notebooks',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPasswordsRoute = AppPasswordsRouteImport.update({
+  id: '/passwords',
+  path: '/passwords',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPeopleRoute = AppPeopleRouteImport.update({
+  id: '/people',
+  path: '/people',
   getParentRoute: () => AppRoute,
 } as any)
 const AppQueryRoute = AppQueryRouteImport.update({
@@ -235,11 +252,6 @@ const AppSettingsAuditLogRoute = AppSettingsAuditLogRouteImport.update({
   path: '/settings/audit-log',
   getParentRoute: () => AppRoute,
 } as any)
-const AppSettingsMembersRoute = AppSettingsMembersRouteImport.update({
-  id: '/settings/members',
-  path: '/settings/members',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppUpgradesIndexRoute = AppUpgradesIndexRouteImport.update({
   id: '/upgrades/',
   path: '/upgrades/',
@@ -285,6 +297,7 @@ const AppRunsCausesCauseIdRoute = AppRunsCausesCauseIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/healthz': typeof HealthzRoute
+  '/join': typeof JoinRoute
   '/backups': typeof AppBackupsRoute
   '/branches': typeof AppBranchesRoute
   '/connect': typeof AppConnectRoute
@@ -294,6 +307,8 @@ export interface FileRoutesByFullPath {
   '/metrics': typeof AppMetricsRoute
   '/models': typeof AppModelsRoute
   '/notebooks': typeof AppNotebooksRoute
+  '/passwords': typeof AppPasswordsRoute
+  '/people': typeof AppPeopleRoute
   '/query': typeof AppQueryRoute
   '/reports': typeof AppReportsRoute
   '/services': typeof AppServicesRoute
@@ -311,7 +326,6 @@ export interface FileRoutesByFullPath {
   '/pipelines/timeline': typeof AppPipelinesTimelineRoute
   '/runs/$runId': typeof AppRunsRunIdRoute
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
-  '/settings/members': typeof AppSettingsMembersRoute
   '/upgrades/move': typeof AppUpgradesMoveRoute
   '/assets/': typeof AppAssetsIndexRoute
   '/changes/': typeof AppChangesIndexRoute
@@ -330,6 +344,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/healthz': typeof HealthzRoute
+  '/join': typeof JoinRoute
   '/backups': typeof AppBackupsRoute
   '/branches': typeof AppBranchesRoute
   '/connect': typeof AppConnectRoute
@@ -339,6 +354,8 @@ export interface FileRoutesByTo {
   '/metrics': typeof AppMetricsRoute
   '/models': typeof AppModelsRoute
   '/notebooks': typeof AppNotebooksRoute
+  '/passwords': typeof AppPasswordsRoute
+  '/people': typeof AppPeopleRoute
   '/query': typeof AppQueryRoute
   '/reports': typeof AppReportsRoute
   '/services': typeof AppServicesRoute
@@ -357,7 +374,6 @@ export interface FileRoutesByTo {
   '/pipelines/timeline': typeof AppPipelinesTimelineRoute
   '/runs/$runId': typeof AppRunsRunIdRoute
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
-  '/settings/members': typeof AppSettingsMembersRoute
   '/upgrades/move': typeof AppUpgradesMoveRoute
   '/assets': typeof AppAssetsIndexRoute
   '/changes': typeof AppChangesIndexRoute
@@ -378,6 +394,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/healthz': typeof HealthzRoute
+  '/join': typeof JoinRoute
   '/_app/backups': typeof AppBackupsRoute
   '/_app/branches': typeof AppBranchesRoute
   '/_app/connect': typeof AppConnectRoute
@@ -387,6 +404,8 @@ export interface FileRoutesById {
   '/_app/metrics': typeof AppMetricsRoute
   '/_app/models': typeof AppModelsRoute
   '/_app/notebooks': typeof AppNotebooksRoute
+  '/_app/passwords': typeof AppPasswordsRoute
+  '/_app/people': typeof AppPeopleRoute
   '/_app/query': typeof AppQueryRoute
   '/_app/reports': typeof AppReportsRoute
   '/_app/services': typeof AppServicesRoute
@@ -405,7 +424,6 @@ export interface FileRoutesById {
   '/_app/pipelines/timeline': typeof AppPipelinesTimelineRoute
   '/_app/runs/$runId': typeof AppRunsRunIdRoute
   '/_app/settings/audit-log': typeof AppSettingsAuditLogRoute
-  '/_app/settings/members': typeof AppSettingsMembersRoute
   '/_app/upgrades/move': typeof AppUpgradesMoveRoute
   '/_app/assets/': typeof AppAssetsIndexRoute
   '/_app/changes/': typeof AppChangesIndexRoute
@@ -427,6 +445,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/healthz'
+    | '/join'
     | '/backups'
     | '/branches'
     | '/connect'
@@ -436,6 +455,8 @@ export interface FileRouteTypes {
     | '/metrics'
     | '/models'
     | '/notebooks'
+    | '/passwords'
+    | '/people'
     | '/query'
     | '/reports'
     | '/services'
@@ -453,7 +474,6 @@ export interface FileRouteTypes {
     | '/pipelines/timeline'
     | '/runs/$runId'
     | '/settings/audit-log'
-    | '/settings/members'
     | '/upgrades/move'
     | '/assets/'
     | '/changes/'
@@ -472,6 +492,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/healthz'
+    | '/join'
     | '/backups'
     | '/branches'
     | '/connect'
@@ -481,6 +502,8 @@ export interface FileRouteTypes {
     | '/metrics'
     | '/models'
     | '/notebooks'
+    | '/passwords'
+    | '/people'
     | '/query'
     | '/reports'
     | '/services'
@@ -499,7 +522,6 @@ export interface FileRouteTypes {
     | '/pipelines/timeline'
     | '/runs/$runId'
     | '/settings/audit-log'
-    | '/settings/members'
     | '/upgrades/move'
     | '/assets'
     | '/changes'
@@ -519,6 +541,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_app'
     | '/healthz'
+    | '/join'
     | '/_app/backups'
     | '/_app/branches'
     | '/_app/connect'
@@ -528,6 +551,8 @@ export interface FileRouteTypes {
     | '/_app/metrics'
     | '/_app/models'
     | '/_app/notebooks'
+    | '/_app/passwords'
+    | '/_app/people'
     | '/_app/query'
     | '/_app/reports'
     | '/_app/services'
@@ -546,7 +571,6 @@ export interface FileRouteTypes {
     | '/_app/pipelines/timeline'
     | '/_app/runs/$runId'
     | '/_app/settings/audit-log'
-    | '/_app/settings/members'
     | '/_app/upgrades/move'
     | '/_app/assets/'
     | '/_app/changes/'
@@ -567,6 +591,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   HealthzRoute: typeof HealthzRoute
+  JoinRoute: typeof JoinRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -583,6 +608,13 @@ declare module '@tanstack/react-router' {
       path: '/healthz'
       fullPath: '/healthz'
       preLoaderRoute: typeof HealthzRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/join': {
+      id: '/join'
+      path: '/join'
+      fullPath: '/join'
+      preLoaderRoute: typeof JoinRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_app/': {
@@ -653,6 +685,20 @@ declare module '@tanstack/react-router' {
       path: '/notebooks'
       fullPath: '/notebooks'
       preLoaderRoute: typeof AppNotebooksRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/passwords': {
+      id: '/_app/passwords'
+      path: '/passwords'
+      fullPath: '/passwords'
+      preLoaderRoute: typeof AppPasswordsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/people': {
+      id: '/_app/people'
+      path: '/people'
+      fullPath: '/people'
+      preLoaderRoute: typeof AppPeopleRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/query': {
@@ -823,13 +869,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsAuditLogRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/settings/members': {
-      id: '/_app/settings/members'
-      path: '/settings/members'
-      fullPath: '/settings/members'
-      preLoaderRoute: typeof AppSettingsMembersRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/upgrades/': {
       id: '/_app/upgrades/'
       path: '/upgrades'
@@ -899,6 +938,8 @@ interface AppRouteChildren {
   AppMetricsRoute: typeof AppMetricsRoute
   AppModelsRoute: typeof AppModelsRoute
   AppNotebooksRoute: typeof AppNotebooksRoute
+  AppPasswordsRoute: typeof AppPasswordsRoute
+  AppPeopleRoute: typeof AppPeopleRoute
   AppQueryRoute: typeof AppQueryRoute
   AppReportsRoute: typeof AppReportsRoute
   AppServicesRoute: typeof AppServicesRoute
@@ -917,7 +958,6 @@ interface AppRouteChildren {
   AppPipelinesTimelineRoute: typeof AppPipelinesTimelineRoute
   AppRunsRunIdRoute: typeof AppRunsRunIdRoute
   AppSettingsAuditLogRoute: typeof AppSettingsAuditLogRoute
-  AppSettingsMembersRoute: typeof AppSettingsMembersRoute
   AppUpgradesMoveRoute: typeof AppUpgradesMoveRoute
   AppAssetsIndexRoute: typeof AppAssetsIndexRoute
   AppChangesIndexRoute: typeof AppChangesIndexRoute
@@ -945,6 +985,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppMetricsRoute: AppMetricsRoute,
   AppModelsRoute: AppModelsRoute,
   AppNotebooksRoute: AppNotebooksRoute,
+  AppPasswordsRoute: AppPasswordsRoute,
+  AppPeopleRoute: AppPeopleRoute,
   AppQueryRoute: AppQueryRoute,
   AppReportsRoute: AppReportsRoute,
   AppServicesRoute: AppServicesRoute,
@@ -963,7 +1005,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppPipelinesTimelineRoute: AppPipelinesTimelineRoute,
   AppRunsRunIdRoute: AppRunsRunIdRoute,
   AppSettingsAuditLogRoute: AppSettingsAuditLogRoute,
-  AppSettingsMembersRoute: AppSettingsMembersRoute,
   AppUpgradesMoveRoute: AppUpgradesMoveRoute,
   AppAssetsIndexRoute: AppAssetsIndexRoute,
   AppChangesIndexRoute: AppChangesIndexRoute,
@@ -986,6 +1027,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   HealthzRoute: HealthzRoute,
+  JoinRoute: JoinRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

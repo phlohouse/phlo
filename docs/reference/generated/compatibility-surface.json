@@ -8561,6 +8561,21 @@
           "is_flag": true,
           "kind": "option",
           "multiple": false,
+          "name": "details",
+          "nargs": 1,
+          "options": [
+            "--details"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
           "name": "output_json",
           "nargs": 1,
           "options": [
@@ -8808,6 +8823,21 @@
           "is_flag": true,
           "kind": "option",
           "multiple": false,
+          "name": "apply_now",
+          "nargs": 1,
+          "options": [
+            "--apply"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
           "name": "output_json",
           "nargs": 1,
           "options": [
@@ -8865,6 +8895,21 @@
           "options": [
             "--yes",
             "-y"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "apply_now",
+          "nargs": 1,
+          "options": [
+            "--apply"
           ],
           "required": false,
           "secondary_options": [],

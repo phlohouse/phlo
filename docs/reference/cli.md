@@ -4501,6 +4501,7 @@ Supports `--json`.
 
 | Parameter | Description | Default |
 | --- | --- | --- |
+| `--details` | Also show what each one is for, what reads it and when it last changed. |  |
 | `--json` | Emit a structured result. |  |
 
 ## `phlo secrets recipients`
@@ -4605,6 +4606,7 @@ Supports `--json`.
 | `NAME` | Required. |  |
 | `VALUE` |  |  |
 | `--stdin` | Read the value from standard input. |  |
+| `--apply` | Restart the services that read it, and put the old value back if one then fails. |  |
 | `--json` | Return a structured result. |  |
 
 ## `phlo secrets status`
@@ -4635,6 +4637,7 @@ Supports `--json`.
 | --- | --- | --- |
 | `NAME` | Required. |  |
 | `--yes`, `-y` | Do not ask for confirmation. |  |
+| `--apply` | Restart the services that read it, and put it back if one then fails. |  |
 | `--json` | Return a structured result. |  |
 
 ## `phlo secrets use`

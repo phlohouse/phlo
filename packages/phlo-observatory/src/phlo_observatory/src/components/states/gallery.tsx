@@ -378,10 +378,7 @@ export function NotAllowed() {
           <Button disabled={asked} onClick={() => setAsked(true)}>
             {asked ? 'Approval requested' : 'Request approval'}
           </Button>
-          <Link
-            to="/settings/members"
-            className={buttonVariants({ variant: 'outline' })}
-          >
+          <Link to="/people" className={buttonVariants({ variant: 'outline' })}>
             Who can approve?
           </Link>
         </div>

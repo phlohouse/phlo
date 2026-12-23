@@ -44,7 +44,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `POST /api/v1/admin/packages/{package_name}/install` | Install a package, following a plan that you confirmed. |
 | `POST /api/v1/admin/packages/{package_name}/install-plan` | Say what installing a package would change, without installing it. |
 | `GET /api/v1/admin/permissions` | List what you are allowed to do. |
-| `GET /api/v1/admin/roles` | List the roles, and what each one allows. |
+| `GET /api/v1/admin/roles` | List the roles, what each one allows, and who has it in roles.yaml. |
 | `GET /api/v1/admin/service-accounts` | List the accounts that programs use. |
 | `POST /api/v1/admin/service-accounts` | Make an account for a program. Its token is shown once. |
 | `DELETE /api/v1/admin/service-accounts/{subject}` | Stop a program's account from working. |

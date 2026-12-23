@@ -7,7 +7,7 @@ import secrets
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, Literal, get_args
+from typing import Any
 
 from phlo.compliance.signatures.types import SignatureMeaning, SignatureRecord, SignatureRequest
 from phlo.plugins.observatory_settings import (
@@ -18,11 +18,12 @@ from phlo.plugins.observatory_settings import (
     StorageUnavailableError,
     get_settings_service,
 )
+from phlo.rbac.models import BUILT_IN_ROLES, BuiltInRole
 
 _NAMESPACE = "phlo.identity.authority"
 _SCHEMA_VERSION = 1
-IdentityRole = Literal["admin", "operator", "developer", "analyst", "viewer", "service"]
-SUPPORTED_ROLES: frozenset[IdentityRole] = frozenset(get_args(IdentityRole))
+IdentityRole = BuiltInRole
+SUPPORTED_ROLES = BUILT_IN_ROLES
 
 
 class IdentityConflictError(ValueError):
@@ -193,7 +194,10 @@ class IdentityAuthority:
         invited_by: str,
         ttl: timedelta = timedelta(days=7),
     ) -> tuple[IdentityInvitation, str]:
-        """Create an email-bound, one-time invitation and return its secret once."""
+        """Create an email-bound, one-time invitation and return its secret once.
+
+        An older one for the same email stops working.
+        """
         normalized_email = email.strip().casefold()
         if "@" not in normalized_email or ttl <= timedelta(0):
             raise ValueError("Invitation email or expiry is invalid.")
@@ -212,11 +216,11 @@ class IdentityAuthority:
         }
 
         def insert(state: dict[str, Any]) -> dict[str, Any]:
-            if any(
-                invite["email"] == normalized_email and invite["status"] == "pending"
-                for invite in state["invitations"].values()
-            ):
-                raise IdentityConflictError("A pending invitation already exists for this email.")
+            for invite in state["invitations"].values():
+                if invite["email"] == normalized_email and invite["status"] == "pending":
+                    # The newest one counts: it may be there to correct the role, or
+                    # because the other ran out or got lost.
+                    invite["status"] = "replaced"
             state["invitations"][invitation_id] = item
             return state
 

@@ -4,6 +4,7 @@ import { createServer } from 'node:http'
 import { fileTableAnswers } from './file-table-fixture.mjs'
 import { hostAnswers } from './host-fixture.mjs'
 import { modelAnswers } from './models-fixture.mjs'
+import { peopleAnswers } from './people-fixture.mjs'
 import { tableAnswer } from './tables-fixture.mjs'
 
 const sqlCell = (id, name, source, engine = 'trino') => ({
@@ -721,6 +722,7 @@ export function startApiFixture({
   const fileTableAnswer = fileTableAnswers()
   const modelAnswer = modelAnswers()
   const hostAnswer = hostAnswers()
+  const peopleAnswer = peopleAnswers()
   const controls = { delayMs: 0, overrides: new Map() }
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://fixture')
@@ -1155,6 +1157,7 @@ export function startApiFixture({
       fileTableAnswer(req.method, url, env) ??
       modelAnswer(req.method, url, env, body) ??
       hostAnswer(req.method, url, body) ??
+      peopleAnswer(req.method, url, body) ??
       tableAnswer(url, env, ref)
     if (!response) {
       res

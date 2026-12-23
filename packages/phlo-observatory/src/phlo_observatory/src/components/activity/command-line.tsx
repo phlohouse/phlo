@@ -1,22 +1,33 @@
-/** A command to run in a terminal, with a button that copies it. */
+/** A command to run in a terminal, or anything else to take along, with a button that copies it. */
 import * as React from 'react'
 import { CheckIcon, CopyIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
-export function CommandLine({ command }: { command: string }) {
+export function CommandLine({
+  command,
+  prompt = '$',
+  what = 'the command',
+}: {
+  command: string
+  /** What stands before it. Nothing for something that is not a command. */
+  prompt?: string
+  what?: string
+}) {
   const [copied, setCopied] = React.useState(false)
   return (
     <div className="flex min-w-0 items-center gap-2 rounded-lg border border-border bg-sunken py-1.5 pr-1.5 pl-3 font-mono text-[12px]">
-      <span aria-hidden className="text-muted-foreground">
-        $
-      </span>
+      {prompt ? (
+        <span aria-hidden className="text-muted-foreground">
+          {prompt}
+        </span>
+      ) : null}
       <code className="min-w-0 flex-1 leading-normal [overflow-wrap:anywhere]">
         {command}
       </code>
       <Button
         variant="ghost"
         size="icon-sm"
-        aria-label={copied ? 'Copied' : 'Copy the command'}
+        aria-label={copied ? 'Copied' : `Copy ${what}`}
         onClick={() =>
           void navigator.clipboard.writeText(command).then(
             () => {

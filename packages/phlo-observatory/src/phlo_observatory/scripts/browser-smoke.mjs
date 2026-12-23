@@ -224,6 +224,22 @@ async function lookAfter() {
   await browser('wait', '--text', 'Superset is in.')
   await browser('wait', '--text', '1 added, 1 more to choose from')
   await capture('01u-tool-added')
+  await browser('open', `${base}/passwords?env=staging`)
+  await browser('wait', '--text', 'older than 90 days')
+  await capture('01x-passwords')
+  await press('Swap the 1 old one')
+  await confirm('Swap it')
+  await browser('wait', '--text', 'It has a new value')
+  await press('Close')
+  await browser('wait', '--text', 'just now')
+  await press('Add a key')
+  await browser('find', 'label', 'Its name', 'fill', 'github_token')
+  await browser('find', 'label', 'Its value', 'fill', 'not-a-real-key')
+  await confirm('Add it')
+  await browser('wait', '--text', 'It is saved')
+  await press('Close')
+  await browser('wait', '--text', 'GITHUB_TOKEN')
+  await capture('01y-key-added')
   const asked = fixture.requests
     .filter(
       ({ method, path }) => method === 'POST' && path === '/api/v1/host-jobs',
@@ -236,9 +252,46 @@ async function lookAfter() {
     'upgrades.apply',
     'moves.go',
     'tools.add',
+    'secrets.swap',
+    'secrets.set',
   ])
   await browser('open', `${base}/?env=staging`)
   await browser('wait', '--text', 'holding up 2 of 7 tables')
+}
+
+/** Gives someone another role, invites someone, and joins as the one who was invited. */
+async function decideAccess() {
+  const press = (name) =>
+    browser('find', 'role', 'button', 'click', '--name', name, '--exact')
+  const reason = (why) => browser('find', 'label', 'Why', 'fill', why)
+  await browser('open', `${base}/people?env=staging&pick=person:grace`)
+  await browser('wait', '--text', 'only some of them')
+  await capture('01z-people')
+  await press('Change the role')
+  await browser('find', 'role', 'checkbox', 'click', '--name', 'Operator')
+  await reason('Looks after the night runs')
+  await press('Change it')
+  await browser('wait', '--text', 'Analyst, Operator, Viewer')
+  await press('Invite someone')
+  await browser(
+    'find',
+    'label',
+    'Their email address',
+    'fill',
+    'margaret@example.com',
+  )
+  await reason('Joins the team')
+  await capture('01z-invite')
+  await press('Invite them')
+  await browser('wait', '--text', 'Copy this now')
+  await capture('01z-invited')
+  await browser('open', `${base}/join?invitation=fixture-token-that-works-once`)
+  await browser('wait', '--text', 'Join the lakehouse')
+  await capture('01z-join')
+  await press('Join')
+  await browser('wait', '--text', 'You are in')
+  await browser('open', `${base}/people?env=staging`)
+  await browser('wait', '--text', 'margaret@example.com')
 }
 
 try {
@@ -273,6 +326,7 @@ try {
   await makeTable()
   await changeModel()
   await lookAfter()
+  await decideAccess()
   const before = fixture.requests.length
   // Navigate through the real application link, not a direct route load.
   fixture.controls.delayMs = 1_500

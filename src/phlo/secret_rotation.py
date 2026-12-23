@@ -34,8 +34,10 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from phlo.config import project_secrets as store
+from phlo.config.secret_ages import secret_ages, set_secret_ages
 from phlo.plugins.discovery._service_definition import SecretRotation
 from phlo.runs.recorder import Asked
+from phlo.secret_readers import readers_of_containers
 from phlo.upgrade.engine import CommandResult, ComposeStack, subprocess_runner
 from phlo.yaml_reader import load_yaml
 
@@ -64,6 +66,8 @@ class SecretPlan:
     impacts: tuple[str, ...] = ()
     appliers: tuple[tuple[str, str], ...] = ()  # (service, module:function)
     verifiers: tuple[tuple[str, str], ...] = ()
+    # Services that have to run, and work, before this secret can be rotated.
+    waits_for: tuple[str, ...] = ()
     # The variable's declaration, so a new value keeps its declared shape.
     config: Mapping[str, Any] | None = field(default=None, compare=False, hash=False)
 
@@ -83,6 +87,8 @@ class RotationPlan:
     secrets: tuple[SecretPlan, ...]
     running: tuple[str, ...]
     blockers: tuple[str, ...] = ()
+    # They did not work before either, so nobody waits for them afterwards.
+    broken: tuple[str, ...] = ()
 
     @property
     def rotating(self) -> tuple[SecretPlan, ...]:
@@ -133,14 +139,24 @@ def plan_rotation(
     *,
     services: Sequence[Any] | None = None,
     running: Sequence[str] | None = None,
+    broken: Sequence[str] = (),
     environ: Mapping[str, str] | None = None,
 ) -> RotationPlan:
-    """Work out what rotating ``names`` (default: every generated secret) involves."""
+    """Work out what rotating ``names`` (default: every generated secret) involves.
+
+    Without ``running``, looks at the containers. Only those that read one of the secrets
+    are replaced afterwards, so a new Grafana password does not take the query engine away.
+    """
     phlo_dir = root / ".phlo"
     services = list(installed_services(root) if services is None else services)
-    running = tuple(
-        ComposeStack(root, subprocess_runner).running_services() if running is None else running
-    )
+    in_containers = running is None
+    if in_containers:
+        stack = ComposeStack(root, subprocess_runner)
+        running = stack.running_services()
+        if running:
+            running = tuple(sorted({*running, *stack.restarting_services()}))
+            broken = stack.wait_healthy(running, 0)
+    assert running is not None
     environ = os.environ if environ is None else environ
     values = _read(phlo_dir)
 
@@ -182,10 +198,24 @@ def plan_rotation(
                     "refuse",
                     f"{', '.join(stopped)} keeps it in its own data and is not running; "
                     "start it with `phlo services start`, then rotate",
+                    waits_for=tuple(stopped),
                 )
             )
             continue
         verifiers = tuple((s, r.verify) for s, r in rotations if r.verify)
+        failing = sorted({service for service, _ in (*appliers, *verifiers)} & set(broken))
+        if failing:
+            plans.append(
+                SecretPlan(
+                    name,
+                    service_names,
+                    "refuse",
+                    f"{', '.join(failing)} does not work now, so nobody can check the new value "
+                    "there; see `phlo services status`",
+                    waits_for=tuple(failing),
+                )
+            )
+            continue
         impacts = tuple(dict.fromkeys(r.impact for _, r in rotations if r.impact))
         plans.append(
             SecretPlan(
@@ -205,7 +235,16 @@ def plan_rotation(
             "An earlier rotation did not finish. Run `phlo secrets rotate --rollback` "
             "to put its old values back first."
         )
-    return RotationPlan(tuple(plans), running, tuple(blockers))
+    if in_containers:
+        rotating = [item.name for item in plans if item.action != "refuse"]
+        reached = readers_of_containers(root, services).of_any(rotating)
+        running = [service for service in running if service in reached]
+    return RotationPlan(
+        tuple(plans),
+        tuple(running),
+        tuple(blockers),
+        tuple(service for service in broken if service in running),
+    )
 
 
 def _refusal(
@@ -493,8 +532,10 @@ def rotate(
         "started_at": _now(),
         "names": [item.name for item in plan.rotating],
         "running_services": running,
+        "broken_before": list(plan.broken),
         "applied": [],
         "applying": None,
+        "ages": {name: secret_ages(phlo_dir).get(name) for name in new},
     }
     _save_journal(root, journal)
     changes: dict[str, str | None] = dict(new)
@@ -524,7 +565,7 @@ def rotate(
                 journal["applying"] = None
                 _save_journal(root, journal)
                 steps.append(f"changed {item.name} in {service}")
-        _restart(stack, running, after_restart, report, health_timeout)
+        _restart(stack, running, plan.broken, after_restart, report, health_timeout)
         for item in plan.rotating:
             for service, target in item.verifiers:
                 report(f"Checking {item.name} works in {service}...")
@@ -574,6 +615,7 @@ def _context(
 def _restart(
     stack: RunningServices,
     running: Sequence[str],
+    broken: Sequence[str],
     after_restart: Callable[[Sequence[str]], None] | None,
     report: Reporter,
     health_timeout: float,
@@ -583,7 +625,8 @@ def _restart(
         return
     report(f"Restarting {', '.join(running)}...")
     stack.recreate(running)
-    unhealthy = stack.wait_healthy(running, health_timeout)
+    worked = [service for service in running if service not in broken]
+    unhealthy = stack.wait_healthy(worked, health_timeout)
     if unhealthy:
         raise RotationError("services did not become healthy: " + ", ".join(unhealthy))
     if after_restart is not None:
@@ -626,10 +669,17 @@ def _undo(
         _write(phlo_dir, changes)
     except RotationError as exc:
         return [f"could not restore the project's secrets: {exc}"]
+    # They are as old as they were.
+    set_secret_ages(phlo_dir, journal.get("ages") or {})
     (root / JOURNAL).unlink(missing_ok=True)
     try:
         _restart(
-            stack, journal.get("running_services") or [], after_restart, report, health_timeout
+            stack,
+            journal.get("running_services") or [],
+            journal.get("broken_before") or [],
+            after_restart,
+            report,
+            health_timeout,
         )
     except RotationError as exc:
         problems.append(f"{exc} (the old values are back in place)")

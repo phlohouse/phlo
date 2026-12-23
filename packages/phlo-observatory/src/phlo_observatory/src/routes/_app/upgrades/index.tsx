@@ -59,7 +59,8 @@ function UpgradesPage() {
   const [ask, setAsk] = React.useState<UpgradeAsk | null>(null)
   const again = () => void router.invalidate()
   const search = useHostJob(env, again)
-  useRefresh(look?.looking ? 2 : 30, look !== null && !ask && !search.busy)
+  const busy = ask !== null || search.busy
+  useRefresh(look?.looking ? 2 : 30, look !== null && !busy)
   const result = look?.result
   return (
     <>
@@ -73,17 +74,14 @@ function UpgradesPage() {
           found={result}
           above={
             <>
-              <ListTop
-                look={look}
-                host={host}
-                busy={ask !== null || search.busy}
-              />
+              <ListTop look={look} host={host} busy={busy} />
               <Search search={search} />
             </>
           }
           zone={zone}
           now={now}
-          disabled={search.busy}
+          disabled={!look.helper.running || busy}
+          helperRuns={look.helper.running}
           onAsk={setAsk}
         />
       ) : (
@@ -190,6 +188,7 @@ function Found({
   zone,
   now,
   disabled,
+  helperRuns,
   onAsk,
 }: {
   found: Upgrades
@@ -197,6 +196,7 @@ function Found({
   zone: string
   now: string
   disabled: boolean
+  helperRuns: boolean
   onAsk: (ask: UpgradeAsk) => void
 }) {
   const { pick } = Route.useSearch()
@@ -274,6 +274,7 @@ function Found({
             zone={zone}
             now={now}
             disabled={disabled}
+            helperRuns={helperRuns}
             onStart={() => onAsk({ what: 'apply', plan })}
             {...steps}
           />

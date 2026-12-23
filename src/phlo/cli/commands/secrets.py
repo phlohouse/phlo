@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -65,6 +66,16 @@ def _local_recipients() -> list[str]:
         return age_keys.local_recipients()
     except OSError:
         return []
+
+
+def _apply_change(phlo_dir: Path, name: str, value: str | None, output_json: bool) -> list[str]:
+    from phlo.cli.commands.secret_change import apply_change
+
+    return _guard(
+        lambda: apply_change(
+            phlo_dir.parent, name, value, report=lambda line: click.echo(line, err=output_json)
+        )
+    )
 
 
 @click.group("secrets", cls=PhloGroup)
@@ -134,10 +145,25 @@ def secrets_status(output_json: bool) -> None:
 
 
 @secrets_group.command("list", cls=PhloCommand)
+@click.option(
+    "--details",
+    is_flag=True,
+    help="Also show what each one is for, what reads it and when it last changed.",
+)
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
-def secrets_list(output_json: bool) -> None:
+def secrets_list(details: bool, output_json: bool) -> None:
     """List the names of the project's secrets (never their values)."""
     phlo_dir = _phlo_dir()
+    if details:
+        from phlo.cli.commands import secret_overview
+        from phlo.secret_rotation import RotationError
+
+        try:
+            found = _guard(lambda: secret_overview.overview(phlo_dir.parent))
+        except RotationError as exc:
+            raise click.ClickException(str(exc)) from exc
+        echo_json(found) if output_json else secret_overview.describe(found)
+        return
     names = sorted(_guard(lambda: store.read_project_secrets(phlo_dir)))
     if output_json:
         click.echo(json_envelope(data={"names": names}))
@@ -211,9 +237,17 @@ def secrets_exec(command: tuple[str, ...]) -> None:
 @click.argument("name")
 @click.argument("value", required=False)
 @click.option("--stdin", "from_stdin", is_flag=True, help="Read the value from standard input.")
+@click.option(
+    "--apply",
+    "apply_now",
+    is_flag=True,
+    help="Restart the services that read it, and put the old value back if one then fails.",
+)
 @json_option
 @require_mutation_authorization("secrets.set", resource_id=lambda ctx: ctx.params.get("name"))
-def secrets_set(name: str, value: str | None, from_stdin: bool, output_json: bool) -> None:
+def secrets_set(
+    name: str, value: str | None, from_stdin: bool, apply_now: bool, output_json: bool
+) -> None:
     """Set a secret. Without VALUE or --stdin, prompt for it without echoing.
 
     A value given on the command line can end up in shell history; prefer the
@@ -232,6 +266,13 @@ def secrets_set(name: str, value: str | None, from_stdin: bool, output_json: boo
             confirmation_prompt=True,
         )
     phlo_dir = _phlo_dir()
+    if apply_now:
+        restarted = _apply_change(phlo_dir, name, value, output_json)
+        if output_json:
+            echo_json({"set": name, "restarted": restarted})
+        else:
+            click.echo(f"Set {name}.")
+        return
     path = _guard(lambda: store.update_project_secrets(phlo_dir, {name: value}))
     if output_json:
         echo_json({"set": name, "file": _relative(path)})
@@ -242,15 +283,28 @@ def secrets_set(name: str, value: str | None, from_stdin: bool, output_json: boo
 @secrets_group.command("unset", cls=PhloCommand)
 @click.argument("name")
 @click.option("--yes", "-y", is_flag=True, help="Do not ask for confirmation.")
+@click.option(
+    "--apply",
+    "apply_now",
+    is_flag=True,
+    help="Restart the services that read it, and put it back if one then fails.",
+)
 @json_option
 @require_mutation_authorization("secrets.unset", resource_id=lambda ctx: ctx.params.get("name"))
-def secrets_unset(name: str, yes: bool, output_json: bool) -> None:
+def secrets_unset(name: str, yes: bool, apply_now: bool, output_json: bool) -> None:
     """Remove a secret. Its value is gone afterwards; asks first."""
     phlo_dir = _phlo_dir()
     if name not in _guard(lambda: store.read_project_secrets(phlo_dir)):
         raise click.ClickException(f"{name} is not one of this project's secrets.")
     click.echo(f"This deletes {name}'s value. It cannot be recovered.", err=True)
     confirm_action(f"Remove {name}?", yes=yes, abort=True)
+    if apply_now:
+        restarted = _apply_change(phlo_dir, name, None, output_json)
+        if output_json:
+            echo_json({"removed": name, "restarted": restarted})
+        else:
+            click.echo(f"Removed {name}.")
+        return
     path = _guard(lambda: store.update_project_secrets(phlo_dir, {name: None}))
     if output_json:
         echo_json({"removed": name, "file": _relative(path)})
@@ -630,8 +684,6 @@ def _rollback_rotation(root: Path, report, output_json: bool) -> None:
 
 
 def _block_on_native_services(root: Path, plan):
-    from phlo import secret_rotation as rotation
-
     native = _running_native_services(root)
     if not native:
         return plan
@@ -639,7 +691,7 @@ def _block_on_native_services(root: Path, plan):
         f"Native services are running ({', '.join(native)}). Stop them with "
         "`phlo services stop --native`, rotate, then start them again."
     )
-    return rotation.RotationPlan(plan.secrets, plan.running, (*plan.blockers, blocker))
+    return replace(plan, blockers=(*plan.blockers, blocker))
 
 
 def _print_rotation_plan(plan) -> None:

@@ -12687,6 +12687,22 @@
         {
           "default": false,
           "envvar": null,
+          "help": "Also show what each one is for, what reads it and when it last changed.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "details",
+          "nargs": 1,
+          "options": [
+            "--details"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
           "help": "Emit a structured result.",
           "is_flag": true,
           "kind": "option",
@@ -12980,6 +12996,22 @@
         {
           "default": false,
           "envvar": null,
+          "help": "Restart the services that read it, and put the old value back if one then fails.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "apply_now",
+          "nargs": 1,
+          "options": [
+            "--apply"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
           "help": "Return a structured result.",
           "is_flag": true,
           "kind": "option",
@@ -13057,6 +13089,22 @@
           "options": [
             "--yes",
             "-y"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Restart the services that read it, and put it back if one then fails.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "apply_now",
+          "nargs": 1,
+          "options": [
+            "--apply"
           ],
           "required": false,
           "secondary_options": [],

@@ -13,6 +13,7 @@ from pathlib import Path
 from phlo.cli.commands.services.utils import UV_LOCK_METADATA_FILES, PlannedStack
 from phlo.config.layout import env_defaults_path, env_secrets_path
 from phlo.config.project_secrets import encrypted_secrets_path
+from phlo.config.secret_ages import RECORD
 from phlo.installed_packages import installed_packages
 from phlo.logging import get_logger
 from phlo.operations.generated_stack import BASELINE
@@ -58,6 +59,7 @@ class ProjectBefore:
                 env_defaults_path(phlo_dir),
                 env_secrets_path(phlo_dir),
                 encrypted_secrets_path(phlo_dir),
+                phlo_dir / RECORD,
                 phlo_dir / ".dockerignore",
                 *(phlo_dir / name for name in UV_LOCK_METADATA_FILES),
                 *(

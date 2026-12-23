@@ -152,7 +152,9 @@ The same keys can stand under `services.phlo-api.authorization`, which wins. `PH
 
 ### Give people roles from Observatory
 
-**Settings**, **Members and access** changes roles without editing files. It needs the shared PostgreSQL storage, and an administrator who signed in with a second factor a short while ago. The roles are `admin`, `operator`, `developer`, `analyst`, `viewer` and `service`. Their names alone allow nothing: your rules say what each may do.
+**Lakehouse**, **People and access** shows who can get in and what each role allows, and changes roles without editing files. It needs the shared PostgreSQL storage, and an administrator who signed in with a second factor a short while ago. The roles are `admin`, `operator`, `developer`, `analyst`, `viewer` and `service`. Their names alone allow nothing: your rules say what each may do. A rule can name one of them without `roles.yaml` listing it.
+
+To let someone new in, choose **Invite someone**. Phlo gives you a link to send them. It works once, for a week, and only for someone who signs in with that email address. A newer invitation for the same address replaces the older one. To let a program in, choose **Let a program in**, and give it the token. You can take that token back on the same page.
 
 The same from the command line, with an administrator's token in `PHLO_AUTHZ_TOKEN`:
 
@@ -178,7 +180,7 @@ Good to know:
 - The first administrator cannot be made here. Put them in `roles.yaml`.
 - The address must use HTTPS, unless it is this computer.
 
-To see what you yourself may do, choose **Check my effective access**, or run:
+To see what you yourself may do, open **Check one thing for yourself** on that page, or run:
 
 ```bash
 uv run phlo authz identity --api-url https://api.example.com \
