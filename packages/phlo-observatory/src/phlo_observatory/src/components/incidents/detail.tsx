@@ -145,7 +145,7 @@ export function IncidentDetail({
         </Tabs>
       </section>
       <SidePanel aria-label="About it">
-        <AboutIt
+        <About
           env={env}
           incident={incident}
           timeline={timeline}
@@ -257,7 +257,7 @@ function whereFrom(timeline: Detail['timeline'], env: string): Array<Fact> {
   ]
 }
 
-function AboutIt({
+function About({
   env,
   incident,
   timeline,

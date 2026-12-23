@@ -104,7 +104,7 @@ def test_actual_receipts_and_ingestion_counts_preserve_identity_and_grain(observ
     assert failed["job_id"] is None  # A replanned receipt job does not identify the old attempt.
     main = next(item for item in items if item["evidence_kind"] == "ingestion_run")
     assert main["rows"] == 96 and main["byte_count"] is None and main["checksum"] is None
-    assert main["status"] == "run_success" and "not a per-file" in main["detail"]
+    assert main["status"] == "run_success" and "does not know which file" in main["detail"]
     assert main["timestamp_basis"] == "materialization"
     assert datetime.fromisoformat(main["observed_at"]) == NOW
     assert datetime.fromisoformat(main["run_started_at"]) == NOW - timedelta(minutes=3)
