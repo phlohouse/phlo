@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -136,6 +137,19 @@ def quick_commands(selection: dict[str, object], paths: set[str]) -> list[list[s
     return checks
 
 
+def hook_commands(paths: set[str], root: Path = select_ci.ROOT) -> list[list[str]]:
+    """Return the repository's commit hooks (spelling, file formats) for the changed files."""
+    files = sorted(path for path in paths if (root / path).is_file())
+    if not files:
+        return []
+    command = ["make", "prek-files", f"FILES={shlex.join(files)}"]
+    # This hook runs in a container.
+    if shutil.which("docker") is None and any("Dockerfile" in path for path in files):
+        print("Docker is not here, so only CI lints the Dockerfiles.", flush=True)
+        command.append("SKIP=hadolint-docker")
+    return [command]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default="origin/main")
@@ -166,7 +180,11 @@ def main() -> None:
     )
     planned = quick_commands(selection, paths) if args.quick else commands(selection)
     if args.quick:
-        planned.insert(0, ["python3", "scripts/check_new_suppressions.py", "--base", args.base])
+        planned = [
+            ["python3", "scripts/check_new_suppressions.py", "--base", args.base],
+            *hook_commands(paths),
+            *planned,
+        ]
     # npm's own error for a missing install is a page of module paths.
     if selection["frontend"] and not (select_ci.ROOT / OBSERVATORY / "node_modules").is_dir():
         planned.insert(0, ["make", "setup-js"])
