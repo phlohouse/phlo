@@ -4,7 +4,8 @@
 - phlo-mcp: `phlo mcp install --enable-write-tools`
 
 ### Changed
-- phlo-mcp: `get_run_logs` and `render_run_trace_tree` need `env` and read the run's own log, so they work without a log store
+- phlo-mcp: `get_run_logs` and `render_run_trace_tree` need `env` and read the run's own log, so they work without a log store. `get_run_logs` returns numbered lines in `items`, takes `problems`, `info` or `debug` as `level`, and pages with `after` and `before` instead of `cursor`
+- phlo-mcp: `list_partitions` returns the API's answer in `payload`, as the other tools do
 - phlo-mcp: `materialize_asset` and `backfill_asset` find the job themselves when none is named
 - phlo-mcp: tools that change things need only `--enable-write-tools`; a token is needed only when the project has sign-in
 

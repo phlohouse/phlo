@@ -28,6 +28,7 @@ from pydantic import Field
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.operation_controls import (
     MutationDeferred,
+    MutationRejected,
     audit_operation,
     enforce_rate_limit,
     load_operational_settings,
@@ -578,7 +579,7 @@ def _consume_independent_review(payload: BranchMerge, expected: SignatureRequest
         or not payload.review_signature_id
         or payload.review_signature_id == payload.signature_id
     ):
-        raise HTTPException(
+        raise MutationDeferred(
             409, "Gold or unclassified changes require a different reviewer's MFA signature."
         )
     authority = v1_admin_identity._authority()
@@ -589,7 +590,9 @@ def _consume_independent_review(payload: BranchMerge, expected: SignatureRequest
         or member.principal_type != "user"
         or not {"admin", "operator"}.intersection(member.roles)
     ):
-        raise HTTPException(409, "The gold reviewer must be an active authorised human operator.")
+        raise MutationDeferred(
+            409, "The gold reviewer must be an active authorised human operator."
+        )
     reviewed = replace(expected, signer_subject=member.subject, meaning=SignatureMeaning.REVIEWED)
     review_id = payload.review_signature_id
     if not v1_admin_identity._identity_call(
@@ -597,7 +600,8 @@ def _consume_independent_review(payload: BranchMerge, expected: SignatureRequest
             payload.signature_id, expected, review=(review_id, reviewed)
         )
     ):
-        raise HTTPException(
+        # Neither signature is consumed unless both are valid.
+        raise MutationRejected(
             409, "Approval or independent review is missing, stale, reused or invalid."
         )
 
@@ -1721,7 +1725,7 @@ async def v1_branch_merge(
             and target.name == target_config.nessie_ref
             and not payload.message.strip()
         ):
-            raise HTTPException(
+            raise MutationDeferred(
                 422,
                 "A non-blank reason is required for merges into the environment base reference.",
             )
@@ -1773,7 +1777,7 @@ async def v1_branch_merge(
                 _scoped_reference(target.name, env, target_config, branch_only=True),
             )
             if current_source.hash != source.hash or current_target.hash != target.hash:
-                raise HTTPException(
+                raise MutationDeferred(
                     status_code=409, detail="Branch head changed during pre-merge checks."
                 )
             expected = SignatureRequest(
@@ -1794,7 +1798,7 @@ async def v1_branch_merge(
             async with _MERGE_LOCK:
                 current_settings = await to_thread.run_sync(load_operational_settings)
                 if current_settings.settings_revision != settings.settings_revision:
-                    raise HTTPException(409, "Governance settings changed; reload and retry.")
+                    raise MutationDeferred(409, "Governance settings changed; reload and retry.")
                 if independent_review:
                     await to_thread.run_sync(_consume_independent_review, payload, expected)
                 else:

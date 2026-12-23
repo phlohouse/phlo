@@ -710,6 +710,56 @@ def test_signed_merge_rechecks_exact_heads_and_records_the_result(
     assert len([path for path in calls["paths"] if path.endswith("/history/merge")]) == 2
 
 
+def test_a_merge_refused_before_it_starts_can_be_asked_for_again(
+    branch_api, monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    client, _ = branch_api
+    remembering = v1_branch_workflows.replay_or_execute_async
+    _enable_branch_mutations(monkeypatch)
+    monkeypatch.setattr(v1_branch_workflows, "replay_or_execute_async", remembering)
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+
+    async def passing_checks(**kwargs):
+        return _passing_checks()
+
+    monkeypatch.setattr(v1_branch_workflows, "_premerge_checks", passing_checks)
+    # The settings change while the first merge checks, and not again.
+    revisions = iter([1, 2, 2, 2])
+    monkeypatch.setattr(
+        v1_branch_workflows,
+        "load_operational_settings",
+        lambda: SimpleNamespace(
+            require_merge_reason=False,
+            second_gold_reviewer=False,
+            settings_revision=next(revisions),
+        ),
+    )
+    from phlo_api.api import v1_admin_identity
+
+    monkeypatch.setattr(v1_admin_identity, "_authority", object)
+    monkeypatch.setattr(v1_admin_identity, "_consume_signature", lambda *args, **kwargs: None)
+    monkeypatch.setattr(v1_admin_identity, "_action_audit", lambda **kwargs: None)
+
+    responses = [
+        client.post(
+            "/api/v1/branches/prod-feature/merge?env=prod",
+            headers={"Idempotency-Key": f"merge-attempt-{attempt}"},
+            json={
+                "target": "main",
+                "expected_source_hash": "p2",
+                "expected_target_hash": "p3",
+                "signature_id": "sig-123",
+                "message": "Reviewed schema update",
+            },
+        )
+        for attempt in (1, 2)
+    ]
+
+    assert "Governance settings changed" in responses[0].text
+    assert responses[1].status_code == 200, responses[1].text
+    assert responses[1].json()["status"] == "succeeded"
+
+
 def test_signed_schema_merge_binds_the_signature_to_durable_decisions(
     branch_api, monkeypatch: pytest.MonkeyPatch
 ) -> None:

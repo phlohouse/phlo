@@ -492,12 +492,14 @@ class PhloApiClient:
 
     def get_run_log_entries(
         self, run_id: str, env: Environment, *, limit: int = 200
-    ) -> list[dict[str, Any]]:
-        """A run's newest log lines, newest first, in the shape the run summaries read."""
+    ) -> list[dict[str, Any]] | dict[str, Any]:
+        """A run's newest log lines, newest first, in the shape the run summaries read.
+
+        Or the API's error: an empty list would read as "this run logged nothing".
+        """
         page = self.get_run_logs(run_id, env, before=_LAST_LINE, limit=limit)
         if "error" in page:
-            # An empty list would read as "this run logged nothing".
-            raise RuntimeError(f"The log of run {run_id} could not be read: {page['error']}")
+            return page
         return [
             {
                 "timestamp": line["at"],

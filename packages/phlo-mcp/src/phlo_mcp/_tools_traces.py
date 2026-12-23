@@ -134,7 +134,9 @@ def _register_materialization_tools(
             }
         latest = events[0]
         run_id = latest.get("run_id")
-        entries = client.get_run_log_entries(run_id, env, limit=log_limit) if run_id else []
+        logged = client.get_run_log_entries(run_id, env, limit=log_limit) if run_id else []
+        entries = logged if isinstance(logged, list) else []
+        log_error = None if isinstance(logged, list) else logged["error"]
         span_payload = client.get_run_trace_spans(run_id, limit=span_limit) if run_id else []
         spans = span_payload if isinstance(span_payload, list) else []
         return {
@@ -143,10 +145,15 @@ def _register_materialization_tools(
             "events": events,
             "latest_run": {
                 "run_id": run_id,
-                "log_summary": summarize_run_logs(run_id or "unknown", entries),
+                "log_summary": None
+                if log_error
+                else summarize_run_logs(run_id or "unknown", entries),
+                "log_error": log_error,
                 "span_count": len(spans),
                 "trace_tree": render_span_tree(run_id or "unknown", spans)
                 if spans
+                else None
+                if log_error
                 else render_log_trace_tree_text(run_id or "unknown", entries),
                 "trace_source": "spans" if spans else "logs",
                 "spans": spans,
@@ -187,6 +194,7 @@ def _register_materialization_tools(
                 "asset_key_path": asset_key_path,
                 "run_id": latest_run.get("run_id"),
                 "trace_source": latest_run.get("trace_source"),
+                "log_error": latest_run.get("log_error"),
                 "span_count": latest_run.get("span_count"),
                 "spans": latest_run.get("spans", []),
                 "events": payload.get("events", []),
@@ -212,6 +220,7 @@ def _register_materialization_tools(
                 "asset_key_path": asset_key_path,
                 "run_id": latest_run.get("run_id"),
                 "trace_source": latest_run.get("trace_source"),
+                "log_error": latest_run.get("log_error"),
                 "span_count": latest_run.get("span_count"),
                 "tree": latest_run.get("trace_tree"),
             }
@@ -232,6 +241,8 @@ def _register_materialization_tools(
                     "source": "spans",
                 }
             entries = client.get_run_log_entries(run_id, env, limit=limit)
+            if isinstance(entries, dict):
+                return {"api_base_url": client.api_base_url, "run_id": run_id, **entries}
             return {
                 "api_base_url": client.api_base_url,
                 "run_id": run_id,

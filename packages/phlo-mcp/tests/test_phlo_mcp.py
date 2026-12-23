@@ -701,11 +701,20 @@ def test_run_logs_come_from_the_run_itself(monkeypatch) -> None:
     assert tree.index("orders: started") < tree.index("orders: failed")
 
 
-def test_a_log_that_cannot_be_read_is_not_shown_as_empty(monkeypatch) -> None:
-    _Api(monkeypatch, {"/runs/run-1/lines": 503})
+def test_a_log_that_cannot_be_read_is_named_and_hides_nothing_else(monkeypatch) -> None:
+    loads = {"items": [{"run_id": "run-1", "timestamp": "t1"}]}
+    _Api(monkeypatch, {"/runs/run-1/lines": 503, "/assets/orders/materializations": loads})
+    tools = _tools(McpConfig())
 
-    with pytest.raises(RuntimeError, match="log of run run-1 could not be read"):
-        _tools(McpConfig())["render_run_trace_tree"].fn("run-1", "sandbox")
+    tree = tools["render_run_trace_tree"].fn("run-1", "sandbox")
+    inspected = tools["inspect_materialization"].fn("orders", "sandbox")
+
+    assert tree["error"]["code"] == "phlo.api.unavailable"
+    assert "tree" not in tree
+    assert inspected["events"] == loads["items"]
+    latest = inspected["latest_run"]
+    assert latest["log_error"]["code"] == "phlo.api.unavailable"
+    assert latest["log_summary"] is None
 
 
 def test_a_refused_environment_points_at_the_list_of_environments(monkeypatch) -> None:
