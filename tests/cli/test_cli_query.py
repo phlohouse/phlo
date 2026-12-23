@@ -108,6 +108,13 @@ def test_refusals_fail_with_a_reason(engine: Engine) -> None:
     assert result.exit_code == 1 and "'nope' is not configured" in result.output
 
 
+def test_tables_lists_all_of_them_unless_limited(engine: Engine) -> None:
+    _run("--tables")
+    _run("--tables", "--limit", "5")
+    _run("select 1")
+    assert [limit for _sql, limit in engine.ran] == [10_000, 5, 100]
+
+
 def test_tables_lists_what_the_engine_can_read(engine: Engine) -> None:
     result = _run("--tables")
     assert result.exit_code == 0, result.output
@@ -125,6 +132,4 @@ def test_sql_reaches_the_client_service_as_one_argument(engine: Engine, monkeypa
     assert _run("-- top orders\nselect 1").exit_code == 2
     result = _run("--env", "prod", "--", "-- top orders\nselect 1")
     assert result.exit_code == 0, result.output
-    assert sent == [
-        (["query"], ["--env", "prod", "--limit", "100", "--", "-- top orders\nselect 1"])
-    ]
+    assert sent == [(["query"], ["--env", "prod", "--", "-- top orders\nselect 1"])]

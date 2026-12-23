@@ -204,7 +204,7 @@ The table store does the work: it declares which parts it can do in `TableStoreS
 | `reasons` | JSON list of `{"column", "rule"}`. `column` is null for a rule about the whole row. |
 | `partition_key`, `run_id`, `rejected_at` | The load that rejected it. |
 
-The rejected rows are written first, to the same branch as the good ones, so a run that is held or fails before publication publishes neither. The table store must be able to create a table from an Arrow schema (`phlo.capabilities.ArrowSchemaTableStore`), which Iceberg, DuckLake, Delta and ClickHouse can; another store is refused before the source is read. Sling has no row rules to check, so it does not take the argument. The guide is [Load the good rows and keep the bad ones](../guides/control-how-rows-are-written.md#load-the-good-rows-and-keep-the-bad-ones).
+The rejected rows are written first, to the same branch as the good ones. A run on its own branch (write-audit-publish) that is held or fails before publication publishes neither. Without one, each table is written straight away, so if writing the good rows then fails, the rejected rows stay; the retry updates them instead of adding them again. The table store must be able to create a table from an Arrow schema (`phlo.capabilities.ArrowSchemaTableStore`), which Iceberg, DuckLake, Delta and ClickHouse can; another store is refused before the source is read. Sling has no row rules to check, so it does not take the argument. The guide is [Load the good rows and keep the bad ones](../guides/control-how-rows-are-written.md#load-the-good-rows-and-keep-the-bad-ones).
 
 ### Data retention policy
 

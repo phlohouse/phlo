@@ -26,9 +26,12 @@ from phlo.exceptions import NonRetryableError, PhloConfigError
 if TYPE_CHECKING:
     import pyarrow as pa
 
+    from phlo.security.access_policy import AccessPolicies, TableAccessPolicy
+
 REJECTED_CHECK_NAME = "rejected_rows"
 REJECTED_SUFFIX = "_rejected"
 _KEY = "rejection_id"
+_ROW = "rejected_row"
 # Added by the load itself: they say nothing about the source row, and change
 # every time it is read.
 _LOAD_COLUMN_PREFIXES = ("_dlt_", "_phlo_")
@@ -119,32 +122,74 @@ def rejected_table_name(table_name: str) -> str:
 
 
 def require_rejected_table_protection(table_name: str, project_config: Mapping[str, Any]) -> None:
-    """Refuse to copy rows of a protected table into one anybody can read.
+    """Refuse to copy rows of a protected table to where its restricted users can read them.
 
-    Raises: PhloConfigError when ``access_policies`` protects the table and says
-    nothing about the table its refused rows go to.
+    A refused row is kept whole, as JSON in one column, so whoever
+    ``access_policies`` restricts on the table needs that column masked too.
+
+    Raises: PhloConfigError when someone is restricted on the table and would
+    read its refused rows unmasked.
     """
-    from phlo.security.access_policy import parse_access_policies, policy_for_table
+    from phlo.security.access_policy import parse_access_policies
 
     policies = parse_access_policies(project_config)
     if policies is None:
         return
     namespace, _, table = table_name.rpartition(".")
-    rejected = rejected_table_name(table)
-    if policy_for_table(policies, namespace, table) and not policy_for_table(
-        policies, namespace, rejected
-    ):
+    rejected = f"{namespace}.{rejected_table_name(table)}"
+    masking = [
+        entry
+        for entry in policies.tables
+        if entry.table.lower() == rejected.lower()
+        and _ROW in {column.lower() for column in entry.column_masks}
+    ]
+    for entry in policies.tables:
+        if entry.table.lower() != table_name.lower():
+            continue
+        who = _unmasked_readers(entry, masking, policies)
+        if who is None:
+            continue
         raise PhloConfigError(
             message=(
-                f"access_policies protects {table_name}, but not {namespace}.{rejected}, "
-                "where its rejected rows would be kept"
+                f"access_policies protects {table_name}, but {who} could read its rejected "
+                f"rows unmasked in {rejected}"
             ),
             suggestions=[
-                f"Add an access_policies entry for {namespace}.{rejected} that masks its "
-                "rejected_row column",
+                f"Add an access_policies entry for {rejected} that masks its {_ROW} column "
+                f"for the users restricted on {table_name}",
                 "Or remove rejected_rows from the asset",
             ],
         )
+
+
+def _unmasked_readers(
+    entry: TableAccessPolicy, masking: Sequence[TableAccessPolicy], policies: AccessPolicies
+) -> str | None:
+    """Whom ``entry`` restricts and no ``masking`` entry does, ``None`` when nobody."""
+    from phlo.security.access_policy import is_restricted
+
+    same_catalog = [
+        mask
+        for mask in masking
+        if mask.catalog is None
+        or (entry.catalog is not None and mask.catalog.lower() == entry.catalog.lower())
+    ]
+    if entry.users is None:
+        # Everybody but these is restricted, so the mask must spare no one else.
+        spared = set(entry.except_users or [])
+        covered = any(
+            mask.except_users is not None and set(mask.except_users) <= spared
+            for mask in same_catalog
+        )
+        return None if covered else "some users it restricts"
+    namespace, _, table = entry.table.rpartition(".")
+    exposed = [
+        user
+        for user in entry.users
+        if policies.may_read(user, namespace, rejected_table_name(table), entry.catalog)
+        and not any(is_restricted(mask, user, "listed_users") for mask in same_catalog)
+    ]
+    return ", ".join(exposed) or None
 
 
 def rejected_rows_schema() -> pa.Schema:
@@ -154,7 +199,7 @@ def rejected_rows_schema() -> pa.Schema:
     return pa.schema(
         [
             (_KEY, pa.string()),
-            ("rejected_row", pa.string()),
+            (_ROW, pa.string()),
             ("reasons", pa.string()),
             ("partition_key", pa.string()),
             ("run_id", pa.string()),
@@ -226,8 +271,9 @@ def store_rejected_rows(
     """Write the refused rows next to their table and return the name of theirs.
 
     ``data_path`` is where to stage them; ``ref`` is the ref the good rows go to,
-    so a held or failed run publishes neither. Any table store that takes an
-    Arrow schema can keep them.
+    so a run on a branch of its own publishes both or neither. Without one they
+    stay when the good rows then fail to load, and the retry updates them. Any
+    table store that takes an Arrow schema can keep them.
     """
     import pyarrow.parquet as pq
 

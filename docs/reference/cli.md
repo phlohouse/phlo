@@ -3794,7 +3794,7 @@ Supports `--json`.
 | `--tables` | List the tables you can query instead. |  |
 | `--env` `TEXT` | Environment to read (default: the project's). |  |
 | `--engine` `TEXT` | Query engine (default: the selected one). |  |
-| `--limit` `INTEGER RANGE` | Rows to return. | `100` |
+| `--limit` `INTEGER RANGE` | Rows to return (default: 100, or every table with --tables). |  |
 | `--json` | Emit a structured command result. |  |
 | `--local` | Run in this process instead of the query engine client service. |  |
 

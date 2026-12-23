@@ -172,3 +172,61 @@ def test_rejected_rows_of_a_protected_table_need_a_policy_of_their_own():
     require_rejected_table_protection("raw.orders", {"access_policies": [masked]})
     kept = {**masked, "table": "raw.people_rejected", "column_masks": {"rejected_row": "NULL"}}
     require_rejected_table_protection("raw.people", {"access_policies": [masked, kept]})
+
+
+@pytest.mark.parametrize(
+    ("source", "rejected", "allowed"),
+    [
+        pytest.param({"users": ["ana"]}, {"users": ["ana", "bo"]}, True, id="same-user"),
+        pytest.param({"users": ["ana"]}, {"users": ["bo"]}, False, id="other-user"),
+        pytest.param({"users": ["ana"]}, {"except_users": ["bo"]}, True, id="everyone-but"),
+        pytest.param({"users": ["ana"]}, {"except_users": ["ana"]}, False, id="spared"),
+        pytest.param({"except_users": ["bo"]}, {"except_users": ["bo"]}, True, id="same-except"),
+        pytest.param({"except_users": ["bo"]}, {"users": ["ana"]}, False, id="only-one"),
+        pytest.param(
+            {"except_users": ["bo"]}, {"except_users": ["bo", "cy"]}, False, id="one-more"
+        ),
+        pytest.param(
+            {"users": ["ana"]},
+            {"users": ["ana"], "column_masks": {"reasons": "NULL"}},
+            False,
+            id="other-column",
+        ),
+        pytest.param(
+            {"users": ["ana"], "catalog": "lake"},
+            {"users": ["ana"], "catalog": "other"},
+            False,
+            id="other-catalog",
+        ),
+        pytest.param(
+            {"users": ["ana"], "catalog": "lake"}, {"users": ["ana"]}, True, id="any-catalog"
+        ),
+        pytest.param(
+            {"users": ["ana"]},
+            {"users": ["ana"], "catalog": "lake"},
+            False,
+            id="one-catalog-of-several",
+        ),
+    ],
+)
+def test_rejected_rows_are_masked_for_whoever_the_table_restricts(source, rejected, allowed):
+    config = {
+        "access_policies": [
+            {"table": "raw.people", "column_masks": {"email": "NULL"}, **source},
+            {"table": "raw.people_rejected", "column_masks": {"Rejected_Row": "NULL"}, **rejected},
+        ]
+    }
+    if allowed:
+        require_rejected_table_protection("raw.people", config)
+        return
+    with pytest.raises(PhloConfigError, match="rejected_row"):
+        require_rejected_table_protection("raw.people", config)
+
+
+def test_a_user_who_cannot_read_the_rejected_table_needs_no_mask():
+    masked = {"table": "raw.people", "users": ["ana"], "column_masks": {"email": "NULL"}}
+    only = {"users": ["ana"], "tables": ["raw.people"]}
+    require_rejected_table_protection("raw.people", {"access_policies": [masked, only]})
+    only = {"users": ["ana"], "tables": ["raw.*"]}
+    with pytest.raises(PhloConfigError, match="ana could read"):
+        require_rejected_table_protection("raw.people", {"access_policies": [masked, only]})

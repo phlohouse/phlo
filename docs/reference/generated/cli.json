@@ -10818,9 +10818,9 @@
           "type": "text"
         },
         {
-          "default": 100,
+          "default": null,
           "envvar": null,
-          "help": "Rows to return.",
+          "help": "Rows to return (default: 100, or every table with --tables).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,

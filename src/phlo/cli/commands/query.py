@@ -22,6 +22,7 @@ from phlo.cli.contract import PhloCommand
 from phlo.cli.output import json_envelope
 
 _MAX_ROWS = 10_000  # phlo.semantic.run.MAX_ROW_LIMIT, without importing sqlglot for --help
+_DEFAULT_QUERY_ROWS = 100
 
 
 @click.command("query", cls=PhloCommand)
@@ -32,9 +33,8 @@ _MAX_ROWS = 10_000  # phlo.semantic.run.MAX_ROW_LIMIT, without importing sqlglot
 @click.option(
     "--limit",
     type=click.IntRange(1, _MAX_ROWS),
-    default=100,
-    show_default=True,
-    help="Rows to return.",
+    default=None,
+    help=f"Rows to return (default: {_DEFAULT_QUERY_ROWS}, or every table with --tables).",
 )
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
 @click.option(
@@ -45,7 +45,7 @@ def query_cmd(
     tables: bool,
     env: str | None,
     engine: str | None,
-    limit: int,
+    limit: int | None,
     output_json: bool,
     local: bool,
 ) -> None:
@@ -84,10 +84,10 @@ def query_cmd(
     try:
         selected = resolve_semantic_engine(env, engine)
         if sql is None:
-            result = asyncio.run(list_tables(selected))
+            result = asyncio.run(list_tables(selected, row_limit=limit or _MAX_ROWS))
         else:
             statement, result = asyncio.run(
-                run_sql(sql, selected, root=Path.cwd(), row_limit=limit)
+                run_sql(sql, selected, root=Path.cwd(), row_limit=limit or _DEFAULT_QUERY_ROWS)
             )
     except (ReadOnlyQueryInvalid, ReadOnlyQueryRejected) as exc:
         _fail(str(exc), output_json, "invalid_query")
