@@ -29,6 +29,10 @@ runs:
         path: .venv/lib/python*/site-packages/**/__pycache__
         key: python-bytecode-${{ runner.os }}-${{ runner.arch }}-${{ inputs.python-version }}-${{ hashFiles('uv.lock') }}
         restore-keys: python-bytecode-${{ runner.os }}-${{ runner.arch }}-${{ inputs.python-version }}-
+    - name: Drop compiled packages that are no longer installed
+      if: steps.bytecode.outputs.cache-matched-key != ''
+      shell: bash
+      run: .venv/bin/python scripts/prune_bytecode.py .venv/lib/python*/site-packages
     # Only main writes it, because other branches cannot read a branch's cache.
     - name: Compile packages
       if: github.ref == 'refs/heads/main' && steps.bytecode.outputs.cache-hit != 'true'
