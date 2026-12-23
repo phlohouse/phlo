@@ -30,27 +30,8 @@ import {
 import { PostgreSQL, sql } from '@codemirror/lang-sql'
 import { tags as t } from '@lezer/highlight'
 import { cn } from '@/lib/utils'
-import type { Completion } from '@codemirror/autocomplete'
-import type { SQLNamespace } from '@codemirror/lang-sql'
+import type { CompletionSource } from '@codemirror/autocomplete'
 import type { Extension } from '@codemirror/state'
-
-type QueryCatalog = Array<{
-  name: string
-  schemas: Array<{ name: string; tables: Array<string> }>
-}>
-
-/** Catalog → lang-sql schema. The API currently exposes table names, not columns. */
-function toSchema(catalog: QueryCatalog): SQLNamespace {
-  const ns: Record<string, Record<string, Array<Completion>>> = {}
-  for (const catalogItem of catalog) {
-    for (const schema of catalogItem.schemas) {
-      const tables = ns[schema.name] ?? {}
-      for (const table of schema.tables) tables[table] = []
-      ns[schema.name] = tables
-    }
-  }
-  return ns
-}
 
 /** Editor chrome drawn with phlo tokens, so light and dark both follow the theme. */
 export const phloTheme = EditorView.theme({
@@ -157,23 +138,22 @@ export const phloHighlight = HighlightStyle.define([
 ])
 
 /**
- * SQL editor on CodeMirror 6: highlighting, autocomplete from the catalog (`silver.` → tables →
- * columns), ⌘/Ctrl-Enter runs. The view is created once on the client; external `value` changes
+ * SQL editor on CodeMirror 6: highlighting, what to complete a word with, ⌘/Ctrl-Enter runs. The view is created once on the client; external `value` changes
  * are synced with a transaction. On the server a same-size <pre> stands in, so there is no jump.
  */
 export function SqlEditor({
   value,
   onChange,
   onRun,
-  catalog,
+  complete,
   className,
   label = 'SQL editor',
 }: {
   value: string
   onChange: (v: string) => void
   onRun?: () => void
-  /** Tables and columns for autocomplete */
-  catalog?: QueryCatalog
+  /** Finds tables and columns to complete a word with. */
+  complete?: CompletionSource
   className?: string
   label?: string
 }) {
@@ -184,11 +164,6 @@ export function SqlEditor({
   const cb = React.useRef({ onChange, onRun })
   cb.current = { onChange, onRun }
   const initial = React.useRef(value)
-  const schema = React.useMemo(
-    () => (catalog ? toSchema(catalog) : undefined),
-    [catalog],
-  )
-
   React.useEffect(() => {
     if (!host.current) return
     const extensions: Array<Extension> = [
@@ -200,7 +175,10 @@ export function SqlEditor({
       bracketMatching(),
       closeBrackets(),
       indentOnInput(),
-      autocompletion({ icons: true }),
+      autocompletion({
+        icons: true,
+        ...(complete ? { override: [complete] } : {}),
+      }),
       keymap.of([
         {
           key: 'Mod-Enter',
@@ -216,7 +194,7 @@ export function SqlEditor({
         ...completionKeymap,
         indentWithTab,
       ]),
-      sql({ dialect: PostgreSQL, schema, upperCaseKeywords: true }),
+      sql({ dialect: PostgreSQL, upperCaseKeywords: true }),
       syntaxHighlighting(phloHighlight),
       phloTheme,
       EditorView.contentAttributes.of({
@@ -239,7 +217,7 @@ export function SqlEditor({
       v.destroy()
       view.current = null
     }
-  }, [schema, label])
+  }, [complete, label])
 
   // Sync value changes that did not come from typing (tab switch, saved query, …).
   React.useEffect(() => {

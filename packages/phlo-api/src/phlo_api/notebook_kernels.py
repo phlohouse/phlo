@@ -440,8 +440,8 @@ class KernelRegistry:
                 response = await http.request(method, url + path, json=body, headers=headers)
         except httpx.HTTPError as exc:
             raise KernelsUnavailable(
-                "The notebook kernel host is not reachable. Check that the "
-                "phlo-notebook-kernels service is running."
+                "Python for notebooks is not running. "
+                "Start phlo-notebook-kernels on the Services page."
             ) from exc
         if response.status_code == 404:
             return None

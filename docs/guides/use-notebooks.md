@@ -33,7 +33,7 @@ For a new project, choose the profile at the start instead: `phlo services init 
    query_1.groupby(query_1["updated_at"].dt.date)["amount"].sum()
    ```
 
-5. Choose **Run all**. The rows appear under the SQL cell, with **Chart** and **Pivot** views, and the totals under the Python cell.
+5. Choose **Run all**. The rows appear under the SQL cell, with **Chart** and **Pivot** views, and the totals under the Python cell. Beside the notebook you see which tables it reads and what Python holds in memory.
 6. Choose **Save**.
 
 Shift+Enter runs one cell. To run a cell on another query engine, or to query this notebook's own results with DuckDB, use the picker in the cell's header.
@@ -43,7 +43,8 @@ Shift+Enter runs one cell. To run a cell on another query engine, or to query th
 | To | Use |
 | --- | --- |
 | Install Python packages | **Share > Packages** |
-| Run it on a timetable | **Share > Schedule** |
+| Run it on a timetable | **Choose a time**, beside the notebook |
+| Start from a query you already have | **Add to a notebook**, under its answer on the Query page |
 | Turn a SQL cell into a dbt model | The cell's **...** menu, **Promote to dbt model** |
 | Commit it from the browser | **Share > Commit to git**, once it is [turned on](#commit-notebooks-to-git) |
 | Clear the Python state | The **Python 3** menu, **Restart kernel** |

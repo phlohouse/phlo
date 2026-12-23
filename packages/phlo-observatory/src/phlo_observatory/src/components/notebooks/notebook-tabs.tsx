@@ -50,7 +50,6 @@ export function NotebookTabs({
   const { tabs, dirty } = useTabs(env)
   const navigate = useNavigate()
   const shown = tabs.filter((path) => path === active || known.includes(path))
-  if (shown.length < 2) return null
   const close = (path: string) => {
     if (
       dirty.includes(path) &&
@@ -66,18 +65,18 @@ export function NotebookTabs({
   return (
     <nav
       aria-label="Open notebooks"
-      className="flex shrink-0 items-end gap-0.5 overflow-x-auto border-b border-line px-2 pt-1.5 lg:pl-3"
+      className="flex min-w-0 gap-1 overflow-x-auto [scrollbar-width:none]"
     >
-      {shown.map((path) => {
+      {(shown.includes(active) ? shown : [...shown, active]).map((path) => {
         const current = path === active
         return (
           <div
             key={path}
             className={cn(
-              'group flex h-8 max-w-[220px] shrink-0 items-center rounded-t-md border border-b-0 text-[12.5px]',
+              'flex h-9 max-w-[220px] shrink-0 items-center rounded-md border text-[13px] lg:h-[30px]',
               current
-                ? 'border-line bg-card text-foreground'
-                : 'border-transparent text-text-2 hover:bg-nav-hover',
+                ? 'border-border bg-soft text-foreground'
+                : 'border-transparent text-text-3 hover:bg-soft',
             )}
           >
             <Link
@@ -85,25 +84,24 @@ export function NotebookTabs({
               search={{ env, path }}
               aria-current={current ? 'page' : undefined}
               title={path}
-              className="flex min-w-0 items-center gap-1.5 py-1 pr-1 pl-2.5 text-inherit no-underline"
+              className="flex min-w-0 items-center gap-1.5 px-3 text-inherit no-underline"
             >
               <span className="truncate">{fileName(path)}</span>
               {dirty.includes(path) ? (
-                <span
-                  aria-label="Unsaved changes"
-                  className="size-1.5 shrink-0 rounded-full bg-text-3"
-                />
+                <span aria-label="Has changes that are not saved">•</span>
               ) : null}
             </Link>
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              aria-label={`Close ${fileName(path)}`}
-              onClick={() => close(path)}
-              className="mr-1"
-            >
-              <XIcon className="size-3" />
-            </Button>
+            {shown.length > 1 ? (
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`Close ${fileName(path)}`}
+                onClick={() => close(path)}
+                className="mr-1 -ml-2"
+              >
+                <XIcon className="size-3" />
+              </Button>
+            ) : null}
           </div>
         )
       })}

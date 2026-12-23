@@ -134,6 +134,8 @@ This account is for one person on their own machine. For a team, connect your co
 
 The Query page and the SQL cells in notebooks can read your data but never change it. They work without any setup.
 
+The list on the left shows every table by the team that looks after it. Open a table to see its columns, and choose a column to see what it holds. An answer shows at most 1,000 rows. **Add to a notebook** keeps a query with its answer, and **Download** saves the answer as a CSV file.
+
 With the default services, they use a separate copy of Trino called `trino-preview`, so a heavy query does not slow down your loads. A query stops after 20 seconds, or when it has read 256 MB. In a project that uses DuckDB, queries run on DuckDB instead.
 
 To use a Trino server of your own for this, see `uv run phlo trino preview provision --help`. Then set `PHLO_V1_PREVIEW_TRINO_URL` under `env:` in `phlo.yaml`, and run `uv run phlo services remove trino-preview`.

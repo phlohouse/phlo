@@ -1,12 +1,6 @@
 /** A table or view's details: columns with comments, a data preview, its definition and size. */
 import * as React from 'react'
-import {
-  CopyIcon,
-  EyeIcon,
-  Loader2Icon,
-  PlayIcon,
-  TableIcon,
-} from 'lucide-react'
+import { CopyIcon, EyeIcon, Loader2Icon, TableIcon } from 'lucide-react'
 import { getCatalogDetails, getCatalogSample } from '@/lib/data/api/catalog'
 import { ResultsGrid } from '@/components/query/result-views'
 import { Button } from '@/components/ui/button'
@@ -23,9 +17,8 @@ import { Mono } from '@/components/phlo/status'
 import { DataTable } from '@/components/ui/table'
 import { Said } from '@/components/ui/notice'
 import { FactGrid } from '@/components/ui/facts'
+import type { PickTable } from '@/lib/pick-tables'
 import type { CatalogDetails, CatalogSample } from '@/lib/data/api/catalog'
-
-export type TableRef = { env: string; schema: string; table: string }
 
 type Loaded<T> =
   | { state: 'loading' }
@@ -162,50 +155,49 @@ function Preview({ sample }: { sample: CatalogSample }) {
   )
 }
 
+const asked = (env: string, table: PickTable | null) => ({
+  key: table ? `${env}.${table.sql}` : '',
+  about: { env, schema: table?.schema ?? '', table: table?.name ?? '' },
+})
+
 export function TableDetailsDialog({
-  target,
-  qualified,
-  canQuery,
+  env,
+  table,
+  act,
   onClose,
-  onQuery,
 }: {
-  target: TableRef | null
-  /** catalog.schema.table, quoted where needed */
-  qualified: string
-  /** Whether a cell in this notebook can read it (same environment) */
-  canQuery: boolean
+  env: string
+  table: PickTable | null
+  act: { label: string; blocked?: string; run: (table: PickTable) => void }
   onClose: () => void
-  onQuery: () => void
 }) {
   const [tab, setTab] = React.useState<'columns' | 'preview' | 'ddl'>('columns')
-  const key = target ? `${target.env}.${target.schema}.${target.table}` : ''
+  const { key, about } = asked(env, table)
   const details = useLoad(
-    () => getCatalogDetails({ data: target as TableRef }),
+    () => getCatalogDetails({ data: about }),
     key,
-    target !== null,
+    table !== null,
   )
   const sample = useLoad(
-    () => getCatalogSample({ data: target as TableRef }),
+    () => getCatalogSample({ data: about }),
     key,
-    target !== null && tab === 'preview',
+    table !== null && tab === 'preview',
   )
   React.useEffect(() => setTab('columns'), [key])
   const Icon =
     details.state === 'ok' && details.data.kind === 'view' ? EyeIcon : TableIcon
   return (
-    <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={table !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-[760px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Icon className="size-4 text-faint" />
-            <span className="truncate font-mono text-[14px]">
-              {target ? `${target.schema}.${target.table}` : ''}
-            </span>
+            <span className="truncate font-mono text-[14px]">{table?.sql}</span>
           </DialogTitle>
           <DialogDescription>
             {details.state === 'ok' && details.data.comment
               ? details.data.comment
-              : `In ${target?.env ?? ''}, read-only.`}
+              : (table?.description ?? 'Nobody has described it yet.')}
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-0 p-0">
@@ -227,21 +219,22 @@ export function TableDetailsDialog({
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => void navigator.clipboard.writeText(qualified)}
+              onClick={() =>
+                void navigator.clipboard.writeText(table?.sql ?? '')
+              }
             >
               <CopyIcon /> Copy name
             </Button>
             <Button
               size="sm"
-              disabled={!canQuery}
-              title={
-                canQuery
-                  ? undefined
-                  : 'Cells read this notebook’s environment only'
-              }
-              onClick={onQuery}
+              disabled={act.blocked !== undefined}
+              title={act.blocked}
+              onClick={() => {
+                if (table) act.run(table)
+                onClose()
+              }}
             >
-              <PlayIcon className="fill-current" /> Query in a cell
+              {act.label}
             </Button>
           </div>
           <div className="max-h-[420px] min-h-[160px] overflow-auto">

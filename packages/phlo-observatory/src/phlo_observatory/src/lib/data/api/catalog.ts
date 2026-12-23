@@ -2,6 +2,51 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { PhloApiError, environmentSchema, phloApi } from './client'
+import { readAllTables } from './tables'
+
+const catalogSchema = z.object({
+  env: environmentSchema,
+  nessie_ref: z.string(),
+  engine: z.string(),
+  catalogs: z.array(
+    z.object({
+      name: z.string(),
+      truncated: z.boolean(),
+      schemas: z.array(
+        z.object({ name: z.string(), tables: z.array(z.string()) }),
+      ),
+    }),
+  ),
+})
+
+/** Every table a query can read here, and what phlo knows about each. */
+export async function readReadable(env: string) {
+  const [{ catalogs }, listed] = await Promise.all([
+    phloApi(`/api/v1/query/catalog?env=${env}`, catalogSchema, {
+      env,
+      timeoutMs: 30_000,
+    }),
+    // Without it they are grouped by schema.
+    readAllTables(env, 'used').catch(() => []),
+  ])
+  return {
+    schemas: catalogs.flatMap((catalog) => catalog.schemas),
+    known: listed.map(({ relation, asset_id, team, description, uses }) => ({
+      relation,
+      asset_id,
+      team,
+      description,
+      uses,
+    })),
+    truncated: catalogs.some((catalog) => catalog.truncated),
+  }
+}
+
+export type Readable = Awaited<ReturnType<typeof readReadable>>
+
+export const getReadable = createServerFn({ method: 'GET' })
+  .validator(z.object({ env: environmentSchema }))
+  .handler(({ data }) => readReadable(data.env))
 
 const objectsSchema = z.object({
   env: environmentSchema,

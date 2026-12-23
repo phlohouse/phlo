@@ -309,7 +309,7 @@ try {
     },
   })
   await browser('open', `${base}/query?env=staging`)
-  await browser('wait', '--text', 'Query setup')
+  await browser('wait', '--text', 'Queries can’t run here yet')
   assert.equal(
     catalogRequests(),
     beforeSetup,

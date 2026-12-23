@@ -77,7 +77,7 @@ describe('Incident query parity contracts', () => {
       '/api/v1/queries?env=staging',
       expect.anything(),
       expect.objectContaining({
-        body: { sql, row_limit: 100, engine: undefined },
+        body: { sql, row_limit: 1000, engine: undefined },
       }),
     )
     await submitQuery({ data: { env: 'staging', sql, engine: 'duckdb' } })
@@ -85,7 +85,7 @@ describe('Incident query parity contracts', () => {
       '/api/v1/queries?env=staging',
       expect.anything(),
       expect.objectContaining({
-        body: { sql, row_limit: 100, engine: 'duckdb' },
+        body: { sql, row_limit: 1000, engine: 'duckdb' },
       }),
     )
   })

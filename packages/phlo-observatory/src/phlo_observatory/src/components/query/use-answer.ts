@@ -1,7 +1,7 @@
 /** Asks the lakehouse one question and waits for the answer. */
 import * as React from 'react'
 import { cancelQuery, getQuerySession, submitQuery } from '@/lib/data/api/query'
-import { errorWords } from './path'
+import { errorWords } from '@/lib/words'
 import type { QueryResult } from '@/lib/data/api/query'
 import type { Env } from '@/lib/data/types'
 

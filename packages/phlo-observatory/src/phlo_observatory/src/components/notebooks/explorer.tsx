@@ -9,7 +9,6 @@ import {
   LinkIcon,
   PencilIcon,
   PlusIcon,
-  SearchIcon,
   Trash2Icon,
 } from 'lucide-react'
 import {
@@ -20,7 +19,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/menu'
 import { notebookTree } from '@/lib/notebook'
-import { Input } from '@/components/ui/input'
+import { counted } from '@/lib/words'
+import { SearchInput } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { FileAction } from '@/components/notebooks/file-dialogs'
@@ -69,7 +69,9 @@ function Folder({
           )}
         >
           <span className="w-3.5 shrink-0" />
-          <span className="min-w-0 flex-1 truncate">{node.name}</span>
+          <span className="min-w-0 flex-1 truncate">
+            {node.name.replace(/\.ipynb$/, '')}
+          </span>
           {current && dirty ? (
             <span
               className="font-mono text-[10.5px] text-warn"
@@ -172,7 +174,6 @@ export function NotebookExplorer({
   active,
   dirty,
   truncated,
-  reads,
   onNew,
   onAction,
   editable = true,
@@ -182,8 +183,6 @@ export function NotebookExplorer({
   active?: string
   dirty: boolean
   truncated: boolean
-  /** Lakehouse tables the open notebook reads */
-  reads: ReadonlyArray<string>
   /** Opens the new-notebook dialog */
   onNew: () => void
   /** File actions; left out where there is no open notebook to act from */
@@ -225,16 +224,12 @@ export function NotebookExplorer({
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex items-center gap-1.5">
-        <div className="relative min-w-0 flex-1">
-          <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-faint" />
-          <Input
-            aria-label="Find a notebook"
-            placeholder="Find a notebook"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            className="h-8 pl-8"
-          />
-        </div>
+        <SearchInput
+          aria-label="Find a notebook"
+          placeholder={`Search ${counted(paths.length, 'notebook')}`}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
         {editable ? (
           <Button
             variant="ghost"
@@ -247,7 +242,6 @@ export function NotebookExplorer({
         ) : null}
       </div>
       <nav aria-label="Notebooks">
-        <div className="px-2 pb-1 text-[13px] text-text-3">notebooks</div>
         {tree.length ? (
           <ul>
             {tree.map((node) => (
@@ -276,29 +270,6 @@ export function NotebookExplorer({
           </p>
         ) : null}
       </nav>
-      {reads.length ? (
-        <div className="border-t border-line-soft pt-2.5">
-          <div className="px-2 pb-1.5 text-[12.5px] text-muted-foreground">
-            Tables this notebook reads
-          </div>
-          <ul className="flex flex-col gap-1">
-            {reads.map((table) => (
-              <li
-                key={table}
-                className="flex items-center gap-2 px-2 font-mono text-[12px] text-text-2"
-              >
-                <span
-                  aria-hidden
-                  className="size-2 shrink-0 rounded-[2px] bg-gold"
-                />
-                <span className="truncate" title={table}>
-                  {table}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
     </div>
   )
 }

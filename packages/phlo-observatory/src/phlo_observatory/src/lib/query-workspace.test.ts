@@ -7,10 +7,8 @@ import {
   closeQueryTab,
   isCurrentQueryResponse,
   nextQueryTabFocus,
-  openQueryTablePreview,
+  openQueryTable,
   queryDraftChangedSinceAttempt,
-  queryInitialSql,
-  queryTableSql,
   queryWorkspaceKey,
   renameQueryTab,
   restoreQueryWorkspace,
@@ -26,7 +24,6 @@ const tab = (id: string, sql: string): QueryTab => ({
   sql,
   mode: 'results',
 })
-const table = { catalog: 'iceberg', schema: 'silver', table: 'orders' }
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -37,7 +34,6 @@ describe('query workspace', () => {
     const workspace = {
       tabs: [tab('one', 'SELECT 42')],
       activeId: 'one',
-      selected: table,
     }
     storeQueryWorkspace(key, 'qa-user', workspace)
 
@@ -55,7 +51,6 @@ describe('query workspace', () => {
     storeQueryWorkspace(key, 'server-user', {
       tabs: [tab('private', 'SELECT secret')],
       activeId: 'private',
-      selected: null,
     })
     expect(restoreQueryWorkspace(key)).toBeUndefined()
 
@@ -72,12 +67,10 @@ describe('query workspace', () => {
     storeQueryWorkspace(oldKey, oldActor, {
       tabs: [tab('old', 'SELECT old')],
       activeId: 'old',
-      selected: null,
     })
     storeQueryWorkspace(currentKey, currentActor, {
       tabs: [tab('current', 'SELECT current')],
       activeId: 'current',
-      selected: null,
     })
 
     clearQueryWorkspacesForOtherActors(currentActor)
@@ -125,78 +118,35 @@ describe('query workspace', () => {
     ).toBe(false)
   })
 
-  it('uses supplied SQL verbatim and falls back only when it is absent', () => {
-    expect(queryInitialSql('  SELECT 1;  ', 'SELECT 2')).toBe('  SELECT 1;  ')
-    expect(queryInitialSql('', 'SELECT 2')).toBe('')
-    expect(queryInitialSql(undefined, 'SELECT 2')).toBe('SELECT 2')
-  })
-
-  it('opens a safely quoted preview without replacing dirty or running tabs', () => {
-    const initialPreview = {
-      ...tab('initial', 'SELECT edited'),
-      dirty: true,
-      previewTable: table,
+  it('opens a table once and leaves the other tabs alone', () => {
+    const draft = { ...tab('draft', 'SELECT private_value'), dirty: true }
+    const orders = {
+      sql: 'silver.orders',
+      schema: 'silver',
+      name: 'orders',
+      asset: null,
+      team: null,
+      description: null,
+      uses: 0,
     }
-    const selectedExisting = openQueryTablePreview(
-      { tabs: [initialPreview], activeId: initialPreview.id, selected: table },
-      table,
-      'unused-preview',
+    const opened = openQueryTable(
+      { tabs: [draft], activeId: draft.id },
+      orders,
+      'new',
     )
-    expect(selectedExisting.tabs).toEqual([initialPreview])
-    expect(selectedExisting.activeId).toBe('initial')
-    expect(selectedExisting.tabs[0]?.sql).toBe('SELECT edited')
-
-    const dirtyTab = {
-      ...tab('draft', 'SELECT private_value'),
-      dirty: true,
-      session: {
-        id: 'session-1',
-        env: 'prod',
-        nessie_ref: 'main',
-        engine: 'trino',
-        evidence_available: false,
-        status: 'completed',
-        sql_hash: 'hash',
-        created_at: '',
-        updated_at: '',
-        result: null,
-        error: null,
-      } satisfies NonNullable<QueryTab['session']>,
-    }
-    const workspace = {
-      tabs: [dirtyTab],
-      activeId: dirtyTab.id,
-      selected: null,
-    }
-    const quotedTable = {
-      catalog: 'ice"berg',
-      schema: 'silver.schema',
-      table: 'orders"; DROP TABLE users; --',
-    }
-    const opened = openQueryTablePreview(workspace, quotedTable, 'preview-1')
-    const preview = opened.tabs.find((item) => item.previewTable)
-
-    expect(opened.activeId).toBe('preview-1')
-    expect(opened.tabs[0]).toEqual(dirtyTab)
-    expect(opened.selected).toEqual(quotedTable)
-    expect(preview).toMatchObject({
-      name: 'Query · ice"berg.silver.schema.orders"; DROP TABLE users; --',
-      sql: 'SELECT *\nFROM "ice""berg"."silver.schema"."orders""; DROP TABLE users; --"\nLIMIT 100',
-      mode: 'results',
-      previewTable: quotedTable,
+    expect(opened.activeId).toBe('new')
+    expect(opened.tabs[0]).toEqual(draft)
+    expect(opened.tabs[1]).toMatchObject({
+      name: 'orders',
+      sql: 'select *\nfrom silver.orders\nlimit 100',
     })
-    expect(preview?.session).toBeUndefined()
-    expect(queryTableSql(quotedTable)).toContain('"ice""berg"')
-
-    const editedPreview = { ...preview!, sql: 'SELECT edited', dirty: true }
-    const reopened = openQueryTablePreview(
-      { ...opened, tabs: [dirtyTab, editedPreview] },
-      quotedTable,
-      'preview-2',
-    )
-    expect(reopened.tabs).toEqual([dirtyTab, editedPreview])
-    expect(reopened.activeId).toBe('preview-1')
-    expect(reopened.tabs[1]?.sql).toBe('SELECT edited')
+    const edited = {
+      tabs: opened.tabs.map((item) => ({ ...item, sql: 'SELECT edited' })),
+      activeId: draft.id,
+    }
+    const again = openQueryTable(edited, orders, 'unused')
+    expect(again.tabs).toBe(edited.tabs)
+    expect(again.activeId).toBe('new')
   })
 
   it('renames without changing the SQL or any execution state', () => {

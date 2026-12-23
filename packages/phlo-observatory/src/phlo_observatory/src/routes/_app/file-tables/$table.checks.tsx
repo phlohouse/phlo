@@ -4,7 +4,7 @@ import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { CheckIcon, PlusIcon, TriangleAlertIcon } from 'lucide-react'
 import { getFileTable, saveFileTableChecks } from '@/lib/data/api/file-tables'
 import { checkEvidence, checkKey, checkWords, things } from '@/lib/file-tables'
-import { are, counted, number } from '@/lib/words'
+import { are, counted, errorWords, number } from '@/lib/words'
 import { PageTitle, Panel } from '@/components/activity/panel'
 import { AddCheck } from '@/components/file-tables/add-check'
 import {
@@ -14,7 +14,6 @@ import {
   Quiet,
   StepOf,
   WithNext,
-  errorWords,
 } from '@/components/file-tables/path'
 import { PageHeader } from '@/components/phlo/page'
 import { PageSkeleton } from '@/components/phlo/states'

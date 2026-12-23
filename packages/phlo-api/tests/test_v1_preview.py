@@ -293,6 +293,37 @@ async def test_query_rejection_reports_a_safe_reason_not_engine_unavailability(m
         assert rejected.value.error_name == "NOT_SUPPORTED"
 
 
+@pytest.mark.parametrize(
+    ("name", "sql", "line", "column", "said"),
+    [
+        (
+            "COLUMN_NOT_FOUND",
+            "SELECT id, statuss FROM raw.orders",
+            1,
+            12,
+            "There is no column called statuss, or you may not read it.",
+        ),
+        (
+            "TABLE_NOT_FOUND",
+            'SELECT id\nFROM raw."my orders" LIMIT 2',
+            2,
+            6,
+            'There is no table called raw."my orders", or you may not read it.',
+        ),
+        ("SYNTAX_ERROR", "SELEC 1", 1, 1, "The SQL is not valid near SELEC."),
+        ("SYNTAX_ERROR", "SELECT", 9, 1, "The query contains invalid SQL syntax."),
+        ("DIVISION_BY_ZERO", "SELECT 1/0", 1, 8, "The query engine rejected the query."),
+    ],
+)
+def test_a_rejection_names_the_word_it_is_about(name, sql, line, column, said) -> None:
+    error = {
+        "errorName": name,
+        "message": "private details",
+        "errorLocation": {"lineNumber": line, "columnNumber": column},
+    }
+    assert str(preview._rejection(error, sql)) == said
+
+
 @pytest.mark.anyio
 async def test_preview_cancels_query_when_result_poll_times_out(monkeypatch) -> None:
     calls: list[tuple[str, str]] = []

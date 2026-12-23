@@ -29,7 +29,7 @@ export function Bars({
         return (
           <li
             key={index}
-            className="grid grid-cols-[minmax(72px,130px)_minmax(0,1fr)_auto] items-center gap-3"
+            className="grid grid-cols-[minmax(56px,min(130px,35%))_minmax(0,1fr)_auto] items-center gap-3"
           >
             <span className="truncate" title={said}>
               {said}

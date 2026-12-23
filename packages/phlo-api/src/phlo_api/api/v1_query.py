@@ -48,6 +48,12 @@ router = APIRouter(tags=["v1 query workspace"])
 _QUERY_COLLECTION = "v1_saved_queries"
 _QUERY_LIMIT = 100
 _QUERY_SESSION_LIMIT = 500
+_MAX_QUERY_ROWS = 1000
+_MAX_CATALOG_TABLES = 5000
+# Someone waits for these, so they get longer than a page's own reads.
+_QUERY_BUDGET = ReadOnlyQueryBudget(
+    rows=_MAX_QUERY_ROWS, response_bytes=2 * 1024 * 1024, seconds=120, admission_wait=10
+)
 
 
 class CatalogSchema(WireModel):
@@ -169,7 +175,7 @@ class QueryEngines(WireModel):
 
 class QueryRequest(WireModel):
     sql: str = Field(min_length=1, max_length=64 * 1024)
-    row_limit: int = Field(default=100, ge=1, le=100)
+    row_limit: int = Field(default=100, ge=1, le=_MAX_QUERY_ROWS)
     engine: str | None = Field(
         default=None,
         max_length=64,
@@ -484,7 +490,7 @@ async def _execute_session(session: QuerySession) -> None:
     def cancelled() -> bool:
         return session.cancel_requested
 
-    budget = ReadOnlyQueryBudget()
+    budget = _QUERY_BUDGET
     try:
         statement = bound_workspace_query(session.sql, session.row_limit, engine.sql_dialect)
         if session.explain:
@@ -534,7 +540,10 @@ async def _execute_session(session: QuerySession) -> None:
         session.status = "cancelled"
     except ReadOnlyQueryLimitExceeded:
         session.status = "failed"
-        session.error = "Query exceeded the configured row, time, or response limit."
+        session.error = (
+            f"The query took longer than {_QUERY_BUDGET.seconds:.0f} seconds, or its answer is too "
+            "big to show. Ask for fewer columns or rows."
+        )
     except ReadOnlyQueryRejected as exc:
         session.status = "cancelled" if session.cancel_requested else "failed"
         session.error = None if session.cancel_requested else str(exc)
@@ -618,7 +627,7 @@ def _saved_name(value: str) -> str:
     return name
 
 
-_DISCONNECTED_BUDGET = ReadOnlyQueryBudget()
+_DISCONNECTED_BUDGET = ReadOnlyQueryBudget(rows=_MAX_CATALOG_TABLES)
 
 
 async def _catalog_read(workspace: Workspace, sql: str, limit: int) -> dict[str, Any]:
@@ -644,8 +653,8 @@ async def v1_query_catalog(request: Request, env: Environment) -> QueryCatalog:
     result = await _catalog_read(
         workspace,
         f"SELECT table_schema, table_name FROM {_relation(relations.tables)} "
-        "ORDER BY table_schema, table_name LIMIT 101",
-        100,
+        f"ORDER BY table_schema, table_name LIMIT {_MAX_CATALOG_TABLES + 1}",
+        _MAX_CATALOG_TABLES,
     )
     schemas_by_name: dict[str, list[str]] = {}
     for row in result["rows"]:
@@ -1093,7 +1102,7 @@ async def v1_query_csv(query_id: str, request: Request, env: Environment) -> Res
     for row in session.result["rows"]:
         writer.writerow([row[column["name"]] for column in columns])
     data = output.getvalue().encode("utf-8")
-    if len(data) > 1_048_576:
+    if len(data) > _QUERY_BUDGET.response_bytes:
         raise HTTPException(status_code=413, detail={"error": "csv_limit_exceeded"})
     return Response(
         content=data,

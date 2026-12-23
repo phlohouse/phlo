@@ -83,7 +83,7 @@ def bound_workspace_query(sql: str, row_limit: int, dialect: str = "trino") -> s
     ``dialect`` is the engine's declared SQL dialect, so the LIMIT is written
     the way that engine reads it.
     """
-    if not 1 <= row_limit <= 100:
+    if row_limit < 1:
         raise ValueError("Query row limit is outside the supported range.")
     statement = parse(sql, read=dialect)[0]
     if not isinstance(statement, exp.Query):

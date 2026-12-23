@@ -62,7 +62,7 @@ describe('notebook cells', () => {
     expect(screen.getByText('now').tagName).toBe('STRONG')
   })
 
-  it('shows what a Trino cell reads and its result table', () => {
+  it('shows the answer of a Trino cell and that it was cut', () => {
     render(
       <NotebookCellView
         cell={trials}
@@ -91,8 +91,7 @@ describe('notebook cells', () => {
         actions={actions()}
       />,
     )
-    expect(screen.getByText('gold.trials')).toBeTruthy()
-    expect(screen.getByText('[4]')).toBeTruthy()
+    expect(screen.getByText('1 row')).toBeTruthy()
     expect(screen.getByRole('table', { name: 'Query results' })).toBeTruthy()
     expect(screen.getByText(/cut at the notebook row limit/)).toBeTruthy()
   })

@@ -20,12 +20,7 @@ const state = {
       correlation_id: 'test-readiness',
     },
     data: {
-      catalog: {
-        env: 'staging',
-        nessie_ref: 'candidate',
-        engine: 'trino',
-        catalogs: [],
-      },
+      readable: { schemas: [], known: [], truncated: false },
       refs: [{ name: 'candidate' }],
       engines: [{ id: 'trino', status: 'configured' }],
       saved: [],
@@ -124,17 +119,16 @@ describe('query route states', () => {
     const user = userEvent.setup()
     await user.click(screen.getByRole('button', { name: 'Run' }))
     expect(
-      screen
-        .getByRole('button', { name: 'Submitting…' })
-        .hasAttribute('disabled'),
+      screen.getByRole('button', { name: 'Run' }).hasAttribute('disabled'),
     ).toBe(true)
+    expect(screen.getByText('Asking…')).toBeTruthy()
     expect(screen.queryByRole('table', { name: 'Query results' })).toBeNull()
     await act(() => complete(session([{ answer: 7 }])))
     const result = await screen.findByRole('table', { name: 'Query results' })
     expect(within(result).getByRole('cell', { name: '7' })).toBeTruthy()
     submit.mockRejectedValueOnce(new PhloApiError(403))
     await user.click(screen.getByRole('button', { name: 'Run' }))
-    expect(await screen.findByText('Query failed')).toBeTruthy()
+    expect(await screen.findByText('It did not work')).toBeTruthy()
     expect(
       screen.getAllByText(/Your account does not have permission/).length,
     ).toBeGreaterThan(0)
@@ -145,9 +139,11 @@ describe('query route states', () => {
     submit.mockResolvedValueOnce(session([]))
     renderQuery()
     await userEvent.setup().click(screen.getByRole('button', { name: 'Run' }))
-    expect(await screen.findByText('No rows returned')).toBeTruthy()
-    expect(screen.getByText('The query completed successfully.')).toBeTruthy()
-    expect(screen.queryByText('Query failed')).toBeNull()
+    expect(await screen.findByText('No rows')).toBeTruthy()
+    expect(
+      screen.getByText('It worked, and nothing matches what you asked for.'),
+    ).toBeTruthy()
+    expect(screen.queryByText('It did not work')).toBeNull()
   })
 
   it('exposes the registered loading and permission-error route boundaries', () => {

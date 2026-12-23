@@ -18,7 +18,7 @@ import {
 } from '@/lib/file-tables'
 import { clock, moment, useTimeZone } from '@/lib/time'
 import { cn } from '@/lib/utils'
-import { counted, sentence } from '@/lib/words'
+import { counted, errorWords, sentence } from '@/lib/words'
 import { PageTitle, Panel } from '@/components/activity/panel'
 import {
   Beside,
@@ -27,7 +27,6 @@ import {
   Quiet,
   StepOf,
   WithNext,
-  errorWords,
 } from '@/components/file-tables/path'
 import { PickFile } from '@/components/file-tables/pick-file'
 import { FilesLate } from '@/components/file-tables/late'
