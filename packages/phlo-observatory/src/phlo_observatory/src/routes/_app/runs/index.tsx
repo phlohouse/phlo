@@ -11,9 +11,10 @@ import {
 import { clock, day, moment, span, useTimeZone } from '@/lib/time'
 import { rangeOptions, rangeWords } from '@/lib/range'
 import { useRefresh } from '@/lib/use-refresh'
-import { are, counted, number, tableName, teamName } from '@/lib/words'
+import { counted, number, tableName, teamName } from '@/lib/words'
 import { FactPanel, PageTitle, Panel } from '@/components/activity/panel'
-import { ReasonTile } from '@/components/activity/reason'
+import { isRetrying, isStanding, standingCount } from '@/lib/reasons'
+import { ReasonTile, reasonStory } from '@/components/activity/reason'
 import { RunList, runName, stateLabel } from '@/components/activity/run-list'
 import { SearchBox } from '@/components/activity/search-box'
 import { GridLegend, TeamGrid } from '@/components/activity/team-grid'
@@ -232,7 +233,7 @@ function Reasons({
             reason={reason}
             zone={zone}
             now={activity.observed_at}
-            first={index === 0 && reason.stopped_count > 0}
+            first={index === 0 && isStanding(reason)}
           />
         ))}
       </ul>
@@ -252,6 +253,7 @@ function Reasons({
 }
 
 function whereItFailed(reason: FailureReason) {
+  if (!reason.stopped_count) return reasonStory(reason)
   const [only, ...others] = reason.teams
   if (reason.affected.length === 1 && only?.count === 1)
     return `Only ${tableName(reason.affected[0] ?? '')} is affected.`
@@ -276,7 +278,8 @@ function ReasonRow({
   now: string
   first: boolean
 }) {
-  const fixed = reason.stopped_count === 0
+  const fixed = !isStanding(reason)
+  const stopped = standingCount(reason)
   const since = moment(reason.first_failed_at, zone, now)
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line py-3.5 first:border-t-0">
@@ -285,9 +288,9 @@ function ReasonRow({
         <div className="text-sm font-medium break-words">{reason.title}</div>
         <div className="text-[12.5px] text-muted-foreground">
           {fixed
-            ? `Loading again since. It first failed at ${since}.`
-            : reason.retrying_count === reason.stopped_count
-              ? `${counted(reason.stopped_count, 'table')} ${are(reason.stopped_count)} being loaded again now.`
+            ? `Working again since. It first failed at ${since}.`
+            : isRetrying(reason)
+              ? reasonStory(reason)
               : `${reason.run_count > 1 ? 'Since' : 'At'} ${since}. ${whereItFailed(reason)}`}
         </div>
       </div>
@@ -304,9 +307,7 @@ function ReasonRow({
           className: 'min-w-[88px]',
         })}
       >
-        {first && reason.stopped_count > 1
-          ? `See all ${number(reason.stopped_count)}`
-          : 'Open'}
+        {first && stopped > 1 ? `See all ${number(stopped)}` : 'Open'}
       </Link>
     </li>
   )

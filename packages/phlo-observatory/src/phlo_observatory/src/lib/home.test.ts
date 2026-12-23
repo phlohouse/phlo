@@ -1,6 +1,6 @@
 /** Checks what Home says about a lakehouse with hundreds of tables. */
 import { describe, expect, it } from 'vitest'
-import { stillShown } from '@/components/activity/reason'
+import { reasonStory, stillShown } from '@/components/activity/reason'
 import { fixesFor } from './fixes'
 import { activity, reason } from './activity.fixture'
 import { homeRest, homeTitle, homeView } from './home'
@@ -42,6 +42,21 @@ describe('home', () => {
     const view = homeView(activity(), ['finance'])
     expect(view.problems.map(({ stopped }) => stopped)).toEqual([8])
     expect(homeTitle(view, 0)).toBe('1 problem is holding up 8 of 200 tables')
+  })
+
+  it('says that a job without tables failed, and counts no table for it', () => {
+    const job = { job_id: 'export', state: 'failed' as const, run_id: 'run-1' }
+    const failed = reason({ stopped_count: 0, teams: [], jobs: [job] })
+    const view = homeView(activity({ ...quiet, reasons: [failed] }), null)
+    expect(homeTitle(view, 0)).toBe('1 problem is holding up 1 job')
+    expect(homeRest(view)).toBe('Of the tables, 640 are up to date.')
+    expect(reasonStory(failed)).toBe('The job export failed.')
+    const fixed = reason({
+      stopped_count: 0,
+      jobs: [{ ...job, state: 'recovered' }],
+    })
+    const after = homeView(activity({ ...quiet, reasons: [fixed] }), null)
+    expect(homeTitle(after, 0)).toBe('Everything is working')
   })
 
   it('does not say all is well while a service is down', () => {

@@ -271,7 +271,7 @@ function Item({
 
 function ProblemItem({
   env,
-  problem: { reason, stopped },
+  problem: { reason, stopped, jobs },
   now,
   first,
 }: {
@@ -288,14 +288,14 @@ function ProblemItem({
       when={ago(reason.last_failed_at, now)}
       actions={
         <>
-          {stopped > 1 ? (
+          {stopped + jobs.length > 1 ? (
             <Link
               to="/runs/causes/$causeId"
               params={{ causeId: reason.id }}
               search={{ env }}
               className={style}
             >
-              See all {number(stopped)}
+              See all {number(stopped + jobs.length)}
             </Link>
           ) : (
             <Link
@@ -310,7 +310,7 @@ function ProblemItem({
         </>
       }
     >
-      {reasonStory(reason, stopped)}
+      {reasonStory(reason, stopped, jobs)}
     </Item>
   )
 }

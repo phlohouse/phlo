@@ -198,18 +198,16 @@ class _Grid:
 
     @classmethod
     def over(cls, scene: Scene, hours: int) -> _Grid:
+        # The first column starts before ``since``, so every run is in the
+        # column its clock time says: a whole day touches 25 clock hours.
         width = 3600 if hours <= 24 else 6 * 3600 if hours <= 168 else 24 * 3600
         first = scene.since.timestamp() // width * width
         last = scene.observed_at.timestamp() // width * width
-        count = int((last - first) // width) + 1
-        # A whole day touches 25 clock hours; the first is the same as the last.
-        if count * width > hours * 3600:
-            first, count = first + width, count - 1
-        return cls(datetime.fromtimestamp(first, UTC), width, count)
+        return cls(datetime.fromtimestamp(first, UTC), width, int((last - first) // width) + 1)
 
     def column(self, moment: datetime) -> int:
-        position = int((moment - self.start).total_seconds() // self.width)
-        return min(max(position, 0), self.count - 1)
+        # A run may have been created just after the scene was observed.
+        return min(int((moment - self.start).total_seconds() // self.width), self.count - 1)
 
 
 def _team_activity(scene: Scene, columns: _Grid) -> list[TeamActivity]:
@@ -342,7 +340,7 @@ async def v1_activity_reason(
     ]
     retry = {
         stop.seen.run.run_id: None for stop in stops.values() if stop.state in {"failed", "held"}
-    }
+    } | {job.run_id: None for job in reason.jobs if job.state == "failed"}
     return ReasonDetail(
         **reason.model_dump(),
         env=env,
@@ -480,7 +478,7 @@ def _downstream(tables: Mapping[str, Table], start: set[str]) -> set[str]:
 
 
 def _activity_run(scene: Scene, seen: SeenRun) -> ActivityRun:
-    reason = next(iter(seen.reasons.values()), None)
+    reason = next(iter(seen.why), None)
     return ActivityRun(
         run_id=seen.run.run_id,
         job_id=seen.run.job_id,
@@ -525,7 +523,7 @@ async def v1_activity_runs(
         for seen in scene.runs
         if (state is None or seen.state == state)
         and (team is None or team in scene.teams(seen.tables))
-        and (reason is None or any(item.id == reason for item in seen.reasons.values()))
+        and (reason is None or any(item.id == reason for item in seen.why))
         and (start is None or seen.run.created_at >= start)
         and (end is None or seen.run.created_at < end)
         and (

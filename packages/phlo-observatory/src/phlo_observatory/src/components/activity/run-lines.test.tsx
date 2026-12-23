@@ -37,6 +37,11 @@ beforeEach(() => {
         line.number < (data.before ?? Infinity) &&
         line.number > (data.after ?? 0),
     )
+    const items =
+      data.before === undefined
+        ? wanted.slice(0, data.limit)
+        : wanted.slice(-data.limit)
+    const from = said.findIndex((line) => line === items[0])
     return Promise.resolve({
       env: data.env,
       run_id: data.run,
@@ -46,10 +51,9 @@ beforeEach(() => {
       warnings: 0,
       matching: said.length,
       first_error: failedAt,
-      items:
-        data.before === undefined
-          ? wanted.slice(0, data.limit)
-          : wanted.slice(-data.limit),
+      earlier: Math.max(0, from),
+      later: items.length ? said.length - from - items.length : 0,
+      items,
     })
   })
 })
@@ -89,6 +93,20 @@ describe('the log of a run', () => {
     )
     await screen.findByText('row 660')
     expect((await lines()).getAllByRole('listitem')).toHaveLength(300)
+  })
+
+  it('ends where the last line it can show is, whatever its number', async () => {
+    const user = userEvent.setup()
+    show()
+    await screen.findByText('shop-db did not answer')
+    await user.click(
+      screen.getByRole('button', { name: 'Show 200 later lines' }),
+    )
+    await user.click(
+      await screen.findByRole('button', { name: 'Show 41 later lines' }),
+    )
+    await screen.findByText('row 1200')
+    expect(screen.queryByRole('button', { name: /later lines/ })).toBeNull()
   })
 
   it('goes from a found line to where it was written', async () => {

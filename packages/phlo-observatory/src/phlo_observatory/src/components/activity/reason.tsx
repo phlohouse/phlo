@@ -8,7 +8,8 @@ import {
   Table2Icon,
   UnplugIcon,
 } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { standingJobs } from '@/lib/reasons'
+import { cn, formatJobLabel } from '@/lib/utils'
 import { are, counted, listed, tableName, teamName } from '@/lib/words'
 import type { LucideIcon } from 'lucide-react'
 import type { FailureReason } from '@/lib/data/api/activity'
@@ -96,10 +97,34 @@ export function stillShown(
     : 'They still show what they last loaded'
 }
 
+/** "The job export", or "3 jobs" with the names of a few. */
+export function namedJobs(jobs: FailureReason['jobs']) {
+  const names = jobs.map((job) => formatJobLabel(job.job_id))
+  return names.length === 1
+    ? `The job ${names[0]}`
+    : `${counted(names.length, 'job')} (${listed(names)})`
+}
+
+function jobStory(jobs: FailureReason['jobs']) {
+  const again = jobs.every((job) => job.state === 'retrying')
+  return `${namedJobs(jobs)} ${again ? `${are(jobs.length)} running again now` : 'failed'}.`
+}
+
 /** What a reason stopped, and what that means for people using the tables. */
-export function reasonStory(reason: FailureReason, stopped: number) {
-  if (stopped === 0)
-    return `Everything it stopped has loaded since: ${counted(reason.recovered_count, 'table')}.`
+export function reasonStory(
+  reason: FailureReason,
+  stopped = reason.stopped_count,
+  jobs = standingJobs(reason),
+) {
+  return [
+    stopped ? tableStory(reason, stopped) : '',
+    jobs.length ? jobStory(jobs) : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
+function tableStory(reason: FailureReason, stopped: number) {
   if (reason.retrying_count === reason.stopped_count)
     return `${stoppedTables(reason, stopped)} ${are(stopped)} being loaded again now.`
   const said =

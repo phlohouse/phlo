@@ -6,9 +6,15 @@ import { getReason, rangeSchema } from '@/lib/data/api/activity'
 import { fixesFor } from '@/lib/fixes'
 import { moment, useTimeZone } from '@/lib/time'
 import { useRefresh } from '@/lib/use-refresh'
-import { cn } from '@/lib/utils'
+import {
+  isRetrying,
+  isStanding,
+  standingCount,
+  standingJobs,
+} from '@/lib/reasons'
+import { cn, formatJobLabel } from '@/lib/utils'
 import { are, counted, number, tableName, teamName } from '@/lib/words'
-import { stillShown } from '@/components/activity/reason'
+import { namedJobs, stillShown } from '@/components/activity/reason'
 import { CommandLine } from '@/components/activity/command-line'
 import { Owner } from '@/components/activity/owner'
 import { PageTitle, Panel } from '@/components/activity/panel'
@@ -46,9 +52,18 @@ const loadedAgain = (table: ReasonTable) => table.state === 'recovered'
 
 function heading(reason: ReasonDetail) {
   const { stopped_count: stopped, kind, subject } = reason
+  const jobs = standingJobs(reason)
+  if (!isStanding(reason))
+    return reason.recovered_count
+      ? `Fixed: all ${counted(reason.recovered_count, 'table')} loaded again`
+      : 'Fixed: it has worked since'
   if (!stopped)
-    return `Fixed: all ${counted(reason.recovered_count, 'table')} loaded again`
+    return jobs.length === 1
+      ? `${namedJobs(jobs)} failed`
+      : `${counted(jobs.length, 'job')} failed for the same reason`
   const tables = counted(stopped, 'table')
+  if (jobs.length)
+    return `${tables} and ${counted(jobs.length, 'job')} stopped for the same reason`
   if (kind === 'unreachable')
     return `${tables} ${are(stopped)} waiting for ${subject ?? 'a connection'}`
   if (kind === 'table')
@@ -56,6 +71,15 @@ function heading(reason: ReasonDetail) {
   if (kind === 'column')
     return `${tables} ${are(stopped, 'needs', 'need')} the column ${subject}`
   return `${tables} stopped for the same reason`
+}
+
+function Standing({ reason }: { reason: ReasonDetail }) {
+  if (!isStanding(reason)) return <Badge variant="ok">Fixed</Badge>
+  return isRetrying(reason) ? (
+    <Badge variant="info">Running again</Badge>
+  ) : (
+    <Badge variant="bad">Failing</Badge>
+  )
 }
 
 function CausePage() {
@@ -76,15 +100,7 @@ function CausePage() {
       <PageHeader
         crumbs={[{ label: 'Runs', to: '/runs' }]}
         title={reason.title}
-        actions={
-          !reason.stopped_count ? (
-            <Badge variant="ok">Fixed</Badge>
-          ) : reason.retrying_count === reason.stopped_count ? (
-            <Badge variant="info">Loading again</Badge>
-          ) : (
-            <Badge variant="bad">Failing</Badge>
-          )
-        }
+        actions={<Standing reason={reason} />}
       />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto xl:flex-row xl:overflow-hidden">
         <div className="flex min-w-0 flex-1 flex-col gap-5 p-4 lg:p-8 xl:overflow-y-auto">
@@ -93,8 +109,9 @@ function CausePage() {
               ? `${stillShown(reason)}${lastWorked ? `, at the latest ${moment(lastWorked, zone, now)}` : ''}.`
               : `It last failed at ${moment(reason.last_failed_at, zone, now)}.`}
           </PageTitle>
-          {reason.stopped_count ? <WhatToDo env={env} reason={reason} /> : null}
-          <Tables env={env} reason={reason} />
+          {isStanding(reason) ? <WhatToDo env={env} reason={reason} /> : null}
+          {reason.tables.length ? <Tables env={env} reason={reason} /> : null}
+          {reason.jobs.length ? <Jobs env={env} jobs={reason.jobs} /> : null}
           {reason.downstream_count ? (
             <section className="flex flex-col gap-1.5">
               <h3 className="m-0 text-sm font-medium">Built from those</h3>
@@ -135,17 +152,19 @@ function CausePage() {
               Open the latest run, with its logs
             </Link>
           </Aside>
-          <Aside title="Who’s on it">
-            <Owner
-              env={env}
-              reason={reason}
-              incidents={incidents}
-              me={me.email ?? me.subject}
-            />
-          </Aside>
+          {reason.tables.length ? (
+            <Aside title="Who’s on it">
+              <Owner
+                env={env}
+                reason={reason}
+                incidents={incidents}
+                me={me.email ?? me.subject}
+              />
+            </Aside>
+          ) : null}
           <Aside title="From the terminal">
             <CommandLine
-              command={`phlo why ${stopped[0]?.asset_id ?? reason.tables[0]?.asset_id ?? ''}`}
+              command={`phlo why ${stopped[0]?.asset_id ?? reason.tables[0]?.asset_id ?? reason.latest_run_id}`}
             />
           </Aside>
         </aside>
@@ -178,14 +197,19 @@ function WhatToDo({ env, reason }: { env: Env; reason: ReasonDetail }) {
   if (!reason.retry_run_ids.length)
     return (
       <Panel role="status" className="p-4 text-[13px] lg:p-5">
-        {reason.stopped_count === 1 ? 'It is' : 'All of them are'} being loaded
+        {standingCount(reason) === 1 ? 'It is' : 'All of them are'} running
         again now. This page keeps itself up to date.
       </Panel>
     )
   const fixes = fixesFor(reason)
-  const tableOf = new Map(
-    reason.tables.map((table) => [table.run_id, tableName(table.asset_id)]),
-  )
+  const nameOf = new Map([
+    ...reason.jobs.map(
+      (job) => [job.run_id, formatJobLabel(job.job_id)] as const,
+    ),
+    ...reason.tables.map(
+      (table) => [table.run_id, tableName(table.asset_id)] as const,
+    ),
+  ])
   return (
     <Panel className="flex flex-col gap-4 p-4 lg:p-5">
       <div className={cn('grid gap-5', fixes.length > 1 && 'md:grid-cols-2')}>
@@ -203,7 +227,7 @@ function WhatToDo({ env, reason }: { env: Env; reason: ReasonDetail }) {
         env={env}
         reasonId={reason.id}
         runIds={reason.retry_run_ids}
-        tableOf={(id) => tableOf.get(id) ?? id.slice(0, 8)}
+        nameOf={(id) => nameOf.get(id) ?? id.slice(0, 8)}
       />
     </Panel>
   )
@@ -303,6 +327,44 @@ function History({
         </Step>
       ) : null}
     </ol>
+  )
+}
+
+const jobSays = {
+  failed: 'Failed',
+  held: 'Failed',
+  retrying: 'Running again',
+  recovered: 'Worked since',
+}
+
+/** The jobs that build no table and failed, each with its latest failed run. */
+function Jobs({ env, jobs }: { env: Env; jobs: ReasonDetail['jobs'] }) {
+  return (
+    <Panel aria-labelledby="jobs-heading" className="px-4 lg:px-5">
+      <h3 id="jobs-heading" className="m-0 py-4 text-sm font-medium">
+        {jobs.length === 1 ? 'The job' : `The ${number(jobs.length)} jobs`}
+      </h3>
+      <ul className="m-0 list-none p-0">
+        {jobs.map((job) => (
+          <li
+            key={job.job_id}
+            className="flex h-12 items-center justify-between gap-3 border-t border-line text-[13px]"
+          >
+            <Link
+              to="/runs/$runId"
+              params={{ runId: job.run_id }}
+              search={{ env }}
+              className="truncate"
+            >
+              {formatJobLabel(job.job_id)}
+            </Link>
+            <span className="shrink-0 text-muted-foreground">
+              {jobSays[job.state]}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   )
 }
 

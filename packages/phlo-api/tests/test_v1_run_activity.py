@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -13,7 +14,7 @@ from phlo.capabilities.orchestrator_reads import OrchestratorAsset, Orchestrator
 from phlo.runs import journal
 
 from phlo_api import activity
-from phlo_api.api import v1_activity_logs
+from phlo_api.api import v1_activity_logs, v1_jobs
 from phlo_api.kept import Kept
 from phlo_api.run_history import RunHistory
 
@@ -103,7 +104,16 @@ class Lakehouse:
         self.runs.append(again)
         return again
 
-    def ran(self, run_id: str, asset: str, minutes_ago: float, *, failed: str = "") -> None:
+    def ran(
+        self,
+        run_id: str,
+        asset: str,
+        minutes_ago: float,
+        *,
+        failed: str = "",
+        assets: tuple[tuple[str, ...], ...] | None = None,
+    ) -> None:
+        """Place a run of ``asset``; ``assets`` is what the orchestrator says it is for."""
         at = NOW - timedelta(minutes=minutes_ago)
         self.runs.append(
             model_api._run(
@@ -112,7 +122,7 @@ class Lakehouse:
                 created_at=at,
                 started_at=at,
                 ended_at=at + timedelta(seconds=1),
-                assets=((asset,),),
+                assets=((asset,),) if assets is None else assets,
             )
         )
         if failed:
@@ -130,6 +140,30 @@ def lakehouse(airflowish, tmp_path):
     yield http, Lakehouse(model, journal.journal_root(tmp_path))
     activity.forget()
     v1_activity_logs._views.forget()
+
+
+def _log(house: Lakehouse, run_id: str, minutes_ago: float, said: list[tuple[str, str]]) -> None:
+    """Write lines of a run that belong to none of its steps."""
+    at = NOW - timedelta(minutes=minutes_ago)
+    drain = journal.RunJournalDrain(house.root, session=f"{run_id}-log")
+    drain.emit_raw(
+        [
+            json.dumps(
+                {
+                    "event_id": f"{run_id}-log-{number}",
+                    "event": "application.log",
+                    "outcome": "success",
+                    "severity": level,
+                    "started_at": _stamp(at + timedelta(milliseconds=number)),
+                    "observed_at": _stamp(at + timedelta(milliseconds=number)),
+                    "attributes": {"message": text, "level": level},
+                    "correlation": {"run_id": run_id},
+                }
+            ).encode()
+            for number, (level, text) in enumerate(said)
+        ]
+    )
+    drain.close()
 
 
 def _get(http: Any, path: str) -> Any:
@@ -213,6 +247,119 @@ def test_a_run_tells_its_story_and_its_lines(lakehouse) -> None:
     # Numbers are places in the whole log, whatever is left out.
     assert problems["items"][0]["number"] == lines["first_error"]
     assert _get(http, "runs/s0/lines?q=asking")["matching"] == 1
+
+
+def test_a_line_keeps_its_number_when_debug_lines_are_shown(lakehouse) -> None:
+    http, house = lakehouse
+    house.ran("w0", "shop_0", 30)
+    levels = ["debug", "info", "debug", "error", "debug", "info"]
+    _log(house, "w0", 30, [(level, f"{level} {place}") for place, level in enumerate(levels, 1)])
+    # A run that only logged has something to read, though no step was recorded.
+    assert _get(http, "runs/w0/story")["recorded"] is True
+    shown = _get(http, "runs/w0/lines")
+    everything = _get(http, "runs/w0/lines?level=debug")
+    assert [line["number"] for line in shown["items"]] == [2, 4, 6]
+    assert [line["number"] for line in everything["items"]] == [1, 2, 3, 4, 5, 6]
+    assert shown["first_error"] == everything["first_error"] == 4
+    assert (shown["total"], everything["total"]) == (3, 6)
+    # What is left on either side counts only lines that would be shown.
+    middle = _get(http, "runs/w0/lines?after=2&limit=1")
+    assert (middle["earlier"], middle["later"]) == (1, 1)
+    end = _get(http, "runs/w0/lines?after=4")
+    assert (end["earlier"], end["later"]) == (2, 0)
+
+
+def test_a_job_without_tables_is_not_counted_as_a_table(lakehouse) -> None:
+    http, house = lakehouse
+    house.ran("j0", "", 30, failed=DOWN.format("0"), assets=())
+    # The journal names the step it was in, which is not a table.
+    house.runs[-1] = replace(house.runs[-1], job_id="nightly_export")
+    found = _get(http, "run-activity")
+    [reason] = found["reasons"]
+    assert reason["title"] == "shop-db did not answer"
+    assert found["tables"]["stopped"] == reason["stopped_count"] == 0
+    assert [job["job_id"] for job in reason["jobs"]] == ["nightly_export"]
+    assert _get(http, "runs/j0/story")["tables"] == []
+    detail = _get(http, f"run-activity/reasons/{reason['id']}")
+    assert detail["retry_run_ids"] == ["j0"]
+
+
+def test_a_failed_job_is_fixed_once_it_works(lakehouse) -> None:
+    http, house = lakehouse
+
+    def job(run_id: str, minutes_ago: float, status: str) -> None:
+        house.ran(run_id, "none", minutes_ago, assets=())
+        house.runs[-1] = replace(house.runs[-1], job_id="export", status=status)
+
+    job("j0", 30, "FAILURE")
+    [reason] = _get(http, "run-activity")["reasons"]
+    assert reason["jobs"] == [{"job_id": "export", "state": "failed", "run_id": "j0"}]
+    assert (reason["stopped_count"], reason["affected"], reason["teams"]) == (0, [], [])
+    [run] = _get(http, f"run-activity/runs?reason={reason['id']}")["items"]
+    assert (run["tables"], run["reason"]) == ([], reason["title"])
+    assert _get(http, f"run-activity/reasons/{reason['id']}")["retry_run_ids"] == ["j0"]
+    job("j1", 5, "QUEUED")
+    activity.forget()
+    [reason] = _get(http, "run-activity")["reasons"]
+    assert reason["jobs"][0]["state"] == "retrying"
+    assert _get(http, f"run-activity/reasons/{reason['id']}")["retry_run_ids"] == []
+    house.runs.pop()
+    job("j2", 4, "SUCCESS")
+    activity.forget()
+    [reason] = _get(http, "run-activity")["reasons"]
+    assert reason["jobs"][0]["state"] == "recovered"
+
+
+def test_a_failure_outside_any_table_stops_every_table_of_the_run(lakehouse) -> None:
+    http, house = lakehouse
+    both = (("shop_0",), ("shop_1",))
+    house.ran("s0", "", 30, failed=DOWN.format("0"), assets=both)
+    [reason] = _get(http, "run-activity")["reasons"]
+    assert (reason["affected"], reason["stopped_count"]) == (["shop_0", "shop_1"], 2)
+    assert reason["title"] == "shop-db did not answer"
+    assert reason["jobs"] == []
+
+
+def test_runs_are_counted_in_the_hour_they_started(lakehouse) -> None:
+    http, house = lakehouse
+    # In the first, partial, clock hour of the day before now.
+    since_import = (datetime.now(UTC) - NOW).total_seconds() / 60
+    house.ran("old", "shop_0", 24 * 60 - 1 - since_import)
+    house.ran("new", "shop_1", 0)
+    found = _get(http, "run-activity")
+    start = datetime.fromisoformat(found["buckets_since"])
+    [team] = found["teams"]
+    counted = [
+        start + timedelta(hours=place)
+        for place, bucket in enumerate(team["buckets"])
+        if bucket["runs"]
+    ]
+    assert counted == [
+        run.created_at.replace(minute=0, second=0, microsecond=0) for run in house.runs
+    ]
+
+
+@pytest.mark.anyio
+async def test_what_the_orchestrator_said_is_kept_for_its_own_environment(monkeypatch) -> None:
+    async def scoped(run_id, location, ref, *_):
+        return None, ref
+
+    def events(value, _limit):
+        error = v1_jobs.RunError(message=f"{value} is broken", class_name="ValueError")
+        return [SimpleNamespace(error=error, event_type="STEP_FAILURE", message="")], False, None
+
+    monkeypatch.setattr(v1_jobs, "_scoped_run", scoped)
+    monkeypatch.setattr(v1_jobs, "_events", events)
+    activity.forget()
+    run = SimpleNamespace(run_id="r", job_id="job", selected_assets=[["shop_0"]])
+    said = [
+        await activity.orchestrator_reason(
+            run, SimpleNamespace(dagster_location="phlo", nessie_ref=ref)
+        )
+        for ref in ("main", "staging")
+    ]
+    assert [reason.title for reason in said] == ["main is broken", "staging is broken"]
+    activity.forget()
 
 
 def test_lines_that_say_the_same_thing_are_counted(lakehouse) -> None:

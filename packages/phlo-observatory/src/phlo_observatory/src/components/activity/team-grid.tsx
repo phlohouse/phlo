@@ -42,8 +42,9 @@ export function TeamGrid({
     1,
     ...activity.teams.flatMap((team) => team.buckets.map((b) => b.runs)),
   )
+  // The first hour comes round again as the last, so it is told apart by its day.
   const label = (index: number) =>
-    hourly
+    hourly && index > 0
       ? clock(at(index), zone)
       : activity.bucket_seconds < 86_400
         ? `${day(at(index), zone)}, ${clock(at(index), zone)}`

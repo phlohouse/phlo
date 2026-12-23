@@ -10,8 +10,8 @@ import { RunLogsPanel } from '@/components/pipelines/run-logs'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/toggle-group'
-import type { RunLine } from '@/lib/data/api/activity'
-import type { Log, LogView } from '@/lib/use-run-log'
+import type { RunLine, RunLines } from '@/lib/data/api/activity'
+import type { LogView } from '@/lib/use-run-log'
 import type { Env } from '@/lib/data/types'
 
 type View = LogView | 'raw'
@@ -231,7 +231,7 @@ export function RunLog({
   )
 }
 
-const linesIn = (log: Log, q: string) =>
+const linesIn = (log: RunLines, q: string) =>
   q
     ? `${number(log.matching)} of ${counted(log.total, 'line')}`
     : [
@@ -251,7 +251,7 @@ function nothingSays(view: View, q: string, finished: boolean) {
 }
 
 function Lines({
-  reading: { log, busy, error, following, hidden, earlier, later },
+  reading: { log, busy, error, following, earlier, later },
   zone,
   many,
   target,
@@ -292,8 +292,8 @@ function Lines({
       ) : null}
       {log?.earlier ? (
         <MoreLines onClick={earlier}>
-          Show {number(Math.min(logStep, hidden))} earlier lines (
-          {number(hidden)} hidden)
+          Show {number(Math.min(logStep, log.earlier))} earlier lines (
+          {number(log.earlier)} hidden)
         </MoreLines>
       ) : null}
       {log?.items.length ? (
@@ -316,7 +316,9 @@ function Lines({
         </p>
       )}
       {log?.later ? (
-        <MoreLines onClick={later}>Show {logStep} later lines</MoreLines>
+        <MoreLines onClick={later}>
+          Show {number(Math.min(logStep, log.later))} later lines
+        </MoreLines>
       ) : null}
       {following ? (
         <p className="m-0 px-4 pt-3 font-sans text-[12.5px] text-muted-foreground lg:px-7">

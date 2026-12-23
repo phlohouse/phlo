@@ -24,6 +24,7 @@ export const reason = (change: Partial<FailureReason> = {}): FailureReason => ({
     { team: 'finance', count: 8 },
   ],
   affected: ['raw/orders', 'raw/refunds'],
+  jobs: [],
   ...change,
 })
 

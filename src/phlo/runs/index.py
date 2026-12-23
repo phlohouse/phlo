@@ -70,7 +70,8 @@ def _record(run_id: str, events: Iterable[Mapping[str, Any]]) -> RunRecord:
         TableResult(asset, part.status, part.last.node.duration_ms)
         for step in tree.steps
         for asset in step.assets
-        if (part := step.about(asset)) is not None
+        # A step of a job that builds no table goes by its own name.
+        if asset in tree.assets and (part := step.about(asset)) is not None
     )
     under_way = [] if tree.finished else tree.open_work()
     stages = [note for note in under_way if note.kind == "stage"]
@@ -155,15 +156,15 @@ class RunIndex:
                 if (line := logged_line(event)) is not None:
                     self._lines.append(line)
                 if run_id in self._settled:
-                    # Something was added to a run that was over: read it whole.
-                    self._settled.discard(run_id)
-                    self._events[run_id] = journal.run_events(
-                        self.root, run_id, within=self._paths[run_id]
-                    )
                     reread.add(run_id)
-                elif run_id not in reread:
+                else:
                     self._events.setdefault(run_id, []).append(event)
                 touched.add(run_id)
+        for run_id in reread:
+            # Something was added to a run that was over: read it whole, now
+            # that every file with something of it is known.
+            self._settled.discard(run_id)
+            self._events[run_id] = journal.run_events(self.root, run_id, within=self._paths[run_id])
         for run_id in touched:
             events = self._events[run_id]
             if journal.worked(events):
