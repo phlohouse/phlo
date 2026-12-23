@@ -108,7 +108,7 @@ _BUILTIN_COMMANDS = {
     "dataset": ("phlo.cli.commands.dataset:dataset_group", "Dataset workflow commands."),
     "deploy": (
         "phlo.cli.commands.deploy:deploy_cmd",
-        "Put one git version of this project live, or go back to the one before it.",
+        "Put one version of this project live, or go back to the one before it.",
     ),
     "exports": (
         "phlo.cli.commands.exports:exports_group",

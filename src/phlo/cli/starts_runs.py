@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 import functools
-import os
 import sys
 from collections.abc import Callable
 
-from phlo.cli.launcher_link import LAUNCHER_LINK_ENV
+from phlo.cli.launcher_link import was_forwarded
 
 
 def starts_runs[**P, T](command: Callable[P, T]) -> Callable[P, T]:
@@ -19,7 +18,7 @@ def starts_runs[**P, T](command: Callable[P, T]) -> Callable[P, T]:
 
     @functools.wraps(command)
     def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
-        if kwargs.get("dry_run") or os.environ.get(LAUNCHER_LINK_ENV) == "1":
+        if kwargs.get("dry_run") or was_forwarded():
             return command(*args, **kwargs)
         from phlo.config.env import resolve_project_root
         from phlo.deploy.hold import starting_runs

@@ -30,8 +30,9 @@ DEPLOY_DIR = Path(".phlo") / "deploy"
 _HOLD = "hold.json"
 _LOCK = "deploy.lock"
 _LAUNCHES = "launches"
-# Set for what a command starts: it goes on under that command, which deploys wait for.
-_STARTED_BY_COMMAND = "PHLO_UNDER_COMMAND"
+# Set by phlo, not a setting: what a command starts goes on under it, and deploys wait
+# for that command.
+_STARTED_BY_COMMAND = "UNDER_PHLO_COMMAND"
 
 
 class DeployUnderWay(PhloConfigError):
