@@ -406,10 +406,15 @@ class DuckLakeSettings(BaseConfig):
         Switching on an object store moves the default data path into it. The
         catalogue names files relative to the data path, so tables whose files
         are still on disk would fail to read, and new writes would split the lake.
+        Files that belong to another catalogue, such as the puddle a project
+        moved away from and can still go back to, are none of this lake's.
         """
         if self.ducklake_data_path.strip() or not self.remote_data():
             return
         local = self.lake_dir() / "data"
+        default_catalog = self.lake_dir() / "catalog.sqlite"
+        if default_catalog.is_file() and self.catalog() != ("sqlite", str(default_catalog)):
+            return
         if next(local.rglob("*.parquet"), None) is None:
             return
         raise PhloConfigError(

@@ -52,7 +52,14 @@ COVERAGE_SOURCE_ARGS := --cov=src/phlo --cov=scripts $(addprefix --cov=,$(wildca
 	validate-support-manifest \
 	lint-ts format-ts typecheck-ts test-core-regression test-quickstart-smoke fix-sql \
 	prek-install prek-run prek-validate zizmor actionlint docs-reference-generate docs-reference-check \
-	docs-generate docs-dev docs-build docs-serve docs-clean
+	docs-generate docs-dev docs-build docs-serve docs-clean observatory-server
+
+# The web server that published phlo-observatory packages carry, so that a project can run
+# Observatory without containers. `uv build` puts it in the wheel when it is there.
+observatory-server:
+	$(NPM_OBSERVATORY) ci
+	$(NPM_OBSERVATORY) run build
+	node $(OBSERVATORY_DIR)/scripts/third-party-licenses.mjs
 
 setup: venv install
 	$(MAKE) setup-js

@@ -19,11 +19,9 @@ from phlo.cli.commands.services.common import (
     run_compose,
     validate_requested_profiles,
 )
-from phlo.cli.commands.services.start import (
-    _wait_for_services_ready,
-    describe_missing_env,
-    missing_required_env_vars,
-)
+from phlo.cli.commands.services.processes import install_service_packages
+from phlo.cli.commands.services.required_env import describe_missing_env, missing_required_env_vars
+from phlo.cli.commands.services.start import _wait_for_services_ready
 from phlo.cli.commands.services.utils import (
     PHLO_CONFIG_FILE,
     _regenerate_compose,
@@ -36,6 +34,7 @@ from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.container_backend import select_project_container_backend
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import echo_json, json_option, user_error
+from phlo.config.project import runs_without_containers
 from phlo.config.yaml_blocks import render_changes
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDiscovery
@@ -203,6 +202,12 @@ def _add_services(
     no_start: bool,
 ) -> dict[str, object]:
     """Add the services or profiles; return what changed."""
+    if runs_without_containers(Path.cwd()):
+        from phlo.cli.commands.services import containerless, processes
+
+        processes.refuse_container_options({"--profile": profiles})
+        names = [*([service_name] if service_name else []), *parse_service_args(services)]
+        return containerless.add(list(dict.fromkeys(names)), start_now=not no_start)
     phlo_dir = get_phlo_dir()
     config_file = Path.cwd() / PHLO_CONFIG_FILE
     logger.info(
@@ -244,7 +249,7 @@ def _add_services(
     unknown_services = [name for name in explicit_services if name not in all_services]
     installed_packages = False
     if unknown_services:
-        installed_packages = _install_service_packages(unknown_services)
+        installed_packages = install_service_packages(unknown_services)
         discovery = ServiceDiscovery()
         all_services = discovery.discover()
         unknown_services = [name for name in explicit_services if name not in all_services]
@@ -434,35 +439,3 @@ def _restart_project_runtimes(*, phlo_dir: Path, project_name: str) -> None:
             f"`phlo services restart --service {','.join(services)}`.",
             err=True,
         )
-
-
-def _install_service_packages(names: list[str]) -> bool:
-    """Install the first-party packages that provide ``names``, as uv add would.
-
-    Only names the plugin registry lists are installed. A package can ship a
-    service under an entry of another type, so discovery afterwards decides;
-    any name still missing is reported as unknown by the caller.
-    """
-    from phlo.plugins.project_install import PluginInstallError, install_packages
-    from phlo.plugins.registry_client import get_plugin
-
-    packages = []
-    for name in names:
-        entry = get_plugin(name)
-        if entry is not None:
-            packages.append(entry.package)
-    if not packages:
-        return False
-    packages = list(dict.fromkeys(packages))
-    click.echo(f"Installing {', '.join(packages)}...")
-    try:
-        target = install_packages(packages)
-    except PluginInstallError as exc:
-        raise click.ClickException(str(exc)) from exc
-    if target == "project-env":
-        raise user_error(
-            f"Added {', '.join(packages)} to the project; run the command again to render it.",
-            run=f"uv run phlo services add {' '.join(names)}",
-            reason_code="rerun_required",
-        )
-    return True

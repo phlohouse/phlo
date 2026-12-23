@@ -9,7 +9,7 @@ carries on from its last finished step. `phlo worker` is the one process to keep
 running when the project has schedules.
 
 ```bash
-phlo init notes --orchestrator dbos
+phlo init notes --stack puddle
 cd notes && uv sync
 phlo materialize "dlt_events+"
 phlo status

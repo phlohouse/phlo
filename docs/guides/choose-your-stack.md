@@ -28,7 +28,7 @@ This is what each one contains:
 | Runs SQL queries | DuckDB | DuckDB | Trino |
 | Builds SQL models | Phlo Transform | Phlo Transform | dbt |
 | Runs loads and schedules | DBOS | DBOS | Dagster |
-| Observatory, Phlo's web page | No | Yes | Yes |
+| Observatory, Phlo's web page | [If you add it](run-a-puddle-or-pond.md#add-observatory-to-a-puddle) | Yes | Yes |
 
 Only a lake can check new data on a private copy before it publishes it, which Phlo calls [write-audit-publish](../concepts/write-audit-publish.md). If you need that, or people approving data before it is published, choose a lake.
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import os
 import signal
+import socket
 import sys
 import time
 from contextlib import suppress
@@ -307,7 +308,7 @@ def test_failed_health_cleanup_terminates_native_process_group(
     )
     manager = NativeProcessManager(tmp_path)
 
-    async def fail_after_child_starts(_self, _url: str, timeout: int = 30) -> bool:
+    async def fail_after_child_starts(_self, _url: str, _process, timeout: int = 30) -> bool:
         """Wait until the wrapper has published its child before failing health."""
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
@@ -373,7 +374,6 @@ def test_stop_service_escalates_after_leader_exits_but_child_ignores_sigterm(
 
         assert asyncio.run(manager.stop_service("api", timeout=0.1)) is True
         assert manager.get_process("api") is None
-        assert native_process.log_file is None
 
         while time.monotonic() < deadline:
             if not _process_is_live(child_pid):
@@ -382,12 +382,11 @@ def test_stop_service_escalates_after_leader_exits_but_child_ignores_sigterm(
         else:
             pytest.fail("native child ignoring SIGTERM survived group cleanup")
     finally:
-        # Reap the leader and close its log so a failure here cannot leak
+        # Reap the leader so a failure here cannot leak
         # ResourceWarnings into a later test on the same worker.
         with suppress(ProcessLookupError):
             os.killpg(leader_pid, signal.SIGKILL)
         native_process.process.wait(timeout=5)
-        native_process.close_log_file()
 
 
 class TestDevEnvironment:
@@ -474,3 +473,70 @@ class TestDevEnvironment:
         monkeypatch.setattr(mgr, "_launch_service_process", lambda *args: launched.append(args))
         assert asyncio.run(mgr.start_service(_svc("store", dev=dev), overrides)) is None
         assert launched == []
+
+
+class TestWithoutContainers:
+    """What a project whose every service is a process relies on."""
+
+    def test_a_service_that_only_accepts_connections_is_waited_for(self, tmp_path: Path) -> None:
+        """A tcp:// health check passes once something listens, not before."""
+        port = _free_port()
+        script = (
+            "import socket, sys, time; time.sleep(0.5); "
+            "s = socket.create_server(('127.0.0.1', int(sys.argv[1]))); time.sleep(60)"
+        )
+        dev = {
+            "command": [sys.executable, "-c", script, str(port)],
+            "health_check": f"tcp://127.0.0.1:{port}",
+        }
+
+        async def run() -> bool:
+            mgr = NativeProcessManager(tmp_path)
+            started = await mgr.start_service(_svc("store", dev=dev))
+            await mgr.stop_all()
+            return started is not None
+
+        assert asyncio.run(run())
+
+    def test_waiting_ends_with_the_process(self, tmp_path: Path) -> None:
+        """A service that dies at once fails at once, not when the wait runs out."""
+        dev = {
+            "command": [sys.executable, "-c", "raise SystemExit(1)"],
+            "health_check": f"tcp://127.0.0.1:{_free_port()}",
+        }
+        before = time.monotonic()
+        assert asyncio.run(NativeProcessManager(tmp_path).start_service(_svc("s", dev=dev))) is None
+        assert time.monotonic() - before < 10
+
+    def test_an_address_in_use_is_refused_before_launch(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Another program's answer must not pass for the service's own."""
+        with socket.create_server(("127.0.0.1", 0)) as other:
+            port = other.getsockname()[1]
+            dev = {"command": [sys.executable], "health_check": f"tcp://127.0.0.1:{port}"}
+            mgr = NativeProcessManager(tmp_path)
+            assert asyncio.run(mgr.start_service(_svc("store", dev=dev))) is None
+        assert f"{port} is in use by another program" in capsys.readouterr().err
+
+    def test_a_program_that_is_not_installed_is_named(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """Some services run a program that no Python package brings."""
+        service = _svc("store", dev={"command": ["no-such-program"]})
+        assert asyncio.run(NativeProcessManager(tmp_path).start_service(service)) is None
+        assert "store runs the program no-such-program" in capsys.readouterr().err
+
+    def test_a_project_without_an_environment_uses_the_one_phlo_runs_in(
+        self, tmp_path: Path
+    ) -> None:
+        """A command such as ``python`` then finds the installed packages."""
+        environment = NativeProcessManager(tmp_path).environment_of(
+            _svc("api", dev={"command": ["python"]}), {}
+        )
+        assert environment["PATH"].split(os.pathsep)[0] == str(Path(sys.executable).parent)
+
+
+def _free_port() -> int:
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+        return listener.getsockname()[1]

@@ -30,6 +30,7 @@ from phlo.cli.output import (
     report,
     user_error,
 )
+from phlo.config.project import runs_without_containers
 from phlo.config.yaml_blocks import render_changes
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDiscovery
@@ -75,6 +76,12 @@ def remove_cmd(service_name: str, keep_running: bool, yes: bool, output_json: bo
         phlo services remove grafana --keep-running
         phlo services remove prometheus --yes
     """
+    if runs_without_containers(Path.cwd()):
+        from phlo.cli.commands.services import containerless
+
+        removed = containerless.remove(service_name, keep_running=keep_running, yes=yes)
+        report(f"Removed {', '.join(removed)}.", output_json=output_json, removed=removed)
+        return
     phlo_dir = get_phlo_dir()
     config_file = Path.cwd() / PHLO_CONFIG_FILE
     logger.info(

@@ -26,11 +26,16 @@ runs:
           jq '.features."containerd-snapshotter" = false' "$config" > "${config}.local"
           mv "${config}.local" "$config"
         fi
+        restart_docker() {
+          # systemd refuses a fourth start within a minute, and a job may run this action twice.
+          sudo systemctl reset-failed docker.service
+          sudo systemctl restart docker.service
+        }
         sudo install -m 0644 "$config" /etc/docker/daemon.json
         sudo systemctl kill --kill-whom=main --signal=HUP docker.service
         for attempt in {1..10}; do
           if docker info --format '{{.LiveRestoreEnabled}}' | grep -qx true; then
-            sudo systemctl restart docker.service
+            restart_docker
             docker info --format '{{json .RegistryConfig.Mirrors}}' | jq -e 'any(.[]; rtrimstr("/") == "https://mirror.gcr.io")'
             image='library/alpine:3.24.1@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b'
             if ! docker run --rm --add-host host.docker.internal:host-gateway \
@@ -39,7 +44,7 @@ runs:
               jq '."registry-mirrors" = []' "$config" > "${config}.fallback"
               sudo install -m 0644 "${config}.fallback" /etc/docker/daemon.json
               rm -f "${config}.fallback"
-              sudo systemctl restart docker.service
+              restart_docker
               docker run --rm --add-host host.docker.internal:host-gateway \
                 "docker.io/$image" getent hosts host.docker.internal
             fi

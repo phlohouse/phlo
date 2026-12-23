@@ -65,6 +65,12 @@ def refuse_without_copy(
                 _NOTHING_RAN,
             ],
         )
+    if adapter == "trino" and settings.trino_endpoint not in {None, session.endpoint}:
+        raise PhloConfigError(
+            message="PHLO_TRANSFORM_TRINO_ENDPOINT points the models at a Trino other than the "
+            "project's query engine, which does not have the private copy",
+            suggestions=["Unset it, so the models run on the project's query engine", _NOTHING_RAN],
+        )
 
 
 def _copy_inputs(source: Path, target: Path) -> None:

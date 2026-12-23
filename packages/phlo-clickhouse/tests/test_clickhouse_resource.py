@@ -264,3 +264,10 @@ def test_observe_table_state_tells_absent_from_unreadable():
     client.command.side_effect = RuntimeError("Not enough privileges")
     with pytest.raises(RuntimeError, match="privileges"):
         resource.observe_table_state(table_name="raw.events")
+
+
+def test_there_is_no_session_on_a_private_copy() -> None:
+    from phlo.exceptions import PhloConfigError
+
+    with pytest.raises(PhloConfigError, match="no private copies"):
+        ClickHouseResource().engine_session(ref="try-orders-1")

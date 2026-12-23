@@ -25,6 +25,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.serialization import pkcs12
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
+from phlo.cli.infrastructure.build_context import keep_out_of_builds
 from phlo.cli.infrastructure.secure_files import write_sensitive_file
 from phlo.config.tls import CA_BUNDLE_FILE, TRUSTSTORE_FILE, TRUSTSTORE_PASSWORD
 
@@ -324,15 +325,7 @@ def _keep_out_of_build_contexts(phlo_dir: Path, services: Iterable[str]) -> None
     certificates a user drops into ``certs/`` keep working.
     """
     names = ["ca.crt", "ca.key", CA_BUNDLE_FILE, TRUSTSTORE_FILE, *sorted(set(services))]
-    begin, end = "# phlo tls: begin generated", "# phlo tls: end generated"
-    block = "\n".join([begin, *(f"certs/{name}" for name in names), end]) + "\n"
-    target = phlo_dir / ".dockerignore"
-    try:
-        current = target.read_text(encoding="utf-8")
-    except OSError:
-        current = ""
-    pattern = re.compile(re.escape(begin) + r".*?" + re.escape(end) + r"\n?", re.S)
-    target.write_text(pattern.sub("", current) + block if current else block, encoding="utf-8")
+    keep_out_of_builds(phlo_dir, "tls", [f"certs/{name}" for name in names])
 
 
 def certificate_expiries(certs_dir: Path) -> list[CertificateExpiry]:

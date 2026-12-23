@@ -104,7 +104,7 @@ def test_observatory_bundles_only_the_api_backed_ui() -> None:
         assert not package.joinpath(path).is_file() and not package.joinpath(path).is_dir(), path
     service = _load_service_document()
     assert "OBSERVATORY_UI" not in service["env_vars"]
-    assert service["dev"]["command"][:3] == ["npm", "run", "dev"]
+    assert service["dev"]["command"] == ["python", "-m", "phlo_observatory.native"]
     assert service["compose"]["environment"] == {
         "NODE_ENV": "production",
         "HOST": "0.0.0.0",

@@ -1,0 +1,119 @@
+"""PostgreSQL as an ordinary process (``python -m phlo_postgres.native``).
+
+The tests that start a real server need the ``native`` extra, which the workspace does
+not install; the ``phlo-dbos`` live test runs the same thing in a whole project.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import os
+import socket
+import subprocess
+import sys
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+import psycopg2
+import pytest
+
+from phlo_postgres import native
+
+needs_server = pytest.mark.skipif(
+    importlib.util.find_spec("pixeltable_pgserver") is None,
+    reason="needs the phlo-postgres[native] extra",
+)
+
+
+def _free_port() -> int:
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        return listener.getsockname()[1]
+
+
+@contextmanager
+def _served(folder: Path, password: str, port: int) -> Iterator[None]:
+    environment = {
+        **os.environ,
+        "POSTGRES_USER": "phlo",
+        "POSTGRES_PASSWORD": password,
+        "POSTGRES_DB": "phlo",
+        "POSTGRES_PORT": str(port),
+    }
+    server = subprocess.Popen(
+        [sys.executable, "-m", "phlo_postgres.native"],
+        cwd=folder,
+        env=environment,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        yield
+    finally:
+        server.terminate()
+        assert server.wait(30) == 0
+
+
+def _connect(password: str, port: int):
+    deadline = time.monotonic() + 30
+    while True:
+        try:
+            return psycopg2.connect(
+                host="127.0.0.1", port=port, user="phlo", password=password, dbname="phlo"
+            )
+        except psycopg2.OperationalError as exc:
+            if "authentication" in str(exc) or time.monotonic() > deadline:
+                raise
+            time.sleep(0.2)
+
+
+@pytest.fixture
+def folder(tmp_path: Path) -> Path:
+    """A project folder that others may open: PostgreSQL does not run as root."""
+    for path in (tmp_path, *tmp_path.parents):
+        mode = path.stat().st_mode
+        if mode & 0o001:  # The system's own temporary folder is open already.
+            break
+        path.chmod(mode | 0o011)
+    return tmp_path
+
+
+@needs_server
+def test_data_outlives_the_server_and_a_new_password_replaces_the_old_one(folder: Path) -> None:
+    port = _free_port()
+    with _served(folder, "first'one", port):
+        connection = _connect("first'one", port)
+        with connection, connection.cursor() as cursor:
+            cursor.execute("create table kept as select 42 as value")
+        connection.close()
+    with _served(folder, "second", port):
+        connection = _connect("second", port)
+        with connection.cursor() as cursor:
+            cursor.execute("select value from kept")
+            assert cursor.fetchone() == (42,)
+        connection.close()
+        with pytest.raises(psycopg2.OperationalError, match="authentication"):
+            _connect("first'one", port)
+
+
+def test_an_empty_password_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(native.NativePostgresError, match="POSTGRES_PASSWORD is empty"):
+        native.prepare(tmp_path / "postgres", "phlo", "", "phlo")
+
+
+def test_a_missing_server_says_what_to_install(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(native.importlib.util, "find_spec", lambda _name: None)
+    with pytest.raises(native.NativePostgresError, match=r"phlo-postgres\[native\]"):
+        native.binary("postgres")
+
+
+@pytest.mark.skipif(
+    os.name == "nt" or os.geteuid() != 0, reason="only root runs it as another user"
+)
+def test_a_folder_only_root_can_open_is_refused_by_name(tmp_path: Path) -> None:
+    private = tmp_path / "private"
+    private.mkdir(mode=0o700)
+    with pytest.raises(native.NativePostgresError, match="outside root's home folder"):
+        native._refuse_unreachable(private, {"user": 65534, "group": 65534})

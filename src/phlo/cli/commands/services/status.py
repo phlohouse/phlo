@@ -6,12 +6,13 @@ traceback.
 """
 
 import json
-import os
+from collections.abc import Sequence
 from pathlib import Path
 
 import click
 
 from phlo.cli.commands.services.common import parse_service_args, run_compose
+from phlo.cli.commands.services.processes import _pid_running
 from phlo.cli.commands.services.utils import (
     _load_native_state,
     ensure_compose_project,
@@ -25,6 +26,7 @@ from phlo.cli.infrastructure.container_backend import (
 )
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import json_envelope, user_error
+from phlo.config.project import runs_without_containers
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
@@ -51,6 +53,15 @@ def status_cmd(backend_name: str | None, output_json: bool, service: tuple[str, 
         phlo services status
         phlo services status --json
     """
+    if runs_without_containers(Path.cwd()):
+        from phlo.cli.commands.services import processes
+
+        _report_native_only(
+            _running_native_services(Path.cwd(), parse_service_args(service)),
+            output_json,
+            stopped=processes.stopped(parse_service_args(service)),
+        )
+        return
     phlo_dir = ensure_compose_project()
     project_name = get_project_name()
     services_list = parse_service_args(service)
@@ -161,18 +172,6 @@ def _parse_compose_json_status(stdout: str) -> list[dict[str, object]]:
     return services
 
 
-def _pid_running(pid: object) -> bool:
-    if not isinstance(pid, int):
-        return False
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
-
-
 def _running_native_services(
     project_root: Path, services_list: list[str]
 ) -> list[dict[str, object]]:
@@ -216,8 +215,18 @@ def _echo_native(native: list[dict[str, object]], *, header: bool) -> None:
         click.echo(f"{row['service']}\t{row['status']}")
 
 
-def _report_native_only(native: list[dict[str, object]], output_json: bool) -> None:
+def _report_native_only(
+    native: list[dict[str, object]], output_json: bool, stopped: Sequence[str] = ()
+) -> None:
+    rows = list(native)
+    for name in stopped:
+        rows.append(
+            {"service": name, "name": name, "state": "exited", "status": "Stopped", "ports": []}
+        )
     if output_json:
-        click.echo(json_envelope(data=native, next_steps=[]))
+        click.echo(json_envelope(data=rows, next_steps=[]))
         return
-    _echo_native(native, header=True)
+    if not rows:
+        click.echo("This project has no services. Add one with: phlo services add observatory")
+        return
+    _echo_native(rows, header=True)

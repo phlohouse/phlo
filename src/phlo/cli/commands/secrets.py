@@ -12,6 +12,7 @@ from __future__ import annotations
 import os
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import click
 
@@ -27,6 +28,9 @@ from phlo.cli.output import (
 )
 from phlo.config import age_keys
 from phlo.config import project_secrets as store
+
+if TYPE_CHECKING:
+    from phlo.cli.commands.services.containerless import ProcessStack
 
 _APPLY_HINT = "Run `phlo services start` to give running services the new values."
 
@@ -477,6 +481,17 @@ def _running_native_services(root: Path) -> list[str]:
     return sorted(alive)
 
 
+def _processes(root: Path) -> ProcessStack | None:
+    """The project's services as processes, or None when they run in containers."""
+    from phlo.config.project import runs_without_containers
+
+    if not runs_without_containers(root):
+        return None
+    from phlo.cli.commands.services.containerless import ProcessStack
+
+    return ProcessStack(root)
+
+
 def _post_start_hooks(root: Path):
     def run(services) -> None:
         from phlo.cli.commands.services.utils import _run_service_hooks
@@ -524,11 +539,21 @@ def secrets_rotate(
             raise click.UsageError("--rollback takes no NAMES and no --dry-run.")
         _rollback_rotation(root, report, output_json)
         return
+    processes = _processes(root)
     try:
-        plan = rotation.plan_rotation(root, names)
+        if processes is None:
+            plan = _block_on_native_services(root, rotation.plan_rotation(root, names))
+        else:
+            from phlo.cli.commands.services.containerless import rotated_services
+
+            plan = rotation.plan_rotation(
+                root,
+                names,
+                services=rotated_services(root),
+                running=processes.running_services(),
+            )
     except rotation.RotationError as exc:
         raise click.ClickException(str(exc)) from exc
-    plan = _block_on_native_services(root, plan)
     refused_named = [item.name for item in plan.refused if item.name in names]
     stop = plan.blockers or refused_named or not plan.rotating
     if output_json and (dry_run or stop):
@@ -549,7 +574,13 @@ def secrets_rotate(
         return
     confirm_action("Rotate these credentials now?", yes=yes, abort=True)
     try:
-        result = rotation.rotate(root, plan, after_restart=_post_start_hooks(root), report=report)
+        result = rotation.rotate(
+            root,
+            plan,
+            stack=processes,
+            after_restart=None if processes else _post_start_hooks(root),
+            report=report,
+        )
     except rotation.RotationError as exc:
         raise click.ClickException(str(exc)) from exc
     if output_json:
@@ -563,7 +594,13 @@ def _rollback_rotation(root: Path, report, output_json: bool) -> None:
     from phlo import secret_rotation as rotation
 
     try:
-        restored = rotation.rollback(root, after_restart=_post_start_hooks(root), report=report)
+        processes = _processes(root)
+        restored = rotation.rollback(
+            root,
+            stack=processes,
+            after_restart=None if processes else _post_start_hooks(root),
+            report=report,
+        )
     except rotation.RotationError as exc:
         raise click.ClickException(str(exc)) from exc
     if output_json:

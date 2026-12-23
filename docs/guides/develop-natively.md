@@ -35,7 +35,7 @@ Select an asset in Dagster and choose **Materialize**.
 ## Good to know
 
 - Runs you start this way are kept in `.phlo/state/dagster/`. The Dagster in the container has its own history and does not show them. To keep them in another folder, set `DAGSTER_HOME`.
-- You can also run the API, Observatory and SeaweedFS without containers: `uv run phlo services start --native`. Other services, such as Trino and Postgres, always need containers.
+- You can also run the API, Observatory and SeaweedFS without containers: `uv run phlo services start --native`. Observatory needs `uv add "phlo-observatory[native]"` for this. Trino and most other services always need containers.
 - If the command says that `pyproject.toml` is not found, you are not in your project's folder.
 
 ## Related
