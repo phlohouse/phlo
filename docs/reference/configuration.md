@@ -6,7 +6,8 @@ Phlo reads project configuration from `phlo.yaml` and settings from environment 
 
 | File | Scope | Precedence |
 | --- | --- | --- |
-| `phlo.yaml` | Project infrastructure and service declarations. | Separate project configuration. |
+| `phlo.yaml`, apart from `env:` | Project infrastructure and service declarations. | Separate project configuration. |
+| The `env:` block of `phlo.yaml` | Settings for the project's own processes, such as commands you type. `phlo services init` also copies them to the generated files. | Below every environment file, above the defaults. |
 | `.phlo/.env` | Legacy generated defaults. | Lowest environment-file precedence. |
 | `.phlo/.env.local` | Legacy local overrides and secrets. | Higher than `.phlo/.env`. |
 | `.phlo/overrides/.env` | Project defaults and local overrides in the shared layout. | Higher than the legacy files. |

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from typing import cast
+from typing import Any, cast
 from urllib.parse import quote
 
 from phlo.config.env import use_project_root
@@ -42,21 +42,27 @@ def _uses_ducklake(config: Mapping[str, object]) -> bool:
     return cast(Mapping[str, object], defaults).get("table_store") == "ducklake"
 
 
-def _stored_settings(context: ConnectContext) -> DuckLakeSettings:
-    """The project's settings with its secrets, which ``context.env`` leaves out.
+_SECRET_FIELDS = frozenset({"s3_access_key_id", "s3_secret_access_key"})
 
-    A catalogue address with a password and a bucket's keys belong there. The
-    recipe names them or hides the password; it never prints them.
+
+def _settings(context: ConnectContext) -> DuckLakeSettings:
+    """The settings the project's own processes use, its secrets included.
+
+    A catalogue address with a password and a bucket's keys are secrets, which
+    ``context.env`` leaves out. The recipe names them or hides the password; it
+    never prints them. ``context.env`` fills in only what no project file sets.
     """
     with use_project_root(context.project_root):
-        return DuckLakeSettings()
-
-
-def _has_own_keys(context: ConnectContext, stored: DuckLakeSettings) -> bool:
-    names = ("DUCKLAKE_S3_ACCESS_KEY_ID", "DUCKLAKE_S3_SECRET_ACCESS_KEY")
-    return any(name in context.env for name in names) or bool(
-        stored.ducklake_s3_access_key_id or stored.ducklake_s3_secret_access_key
-    )
+        stored = DuckLakeSettings()
+        given: dict[str, Any] = {
+            field: context.env[field.upper()]
+            for field in DuckLakeSettings.model_fields
+            if field not in stored.model_fields_set | _SECRET_FIELDS
+            and context.env.get(field.upper())
+        }
+        settings = DuckLakeSettings(**given)
+    settings._lake_root = context.project_root
+    return settings
 
 
 def _project_database(context: ConnectContext) -> str:
@@ -76,22 +82,11 @@ class DuckLakeConnectEndpoint:
     def describe(self, context: ConnectContext) -> ConnectEndpoint | None:
         if not _uses_ducklake(context.config):
             return None
-        stored = _stored_settings(context)
-        own_keys = _has_own_keys(context, stored)
-        settings = DuckLakeSettings(
-            ducklake_catalog=context.env.get("DUCKLAKE_CATALOG") or stored.ducklake_catalog,
-            ducklake_data_path=context.env.get("DUCKLAKE_DATA_PATH", ""),
-            ducklake_catalog_name=context.env.get("DUCKLAKE_CATALOG_NAME") or "lake",
-            ducklake_metadata_schema=context.env.get("DUCKLAKE_METADATA_SCHEMA", ""),
-            ducklake_s3_endpoint=context.env.get("DUCKLAKE_S3_ENDPOINT", ""),
-            ducklake_s3_region=context.env.get("DUCKLAKE_S3_REGION", ""),
-            ducklake_s3_url_style=context.env.get("DUCKLAKE_S3_URL_STYLE", ""),
-            ducklake_s3_credential_chain=context.env.get("DUCKLAKE_S3_CREDENTIAL_CHAIN", "")
-            .strip()
-            .lower()
-            in {"1", "true", "yes", "on"},
+        settings = _settings(context)
+        own_keys = bool(
+            settings.ducklake_s3_access_key_id
+            or settings.ducklake_s3_secret_access_key.get_secret_value()
         )
-        settings._lake_root = context.project_root
         warnings = [_FILES]
         if settings.in_project_database:
             backend, location = "postgres", _project_database(context)
