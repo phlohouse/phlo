@@ -6,7 +6,7 @@ description: "Measures Phlo work counts, latency, and peak memory against a repr
 # Measure performance
 
 Define the workload and acceptable trade-offs before optimising. Use the
-[quality performance record](../../../docs/contributing/quality-performance.md)
+[quality performance record](quality-performance.md)
 as an example of reporting both gains and limitations, not as a universal budget.
 
 ## 1. Fix the measurement contract

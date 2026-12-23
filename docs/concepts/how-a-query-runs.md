@@ -49,4 +49,3 @@ Read it from the bottom up. The line that starts with `TableScan` or `ScanFilter
 
 - [Rows and columns](rows-and-columns.md)
 - [Partitioning and small files](partitioning-and-small-files.md)
-- [Performance and cost](../learn/11-performance-and-cost.md)

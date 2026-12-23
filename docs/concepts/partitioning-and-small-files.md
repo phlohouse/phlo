@@ -55,4 +55,4 @@ uv run phlo operations maintenance inventory
 ## Related
 
 - [How a query runs](how-a-query-runs.md)
-- [Performance and cost](../learn/11-performance-and-cost.md) to find what is slow before you change anything
+- [How a query runs](how-a-query-runs.md) to find what is slow before you change anything

@@ -49,6 +49,22 @@ Use `uv add`, not `uv pip install`. `uv add` records the package in `pyproject.t
 
 For a project with fewer packages than the default, replace `phlo[defaults]` in `pyproject.toml` with the ones you want. [Choose your stack](../guides/choose-your-stack.md) shows how, and [Packages](../reference/packages.md) lists them all.
 
+## Use the newest version, before it is released
+
+These docs describe the newest version of Phlo. Some of it is not in a release yet, such as the puddle and pond stacks, running without Docker, and the [Learn course](../learn/index.md). If a command from these docs does not exist, compare `uv run phlo --version` with the [latest release](https://github.com/phlohouse/phlo/releases/latest).
+
+To use the newest version, let uv take Phlo from GitHub. Put the extras you need between the brackets, here the ones for a puddle:
+
+```bash
+uvx --from "phlo[puddle,dbos,transform] @ git+https://github.com/phlohouse/phlo" phlo init shop --stack puddle
+cd shop
+uv add "phlo[puddle,dbos,transform] @ git+https://github.com/phlohouse/phlo"
+```
+
+The last command is needed because `phlo init` writes the name of the released package in `pyproject.toml`. `uv add` replaces it, and `uv.lock` then holds the exact version you got. To move to a later one, run `uv lock --upgrade-package phlo` and `uv sync`.
+
+Use a release for anything that matters. The version on GitHub changes several times a day.
+
 ## Use Podman instead of Docker
 
 1. Install `docker-compose`. Podman needs it to start a stack of several containers.

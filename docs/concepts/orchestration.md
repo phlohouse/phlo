@@ -60,5 +60,5 @@ The program that does the work is Dagster on a lake, and DBOS on a puddle or a p
 ## Related
 
 - [Assets, partitions, and schedules](assets-partitions-and-schedules.md) for the commands
-- [Orchestration with Dagster](../learn/05-orchestration-with-dagster.md) to try it
+- [Run it every day](../learn/run-it-every-day.md) to try it
 - [Lineage](lineage.md)

@@ -70,7 +70,7 @@ hide drift between backends and risk data loss on upgrade or restore.
   created, so invalid pool settings do not break SQLite or injected connections.
 - Run-evidence names such as `PipelineRun` are part of the versioned schema and
   are retained until a future schema version migrates them
-  ([public name compatibility](../../reference/public-name-compatibility.md)).
+  ([public name compatibility](https://github.com/phlohouse/phlo/blob/2f995a7b7f8f5c81afbd2415c6b9b707b1ab31ab/docs/reference/public-name-compatibility.md)).
 - The continuity journal in ADR 0049 uses the same backend rule.
 
 ## Alternatives Considered

@@ -56,5 +56,5 @@ Ask one question: what would have shown this earlier? Often the answer is a [che
 ## Related
 
 - [Monitor and debug](../guides/monitor-and-debug.md)
-- [Incidents and debugging](../learn/10-incidents-and-debugging.md) walks through a real failure
+- [When the data goes wrong](../learn/when-the-data-goes-wrong.md) walks through five real failures
 - [Add observability](../guides/add-observability.md) for dashboards and long-term logs

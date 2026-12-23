@@ -17,7 +17,6 @@
     "support-matrix",
     "release-qualification",
     "stability-policy",
-    "public-name-compatibility",
     "scale-envelope",
     "crash-recovery",
     "http-api",

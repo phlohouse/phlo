@@ -3,8 +3,6 @@
   "pages": [
     "engineering-map",
     "verification-matrix",
-    "quality-performance",
-    "orchestration-performance",
     "ci",
     "observatory-api-image",
     "upgrade-acceptance"
