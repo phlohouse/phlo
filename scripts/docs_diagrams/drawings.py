@@ -1191,6 +1191,22 @@ def a_day_that_failed() -> Diagram:
     return d
 
 
+@drawing("shop-shared")
+def shop_shared() -> Diagram:
+    d = Diagram("One shared table between the shop's own tables and the people who use them")
+    d.box(20, 24, 400, 66, "Your own tables", "you may change them at any time", tone="plain")
+    d.path((135, 90), (135, 129))
+    d.box(20, 132, 230, 84, "gold.daily_sales", "five columns, promised", tone="green")
+    d.path((135, 216), (135, 281))
+    d.text(145, 254, "a file each morning", size=13)
+    d.box(20, 284, 230, 60, "Finance", "opens a spreadsheet", tone="blue", size=14)
+    d.path((345, 90), (345, 281))
+    d.text(335, 178, "revenue", size=13, anchor="end")
+    d.box(270, 284, 150, 60, "A dashboard", "asks a question", tone="violet", size=14)
+    d.text(20, 376, "A change that breaks the promise is not built.", size=13)
+    return d
+
+
 @drawing("shop-on-a-server")
 def shop_on_a_server() -> Diagram:
     d = Diagram("What moves to the server through git, what is copied, and what stays")

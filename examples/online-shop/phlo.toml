@@ -1,5 +1,13 @@
+# Phlo Transform workspace. SQL models live in transforms/ or
+# workflows/NAME/transforms/; each file is one model named after its path.
 [transform]
 default_materialization = "table"
+
+# Map each source table to the Phlo asset that writes it, so the orchestrator
+# runs ingestion before the transforms that read it. For example:
+# [phlo_transform.sources]
+# "raw.events" = "dlt_events"
+
 
 [phlo_transform.sources]
 "raw.products" = "dlt_products"
@@ -8,5 +16,18 @@ default_materialization = "table"
 "raw.order_items" = "dlt_order_items"
 "raw.payments" = "dlt_payments"
 
+
 [phlo_transform.schedules]
 "*" = "0 6 * * *"
+
+
+# Used by finance (a file each morning). Ask them before you change this.
+[model."gold.daily_sales"]
+contract = { enforced = true }
+
+[model."gold.daily_sales".columns]
+sold_on = { type = "date" }
+city = { type = "varchar" }
+category = { type = "varchar" }
+orders = { type = "bigint" }
+revenue = { type = "decimal" }

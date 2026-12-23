@@ -289,6 +289,8 @@ You do not start again. `phlo migrate stack` moves the project with its tables a
 - A way to put a change live, and a way back
 - A message when something fails, and another when everything is silent
 
+**Next:** [Share it with others](share-it-with-others.md)
+
 ## Go further
 
 - [Manage secrets](../guides/manage-secrets.md) for changing them and taking access away
