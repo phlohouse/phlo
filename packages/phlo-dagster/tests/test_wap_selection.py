@@ -63,7 +63,10 @@ def test_selection_syntax_matches_non_wap_materialize(selection, keys):
     assert resolved.partitioned
 
 
-@pytest.mark.parametrize("selection", ["raw_source", "elsewhere", "missing", " , "])
+@pytest.mark.parametrize(
+    "selection",
+    ["raw_source", "elsewhere", "missing", " , ", "group:typo", "dlt_orders,group:typo"],
+)
 def test_unlaunchable_or_unknown_selection_is_refused(selection):
     with pytest.raises(WapSelectionError):
         resolve_selection_from_nodes(NODES, selection, job_name=JOB, location="code")

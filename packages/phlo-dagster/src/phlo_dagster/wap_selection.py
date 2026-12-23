@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from phlo_dagster.operations import _graphql
-from phlo_dagster.selection import selection_terms
+from phlo_dagster.selection import selection_terms, unmatched_term
 
 ASSET_NODES_QUERY = """
 query PhloWapAssetNodes {
@@ -88,8 +88,7 @@ def resolve_selection_from_nodes(
     """Resolve ``selection`` against the asset nodes one Dagster endpoint serves.
 
     Only materializable assets of the WAP job in the launch's code location
-    count; an expression that matches none of them is refused rather than
-    launched empty.
+    count; a term that matches none of them is refused rather than dropped.
     """
     # Dagster is imported here, not at module level: the CLI loads this module
     # and must start without importing Dagster.
@@ -141,11 +140,12 @@ def resolve_selection_from_nodes(
             # group:/tag: parsing passes a beta parameter internally.
             warnings.simplefilter("ignore", dg.BetaWarning)
             resolved = dg.AssetSelection.from_coercible(terms).resolve(graph)
+            unmatched = unmatched_term(terms, graph)
     except Exception as exc:
         raise WapSelectionError(f"Invalid asset selection {selection!r}: {exc}") from exc
     keys = tuple(sorted(key.to_user_string() for key in resolved))
-    if not keys:
-        raise WapSelectionError(f"No asset matches {selection!r}")
+    if unmatched is not None:
+        raise WapSelectionError(f"{unmatched!r} selects no assets")
     partitioned = {
         key: str((by_key[key].get("partitionDefinition") or {}).get("description") or "")
         for key in keys

@@ -333,6 +333,33 @@ def test_entry_point_succeeds_when_every_partition_builds(
     assert [item["status"] for item in _outcomes(capsys.readouterr().out)] == ["success"] * 2
 
 
+@pytest.mark.filterwarnings(_DAGSTER_CLI_SUPERSEDED)
+@pytest.mark.parametrize("selection", ["group:typo", "daily_orders,group:typo"])
+@pytest.mark.parametrize(
+    "options",
+    [["--default-partition", "2026-02-03"], ["--partitions", "2026-02-02,2026-02-03"], []],
+)
+def test_entry_point_refuses_a_term_that_selects_nothing(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    options: list[str],
+    selection: str,
+) -> None:
+    """Verify a mistyped group builds nothing, where Dagster alone builds every asset."""
+    built = _ordered_defs(tmp_path, monkeypatch, failing="never")
+    argv = [*options, "--", "-m", "phlo_ordered_defs", "-d", str(tmp_path), "--select", selection]
+
+    with pytest.raises(SystemExit) as exit_info:
+        tagged_materialize.main(argv)
+
+    assert exit_info.value.code not in (0, None)
+    captured = capsys.readouterr()
+    assert "'group:typo' selects no assets" in captured.err
+    assert not _outcomes(captured.out)
+    assert not built.exists()
+
+
 @pytest.mark.parametrize(
     ("rest", "single"),
     [
