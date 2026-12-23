@@ -51,7 +51,7 @@ For a project with fewer packages than the default, replace `phlo[defaults]` in 
 
 ## Use the newest version, before it is released
 
-These docs describe the newest version of Phlo. Some of it is not in a release yet, such as the puddle and pond stacks, running without Docker, and the [Learn course](../learn/index.md). If a command from these docs does not exist, compare `uv run phlo --version` with the [latest release](https://github.com/phlohouse/phlo/releases/latest).
+These docs describe the newest version of Phlo. Some of it is not in a release yet, such as the puddle and pond stacks, running without Docker, and the [Learn course](../learn/index.md). If Phlo does not know a command from these docs, this is the likely reason.
 
 To use the newest version, let uv take Phlo from GitHub. Put the extras you need between the brackets, here the ones for a puddle:
 
