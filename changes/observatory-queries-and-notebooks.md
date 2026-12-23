@@ -6,3 +6,6 @@
 - phlo-observatory: an answer on the Query page shows up to 1,000 rows instead of 100
 - phlo-api: a query may return up to 1,000 rows and 2 MB and run for two minutes; the catalog lists up to 5,000 tables
 - phlo-api: a refused query names the column, table or word it is about instead of a place in SQL that was rewritten
+
+### Fixed
+- phlo-observatory: the bell in the menu is no longer pushed behind the page

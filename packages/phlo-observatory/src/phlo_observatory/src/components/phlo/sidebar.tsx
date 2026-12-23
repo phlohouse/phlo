@@ -122,7 +122,7 @@ export function QuickActionsButton() {
       variant="outline"
       size="lg"
       onClick={() => setOpen(true)}
-      className="w-full justify-start gap-2.5 px-2.5"
+      className="min-w-0 flex-1 shrink justify-start gap-2.5 px-2.5"
     >
       <SearchIcon className="size-4" />
       <span>Search or do</span>

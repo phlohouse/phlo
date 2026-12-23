@@ -167,7 +167,7 @@ function TableLine({
           aria-expanded={open}
           title={[table.sql, table.description].filter(Boolean).join('. ')}
           onClick={onToggle}
-          className="min-h-7 gap-1.5 px-2 py-0 pr-14"
+          className="min-h-7 gap-1.5 px-2 py-0 group-focus-within:pr-14 group-hover:pr-14 pointer-coarse:pr-14"
         >
           <Chevron className="size-3 text-faint" />
           <span className="truncate font-mono text-[12.5px]">{table.name}</span>
