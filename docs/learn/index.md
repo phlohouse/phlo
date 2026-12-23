@@ -4,6 +4,8 @@ This series explains how data gets from where it is made to where people use it,
 
 You do not need to know anything about data engineering. It helps if you can read a little Python and SQL and are comfortable typing commands.
 
+Each page ends with links to the [concept pages](../concepts/data-engineering-lifecycle.md), which say more about the ideas behind it.
+
 If you already know these ideas and want steps for a task, use the [guides](../guides/ingest-data.md).
 
 ## Before you start

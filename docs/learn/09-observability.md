@@ -12,6 +12,8 @@ uv run phlo status
 
 This lists every asset, when it was last built and whether it is late. In your project, `freshness_hours=(1, 24)` means late after one hour and an error after 24, so `dlt_events` may well be late by now.
 
+![A table with freshness_hours=(6, 24) is fine for 6 hours after its last load. From then on it is late and Phlo warns. After 24 hours the check fails.](../images/freshness.svg)
+
 ## What is happening right now?
 
 ```bash
@@ -56,6 +58,10 @@ You will not look at all this every day. One line in `phlo.yaml` sends a message
 Observatory, at `http://localhost:3001`, shows the same information: tables, runs, checks and lineage.
 
 Larger teams often already have a system for logs and charts, such as Grafana. Phlo can send its data there: see [Add observability](../guides/add-observability.md). You do not need it to begin with.
+
+## More about the idea
+
+[Observability](../concepts/observability.md), [Freshness and service levels](../concepts/freshness-and-service-levels.md) and [Lineage](../concepts/lineage.md).
 
 ## Next
 

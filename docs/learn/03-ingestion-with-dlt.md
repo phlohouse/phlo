@@ -13,6 +13,8 @@ Loads fail. The network drops, or the source sends something odd, so you try aga
 
 Phlo does something in between. Each row has a key, here `event_id`. If a row with that key is already there, it is **updated**. If not, it is added. So you can load a day as often as you like and get the same result.
 
+![The first try writes orders 1 and 2 and then fails. If the second try adds every row, orders 1 and 2 are counted twice. If it matches on the key, each order is there once.](../images/load-twice-safely.svg)
+
 Try it. Load a day that you already have:
 
 ```bash
@@ -69,6 +71,10 @@ Phlo collects all the rows first and checks them against the schema. Only then d
 | Rows appear twice | The key is not the same each time, or the asset uses `append`. |
 | A day is missing | Its run failed, or never ran. Load it again with `--partition`. |
 | Fewer rows than you expect | Two rows share a key, so one replaced the other. |
+
+## More about the idea
+
+[Full and incremental loads](../concepts/full-and-incremental-loads.md), [Retries without duplicates](../concepts/retries-without-duplicates.md) and [Late data](../concepts/late-data.md).
 
 ## Next
 

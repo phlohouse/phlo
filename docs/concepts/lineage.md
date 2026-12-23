@@ -1,0 +1,49 @@
+# Lineage
+
+A number in a report looks wrong. Where does it come from? You want to change a table. What would break? Lineage answers both. It is the map of which data is made from which.
+
+![Orders and refunds feed orders_clean, which is wrong. Because of it daily_revenue and customer_value are wrong too, and so are a sales chart, a finance export and a mailing list.](../images/lineage.svg)
+
+## Two directions
+
+- **Upstream** is everything a table is made from. Go this way to find the cause of a wrong number. Check each table on the way, and stop at the first one that is wrong.
+- **Downstream** is everything made from a table. Go this way before you change something, or to find out who to warn.
+
+## Tables and columns
+
+Lineage between tables tells you that `daily_revenue` uses `orders_clean`. Lineage between columns tells you that `revenue` comes from `amount`, and that nobody uses `discount`. The second answers "can I delete this column?".
+
+## How Phlo does it
+
+You do not draw the map. Phlo works it out from your code: `ref()` and `source()` in dbt, the tables that a Phlo Transform model reads, and `depends_on` in Python. So the map cannot be out of date.
+
+In Observatory, **Data → Map** draws it. You do not have to set anything up.
+
+On a lake you can also ask in the terminal. That needs one more package, which records what each run reads and writes from then on:
+
+```bash
+uv add phlo-lineage
+uv run phlo services restart
+uv run phlo materialize --select "dlt_events+" --partition 2025-01-15
+```
+
+Then ask what a table is made from, and what depends on it:
+
+```bash
+uv run phlo lineage inspect event_summary
+uv run phlo lineage impact dlt_events
+```
+
+[`phlo lineage column`](../reference/cli.md#phlo-lineage-column) does the same for columns.
+
+Phlo also uses the map itself: to build tables in the right order, to select `dlt_events+`, and to say in `phlo why` which tables a failure has stopped.
+
+## What it does not see
+
+The map ends where Phlo ends. A chart in Power BI or a spreadsheet that someone exports every Monday is not on it. Write down the ones that matter as `consumers` in a [contract](../guides/govern-a-dataset.md), so that you know who to tell.
+
+## Related
+
+- [Assets, partitions, and schedules](assets-partitions-and-schedules.md#what-depends-on-what) for upstream, downstream and the plus sign
+- [Observability](observability.md)
+- [Try a model change](../guides/try-a-model-change.md) to see which rows would differ in every table downstream

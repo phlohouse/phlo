@@ -1,0 +1,42 @@
+# The data engineering lifecycle
+
+Data starts in places that were not built to answer your questions: a shop's database, a payment service, a spreadsheet. Data engineering brings it together in tables that people can rely on. It takes the same few steps each time, and those steps are called the lifecycle.
+
+![Data goes from a shop database, a payment API and files through four steps: ingest, store, transform and serve. Checking, running on time and watching apply to all four.](../images/data-engineering-lifecycle.svg)
+
+## The four steps
+
+| Step | The question it answers | Read more |
+| --- | --- | --- |
+| Ingest | How does the data get here, today and every day after? | [Full and incremental loads](full-and-incremental-loads.md) |
+| Store | How is it kept, so that it is safe and quick to read? | [Files and table formats](files-and-table-formats.md) |
+| Transform | How does it become something people understand? | [Bronze, silver and gold](bronze-silver-and-gold.md) |
+| Serve | How do people and programs get it? | [Ways to serve data](ways-to-serve-data.md) |
+
+The step before all of these is the source. You usually do not control it. It can be slow, change its columns or go down, and most of the work in the first step is being ready for that.
+
+## What applies to every step
+
+Three jobs are not steps of their own, because each step needs them:
+
+- **Check.** Is the data right? See [Data quality](data-quality.md).
+- **Run on time.** Do things happen in the right order, without somebody pressing a button? See [Orchestration](orchestration.md).
+- **Watch.** When something breaks, do you find out before the people who use the data do? See [Observability](observability.md).
+
+Security belongs to every step too: who may see what, and how long you keep it. See [Privacy and access](privacy-and-access.md).
+
+## How Phlo does it
+
+You could connect a tool for each step yourself. The hard part is what lies between them: starting them in the right order, giving them the same passwords, and finding out which one failed.
+
+Phlo does that part. You write what you want in Python and SQL, and Phlo runs a well-known tool for each step. The diagram shows the ones in the default stack. You can [replace each of them](plugins-and-capabilities.md).
+
+## Where to start
+
+Do not build all of it at once. Pick one question that somebody asks every week. Load the one table it needs, write one query, and put it on a schedule. Add the next table when somebody needs it.
+
+[Build your first pipeline](../getting-started/first-pipeline.md) does the first of these in ten minutes, and [Learn Phlo](../learn/index.md) follows one small project through every step.
+
+## Further reading
+
+The word lifecycle for these steps comes from *Fundamentals of Data Engineering* by Joe Reis and Matt Housley. It explains each step without depending on a particular tool.

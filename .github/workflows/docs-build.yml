@@ -29,9 +29,10 @@ jobs:
           cache-suffix: docs-pymdx-${{ env.PYMDX_VERSION }}
       - name: Install pymdx
         run: uv tool install "pymdx==${PYMDX_VERSION}"
-      - name: Check Markdown links and ADR index
+      - name: Check Markdown links, diagrams and ADR index
         run: |
           python3 scripts/check_markdown_links.py
+          python3 -m scripts.docs_diagrams --check
           python3 scripts/check_adr_index.py
           python3 scripts/release_changes_transformer.py --check
       # The ADR table is generated from the records, not committed (ADRs added

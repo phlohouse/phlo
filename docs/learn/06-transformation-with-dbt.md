@@ -18,6 +18,8 @@ People often give these stages names:
 
 They are only names. Use as many stages as you need.
 
+![The same orders in three tables. Bronze has a repeated row, a test order and mixed spelling. Silver has two clean orders. Gold has one row for 15 January, with two orders and revenue of 55.00.](../images/bronze-silver-gold.svg)
+
 ## A model is a query with a name
 
 In dbt, a *model* is a file with a `SELECT` in it. dbt runs the query and saves the result as a table with the file's name.
@@ -61,6 +63,10 @@ A dbt test is a check on a finished table. In the guide you added two for `event
 | There is no arrow between the two | Check `phlo_asset_key` in `sources.yml`. |
 | A test fails | Look at the rows with a query. Is the data wrong, or the test? |
 | The table changed but Dagster shows no run | You used `phlo dbt run`. Use `phlo materialize`. |
+
+## More about the idea
+
+[Bronze, silver and gold](../concepts/bronze-silver-and-gold.md), [Star schemas](../concepts/star-schemas.md) and [Slowly changing dimensions](../concepts/slowly-changing-dimensions.md).
 
 ## Next
 

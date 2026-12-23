@@ -10,6 +10,8 @@ A script says what to do. An *asset* says what should exist, such as "the table 
 
 That small difference is useful. Dagster can show you every table, when each was last built, and which others depend on it. If a table is wrong, you can see at once what else is wrong because of it.
 
+![At 06:00 orders and customers are loaded side by side. Cleaning orders fails, so daily revenue and the export for finance do not start. The customer list, which does not need orders, is built.](../images/run-in-order.svg)
+
 Select **Assets**, then `dlt_events`. You see the days that are loaded and the checks that ran.
 
 ## Runs
@@ -68,6 +70,10 @@ They all make the same kind of run, so you look at them in the same place.
 | A schedule does not run | Check that it is switched on under **Automation**, and that the services were running. |
 | A run is stuck | Open it and select **Terminate**. |
 | Data changed but there is no run | Someone used a command that skips Dagster, such as `phlo dbt run`. |
+
+## More about the idea
+
+[Orchestration](../concepts/orchestration.md) and [Assets, partitions, and schedules](../concepts/assets-partitions-and-schedules.md).
 
 ## Next
 

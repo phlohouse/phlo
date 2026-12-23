@@ -6,16 +6,7 @@ For the names of tools and other terms, see the [reference glossary](../referenc
 
 ## How they fit together
 
-```text
-project
-└── workflow modules (workflows/)          authored code
-    └── declare assets                     executable lineage nodes
-        ├── each asset writes or reads tables   physical storage
-        └── assets are selected by jobs         orchestrator groupings
-                └── a job launches runs         one execution each
-
-table ──promote──▶ Dataset                 governed product over a table
-```
+![A project holds workflows, and a workflow has assets. An asset writes a table, and a table offered to others is a Dataset. A job picks assets and starts runs.](../images/words-that-fit-together.svg)
 
 - A **project** contains workflow modules.
 - A **workflow** module declares one or more **assets**.

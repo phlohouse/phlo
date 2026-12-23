@@ -17,6 +17,8 @@ Phlo can find the first three for you. It cannot see the last, so tell people yo
 
 A *contract* is a saved copy of the columns and types that people can count on. When you change something, Phlo compares the new version with the saved one and says whether the change is safe.
 
+![A saved contract with event_id, name and value compared with a change. The added column source is safe, the missing column name is a warning, and value from int to float is breaking.](../images/contract-check.svg)
+
 ## Try it
 
 A schema is the list of a table's columns and their types. Compare the one in your code with the table. Nothing has changed yet, so they match:
@@ -78,6 +80,10 @@ Do it in steps, so that nobody has to change at the same moment as you:
 | --- | --- |
 | A run fails because a column does not match | The schema in your code and the table differ. `uv run phlo migrate schema diff raw.events` shows how. |
 | The source sends a column you do not know | [Decide what happens](../guides/control-how-rows-are-written.md#decide-what-happens-when-the-source-schema-changes) with `on_schema_change`. |
+
+## More about the idea
+
+[Schema changes and contracts](../concepts/schema-changes-and-contracts.md) and [Data products and ownership](../concepts/data-products-and-ownership.md).
 
 ## Next
 

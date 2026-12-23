@@ -11,6 +11,7 @@ CHECK_CMD := scripts/run-parallel \
 	"version drift" "python3 scripts/check_version_drift.py" \
 	"example locks" "$(MAKE) check-example-locks" \
 	"markdown links" "python3 scripts/check_markdown_links.py" \
+	"docs diagrams" "python3 -m scripts.docs_diagrams --check" \
 	"ADR index" "python3 scripts/check_adr_index.py" \
 	"release notes" "python3 scripts/release_changes_transformer.py --check" \
 	"reference docs" "uv run --locked python scripts/generate_reference_docs.py --check" \
