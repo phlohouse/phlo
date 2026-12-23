@@ -45,13 +45,13 @@ uv run phlo why last-failed
 uv run phlo logs --run last
 ```
 
-Observatory shows the same. **Home** says whether you need to do anything. **Runs** groups failures by cause, because twenty red tables are often one problem. This is Home for a small shop, after one order arrived with a quantity of 0:
+Observatory shows the same. **Home** says whether you need to do anything. It groups failures by cause, because twenty red tables are often one problem. This is Home for a small shop on a phone, after one item was sold with a quantity of -1:
 
-![Observatory's Home page: one problem is holding up one of eight tables. One of 41 rows failed a check, so nothing was written. Below are the tables, the runs of the last 24 hours and the services.](../images/observatory-home.png)
+![Observatory's Home page. One problem needs someone: 1 of 44 rows failed a check, and 5 tables in 3 teams are behind. Below are the tables behind for each team, a table without an owner, and the loads that come next.](../images/observatory-home.png)
 
-**See what happened** opens the run. It says what was wrong, whether your table changed, and what you can do:
+Pick the problem to see what was wrong, whether your tables changed, and what you can do. On a wide screen this opens beside the list:
 
-![A failed run in Observatory. It says that 1 of 41 rows has a quantity that is not above zero, that the table is unchanged, and what to do if the data is wrong or if it is right. Below are the three steps: read the source, check the rows, write the table.](../images/observatory-failed-run.png)
+![A problem in Observatory. 1 of 44 rows has a quantity that is not above zero, so nothing was written and the 5 tables show what they last loaded. It says what to do if the data is wrong or if it is right, and shows the lines of the log around the failure.](../images/observatory-failed-run.png)
 
 ## Alerts that people read
 

@@ -2,7 +2,7 @@
 import * as React from 'react'
 import { MaximizeIcon, MinimizeIcon } from 'lucide-react'
 import { getRunLogPage } from '@/lib/data/api/pipelines'
-import { preciseClock } from '@/lib/time'
+import { clockSeconds, preciseClock } from '@/lib/time'
 import { logStep, useRunLog } from '@/lib/use-run-log'
 import { cn } from '@/lib/utils'
 import { counted, number, tableName } from '@/lib/words'
@@ -42,7 +42,7 @@ function LineRow({
       id={`line-${line.number}`}
       data-target={target || undefined}
       className={cn(
-        'grid grid-cols-[48px_minmax(0,1fr)] gap-x-4 px-4 py-[3px] [contain-intrinsic-size:auto_24px] [content-visibility:auto] lg:px-7',
+        'grid grid-cols-[48px_minmax(0,1fr)] gap-x-3 px-3 py-px [contain-intrinsic-size:auto_20px] [content-visibility:auto] lg:px-3',
         many
           ? 'md:grid-cols-[52px_96px_minmax(64px,220px)_minmax(0,1fr)]'
           : 'md:grid-cols-[52px_96px_minmax(64px,100px)_minmax(0,1fr)]',
@@ -94,6 +94,83 @@ function LineRow({
       </span>
     </li>
   )
+}
+
+const lineLook = {
+  error: 'bg-bad-wash text-bad-ink',
+  warning: 'text-warn-ink',
+  info: '',
+  debug: 'text-muted-foreground',
+}
+
+/** Lines of a log in a pane: when each was written, and what it says. */
+export function LogLines({
+  label,
+  lines,
+  zone,
+  wraps = false,
+}: {
+  label: string
+  lines: ReadonlyArray<{
+    key: React.Key
+    /** Leave it out where nothing says when it was written. */
+    at?: string
+    level: RunLine['level']
+    text: string
+    /** Which of several things wrote it. */
+    from?: string
+  }>
+  zone: string
+  /** Shows all of a long line, instead of what fits. */
+  wraps?: boolean
+}) {
+  return (
+    <ol
+      aria-label={label}
+      className="m-0 list-none p-0 font-mono text-[12px] leading-[18px]"
+    >
+      {lines.map(({ key, at, level, text, from }) => (
+        <li
+          key={key}
+          title={text}
+          className={cn('flex gap-3 px-3', lineLook[level])}
+        >
+          {at ? (
+            <span className="shrink-0 text-muted-foreground">
+              {clockSeconds(at, zone)}
+            </span>
+          ) : null}
+          {from ? (
+            <span className="max-w-40 shrink-0 truncate">{from}</span>
+          ) : null}
+          <span
+            className={
+              wraps
+                ? 'min-w-0 [overflow-wrap:anywhere] whitespace-pre-wrap'
+                : 'truncate'
+            }
+          >
+            {level === 'error' || level === 'warning' ? (
+              <span className="sr-only">{level}: </span>
+            ) : null}
+            {text}
+          </span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+/** Lines from a file that says nothing about them, the newest first. A line that goes in belongs to the one above it. */
+export function plainLines(lines: ReadonlyArray<string>) {
+  const said: Array<string> = []
+  for (const line of lines) {
+    if (said.length && /^\s/.test(line)) said.push(`${said.pop()}\n${line}`)
+    else said.push(line)
+  }
+  return said
+    .map((text, key) => ({ key, level: 'info' as const, text }))
+    .toReversed()
 }
 
 function Marked({ text, needle }: { text: string; needle: string }) {
@@ -151,10 +228,11 @@ export function RunLog({
   const { log } = reading
   return (
     <section
+      id="log"
       aria-labelledby="log-heading"
-      className="flex min-h-0 flex-1 flex-col"
+      className="flex min-h-[60vh] flex-1 flex-col"
     >
-      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2.5 border-y border-line bg-card px-4 py-2 lg:px-7">
+      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2.5 border-y border-line bg-card px-3 py-1">
         <Heading level={2} id="log-heading">
           Logs
         </Heading>
@@ -280,7 +358,7 @@ function Lines({
       )}
     >
       {error ? (
-        <Said tone="bad" className="px-4 py-3 lg:px-7">
+        <Said tone="bad" className="px-4 py-3 lg:px-3">
           {error}
         </Said>
       ) : null}
@@ -305,7 +383,7 @@ function Lines({
           ))}
         </ol>
       ) : busy ? null : (
-        <p className="m-0 px-4 py-5 font-sans text-[13px] text-text-3 lg:px-7">
+        <p className="m-0 px-4 py-5 font-sans text-[13px] text-text-3 lg:px-3">
           {nothing}
         </p>
       )}
@@ -315,7 +393,7 @@ function Lines({
         </MoreLines>
       ) : null}
       {following ? (
-        <p className="m-0 px-4 pt-3 font-sans text-[12.5px] text-muted-foreground lg:px-7">
+        <p className="m-0 px-4 pt-3 font-sans text-[12.5px] text-muted-foreground lg:px-3">
           Still running. New lines show up here.
         </p>
       ) : null}
@@ -375,7 +453,7 @@ function RawLog({
   }, [env, jobId, runId])
   if (events === undefined)
     return (
-      <Said tone="info" className="px-4 py-5 lg:px-7">
+      <Said tone="info" className="px-3 py-3 lg:p-4">
         Reading what the orchestrator kept…
       </Said>
     )

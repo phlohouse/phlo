@@ -75,14 +75,34 @@ _LEVEL_FIELDS = ("level", "severity", "lvl")
 
 
 _ERROR = re.compile(
-    r"\b(ERROR|FATAL|CRITICAL|SEVERE|PANIC)\b|level=(error|fatal)|\"level\":\s*\"(error|fatal)\""
-    r"|Traceback \(most recent call last\)|OutOfMemoryError|Out of memory",
+    r"\b(ERROR|FATAL|CRITICAL|SEVERE|PANIC)\b",
 )
-_WARN = re.compile(r"\b(WARN|WARNING)\b|level=warn|\"level\":\s*\"warn", re.IGNORECASE)
+_CRASHED = re.compile(r"Traceback \(most recent call last\)|OutOfMemoryError|Out of memory")
+_WARN = re.compile(r"\b(WARN|WARNING)\b", re.IGNORECASE)
+
+
+# The first level a line names is its own; one further on is in what it says.
+_NAMED = re.compile(r"\b(TRACE|DEBUG|INFO|NOTICE|WARN|WARNING|ERROR|FATAL|CRITICAL|SEVERE|PANIC)\b")
+# So is one it gives in a field of its own, as in ``level=info`` or ``"level": "info"``.
+_STATED = re.compile(
+    r"(?:\b(?:level|lvl|severity)=\"?|\"(?:level|lvl|severity)\"\s*:\s*\")([a-z]+)", re.IGNORECASE
+)
+_LEVELS: dict[str, str | None] = {
+    **dict.fromkeys(("TRACE", "DEBUG", "INFO", "NOTICE"), None),
+    **dict.fromkeys(("WARN", "WARNING"), "warn"),
+    **dict.fromkeys(("ERR", "ERROR", "FATAL", "CRITICAL", "SEVERE", "PANIC"), "error"),
+}
 
 
 def level_of(text: str) -> str | None:
     """``error`` or ``warn`` when a service's line reads as one, else None."""
+    text = _ANSI.sub("", text)
+    if _CRASHED.search(text):
+        return "error"
+    named = [found for pattern in (_STATED, _NAMED) if (found := pattern.search(text))]
+    for found in sorted(named, key=re.Match.start):
+        if found[1].upper() in _LEVELS:
+            return _LEVELS[found[1].upper()]
     if _ERROR.search(text):
         return "error"
     if _WARN.search(text):
@@ -149,8 +169,8 @@ def reduce(text: str) -> tuple[str, str, str | None]:
     structured = _structured(clean)
     if structured is not None:
         clean, stated = structured
-        if stated:
-            level = level_of(f"level={stated.lower()}") or level_of(stated.upper()) or level
+        if stated and stated.upper() in _LEVELS:
+            level = _LEVELS[stated.upper()]
     readable = _LEADING_TIME.sub("", clean, count=1).strip()
     shape = _UUID.sub("ID", readable)
     shape = _MIXED.sub("ID", _HEX.sub("ID", shape))

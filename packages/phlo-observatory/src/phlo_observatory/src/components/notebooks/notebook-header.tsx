@@ -155,7 +155,7 @@ export function NotebookHeader({
   onFile: (action: FileAction | { kind: 'link'; path: string }) => void
 }) {
   return (
-    <header className="flex min-h-[52px] shrink-0 flex-wrap items-center gap-x-2.5 gap-y-2 border-b border-line px-4 py-2.5 lg:flex-nowrap lg:py-0 lg:pl-5">
+    <header className="flex min-h-[42px] shrink-0 flex-wrap items-center gap-x-2.5 gap-y-2 border-b border-line px-3 py-2 lg:flex-nowrap lg:py-0">
       <Heading level={1} className="mr-2">
         Notebooks
       </Heading>

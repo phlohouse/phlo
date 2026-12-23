@@ -26,7 +26,7 @@ import type {
   TableAccess,
 } from '@/lib/data/api/assets'
 
-const pad = 'px-4 py-6 lg:px-8'
+const pad = 'px-3 py-3 lg:p-4'
 
 type Policy = NonNullable<TableAccess['policy']>
 
@@ -419,7 +419,7 @@ export function AccessTab({
 }) {
   const policy = data?.status === 'protected' ? data.policy : null
   return (
-    <div className="grid min-h-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid min-h-0 grid-cols-1 @4xl:grid-cols-[minmax(0,1fr)_300px]">
       <section className={cn(pad, 'flex min-w-0 flex-col gap-[22px]')}>
         {data ? (
           <>
@@ -439,7 +439,7 @@ export function AccessTab({
           </p>
         )}
       </section>
-      <SidePanel>
+      <SidePanel from="pane">
         {policy ? <PolicyUsers policy={policy} /> : null}
         {data ? (
           <>

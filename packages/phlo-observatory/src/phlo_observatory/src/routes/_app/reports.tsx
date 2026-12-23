@@ -54,7 +54,7 @@ function ReportsPage() {
         title="Durable run reports"
         crumbs={[{ label: 'Runs', to: '/runs' }]}
       />
-      <div className="min-h-0 overflow-y-auto p-4 lg:p-7">
+      <div className="min-h-0 overflow-y-auto p-3 lg:p-4">
         <p className="text-[13px] text-muted-foreground">
           One durable project, logical run and attempt. The environment selector
           does not remap this producer-recorded identity. An orchestrator run ID

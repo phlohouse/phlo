@@ -113,7 +113,7 @@ function ChangePage() {
         }
       />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto xl:flex-row xl:overflow-visible">
-        <div className="flex min-w-0 flex-1 flex-col gap-5 p-4 lg:p-6 xl:overflow-y-auto">
+        <div className="flex min-w-0 flex-1 flex-col gap-4 p-3 lg:p-4 xl:overflow-y-auto">
           {editing ? (
             <Edit
               env={env}

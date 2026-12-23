@@ -580,14 +580,17 @@ def _partition_date(partition_key: str) -> str:
 _BUILT = frozenset({"passed", "skipped", "cached"})
 
 
+def _said(failure: object) -> object:
+    """What a failure in a report says, without the rest that is recorded of it."""
+    return failure.get("message") or failure if isinstance(failure, dict) else failure
+
+
 def _failure_text(
     status: str, model_report: dict, results: list[MaterializeResult | CheckResult]
 ) -> dict[str, str]:
     """The failed result's ``error``: the model's own failure, else its failed tests."""
     if status not in _BUILT:
-        reason = model_report.get("failure")
-        if isinstance(reason, dict):
-            reason = reason.get("message") or reason
+        reason = _said(model_report.get("failure"))
         return {"error": str(reason or f"the engine reported status {status!r}")}
     failed = [
         f"{result.check_name} failed ({result.metadata.get('error') or result.metadata['status']})"
@@ -637,7 +640,7 @@ def _model_results(
                     "status": str(outcome.get("status")) if outcome else "not_reported",
                     "row_count": outcome.get("row_count") if outcome else None,
                     "error": (
-                        outcome.get("failure") or outcome.get("error")
+                        _said(outcome.get("failure") or outcome.get("error"))
                         if outcome
                         else "test did not report a result"
                     ),

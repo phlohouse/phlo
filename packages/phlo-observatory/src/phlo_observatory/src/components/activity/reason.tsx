@@ -1,63 +1,8 @@
-/** Says in words and with a sign why loads failed. */
-import {
-  CircleXIcon,
-  Columns3Icon,
-  FileCodeIcon,
-  FileWarningIcon,
-  LockKeyholeIcon,
-  OctagonXIcon,
-  Table2Icon,
-  UnplugIcon,
-} from 'lucide-react'
+/** Says in words why loads failed. */
 import { standingJobs } from '@/lib/reasons'
-import { cn, formatJobLabel } from '@/lib/utils'
+import { formatJobLabel } from '@/lib/utils'
 import { are, counted, listed, tableName, teamName } from '@/lib/words'
-import type { LucideIcon } from 'lucide-react'
 import type { FailureReason } from '@/lib/data/api/activity'
-
-const icons: Record<FailureReason['kind'], LucideIcon> = {
-  unreachable: UnplugIcon,
-  refused: LockKeyholeIcon,
-  stopped: OctagonXIcon,
-  table: Table2Icon,
-  column: Columns3Icon,
-  check: CircleXIcon,
-  row: FileWarningIcon,
-  code: FileCodeIcon,
-  error: CircleXIcon,
-}
-
-export function ProblemTile({
-  Icon,
-  tone = 'bad',
-}: {
-  Icon: LucideIcon
-  tone?: 'bad' | 'warn' | 'ok'
-}) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        'inline-flex size-[34px] shrink-0 items-center justify-center rounded-lg',
-        tone === 'bad' && 'bg-bad-soft text-bad-text',
-        tone === 'warn' && 'bg-warn-soft text-warn-ink',
-        tone === 'ok' && 'bg-ok-soft text-ok-text',
-      )}
-    >
-      <Icon className="size-4" />
-    </span>
-  )
-}
-
-export function ReasonTile({
-  kind,
-  fixed = false,
-}: {
-  kind: FailureReason['kind']
-  fixed?: boolean
-}) {
-  return <ProblemTile Icon={icons[kind]} tone={fixed ? 'ok' : 'bad'} />
-}
 
 /** "38 tables in 3 teams", or the names when there are few. */
 export function stoppedTables(reason: FailureReason, stopped: number) {

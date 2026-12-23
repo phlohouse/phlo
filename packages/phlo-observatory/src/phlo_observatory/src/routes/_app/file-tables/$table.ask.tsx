@@ -108,7 +108,7 @@ function Ask({
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:grid lg:grid-cols-[250px_minmax(0,1fr)_330px]">
       <nav
         aria-label="Questions"
-        className="flex flex-col items-start gap-1 border-b border-line p-4 text-[13px] lg:border-r lg:border-b-0 lg:py-6"
+        className="flex flex-col items-start gap-1 border-b border-line p-3 text-[13px] lg:border-r lg:border-b-0"
       >
         <Heading level={2} className="px-2.5 pb-1.5">
           Try one of these
@@ -194,7 +194,7 @@ function Answered({ env, question, notebooks }: Asked) {
     <section
       aria-label="The answer"
       aria-busy={!answer}
-      className="flex min-w-0 flex-col gap-5 px-4 py-6 lg:px-7"
+      className="flex min-w-0 flex-col gap-4 px-3 py-3 lg:p-4"
     >
       <div className="flex flex-col gap-1.5" aria-live="polite">
         <Quiet>{question.ask}</Quiet>

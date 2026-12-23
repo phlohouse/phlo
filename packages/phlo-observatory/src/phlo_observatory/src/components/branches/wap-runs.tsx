@@ -412,7 +412,7 @@ export function WapRuns({ env }: { env: Env }) {
     }
   }, [env, revision])
   return (
-    <section aria-label="Write-Audit-Publish" className="px-4 py-5 lg:px-7">
+    <section aria-label="Write-Audit-Publish" className="px-3 py-3 lg:p-4">
       <div className="mb-3 flex items-center justify-between gap-3">
         <Heading level={2} size="page">
           Write-Audit-Publish

@@ -249,7 +249,12 @@ def test_failed_run_materialises_as_failure(
         "counts": {"passed": 0, "failed": 1},
         "models": [{"model": "analytics.orders", "status": "failed", "duration_ms": 2}],
         "tests": [
-            {"test": "analytics.orders.generated.not_null_id", "status": "failed", "row_count": 4}
+            {
+                "test": "analytics.orders.generated.not_null_id",
+                "status": "failed",
+                "row_count": 4,
+                "failure": {"category": "test", "message": "test returned 4 row(s)", "attempt": 1},
+            }
         ],
     }
     monkeypatch.setattr(
@@ -262,6 +267,7 @@ def test_failed_run_materialises_as_failure(
     checks = [result for result in results if isinstance(result, CheckResult)]
     materializations = [result for result in results if isinstance(result, MaterializeResult)]
     assert checks[0].passed is False
+    assert checks[0].metadata["error"] == "test returned 4 row(s)"
     assert materializations[0].status == "failure"
 
 

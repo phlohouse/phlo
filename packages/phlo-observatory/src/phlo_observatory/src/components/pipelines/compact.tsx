@@ -47,7 +47,7 @@ export function CompactPipelines({
     <div className="flex min-h-0 flex-1 flex-col overflow-auto xl:flex-row xl:overflow-hidden">
       <section
         aria-label="Pipeline run history"
-        className="min-w-0 shrink-0 p-4 lg:p-6 xl:min-h-0 xl:flex-1 xl:shrink xl:overflow-y-auto"
+        className="min-w-0 shrink-0 p-3 lg:p-4 xl:min-h-0 xl:flex-1 xl:shrink xl:overflow-y-auto"
       >
         <DataTable
           label="Jobs and their last 24 runs"

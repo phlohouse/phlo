@@ -26,15 +26,37 @@ export type Asked = {
 const levelOf = ({ view, debug }: Asked) =>
   view === 'problems' ? 'problems' : debug ? 'debug' : 'info'
 
+type Room = { before: number; after: number }
+const wide: Room = { before, after }
+
 /** The lines around one. */
-const around = (read: Read, line: number, level: Request['level']) =>
-  read({ level, before: line + after, limit: before + after })
+const around = (
+  read: Read,
+  line: number,
+  level: Request['level'],
+  room = wide,
+) => read({ level, before: line + room.after, limit: room.before + room.after })
 
 /** The end of the log, or the first error when there is one. */
-async function aroundError(read: Read, level: Request['level']) {
-  const end = await read({ level, before: newest, limit: before + after })
-  return end.first_error ? around(read, end.first_error, level) : end
+async function aroundError(read: Read, level: Request['level'], room = wide) {
+  const end = await read({
+    level,
+    before: newest,
+    limit: room.before + room.after,
+  })
+  return end.first_error ? around(read, end.first_error, level, room) : end
 }
+
+/** The few lines that say most about a run. */
+export const readFewLines = (env: Env, run: string) =>
+  aroundError(
+    (request) => getRunLines({ data: { env, run, ...request } }),
+    'info',
+    {
+      before: 5,
+      after: 5,
+    },
+  )
 
 async function opening(read: Read, asked: Asked) {
   const level = levelOf(asked)
@@ -117,14 +139,14 @@ export function useRunLog(
       const now: Asked = JSON.parse(question)
       const mine = turn.current
       try {
-        const page = await read({
+        const found = await read({
           level: levelOf(now),
           q: now.q || undefined,
           limit: logStep,
           ...(where === 'earlier' ? { before: edge } : { after: edge }),
         })
         if (mine !== turn.current) return
-        setLog((shown) => shown && joined(shown, page, where))
+        setLog((shown) => shown && joined(shown, found, where))
         setError(undefined)
       } catch (caught) {
         if (mine === turn.current) setError(failure(caught))

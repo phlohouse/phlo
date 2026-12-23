@@ -13,17 +13,21 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from functools import partial
+from os import SEEK_END
 from pathlib import Path
 from typing import Annotated, Literal
 
 from anyio.to_thread import run_sync
 from fastapi import APIRouter, Query, Request
+from phlo.exceptions import redact_sensitive_text
+from phlo.plugins.compose.native import read_native_state
 from phlo.runs import journal, normal, now, recorder
 from phlo.runs.causes import template
 from phlo.runs.lines import Level, LoggedLine
 from pydantic import AwareDatetime, Field
 
 from phlo_api.activity import Scene, failure_reasons, journal_root, moment_of, read_scene
+from phlo_api.api.operation_controls import project_root
 from phlo_api.api.v1 import _target
 from phlo_api.kept import Kept
 from phlo_api.run_history import journal_index
@@ -80,11 +84,30 @@ class ActivityLogs(WireModel):
     teams: list[str]
     # Services watched for less than an hour, whose ordinary lines are not known yet.
     learning: list[str]
+    # The last lines of the file that the asked-for service writes, where nothing learns its lines.
+    file_lines: list[str]
 
 
 _LOG_BUCKETS = 48
 _ENTRIES = 200
 _views: Kept[now.View] = Kept(fresh=30, kept=600)
+
+
+_FILE_BYTES = 256 * 1024
+
+
+def _file_lines(root: Path, service: str, limit: int) -> list[str]:
+    """The newest lines of a service that runs as a process, whose file keeps no times."""
+    try:
+        with (root / ".phlo" / "native-logs" / f"{service}.log").open("rb") as file:
+            start = max(file.seek(0, SEEK_END) - _FILE_BYTES, 0)
+            file.seek(start)
+            lines = file.read().decode(errors="replace").splitlines()
+    except FileNotFoundError:
+        return []
+    # The first line is cut when the reading began in the middle of the file.
+    whole = lines[1:] if start else lines
+    return [redact_sensitive_text(line) for line in whole if line.strip()][-limit:]
 
 
 def _own_services(target: EnvironmentTarget, root: Path) -> bool:
@@ -295,6 +318,14 @@ async def v1_activity_logs(
     if level == "problems":
         entries = [entry for entry in entries if entry.level in {"error", "warning"}]
     entries.sort(key=lambda entry: entry.at, reverse=True)
+    file_lines: list[str] = []
+    if root is not None and _own_services(target, root):
+        # Nothing learns what services write that run as processes, so their files are read.
+        processes = set(await run_sync(read_native_state, project_root())) - set(known)
+        known = sorted({*known, *processes})
+        # Only a name that the project started leads to a file.
+        if service in processes and not needle and level != "problems":
+            file_lines = await run_sync(_file_lines, project_root(), service, limit)
     buckets = _log_buckets(scene, said)
     return ActivityLogs(
         env=env,
@@ -309,4 +340,5 @@ async def v1_activity_logs(
         services=known,
         teams=sorted({table.team for table in scene.tables.values()}),
         learning=view.learning if view is not None else [],
+        file_lines=file_lines,
     )

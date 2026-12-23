@@ -263,7 +263,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 
 | Request | What it does |
 | --- | --- |
-| `GET /api/v1/host-services` | How long each service has been up and the memory it uses. |
+| `GET /api/v1/host-services` | How each service is and what it uses, now and over the last 24 hours. |
 
 ### incident-policies
 
@@ -491,7 +491,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `POST /api/v1/run-activity/reasons/{reason_id}/retry` | Start failed runs of one reason again, each from where it failed. |
 | `GET /api/v1/run-activity/runs` | Search the runs, newest first. |
 | `GET /api/v1/run-activity/tables` | List the tables that Observatory's Home page counts. |
-| `GET /api/v1/run-activity/upcoming` | What schedules start in the next hour. |
+| `GET /api/v1/run-activity/upcoming` | What schedules load in the next hour, and what comes first within a day. |
 
 ### runs
 

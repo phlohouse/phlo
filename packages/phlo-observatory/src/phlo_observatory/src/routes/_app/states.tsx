@@ -24,7 +24,7 @@ function StatesPage() {
         title="Harder states"
         meta="How each part of the app behaves when it’s busy, broken, empty or not allowed"
       />
-      <PageBody className="gap-6 lg:p-8">
+      <PageBody className="gap-5">
         <div className="flex flex-col gap-1">
           <Heading level={2} size="page">
             When things aren’t normal

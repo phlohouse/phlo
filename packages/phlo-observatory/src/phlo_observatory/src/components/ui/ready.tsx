@@ -1,0 +1,31 @@
+/** Shows an answer once it is there, and says so when there is none. */
+import { Said } from '@/components/ui/notice'
+import { Skeleton } from '@/components/ui/separator'
+import type * as React from 'react'
+import type { Read } from '@/lib/use-read'
+
+/** An answer once it is there, and until then a few grey lines, or why there is none. */
+export function Ready<T>({
+  read,
+  lines = 3,
+  children,
+}: {
+  read: Read<T>
+  lines?: number
+  children: (value: T) => React.ReactNode
+}) {
+  if (read.value !== null) return children(read.value)
+  if (read.error) return <Said>{read.error}</Said>
+  if (!read.pending) return null
+  return (
+    <div
+      role="status"
+      aria-label="Loading"
+      className="flex flex-col gap-2 py-1"
+    >
+      {Array.from({ length: lines }, (_, index) => (
+        <Skeleton key={index} className="h-3.5 w-full" />
+      ))}
+    </div>
+  )
+}

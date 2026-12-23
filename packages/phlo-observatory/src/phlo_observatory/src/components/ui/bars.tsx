@@ -21,7 +21,7 @@ export function Bars({
   return (
     <ul
       aria-label={label}
-      className="m-0 flex list-none flex-col gap-2 p-0 text-[13px]"
+      className="m-0 flex list-none flex-col gap-1 p-0 text-[13px]"
     >
       {rows.map((row, index) => {
         const size = sizes[index] ?? 0

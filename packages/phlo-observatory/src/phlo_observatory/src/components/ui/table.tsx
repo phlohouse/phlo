@@ -53,7 +53,7 @@ type DataTableProps<TRow> = Rows<TRow> & {
   className?: string
 }
 
-const edges = 'first:pl-[18px] last:pr-[18px]'
+const edges = 'first:pl-3 last:pr-3'
 const kinds = {
   text: 'font-normal',
   code: 'font-mono text-[12.5px] font-normal',
@@ -84,9 +84,9 @@ export function RowButton({
 }
 
 const headClass =
-  'h-[34px] border-b border-line px-3 align-middle text-xs font-normal whitespace-nowrap text-muted-foreground'
+  'h-6.5 border-b border-line px-2 align-middle text-xs font-normal whitespace-nowrap text-muted-foreground'
 const cellClass =
-  'h-[38px] border-b border-line-soft px-3 py-1.5 align-middle text-[13px]'
+  'h-9 border-b border-line-soft px-2 py-0.5 align-middle text-[13px] leading-[1.35] lg:h-6'
 
 export function TableCell<TRow>({
   column,
@@ -162,7 +162,7 @@ export function TableHead<TRow>({
   )
 }
 
-const wide = 'px-[18px] text-[13px] font-normal text-muted-foreground'
+const wide = 'px-3 text-[13px] font-normal text-muted-foreground'
 
 /** The narrowest a table gets before it scrolls sideways: its set widths, and room for some words in each other column. */
 const leastWidth = <TRow,>(columns: ReadonlyArray<Column<TRow>>) =>
@@ -218,7 +218,7 @@ function Body<TRow>({
             scope="rowgroup"
             className={cn(
               wide,
-              'border-b border-line-soft pt-4 pb-2 text-left text-xs',
+              'border-b border-line-soft bg-sunken py-1 text-left text-xs',
               stacks && 'max-lg:block',
             )}
           >
@@ -232,7 +232,12 @@ function Body<TRow>({
           data-row={rowKey(row, index)}
           className={cn(
             'relative',
-            isSelected?.(row) ? 'bg-primary-soft' : 'hover:bg-soft',
+            isSelected?.(row)
+              ? 'bg-primary-soft [&>*:first-child]:shadow-[inset_2px_0_0_var(--primary)]'
+              : 'hover:bg-soft',
+            // On a small screen the list hides what was picked, so nothing is.
+            stacks &&
+              'max-lg:bg-transparent max-lg:[&>*:first-child]:shadow-none',
             stacks &&
               'max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-1 max-lg:border-b max-lg:border-line-soft max-lg:px-4 max-lg:py-2.5',
           )}
@@ -278,7 +283,7 @@ export function NoRows({
 
 function Footer({ children }: { children?: React.ReactNode }) {
   return children ? (
-    <div className="flex min-h-[50px] flex-wrap items-center gap-2 px-[18px] py-2 text-[12.5px] text-muted-foreground">
+    <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-2 border-t border-line px-3 py-1 text-[12.5px] text-muted-foreground">
       {children}
     </div>
   ) : null

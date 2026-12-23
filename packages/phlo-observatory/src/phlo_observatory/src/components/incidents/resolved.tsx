@@ -845,7 +845,7 @@ export function IncidentDetail({
         <div
           role="tablist"
           aria-label="Incident details"
-          className="flex shrink-0 gap-1 overflow-x-auto border-b border-line px-4 pt-2 lg:px-7"
+          className="flex shrink-0 gap-1 overflow-x-auto border-b border-line px-4 pt-2 lg:px-4"
         >
           {tabs.map((value, index) => (
             <Button
@@ -891,7 +891,7 @@ export function IncidentDetail({
           role="tabpanel"
           aria-labelledby={`incident-tab-${tab}`}
           tabIndex={0}
-          className="flex min-h-0 flex-col gap-6 overflow-y-auto p-4 outline-none lg:px-7 lg:py-[22px]"
+          className="flex min-h-0 flex-col gap-6 overflow-y-auto p-3 outline-none lg:p-4"
         >
           {incident.effects.length ? (
             <section

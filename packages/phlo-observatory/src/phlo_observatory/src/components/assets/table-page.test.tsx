@@ -7,7 +7,6 @@ import {
   render,
   screen,
   waitFor,
-  within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -15,8 +14,9 @@ import { axe } from 'vitest-axe'
 import { about, detail, listed, tableMap } from '@/lib/table.fixture'
 import { ChecksTab } from './checks'
 import { HistoryTab } from './history'
-import { OverviewTab, later } from './overview'
+import { OverviewPage, OverviewPane } from './overview'
 import { DataTab } from './rows'
+import type { TableParts } from './parts'
 import type * as React from 'react'
 import type { AssetPreview, AssetSnapshots } from '@/lib/data/api/assets'
 
@@ -65,65 +65,70 @@ const noChecks = {
   definitions: [],
   executions: [],
 }
-const extras = (preview: Promise<AssetPreview> = Promise.resolve(rows())) => ({
-  rows: later(preview),
-  checks: later(Promise.resolve(noChecks)),
-  files: later(Promise.resolve(null)),
-  map: later(Promise.resolve(tableMap())),
-  access: null,
+const read = <T,>(value: T) => ({ value, error: null, pending: false })
+const parts = (more: Partial<TableParts> = {}): TableParts => ({
+  rows: read(rows()),
+  checks: read(noChecks),
+  files: read(null),
+  map: read(tableMap()),
+  access: { value: null, error: null, pending: false },
+  ...more,
 })
-async function overview(props: Partial<Parameters<typeof OverviewTab>[0]>) {
-  // Awaited, so that the answers behind the page arrive.
-  return act(() =>
-    Promise.resolve(
-      render(
-        <OverviewTab
-          asset={detail()}
-          about={about()}
-          extras={extras()}
-          env="prod"
-          jobs={[]}
-          onAddCheck={null}
-          {...props}
-        />,
-      ),
-    ),
-  )
+const props = {
+  asset: detail(),
+  about: about(),
+  parts: parts(),
+  env: 'prod',
+  onTab: vi.fn(),
+  onAddCheck: null,
+  onOpen: vi.fn(),
 }
 
 describe('Overview', () => {
-  it('shows the rows without the columns that tools keep, and as bars', async () => {
-    const { container } = await overview({})
-    const grid = await screen.findByRole('table')
-    expect(within(grid).getByText('second')).toBeTruthy()
-    expect(within(grid).queryByText('_phlo_run_id')).toBeNull()
-    expect(screen.getByText(/1 more column/)).toBeTruthy()
+  it('shows the rows without the columns that tools keep', async () => {
+    const { container } = render(<OverviewPane {...props} />)
+    expect(screen.getByText('second')).toBeTruthy()
+    expect(screen.queryByText('_phlo_run_id')).toBeNull()
     expect(await axe(container)).toHaveProperty('violations', [])
-    await userEvent.click(
-      screen.getByRole('button', { name: 'See as a chart' }),
-    )
-    expect(screen.getByRole('figure').textContent).toContain(
-      'amount for each name',
-    )
   })
 
-  it('keeps the rest of the page when the rows cannot be read', async () => {
-    await overview({
-      extras: extras(
-        Promise.reject(new Error('The query engine is starting.')),
-      ),
-    })
-    expect(await screen.findByText(/The query engine is starting/)).toBeTruthy()
-    expect(screen.getByText('Who looks after it?')).toBeTruthy()
+  it('keeps the rest when the rows cannot be read', () => {
+    render(
+      <OverviewPane
+        {...props}
+        parts={parts({
+          rows: {
+            value: null,
+            error: 'The query engine is starting.',
+            pending: false,
+          },
+        })}
+      />,
+    )
+    expect(screen.getByText(/The query engine is starting/)).toBeTruthy()
+    expect(screen.getByText('Is it up to date?')).toBeTruthy()
   })
 
-  it('explains an empty table that has never loaded', async () => {
-    await overview({
-      about: about({
-        table: listed({ state: 'never_loaded', updated_at: null }),
-      }),
-    })
+  it('explains an empty table that has never loaded', () => {
+    render(
+      <OverviewPane
+        {...props}
+        about={about({
+          table: listed({ state: 'never_loaded', updated_at: null }),
+        })}
+      />,
+    )
     expect(screen.getByText(/Its rows show up here once/)).toBeTruthy()
+  })
+
+  it('has everything about the table on its own page', async () => {
+    const onColumn = vi.fn()
+    const { container } = render(
+      <OverviewPage {...props} jobs={[]} onColumn={onColumn} />,
+    )
+    for (const name of ['State', 'Columns', 'Checks', 'Built from', 'Used by'])
+      expect(screen.getByRole('heading', { name })).toBeTruthy()
+    expect(await axe(container)).toHaveProperty('violations', [])
   })
 })
 
