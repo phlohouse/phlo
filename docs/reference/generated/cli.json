@@ -1,5 +1,5 @@
 {
-  "command_count": 293,
+  "command_count": 294,
   "commands": [
     {
       "capabilities": {
@@ -13738,6 +13738,22 @@
         {
           "default": false,
           "envvar": null,
+          "help": "Say what would change, and change nothing",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "check_only",
+          "nargs": 1,
+          "options": [
+            "--check"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
           "help": "Return a structured result.",
           "is_flag": true,
           "kind": "option",
@@ -14799,6 +14815,22 @@
         {
           "default": false,
           "envvar": null,
+          "help": "Say what would change, and change nothing",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "check_only",
+          "nargs": 1,
+          "options": [
+            "--check"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
           "help": "Return a structured result.",
           "is_flag": true,
           "kind": "option",
@@ -15419,6 +15451,35 @@
           "secondary_options": [],
           "type": "choice"
         },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo services tools",
+      "description": "List the tools you can add to this lakehouse, and those it has.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
         {
           "default": false,
           "envvar": null,

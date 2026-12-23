@@ -109,6 +109,30 @@ class MydbPlugin(PackageYamlServicePlugin):
 
 The sections below add settings to this file.
 
+### Show it on the Tools page
+
+A service with a `tool` block is listed by `phlo services tools` and on Observatory's Tools page, where people add and remove it:
+
+```yaml
+tool:
+  title: MyDB
+  does: Keep small lookup tables that people edit by hand.
+  group: look
+  keeps: Your lookup tables are kept, and are back when you add it again.
+  opens: "8080"
+```
+
+| Key | What to write |
+| --- | --- |
+| `title` | The name people know it by. |
+| `does` | One sentence for someone who has never heard of it. |
+| `group` | `look` (look at data), `bring_in`, `find`, `share` (share data with programs) or `run` (run the lakehouse). |
+| `keeps` | Optional. What is still there after someone removes it. |
+| `opens` | Optional. The port of its web page inside the container, in quotes, or a page of Observatory such as `/notebooks`. |
+| `add_as` | Optional. What to type after `phlo services add`, if that is not the service's name. |
+
+Leave the block out for a helper, such as a setup job. It then comes and goes with the tool that needs it.
+
 ### Keep passwords out of sight
 
 Do not put a credential in `compose.environment`: Docker stores it in the
