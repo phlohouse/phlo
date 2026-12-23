@@ -113,6 +113,10 @@ WORKFLOWS = ROOT / ".github/workflows"
         ({"packages/phlo-hasura/tests/test_live_hasura.py"}, ["live-packages"]),
         ({"scripts/run_golden_path.py"}, ["ducklake-stack"]),
         (
+            {"packages/phlo-observatory/src/phlo_observatory/src/components/query/answer.tsx"},
+            ["ducklake-stack"],
+        ),
+        (
             {"src/phlo/backup/plan.py", "packages/phlo-duckdb/README.md"},
             ["ducklake-stack", "transform-stack"],
         ),

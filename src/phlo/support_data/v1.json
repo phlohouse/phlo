@@ -2612,8 +2612,9 @@
         "Podman machine and Docker Desktop on macOS or Windows",
         "native Windows container paths"
       ],
-      "reason": "The nightly platform lanes run the golden path on rootless Podman and on arm64 Docker, and check that every vendor runtime and base image ships linux/amd64 and linux/arm64; build-service-images.yml publishes the Phlo-built images for both, and the release build runs the artifact golden path on arm64. The daily macOS run starts a lake and a pond through Colima.",
+      "reason": "The nightly platform lanes run the golden path on rootless Podman and on arm64 Docker, and check that every vendor runtime and base image ships linux/amd64 and linux/arm64; build-service-images.yml publishes the Phlo-built images for both, and the release build runs the artifact golden path on arm64. The daily macOS run runs a lake and a pond through Colima.",
       "evidence": [
+        ".github/workflows/macos.yml",
         "docs/getting-started/install.md",
         "tests/runtime/test_container_backend.py",
         ".github/workflows/platform-support.yml",

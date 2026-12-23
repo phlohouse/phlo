@@ -263,6 +263,7 @@ class GoldenPathRun:
             start_args.extend(["--service", svc])
         if self.ready_timeout:
             start_args.extend(["--ready-timeout", str(self.ready_timeout)])
+            timeout += self.ready_timeout
         self.phlo(start_args, timeout=timeout)
 
     def install_plugin(self, plugin: str) -> bool:
@@ -786,7 +787,8 @@ def _core_services(run: GoldenPathRun) -> list[str]:
 def _start_core_services(run: GoldenPathRun) -> None:
     """Step 4: start the core stack and wait until every service answers."""
     log_step("Step 4: Start Core Services")
-    run.start_services(_core_services(run), timeout=600)
+    # Images are built, then Docker allows a first start ten minutes.
+    run.start_services(_core_services(run), timeout=1200)
     log_success("Core services started")
 
     env_vars = run.reload_env()

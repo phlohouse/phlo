@@ -240,7 +240,7 @@ def _write_bundle(
                     "interval": "10s",
                     "timeout": "5s",
                     "retries": 10,
-                    "start_period": "90s",
+                    "start_period": "600s",
                 },
             },
         },

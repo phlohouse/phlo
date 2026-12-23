@@ -44,6 +44,20 @@ def test_project_dir_names_the_project(tmp_path: Path) -> None:
     assert run.phlo_dir == tmp_path / "project" / ".phlo"
 
 
+def test_start_outlasts_the_wait_for_ready_services(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = _run(tmp_path, "--ready-timeout", "1800")
+    calls: list[tuple[list[str], int]] = []
+    monkeypatch.setattr(run, "phlo", lambda command, *, timeout: calls.append((command, timeout)))
+
+    run.start_services(["trino"], timeout=600)
+
+    [(command, timeout)] = calls
+    assert command[-2:] == ["--ready-timeout", "1800"]
+    assert timeout > 1800
+
+
 def test_resolve_ports_covers_requested_services_only(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
