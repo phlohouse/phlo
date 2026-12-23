@@ -3,10 +3,17 @@ import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { runSemanticQuery } from '@/lib/data/api/semantic'
 import { ResultsGrid } from '@/components/query/result-views'
-import { ActionButton as Button } from '@/components/phlo/action-button'
+import { ActionButton } from '@/components/phlo/action-button'
 import { useActionPermission } from '@/components/phlo/action-availability'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
+import { SideList } from '@/components/ui/side'
+import { Said } from '@/components/ui/notice'
+import { CheckLine, Checkbox } from '@/components/ui/checkbox'
+import { Select } from '@/components/ui/select'
+import { Input, Textarea } from '@/components/ui/input'
+import { Labelled } from '@/components/ui/field'
+import { Fold } from '@/components/ui/fold'
 import type { SemanticCatalog, SemanticResult } from '@/lib/data/api/semantic'
 
 const GRAINS = ['', 'day', 'week', 'month', 'quarter', 'year'] as const
@@ -111,10 +118,7 @@ export function SemanticLayerView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-auto lg:flex-row lg:overflow-hidden">
-      <aside
-        aria-label="Semantic metrics"
-        className="w-full shrink-0 border-b border-line p-3 lg:w-[300px] lg:overflow-y-auto lg:border-r lg:border-b-0"
-      >
+      <SideList aria-label="Semantic metrics" className="lg:w-[300px]">
         <div className="mb-2 px-2 text-xs text-muted-foreground">
           Metrics · {catalog.metrics.length}
         </div>
@@ -127,11 +131,9 @@ export function SemanticLayerView({
             )}
           >
             <span className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                className="accent-primary"
+              <Checkbox
                 checked={metrics.includes(metric.name)}
-                onChange={() => toggle(metrics, setMetrics, metric.name)}
+                onCheckedChange={() => toggle(metrics, setMetrics, metric.name)}
               />
               <span className="min-w-0 flex-1 truncate font-mono text-[13px]">
                 {metric.name}
@@ -165,7 +167,7 @@ export function SemanticLayerView({
           notebooks and published BI datasets compute these metrics the same
           way.
         </p>
-      </aside>
+      </SideList>
       <section
         aria-label="Explore metrics"
         className="flex min-w-0 shrink-0 flex-col gap-4 p-5 lg:min-h-0 lg:flex-1 lg:shrink lg:overflow-auto"
@@ -183,73 +185,65 @@ export function SemanticLayerView({
                   groups.includes(name) && 'border-primary bg-soft',
                 )}
               >
-                <label className="flex cursor-pointer items-center gap-2">
-                  <input
-                    type="checkbox"
-                    className="accent-primary"
-                    checked={groups.includes(name)}
-                    onChange={() => toggle(groups, setGroups, name)}
-                  />
+                <CheckLine
+                  checked={groups.includes(name)}
+                  onCheckedChange={() => toggle(groups, setGroups, name)}
+                >
                   <span className="font-mono">{name}</span>
-                </label>
+                </CheckLine>
                 {kinds[name]?.type === 'time' && groups.includes(name) ? (
-                  <select
+                  <Select
                     aria-label={`${name} grain`}
                     value={grains[name] ?? ''}
-                    onChange={(event) =>
+                    onValueChange={(picked) =>
                       setGrains((items) => ({
                         ...items,
-                        [name]: event.target.value,
+                        [name]: picked,
                       }))
                     }
-                    className="rounded border border-input bg-card px-1 text-xs"
-                  >
-                    {GRAINS.map((grain) => (
-                      <option key={grain} value={grain}>
-                        {grain || 'as stored'}
-                      </option>
-                    ))}
-                  </select>
+                    options={[
+                      ...GRAINS.map((grain) => ({
+                        value: grain,
+                        label: grain || 'as stored',
+                      })),
+                    ]}
+                  />
                 ) : null}
               </span>
             ))}
             {!usable.length ? (
-              <span className="text-sm text-muted-foreground">
+              <span className="text-[13px] text-muted-foreground">
                 The selected metrics share no dimension.
               </span>
             ) : null}
           </div>
         </fieldset>
         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_200px_110px]">
-          <label className="grid gap-1.5 text-xs text-muted-foreground">
-            Filters (one per line, on dimensions)
-            <textarea
+          <Labelled label="Filters (one per line, on dimensions)">
+            <Textarea
               value={filters}
               onChange={(event) => setFilters(event.target.value)}
               rows={2}
               placeholder="status = 'complete'"
-              className="rounded-lg border border-input bg-card p-2 font-mono text-[13px] text-foreground"
+              className="font-mono"
             />
-          </label>
-          <label className="grid content-start gap-1.5 text-xs text-muted-foreground">
-            Order by
-            <select
+          </Labelled>
+          <Labelled label="Order by">
+            <Select
+              aria-label="Order by"
               value={orderBy}
-              onChange={(event) => setOrder(event.target.value)}
-              className="h-9 rounded-lg border border-input bg-card px-2 text-[13px] text-foreground"
-            >
-              <option value="">Dimensions</option>
-              {outputs.map((name) => (
-                <React.Fragment key={name}>
-                  <option value={name}>{name} ascending</option>
-                  <option value={`-${name}`}>{name} descending</option>
-                </React.Fragment>
-              ))}
-            </select>
-          </label>
-          <label className="grid content-start gap-1.5 text-xs text-muted-foreground">
-            Rows
-            <input
+              onValueChange={(picked) => setOrder(picked)}
+              options={[
+                { value: '', label: 'Dimensions' },
+                ...outputs.flatMap((name) => [
+                  { value: name, label: `${name} ascending` },
+                  { value: `-${name}`, label: `${name} descending` },
+                ]),
+              ]}
+            />
+          </Labelled>
+          <Labelled label="Rows">
+            <Input
               type="number"
               min={1}
               max={10000}
@@ -259,12 +253,11 @@ export function SemanticLayerView({
                   Math.max(1, Math.min(10000, Number(event.target.value) || 1)),
                 )
               }
-              className="h-9 rounded-lg border border-input bg-card px-2 text-[13px] text-foreground"
             />
-          </label>
+          </Labelled>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
+          <ActionButton
             operation="v1_semantic_query"
             onClick={() => void run()}
             disabled={
@@ -272,8 +265,8 @@ export function SemanticLayerView({
             }
           >
             {busy ? 'Running…' : 'Run'}
-          </Button>
-          <Button
+          </ActionButton>
+          <ActionButton
             variant="outline"
             render={
               <Link
@@ -286,30 +279,23 @@ export function SemanticLayerView({
             }
           >
             Open as semantic SQL
-          </Button>
+          </ActionButton>
           {!permission.allowed ? (
             <span className="text-xs text-muted-foreground">
               {permission.reason}
             </span>
           ) : null}
         </div>
-        {error ? (
-          <p role="alert" className="m-0 text-sm text-bad-text">
-            {error}
-          </p>
-        ) : null}
+        {error ? <Said tone="bad">{error}</Said> : null}
         {result ? (
           <>
             <div className="flex max-h-[480px] min-h-[160px] flex-col overflow-hidden rounded-lg border border-line">
-              <p
-                role="status"
-                className="m-0 border-b border-line px-3 py-2 text-xs text-ok-text"
-              >
+              <Said tone="ok" className="border-b border-line px-3 py-2">
                 {result.rows.length} rows on {result.engine}
                 {result.has_more
                   ? ' · more rows available, raise the row limit'
                   : ''}
-              </p>
+              </Said>
               <ResultsGrid
                 result={{
                   columns: result.columns.map((column) => ({
@@ -321,14 +307,17 @@ export function SemanticLayerView({
                 }}
               />
             </div>
-            <details>
-              <summary className="cursor-pointer text-xs text-link">
-                SQL run on {result.engine} ({result.dialect})
-              </summary>
+            <Fold
+              title={
+                <>
+                  SQL run on {result.engine} ({result.dialect})
+                </>
+              }
+            >
               <pre className="max-h-72 overflow-auto rounded-lg bg-background p-3 font-mono text-xs whitespace-pre-wrap">
                 {result.sql}
               </pre>
-            </details>
+            </Fold>
           </>
         ) : null}
       </section>

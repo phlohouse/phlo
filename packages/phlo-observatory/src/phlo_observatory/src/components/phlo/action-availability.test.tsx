@@ -9,7 +9,7 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
-import { ActionButton as Button } from '@/components/phlo/action-button'
+import { ActionButton } from '@/components/phlo/action-button'
 import { getActionAvailability } from '@/lib/data/api/action-availability'
 import { ActionGroup } from '@/components/ui/action-group'
 import { ActionAvailabilityProvider } from './action-availability'
@@ -40,11 +40,16 @@ it('fails closed with an accessible reason and checks the selected run, not env-
         },
       }}
     >
-      <Button operation="v1_data_product_create">New product</Button>
-      <Button operation="v1_query_submit">Run query</Button>
-      <Button operation="v1_run_retry" actionContext={{ run_id: 'run-42' }}>
+      <ActionButton operation="v1_data_product_create">
+        New product
+      </ActionButton>
+      <ActionButton operation="v1_query_submit">Run query</ActionButton>
+      <ActionButton
+        operation="v1_run_retry"
+        actionContext={{ run_id: 'run-42' }}
+      >
         Retry run
-      </Button>
+      </ActionButton>
     </ActionAvailabilityProvider>,
   )
   const denied = screen.getByRole<HTMLButtonElement>('button', {
@@ -97,9 +102,9 @@ it('groups duplicate denials without losing distinct reasons or enabling actions
       }}
     >
       <ActionGroup>
-        <Button operation="save">Save</Button>
-        <Button operation="explain">Explain</Button>
-        <Button operation="run">Run</Button>
+        <ActionButton operation="save">Save</ActionButton>
+        <ActionButton operation="explain">Explain</ActionButton>
+        <ActionButton operation="run">Run</ActionButton>
       </ActionGroup>
     </ActionAvailabilityProvider>
   )

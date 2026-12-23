@@ -1,7 +1,7 @@
 /** Retained evidence can be archived or reconciled, never silently promoted. */
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
-import { ActionButton as Button } from '@/components/phlo/action-button'
+import { ActionButton } from '@/components/phlo/action-button'
 import { ActionGroup } from '@/components/ui/action-group'
 import {
   Dialog,
@@ -11,6 +11,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Said } from '@/components/ui/notice'
+import { Textarea } from '@/components/ui/input'
+import { FactGrid } from '@/components/ui/facts'
+import { Fold } from '@/components/ui/fold'
+import { Labelled } from '@/components/ui/field'
 import type {
   CandidateEvidence,
   SourceHandoff,
@@ -42,21 +47,17 @@ export function EvidenceStatus({
             : 'Candidate is not eligible for release.'}{' '}
         {evidence.reason}
       </p>
-      <details>
-        <summary className="cursor-pointer">Pinned reference evidence</summary>
-        <dl className="mt-2 grid gap-2 break-all font-mono">
-          {Object.entries(evidence)
+      <Fold title="Pinned reference evidence">
+        <FactGrid
+          className="mt-2"
+          items={Object.entries(evidence)
             .filter(([key]) => key.endsWith('hash'))
-            .map(([key, value]) => (
-              <div key={key}>
-                <dt className="text-muted-foreground">
-                  {key.replaceAll('_', ' ')}
-                </dt>
-                <dd>{value ?? 'Not recorded'}</dd>
-              </div>
-            ))}
-        </dl>
-      </details>
+            .map(
+              ([key, value]) =>
+                [key.replaceAll('_', ' '), value ?? 'Not recorded'] as const,
+            )}
+        />
+      </Fold>
     </div>
   )
 }
@@ -97,7 +98,7 @@ export function ArchiveEvidenceAction({
   }
   return (
     <>
-      <Button
+      <ActionButton
         variant="outline"
         operation={operation}
         disabled={disabled}
@@ -107,7 +108,7 @@ export function ArchiveEvidenceAction({
         }}
       >
         {archived ? 'Restore evidence' : 'Archive evidence'}
-      </Button>
+      </ActionButton>
       <Dialog open={open} onOpenChange={(value) => !busy && setOpen(value)}>
         <DialogContent>
           <DialogHeader>
@@ -118,7 +119,7 @@ export function ArchiveEvidenceAction({
             </DialogTitle>
           </DialogHeader>
           <DialogBody>
-            <p className="text-sm">
+            <p className="text-[13px]">
               {archived
                 ? 'Return this record to the active inventory.'
                 : 'Hide this record from the active inventory without deleting its bytes, source or receipts.'}{' '}
@@ -130,30 +131,25 @@ export function ArchiveEvidenceAction({
                 Previous archive reason: {reason}
               </p>
             ) : null}
-            <label className="grid gap-2 text-sm">
-              Reason
-              <textarea
+            <Labelled label="Reason">
+              <Textarea
                 value={note}
                 maxLength={1000}
                 onChange={(event) => setNote(event.target.value)}
-                className="min-h-24 rounded-md border border-line bg-background p-3"
+                className="min-h-24"
               />
-            </label>
-            {error ? (
-              <p role="alert" className="text-sm text-bad-text">
-                {error}
-              </p>
-            ) : null}
+            </Labelled>
+            {error ? <Said tone="bad">{error}</Said> : null}
           </DialogBody>
           <DialogFooter>
-            <Button
+            <ActionButton
               variant="outline"
               disabled={busy}
               onClick={() => setOpen(false)}
             >
               Cancel
-            </Button>
-            <Button
+            </ActionButton>
+            <ActionButton
               operation={operation}
               disabled={busy || !note.trim()}
               onClick={() => void apply()}
@@ -163,7 +159,7 @@ export function ArchiveEvidenceAction({
                 : archived
                   ? 'Confirm restore'
                   : 'Confirm archive'}
-            </Button>
+            </ActionButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -215,7 +211,7 @@ export function SourceHandoffPanel({
       className="grid min-w-0 gap-3 rounded-lg border border-line p-3 text-xs"
     >
       <ActionGroup>
-        <Button
+        <ActionButton
           operation={operation}
           variant="outline"
           disabled={busy || disabled}
@@ -226,27 +222,20 @@ export function SourceHandoffPanel({
             : handoff
               ? 'Refresh source handoff'
               : 'Prepare source handoff'}
-        </Button>
+        </ActionButton>
       </ActionGroup>
       <p className="m-0 text-muted-foreground">
         Review source files in your project before release. Export does not
         publish, apply source changes or grant access.
       </p>
-      {error ? (
-        <p role="alert" className="m-0 text-bad-text">
-          {error}
-        </p>
-      ) : null}
+      {error ? <Said tone="bad">{error}</Said> : null}
       {handoff ? (
         <>
           <EvidenceStatus evidence={handoff.candidate_evidence} />
           <ul className="m-0 grid min-w-0 list-none gap-2 p-0">
             {handoff.files.map((file) => (
               <li key={file.path}>
-                <details>
-                  <summary className="cursor-pointer break-all font-mono">
-                    {file.path}
-                  </summary>
+                <Fold title={file.path}>
                   <p className="break-all text-muted-foreground">
                     SHA-256 {file.sha256}
                   </p>
@@ -258,7 +247,7 @@ export function SourceHandoffPanel({
                   >
                     {file.content}
                   </pre>
-                </details>
+                </Fold>
               </li>
             ))}
           </ul>
@@ -271,14 +260,12 @@ export function SourceHandoffPanel({
             approval.
           </p>
           {handoff.release.blocked_reason ? (
-            <p role="status" className="m-0 text-warn-text">
-              {handoff.release.blocked_reason}
-            </p>
+            <Said tone="warn">{handoff.release.blocked_reason}</Said>
           ) : null}
           <div className="flex flex-wrap items-center gap-3">
-            <Button variant="outline" onClick={() => download(handoff)}>
+            <ActionButton variant="outline" onClick={() => download(handoff)}>
               Download review bundle
-            </Button>
+            </ActionButton>
             {handoff.release.source_ref ? (
               <Link
                 to="/branches"

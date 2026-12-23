@@ -17,6 +17,7 @@ import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input, Textarea } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Segmented } from '@/components/ui/toggle-group'
+import { Said } from '@/components/ui/notice'
 import { MaterializeDialog } from './materialize-dialog'
 import type { Env } from '@/lib/data/types'
 
@@ -306,7 +307,7 @@ function ExplicitPartitionBackfillDialog({
               env={env}
             />
             {state.kind === 'failed' ? (
-              <div role="alert" className="text-sm text-bad-text">
+              <Said tone="bad" as="div">
                 {state.message} Retry reuses the same operation key; inspect run
                 history if the response was lost.
                 <Button
@@ -320,10 +321,10 @@ function ExplicitPartitionBackfillDialog({
                 >
                   Edit request
                 </Button>
-              </div>
+              </Said>
             ) : null}
             {state.kind === 'accepted' ? (
-              <div role="status" className="flex flex-col gap-2 text-sm">
+              <Said tone="info" as="div" className="flex flex-col gap-2">
                 <p className="m-0 break-all">
                   {job} ·{' '}
                   {selection === 'explicit'
@@ -347,7 +348,7 @@ function ExplicitPartitionBackfillDialog({
                 >
                   New backfill
                 </Button>
-              </div>
+              </Said>
             ) : null}
           </DialogBody>
           <DialogFooter className="shrink-0 flex-wrap">

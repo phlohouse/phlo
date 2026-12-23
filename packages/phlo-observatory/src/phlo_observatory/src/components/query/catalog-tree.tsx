@@ -1,8 +1,10 @@
 /** Renders an expandable query catalog for opening table preview queries. */
 import * as React from 'react'
-import { ChevronDownIcon, ChevronRightIcon, SearchIcon } from 'lucide-react'
+import { ChevronDownIcon, ChevronRightIcon } from 'lucide-react'
 import { queryTableName } from '@/lib/query-workspace'
 import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
+import { SearchInput } from '@/components/ui/input'
 import type { SavedQuery } from '@/lib/data/api/query'
 import type { QueryTable } from '@/lib/query-workspace'
 
@@ -11,8 +13,6 @@ type Catalog = {
   truncated: boolean
   schemas: Array<{ name: string; tables: Array<string> }>
 }
-const row =
-  'flex h-7 w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-2 text-left text-[13px] whitespace-nowrap text-text-2 hover:bg-soft'
 
 export function CatalogTree({
   catalog,
@@ -49,17 +49,13 @@ export function CatalogTree({
     })
   return (
     <div className={cn('flex min-h-0 flex-col gap-0.5', className)}>
-      <label className="mb-2 flex h-8 shrink-0 items-center gap-2 rounded-lg border border-border bg-raised px-2.5 text-muted-foreground focus-within:border-primary">
-        <SearchIcon className="size-3.5" aria-hidden />
-        <span className="sr-only">Find a table</span>
-        <input
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Find a table"
-          className="min-w-0 flex-1 border-0 bg-transparent text-[13px] text-foreground outline-none placeholder:text-faint"
-        />
-      </label>
+      <SearchInput
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder="Find a table"
+        aria-label="Find a table"
+        className="mb-2"
+      />
       <ul
         role="tree"
         aria-label="Catalog"
@@ -85,10 +81,10 @@ export function CatalogTree({
                 aria-expanded={expanded}
                 aria-selected={false}
               >
-                <button
-                  type="button"
-                  className={row}
+                <Button
+                  variant="item"
                   onClick={() => toggle(key)}
+                  className="min-h-7 gap-1.5 px-2 py-0"
                 >
                   {expanded ? (
                     <ChevronDownIcon className="size-3" />
@@ -101,7 +97,7 @@ export function CatalogTree({
                   <span className="ml-auto text-[11.5px] text-muted-foreground">
                     {schema.tables.length}
                   </span>
-                </button>
+                </Button>
                 {expanded ? (
                   <ul role="group" className="m-0 list-none p-0">
                     {tables.map((table) => {
@@ -117,18 +113,14 @@ export function CatalogTree({
                           role="treeitem"
                           aria-selected={selected === fq}
                         >
-                          <button
-                            type="button"
-                            className={cn(
-                              row,
-                              'pl-7 font-mono text-[12.5px]',
-                              selected === fq &&
-                                'bg-primary-soft text-foreground',
-                            )}
+                          <Button
+                            variant="item"
+                            aria-pressed={selected === fq}
+                            className="min-h-7 py-0 pl-7 font-mono text-[12.5px]"
                             onClick={() => onSelect(tableRef)}
                           >
                             {table}
-                          </button>
+                          </Button>
                         </li>
                       )
                     })}
@@ -148,16 +140,14 @@ export function CatalogTree({
       <ul aria-labelledby="saved-queries" className="m-0 list-none p-0">
         {saved.map((item) => (
           <li key={item.id}>
-            <button
-              type="button"
-              className={cn(
-                row,
-                activeSaved === item.id && 'bg-soft text-foreground',
-              )}
+            <Button
+              variant="item"
+              aria-pressed={activeSaved === item.id}
+              className="min-h-7 px-2 py-0"
               onClick={() => onOpenSaved(item.id)}
             >
               <span className="truncate">{item.name}</span>
-            </button>
+            </Button>
           </li>
         ))}
       </ul>

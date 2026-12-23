@@ -18,6 +18,10 @@ import {
 import { Label } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/input'
 import { Mono } from '@/components/phlo/status'
+import { DataTable } from '@/components/ui/table'
+import { Said } from '@/components/ui/notice'
+import { Heading } from '@/components/ui/heading'
+import { Facts } from '@/components/ui/facts'
 import type { Env } from '@/lib/data/types'
 
 type WapPage = Awaited<ReturnType<typeof getWapRuns>>
@@ -161,23 +165,18 @@ export function ApprovalDialog({
           </DialogTitle>
         </DialogHeader>
         <DialogBody>
-          <p className="m-0 text-sm text-muted-foreground">
+          <p className="m-0 text-[13px] text-muted-foreground">
             Checks passed on <Mono>{run.staging_ref}</Mono>. Publishing is held
             until someone approves this exact candidate. If it changes, it is
             held again.
           </p>
-          <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1.5 text-sm">
-            <dt className="text-muted-foreground">Candidate</dt>
-            <dd className="m-0 min-w-0 break-all">
-              <Mono>{candidate}</Mono>
-            </dd>
-            <dt className="text-muted-foreground">Required by</dt>
-            <dd className="m-0">
-              {approval.required_by.map(requirement).join(', ')}
-            </dd>
-            <dt className="text-muted-foreground">Job</dt>
-            <dd className="m-0">{run.job_id}</dd>
-          </dl>
+          <Facts
+            items={[
+              ['Candidate', <Mono>{candidate}</Mono>],
+              ['Required by', approval.required_by.map(requirement).join(', ')],
+              ['Job', run.job_id],
+            ]}
+          />
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="wap-approval-reason">
               Reason (required to reject)
@@ -194,11 +193,7 @@ export function ApprovalDialog({
             Your name, the time and this reason are kept with the run's
             evidence.
           </p>
-          {error ? (
-            <p className="m-0 text-sm text-bad-text" role="alert">
-              {error}
-            </p>
-          ) : null}
+          {error ? <Said tone="bad">{error}</Said> : null}
         </DialogBody>
         <DialogFooter className="flex-wrap">
           <Button variant="outline" onClick={onClose}>
@@ -236,29 +231,29 @@ export function WapObservations({
 }) {
   return (
     <>
-      <p className="mt-0 mb-5 max-w-3xl text-sm text-muted-foreground">
+      <p className="mt-0 mb-5 max-w-3xl text-[13px] text-muted-foreground">
         Temporary staging references for {data.env} runs. Branch-based WAP uses
         a Nessie branch; snapshot-based WAP uses a candidate namespace. Run
         success does not establish that data was published.
       </p>
       {!data.catalog_available ? (
-        <p role="status" className="mb-4 text-sm text-warn-ink">
+        <Said tone="warn" className="mb-4">
           The complete Nessie reference list is unavailable. Missing branches
           cannot be confirmed. Run observations remain visible.
-        </p>
+        </Said>
       ) : null}
       {data.scan_limited ? (
-        <p role="status" className="mb-4 text-sm text-warn-ink">
+        <Said tone="warn" className="mb-4">
           Showing matches within the {data.scan_limit} most recent orchestrator
           runs. Older WAP runs and uncorrelated branches may not appear.
-        </p>
+        </Said>
       ) : null}
       {data.items.length === 0 ? (
         <div className="border-y border-line py-8">
-          <h3 className="mt-0 mb-2 text-base font-medium">
+          <Heading level={3} className="mb-2">
             No WAP runs observed
-          </h3>
-          <p className="m-0 max-w-2xl text-sm text-muted-foreground">
+          </Heading>
+          <p className="m-0 max-w-2xl text-[13px] text-muted-foreground">
             No matching launches were found in {data.scanned_runs} available
             orchestrator runs. References without verified environment identity
             are not included. This does not prove that no temporary branches
@@ -266,109 +261,120 @@ export function WapObservations({
           </p>
         </div>
       ) : (
-        <div role="table" aria-label={`${data.env} WAP observations`}>
-          <div
-            role="row"
-            className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.5fr)] gap-4 border-b border-line py-2 text-xs text-muted-foreground md:grid"
-          >
-            {[
-              'Staging reference',
-              'Run status',
-              'Reported lifecycle',
-              'Job / run',
-            ].map((label) => (
-              <div role="columnheader" key={label}>
-                {label}
-              </div>
-            ))}
-          </div>
-          {data.items.map((run) => (
-            <div
-              role="row"
-              key={run.run_id}
-              className="grid gap-3 border-b border-line py-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.5fr)] md:gap-4"
-            >
-              <div role="cell" className="min-w-0">
-                <Mono className="block break-all text-sm">
-                  {run.staging_ref}
-                </Mono>
-                <div className="mt-1 text-xs text-muted-foreground">
-                  {run.strategy === 'unknown'
-                    ? 'Strategy not observed'
-                    : `${run.strategy} WAP`}
-                  {run.catalog_system ? ` · ${run.catalog_system}` : ''}
-                </div>
-                <div className="mt-1 text-xs text-muted-foreground">
-                  {branchLabels[run.branch_state]}
-                </div>
-                {run.branch_hash ? (
-                  <Mono
-                    className="mt-1 block text-xs text-muted-foreground"
-                    title={run.branch_hash}
-                  >
-                    {run.branch_hash.slice(0, 12)}
+        <DataTable
+          label={`${data.env} WAP observations`}
+          stacks
+          rows={data.items}
+          rowKey={(run) => run.run_id}
+          columns={[
+            {
+              key: 'Staging reference',
+              head: 'Staging reference',
+              wrap: true,
+              className: 'align-top',
+              cell: (run) => (
+                <>
+                  {' '}
+                  <Mono className="block break-all text-[13px]">
+                    {run.staging_ref}
                   </Mono>
-                ) : null}
-              </div>
-              <div role="cell">
-                <span className="mr-2 text-xs text-muted-foreground md:hidden">
-                  Run
-                </span>
-                <Badge variant={run.status === 'FAILURE' ? 'bad' : 'outline'}>
-                  {run.status.toLowerCase().replaceAll('_', ' ')}
-                </Badge>
-                <time
-                  className="mt-1 block text-xs text-muted-foreground"
-                  dateTime={run.created_at}
-                  title={run.created_at}
-                >
-                  {timestamps.format(new Date(run.created_at))} UTC
-                </time>
-              </div>
-              <div role="cell" className="text-sm">
-                <span className="mr-2 text-xs text-muted-foreground md:hidden">
-                  Reported lifecycle
-                </span>
-                {run.report_state === 'verified'
-                  ? run.lifecycle_status?.replaceAll('_', ' ')
-                  : run.report_state === 'invalid'
-                    ? 'Report could not be verified'
-                    : 'Report not available'}
-                {run.reported_at ? (
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {run.strategy === 'unknown'
+                      ? 'Strategy not observed'
+                      : `${run.strategy} WAP`}
+                    {run.catalog_system ? ` · ${run.catalog_system}` : ''}
+                  </div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {branchLabels[run.branch_state]}
+                  </div>
+                  {run.branch_hash ? (
+                    <Mono
+                      className="mt-1 block text-xs text-muted-foreground"
+                      title={run.branch_hash}
+                    >
+                      {run.branch_hash.slice(0, 12)}
+                    </Mono>
+                  ) : null}
+                </>
+              ),
+            },
+            {
+              key: 'Run status',
+              head: 'Run status',
+              wrap: true,
+              className: 'align-top',
+              cell: (run) => (
+                <>
+                  <Badge variant={run.status === 'FAILURE' ? 'bad' : 'outline'}>
+                    {run.status.toLowerCase().replaceAll('_', ' ')}
+                  </Badge>
                   <time
                     className="mt-1 block text-xs text-muted-foreground"
-                    dateTime={run.reported_at}
-                    title={run.reported_at}
+                    dateTime={run.created_at}
+                    title={run.created_at}
                   >
-                    {timestamps.format(new Date(run.reported_at))} UTC
+                    {timestamps.format(new Date(run.created_at))} UTC
                   </time>
-                ) : null}
-                {run.report_state === 'verified' && run.approval ? (
-                  <ApprovalSummary
-                    approval={run.approval}
-                    onReview={onReview ? () => onReview(run) : undefined}
-                  />
-                ) : null}
-              </div>
-              <div role="cell" className="min-w-0">
-                <Link
-                  to="/pipelines/$jobName"
-                  params={{ jobName: run.job_id }}
-                  search={{ env: data.env }}
-                  className="block break-all text-sm text-primary underline-offset-4 hover:underline"
-                >
-                  {run.job_id}
-                </Link>
-                <Mono
-                  className="mt-1 block break-all text-xs text-muted-foreground"
-                  title={`Run ${run.run_id}`}
-                >
-                  {run.run_id}
-                </Mono>
-              </div>
-            </div>
-          ))}
-        </div>
+                </>
+              ),
+            },
+            {
+              key: 'Reported lifecycle',
+              head: 'Reported lifecycle',
+              wrap: true,
+              className: 'align-top',
+              cell: (run) => (
+                <>
+                  {run.report_state === 'verified'
+                    ? run.lifecycle_status?.replaceAll('_', ' ')
+                    : run.report_state === 'invalid'
+                      ? 'Report could not be verified'
+                      : 'Report not available'}
+                  {run.reported_at ? (
+                    <time
+                      className="mt-1 block text-xs text-muted-foreground"
+                      dateTime={run.reported_at}
+                      title={run.reported_at}
+                    >
+                      {timestamps.format(new Date(run.reported_at))} UTC
+                    </time>
+                  ) : null}
+                  {run.report_state === 'verified' && run.approval ? (
+                    <ApprovalSummary
+                      approval={run.approval}
+                      onReview={onReview ? () => onReview(run) : undefined}
+                    />
+                  ) : null}
+                </>
+              ),
+            },
+            {
+              key: 'Job / run',
+              head: 'Job / run',
+              wrap: true,
+              className: 'align-top',
+              cell: (run) => (
+                <>
+                  {' '}
+                  <Link
+                    to="/pipelines/$jobName"
+                    params={{ jobName: run.job_id }}
+                    search={{ env: data.env }}
+                    className="block break-all text-[13px] text-primary underline-offset-4 hover:underline"
+                  >
+                    {run.job_id}
+                  </Link>
+                  <Mono
+                    className="mt-1 block break-all text-xs text-muted-foreground"
+                    title={`Run ${run.run_id}`}
+                  >
+                    {run.run_id}
+                  </Mono>
+                </>
+              ),
+            },
+          ]}
+        />
       )}
       <p className="mt-4 mb-0 max-w-3xl text-xs text-muted-foreground">
         Observations matched by orchestrator code location and WAP launch tags.
@@ -408,7 +414,9 @@ export function WapRuns({ env }: { env: Env }) {
   return (
     <section aria-label="Write-Audit-Publish" className="px-4 py-5 lg:px-7">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="m-0 text-lg font-semibold">Write-Audit-Publish</h2>
+        <Heading level={2} size="page">
+          Write-Audit-Publish
+        </Heading>
         <Button
           variant="outline"
           disabled={state.status === 'loading'}
@@ -419,13 +427,9 @@ export function WapRuns({ env }: { env: Env }) {
         </Button>
       </div>
       {state.status === 'loading' ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          Loading WAP observations…
-        </p>
+        <Said>Loading WAP observations…</Said>
       ) : state.status === 'error' ? (
-        <p role="alert" className="text-sm text-bad-text">
-          {state.message}
-        </p>
+        <Said tone="bad">{state.message}</Said>
       ) : (
         <WapObservations data={state.data} onReview={setReviewing} />
       )}

@@ -5,6 +5,10 @@ import { ExternalLinkIcon, PlayIcon } from 'lucide-react'
 import { getQuerySession, submitQuery } from '@/lib/data/api/query'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { DataTable } from '@/components/ui/table'
+import { Heading } from '@/components/ui/heading'
+import { Said } from '@/components/ui/notice'
+import type { Column } from '@/components/ui/table'
 import type { QueryResult, QuerySession } from '@/lib/data/api/query'
 
 export function incidentFailureSql(
@@ -100,12 +104,12 @@ function AuditFailureGroups({ result }: { result: QueryResult }) {
   const max = Math.max(...groups.map(([, count]) => count))
   return (
     <section aria-label="Failure distribution" className="space-y-3">
-      <h3 className="m-0 text-sm font-medium">
+      <Heading level={3}>
         Where the failures come from{' '}
         <span className="font-normal text-muted-foreground">
           · by {column.replaceAll('_', ' ')}
         </span>
-      </h3>
+      </Heading>
       <ul className="m-0 list-none space-y-2 p-0">
         {groups.map(([label, count]) => (
           <li
@@ -155,45 +159,17 @@ function FailingRowsTable({ result }: { result: QueryResult }) {
     ? columns
     : result.columns.slice(0, 7).map((column) => column.name)
   return (
-    <div
-      role="region"
-      aria-label="Current failing rows"
-      tabIndex={0}
-      className="overflow-x-auto rounded-lg border border-line focus-visible:outline-2 focus-visible:outline-ring"
-    >
-      <table className="w-full whitespace-nowrap text-left text-xs">
-        <caption className="sr-only">
-          First eight current rows failing the within_spec check
-        </caption>
-        <thead className="bg-raised text-muted-foreground">
-          <tr>
-            {visible.map((name) => (
-              <th
-                key={name}
-                scope="col"
-                className="border-r border-b border-line px-3 py-2 font-normal"
-              >
-                {name}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {result.rows.slice(0, 8).map((row, index) => (
-            <tr key={index} className="font-mono hover:bg-raised">
-              {visible.map((name) => (
-                <td
-                  key={name}
-                  className={`border-r border-b border-line-soft px-3 py-2 ${name === 'result_value' ? 'text-bad-text' : ''}`}
-                >
-                  {String(row[name] ?? 'NULL')}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      label="Current failing rows"
+      rows={result.rows.slice(0, 8)}
+      columns={visible.map((name): Column<QueryResult['rows'][number]> => ({
+        key: name,
+        head: name,
+        kind: 'code',
+        className: name === 'result_value' && 'text-bad-text',
+        cell: (row) => String(row[name] ?? 'NULL'),
+      }))}
+    />
   )
 }
 
@@ -205,7 +181,7 @@ function AuditRowsResult({
   if (!result) return null
   if (!result.rows.length)
     return (
-      <p className="rounded-lg border border-line p-4 text-sm">
+      <p className="rounded-lg border border-line p-4 text-[13px]">
         No rows currently fail this predicate. The original incident evidence
         remains unchanged.
       </p>
@@ -225,7 +201,7 @@ export function AuditRows({ env, sql }: { env: string; sql: string }) {
     <section aria-label="Failing row investigation" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="m-0 text-sm font-medium">Failing rows</h3>
+          <Heading level={3}>Failing rows</Heading>
           {result ? (
             <span className="text-xs text-muted-foreground">
               {result.rows.length}
@@ -264,15 +240,9 @@ export function AuditRows({ env, sql }: { env: string; sql: string }) {
         detection.
       </p>
       {error || session?.error ? (
-        <p role="alert" className="text-sm text-bad-text">
-          {error ?? session?.error}
-        </p>
+        <Said tone="bad">{error ?? session?.error}</Said>
       ) : null}
-      {pending ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          Reading failing rows…
-        </p>
-      ) : null}
+      {pending ? <Said>Reading failing rows…</Said> : null}
       <AuditRowsResult result={result} />
       {session?.status === 'completed' ? (
         <p className="m-0 break-all text-xs text-muted-foreground">

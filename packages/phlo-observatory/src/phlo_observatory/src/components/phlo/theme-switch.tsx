@@ -1,38 +1,25 @@
 /** Provides controls for selecting and toggling the active colour theme. */
 import { MoonIcon, SunIcon } from 'lucide-react'
+import { Segmented } from '@/components/ui/toggle-group'
+import { Button } from '@/components/ui/button'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 
 /** Light / Dark segmented switch (sidebar) — shares one setting with every screen and tab. */
 export function ThemeSwitch({ className }: { className?: string }) {
   const { theme, setTheme } = useTheme()
-  const btn = (t: 'light' | 'dark', label: string, Icon: typeof SunIcon) => (
-    <button
-      type="button"
-      aria-pressed={theme === t}
-      onClick={() => setTheme(t)}
-      className={cn(
-        'flex h-[26px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md text-[12.5px] text-text-3',
-        theme === t &&
-          'bg-card text-foreground shadow-[0_0_0_1px_var(--border)]',
-      )}
-    >
-      <Icon className="size-3.5" />
-      {label}
-    </button>
-  )
   return (
-    <div
-      role="group"
+    <Segmented
       aria-label="Theme"
-      className={cn(
-        'flex rounded-lg border border-border bg-raised p-0.5',
-        className,
-      )}
-    >
-      {btn('light', 'Light', SunIcon)}
-      {btn('dark', 'Dark', MoonIcon)}
-    </div>
+      fills
+      className={className}
+      value={theme === 'dark' ? 'dark' : 'light'}
+      onValueChange={setTheme}
+      options={[
+        { value: 'light', label: 'Light' },
+        { value: 'dark', label: 'Dark' },
+      ]}
+    />
   )
 }
 
@@ -41,8 +28,9 @@ export function ThemeToggleButton({ className }: { className?: string }) {
   const { theme, setTheme } = useTheme()
   const next = theme === 'dark' ? 'light' : 'dark'
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="icon"
       onClick={() => setTheme(next)}
       aria-label={`Switch to ${next} mode`}
       className={cn(
@@ -55,6 +43,6 @@ export function ThemeToggleButton({ className }: { className?: string }) {
       ) : (
         <MoonIcon className="size-[18px]" />
       )}
-    </button>
+    </Button>
   )
 }

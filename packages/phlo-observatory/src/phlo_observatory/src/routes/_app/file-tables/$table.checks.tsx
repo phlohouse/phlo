@@ -11,7 +11,6 @@ import {
   Beside,
   InOrder,
   NextCard,
-  Problem,
   Quiet,
   StepOf,
   WithNext,
@@ -21,6 +20,7 @@ import { PageHeader } from '@/components/phlo/page'
 import { PageSkeleton } from '@/components/phlo/states'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/checkbox'
+import { Notice } from '@/components/ui/notice'
 import type { FileTable, TableCheck } from '@/lib/data/api/file-tables'
 import type { Env } from '@/lib/data/types'
 
@@ -165,7 +165,7 @@ function Checks({ env, file }: { env: Env; file: FileTable }) {
                   load would stop.
                 </Quiet>
               ) : null}
-              <Problem>{error}</Problem>
+              <Notice tone="bad">{error}</Notice>
             </NextCard>
             <Beside title="When one fails">
               <InOrder

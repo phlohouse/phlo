@@ -90,7 +90,7 @@ describe('Tables', () => {
     ).toBeTruthy()
     const row = screen
       .getByRole('link', { name: 'dlt_finance_orders' })
-      .closest('li')
+      .closest('tr')
     expect(row?.textContent).toContain('failed since')
     expect(await axe(container)).toHaveProperty('violations', [])
   })

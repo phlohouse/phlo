@@ -40,6 +40,12 @@ import { cn } from '@/lib/utils'
 import { PanelUnavailable } from '@/components/phlo/states'
 import { getReadiness } from '@/lib/data/api/readiness'
 import { QueryPreviewStatus } from '@/components/query/preview-status'
+import { Notice } from '@/components/ui/notice'
+import { Heading } from '@/components/ui/heading'
+import { FactGrid } from '@/components/ui/facts'
+import { Switch } from '@/components/ui/checkbox'
+import { Fold } from '@/components/ui/fold'
+import { Badge } from '@/components/ui/badge'
 import type { Settings, WorkspaceFeatures } from '@/lib/data/api/settings'
 import type { InstalledExtension } from '@/lib/data/api/extensions'
 
@@ -132,45 +138,6 @@ function saveStatus(
   return loaded ? `Version ${version}` : 'Unavailable'
 }
 
-function ToggleSwitch({
-  checked,
-  onCheckedChange,
-  disabled,
-  label,
-}: {
-  checked: boolean
-  onCheckedChange: (checked: boolean) => void
-  disabled?: boolean
-  label: string
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled}
-      onClick={() => onCheckedChange(!checked)}
-      className={cn(
-        'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
-        checked
-          ? 'border-foreground bg-foreground'
-          : 'border-border-strong bg-soft',
-      )}
-    >
-      <span
-        aria-hidden
-        className={cn(
-          'pointer-events-none block size-4 rounded-full shadow-xs transition-transform',
-          checked
-            ? 'translate-x-[22px] bg-background'
-            : 'translate-x-[3px] bg-muted-foreground/70',
-        )}
-      />
-    </button>
-  )
-}
-
 function ToggleRow({
   title,
   description,
@@ -198,7 +165,9 @@ function ToggleRow({
         ) : null}
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-medium text-foreground">{title}</span>
+            <span className="text-[13px] font-medium text-foreground">
+              {title}
+            </span>
             {badge}
           </div>
           {description ? (
@@ -209,37 +178,14 @@ function ToggleRow({
         </div>
       </div>
       <div className="pt-0.5">
-        <ToggleSwitch
+        <Switch
           checked={checked}
           onCheckedChange={onCheckedChange}
           disabled={disabled}
-          label={typeof title === 'string' ? title : 'Toggle setting'}
+          aria-label={typeof title === 'string' ? title : 'Toggle setting'}
         />
       </div>
     </div>
-  )
-}
-
-function StatusPill({
-  tone,
-  children,
-}: {
-  tone: 'ok' | 'neutral' | 'warn' | 'bad'
-  children: React.ReactNode
-}) {
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11.5px] font-medium',
-        tone === 'ok' && 'border-ok/30 bg-ok/10 text-ok-text',
-        tone === 'warn' && 'border-warn/40 bg-warn-soft text-warn-text',
-        tone === 'bad' && 'border-bad/40 bg-bad/10 text-bad-text',
-        tone === 'neutral' && 'border-border bg-soft text-muted-foreground',
-      )}
-    >
-      <Dot tone={tone} />
-      {children}
-    </span>
   )
 }
 
@@ -322,18 +268,12 @@ function SettingsTabBar({
         {tabs.map(({ id, label, meta, Icon }) => {
           const active = tab === id
           return (
-            <button
+            <Button
+              variant="tab"
               key={id}
-              type="button"
               role="tab"
               aria-selected={active}
               onClick={() => onSelect(id)}
-              className={cn(
-                'flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-[13px] transition-colors',
-                active
-                  ? 'border-foreground bg-foreground text-background'
-                  : 'border-border bg-card text-text-2 hover:bg-soft hover:text-foreground',
-              )}
             >
               <Icon className="size-3.5 shrink-0" strokeWidth={1.8} />
               <span className="font-medium">{label}</span>
@@ -345,7 +285,7 @@ function SettingsTabBar({
               >
                 {meta}
               </span>
-            </button>
+            </Button>
           )
         })}
       </div>
@@ -527,14 +467,7 @@ function SettingsPage() {
         <SettingsTabBar tabs={tabs} tab={tab} dirty={dirty} onSelect={setTab} />
 
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 lg:px-6 lg:py-5">
-          {error ? (
-            <div
-              role="alert"
-              className="rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive"
-            >
-              {error}
-            </div>
-          ) : null}
+          {error ? <Notice tone="bad">{error}</Notice> : null}
           {tab !== 'health' ? (
             <ReadinessAlertBanner readiness={readiness} />
           ) : null}
@@ -659,9 +592,9 @@ function FeaturesTab({
                 icon={<Icon className="size-4" strokeWidth={1.7} />}
                 title={title}
                 badge={
-                  <StatusPill tone={enabled ? 'ok' : 'neutral'}>
+                  <Badge variant={enabled ? 'ok' : 'neutral'}>
                     {enabled ? 'Enabled' : 'Hidden'}
-                  </StatusPill>
+                  </Badge>
                 }
                 description={
                   <>
@@ -688,7 +621,7 @@ function FeaturesTab({
           description="Packaged UI plugins discovered from phlo-api. Toggle an extension off to remove it from the sidebar and Quick Actions."
         >
           {uiExtensions.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+            <div className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-[13px] text-muted-foreground">
               No packaged UI extensions are installed in this stack.
             </div>
           ) : (
@@ -709,9 +642,9 @@ function FeaturesTab({
                         <Mono className="rounded border border-border bg-soft px-1.5 py-px text-[11px] text-muted-foreground">
                           v{ext.manifest.version}
                         </Mono>
-                        <StatusPill tone={enabled ? 'ok' : 'neutral'}>
+                        <Badge variant={enabled ? 'ok' : 'neutral'}>
                           {enabled ? 'Active' : 'Disabled'}
-                        </StatusPill>
+                        </Badge>
                       </>
                     }
                     description={
@@ -730,10 +663,15 @@ function FeaturesTab({
           )}
 
           {backendExtensions.length > 0 ? (
-            <details className="border-t border-line-soft pt-3 text-xs text-muted-foreground">
-              <summary className="cursor-pointer hover:text-foreground">
-                {backendExtensions.length} service extensions without UI modules
-              </summary>
+            <Fold
+              title={
+                <>
+                  {backendExtensions.length} service extensions without UI
+                  modules
+                </>
+              }
+              className="border-t pt-3"
+            >
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {backendExtensions.map((ext) => (
                   <span
@@ -745,7 +683,7 @@ function FeaturesTab({
                   </span>
                 ))}
               </div>
-            </details>
+            </Fold>
           ) : null}
         </SettingsCard>
 
@@ -758,7 +696,7 @@ function FeaturesTab({
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-lg border border-line-soft bg-soft/60 px-3 py-2.5">
               <div className="text-xs text-muted-foreground">Nessie branch</div>
-              <div className="mt-0.5 font-mono text-sm font-medium text-foreground">
+              <div className="mt-0.5 font-mono text-[13px] font-medium text-foreground">
                 {environmentBinding.nessieRef ?? '—'}
               </div>
             </div>
@@ -766,7 +704,7 @@ function FeaturesTab({
               <div className="text-xs text-muted-foreground">
                 Services healthy
               </div>
-              <div className="mt-0.5 flex items-center gap-1.5 text-sm font-medium text-foreground">
+              <div className="mt-0.5 flex items-center gap-1.5 text-[13px] font-medium text-foreground">
                 <Dot
                   tone={
                     totalServices > 0 && healthyServices === totalServices
@@ -975,16 +913,12 @@ function ReadinessAlertBanner({
   return (
     <div className="flex flex-col gap-2">
       {issues.map(({ name, check }, index) => (
-        <div key={`${name}:${index}`} className="flex flex-col gap-1">
-          <h3 className="m-0 text-sm font-medium">
-            {name.replaceAll('_', ' ')}
-          </h3>
-          <PanelUnavailable
-            title={name.replaceAll('_', ' ')}
-            status={check.state}
-            message={`${check.message} ${check.remediation}\nReason: ${check.reason_code}.`}
-          />
-        </div>
+        <PanelUnavailable
+          key={`${name}:${index}`}
+          title={name.replaceAll('_', ' ')}
+          status={check.state}
+          message={`${check.message} ${check.remediation}\nReason: ${check.reason_code}.`}
+        />
       ))}
     </div>
   )
@@ -1022,11 +956,11 @@ function FeatureReadinessCard({
                   ) : (
                     <div className="flex flex-col gap-1.5">
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="m-0 text-sm font-medium capitalize">
+                        <Heading level={3} className="capitalize">
                           {name.replaceAll('_', ' ')}
-                        </h3>
-                        <StatusPill
-                          tone={
+                        </Heading>
+                        <Badge
+                          variant={
                             checks.every((c) => c.state === 'ready')
                               ? 'ok'
                               : 'warn'
@@ -1035,7 +969,7 @@ function FeatureReadinessCard({
                           {checks.every((c) => c.state === 'ready')
                             ? 'Ready'
                             : 'Attention'}
-                        </StatusPill>
+                        </Badge>
                       </div>
                       {checks.map((check, index) =>
                         check.state === 'ready' ? (
@@ -1079,35 +1013,41 @@ function EnvironmentBindingCard({
       description="The job definitions and table reference used in this environment."
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <dl className="m-0 flex min-w-0 flex-col gap-1 rounded-lg border border-line-soft bg-soft/40 p-3">
-          <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <SlidersHorizontalIcon className="size-3.5" /> Orchestrator code
-            location
-          </dt>
-          <dd className="m-0 break-all font-mono text-sm font-medium">
-            {binding.dagsterLocation ?? 'Not reported by the API'}
-          </dd>
-        </dl>
-        <dl className="m-0 flex min-w-0 flex-col gap-1 rounded-lg border border-line-soft bg-soft/40 p-3">
-          <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <DatabaseIcon className="size-3.5" /> Nessie reference
-          </dt>
-          <dd className="m-0 break-all font-mono text-sm font-medium">
-            {binding.nessieRef ?? 'Not reported by the API'}
-          </dd>
-        </dl>
+        <FactGrid
+          className="flex flex-col border border-line-soft p-3"
+          items={[
+            [
+              <>
+                <SlidersHorizontalIcon className="size-3.5" />
+                Orchestrator code location
+              </>,
+              <Mono>
+                {binding.dagsterLocation ?? 'Not reported by the API'}
+              </Mono>,
+            ],
+          ]}
+        />
+        <FactGrid
+          className="flex flex-col border border-line-soft p-3"
+          items={[
+            [
+              <>
+                <DatabaseIcon className="size-3.5" />
+                Nessie reference
+              </>,
+              <Mono>{binding.nessieRef ?? 'Not reported by the API'}</Mono>,
+            ],
+          ]}
+        />
       </div>
-      <details className="border-t border-line-soft pt-3 text-sm">
-        <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
-          Deployment details
-        </summary>
+      <Fold title="Deployment details" className="border-t pt-3">
         <p className="mt-2 mb-0 text-muted-foreground">
           Environments and their default selection come from{' '}
           <code>environments</code> and <code>default_environment</code> in the
           project&apos;s <code>phlo.yaml</code>. This page cannot create
           environments or provision containers.
         </p>
-      </details>
+      </Fold>
     </SettingsCard>
   )
 }
@@ -1189,7 +1129,10 @@ function TextRow({
   return (
     <Field className="flex-row items-center gap-2.5">
       <FieldLabel
-        className={cn('shrink-0 text-sm font-normal text-text-2', labelWidth)}
+        className={cn(
+          'shrink-0 text-[13px] font-normal text-text-2',
+          labelWidth,
+        )}
       >
         {label}
       </FieldLabel>

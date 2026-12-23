@@ -10,7 +10,7 @@ import {
 } from '@/lib/data/api/transform-editor'
 import { ReclaimAction } from '@/components/phlo/reclaim-action'
 import { getBranchesPage } from '@/lib/data/api/branches'
-import { ActionButton as Button } from '@/components/phlo/action-button'
+import { ActionButton } from '@/components/phlo/action-button'
 import { Badge } from '@/components/ui/badge'
 import { Segmented } from '@/components/ui/toggle-group'
 import {
@@ -19,6 +19,12 @@ import {
   SourceHandoffPanel,
 } from '@/components/phlo/retained-evidence'
 import { ActionGroup } from '@/components/ui/action-group'
+import { DataTable } from '@/components/ui/table'
+import { Said } from '@/components/ui/notice'
+import { Button } from '@/components/ui/button'
+import { CheckLine } from '@/components/ui/checkbox'
+import { Fold } from '@/components/ui/fold'
+import type { Column } from '@/components/ui/table'
 import type {
   TransformCompilation,
   TransformDraft,
@@ -172,7 +178,7 @@ export function CandidateExecutionPanel(props: Props) {
             branch. The base reference is preserved.
           </p>
         </div>
-        <Button
+        <ActionButton
           operation="v1_transform_model_execute"
           variant="outline"
           disabled={!ready || busy}
@@ -183,7 +189,7 @@ export function CandidateExecutionPanel(props: Props) {
             : execution
               ? 'Run new candidate'
               : 'Run candidate'}
-        </Button>
+        </ActionButton>
       </div>
       <Segmented
         aria-label="Candidate result view"
@@ -196,14 +202,9 @@ export function CandidateExecutionPanel(props: Props) {
         ]}
       />
       {view === 'history' ? (
-        <label className="flex items-center gap-2 text-muted-foreground">
-          <input
-            type="checkbox"
-            checked={archived}
-            onChange={(event) => setArchived(event.target.checked)}
-          />
+        <CheckLine checked={archived} onCheckedChange={(on) => setArchived(on)}>
           Include archived runs
-        </label>
+        </CheckLine>
       ) : null}
       {view === 'history' ? (
         <ExecutionHistory
@@ -243,11 +244,7 @@ export function CandidateExecutionPanel(props: Props) {
           onChanged={update}
         />
       ) : null}
-      {error ? (
-        <p role="alert" className="m-0 text-bad-text">
-          {error}
-        </p>
-      ) : null}
+      {error ? <Said tone="bad">{error}</Said> : null}
     </section>
   )
 }
@@ -288,14 +285,11 @@ function ExecutionEvidence({
         </p>
       ) : null}
       {diagnostics && report ? (
-        <details>
-          <summary className="cursor-pointer text-muted-foreground">
-            Native run events and model results
-          </summary>
+        <Fold title="Native run events and model results">
           <pre className="max-h-64 overflow-auto rounded-lg bg-background p-3 whitespace-pre-wrap">
             {JSON.stringify(report, null, 2)}
           </pre>
-        </details>
+        </Fold>
       ) : null}
     </div>
   )
@@ -318,36 +312,16 @@ function CandidateRows({ preview }: { preview: Record<string, unknown> }) {
         Recorded candidate output · {String(preview.row_count)} rows · snapshot{' '}
         {String(preview.snapshot_id)}
       </p>
-      <div className="max-h-72 min-w-0 max-w-full overflow-auto rounded-lg border border-line">
-        <table className="w-full border-collapse text-left">
-          <thead>
-            <tr>
-              {columns.map((column) => (
-                <th
-                  key={column}
-                  className="border-b border-line bg-background px-3 py-2 font-medium"
-                >
-                  {column}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, index) => (
-              <tr key={index}>
-                {columns.map((column) => (
-                  <td
-                    key={column}
-                    className="border-b border-line px-3 py-2 font-mono whitespace-nowrap"
-                  >
-                    {row[column] === null ? 'NULL' : String(row[column])}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        label="Candidate rows"
+        rows={rows}
+        columns={columns.map((column): Column<Record<string, unknown>> => ({
+          key: column,
+          head: column,
+          kind: 'code',
+          cell: (row) => (row[column] === null ? 'NULL' : String(row[column])),
+        }))}
+      />
       {preview.has_more ? (
         <p className="m-0 text-muted-foreground">
           Showing the first {rows.length} observed rows.
@@ -386,12 +360,12 @@ function ExecutionHistory({
   return (
     <div aria-label="Recorded candidate runs" className="grid min-w-0 gap-2">
       {[...executions].reverse().map((item) => (
-        <button
+        <Button
+          variant="item"
           key={item.execution_id}
-          type="button"
           aria-pressed={item.execution_id === selectedId}
           onClick={() => onChoose(item.execution_id)}
-          className="flex min-w-0 flex-wrap items-start gap-3 rounded-md border border-line bg-background px-3 py-2 text-left hover:bg-branch-soft"
+          className="flex-wrap items-start gap-3 border border-line"
         >
           <Badge variant={item.status === 'passed' ? 'ok' : 'warn'}>
             {item.status}
@@ -408,7 +382,7 @@ function ExecutionHistory({
           <span className="text-muted-foreground">
             {new Date(item.created_at).toLocaleString()}
           </span>
-        </button>
+        </Button>
       ))}
     </div>
   )
@@ -492,14 +466,14 @@ function ExecutionLifecycle({
   return (
     <div className="grid min-w-0 gap-3">
       <ActionGroup>
-        <Button
+        <ActionButton
           variant="outline"
           operation="v1_transform_model_execution_reconcile"
           disabled={busy}
           onClick={() => void reconcile()}
         >
           Reconcile evidence
-        </Button>
+        </ActionButton>
         <ArchiveEvidenceAction
           operation="v1_transform_model_execution_archive"
           archived={Boolean(execution.archived_at)}
@@ -534,13 +508,13 @@ function ExecutionLifecycle({
         reruns a candidate or releases an unknown mutation fence.
       </p>
       {execution.reconciliation ? (
-        <p role="status" className="m-0 text-xs">
+        <Said tone="info">
           Reconciliation:{' '}
           {execution.reconciliation.resolution === 'verified_success'
             ? 'verified success'
             : 'unresolved'}
           . {execution.reconciliation.reason}
-        </p>
+        </Said>
       ) : null}
       {execution.archived_at ? (
         <p className="m-0 text-xs text-muted-foreground">
@@ -551,11 +525,7 @@ function ExecutionLifecycle({
             : ''}
         </p>
       ) : null}
-      {error ? (
-        <p role="alert" className="m-0 text-xs text-bad-text">
-          {error}
-        </p>
-      ) : null}
+      {error ? <Said tone="bad">{error}</Said> : null}
       <SourceHandoffPanel
         operation="v1_transform_model_draft_handoff"
         load={() => getTransformHandoff({ data: identity })}

@@ -40,7 +40,7 @@ it('summarizes overlapping legacy checks once without upgrading to ready', () =>
   ).toBeTruthy()
   expect(screen.queryByText('Query preview ready')).toBeNull()
   expect(screen.queryByText(/backend_reachable/)).toBeNull()
-  expect(screen.getByRole('status').className).not.toContain('bg-warn-soft')
+  expect(screen.getByRole('status').className).not.toContain('bg-warn-wash')
 })
 
 it('gives a failed dependency priority over a successful connection', () => {
@@ -55,7 +55,7 @@ it('gives a failed dependency priority over a successful connection', () => {
   expect(screen.getByText('Query preview unavailable')).toBeTruthy()
   expect(screen.getAllByText(failed.message)).toHaveLength(1)
   expect(screen.getByText(failed.remediation)).toBeTruthy()
-  expect(screen.getByRole('status').className).toContain('bg-warn-soft')
+  expect(screen.getByRole('status').className).toContain('bg-warn-wash')
 })
 
 it('keeps a disabled preview explicit even alongside an old connection result', () => {

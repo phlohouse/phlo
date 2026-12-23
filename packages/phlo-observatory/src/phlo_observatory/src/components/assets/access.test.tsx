@@ -123,7 +123,7 @@ describe('AccessTab', () => {
       />,
     )
     const table = screen.getByRole('table', { name: 'Column access' })
-    const email = within(table).getByText('email').closest('[role="row"]')
+    const email = within(table).getByText('email').closest('tr')
     expect(email?.textContent).toContain("Hidden'***'")
     expect(within(table).getByText('Not a column of this table')).toBeTruthy()
     expect(screen.getByText("region = 'EU'")).toBeTruthy()
@@ -145,6 +145,7 @@ describe('AccessTab', () => {
     const result = screen.getByRole('table', { name: 'What admin sees' })
     const rows = within(result).getAllByRole('row')
     expect(rows.map((row) => row.textContent)).toEqual([
+      'Reading throughSees',
       'trinoEverything',
       'trino-previewSome columns and rows hidden',
       'duckdb-pipelinesEverything',
@@ -206,7 +207,7 @@ describe('AccessTab', () => {
     )
     await userEvent.type(screen.getByLabelText('Their user name'), 'consumer_a')
     const result = screen.getByRole('table', { name: 'What consumer_a sees' })
-    expect(within(result).getAllByRole('row')[0].textContent).toBe(
+    expect(within(result).getAllByRole('row')[1].textContent).toBe(
       'trinoNo access',
     )
   })

@@ -3,6 +3,7 @@ import * as React from 'react'
 import { clock, day } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { counted, number, teamName } from '@/lib/words'
+import { Button } from '@/components/ui/button'
 import type { Activity } from '@/lib/data/api/activity'
 
 const shownTeams = 12
@@ -69,18 +70,15 @@ export function TeamGrid({
             style={grid}
           >
             <span role="rowheader" className="min-w-0 pr-2">
-              <button
-                type="button"
+              <Button
+                variant="bare"
                 aria-pressed={picked.team === team.team && !picked.start}
                 onClick={() => onPick({ team: team.team })}
                 title={team.team}
-                className={cn(
-                  'block max-w-full cursor-pointer truncate rounded text-[13px] hover:underline',
-                  picked.team === team.team && 'font-medium text-link',
-                )}
+                className="block max-w-full truncate text-[13px] hover:underline aria-pressed:font-medium aria-pressed:text-link"
               >
                 {teamName(team.team)}
-              </button>
+              </Button>
             </span>
             {team.buckets.map((bucket, index) => {
               const start = new Date(at(index)).toISOString()
@@ -88,8 +86,8 @@ export function TeamGrid({
               const on = picked.team === team.team && picked.start === start
               return (
                 <span role="cell" key={start}>
-                  <button
-                    type="button"
+                  <Button
+                    variant="bare"
                     disabled={!bucket.runs}
                     aria-label={says}
                     aria-pressed={on}
@@ -114,7 +112,7 @@ export function TeamGrid({
                     }
                   >
                     {bucket.failed || null}
-                  </button>
+                  </Button>
                 </span>
               )
             })}
@@ -145,15 +143,15 @@ export function TeamGrid({
         </div>
       </div>
       {activity.teams.length > shownTeams ? (
-        <button
-          type="button"
+        <Button
+          variant="link"
           onClick={() => setAll((before) => !before)}
-          className="mt-2 cursor-pointer text-[13px] text-link"
+          className="mt-2"
         >
           {all
             ? 'Show fewer teams'
             : `Show ${counted(activity.teams.length - shownTeams, 'more team')}`}
-        </button>
+        </Button>
       ) : null}
     </div>
   )

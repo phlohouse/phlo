@@ -8,12 +8,13 @@ import {
 } from '@tanstack/react-router'
 import { PlusIcon } from 'lucide-react'
 import { z } from 'zod'
+import { Heading } from '@/components/ui/heading'
 import {
   createIncident,
   getIncidentList,
   incidentOperationKey,
 } from '@/lib/data/api/incidents'
-import { Eyebrow, PageHeader } from '@/components/phlo/page'
+import { PageHeader } from '@/components/phlo/page'
 import { EmptyState } from '@/components/phlo/states'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -271,7 +272,9 @@ function TriageCell({
 }) {
   return (
     <div className="flex flex-col gap-1.5 bg-card px-4 py-3.5 lg:px-5 lg:py-4">
-      <Eyebrow>{label}</Eyebrow>
+      <Heading level={3} size="label">
+        {label}
+      </Heading>
       <div className="flex items-baseline gap-1.5">
         <span className="text-[22px] font-medium lg:text-2xl">{value}</span>
         <span className="text-[13px] text-muted-foreground">{note}</span>

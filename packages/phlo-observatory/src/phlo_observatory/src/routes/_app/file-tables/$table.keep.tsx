@@ -16,7 +16,6 @@ import {
   Beside,
   InOrder,
   NextCard,
-  Problem,
   Quiet,
   StepOf,
   WithNext,
@@ -28,6 +27,10 @@ import { PageHeader } from '@/components/phlo/page'
 import { PageSkeleton } from '@/components/phlo/states'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { RadioDot, RadioGroup } from '@/components/ui/checkbox'
+import { Heading } from '@/components/ui/heading'
+import { Notice, Said } from '@/components/ui/notice'
+import { Select } from '@/components/ui/select'
+import { Labelled } from '@/components/ui/field'
 import type { FileTable, FileTablePage } from '@/lib/data/api/file-tables'
 import type { Env } from '@/lib/data/types'
 
@@ -138,7 +141,7 @@ function KeepPage() {
         </RadioGroup>
         {way === 'folder' ? (
           <Panel className="flex flex-col gap-2 p-4 text-[13px]">
-            <h3 className="m-0 font-medium">Folder</h3>
+            <Heading level={3}>Folder</Heading>
             <code className="rounded-lg bg-sunken px-3 py-2 font-mono text-[12.5px]">
               {file.folder}
             </code>
@@ -151,7 +154,7 @@ function KeepPage() {
           </Panel>
         ) : null}
         <section className="flex flex-col gap-2 text-[13px]">
-          <h3 className="m-0 text-sm font-medium">If something goes wrong</h3>
+          <Heading level={3}>If something goes wrong</Heading>
           <p className="m-0 max-w-[80ch] leading-normal text-text-2">
             {sentence(words.many)} that break a check never get in. You see it
             on Home and beside Runs in the menu, with the row that did it. To
@@ -210,32 +213,31 @@ function Folder({
   const known = schedules.some((item) => item.value === schedule)
   return (
     <NextCard title={isOn ? 'It is turned on' : 'What will happen'}>
-      <label className="flex flex-col gap-1.5">
-        <span>Look for new files</span>
-        <select
+      <Labelled label="Look for new files">
+        <Select
+          aria-label="Look for new files"
           value={schedule}
           disabled={busy}
-          onChange={(event) => setSchedule(event.target.value)}
-          className="h-9 rounded-lg border border-input bg-card px-2.5 text-[13px] focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary-soft focus-visible:outline-none"
-        >
-          {known ? null : (
-            <option value={schedule}>{scheduleWords(schedule)}</option>
-          )}
-          {schedules.map(({ value, label }) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
+          onValueChange={(picked) => setSchedule(picked)}
+          options={[
+            ...(known
+              ? []
+              : [{ value: schedule, label: scheduleWords(schedule) }]),
+            ...schedules.map(({ value, label }) => ({
+              value: value,
+              label: label,
+            })),
+          ]}
+        />
+      </Labelled>
       {here ? <Quiet>That is UTC. Where you are it is {here}.</Quiet> : null}
       {isOn && !changed ? (
         <>
-          <p role="status" className="m-0 leading-normal text-text-2">
+          <Said tone="info">
             {about?.next_at
               ? `phlo looks in ${file.folder} next at ${moment(about.next_at, zone, about.observed_at)}.`
               : `phlo looks in ${file.folder} at the next time you chose.`}
-          </p>
+          </Said>
           <Link
             to="/assets/$assetId"
             params={{ assetId: file.asset_id }}
@@ -271,7 +273,7 @@ function Folder({
           <Quiet>You can change this or turn it off here.</Quiet>
         </>
       )}
-      <Problem>{error}</Problem>
+      <Notice tone="bad">{error}</Notice>
     </NextCard>
   )
 }
@@ -302,7 +304,7 @@ function Myself({ env, file }: { env: Env; file: FileTable }) {
             ? 'Starting the load…'
             : 'Choose a file'}
       </PickFile>
-      <Problem>{error}</Problem>
+      <Notice tone="bad">{error}</Notice>
     </NextCard>
   )
 }
@@ -342,7 +344,7 @@ function Practise({ env, file }: { env: Env; file: FileTable }) {
           >
             {doing ? 'A new file is arriving…' : 'Practise fixing one now'}
           </Button>
-          <Problem>{error}</Problem>
+          <Notice tone="bad">{error}</Notice>
         </>
       ) : null}
     </Beside>

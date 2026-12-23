@@ -7,6 +7,7 @@ import {
   incidentOperationKey,
 } from '@/lib/data/api/incidents'
 import { ActionButton } from '@/components/phlo/action-button'
+import { Said } from '@/components/ui/notice'
 import type { ReasonDetail } from '@/lib/data/api/activity'
 import type { IncidentRecord } from '@/lib/data/api/incidents'
 import type { Env } from '@/lib/data/types'
@@ -118,11 +119,7 @@ export function Owner({
       >
         {busy ? 'Taking it…' : 'I’ll take it'}
       </ActionButton>
-      {error ? (
-        <p role="alert" className="m-0 text-bad-text">
-          {error}
-        </p>
-      ) : null}
+      {error ? <Said tone="bad">{error}</Said> : null}
     </>
   )
 }

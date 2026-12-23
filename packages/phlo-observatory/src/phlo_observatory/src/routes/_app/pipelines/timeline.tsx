@@ -8,8 +8,10 @@ import {
 } from '@tanstack/react-router'
 import { ChevronRightIcon } from 'lucide-react'
 import { z } from 'zod'
+import { Heading } from '@/components/ui/heading'
+import { SidePanel } from '@/components/ui/side'
 import { getRunTimeline } from '@/lib/data/api/pipelines'
-import { Eyebrow, PageHeader } from '@/components/phlo/page'
+import { PageHeader } from '@/components/phlo/page'
 import { EmptyState } from '@/components/phlo/states'
 import {
   ViewSwitch,
@@ -172,8 +174,8 @@ function TimelinePage() {
               </div>
               {groups.map((group) => (
                 <div key={group} className="mt-2.5">
-                  <button
-                    type="button"
+                  <Button
+                    variant="bare"
                     aria-expanded={open.has(group)}
                     onClick={() => toggle(group)}
                     className="sticky left-0 z-[1] flex min-h-10 items-center gap-2 bg-card text-left text-[12.5px] font-medium lg:min-h-[26px]"
@@ -189,7 +191,7 @@ function TimelinePage() {
                       {jobs.filter((job) => groupName(job) === group).length}{' '}
                       jobs
                     </span>
-                  </button>
+                  </Button>
                   {open.has(group)
                     ? jobs
                         .filter((job) => groupName(job) === group)
@@ -271,19 +273,16 @@ function TimelinePage() {
             ))}
           </div>
         </section>
-        <aside
-          aria-labelledby="patterns-h"
-          className="flex shrink-0 flex-col gap-3 border-t border-line bg-raised px-4 py-4 text-[13px] text-muted-foreground lg:w-[300px] lg:border-t-0 lg:border-l lg:px-[22px]"
-        >
-          <Eyebrow id="patterns-h">Patterns across jobs</Eyebrow>
+        <SidePanel aria-labelledby="patterns-h" className="lg:w-[300px]">
+          <Heading level={3} size="label" id="patterns-h">
+            Patterns across jobs
+          </Heading>
           {correlations.map((group) => (
             <div
               key={`${group.source}:${group.runs[0].run_id}`}
               className="border-b border-line-soft py-2"
             >
-              <h3 className="m-0 text-[13.5px] font-medium text-foreground">
-                {group.source} · coincident failures
-              </h3>
+              <Heading level={3}>{group.source} · coincident failures</Heading>
               <p>
                 {new Set(group.runs.map((run) => run.job_id)).size} jobs failed
                 within 10 minutes. Timing and declared source match; a shared
@@ -307,7 +306,9 @@ function TimelinePage() {
               No coincident cross-job failures with a declared common source.
             </p>
           ) : null}
-          <Eyebrow>History coverage</Eyebrow>
+          <Heading level={3} size="label">
+            History coverage
+          </Heading>
           <p className="m-0">
             {inRange.length} recorded runs in this range, from {runs.length}{' '}
             paginated environment-scoped records.
@@ -317,7 +318,7 @@ function TimelinePage() {
               ? 'Maintenance policy unavailable.'
               : `${maintenance.items.length} configured maintenance windows. An annotation does not prove maintenance caused a failure.`}
           </p>
-        </aside>
+        </SidePanel>
       </div>
     </>
   )

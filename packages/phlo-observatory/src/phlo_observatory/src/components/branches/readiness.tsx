@@ -1,6 +1,8 @@
 /** Keeps observed pre-merge checks visible outside the approval dialog. */
 import { CircleCheckIcon, CircleDashedIcon, CircleXIcon } from 'lucide-react'
-import { ActionButton as Button } from '@/components/phlo/action-button'
+import { ActionButton } from '@/components/phlo/action-button'
+import { Heading } from '@/components/ui/heading'
+import { Fold } from '@/components/ui/fold'
 import type { BranchCheck } from '@/lib/data/api/branches'
 
 export function BranchReadiness({
@@ -17,10 +19,10 @@ export function BranchReadiness({
   return (
     <section aria-label="Pre-merge checks" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="m-0 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        <Heading level={3} size="label">
           Pre-merge checks
-        </h3>
-        <Button
+        </Heading>
+        <ActionButton
           operation="v1_branch_checks"
           actionContext={branchName ? { branch_name: branchName } : undefined}
           variant="outline"
@@ -29,7 +31,7 @@ export function BranchReadiness({
           onClick={onChecks}
         >
           Run checks
-        </Button>
+        </ActionButton>
       </div>
       <ul className="m-0 list-none divide-y divide-line-soft p-0">
         {(['contracts', 'tests', 'audits'] as const).map((name) => {
@@ -47,7 +49,7 @@ export function BranchReadiness({
                 className={`mt-0.5 size-4 shrink-0 ${status === 'passed' ? 'text-ok-text' : status === 'failed' ? 'text-bad-text' : 'text-muted-foreground'}`}
               />
               <div className="min-w-0">
-                <p className="m-0 text-sm">
+                <p className="m-0 text-[13px]">
                   {name === 'contracts'
                     ? 'Schema contracts'
                     : name === 'audits'
@@ -79,8 +81,7 @@ export function BranchReadiness({
         Checks apply to this pinned branch revision. Trial merge and a fresh
         approval signature remain required.
       </p>
-      <details className="text-xs leading-relaxed text-muted-foreground">
-        <summary className="cursor-pointer">Release prerequisites</summary>
+      <Fold title="Release prerequisites">
         <ol className="mt-2 list-decimal space-y-2 pl-4">
           <li>
             Configure and run tests, schema contracts and downstream audits.
@@ -97,7 +98,7 @@ export function BranchReadiness({
             checks, not proof that signing or release will succeed.
           </li>
         </ol>
-      </details>
+      </Fold>
     </section>
   )
 }

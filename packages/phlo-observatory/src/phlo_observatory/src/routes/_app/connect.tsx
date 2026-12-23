@@ -1,6 +1,7 @@
 /** Connect BI tools, SQL clients and engines to the lakehouse (phlo connect). */
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
+import { Said } from '@/components/ui/notice'
 import { getConnectPlan } from '@/lib/data/api/connect'
 import { ConnectView } from '@/components/connect/connect-view'
 import { PageHeader } from '@/components/phlo/page'
@@ -37,12 +38,9 @@ function ConnectPage() {
         }
       />
       {plan.problems.length ? (
-        <div
-          role="alert"
-          className="border-b border-line px-5 py-2 text-sm text-bad-ink"
-        >
+        <Said tone="bad" as="div" className="border-b border-line px-5 py-2">
           {plan.problems.join(' · ')}
-        </div>
+        </Said>
       ) : null}
       <ConnectView
         plan={plan}

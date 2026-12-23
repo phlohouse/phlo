@@ -4,6 +4,7 @@ import { getAssetDetail, startAssetExactRowCount } from '@/lib/data/api/assets'
 import { cancelQuery, getQuerySession } from '@/lib/data/api/query'
 import { exactRowCountValue, isExactRowCountCurrent } from '@/lib/exactRowCount'
 import { Button } from '@/components/ui/button'
+import { Said } from '@/components/ui/notice'
 import type { QuerySession } from '@/lib/data/api/query'
 import type { ApiAssetDetail } from '@/lib/data/api/assets'
 import type { Env } from '@/lib/data/types'
@@ -253,9 +254,9 @@ export function ExactRowCount({
         verifiedAt={snapshotVerifiedAt}
       />
       {error ? (
-        <span role="alert" className="text-xs text-destructive">
+        <Said tone="bad" as="span">
           {error}
-        </span>
+        </Said>
       ) : null}
       <ExactCountControl
         active={Boolean(active)}

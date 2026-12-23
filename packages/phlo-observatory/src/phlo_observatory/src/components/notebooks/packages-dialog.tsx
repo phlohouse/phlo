@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Said } from '@/components/ui/notice'
 import type { KernelPackages } from '@/lib/data/api/notebooks'
 
 function Installed({ env, kernel }: { env: string; kernel: string | null }) {
@@ -168,13 +169,9 @@ export function PackagesDialog({
             operator allows this with PHLO_NOTEBOOK_PACKAGES=1 and can point it
             at a private index.
           </p>
-          {error ? (
-            <p role="alert" className="text-xs text-bad-text">
-              {error}
-            </p>
-          ) : null}
+          {error ? <Said tone="bad">{error}</Said> : null}
           <div className="border-t border-line-soft pt-3">
-            <div className="pb-2 text-[11px] font-medium tracking-wide text-faint uppercase">
+            <div className="pb-2 text-[12.5px] text-muted-foreground">
               In the running kernel
             </div>
             {open ? <Installed env={env} kernel={kernel} /> : null}

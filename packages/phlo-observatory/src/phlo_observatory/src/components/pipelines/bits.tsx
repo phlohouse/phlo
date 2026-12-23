@@ -173,7 +173,7 @@ export function Facet({
 }) {
   return (
     <fieldset className="m-0 flex flex-col gap-0.5 border-0 p-0">
-      <legend className="px-1.5 pb-1.5 text-[11.5px] tracking-[0.06em] text-muted-foreground uppercase">
+      <legend className="px-1.5 pb-1.5 text-[12.5px] text-muted-foreground">
         {title}
       </legend>
       {children}

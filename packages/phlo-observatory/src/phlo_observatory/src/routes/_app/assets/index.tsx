@@ -22,6 +22,10 @@ import { ListActions, ListButton } from '@/components/tables/lists'
 import { TeamMenu, TeamSelect } from '@/components/tables/team-menu'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Select } from '@/components/ui/select'
+import { DataTable, rowLinkClass } from '@/components/ui/table'
+import { Said } from '@/components/ui/notice'
+import { Heading } from '@/components/ui/heading'
+import type { Column } from '@/components/ui/table'
 import type { ListedTable, TablePage } from '@/lib/data/api/tables'
 import type { Env } from '@/lib/data/types'
 
@@ -207,10 +211,10 @@ function Narrow({
         />
       </div>
       {q && !tables.columns_searched ? (
-        <p role="status" className="m-0 text-[13px] text-text-3">
+        <Said tone="info">
           phlo is still reading the column names of some tables, so it searched
           names and descriptions for now.
-        </p>
+        </Said>
       ) : null}
     </>
   )
@@ -242,29 +246,101 @@ function StateFilters({
         .map((filter) => {
           const on = state === filter.state
           return (
-            <button
+            <Button
+              variant="chip"
               key={filter.state}
-              type="button"
               aria-pressed={on}
               onClick={() => onPick(on ? undefined : filter.state)}
-              className={cn(
-                'flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] whitespace-nowrap lg:h-8',
-                on
-                  ? 'border-foreground bg-foreground text-background'
-                  : 'border-border bg-card text-text-2 hover:bg-soft',
-              )}
             >
               {filter.label}
               {on ? <XIcon className="size-3" aria-hidden /> : null}
-            </button>
+            </Button>
           )
         })}
     </div>
   )
 }
 
-const columns =
-  'lg:grid lg:grid-cols-[10px_minmax(0,1.25fr)_minmax(0,1fr)_110px_132px_84px_28px] lg:items-center lg:gap-3'
+const behind = new Set<ListedTable['state']>(['stopped', 'late'])
+
+const tableColumns = (
+  env: Env,
+  zone: string,
+  now: string,
+): Array<Column<ListedTable>> => [
+  {
+    key: 'table',
+    head: 'Table',
+    title: (table) => table.asset_id,
+    className: 'max-lg:flex-1',
+    cell: (table) => (
+      <span className="flex min-w-0 items-center gap-2.5">
+        {table.layer ? <LayerSwatch layer={table.layer} size="lg" /> : null}
+        <Link
+          to="/assets/$assetId"
+          params={{ assetId: table.asset_id }}
+          search={{ env }}
+          className={cn(
+            rowLinkClass,
+            'min-w-0 truncate font-mono text-[12.5px]',
+          )}
+        >
+          {tableName(table.asset_id)}
+        </Link>
+      </span>
+    ),
+  },
+  {
+    key: 'about',
+    head: 'What it is',
+    phone: 'line',
+    title: (table) => table.description ?? undefined,
+    cell: (table) =>
+      table.column ? (
+        <>
+          Has the column{' '}
+          <span className="font-mono text-[12.5px]">{table.column}</span>
+        </>
+      ) : (
+        (table.description ?? '')
+      ),
+  },
+  {
+    key: 'team',
+    head: 'Team',
+    width: '124px',
+    title: (table) => table.team,
+    cell: (table) => teamName(table.team),
+  },
+  {
+    key: 'updated',
+    head: 'Updated',
+    width: '146px',
+    className: (table) =>
+      cn('tabular-nums', behind.has(table.state) && 'text-bad-text'),
+    cell: (table) => updatedWords(table, zone, now),
+  },
+  {
+    key: 'used',
+    head: 'Used, 7 days',
+    hint: 'Times it was queried or opened here',
+    width: '104px',
+    kind: 'number',
+    phone: 'hide',
+    cell: (table) => number(table.uses),
+  },
+  {
+    key: 'list',
+    head: <span className="sr-only">Lists</span>,
+    width: '58px',
+    phone: 'hide',
+    cell: (table) => (
+      <span className="relative z-1 flex">
+        <ListButton env={env} asset={table.asset_id} compact />
+      </span>
+    ),
+  },
+]
 
 function TablePanel({
   env,
@@ -280,124 +356,37 @@ function TablePanel({
   const last = tables.offset + tables.items.length
   const page = tables.offset / tablesPageSize + 1
   return (
-    <Panel aria-label="Tables" className="shrink-0 overflow-hidden">
-      <div
-        aria-hidden
-        className={cn(
-          'hidden h-[34px] border-b border-line px-[18px] text-xs text-muted-foreground',
-          columns,
-        )}
-      >
-        <span />
-        <span>Table</span>
-        <span>What it is</span>
-        <span>Team</span>
-        <span>Updated</span>
-        <span
-          className="text-right"
-          title="Times it was queried or opened here"
-        >
-          Used, 7 days
-        </span>
-        <span />
-      </div>
-      <ul className="m-0 list-none p-0">
-        {tables.items.map((table) => (
-          <Row
-            key={table.asset_id}
-            env={env}
-            table={table}
-            zone={zone}
-            now={tables.observed_at}
-          />
-        ))}
-      </ul>
-      <div className="flex min-h-[50px] items-center gap-2 px-3 pl-[18px]">
-        <span role="status" className="text-[12.5px] text-muted-foreground">
-          {number(tables.offset + 1)} to {number(last)} of{' '}
-          {number(tables.matched)}
-        </span>
-        <Button
-          variant="outline"
-          className="ml-auto"
-          disabled={tables.offset === 0}
-          onClick={() => onPage(page - 1)}
-        >
-          Back
-        </Button>
-        <Button
-          variant="outline"
-          disabled={last >= tables.matched}
-          onClick={() => onPage(page + 1)}
-        >
-          Next
-        </Button>
-      </div>
-    </Panel>
-  )
-}
-
-const behind = new Set<ListedTable['state']>(['stopped', 'late'])
-
-function Row({
-  env,
-  table,
-  zone,
-  now,
-}: {
-  env: Env
-  table: ListedTable
-  zone: string
-  now: string
-}) {
-  return (
-    <li
-      className={cn(
-        'relative flex flex-wrap items-center gap-x-3 gap-y-0.5 border-b border-line-soft px-[18px] py-2.5 text-[13px] text-text-2 hover:bg-soft lg:h-[42px] lg:py-0',
-        columns,
-      )}
-    >
-      {table.layer ? <LayerSwatch layer={table.layer} size="lg" /> : <span />}
-      <Link
-        to="/assets/$assetId"
-        params={{ assetId: table.asset_id }}
-        search={{ env }}
-        title={table.asset_id}
-        className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-foreground after:absolute after:inset-0 lg:flex-none"
-      >
-        {tableName(table.asset_id)}
-      </Link>
-      <span
-        className="order-last w-full truncate lg:order-none lg:w-auto"
-        title={table.description ?? undefined}
-      >
-        {table.column ? (
-          <>
-            Has the column{' '}
-            <span className="font-mono text-[12.5px]">{table.column}</span>
-          </>
-        ) : (
-          (table.description ?? '')
-        )}
-      </span>
-      <span className="truncate" title={table.team}>
-        {teamName(table.team)}
-      </span>
-      <span
-        className={cn(
-          'truncate tabular-nums',
-          behind.has(table.state) && 'text-bad-text',
-        )}
-      >
-        {updatedWords(table, zone, now)}
-      </span>
-      <span className="hidden text-right font-mono text-xs lg:inline">
-        {number(table.uses)}
-      </span>
-      <span className="relative z-1 hidden lg:flex">
-        <ListButton env={env} asset={table.asset_id} compact />
-      </span>
-    </li>
+    <DataTable
+      label="Tables"
+      stacks
+      className="shrink-0"
+      rows={tables.items}
+      rowKey={(table) => table.asset_id}
+      columns={tableColumns(env, zone, tables.observed_at)}
+      footer={
+        <>
+          <Said tone="info" as="span">
+            {number(tables.offset + 1)} to {number(last)} of{' '}
+            {number(tables.matched)}
+          </Said>
+          <Button
+            variant="outline"
+            className="ml-auto"
+            disabled={tables.offset === 0}
+            onClick={() => onPage(page - 1)}
+          >
+            Back
+          </Button>
+          <Button
+            variant="outline"
+            disabled={last >= tables.matched}
+            onClick={() => onPage(page + 1)}
+          >
+            Next
+          </Button>
+        </>
+      }
+    />
   )
 }
 
@@ -428,9 +417,9 @@ function NothingFound({
       </p>
       {near ? (
         <Panel className="flex flex-col items-start gap-3 p-4 lg:p-5">
-          <h3 className="m-0 text-sm font-medium">
+          <Heading level={3}>
             Did you mean <span className="font-mono">{near}</span>?
-          </h3>
+          </Heading>
           <Button onClick={() => onSearch(near)}>Search for {near}</Button>
         </Panel>
       ) : null}
@@ -440,11 +429,11 @@ function NothingFound({
         </Button>
       ) : null}
       <Panel className="flex flex-col items-start gap-3 p-4 lg:p-5">
-        <h3 className="m-0 text-sm font-medium">
+        <Heading level={3}>
           {tables.total
             ? 'Or perhaps it isn’t here yet'
             : 'Put something in it'}
-        </h3>
+        </Heading>
         <p className="m-0 text-[13px] text-text-2">
           Load a file, or connect the system the data is in.
         </p>

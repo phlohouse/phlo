@@ -2,8 +2,9 @@
 import { Link } from '@tanstack/react-router'
 import { ExternalLinkIcon, GitBranchIcon } from 'lucide-react'
 import { Stat } from '@/components/phlo/kpi'
-import { KeyValues } from '@/components/phlo/page'
 import { Badge } from '@/components/ui/badge'
+import { Heading } from '@/components/ui/heading'
+import { Facts } from '@/components/ui/facts'
 import { AuditRows, incidentFailureSql } from './audit-rows'
 import {
   evidenceObject,
@@ -78,16 +79,16 @@ function AuditSignals({ env, evidence, investigation, incident }: SignalProps) {
       ) : (
         <div className="rounded-lg border border-line p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="m-0 text-sm font-medium">Contributing rows</h3>
+            <Heading level={3}>Contributing rows</Heading>
             <Link
               to="/query"
               search={{ env, sql }}
-              className="inline-flex items-center gap-1.5 text-sm"
+              className="inline-flex items-center gap-1.5 text-[13px]"
             >
               <ExternalLinkIcon className="size-3.5" /> Open in Query
             </Link>
           </div>
-          <p className="mb-0 text-sm leading-relaxed text-muted-foreground">
+          <p className="mb-0 text-[13px] leading-relaxed text-muted-foreground">
             The incident records audit counts, but no failing-row sample or
             plate attribution. Query the current table to investigate. Current
             rows may differ from the rows at detection.
@@ -143,12 +144,12 @@ function PerformanceSignals({ env, evidence, runs }: SignalProps) {
         />
       </div>
       <div className="rounded-lg border border-line p-4">
-        <h3 className="m-0 text-sm font-medium">
+        <Heading level={3}>
           Run duration{' '}
           <span className="font-normal text-muted-foreground">
             · last {observed.length} observed runs
           </span>
-        </h3>
+        </Heading>
         {observed.length ? (
           <div
             className="mt-5 flex h-40 items-end gap-2 border-b border-line pb-1"
@@ -183,7 +184,7 @@ function PerformanceSignals({ env, evidence, runs }: SignalProps) {
             ))}
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-[13px] text-muted-foreground">
             No measured runs returned.
           </p>
         )}
@@ -195,7 +196,7 @@ function PerformanceSignals({ env, evidence, runs }: SignalProps) {
       <Link
         to="/pipelines/timeline"
         search={{ env }}
-        className="inline-flex items-center gap-2 text-sm"
+        className="inline-flex items-center gap-2 text-[13px]"
       >
         <ExternalLinkIcon className="size-4" /> Open run timeline
       </Link>
@@ -220,7 +221,7 @@ function MergeSignals({ env, evidence, incident }: SignalProps) {
   return (
     <section aria-label="Merge conflict evidence" className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="m-0 text-[15px] font-medium">Branch merge blocked</h3>
+        <Heading level={3}>Branch merge blocked</Heading>
         {typeof evidence.status_code === 'number' ? (
           <Badge variant="bad">HTTP {evidence.status_code}</Badge>
         ) : null}
@@ -230,7 +231,7 @@ function MergeSignals({ env, evidence, incident }: SignalProps) {
           <span>Target branch</span>
           <span>Source branch</span>
         </div>
-        <div className="grid grid-cols-2 gap-3 px-4 py-3 text-sm">
+        <div className="grid grid-cols-2 gap-3 px-4 py-3 text-[13px]">
           <div className="min-w-0">
             <p className="m-0 break-all font-mono">
               {target ?? 'Not recorded'}
@@ -255,7 +256,7 @@ function MergeSignals({ env, evidence, incident }: SignalProps) {
           </div>
         </div>
       </div>
-      <KeyValues
+      <Facts
         keyWidth={95}
         items={[
           [
@@ -272,7 +273,7 @@ function MergeSignals({ env, evidence, incident }: SignalProps) {
           ],
         ]}
       />
-      <p className="rounded-lg border border-line bg-raised p-4 text-sm leading-relaxed text-muted-foreground">
+      <p className="rounded-lg border border-line bg-raised p-4 text-[13px] leading-relaxed text-muted-foreground">
         The recorded merge result identifies the conflicting table. Compare the
         branch revisions before choosing a resolution. Per-column differences
         and merge approval remain in Branches.
@@ -280,7 +281,7 @@ function MergeSignals({ env, evidence, incident }: SignalProps) {
       <Link
         to="/branches"
         search={{ env, branch: source }}
-        className="inline-flex items-center gap-2 text-sm"
+        className="inline-flex items-center gap-2 text-[13px]"
       >
         <GitBranchIcon className="size-4" /> Compare and resolve branch
       </Link>
@@ -308,8 +309,8 @@ function FreshnessSignals({ env, incident, investigation, runs }: SignalProps) {
         />
       </div>
       <div className="rounded-lg border border-line p-4">
-        <h3 className="m-0 text-sm font-medium">What happened</h3>
-        <p className="text-sm leading-relaxed text-text-3">
+        <Heading level={3}>What happened</Heading>
+        <p className="text-[13px] leading-relaxed text-text-3">
           {incident.description}
         </p>
         <p className="mb-0 text-xs leading-relaxed text-muted-foreground">
@@ -320,14 +321,14 @@ function FreshnessSignals({ env, incident, investigation, runs }: SignalProps) {
       </div>
       {failed.length ? (
         <div className="space-y-2">
-          <h3 className="text-sm font-medium">Failed ingestion runs</h3>
+          <Heading level={3}>Failed ingestion runs</Heading>
           {failed.map((run) => (
             <Link
               key={run.run_id}
               to="/pipelines/$jobName"
               params={{ jobName: run.job_id }}
               search={{ env, run: run.run_id }}
-              className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-line px-3 py-2 text-sm"
+              className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-line px-3 py-2 text-[13px]"
             >
               <span className="min-w-0 truncate font-mono">{run.job_id}</span>
               <Badge variant="bad">Failed</Badge>
@@ -339,7 +340,7 @@ function FreshnessSignals({ env, incident, investigation, runs }: SignalProps) {
         to="/assets/$assetId"
         params={{ assetId: incident.asset_id }}
         search={{ env, tab: 'lineage' }}
-        className="inline-flex items-center gap-2 text-sm"
+        className="inline-flex items-center gap-2 text-[13px]"
       >
         <ExternalLinkIcon className="size-4" /> Inspect downstream impact
       </Link>

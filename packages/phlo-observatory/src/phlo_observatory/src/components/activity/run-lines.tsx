@@ -10,6 +10,9 @@ import { RunLogsPanel } from '@/components/pipelines/run-logs'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/toggle-group'
+import { Heading } from '@/components/ui/heading'
+import { Said } from '@/components/ui/notice'
+import { CheckLine } from '@/components/ui/checkbox'
 import type { RunLine, RunLines } from '@/lib/data/api/activity'
 import type { LogView } from '@/lib/use-run-log'
 import type { Env } from '@/lib/data/types'
@@ -49,14 +52,14 @@ function LineRow({
       )}
     >
       {onPlace ? (
-        <button
-          type="button"
+        <Button
+          variant="link"
           onClick={() => onPlace(line.number)}
           aria-label={`Show line ${line.number} where it was written`}
-          className="cursor-pointer text-right text-link hover:underline"
+          className="justify-end"
         >
           {line.number}
-        </button>
+        </Button>
       ) : (
         <span className="text-right text-muted-foreground select-none">
           {line.number}
@@ -76,16 +79,15 @@ function LineRow({
         {line.detail ? (
           <>
             {' '}
-            <button
-              type="button"
+            <Button
+              variant="link"
               aria-expanded={open}
               onClick={() => setOpen((shown) => !shown)}
-              className="cursor-pointer text-link hover:underline"
             >
               {open
                 ? 'Show less'
                 : counted(line.detail.split('\n').length - 1, 'more line')}
-            </button>
+            </Button>
             {open ? <span className="mt-1 block">{line.detail}</span> : null}
           </>
         ) : null}
@@ -153,9 +155,9 @@ export function RunLog({
       className="flex min-h-0 flex-1 flex-col"
     >
       <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2.5 border-y border-line bg-card px-4 py-2 lg:px-7">
-        <h2 id="log-heading" className="m-0 text-sm font-medium">
+        <Heading level={2} id="log-heading">
           Logs
-        </h2>
+        </Heading>
         <span
           aria-live="polite"
           className="mr-auto text-[12.5px] text-muted-foreground"
@@ -164,14 +166,9 @@ export function RunLog({
         </span>
         {view === 'raw' ? null : (
           <>
-            <label className="flex cursor-pointer items-center gap-1.5 text-[12.5px] text-text-3">
-              <input
-                type="checkbox"
-                checked={debug}
-                onChange={(event) => setDebug(event.target.checked)}
-              />
+            <CheckLine checked={debug} onCheckedChange={(on) => setDebug(on)}>
               Debug lines
-            </label>
+            </CheckLine>
             <Input
               type="search"
               aria-label="Search the log"
@@ -283,12 +280,9 @@ function Lines({
       )}
     >
       {error ? (
-        <p
-          role="alert"
-          className="m-0 px-4 py-3 font-sans text-[13px] text-bad-text lg:px-7"
-        >
+        <Said tone="bad" className="px-4 py-3 lg:px-7">
           {error}
-        </p>
+        </Said>
       ) : null}
       {log?.earlier ? (
         <MoreLines onClick={earlier}>
@@ -338,17 +332,17 @@ function MoreLines({
 }) {
   const [busy, setBusy] = React.useState(false)
   return (
-    <button
-      type="button"
+    <Button
+      variant="more"
       disabled={busy}
       onClick={() => {
         setBusy(true)
         void onClick().finally(() => setBusy(false))
       }}
-      className="block h-[30px] w-full cursor-pointer border-y border-line-soft text-center text-link hover:bg-soft disabled:opacity-60"
+      className="min-h-[30px] justify-center border-b py-1"
     >
       {busy ? 'Reading…' : children}
-    </button>
+    </Button>
   )
 }
 
@@ -381,12 +375,9 @@ function RawLog({
   }, [env, jobId, runId])
   if (events === undefined)
     return (
-      <p
-        role="status"
-        className="m-0 px-4 py-5 text-[13px] text-text-3 lg:px-7"
-      >
+      <Said tone="info" className="px-4 py-5 lg:px-7">
         Reading what the orchestrator kept…
-      </p>
+      </Said>
     )
   return (
     <RunLogsPanel

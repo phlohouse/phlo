@@ -20,7 +20,9 @@ import {
 } from '@/components/ui/dialog'
 import { Segmented } from '@/components/ui/toggle-group'
 import { Mono } from '@/components/phlo/status'
-import { cn } from '@/lib/utils'
+import { DataTable } from '@/components/ui/table'
+import { Said } from '@/components/ui/notice'
+import { FactGrid } from '@/components/ui/facts'
 import type { CatalogDetails, CatalogSample } from '@/lib/data/api/catalog'
 
 export type TableRef = { env: string; schema: string; table: string }
@@ -81,46 +83,41 @@ function Pending<T>({
     )
   if (value.state === 'unavailable')
     return (
-      <p role="alert" className="px-4 py-6 text-[13px] text-bad-text">
+      <Said tone="bad" className="px-4 py-6">
         {value.message}
-      </p>
+      </Said>
     )
   return <>{children(value.data)}</>
 }
 
 function ColumnsTable({ details }: { details: CatalogDetails }) {
-  const th =
-    'sticky top-0 h-8 border-b border-line bg-card px-3 text-left text-xs font-normal text-muted-foreground'
-  const td = 'border-b border-line-soft px-3 py-1.5 align-top'
   return (
-    <table className="w-full border-separate border-spacing-0 text-[12.5px]">
-      <thead>
-        <tr>
-          <th scope="col" className={th}>
-            Column
-          </th>
-          <th scope="col" className={th}>
-            Type
-          </th>
-          <th scope="col" className={th}>
-            Comment
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {details.columns.map((column) => (
-          <tr key={column.name}>
-            <td className={cn(td, 'font-mono text-foreground')}>
-              {column.name}
-            </td>
-            <td className={cn(td, 'font-mono text-[12px] text-text-2')}>
-              {column.data_type ?? '–'}
-            </td>
-            <td className={cn(td, 'text-text-2')}>{column.comment ?? ''}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <DataTable
+      label="Columns"
+      fills
+      rows={details.columns}
+      rowKey={(column) => column.name}
+      columns={[
+        {
+          key: 'name',
+          head: 'Column',
+          kind: 'code',
+          cell: (column) => column.name,
+        },
+        {
+          key: 'type',
+          head: 'Type',
+          kind: 'code',
+          cell: (column) => column.data_type ?? '–',
+        },
+        {
+          key: 'comment',
+          head: 'Comment',
+          wrap: true,
+          cell: (column) => column.comment ?? '',
+        },
+      ]}
+    />
   )
 }
 
@@ -137,14 +134,10 @@ function Facts({ details }: { details: CatalogDetails }) {
     facts.push(['Snapshot', <Mono key="s">{details.snapshot_id}</Mono>])
   facts.push(['Data as of', <Mono key="r">{details.nessie_ref}</Mono>])
   return (
-    <dl className="grid grid-cols-2 gap-x-4 gap-y-2 px-4 py-3 text-[12.5px] sm:grid-cols-3">
-      {facts.map(([label, value]) => (
-        <div key={label} className="min-w-0">
-          <dt className="text-muted-foreground">{label}</dt>
-          <dd className="truncate text-text-2">{value}</dd>
-        </div>
-      ))}
-    </dl>
+    <FactGrid
+      className="grid-cols-2 px-4 py-3 sm:grid-cols-3"
+      items={facts.map(([label, value]) => [label, value] as const)}
+    />
   )
 }
 

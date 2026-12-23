@@ -19,6 +19,8 @@ import {
 import { Kbd } from '@/components/ui/separator'
 import { useRecent } from '@/lib/recent'
 import { cn } from '@/lib/utils'
+import { Heading } from '@/components/ui/heading'
+import { Button } from '@/components/ui/button'
 import { useCommandPalette } from './command-palette'
 import { KeyboardShortcuts } from './keyboard-shortcuts'
 import { currentPage, pageKey } from './nav-items'
@@ -116,15 +118,16 @@ export function EnvSwitcher({
 export function QuickActionsButton() {
   const { setOpen } = useCommandPalette()
   return (
-    <button
-      type="button"
+    <Button
+      variant="outline"
+      size="lg"
       onClick={() => setOpen(true)}
-      className="flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-lg border border-border bg-card px-2.5 text-sm text-text-2 hover:bg-raised"
+      className="w-full justify-start gap-2.5 px-2.5"
     >
       <SearchIcon className="size-4" />
       <span>Search or do</span>
       <Kbd className="ml-auto">⌘K</Kbd>
-    </button>
+    </Button>
   )
 }
 
@@ -318,12 +321,14 @@ export function Sidebar({
         </ul>
         {recent.length ? (
           <section aria-labelledby="recent-heading">
-            <h2
+            <Heading
+              level={2}
+              size="label"
               id="recent-heading"
-              className="m-0 px-2.5 pb-1 text-xs font-normal text-muted-foreground"
+              className="px-2.5 pb-1"
             >
               Where you left off
-            </h2>
+            </Heading>
             {recent.map((item) => (
               <RecentLink
                 key={`${item.kind}:${item.id}`}

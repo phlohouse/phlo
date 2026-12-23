@@ -9,7 +9,11 @@ import {
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { SideList } from '@/components/ui/side'
+import { Heading } from '@/components/ui/heading'
+import { Facts } from '@/components/ui/facts'
+import { Mono } from '@/components/phlo/status'
+import { Notice } from '@/components/ui/notice'
 import type {
   ConnectClient,
   ConnectEndpoint,
@@ -85,17 +89,12 @@ function Callout({
   children: React.ReactNode
 }) {
   return (
-    <div
-      className={cn(
-        'flex gap-2 rounded-lg px-3 py-2 text-[13px]',
-        tone === 'warn' ? 'bg-warn-soft text-warn-ink' : 'bg-soft text-text-2',
-      )}
-    >
+    <Notice tone={tone} className="flex gap-2">
       {tone === 'warn' ? (
         <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
       ) : null}
       <span>{children}</span>
-    </div>
+    </Notice>
   )
 }
 
@@ -112,10 +111,7 @@ function ToolList({
     plan.endpoints.map((endpoint) => [endpoint.name, endpoint]),
   )
   return (
-    <aside
-      aria-label="Tools"
-      className="w-full shrink-0 border-b border-line p-3 lg:w-[300px] lg:overflow-y-auto lg:border-r lg:border-b-0"
-    >
+    <SideList aria-label="Tools" className="lg:w-[300px]">
       {CATEGORIES.map(({ key, title }) => {
         const clients = plan.clients.filter((client) => client.category === key)
         if (!clients.length) return null
@@ -125,15 +121,12 @@ function ToolList({
               {title} · {clients.length}
             </div>
             {clients.map((client) => (
-              <button
+              <Button
+                variant="item"
                 key={client.name}
-                type="button"
                 aria-current={client.name === selected ? 'true' : undefined}
                 onClick={() => onSelect(client.name)}
-                className={cn(
-                  'mb-0.5 grid w-full cursor-pointer gap-0.5 rounded-lg px-2.5 py-2 text-left hover:bg-raised',
-                  client.name === selected && 'bg-soft',
-                )}
+                className="mb-0.5 flex-col items-stretch gap-0.5"
               >
                 <span className="flex items-center gap-2 text-[13.5px]">
                   <span className="min-w-0 flex-1 truncate">
@@ -150,7 +143,7 @@ function ToolList({
                     ? `through ${endpoints[client.recipe.endpoint]?.title ?? client.recipe.endpoint}`
                     : client.unavailable}
                 </span>
-              </button>
+              </Button>
             ))}
           </div>
         )
@@ -176,7 +169,7 @@ function ToolList({
           </div>
         )
       })}
-    </aside>
+    </SideList>
   )
 }
 
@@ -196,7 +189,9 @@ function ToolDetail({
     >
       <div className="grid gap-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-lg font-medium">{client.title}</h2>
+          <Heading level={2} size="page">
+            {client.title}
+          </Heading>
           {endpoint ? (
             <Badge variant="neutral">through {endpoint.title}</Badge>
           ) : null}
@@ -212,7 +207,9 @@ function ToolDetail({
             </a>
           ) : null}
         </div>
-        <p className="text-sm text-muted-foreground">{client.description}</p>
+        <p className="text-[13px] text-muted-foreground">
+          {client.description}
+        </p>
       </div>
       {!recipe ? (
         <Callout tone="info">
@@ -235,21 +232,17 @@ function ToolDetail({
               <div className="mb-2 text-xs text-muted-foreground">
                 Values to enter
               </div>
-              <dl className="grid grid-cols-[minmax(110px,max-content)_1fr_auto] items-center gap-x-4 rounded-lg border border-line">
-                {recipe.fields.map((field) => (
-                  <React.Fragment key={field.label}>
-                    <dt className="border-b border-line py-1.5 pl-3 text-[13px] text-text-2 last-of-type:border-0">
-                      {field.label}
-                    </dt>
-                    <dd className="m-0 min-w-0 border-b border-line py-1.5 font-mono text-[12.5px] break-all">
+              <Facts
+                items={recipe.fields.map((field) => [
+                  field.label,
+                  <span key={field.label} className="flex items-center gap-2">
+                    <Mono className="min-w-0 flex-1 text-[12.5px]">
                       {field.value}
-                    </dd>
-                    <dd className="m-0 border-b border-line pr-1">
-                      <CopyButton value={field.value} label={field.label} />
-                    </dd>
-                  </React.Fragment>
-                ))}
-              </dl>
+                    </Mono>
+                    <CopyButton value={field.value} label={field.label} />
+                  </span>,
+                ])}
+              />
             </div>
           ) : null}
           <div>
@@ -341,7 +334,7 @@ export function ConnectView({
           <ToolDetail client={client} endpoint={endpoint} />
         </div>
       ) : (
-        <section className="p-5 text-sm text-muted-foreground">
+        <section className="p-5 text-[13px] text-muted-foreground">
           No tool can connect to this stack.
         </section>
       )}

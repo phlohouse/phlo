@@ -16,6 +16,10 @@ import { Dot, Mono } from '@/components/phlo/status'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
+import { DataTable } from '@/components/ui/table'
+import { Notice, Said } from '@/components/ui/notice'
+import { Facts } from '@/components/ui/facts'
+import { SidePanel } from '@/components/ui/side'
 import { engineLabelFor, useQueryEngines } from './engine-label'
 import type { CellState, NotebookCell } from '@/lib/notebook'
 import type {
@@ -34,9 +38,6 @@ export type HistoryEntry = {
   at: number
 }
 
-const th =
-  'sticky top-0 h-8 border-b border-line bg-card px-3 text-left text-xs font-normal whitespace-nowrap text-muted-foreground'
-const td = 'h-8 border-b border-line-soft px-3 whitespace-nowrap'
 const clock = new Intl.DateTimeFormat(undefined, {
   hour: '2-digit',
   minute: '2-digit',
@@ -93,50 +94,35 @@ function VariablesTable({
       </Empty>
     )
   return (
-    <table
-      className="w-full border-separate border-spacing-0 text-[12.5px]"
-      aria-label="Kernel variables"
-    >
-      <thead>
-        <tr>
-          {['Name', 'Type', 'Shape', 'From', 'Preview'].map((name) => (
-            <th key={name} scope="col" className={th}>
-              {name}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {variables.map((variable) => {
-          const cell = producedBy.get(variable.name)
-          return (
-            <tr key={variable.name}>
-              <td className={cn(td, 'font-mono font-medium text-foreground')}>
-                {variable.name}
-              </td>
-              <td className={cn(td, 'font-mono text-[12px] text-text-2')}>
-                {variable.type}
-              </td>
-              <td className={cn(td, 'text-text-2')}>{variable.shape ?? '–'}</td>
-              <td className={cn(td, 'text-text-2')}>
-                {cell
-                  ? cellLabel(cell, engineLabelFor(engines, cell))
-                  : 'Python'}
-              </td>
-              <td
-                className={cn(
-                  td,
-                  'max-w-[360px] truncate font-mono text-[12px] text-muted-foreground',
-                )}
-                title={variable.preview ?? ''}
-              >
-                {variable.preview}
-              </td>
-            </tr>
-          )
-        })}
-      </tbody>
-    </table>
+    <DataTable
+      label="Kernel variables"
+      fills
+      rows={variables}
+      rowKey={(variable) => variable.name}
+      columns={[
+        { key: 'name', head: 'Name', kind: 'code', cell: (item) => item.name },
+        { key: 'type', head: 'Type', kind: 'code', cell: (item) => item.type },
+        { key: 'shape', head: 'Shape', cell: (item) => item.shape ?? '–' },
+        {
+          key: 'from',
+          head: 'From',
+          cell: (item) => {
+            const cell = producedBy.get(item.name)
+            return cell
+              ? cellLabel(cell, engineLabelFor(engines, cell))
+              : 'Python'
+          },
+        },
+        {
+          key: 'preview',
+          head: 'Preview',
+          kind: 'code',
+          className: 'text-muted-foreground',
+          title: (item) => item.preview ?? '',
+          cell: (item) => item.preview,
+        },
+      ]}
+    />
   )
 }
 
@@ -144,40 +130,36 @@ function CellHistory({ history }: { history: Array<HistoryEntry> }) {
   if (history.length === 0)
     return <Empty>No cells have run in this session.</Empty>
   return (
-    <table
-      className="w-full border-separate border-spacing-0 text-[12.5px]"
-      aria-label="Cell history"
-    >
-      <thead>
-        <tr>
-          {['Cell', 'Result', 'Took', 'At'].map((name) => (
-            <th key={name} scope="col" className={th}>
-              {name}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {history.map((entry) => (
-          <tr key={entry.key}>
-            <td className={cn(td, 'font-mono text-foreground')}>
-              <a href={`#cell-${entry.cell}`} className="hover:underline">
-                {entry.label}
-              </a>
-            </td>
-            <td className={td}>
-              <StatusCell status={entry.status} />
-            </td>
-            <td className={cn(td, 'text-text-2')}>
-              {entry.ms === undefined ? '–' : `${entry.ms} ms`}
-            </td>
-            <td className={cn(td, 'text-muted-foreground')}>
-              {clock.format(entry.at)}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <DataTable
+      label="Cell history"
+      fills
+      rows={history}
+      rowKey={(entry) => entry.key}
+      columns={[
+        {
+          key: 'cell',
+          head: 'Cell',
+          kind: 'code',
+          cell: (entry) => (
+            <a href={`#cell-${entry.cell}`} className="hover:underline">
+              {entry.label}
+            </a>
+          ),
+        },
+        {
+          key: 'result',
+          head: 'Result',
+          cell: (entry) => <StatusCell status={entry.status} />,
+        },
+        {
+          key: 'took',
+          head: 'Took',
+          kind: 'number',
+          cell: (entry) => (entry.ms === undefined ? '–' : `${entry.ms} ms`),
+        },
+        { key: 'at', head: 'At', cell: (entry) => clock.format(entry.at) },
+      ]}
+    />
   )
 }
 
@@ -261,51 +243,42 @@ function NotebookRunsTable({
       ) : runs.items.length === 0 ? (
         <Empty>No background or scheduled runs yet.</Empty>
       ) : (
-        <table
-          className="w-full border-separate border-spacing-0 text-[12.5px]"
-          aria-label="Notebook runs"
-        >
-          <thead>
-            <tr>
-              {['Started', 'Trigger', 'Result', 'Took', 'By', 'Detail'].map(
-                (name) => (
-                  <th key={name} scope="col" className={th}>
-                    {name}
-                  </th>
-                ),
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {runs.items.map((run) => (
-              <tr key={run.id}>
-                <td className={cn(td, 'text-text-2')}>
-                  {stamp.format(new Date(run.started_at))}
-                </td>
-                <td className={cn(td, 'text-text-2')}>
-                  {run.trigger === 'schedule' ? 'Schedule' : 'Manual'} ·{' '}
-                  {run.env}
-                </td>
-                <td className={td}>
-                  <StatusCell status={run.status} />
-                </td>
-                <td className={cn(td, 'text-text-2')}>{runDuration(run)}</td>
-                <td className={cn(td, 'text-text-2')}>{run.actor}</td>
-                <td
-                  className={cn(
-                    td,
-                    'max-w-[360px] truncate text-muted-foreground',
-                  )}
-                  title={runFailure(run, cells)}
-                >
-                  {run.status === 'running'
-                    ? `${run.cells.length} cells done`
-                    : runFailure(run, cells) || `${run.cells.length} cells`}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable
+          label="Notebook runs"
+          fills
+          rows={runs.items}
+          rowKey={(run) => run.id}
+          columns={[
+            {
+              key: 'started',
+              head: 'Started',
+              cell: (run) => stamp.format(new Date(run.started_at)),
+            },
+            {
+              key: 'trigger',
+              head: 'Trigger',
+              cell: (run) =>
+                `${run.trigger === 'schedule' ? 'Schedule' : 'Manual'} · ${run.env}`,
+            },
+            {
+              key: 'result',
+              head: 'Result',
+              cell: (run) => <StatusCell status={run.status} />,
+            },
+            { key: 'took', head: 'Took', kind: 'number', cell: runDuration },
+            { key: 'by', head: 'By', cell: (run) => run.actor },
+            {
+              key: 'detail',
+              head: 'Detail',
+              className: 'text-muted-foreground',
+              title: (run) => runFailure(run, cells),
+              cell: (run) =>
+                run.status === 'running'
+                  ? `${run.cells.length} cells done`
+                  : runFailure(run, cells) || `${run.cells.length} cells`,
+            },
+          ]}
+        />
       )}
     </div>
   )
@@ -345,56 +318,54 @@ function Lineage({
     )
   }
   return (
-    <table
-      className="w-full border-separate border-spacing-0 text-[12.5px]"
-      aria-label="Lineage"
-    >
-      <thead>
-        <tr>
-          {['Reads', 'Produced by', 'Kind'].map((name) => (
-            <th key={name} scope="col" className={th}>
-              {name}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {reads.map((table) => {
-          const asset = producer(table)
-          return (
-            <tr key={table}>
-              <td className={cn(td, 'font-mono text-foreground')}>
-                <span className="inline-flex items-center gap-1.5">
-                  <span aria-hidden className="size-2 rounded-[2px] bg-gold" />
-                  {table}
-                </span>
-              </td>
-              <td className={cn(td, 'text-text-2')}>
-                {found === 'loading' ? (
-                  <Loader2Icon className="size-3 animate-spin" />
-                ) : asset ? (
-                  <Link
-                    to="/assets/$assetId"
-                    params={{ assetId: asset.id }}
-                    search={{ env }}
-                    className="font-mono text-link hover:underline"
-                  >
-                    {asset.key.join('/')}
-                  </Link>
-                ) : found === 'failed' ? (
-                  'Assets could not be read'
-                ) : (
-                  'No Phlo asset writes this table'
-                )}
-              </td>
-              <td className={cn(td, 'text-muted-foreground')}>
-                {asset?.compute_kind ?? ''}
-              </td>
-            </tr>
-          )
-        })}
-      </tbody>
-    </table>
+    <DataTable
+      label="Lineage"
+      fills
+      rows={reads}
+      rowKey={(table) => table}
+      columns={[
+        {
+          key: 'reads',
+          head: 'Reads',
+          kind: 'code',
+          cell: (table) => (
+            <span className="inline-flex items-center gap-1.5">
+              <span aria-hidden className="size-2 rounded-[2px] bg-gold" />
+              {table}
+            </span>
+          ),
+        },
+        {
+          key: 'producer',
+          head: 'Produced by',
+          cell: (table) => {
+            const asset = producer(table)
+            if (found === 'loading')
+              return <Loader2Icon className="size-3 animate-spin" />
+            if (asset)
+              return (
+                <Link
+                  to="/assets/$assetId"
+                  params={{ assetId: asset.id }}
+                  search={{ env }}
+                  className="font-mono text-link hover:underline"
+                >
+                  {asset.key.join('/')}
+                </Link>
+              )
+            return found === 'failed'
+              ? 'Assets could not be read'
+              : 'No Phlo asset writes this table'
+          },
+        },
+        {
+          key: 'kind',
+          head: 'Kind',
+          className: 'text-muted-foreground',
+          cell: (table) => producer(table)?.compute_kind ?? '',
+        },
+      ]}
+    />
   )
 }
 
@@ -517,13 +488,12 @@ export function NotebookOutline({
     ],
   ]
   return (
-    <aside
+    <SidePanel
+      from="xl"
       aria-label="Outline"
-      className="hidden w-[200px] shrink-0 overflow-y-auto border-l border-line px-3 py-4 xl:block"
+      className="hidden gap-0 xl:flex xl:w-[200px] xl:px-3"
     >
-      <div className="pb-2 text-[11px] font-medium tracking-wide text-faint uppercase">
-        Outline
-      </div>
+      <div className="pb-2 text-[12.5px] text-muted-foreground">Outline</div>
       <ul className="flex flex-col gap-0.5">
         {outline(cells).map((item, index) => (
           <li key={`${item.id}-${index}`}>
@@ -547,18 +517,11 @@ export function NotebookOutline({
           </li>
         ))}
       </ul>
-      <div className="mt-5 pb-2 text-[11px] font-medium tracking-wide text-faint uppercase">
+      <div className="mt-5 pb-2 text-[12.5px] text-muted-foreground">
         This notebook
       </div>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1.5 text-[12.5px]">
-        {facts.map(([label, value]) => (
-          <React.Fragment key={label}>
-            <dt className="text-muted-foreground">{label}</dt>
-            <dd className="truncate text-right text-text-2">{value}</dd>
-          </React.Fragment>
-        ))}
-      </dl>
-    </aside>
+      <Facts items={facts.map(([label, value]) => [label, value] as const)} />
+    </SidePanel>
   )
 }
 
@@ -575,26 +538,19 @@ export function SaveStatus({
 }) {
   if (state === 'conflict')
     return (
-      <span
-        role="alert"
-        className="inline-flex items-center gap-1.5 text-bad-text"
-      >
+      <Said tone="bad" as="span" className="inline-flex items-center gap-1.5">
         Someone changed this file since you opened it.
-        <button
-          type="button"
-          onClick={onReload}
-          className="text-link underline underline-offset-2"
-        >
+        <Button variant="link" onClick={onReload}>
           Reload it
-        </button>
+        </Button>
         (your edits here will be lost)
-      </span>
+      </Said>
     )
   if (state === 'error')
     return (
-      <span role="alert" className="text-bad-text">
+      <Said tone="bad" as="span">
         Not saved. {error}
-      </span>
+      </Said>
     )
   if (state === 'saving') return <span>Saving…</span>
   return <span>{dirty ? 'Unsaved changes · ⌘S to save' : 'Saved'}</span>
@@ -609,17 +565,9 @@ export function KernelNotice({
 }) {
   if (!message) return null
   return (
-    <div
-      role="status"
-      className={cn(
-        'shrink-0 border-b px-4 py-2 text-[12.5px] lg:pl-5',
-        disabled
-          ? 'border-warn-soft bg-warn-wash text-warn-ink'
-          : 'border-line bg-raised text-text-2',
-      )}
-    >
+    <Notice strip tone={disabled ? 'warn' : 'quiet'}>
       {/* The reason is next to Run all; this says what still works. */}
       {disabled ? 'You can still read, edit and save notebooks.' : message}
-    </div>
+    </Notice>
   )
 }

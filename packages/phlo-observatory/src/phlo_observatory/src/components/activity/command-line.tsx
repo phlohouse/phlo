@@ -1,6 +1,7 @@
 /** A command to run in a terminal, with a button that copies it. */
 import * as React from 'react'
 import { CheckIcon, CopyIcon } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 
 export function CommandLine({ command }: { command: string }) {
   const [copied, setCopied] = React.useState(false)
@@ -12,8 +13,9 @@ export function CommandLine({ command }: { command: string }) {
       <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap">
         {command}
       </code>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="icon-sm"
         aria-label={copied ? 'Copied' : 'Copy the command'}
         onClick={() =>
           void navigator.clipboard.writeText(command).then(
@@ -25,14 +27,13 @@ export function CommandLine({ command }: { command: string }) {
             () => undefined,
           )
         }
-        className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-soft hover:text-foreground"
       >
         {copied ? (
           <CheckIcon className="size-3.5" />
         ) : (
           <CopyIcon className="size-3.5" />
         )}
-      </button>
+      </Button>
     </div>
   )
 }

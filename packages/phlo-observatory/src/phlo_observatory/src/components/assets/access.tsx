@@ -8,11 +8,16 @@ import {
   restrictedReaders,
 } from '@/lib/table-access'
 import { moment, useTimeZone } from '@/lib/time'
-import { Eyebrow, KeyValues } from '@/components/phlo/page'
 import { Mono } from '@/components/phlo/status'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { DataTable } from '@/components/ui/table'
+import { Heading } from '@/components/ui/heading'
+import { Notice } from '@/components/ui/notice'
+import { SidePanel } from '@/components/ui/side'
+import { Facts } from '@/components/ui/facts'
+import { Labelled } from '@/components/ui/field'
 import type { ColumnAccess } from '@/lib/table-access'
 import type {
   ApiAssetDetail,
@@ -51,7 +56,9 @@ function Surfaces({ data }: { data: TableAccess }) {
   )
   return (
     <div className="flex flex-col gap-3">
-      <Eyebrow>Where this holds</Eyebrow>
+      <Heading level={3} size="label">
+        Where this holds
+      </Heading>
       {enforcers.map((enforcer) => (
         <div
           key={enforcer.engine}
@@ -92,7 +99,7 @@ function Surfaces({ data }: { data: TableAccess }) {
         </span>
       ) : null}
       {data.unenforced_engines.length ? (
-        <div className="flex flex-col gap-1.5 rounded-[10px] bg-warn-soft p-3 text-[12.5px] text-warn-ink">
+        <Notice tone="warn" className="flex flex-col gap-1.5">
           <span className="font-medium">Not hidden everywhere</span>
           <span>
             {data.unenforced_engines.join(', ')}{' '}
@@ -100,7 +107,7 @@ function Surfaces({ data }: { data: TableAccess }) {
             anything. Whoever reads this data there, such as from a published
             copy, sees all of it.
           </span>
-        </div>
+        </Notice>
       ) : null}
     </div>
   )
@@ -114,9 +121,10 @@ function UserCheck({ policy, data }: { policy: Policy; data: TableAccess }) {
   )
   return (
     <div className="flex flex-col gap-2.5">
-      <Eyebrow>See what one person gets</Eyebrow>
-      <label className="flex flex-col gap-1.5 text-[13px] text-muted-foreground">
-        <span>Their user name</span>
+      <Heading level={3} size="label">
+        See what one person gets
+      </Heading>
+      <Labelled label="Their user name">
         <Input
           value={user}
           onChange={(event) => setUser(event.target.value)}
@@ -124,24 +132,34 @@ function UserCheck({ policy, data }: { policy: Policy; data: TableAccess }) {
           className="max-w-[320px] font-mono"
           aria-label="Their user name"
         />
-      </label>
+      </Labelled>
       {name ? (
-        <div role="table" aria-label={`What ${name} sees`}>
-          {surfaces.map((surface) => {
-            const restricted = isRestricted(policy, name, surface.applies_to)
-            const denied =
-              surface.applies_to === 'listed_users' &&
-              data.allow_listed_denied.includes(name)
-            return (
-              <div
-                role="row"
-                key={`${surface.enforcer.engine}:${surface.name}`}
-                className="grid h-10 grid-cols-[minmax(0,1fr)_190px] items-center gap-x-3.5 border-b border-line-soft text-[13.5px] last:border-0"
-              >
-                <Mono role="cell" className="truncate">
-                  {surface.name}
-                </Mono>
-                <span role="cell">
+        <DataTable
+          label={`What ${name} sees`}
+          rows={surfaces}
+          rowKey={(surface) => `${surface.enforcer.engine}:${surface.name}`}
+          columns={[
+            {
+              key: 'place',
+              head: 'Reading through',
+              kind: 'code',
+              title: (surface) => surface.name,
+              cell: (surface) => surface.name,
+            },
+            {
+              key: 'sees',
+              head: 'Sees',
+              width: '190px',
+              cell: (surface) => {
+                const restricted = isRestricted(
+                  policy,
+                  name,
+                  surface.applies_to,
+                )
+                const denied =
+                  surface.applies_to === 'listed_users' &&
+                  data.allow_listed_denied.includes(name)
+                return (
                   <Badge variant={restricted || denied ? 'ok' : 'warn'}>
                     {denied
                       ? 'No access'
@@ -149,11 +167,11 @@ function UserCheck({ policy, data }: { policy: Policy; data: TableAccess }) {
                         ? restrictedLabel(policy)
                         : 'Everything'}
                   </Badge>
-                </span>
-              </div>
-            )
-          })}
-        </div>
+                )
+              },
+            },
+          ]}
+        />
       ) : null}
     </div>
   )
@@ -182,100 +200,85 @@ function AccessSummary({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="m-0 text-sm font-medium">Who sees what</h3>
+        <Heading level={3}>Who sees what</Heading>
         <Badge variant={badge.variant}>{badge.label}</Badge>
       </div>
       <span className="text-[13px] text-muted-foreground">
         {summary(data, policy)}
       </span>
       {data.message ? (
-        <p
-          role="alert"
-          className="m-0 rounded-[10px] bg-bad-soft px-3 py-2 font-mono text-[12.5px] text-bad-ink"
-        >
+        <Notice tone="bad" as="p">
           {data.message}
-        </p>
+        </Notice>
       ) : null}
-    </div>
-  )
-}
-
-const columnGrid =
-  'grid grid-cols-[170px_110px_minmax(0,1fr)_130px] items-center gap-x-3.5 border-b border-line-soft'
-
-function ColumnRow({ row }: { row: ColumnAccess }) {
-  return (
-    <div
-      role="row"
-      className={cn(columnGrid, 'min-h-10 py-1.5 text-[13.5px] last:border-0')}
-    >
-      <span role="cell" className="flex min-w-0 flex-col">
-        <Mono className="truncate">{row.name}</Mono>
-        {!row.observed ? (
-          <span className="text-[11.5px] text-warn-ink">
-            Not a column of this table
-          </span>
-        ) : null}
-      </span>
-      <Mono role="cell" className="truncate text-muted-foreground">
-        {row.type ?? 'Unknown'}
-      </Mono>
-      <span role="cell" className="flex min-w-0 items-center gap-2">
-        {row.mask ? (
-          <>
-            <Badge variant="info" size="sm">
-              Hidden
-            </Badge>
-            <Mono className="text-[12.5px] [overflow-wrap:anywhere]">
-              {row.mask}
-            </Mono>
-          </>
-        ) : (
-          <span className="text-muted-foreground">The value</span>
-        )}
-      </span>
-      <span role="cell" className="text-muted-foreground">
-        The value
-      </span>
     </div>
   )
 }
 
 function ColumnTable({ rows }: { rows: Array<ColumnAccess> }) {
   return (
-    <div
-      role="table"
-      aria-label="Column access"
-      tabIndex={0}
-      className="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-    >
-      <div className="min-w-[620px]">
-        <div
-          role="row"
-          className={cn(columnGrid, 'h-8 text-xs text-muted-foreground')}
-        >
-          <span role="columnheader">Column</span>
-          <span role="columnheader">Type</span>
-          <span role="columnheader">Hidden from some</span>
-          <span role="columnheader">Everyone else</span>
-        </div>
-        {rows.map((row) => (
-          <ColumnRow key={row.name} row={row} />
-        ))}
-        {!rows.length ? (
-          <p className="px-4 py-3 text-sm text-muted-foreground">
-            phlo hasn’t read its columns yet.
-          </p>
-        ) : null}
-      </div>
-    </div>
+    <DataTable
+      label="Column access"
+      rows={rows}
+      rowKey={(row) => row.name}
+      empty="phlo hasn’t read its columns yet."
+      columns={[
+        {
+          key: 'name',
+          head: 'Column',
+          kind: 'code',
+          title: (row) => row.name,
+          cell: (row) => (
+            <>
+              {row.name}
+              {!row.observed ? (
+                <span className="block font-sans text-xs text-warn-ink">
+                  Not a column of this table
+                </span>
+              ) : null}
+            </>
+          ),
+        },
+        {
+          key: 'type',
+          head: 'Type',
+          kind: 'code',
+          className: 'text-muted-foreground',
+          cell: (row) => row.type ?? 'Unknown',
+        },
+        {
+          key: 'hidden',
+          head: 'Hidden from some',
+          wrap: true,
+          cell: (row) =>
+            row.mask ? (
+              <span className="flex items-center gap-2">
+                <Badge variant="info" size="sm">
+                  Hidden
+                </Badge>
+                <Mono className="text-[12.5px]">{row.mask}</Mono>
+              </span>
+            ) : (
+              <span className="text-muted-foreground">The value</span>
+            ),
+        },
+        {
+          key: 'others',
+          head: 'Everyone else',
+          className: 'text-muted-foreground',
+          cell: () => 'The value',
+        },
+      ]}
+    />
   )
 }
 
 function RowFilter({ policy }: { policy: Policy }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <Eyebrow>Rows</Eyebrow>
+      <Heading level={3} size="label">
+        Rows
+      </Heading>
       {policy.row_filter ? (
         <span className="text-[13.5px]">
           Those people only see rows where{' '}
@@ -296,7 +299,9 @@ function RowFilter({ policy }: { policy: Policy }) {
 function PolicyUsers({ policy }: { policy: Policy }) {
   return (
     <div className="flex flex-col gap-2">
-      <Eyebrow>{policy.users ? 'Hidden from' : 'Who sees everything'}</Eyebrow>
+      <Heading level={3} size="label">
+        {policy.users ? 'Hidden from' : 'Who sees everything'}
+      </Heading>
       <div className="flex flex-wrap gap-1.5">
         {(policy.users ?? policy.except_users ?? []).map((user) => (
           <Badge key={user} variant="outline">
@@ -341,7 +346,9 @@ function AllowLists({ data }: { data: TableAccess }) {
     ) : null
   return (
     <div className="flex flex-col gap-2">
-      <Eyebrow>Who can read it at all</Eyebrow>
+      <Heading level={3} size="label">
+        Who can read it at all
+      </Heading>
       {group('Can read this table', data.allow_listed_readers)}
       {group('Cannot read this table', data.allow_listed_denied)}
       <span className="text-[12.5px] text-muted-foreground">
@@ -374,8 +381,10 @@ function Use({
       : 'Not known'
   return (
     <div className="flex flex-col gap-2">
-      <Eyebrow>How much it’s used</Eyebrow>
-      <KeyValues
+      <Heading level={3} size="label">
+        How much it’s used
+      </Heading>
+      <Facts
         keyWidth={150}
         className="text-[13px]"
         items={[
@@ -430,7 +439,7 @@ export function AccessTab({
           </p>
         )}
       </section>
-      <aside className="flex flex-col gap-[22px] border-t border-line px-4 py-6 lg:border-t-0 lg:border-l lg:px-[22px]">
+      <SidePanel>
         {policy ? <PolicyUsers policy={policy} /> : null}
         {data ? (
           <>
@@ -439,7 +448,7 @@ export function AccessTab({
           </>
         ) : null}
         <Use opened={opened} queries={queries} />
-      </aside>
+      </SidePanel>
     </div>
   )
 }

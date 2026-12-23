@@ -3,8 +3,9 @@ import * as React from 'react'
 import { getTransformSource } from '@/lib/data/api/transform-editor'
 import { PageHeader } from '@/components/phlo/page'
 import { Mono } from '@/components/phlo/status'
-import { ActionButton as Button } from '@/components/phlo/action-button'
+import { ActionButton } from '@/components/phlo/action-button'
 import { Badge } from '@/components/ui/badge'
+import { Said } from '@/components/ui/notice'
 import type { TransformSource } from '@/lib/data/api/transform-editor'
 import type { TransformModel } from '@/lib/data/api/transform'
 
@@ -66,9 +67,9 @@ export function TransformSourceView({
         crumbs={[{ label: 'Transform', to: '/transform' }]}
         meta={`Project file · ${env}`}
         actions={
-          <Button variant="outline" onClick={onClose}>
+          <ActionButton variant="outline" onClick={onClose}>
             Workspace
-          </Button>
+          </ActionButton>
         }
       />
       <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3 text-xs text-muted-foreground">
@@ -79,13 +80,11 @@ export function TransformSourceView({
         </span>
       </div>
       {result.state === 'loading' ? (
-        <p role="status" className="p-5 text-sm text-muted-foreground">
-          Reading {path}…
-        </p>
+        <Said className="p-5">Reading {path}…</Said>
       ) : result.state === 'unavailable' ? (
-        <p role="alert" className="m-0 p-5 text-sm text-bad-text">
+        <Said tone="bad" className="p-5">
           {result.message}
-        </p>
+        </Said>
       ) : (
         <pre
           role="region"

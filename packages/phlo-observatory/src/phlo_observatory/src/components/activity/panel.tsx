@@ -2,6 +2,7 @@
 import { Link } from '@tanstack/react-router'
 import { ChevronRightIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { Heading } from '@/components/ui/heading'
 import type * as React from 'react'
 import type { Env } from '@/lib/data/types'
 
@@ -33,7 +34,7 @@ export function FactPanel({
 }) {
   return (
     <Panel className="flex min-w-0 flex-col gap-1.5 p-4">
-      <h2 className="m-0 text-[13px] font-normal text-muted-foreground">
+      <Heading level={2} size="label">
         {to ? (
           <Link
             to={to}
@@ -46,8 +47,8 @@ export function FactPanel({
         ) : (
           label
         )}
-      </h2>
-      <div className="text-sm font-medium break-words">{fact}</div>
+      </Heading>
+      <div className="text-[13px] font-medium break-words">{fact}</div>
       {children}
     </Panel>
   )
@@ -62,9 +63,9 @@ export function PageTitle({
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <h2 className="m-0 text-lg leading-tight font-semibold tracking-[-0.01em] text-balance">
+      <Heading level={2} size="page">
         {title}
-      </h2>
+      </Heading>
       {children ? (
         <p className="m-0 max-w-[90ch] text-[13px] leading-normal text-text-2">
           {children}

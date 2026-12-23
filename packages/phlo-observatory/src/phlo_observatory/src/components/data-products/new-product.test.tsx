@@ -71,9 +71,10 @@ describe('new product review', () => {
       'New owner',
     )
     expect(
-      screen.getByLabelText<HTMLInputElement>('gold.batch_release_metrics')
-        .checked,
-    ).toBe(true)
+      screen
+        .getByRole('checkbox', { name: 'gold.batch_release_metrics' })
+        .getAttribute('aria-checked'),
+    ).toBe('true')
     fireEvent.click(screen.getByRole('button', { name: 'Review draft' }))
     await userEvent.click(
       screen.getByRole('button', { name: 'Save draft product' }),
@@ -114,7 +115,9 @@ describe('new product review', () => {
       ['Purpose and scope', 'Synthetic fixture scope.'],
     ])
       fireEvent.change(screen.getByLabelText(label), { target: { value } })
-    fireEvent.click(screen.getByLabelText('gold.batch_release_metrics'))
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'gold.batch_release_metrics' }),
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Review draft' }))
     expect(createDataProduct).not.toHaveBeenCalled()
     expect(

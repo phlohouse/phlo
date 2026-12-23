@@ -5,6 +5,16 @@ import { DownloadIcon } from 'lucide-react'
 import { getLoads } from '@/lib/data/api/loads'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { DataTable } from '@/components/ui/table'
+import { Said } from '@/components/ui/notice'
+import { SidePanel } from '@/components/ui/side'
+import { Heading } from '@/components/ui/heading'
+import { Input } from '@/components/ui/input'
+import { FactGrid } from '@/components/ui/facts'
+import { Mono } from '@/components/phlo/status'
+import { Select } from '@/components/ui/select'
+import { Labelled } from '@/components/ui/field'
+import { Fold } from '@/components/ui/fold'
 import type { LoadObservation, LoadsPage } from '@/lib/data/api/loads'
 
 function statusLabel(status: string) {
@@ -117,42 +127,41 @@ function PagedLoadsInventory({ initial }: { initial: LoadsPage }) {
     <div className="grid min-h-0 min-w-0 flex-1 overflow-y-auto xl:grid-cols-[minmax(0,1fr)_340px]">
       <section aria-label="Load inventory" className="min-w-0 space-y-4 p-5">
         <div className="flex flex-wrap items-end gap-3">
-          <label className="grid gap-1 text-xs text-muted-foreground">
-            Source
-            <select
+          <Labelled label="Source">
+            <Select
+              aria-label="Source"
               value={source}
-              onChange={(e) => setSource(e.target.value)}
-              className="rounded-md border border-line bg-background px-3 py-2 text-sm text-foreground"
-            >
-              <option value="all">All sources</option>
-              {sources.map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
-          </label>
-          <label className="grid gap-1 text-xs text-muted-foreground">
-            Status
-            <select
+              onValueChange={setSource}
+              options={[
+                { value: 'all', label: 'All sources' },
+                ...sources.map((value) => ({ value, label: value })),
+              ]}
+            />
+          </Labelled>
+          <Labelled label="Status">
+            <Select
+              aria-label="Status"
               value={status}
-              onChange={(e) => setStatus(e.target.value)}
-              className="rounded-md border border-line bg-background px-3 py-2 text-sm text-foreground"
-            >
-              <option value="all">All statuses</option>
-              {statuses.map((value) => (
-                <option key={value} value={value}>
-                  {statusLabel(value)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="grid min-w-0 flex-1 basis-48 gap-1 text-xs text-muted-foreground">
-            Find a file, table or run
-            <input
+              onValueChange={setStatus}
+              options={[
+                { value: 'all', label: 'All statuses' },
+                ...statuses.map((value) => ({
+                  value,
+                  label: statusLabel(value),
+                })),
+              ]}
+            />
+          </Labelled>
+          <Labelled
+            label="Find a file, table or run"
+            className="flex-1 basis-48"
+          >
+            <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="min-w-0 rounded-md border border-line bg-background px-3 py-2 text-sm text-foreground"
+              className="min-w-0"
             />
-          </label>
+          </Labelled>
           <Button
             variant="outline"
             onClick={() => exportObservations(data, items, pages)}
@@ -169,85 +178,82 @@ function PagedLoadsInventory({ initial }: { initial: LoadsPage }) {
           are not added together.
         </p>
         {items.length ? (
-          <div className="max-w-full overflow-x-auto rounded-lg border border-line">
-            <table className="w-full min-w-[780px] text-left text-xs">
-              <thead className="border-b border-line bg-raised text-muted-foreground">
-                <tr>
-                  {[
-                    'File or observation',
-                    'Source',
-                    'Observed',
-                    'Rows',
-                    'Size',
-                    'Into',
-                    'Status',
-                  ].map((name) => (
-                    <th key={name} className="px-3 py-3 font-normal">
-                      {name}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {items.map((item) => (
-                  <tr
-                    key={item.id}
-                    className={
-                      selected?.id === item.id
-                        ? 'bg-primary-soft'
-                        : 'hover:bg-raised'
-                    }
-                  >
-                    <td className="px-3 py-3">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedId(item.id)}
-                        aria-pressed={selected?.id === item.id}
-                        className="text-left text-link underline-offset-4 hover:underline"
-                      >
-                        <span className="block max-w-60 truncate font-mono">
-                          {item.upload_filename ?? item.name}
-                        </span>
-                        <span className="text-[11px] text-muted-foreground">
-                          {item.evidence_kind === 'ingestion_run'
-                            ? 'Ingestion run · file not recorded'
-                            : item.evidence_kind === 'csv_attempt'
-                              ? 'Prior CSV attempt'
-                              : 'Private CSV receipt'}
-                        </span>
-                      </button>
-                    </td>
-                    <td className="px-3 py-3">{item.source}</td>
-                    <td className="px-3 py-3 whitespace-nowrap">
-                      {item.observed_at
-                        ? new Date(item.observed_at).toLocaleString()
-                        : 'Not recorded'}
-                      <span className="block text-[11px] text-muted-foreground">
-                        {item.timestamp_basis?.replaceAll('_', ' ') ??
-                          'Timestamp basis not recorded'}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3 tabular-nums">
-                      {item.rows?.toLocaleString() ?? 'Not recorded'}
-                    </td>
-                    <td className="px-3 py-3 whitespace-nowrap">
-                      {formatBytes(item.byte_count)}
-                    </td>
-                    <td className="max-w-48 truncate px-3 py-3 font-mono">
-                      {item.relation ?? 'Not recorded'}
-                    </td>
-                    <td className="px-3 py-3">
-                      <Badge variant={statusVariant(item.status)}>
-                        {statusLabel(item.status)}
-                      </Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            label="Loads"
+            rows={items}
+            rowKey={(item) => item.id}
+            isSelected={(item) => selected?.id === item.id}
+            columns={[
+              {
+                key: 'name',
+                head: 'File or observation',
+                cell: (item) => (
+                  <>
+                    <Button
+                      variant="link"
+                      onClick={() => setSelectedId(item.id)}
+                      aria-pressed={selected?.id === item.id}
+                      className="block max-w-60 truncate font-mono text-[12.5px]"
+                    >
+                      {item.upload_filename ?? item.name}
+                    </Button>
+                    <span className="block text-xs text-muted-foreground">
+                      {item.evidence_kind === 'ingestion_run'
+                        ? 'Ingestion run · file not recorded'
+                        : item.evidence_kind === 'csv_attempt'
+                          ? 'Prior CSV attempt'
+                          : 'Private CSV receipt'}
+                    </span>
+                  </>
+                ),
+              },
+              { key: 'source', head: 'Source', cell: (item) => item.source },
+              {
+                key: 'observed',
+                head: 'Observed',
+                cell: (item) => (
+                  <>
+                    {item.observed_at
+                      ? new Date(item.observed_at).toLocaleString()
+                      : 'Not recorded'}
+                    <span className="block text-xs text-muted-foreground">
+                      {item.timestamp_basis?.replaceAll('_', ' ') ??
+                        'Timestamp basis not recorded'}
+                    </span>
+                  </>
+                ),
+              },
+              {
+                key: 'rows',
+                head: 'Rows',
+                kind: 'number',
+                cell: (item) => item.rows?.toLocaleString() ?? 'Not recorded',
+              },
+              {
+                key: 'size',
+                head: 'Size',
+                kind: 'number',
+                cell: (item) => formatBytes(item.byte_count),
+              },
+              {
+                key: 'into',
+                head: 'Into',
+                kind: 'code',
+                cell: (item) => item.relation ?? 'Not recorded',
+              },
+              {
+                key: 'status',
+                head: 'Status',
+                cell: (item) => (
+                  <Badge variant={statusVariant(item.status)}>
+                    {statusLabel(item.status)}
+                  </Badge>
+                ),
+              },
+            ]}
+          />
         ) : (
-          <p className="rounded-lg border border-line p-6 text-sm">
+          <p className="rounded-lg border border-line p-6 text-[13px]">
             No authorized observations match these filters.
           </p>
         )}
@@ -264,26 +270,19 @@ function PagedLoadsInventory({ initial }: { initial: LoadsPage }) {
                   ? 'Retry loading observations'
                   : 'Load more observations'}
             </Button>
-            <p role="status" className="m-0 text-xs text-muted-foreground">
+            <Said>
               More authorized observations may exist, even when this filter has
               no matches.
-            </p>
+            </Said>
           </div>
         ) : (
-          <p role="status" className="text-xs text-muted-foreground">
+          <Said>
             No continuation is available. Coverage may still be incomplete; see
             evidence limits.
-          </p>
+          </Said>
         )}
-        {error ? (
-          <p role="alert" className="text-sm text-bad-text">
-            {error}
-          </p>
-        ) : null}
-        <details className="text-xs text-muted-foreground">
-          <summary className="cursor-pointer">
-            Evidence coverage and limits
-          </summary>
+        {error ? <Said tone="bad">{error}</Said> : null}
+        <Fold title="Evidence coverage and limits">
           <ul className="mt-3 list-disc space-y-2 pl-4">
             {data.limitations.map((text) => (
               <li key={text}>{text}</li>
@@ -292,20 +291,17 @@ function PagedLoadsInventory({ initial }: { initial: LoadsPage }) {
           <p className="mt-3">
             Inventory read at {new Date(data.observed_at).toLocaleString()}.
           </p>
-        </details>
+        </Fold>
       </section>
-      <aside
-        aria-label="Selected load evidence"
-        className="min-w-0 space-y-4 border-t border-line bg-raised p-5 xl:border-t-0 xl:border-l"
-      >
+      <SidePanel from="xl" aria-label="Selected load evidence">
         {selected ? (
           <LoadEvidence item={selected} env={data.env} />
         ) : (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-[13px] text-muted-foreground">
             Choose an observation to inspect its recorded evidence.
           </p>
         )}
-      </aside>
+      </SidePanel>
     </div>
   )
 }
@@ -343,20 +339,16 @@ function LoadEvidence({ item, env }: { item: LoadObservation; env: string }) {
       <Badge variant={statusVariant(item.status)}>
         {statusLabel(item.status)}
       </Badge>
-      <h2 className="break-all text-base font-medium">{item.name}</h2>
+      <Heading level={2}>{item.name}</Heading>
       <p className="text-xs leading-relaxed text-muted-foreground">
         {item.detail}
       </p>
-      <dl className="space-y-3 text-xs">
-        {fields.map(([name, value]) => (
-          <div key={name}>
-            <dt className="text-muted-foreground">{name}</dt>
-            <dd className="mt-1 break-all font-mono">
-              {value ?? 'Not recorded'}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <FactGrid
+        items={fields.map(
+          ([name, value]) =>
+            [name, <Mono>{value ?? 'Not recorded'}</Mono>] as const,
+        )}
+      />
       <div className="flex flex-wrap gap-3 border-t border-line pt-4 text-xs">
         <Link
           to="/assets/$assetId"

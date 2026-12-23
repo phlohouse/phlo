@@ -11,7 +11,7 @@ import { SearchBox } from '@/components/activity/search-box'
 import { PageHeader } from '@/components/phlo/page'
 import { PageSkeleton } from '@/components/phlo/states'
 import { Badge } from '@/components/ui/badge'
-import { buttonVariants } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Select } from '@/components/ui/select'
 import { Segmented } from '@/components/ui/toggle-group'
 import type * as React from 'react'
@@ -170,13 +170,13 @@ function LogsPage() {
               others.
             </Note>
           ) : (
-            <button
-              type="button"
+            <Button
+              variant="more"
               onClick={() => set({ more: true })}
-              className="block w-full cursor-pointer border-t border-line-soft px-4 py-3 text-left text-[13px] text-link lg:px-7"
+              className="lg:px-7"
             >
               Show more of the {number(logs.entry_count)} different lines
-            </button>
+            </Button>
           )
         ) : null}
         <Note>

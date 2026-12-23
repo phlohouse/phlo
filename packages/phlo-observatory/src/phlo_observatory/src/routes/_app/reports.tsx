@@ -3,6 +3,10 @@
  */
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
+import { Fold } from '@/components/ui/fold'
+import { Labelled } from '@/components/ui/field'
+import { Said } from '@/components/ui/notice'
+import { Heading } from '@/components/ui/heading'
 import { getRunReport } from '@/lib/data/api/reports'
 import { PageHeader } from '@/components/phlo/page'
 import { Input } from '@/components/ui/input'
@@ -51,13 +55,13 @@ function ReportsPage() {
         crumbs={[{ label: 'Runs', to: '/runs' }]}
       />
       <div className="min-h-0 overflow-y-auto p-4 lg:p-7">
-        <p className="text-sm text-muted-foreground">
+        <p className="text-[13px] text-muted-foreground">
           One durable project, logical run and attempt. The environment selector
           does not remap this producer-recorded identity. An orchestrator run ID
           is not assumed to be a logical run ID.
         </p>
         <form
-          className="mb-6 flex flex-wrap items-end gap-3"
+          className="my-5 flex flex-wrap items-end gap-3"
           onSubmit={(event) => {
             event.preventDefault()
             const form = new FormData(event.currentTarget)
@@ -71,16 +75,13 @@ function ReportsPage() {
             })
           }}
         >
-          <label className="text-sm">
-            Project ID
+          <Labelled label="Project ID">
             <Input name="project" defaultValue={search.project} required />
-          </label>
-          <label className="text-sm">
-            Logical run ID
+          </Labelled>
+          <Labelled label="Logical run ID">
             <Input name="run" defaultValue={search.run} required />
-          </label>
-          <label className="text-sm">
-            Attempt
+          </Labelled>
+          <Labelled label="Attempt">
             <Input
               name="attempt"
               type="number"
@@ -89,26 +90,26 @@ function ReportsPage() {
               defaultValue={search.attempt}
               required
             />
-          </label>
+          </Labelled>
           <Button type="submit">Load report</Button>
         </form>
         {data.kind === 'empty' ? (
-          <p>
+          <Said>
             Enter the exact durable run identity to inspect retained evidence.
-          </p>
+          </Said>
         ) : null}
         {data.kind === 'unavailable' ? (
-          <p role="alert">
+          <Said tone="bad">
             Report unavailable. {data.message} No partial report or success
             outcome is inferred.
-          </p>
+          </Said>
         ) : null}
         {data.kind === 'report' ? (
           <>
-            <h2 className="break-all text-lg font-medium">
+            <Heading level={2} size="page">
               {data.report.project_id} / {data.report.run_id} / attempt{' '}
               {data.report.attempt}
-            </h2>
+            </Heading>
             <p>
               Terminal outcome:{' '}
               {data.report.terminal_outcome?.status ??
@@ -120,7 +121,7 @@ function ReportsPage() {
             </p>
             {data.report.gaps.length ? (
               <section aria-label="Evidence gaps">
-                <h3 className="text-sm font-medium">Evidence gaps</h3>
+                <Heading level={3}>Evidence gaps</Heading>
                 <ul>
                   {data.report.gaps.map((gap, index) => (
                     <li key={index}>
@@ -142,17 +143,16 @@ function ReportsPage() {
                   ].includes(key),
               )
               .map(([key, value]) => (
-                <details
+                <Fold
                   key={key}
-                  className="my-3 rounded border border-line p-3"
+                  title={key.replaceAll('_', ' ')}
+                  framed
+                  className="my-3"
                 >
-                  <summary className="cursor-pointer font-medium">
-                    {key.replaceAll('_', ' ')}
-                  </summary>
                   <pre className="overflow-x-auto text-xs">
                     {JSON.stringify(value, null, 2)}
                   </pre>
-                </details>
+                </Fold>
               ))}
           </>
         ) : null}

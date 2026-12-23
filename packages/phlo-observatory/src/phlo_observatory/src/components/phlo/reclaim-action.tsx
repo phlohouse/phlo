@@ -1,5 +1,8 @@
 /** Reclamation requires explicit identity confirmation and never bypasses server safety checks. */
 import * as React from 'react'
+import { Labelled } from '@/components/ui/field'
+import { Input, Textarea } from '@/components/ui/input'
+import { Said } from '@/components/ui/notice'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -68,41 +71,35 @@ export function ReclaimAction({
             <DialogTitle>{label}</DialogTitle>
           </DialogHeader>
           <DialogBody>
-            <p className="text-sm">{description}</p>
-            <p className="text-sm font-medium text-bad-text">
+            <p className="text-[13px]">{description}</p>
+            <p className="text-[13px] font-medium text-bad-text">
               This is permanent. Export anything you need before continuing.
               Restoration will no longer be available.
             </p>
             <p className="break-all font-mono text-xs">{identity}</p>
-            <label className="grid gap-2 text-sm">
-              Confirmation identity
-              <input
+            <Labelled label="Confirmation identity">
+              <Input
                 value={confirmation}
                 onChange={(event) => setConfirmation(event.target.value)}
                 autoComplete="off"
-                className="min-w-0 rounded-md border border-line bg-background p-3"
+                className="min-w-0"
               />
-            </label>
+            </Labelled>
             <p className="text-xs text-muted-foreground">
               Type the exact identity above. Authorization and active or
               unresolved operation checks still apply on the server. Archiving
               does not guarantee reclamation: configured minimum audit retention
               must also have elapsed.
             </p>
-            <label className="grid gap-2 text-sm">
-              Reason
-              <textarea
+            <Labelled label="Reason">
+              <Textarea
                 value={reason}
                 maxLength={1000}
                 onChange={(event) => setReason(event.target.value)}
-                className="min-h-24 rounded-md border border-line bg-background p-3"
+                className="min-h-24"
               />
-            </label>
-            {error ? (
-              <p role="alert" className="text-sm text-bad-text">
-                {error}
-              </p>
-            ) : null}
+            </Labelled>
+            {error ? <Said tone="bad">{error}</Said> : null}
           </DialogBody>
           <DialogFooter>
             <Button

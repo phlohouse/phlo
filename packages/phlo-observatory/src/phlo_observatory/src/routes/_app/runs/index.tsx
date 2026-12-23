@@ -23,6 +23,7 @@ import { EmptyState, PageSkeleton } from '@/components/phlo/states'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Select } from '@/components/ui/select'
 import { Segmented } from '@/components/ui/toggle-group'
+import { Heading } from '@/components/ui/heading'
 import type {
   Activity,
   ActivityRange,
@@ -114,9 +115,9 @@ function RunsPage() {
             {activity.teams.length ? (
               <Panel className="flex flex-col gap-3.5 p-4 lg:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="m-0 text-sm font-medium">
+                  <Heading level={3}>
                     Every run, by team and {range === '24h' ? 'hour' : 'day'}
-                  </h3>
+                  </Heading>
                   <GridLegend />
                 </div>
                 <TeamGrid
@@ -141,12 +142,9 @@ function RunsPage() {
             />
             <Panel aria-labelledby="runs-heading">
               <div className="flex flex-wrap items-center gap-2.5 p-4">
-                <h3
-                  id="runs-heading"
-                  className="m-0 mr-auto text-sm font-medium"
-                >
+                <Heading level={3} id="runs-heading" className="mr-auto">
                   Runs
-                </h3>
+                </Heading>
                 {search.start ? (
                   <Button
                     variant="secondary"
@@ -238,15 +236,15 @@ function Reasons({
         ))}
       </ul>
       {activity.reasons.length > shownReasons ? (
-        <button
-          type="button"
+        <Button
+          variant="link"
           onClick={() => setAll((before) => !before)}
-          className="cursor-pointer border-0 py-3 text-[13px] text-link"
+          className="py-3"
         >
           {all
             ? 'Show fewer'
             : `Show ${counted(activity.reasons.length - shownReasons, 'more reason')}`}
-        </button>
+        </Button>
       ) : null}
     </Panel>
   )
@@ -285,7 +283,9 @@ function ReasonRow({
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line py-3.5 first:border-t-0">
       <ReasonTile kind={reason.kind} fixed={fixed} />
       <div className="min-w-0 flex-1 basis-[220px]">
-        <div className="text-sm font-medium break-words">{reason.title}</div>
+        <div className="text-[13px] font-medium break-words">
+          {reason.title}
+        </div>
         <div className="text-[12.5px] text-muted-foreground">
           {fixed
             ? `Working again since. It first failed at ${since}.`

@@ -16,6 +16,11 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Badge } from '@/components/ui/badge'
+import { Heading } from '@/components/ui/heading'
+import { Said } from '@/components/ui/notice'
+import { OptionCard, RadioGroup } from '@/components/ui/checkbox'
+import { Labelled } from '@/components/ui/field'
+import { Fold } from '@/components/ui/fold'
 import type {
   BranchSchemaComparison,
   getBranchDetail,
@@ -151,46 +156,38 @@ function ColumnChoice({
         Choose the definition of {column.name}
       </legend>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-raised px-3 py-2">
-        <span className="font-mono text-sm">{column.name}</span>
+        <span className="font-mono text-[13px]">{column.name}</span>
         <Badge variant={choice ? 'ok' : 'warn'}>
           {choice ? 'Choice recorded in draft' : 'Decision needed'}
         </Badge>
       </div>
-      <div className="grid sm:grid-cols-2">
+      <RadioGroup
+        aria-label={`The definition of ${column.name}`}
+        className="grid gap-2 p-3 sm:grid-cols-2"
+        value={choice ?? ''}
+        onValueChange={(side) => onChange(side as Choice)}
+      >
         {(['target', 'source'] as const).map((side) => {
           const field = column[side]
           return (
-            <label
+            <OptionCard
               key={side}
-              className={`flex cursor-pointer gap-3 border-b border-line px-3 py-4 last:border-0 sm:border-r sm:border-b-0 ${choice === side ? 'bg-primary-soft' : 'hover:bg-raised'}`}
-            >
-              <input
-                type="radio"
-                name={`column-${column.name}`}
-                value={side}
-                checked={choice === side}
-                onChange={() => onChange(side)}
-                className="mt-1 accent-primary"
-              />
-              <span className="min-w-0">
-                <span className="mb-2 block text-xs text-muted-foreground">
-                  Keep {side === 'target' ? 'target branch' : 'source branch'}
-                </span>
-                <span className="break-all font-mono text-xs">
-                  {field ? `${field.name} ${field.type}` : 'Column absent'}
-                </span>
-                {field ? (
-                  <span className="mt-1 block text-xs text-muted-foreground">
-                    Field {field.field_id} ·{' '}
-                    {field.required ? 'required' : 'nullable'}
-                    {field.doc ? ` · ${field.doc}` : ''}
+              value={side}
+              title={`Keep ${side === 'target' ? 'target branch' : 'source branch'}`}
+              hint={
+                <>
+                  <span className="block font-mono [overflow-wrap:anywhere]">
+                    {field ? `${field.name} ${field.type}` : 'Column absent'}
                   </span>
-                ) : null}
-              </span>
-            </label>
+                  {field
+                    ? `Field ${field.field_id} · ${field.required ? 'required' : 'nullable'}${field.doc ? ` · ${field.doc}` : ''}`
+                    : null}
+                </>
+              }
+            />
           )
         })}
-      </div>
+      </RadioGroup>
     </fieldset>
   )
 }
@@ -205,8 +202,7 @@ function SchemaBranchSelection({
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="space-y-1 text-sm">
-          Source branch
+        <Labelled label="Source branch">
           <Select
             aria-label="Source branch"
             value={context.source}
@@ -215,9 +211,8 @@ function SchemaBranchSelection({
               .filter((branch) => !branch.protected)
               .map((branch) => ({ value: branch.name, label: branch.name }))}
           />
-        </label>
-        <label className="space-y-1 text-sm">
-          Target branch
+        </Labelled>
+        <Labelled label="Target branch">
           <Select
             aria-label="Target branch"
             value={context.target}
@@ -227,10 +222,10 @@ function SchemaBranchSelection({
               label: branch.name,
             }))}
           />
-        </label>
+        </Labelled>
       </div>
       {!context.source && context.refs ? (
-        <p className="rounded-lg border border-line p-4 text-sm">
+        <p className="rounded-lg border border-line p-4 text-[13px]">
           No working branch is visible in {env}.{' '}
           <Link to="/branches" search={{ env, dialog: 'new-branch' }}>
             Create a scoped branch
@@ -239,8 +234,7 @@ function SchemaBranchSelection({
         </p>
       ) : null}
       {context.detail ? (
-        <label className="block space-y-1 text-sm">
-          Changed table
+        <Labelled label="Changed table">
           <Select
             aria-label="Changed table"
             value={context.table}
@@ -250,10 +244,10 @@ function SchemaBranchSelection({
               label: `${item.key} · ${item.status}`,
             }))}
           />
-        </label>
+        </Labelled>
       ) : null}
       {context.detail && !context.detail.diff.items.length ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-[13px] text-muted-foreground">
           No table differences were observed between these revisions.
         </p>
       ) : null}
@@ -361,9 +355,9 @@ function SchemaDecisionWorkspace({
       className="space-y-4 border-t border-line pt-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="m-0 text-[15px] font-medium">
+        <Heading level={2}>
           {recorded ? 'Decision recorded' : 'Decision needed'}
-        </h2>
+        </Heading>
         <Button
           variant="outline"
           size="sm"
@@ -373,7 +367,7 @@ function SchemaDecisionWorkspace({
           <RefreshCwIcon className="size-3.5" /> Refresh revisions
         </Button>
       </div>
-      <p className="text-sm leading-relaxed text-muted-foreground">
+      <p className="text-[13px] leading-relaxed text-muted-foreground">
         Compare the actual branch schemas and choose the definition for each
         changed column. The saved decision stays bound to both observed
         revisions.
@@ -382,7 +376,7 @@ function SchemaDecisionWorkspace({
       {recorded ? (
         <article
           aria-label="Recorded decision for current revisions"
-          className="space-y-3 rounded-lg border border-line bg-raised p-4 text-sm"
+          className="space-y-3 rounded-lg border border-line bg-raised p-4 text-[13px]"
         >
           <Badge variant="ok">Recorded for these revisions</Badge>
           <p className="break-all font-mono">{recorded.table_key}</p>
@@ -421,15 +415,10 @@ function SchemaDecisionWorkspace({
         />
       ) : null}
       {context.error || error ? (
-        <p role="alert" className="text-sm text-bad-text">
-          {context.error ?? error}
-        </p>
+        <Said tone="bad">{context.error ?? error}</Said>
       ) : null}
       {decisions ? (
-        <details className="rounded-lg border border-line p-3">
-          <summary className="cursor-pointer text-sm">
-            Recorded decisions · {decisions.items.length}
-          </summary>
+        <Fold title={<>Recorded decisions · {decisions.items.length}</>} framed>
           <div className="mt-3 space-y-3">
             {decisions.items.map((decision) => (
               <article
@@ -455,12 +444,12 @@ function SchemaDecisionWorkspace({
               </article>
             ))}
           </div>
-        </details>
+        </Fold>
       ) : null}
       <Link
         to="/branches"
         search={{ env, branch: context.source || undefined }}
-        className="inline-flex items-center gap-2 text-sm"
+        className="inline-flex items-center gap-2 text-[13px]"
       >
         <GitBranchIcon className="size-4" /> Review checks and merge in Branches
       </Link>
@@ -493,15 +482,14 @@ function SchemaChoiceForm({
         <legend className="sr-only">
           Schema choices for {schema.table_key}
         </legend>
-        <details className="rounded-lg border border-line px-3 py-2 text-xs text-muted-foreground">
-          <summary className="cursor-pointer">Observed revisions</summary>
+        <Fold title="Observed revisions" framed>
           <p className="break-all font-mono">
             {schema.source}@{schema.source_hash}
           </p>
           <p className="break-all font-mono">
             {schema.target}@{schema.target_hash}
           </p>
-        </details>
+        </Fold>
         {schema.columns.length ? (
           schema.columns.map((column) => (
             <ColumnChoice
@@ -512,12 +500,11 @@ function SchemaChoiceForm({
             />
           ))
         ) : (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-[13px] text-muted-foreground">
             The pinned table schemas have no differing primitive fields.
           </p>
         )}
-        <label className="block space-y-2 text-sm">
-          Note for the audit log
+        <Labelled label="Note for the audit log">
           <Textarea
             required
             maxLength={4000}
@@ -525,7 +512,7 @@ function SchemaChoiceForm({
             value={note}
             onChange={(event) => onNote(event.target.value)}
           />
-        </label>
+        </Labelled>
         <Button type="submit" disabled={!complete || !note.trim() || pending}>
           {pending ? 'Recording…' : 'Record schema decision'}
         </Button>

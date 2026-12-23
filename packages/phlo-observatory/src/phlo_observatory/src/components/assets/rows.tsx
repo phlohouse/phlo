@@ -16,6 +16,10 @@ import { DataTableCommandFilterMenu } from '@/components/assets/asset-data-filte
 import { SampleBars, barColumns } from '@/components/assets/sample-bars'
 import { SearchBox } from '@/components/activity/search-box'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { DataTable, rowNumber } from '@/components/ui/table'
+import { Heading } from '@/components/ui/heading'
+import { Said } from '@/components/ui/notice'
+import type { Column as TableColumn } from '@/components/ui/table'
 import type { HiddenColumns } from '@/lib/table-facts'
 import type {
   ApiAssetDetail,
@@ -53,68 +57,26 @@ export function RowsGrid({
   numbered?: boolean
 }) {
   return (
-    <div
-      tabIndex={0}
-      role="region"
-      aria-label={`${label}. Scroll sideways for all columns.`}
-      className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-    >
-      <table
-        className="w-full min-w-max border-collapse text-[13px]"
-        aria-label={label}
-      >
-        <thead>
-          <tr>
-            {numbered ? (
-              <th className="h-[34px] w-10 border-b border-line pr-3 text-right text-xs font-normal text-muted-foreground">
-                <span className="sr-only">Row</span>
-              </th>
-            ) : null}
-            {columns.map((column) => (
-              <th
-                key={column.name}
-                title={`${typeWords(column.type)} (${column.type ?? 'type not known'})`}
-                className={cn(
-                  'h-[34px] border-b border-line pr-6 text-left text-xs font-normal whitespace-nowrap text-muted-foreground last:pr-1',
-                  isNumber(column.type) && 'text-right',
-                )}
-              >
-                {column.name}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, index) => (
-            <tr key={index} className="hover:bg-soft">
-              {numbered ? (
-                <td className="h-[34px] border-b border-line-soft pr-3 text-right font-mono text-xs text-faint">
-                  {index + 1}
-                </td>
-              ) : null}
-              {columns.map((column) => (
-                <td
-                  key={column.name}
-                  title={cellText(row[column.name])}
-                  className={cn(
-                    'h-[34px] max-w-[320px] truncate border-b border-line-soft pr-6 whitespace-nowrap last:pr-1',
-                    isNumber(column.type) &&
-                      'text-right font-mono text-[12.5px]',
-                  )}
-                >
-                  <Cell
-                    value={row[column.name]}
-                    masked={
-                      hidden?.masks.has(column.name.toLowerCase()) ?? false
-                    }
-                  />
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      label={label}
+      rows={rows}
+      columns={[
+        ...(numbered ? [rowNumber<Row>()] : []),
+        ...columns.map((column): TableColumn<Row> => ({
+          key: column.name,
+          head: column.name,
+          hint: `${typeWords(column.type)} (${column.type ?? 'type not known'})`,
+          kind: isNumber(column.type) ? 'number' : 'text',
+          title: (row) => cellText(row[column.name]),
+          cell: (row) => (
+            <Cell
+              value={row[column.name]}
+              masked={hidden?.masks.has(column.name.toLowerCase()) ?? false}
+            />
+          ),
+        })),
+      ]}
+    />
   )
 }
 
@@ -191,7 +153,7 @@ export function SampleRows({
   return (
     <section aria-label="What’s in it" aria-busy={pending}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-1.5">
-        <h2 className="m-0 text-sm font-medium">What’s in it</h2>
+        <Heading level={2}>What’s in it</Heading>
         <span className="text-[12.5px] text-muted-foreground">
           {find
             ? `${data.has_more ? 'The first ' : ''}${counted(data.rows.length, 'row')} with “${find}”`
@@ -217,12 +179,12 @@ export function SampleRows({
         ) : null}
       </div>
       {error ? (
-        <p role="alert" className="m-0 py-2 text-[13px] text-bad-text">
+        <Said tone="bad" className="py-2">
           {error}
-        </p>
+        </Said>
       ) : null}
       {!data.rows.length ? (
-        <p className="m-0 border-t border-line py-4 text-[13px] text-text-3">
+        <p className="m-0 py-4 text-[13px] text-text-3">
           {find ? `No row has “${find}” in it.` : 'The table is empty.'}
         </p>
       ) : bars && drawn ? (
@@ -304,7 +266,7 @@ export function DataTab({
           onValidationError={() => setError('Enter a valid value.')}
           onOpenChange={setOpen}
         />
-        <span role="status" className="text-[12.5px] text-muted-foreground">
+        <Said as="span">
           {data.has_more ? 'The first ' : ''}
           {counted(data.rows.length, 'row')}
           {find || filters.length
@@ -312,7 +274,7 @@ export function DataTab({
             : asset.row_count != null && data.has_more
               ? ` of ${asset.row_count.toLocaleString('en-GB')}`
               : ''}
-        </span>
+        </Said>
         <Link
           to="/query"
           search={() => ({ env: data.env, sql: data.sql })}
@@ -322,9 +284,7 @@ export function DataTab({
         </Link>
       </div>
       {error && !open ? (
-        <p role="alert" className="m-0 text-[13px] text-bad-text">
-          {error} These are the rows from before.
-        </p>
+        <Said tone="bad">{error} These are the rows from before.</Said>
       ) : null}
       {data.rows.length ? (
         <RowsGrid
@@ -335,7 +295,7 @@ export function DataTab({
           numbered
         />
       ) : (
-        <p className="m-0 border-t border-line py-4 text-[13px] text-text-3">
+        <p className="m-0 py-4 text-[13px] text-text-3">
           {find || filters.length
             ? 'No row is like that.'
             : 'The table is empty.'}

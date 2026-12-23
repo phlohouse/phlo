@@ -21,6 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Said } from '@/components/ui/notice'
 import type { Happening } from '@/lib/table-facts'
 import type { AssetSnapshots } from '@/lib/data/api/assets'
 import type { TableAbout } from '@/lib/data/api/tables'
@@ -259,14 +260,10 @@ function GoBack({
               Yes, go back in {versions.env}
             </CheckLine>
             {state.kind === 'failed' ? (
-              <p role="alert" className="m-0 text-[13px] text-bad-text">
-                {state.message}
-              </p>
+              <Said tone="bad">{state.message}</Said>
             ) : null}
             {done ? (
-              <p role="status" className="m-0 text-[13px]">
-                Done. The table is as it was at {when}.
-              </p>
+              <Said tone="info">Done. The table is as it was at {when}.</Said>
             ) : null}
           </DialogBody>
           <DialogFooter>

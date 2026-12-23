@@ -18,9 +18,12 @@ import { cn } from '@/lib/utils'
 import { are, counted, number, tableName, teamName } from '@/lib/words'
 import { ExactRowCount } from '@/components/assets/exact-count'
 import { HiddenNotice, SampleRows } from '@/components/assets/rows'
-import { Eyebrow, KeyValues } from '@/components/phlo/page'
 import { Dot, LayerSwatch, Mono } from '@/components/phlo/status'
 import { Skeleton } from '@/components/ui/separator'
+import { Heading } from '@/components/ui/heading'
+import { SidePanel } from '@/components/ui/side'
+import { Button } from '@/components/ui/button'
+import { Facts } from '@/components/ui/facts'
 import type { Fact } from '@/lib/table-facts'
 import type {
   ApiAssetDetail,
@@ -97,10 +100,10 @@ function Answer({
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-1 border-line px-[18px] py-3.5 not-first:border-t sm:not-first:border-t-0 sm:not-first:border-l">
-      <h2 className="m-0 text-[12.5px] font-normal text-muted-foreground">
+      <Heading level={2} size="label">
         {question}
-      </h2>
-      <div className="flex items-center gap-2 text-sm font-medium">
+      </Heading>
+      <div className="flex items-center gap-2 text-[13px] font-medium">
         <Dot tone={fact.tone} className="shrink-0" />
         <span className="min-w-0 [overflow-wrap:anywhere]">{fact.words}</span>
       </div>
@@ -175,7 +178,7 @@ export function OverviewTab({
           className="flex flex-col gap-3"
           aria-label="Where it comes from"
         >
-          <h2 className="m-0 text-sm font-medium">Where it comes from</h2>
+          <Heading level={2}>Where it comes from</Heading>
           <Ready from={extras.map} lines={2}>
             {({ value, error }) =>
               value ? (
@@ -187,19 +190,17 @@ export function OverviewTab({
           </Ready>
         </section>
       </div>
-      <aside className="flex flex-col gap-7 border-t border-line px-4 py-6 lg:border-t-0 lg:border-l lg:px-[22px]">
+      <SidePanel>
         <Owner about={about} />
         <section className="flex flex-col gap-1.5">
           <div className="flex items-baseline justify-between gap-2">
-            <Eyebrow>Checks</Eyebrow>
+            <Heading level={3} size="label">
+              Checks
+            </Heading>
             {onAddCheck ? (
-              <button
-                type="button"
-                onClick={onAddCheck}
-                className="cursor-pointer text-[13px] text-link hover:underline"
-              >
+              <Button variant="link" onClick={onAddCheck}>
                 Add a check
-              </button>
+              </Button>
             ) : null}
           </div>
           <Ready from={extras.checks} lines={3}>
@@ -215,7 +216,9 @@ export function OverviewTab({
         <Files env={env} files={extras.files} />
         <WhoCanSee asset={asset} extras={extras} env={env} />
         <section className="flex flex-col gap-2.5">
-          <Eyebrow>Details</Eyebrow>
+          <Heading level={3} size="label">
+            Details
+          </Heading>
           <Details
             asset={asset}
             loaded={about.table.state !== 'never_loaded'}
@@ -223,7 +226,7 @@ export function OverviewTab({
             jobs={jobs}
           />
         </section>
-      </aside>
+      </SidePanel>
     </div>
   )
 }
@@ -246,7 +249,7 @@ function Rows({
   if (!extras.rows || about.table.state === 'never_loaded')
     return (
       <section className="flex flex-col gap-1.5">
-        <h2 className="m-0 text-sm font-medium">What’s in it</h2>
+        <Heading level={2}>What’s in it</Heading>
         <p className="m-0 text-[13px] text-text-3">
           {extras.rows
             ? 'Nothing yet. Its rows show up here once it has loaded.'
@@ -278,7 +281,7 @@ function Rows({
           </React.Suspense>
         ) : (
           <section className="flex flex-col gap-1.5">
-            <h2 className="m-0 text-sm font-medium">What’s in it</h2>
+            <Heading level={2}>What’s in it</Heading>
             <Trouble>Its rows could not be read. {error}</Trouble>
           </section>
         )
@@ -480,7 +483,9 @@ function Card({
 function Owner({ about: { table } }: { about: TableAbout }) {
   return (
     <section className="flex flex-col gap-1.5">
-      <Eyebrow>Owner</Eyebrow>
+      <Heading level={3} size="label">
+        Owner
+      </Heading>
       {table.owned ? (
         <p className="m-0 text-[13px]">{teamName(table.team)}</p>
       ) : (
@@ -559,7 +564,9 @@ function Files({ env, files }: { env: Env; files: OverviewExtras['files'] }) {
         {({ value: table }) =>
           table ? (
             <section className="flex flex-col gap-1.5 text-[13px]">
-              <Eyebrow>Its files</Eyebrow>
+              <Heading level={3} size="label">
+                Its files
+              </Heading>
               <Link
                 to="/file-tables/$table/keep"
                 params={{ table }}
@@ -601,7 +608,9 @@ function WhoCanSee({
   if (!extras.access) return null
   return (
     <section className="flex flex-col gap-1.5">
-      <Eyebrow>Who can see it</Eyebrow>
+      <Heading level={3} size="label">
+        Who can see it
+      </Heading>
       <Ready from={extras.access} lines={1}>
         {({ value, error }) => {
           if (!value) return <Trouble>{error}</Trouble>
@@ -690,5 +699,5 @@ function Details({
     ])
   if (asset.sort_order?.length)
     items.push(['Kept in order of', asset.sort_order.join(', ')])
-  return <KeyValues keyWidth={92} className="text-[13px]" items={items} />
+  return <Facts keyWidth={92} className="text-[13px]" items={items} />
 }

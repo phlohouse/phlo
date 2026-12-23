@@ -457,11 +457,12 @@ it('opens a selected immutable revision and compares actual source without disca
   const onSaved = vi.fn()
   setup({ draftId: draft.draft_id, revision: 2, onSaved }, revisions)
   const input = await screen.findByLabelText('SQL source for review.inspection')
-  const selector = await screen.findByRole<HTMLSelectElement>('combobox', {
-    name: 'Saved SQL revision',
-  })
-  await waitFor(() => expect(selector.options.length).toBe(2))
-  await userEvent.selectOptions(selector, `${draft.draft_id}:1`)
+  await userEvent.click(
+    await screen.findByRole('combobox', { name: 'Saved SQL revision' }),
+  )
+  await userEvent.click(
+    await screen.findByRole('option', { name: /^Revision 1/ }),
+  )
   await waitFor(() =>
     expect((input as HTMLTextAreaElement).value).toBe(
       'SELECT 1 AS saved_revision',
@@ -481,7 +482,11 @@ it('opens a selected immutable revision and compares actual source without disca
     screen.getByLabelText('SQL source for review.inspection'),
     ' -- unsaved',
   )
-  expect(selector.disabled).toBe(true)
+  expect(
+    screen
+      .getByRole('combobox', { name: 'Saved SQL revision' })
+      .hasAttribute('data-disabled'),
+  ).toBe(true)
   expect(
     screen.getByText('Save changes before switching revisions.'),
   ).toBeTruthy()

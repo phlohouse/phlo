@@ -20,6 +20,7 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
+import { Said } from '@/components/ui/notice'
 import type { TableRef } from '@/components/notebooks/table-details'
 import type {
   CatalogHit,
@@ -134,9 +135,9 @@ function LevelStatus({
   if (!level) return null
   if (level.state === 'error')
     return (
-      <li role="alert" style={pad} className="py-1 pr-2 text-xs text-bad-text">
+      <Said tone="bad" as="li" style={pad} className="py-1 pr-2">
         {level.message}
-      </li>
+      </Said>
     )
   if (level.state === 'loading')
     return (
@@ -156,13 +157,9 @@ function LevelStatus({
   if (level.next !== null)
     return (
       <li style={pad}>
-        <button
-          type="button"
-          onClick={onMore}
-          className="h-7 text-xs text-link hover:underline"
-        >
+        <Button variant="link" onClick={onMore} className="h-7">
           Show more
-        </button>
+        </Button>
       </li>
     )
   return null
@@ -218,15 +215,15 @@ function TableRow({
   return (
     <li>
       <div className={cn(row, 'pl-[36px]')}>
-        <button
-          type="button"
+        <Button
+          variant="bare"
           aria-expanded={open}
           aria-label={`${table.kind === 'view' ? 'View' : 'Table'} ${schema}.${table.name}`}
           onClick={() => {
             toggle()
             if (!open) load(key, schema, table.name)
           }}
-          className="flex min-w-0 flex-1 items-center gap-1.5 text-left outline-none focus-visible:outline-2 focus-visible:outline-ring"
+          className="min-w-0 flex-1 gap-1.5"
         >
           <Chevron className="size-3.5 shrink-0 text-faint" />
           <Icon
@@ -241,28 +238,29 @@ function TableRow({
           {table.kind === 'view' ? (
             <span className="shrink-0 text-[10.5px] text-faint">view</span>
           ) : null}
-        </button>
+        </Button>
         <span className="hidden shrink-0 group-focus-within:flex group-hover:flex pointer-coarse:flex">
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="icon-xs"
             aria-label={`Details for ${schema}.${table.name}`}
             title="Details and data preview"
             onClick={onDetails}
-            className="inline-flex size-6 items-center justify-center rounded text-text-3 hover:bg-soft hover:text-foreground"
           >
             <InfoIcon className="size-3" />
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-xs"
             aria-label={`Copy ${name}`}
             title="Copy name"
             onClick={() => void navigator.clipboard.writeText(name)}
-            className="inline-flex size-6 items-center justify-center rounded text-text-3 hover:bg-soft hover:text-foreground"
           >
             <CopyIcon className="size-3" />
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-xs"
             aria-label={`Query ${schema}.${table.name} in a new cell`}
             title={
               canQuery
@@ -271,10 +269,10 @@ function TableRow({
             }
             disabled={!canQuery}
             onClick={() => onQuery(name, table.name)}
-            className="inline-flex size-6 items-center justify-center rounded text-primary hover:bg-primary-soft disabled:text-faint disabled:hover:bg-transparent"
+            className="text-primary"
           >
             <PlayIcon className="size-3 fill-current" />
-          </button>
+          </Button>
         </span>
       </div>
       {open ? (
@@ -365,15 +363,15 @@ function CatalogTree({
               const tables = levels[schema.name]
               return (
                 <li key={schema.name}>
-                  <button
-                    type="button"
+                  <Button
+                    variant="item"
                     aria-expanded={expanded}
                     aria-label={`Schema ${schema.name}`}
                     onClick={() => {
                       toggle(schema.name)
                       if (!expanded) load(schema.name, schema.name)
                     }}
-                    className={cn(row, 'pl-2')}
+                    className="min-h-7 gap-1.5 py-0"
                   >
                     <Chevron className="size-3.5 shrink-0 text-faint" />
                     <FolderIcon className="size-3.5 shrink-0 text-faint" />
@@ -384,7 +382,7 @@ function CatalogTree({
                         {tables.next !== null ? '+' : ''}
                       </span>
                     ) : null}
-                  </button>
+                  </Button>
                   {expanded ? (
                     <ul>
                       {(tables?.items ?? [])
@@ -492,7 +490,7 @@ function SearchHits({
       aria-label="Catalog search"
       className="border-t border-line-soft pt-2"
     >
-      <div className="px-2 pb-1 text-[11px] font-medium tracking-wide text-faint uppercase">
+      <div className="px-2 pb-1 text-[12.5px] text-muted-foreground">
         Across the catalog
       </div>
       {hits.state === 'loading' ? (
@@ -500,20 +498,20 @@ function SearchHits({
           <Loader2Icon className="size-3 animate-spin" /> Searching
         </p>
       ) : hits.state === 'unavailable' ? (
-        <p role="alert" className="px-2 text-xs text-bad-text">
+        <Said tone="bad" className="px-2">
           {hits.message}
-        </p>
+        </Said>
       ) : hits.items.length === 0 ? (
         <p className="px-2 text-xs text-muted-foreground">Nothing matches.</p>
       ) : (
         <ul>
           {hits.items.map((hit) => (
             <li key={`${hit.schema_name}.${hit.table}.${hit.column ?? ''}`}>
-              <button
-                type="button"
+              <Button
+                variant="item"
                 title={`${hit.schema_name}.${hit.table}${hit.column ? `.${hit.column}` : ''}`}
                 onClick={() => onDetails(hit.schema_name, hit.table)}
-                className={cn(row, 'pl-2')}
+                className="min-h-7 gap-1.5 py-0"
               >
                 {hit.kind === 'view' ? (
                   <EyeIcon className="size-3.5 shrink-0 text-teal" />
@@ -531,7 +529,7 @@ function SearchHits({
                     {hit.data_type}
                   </span>
                 ) : null}
-              </button>
+              </Button>
             </li>
           ))}
           {hits.truncated ? (

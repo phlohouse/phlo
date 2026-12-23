@@ -1,7 +1,7 @@
 /** Displays compact KPI cards and labelled statistics. */
 import { Link } from '@tanstack/react-router'
+import { Heading } from '@/components/ui/heading'
 import { cn } from '@/lib/utils'
-import { Eyebrow } from './page'
 import type * as React from 'react'
 
 /** KPI card: eyebrow, big number with a short qualifier, and a line or bar under it. */
@@ -26,7 +26,9 @@ export function KpiCard({
 }) {
   const content = (
     <>
-      <Eyebrow>{label}</Eyebrow>
+      <Heading level={3} size="label">
+        {label}
+      </Heading>
       <div className="flex flex-wrap items-baseline gap-x-1.5">
         <span className="text-[26px] leading-tight font-medium tracking-tight lg:text-[28px]">
           {value}
@@ -85,7 +87,9 @@ export function Stat({
         className,
       )}
     >
-      <Eyebrow>{label}</Eyebrow>
+      <Heading level={3} size="label">
+        {label}
+      </Heading>
       <span
         className={cn(
           'text-[17px] font-medium',

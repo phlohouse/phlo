@@ -6,7 +6,7 @@ import {
   retainCsvUpload,
   reviewCsvUpload,
 } from '@/lib/data/api/uploads'
-import { ActionButton as Button } from '@/components/phlo/action-button'
+import { ActionButton } from '@/components/phlo/action-button'
 import { Badge } from '@/components/ui/badge'
 import { CsvDestination } from '@/components/sources/csv-destination'
 import { CsvColumnAssistance } from '@/components/sources/csv-column-assistance'
@@ -14,6 +14,19 @@ import {
   HistoricalUploadReview,
   UploadRetention,
 } from '@/components/sources/upload-history'
+import { DataTable } from '@/components/ui/table'
+import { Select } from '@/components/ui/select'
+import { FileInput, Input } from '@/components/ui/input'
+import { Checkbox } from '@/components/ui/checkbox'
+import { cn } from '@/lib/utils'
+import { Notice, Said } from '@/components/ui/notice'
+import { Heading } from '@/components/ui/heading'
+import { SidePanel } from '@/components/ui/side'
+import { FactGrid } from '@/components/ui/facts'
+import { Mono } from '@/components/phlo/status'
+import { Fold } from '@/components/ui/fold'
+import { Labelled } from '@/components/ui/field'
+import type { Column } from '@/components/ui/table'
 import type { CsvUpload, UploadColumn } from '@/lib/data/api/uploads'
 
 export function CsvUploadReview({
@@ -132,12 +145,9 @@ export function CsvUploadReview({
           />
         ) : null}
         {error ? (
-          <p
-            role="alert"
-            className="rounded-lg border border-bad-line bg-bad-soft p-3 text-sm text-bad-ink"
-          >
+          <Notice tone="bad" as="p">
             {error}
-          </p>
+          </Notice>
         ) : null}
         {upload ? (
           <>
@@ -155,10 +165,7 @@ export function CsvUploadReview({
             {upload.archived_at ? (
               <UploadPreview upload={upload} />
             ) : upload.parse_errors.length ? (
-              <div
-                role="alert"
-                className="space-y-2 rounded-lg border border-warn-line bg-warn-wash p-3 text-sm text-warn-ink"
-              >
+              <Notice tone="warn" className="space-y-2">
                 {upload.parse_errors.map((message) => (
                   <p key={message}>{message}</p>
                 ))}
@@ -166,30 +173,30 @@ export function CsvUploadReview({
                   Replace the file to continue. Its original bytes remain
                   retained.
                 </p>
-              </div>
+              </Notice>
             ) : (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-sm font-medium">Check columns</h2>
+                    <Heading level={2}>Check columns</Heading>
                     <p className="mt-1 text-xs text-muted-foreground">
                       Start with the original text. Choose types explicitly;
                       validation checks every row.
                     </p>
                   </div>
-                  <Button
+                  <ActionButton
                     operation="v1_csv_upload_review"
                     disabled={busy}
                     onClick={() => void validate()}
                   >
                     Validate all {upload.row_count?.toLocaleString()} rows
-                  </Button>
+                  </ActionButton>
                 </div>
                 {dirty ? (
-                  <p role="status" className="text-xs text-warn-ink">
+                  <Said tone="warn">
                     Unsaved column choices. The preview shows the saved review
                     until you validate all rows.
-                  </p>
+                  </Said>
                 ) : null}
                 <CsvColumnAssistance
                   upload={upload}
@@ -197,127 +204,99 @@ export function CsvUploadReview({
                   busy={busy}
                   onChange={update}
                 />
-                <details className="min-w-0 max-w-full rounded-lg border border-line">
-                  <summary className="cursor-pointer px-3 py-2 text-xs font-medium hover:bg-raised">
-                    Edit all columns
-                  </summary>
-                  <fieldset
-                    disabled={busy}
-                    className="min-w-0 max-w-full overflow-x-auto rounded-xl border border-line"
-                  >
-                    <legend className="sr-only">Column choices</legend>
-                    <table className="w-full text-left text-[13px]">
-                      <thead className="bg-raised text-xs text-muted-foreground">
-                        <tr>
-                          <th className="p-2.5 font-normal">Original column</th>
-                          <th className="p-2.5 font-normal">
-                            Name as reviewed
-                          </th>
-                          <th className="p-2.5 font-normal">Type</th>
-                          <th className="p-2.5 font-normal">Nullable</th>
-                          <th className="p-2.5 font-normal">Date format</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {columns.map((column, index) => (
-                          <tr
-                            key={column.column}
-                            className="border-t border-line"
-                          >
-                            <td className="p-2.5 font-mono text-xs">
-                              {column.column}
-                            </td>
-                            <td className="p-2.5">
-                              <input
-                                aria-label={`Name for ${column.column}`}
-                                value={column.name}
-                                onChange={(event) =>
-                                  update(index, { name: event.target.value })
-                                }
-                                className="h-8 w-40 rounded-md border border-border bg-card px-2 font-mono text-xs"
-                              />
-                            </td>
-                            <td className="p-2.5">
-                              <select
-                                aria-label={`Type for ${column.column}`}
-                                value={column.type}
-                                onChange={(event) =>
-                                  update(index, {
-                                    type: event.target
-                                      .value as UploadColumn['type'],
-                                    qualifiers:
-                                      event.target.value === 'string'
-                                        ? column.qualifiers
-                                        : null,
-                                  })
-                                }
-                                className="h-8 rounded-md border border-border bg-card px-2"
-                              >
-                                {[
-                                  'string',
-                                  'integer',
-                                  'number',
-                                  'boolean',
-                                  'date',
-                                ].map((type) => (
-                                  <option key={type} value={type}>
-                                    {type === 'string' ? 'Keep as text' : type}
-                                  </option>
-                                ))}
-                              </select>
-                            </td>
-                            <td className="p-2.5">
-                              <input
-                                type="checkbox"
-                                aria-label={`Nullable ${column.column}`}
-                                checked={column.nullable}
-                                onChange={(event) =>
-                                  update(index, {
-                                    nullable: event.target.checked,
-                                  })
-                                }
-                              />
-                            </td>
-                            <td className="p-2.5">
-                              <select
-                                aria-label={`Date format for ${column.column}`}
-                                disabled={column.type !== 'date'}
-                                value={column.date_format}
-                                onChange={(event) =>
-                                  update(index, {
-                                    date_format: event.target
-                                      .value as UploadColumn['date_format'],
-                                  })
-                                }
-                                className="h-8 rounded-md border border-border bg-card px-2 disabled:opacity-40"
-                              >
-                                <option value="iso">ISO · YYYY-MM-DD</option>
-                                <option value="day_first">
-                                  Day first · UK + ISO
-                                </option>
-                                <option value="month_first">
-                                  Month first · US + ISO
-                                </option>
-                              </select>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </fieldset>
-                </details>
+                <Fold title="Edit all columns" framed className="max-w-full">
+                  <DataTable
+                    label="Column choices"
+                    frameless
+                    rows={columns}
+                    rowKey={(column) => column.column}
+                    columns={[
+                      {
+                        key: 'original',
+                        head: 'Original column',
+                        kind: 'code',
+                        cell: (column) => column.column,
+                      },
+                      {
+                        key: 'name',
+                        head: 'Name as reviewed',
+                        cell: (column, index) => (
+                          <Input
+                            aria-label={`Name for ${column.column}`}
+                            disabled={busy}
+                            value={column.name}
+                            onChange={(event) =>
+                              update(index, { name: event.target.value })
+                            }
+                            className="h-8 w-40 font-mono text-xs"
+                          />
+                        ),
+                      },
+                      {
+                        key: 'type',
+                        head: 'Type',
+                        cell: (column, index) => (
+                          <Select
+                            aria-label={`Type for ${column.column}`}
+                            disabled={busy}
+                            className="h-8 w-36"
+                            value={column.type}
+                            onValueChange={(type) =>
+                              update(index, {
+                                type,
+                                qualifiers:
+                                  type === 'string' ? column.qualifiers : null,
+                              })
+                            }
+                            options={columnTypes}
+                          />
+                        ),
+                      },
+                      {
+                        key: 'nullable',
+                        head: 'Nullable',
+                        cell: (column, index) => (
+                          <Checkbox
+                            aria-label={`Nullable ${column.column}`}
+                            disabled={busy}
+                            checked={column.nullable}
+                            onCheckedChange={(nullable) =>
+                              update(index, { nullable })
+                            }
+                          />
+                        ),
+                      },
+                      {
+                        key: 'dates',
+                        head: 'Date format',
+                        cell: (column, index) => (
+                          <Select
+                            aria-label={`Date format for ${column.column}`}
+                            disabled={busy || column.type !== 'date'}
+                            className="h-8 w-52"
+                            value={column.date_format}
+                            onValueChange={(date_format) =>
+                              update(index, { date_format })
+                            }
+                            options={dateFormats}
+                          />
+                        ),
+                      },
+                    ]}
+                  />
+                </Fold>
                 <UploadValidationErrors upload={upload} />
                 <UploadPreview upload={upload} />
                 <CsvDestination env={env} upload={upload} dirty={dirty} />
               </>
             )}
-            <Button
+            <ActionButton
               variant="outline"
               disabled={busy}
               onClick={() => void reload()}
             >
               Reload retained review
-            </Button>
+            </ActionButton>
             <HistoricalUploadReview
               key={JSON.stringify([env, upload.upload_id, upload.archived_at])}
               env={env}
@@ -330,6 +309,24 @@ export function CsvUploadReview({
     </div>
   )
 }
+type UploadRow = CsvUpload['raw_rows'][number]
+
+const columnTypes: Array<{ value: UploadColumn['type']; label: string }> = [
+  { value: 'string', label: 'Keep as text' },
+  { value: 'integer', label: 'integer' },
+  { value: 'number', label: 'number' },
+  { value: 'boolean', label: 'boolean' },
+  { value: 'date', label: 'date' },
+]
+const dateFormats: Array<{
+  value: UploadColumn['date_format']
+  label: string
+}> = [
+  { value: 'iso', label: 'ISO · YYYY-MM-DD' },
+  { value: 'day_first', label: 'Day first · UK + ISO' },
+  { value: 'month_first', label: 'Month first · US + ISO' },
+]
+
 function UploadSteps({ retained }: { retained: boolean }) {
   return (
     <div className="flex flex-wrap items-center gap-3 text-[13px]">
@@ -361,68 +358,58 @@ function UploadPreview({ upload }: { upload: CsvUpload }) {
     }))
   return (
     <section className="min-w-0 max-w-full" aria-labelledby="csv-preview-title">
-      <h2 id="csv-preview-title" className="mb-2 text-sm font-medium">
+      <Heading level={2} id="csv-preview-title" className="mb-2">
         First rows · saved review
-      </h2>
+      </Heading>
       <p className="mb-2 text-xs text-muted-foreground">
         Up to {upload.sample_limit} rows. Invalid values show their original
         text; full-file validation errors are listed above.
       </p>
-      <div className="max-h-96 min-w-0 max-w-full overflow-auto rounded-xl border border-line">
-        <table className="w-full text-left font-mono text-xs">
-          <thead className="sticky top-0 bg-raised">
-            <tr>
-              {output.map((column) => (
-                <th
-                  key={column.name}
-                  className={`min-w-28 p-3 font-normal ${column.derived ? 'bg-info-soft text-info' : 'text-muted-foreground'}`}
+      <DataTable
+        label="First rows"
+        rows={upload.raw_rows}
+        columns={output.map((column): Column<UploadRow> => {
+          const issue = (index: number) =>
+            upload.errors.find(
+              (item) =>
+                item.row === index + 2 && item.column === column.source_column,
+            )
+          return {
+            key: column.name,
+            head: `${column.name} (${column.type})`,
+            kind: 'code',
+            cell: (raw, index) => {
+              const wrong = issue(index)
+              const value = wrong
+                ? column.derived
+                  ? null
+                  : raw[column.source_column]
+                : upload.rows[index]?.[column.name]
+              return (
+                <span
+                  title={
+                    wrong?.message ?? `Original: ${raw[column.source_column]}`
+                  }
+                  className={cn(
+                    wrong && 'text-warn-ink',
+                    column.derived && 'text-info',
+                  )}
                 >
-                  {column.name}
-                  <span className="ml-2 text-[10px]">{column.type}</span>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {upload.raw_rows.map((raw, index) => (
-              <tr key={index} className="border-t border-line">
-                {output.map((column) => {
-                  const issue = upload.errors.find(
-                    (item) =>
-                      item.row === index + 2 &&
-                      item.column === column.source_column,
-                  )
-                  const value = issue
-                    ? column.derived
-                      ? null
-                      : raw[column.source_column]
-                    : upload.rows[index]?.[column.name]
-                  return (
-                    <td
-                      key={column.name}
-                      title={
-                        issue?.message ??
-                        `Original: ${raw[column.source_column]}`
-                      }
-                      className={`px-3 py-2.5 whitespace-nowrap ${issue ? 'text-warn-ink' : ''} ${column.derived ? 'bg-info-soft/30' : ''}`}
-                    >
-                      {value == null ? '—' : String(value)}
-                    </td>
-                  )
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                  {value == null ? '—' : String(value)}
+                </span>
+              )
+            },
+          }
+        })}
+      />
     </section>
   )
 }
 
 function UploadSidebar({ upload }: { upload: CsvUpload | null }) {
   return (
-    <aside className="space-y-4 border-t border-line bg-raised p-5 text-[13px] lg:border-t-0 lg:border-l">
-      <h2 className="text-[15px] font-medium">Where it goes</h2>
+    <SidePanel>
+      <Heading level={2}>Where it goes</Heading>
       <p className="text-muted-foreground">
         The original file is retained as your private draft. After column
         review, choose a new bronze destination and confirm a separate candidate
@@ -430,39 +417,27 @@ function UploadSidebar({ upload }: { upload: CsvUpload | null }) {
       </p>
       {upload ? (
         <>
-          <dl className="space-y-3 border-t border-line pt-4">
-            <div>
-              <dt className="text-muted-foreground">Retained by</dt>
-              <dd className="mt-1 break-all">{upload.actor}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Environment</dt>
-              <dd>{upload.env}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">
-                SHA-256 of original bytes
-              </dt>
-              <dd className="mt-1 break-all font-mono text-[11px]">
-                {upload.checksum}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Review</dt>
-              <dd>
-                {upload.reviewed_by
+          <FactGrid
+            className="border-t border-line"
+            items={[
+              ['Retained by', upload.actor],
+              ['Environment', upload.env],
+              ['SHA-256 of original bytes', <Mono>{upload.checksum}</Mono>],
+              [
+                'Review',
+                upload.reviewed_by
                   ? `Revision ${upload.version} by ${upload.reviewed_by}`
-                  : 'Not yet reviewed'}
-              </dd>
-            </div>
-          </dl>
+                  : 'Not yet reviewed',
+              ],
+            ]}
+          />
           <p className="rounded-lg bg-sunken p-3 text-xs leading-relaxed text-muted-foreground">
             Every reload and review verifies the retained checksum. Original
             text and file bytes remain available alongside the reviewed preview.
           </p>
         </>
       ) : null}
-    </aside>
+    </SidePanel>
   )
 }
 function UploadSummary({
@@ -484,9 +459,9 @@ function UploadSummary({
     <div className="flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-line p-3">
       <FileSpreadsheetIcon className="size-5 shrink-0 text-muted-foreground" />
       <div className="min-w-0 flex-1 basis-48">
-        <h2 className="break-all font-mono text-xs font-medium">
+        <Heading level={2} size="small" code>
           {upload.filename}
-        </h2>
+        </Heading>
         <p className="mt-1 text-xs text-muted-foreground">
           {upload.byte_count.toLocaleString()} bytes ·{' '}
           {upload.row_count?.toLocaleString() ?? 'Unparsed'} rows ·{' '}
@@ -510,7 +485,7 @@ function UploadSummary({
               ? 'Needs correction'
               : 'Retained · review needed'}
       </Badge>
-      <Button
+      <ActionButton
         size="sm"
         variant="outline"
         disabled={busy}
@@ -519,17 +494,14 @@ function UploadSummary({
         onClick={onReplace}
       >
         {expanded ? 'Cancel replacement' : 'Replace file'}
-      </Button>
+      </ActionButton>
     </div>
   )
 }
 
 function UploadValidationErrors({ upload }: { upload: CsvUpload }) {
   return upload.error_count ? (
-    <div
-      role="alert"
-      className="rounded-lg border border-warn-line bg-warn-wash p-3 text-sm text-warn-ink"
-    >
+    <Notice tone="warn">
       <p>
         {upload.error_count.toLocaleString()} value errors across the complete
         file. Correct the choices or keep mixed values as text before preparing
@@ -547,7 +519,7 @@ function UploadValidationErrors({ upload }: { upload: CsvUpload }) {
           Showing the first {upload.errors.length} errors.
         </p>
       ) : null}
-    </div>
+    </Notice>
   ) : null
 }
 
@@ -572,20 +544,21 @@ function RetainCsvForm({
       }}
     >
       <FileSpreadsheetIcon className="size-5 text-muted-foreground" />
-      <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-sm">
-        <span>{upload ? 'Replace retained file' : 'Choose a CSV file'}</span>
-        <input
+      <Labelled
+        label={upload ? 'Replace retained file' : 'Choose a CSV file'}
+        className="flex-1"
+      >
+        <FileInput
+          shown
           name="file"
-          type="file"
           accept=".csv,text/csv"
           required
           disabled={busy}
-          className="min-w-0 text-xs file:mr-3 file:rounded-md file:border file:border-line file:px-3 file:py-1.5"
         />
-      </label>
-      <Button operation="v1_csv_upload" type="submit" disabled={busy}>
+      </Labelled>
+      <ActionButton operation="v1_csv_upload" type="submit" disabled={busy}>
         {busy ? 'Working…' : upload ? 'Retain replacement' : 'Retain file'}
-      </Button>
+      </ActionButton>
       <p className="w-full text-xs text-muted-foreground">
         UTF-8 CSV only · up to 10 MiB, 50,000 rows, 100 columns and 500,000
         cells. Retaining the file keeps its original bytes. Loading requires a

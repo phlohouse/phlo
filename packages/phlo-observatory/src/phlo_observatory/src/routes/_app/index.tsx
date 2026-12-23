@@ -19,7 +19,6 @@ import { homeRest, homeTitle, homeView } from '@/lib/home'
 import { remember, useRemembered } from '@/lib/remembered'
 import { ago } from '@/lib/time'
 import { useRefresh } from '@/lib/use-refresh'
-import { cn } from '@/lib/utils'
 import {
   are,
   counted,
@@ -36,13 +35,15 @@ import {
 } from '@/components/activity/reason'
 import { TableListButton } from '@/components/activity/table-list'
 import { servicesDown } from '@/components/phlo/nav-badges'
-import { Eyebrow, PageBody, PageHeader } from '@/components/phlo/page'
+import { PageBody, PageHeader } from '@/components/phlo/page'
 import { Start } from '@/components/file-tables/start'
 import { FixRowLink } from '@/components/file-tables/fix-link'
 import { EmptyState, PanelUnavailable } from '@/components/phlo/states'
 import { Badge } from '@/components/ui/badge'
-import { buttonVariants } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/toggle-group'
+import { Heading } from '@/components/ui/heading'
+import { Fold } from '@/components/ui/fold'
 import type * as React from 'react'
 import type { LucideIcon } from 'lucide-react'
 import type { HomeView, Problem } from '@/lib/home'
@@ -229,14 +230,14 @@ function Home({
           />
           <Later env={env} activity={activity} view={view} teams={shownTeams} />
         </div>
-        <aside
+        <section
           aria-label="The rest of the lakehouse"
           className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1"
         >
           <TablesPanel env={env} view={view} />
           <RunsPanel env={env} activity={activity} />
           <ServicesPanel env={env} services={services} />
-        </aside>
+        </section>
       </div>
     </>
   )
@@ -255,22 +256,22 @@ function TeamChoice({
 }) {
   const names = known.toSorted((a, b) => a.localeCompare(b))
   return (
-    <details
+    <Fold
       open={open || undefined}
-      className="rounded-xl border border-border-card px-4 py-3 text-[13px]"
-    >
-      <summary className="cursor-pointer text-text-2">
-        {chosen.length
+      title={
+        chosen.length
           ? `Your teams: ${chosen.map(teamName).join(', ')}`
-          : 'Choose your teams. This browser remembers them.'}
-      </summary>
+          : 'Choose your teams. This browser remembers them.'
+      }
+      framed
+    >
       <div className="mt-3 flex flex-wrap gap-2">
         {names.map((team) => {
           const on = chosen.includes(team)
           return (
-            <button
+            <Button
+              variant="chip"
               key={team}
-              type="button"
               aria-pressed={on}
               onClick={() =>
                 remember(
@@ -280,17 +281,13 @@ function TeamChoice({
                     : [...chosen, team],
                 )
               }
-              className={cn(
-                'h-8 cursor-pointer rounded-full border border-border px-3 text-[13px] text-text-2 hover:bg-soft',
-                on && 'border-primary bg-primary-soft text-foreground',
-              )}
             >
               {teamName(team)}
-            </button>
+            </Button>
           )
         })}
       </div>
-    </details>
+    </Fold>
   )
 }
 
@@ -312,9 +309,9 @@ function Item({
       {tile}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex items-baseline gap-3">
-          <h3 className="m-0 min-w-0 flex-1 text-sm font-semibold break-words">
+          <Heading level={3} className="min-w-0 flex-1">
             {title}
-          </h3>
+          </Heading>
           {when ? (
             <span className="shrink-0 text-[12.5px] text-muted-foreground">
               {when}
@@ -529,11 +526,9 @@ function Later({
   if (!unowned && !view.late) return null
   return (
     <section aria-labelledby="later-heading" className="flex flex-col gap-2">
-      <Eyebrow>
-        <h2 id="later-heading" className="m-0 text-[inherit] font-normal">
-          When you have a minute
-        </h2>
-      </Eyebrow>
+      <Heading level={2} size="label" id="later-heading">
+        When you have a minute
+      </Heading>
       <Panel className="px-4">
         <ul className="m-0 list-none p-0">
           {view.late ? (

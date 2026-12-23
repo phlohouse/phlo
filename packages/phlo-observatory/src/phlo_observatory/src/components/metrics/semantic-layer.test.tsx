@@ -3,6 +3,7 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { choose } from '@/test/choose'
 import {
   SemanticLayerView,
   semanticSql,
@@ -115,10 +116,7 @@ describe('semantic layer explorer', () => {
     })
     render(<SemanticLayerView catalog={catalog} env="dev" />)
     await user.click(screen.getByRole('checkbox', { name: 'ordered_at' }))
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: 'ordered_at grain' }),
-      'month',
-    )
+    await choose('ordered_at grain', 'month')
     await user.click(screen.getByRole('button', { name: 'Run' }))
     expect(runQuery).toHaveBeenCalledWith({
       data: {

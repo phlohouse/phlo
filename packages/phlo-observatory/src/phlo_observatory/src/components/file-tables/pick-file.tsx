@@ -1,5 +1,6 @@
 /** A button that lets someone choose a CSV file from their computer. */
 import * as React from 'react'
+import { FileInput } from '@/components/ui/input'
 import { MAX_CSV_BYTES } from '@/lib/data/api/uploads'
 import { Button } from '@/components/ui/button'
 
@@ -23,13 +24,10 @@ export function PickFile({
   const input = React.useRef<HTMLInputElement>(null)
   return (
     <>
-      <input
+      <FileInput
         ref={input}
-        type="file"
         accept=".csv,text/csv"
         aria-label="A CSV file from your computer"
-        className="sr-only"
-        tabIndex={-1}
         onChange={(event) => {
           const file = event.target.files?.[0]
           // Choosing the same file again has to count as well.
