@@ -73,6 +73,36 @@ async function followFailure() {
   await browser('wait', '--text', '5 of 7 up to date')
 }
 
+/** Finds one table among hundreds and opens it, as someone who only knows part of its name. */
+async function findTable() {
+  await browser('open', `${base}/assets?env=staging`)
+  await browser('wait', '--text', '402 tables')
+  await capture('01e-tables')
+  await browser(
+    'fill',
+    'input[placeholder="Search names, columns and descriptions"]',
+    'orders_7',
+  )
+  await browser('wait', '--text', 'for “orders_7”')
+  await browser(
+    'find',
+    'role',
+    'link',
+    'click',
+    '--name',
+    'orders_7',
+    '--exact',
+  )
+  await browser('wait', '--text', 'Is it up to date?')
+  await browser('wait', '--text', 'first order')
+  await capture('01f-table')
+  await browser('open', `${base}/map?env=staging&table=orders_7`)
+  await browser('wait', '--text', 'Uses it directly')
+  await capture('01g-map')
+  await browser('open', `${base}/?env=staging`)
+  await browser('wait', '--text', '5 of 7 up to date')
+}
+
 try {
   let ready = false
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -98,6 +128,7 @@ try {
   assert.match((await browser('get', 'text', 'main')).text, /5 of 7 up to date/)
   await capture('01-startup')
   await followFailure()
+  await findTable()
   // Navigate through the real application link, not a direct route load.
   fixture.controls.delayMs = 1_500
   await browser(
@@ -323,6 +354,7 @@ try {
         checks: [
           'built startup',
           'navigation preserving staging',
+          'finding one table among hundreds',
           'query result',
           'permission failure without stale results',
           'Node bearer identity',

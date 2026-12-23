@@ -309,7 +309,7 @@ export function AddAuditDialog({
           className="flex min-h-0 flex-col"
         >
           <DialogHeader>
-            <DialogTitle>Add audit</DialogTitle>
+            <DialogTitle>Add a check</DialogTitle>
             <DialogDescription>
               <Mono>{assetId}</Mono> · pinned to {env}
             </DialogDescription>

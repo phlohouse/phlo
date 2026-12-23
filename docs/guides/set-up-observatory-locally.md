@@ -29,6 +29,23 @@ Press `Ctrl+K` (`⌘K` on a Mac) to go straight to a table, a page or an action.
 
 A team is the `owner` you give a table. A table without one is counted under its `group`.
 
+### Find a table
+
+Open **Data**. Type part of a name, a column or a description, or pick a team on the left. Put the tables you use often in a list with **Add to a list**. Only you see your lists.
+
+A table's page first says whether the table is up to date, whether it is right and who looks after it. The tabs hold the rest:
+
+| Tab | What it shows |
+| --- | --- |
+| **Data** | The rows. You can look for a value and filter by column. |
+| **Columns** | What each column holds, and how the columns changed. |
+| **Where it comes from** | The tables it is built from and the tables built from it. |
+| **History** | Each load, and each try that failed. You can go back to an earlier version. |
+| **Checks** | What should always be true, and whether it is. |
+| **Who can see it** | Whether some of it is hidden, and from whom. |
+
+**Map** shows the tables around one table. Use it before you change something, to see who depends on it.
+
 ### Add it to an older project
 
 If your project was made without Observatory, add both packages and let Phlo write the settings:

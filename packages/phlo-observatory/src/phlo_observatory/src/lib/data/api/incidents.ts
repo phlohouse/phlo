@@ -234,9 +234,9 @@ export const getIncidentDetail = createServerFn({ method: 'GET' })
             : 'Run history is unavailable.',
       }))
     const tab = incident.kind.toLowerCase().includes('schema')
-      ? 'schema'
+      ? 'columns'
       : /audit|check|quality/.test(incident.kind.toLowerCase())
-        ? 'audits'
+        ? 'checks'
         : 'overview'
     const investigation = await getAssetDetail({
       data: { env, id: incident.asset_id, tab },

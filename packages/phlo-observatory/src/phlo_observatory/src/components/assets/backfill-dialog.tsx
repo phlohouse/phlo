@@ -282,7 +282,7 @@ function ExplicitPartitionBackfillDialog({
           className="flex min-h-0 flex-col"
         >
           <DialogHeader className="shrink-0">
-            <DialogTitle>Backfill partitions</DialogTitle>
+            <DialogTitle>Load older days</DialogTitle>
             <DialogDescription>
               <Mono>{assetId}</Mono> · pinned to {env}
             </DialogDescription>

@@ -90,6 +90,7 @@ class AccessSurfaceView(BaseModel):
     name: str
     description: str
     applies_to: AppliesTo
+    in_observatory: bool = Field(description="Whether Observatory shows tables through it.")
 
 
 class AccessEnforcerView(BaseModel):
@@ -152,7 +153,10 @@ def _surfaces(spec: Any) -> list[AccessSurfaceView]:
     )
     return [
         AccessSurfaceView(
-            name=surface.name, description=surface.description, applies_to=surface.applies_to
+            name=surface.name,
+            description=surface.description,
+            applies_to=surface.applies_to,
+            in_observatory=surface.in_observatory,
         )
         for surface in declared
     ]

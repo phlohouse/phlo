@@ -168,6 +168,7 @@ class TrinoResourceProvider(ResourceProviderPlugin):
                             "cells, which run as a service identity"
                         ),
                         applies_to="everyone",
+                        in_observatory=True,
                     ),
                 ),
             )

@@ -27,15 +27,30 @@ const surfaces: TableAccess['enforcers'] = [
     engine: 'trino',
     selected: true,
     surfaces: [
-      { name: 'trino', description: 'Own user', applies_to: 'listed_users' },
-      { name: 'trino-preview', description: 'Service', applies_to: 'everyone' },
+      {
+        name: 'trino',
+        description: 'Own user',
+        applies_to: 'listed_users',
+        in_observatory: false,
+      },
+      {
+        name: 'trino-preview',
+        description: 'Service',
+        applies_to: 'everyone',
+        in_observatory: true,
+      },
     ],
   },
   {
     engine: 'duckdb',
     selected: false,
     surfaces: [
-      { name: 'duckdb-pipelines', description: 'Raw', applies_to: 'nobody' },
+      {
+        name: 'duckdb-pipelines',
+        description: 'Raw',
+        applies_to: 'nobody',
+        in_observatory: false,
+      },
     ],
   },
 ]
@@ -74,9 +89,13 @@ describe('table access helpers', () => {
   })
 
   it('names what a restricted reader gets', () => {
-    expect(restrictedLabel(policy)).toBe('Masked and filtered')
-    expect(restrictedLabel({ ...policy, row_filter: null })).toBe('Masked')
-    expect(restrictedLabel({ ...policy, column_masks: [] })).toBe('Filtered')
+    expect(restrictedLabel(policy)).toBe('Some columns and rows hidden')
+    expect(restrictedLabel({ ...policy, row_filter: null })).toBe(
+      'Some columns hidden',
+    )
+    expect(restrictedLabel({ ...policy, column_masks: [] })).toBe(
+      'Some rows hidden',
+    )
   })
 
   it('applies users, except_users and surface scope', () => {
@@ -88,7 +107,7 @@ describe('table access helpers', () => {
     expect(isRestricted(except, 'dagster', 'listed_users')).toBe(false)
     expect(isRestricted(except, 'someone', 'listed_users')).toBe(true)
     expect(restrictedReaders(except)).toBe(
-      'Everyone except dagster is restricted.',
+      'Some of it is hidden from everyone except dagster.',
     )
   })
 })
@@ -96,33 +115,47 @@ describe('table access helpers', () => {
 describe('AccessTab', () => {
   it('shows masks, the filter, surfaces and uncovered engines', async () => {
     const { container } = render(
-      <AccessTab asset={asset} data={protectedView} />,
+      <AccessTab
+        opened={null}
+        queries={null}
+        asset={asset}
+        data={protectedView}
+      />,
     )
     const table = screen.getByRole('table', { name: 'Column access' })
     const email = within(table).getByText('email').closest('[role="row"]')
-    expect(email?.textContent).toContain("Masked'***'")
-    expect(within(table).getByText('Not in the observed schema')).toBeTruthy()
+    expect(email?.textContent).toContain("Hidden'***'")
+    expect(within(table).getByText('Not a column of this table')).toBeTruthy()
     expect(screen.getByText("region = 'EU'")).toBeTruthy()
-    expect(screen.getByText('Selected engine')).toBeTruthy()
-    expect(screen.getByText(/clickhouse does not apply/)).toBeTruthy()
+    expect(screen.getByText('Used here')).toBeTruthy()
+    expect(screen.getByText(/clickhouse does not hide/)).toBeTruthy()
     expect(await axe(container)).toHaveProperty('violations', [])
   })
 
   it('tells a user what they see on each surface', async () => {
-    render(<AccessTab asset={asset} data={protectedView} />)
-    await userEvent.type(screen.getByLabelText('User name to check'), 'admin')
+    render(
+      <AccessTab
+        opened={null}
+        queries={null}
+        asset={asset}
+        data={protectedView}
+      />,
+    )
+    await userEvent.type(screen.getByLabelText('Their user name'), 'admin')
     const result = screen.getByRole('table', { name: 'What admin sees' })
     const rows = within(result).getAllByRole('row')
     expect(rows.map((row) => row.textContent)).toEqual([
-      'trinoRaw data',
-      'trino-previewMasked and filtered',
-      'duckdb-pipelinesRaw data',
+      'trinoEverything',
+      'trino-previewSome columns and rows hidden',
+      'duckdb-pipelinesEverything',
     ])
   })
 
   it('reports an unenforceable configuration without a column table', () => {
     render(
       <AccessTab
+        opened={null}
+        queries={null}
         asset={asset}
         data={{
           ...protectedView,
@@ -141,6 +174,8 @@ describe('AccessTab', () => {
   it('shows table allow-lists and who they keep out', () => {
     render(
       <AccessTab
+        opened={null}
+        queries={null}
         asset={asset}
         data={{
           ...protectedView,
@@ -151,14 +186,16 @@ describe('AccessTab', () => {
         }}
       />,
     )
-    expect(screen.getByText('Table allow-lists')).toBeTruthy()
+    expect(screen.getByText('Who can read it at all')).toBeTruthy()
     expect(screen.getByText('consumer_a')).toBeTruthy()
-    expect(screen.getByText(/who cannot read it/)).toBeTruthy()
+    expect(screen.getByText(/cannot read it at all/)).toBeTruthy()
   })
 
   it('tells an allow-listed user they cannot read the table', async () => {
     render(
       <AccessTab
+        opened={null}
+        queries={null}
         asset={asset}
         data={{
           ...protectedView,
@@ -167,10 +204,7 @@ describe('AccessTab', () => {
         }}
       />,
     )
-    await userEvent.type(
-      screen.getByLabelText('User name to check'),
-      'consumer_a',
-    )
+    await userEvent.type(screen.getByLabelText('Their user name'), 'consumer_a')
     const result = screen.getByRole('table', { name: 'What consumer_a sees' })
     expect(within(result).getAllByRole('row')[0].textContent).toBe(
       'trinoNo access',

@@ -22,6 +22,7 @@ from phlo.capabilities.orchestrator_reads import (
     FEATURE_PARTITIONS,
     FEATURE_WAP_QUEUE,
 )
+from phlo.logging import get_logger
 from phlo.plugins.observatory_settings import (
     OperationalSettings,
     StorageUnavailableError,
@@ -29,6 +30,7 @@ from phlo.plugins.observatory_settings import (
 )
 from pydantic import AwareDatetime, Field
 
+from phlo_api import engine_columns
 from phlo_api.api.asset_preview_filters import preview_filters, preview_where
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.operation_controls import shared_operation_controls
@@ -54,6 +56,7 @@ from phlo_api.api.v1_git_review import (
 )
 from phlo_api.api.v1_query import QuerySessionView, start_exact_asset_count
 from phlo_api.errors import BackendUnavailableError, BadGatewayError, NotFoundError
+from phlo_api.kept import Kept
 from phlo_api.observatory_api.dagster import graphql_request, resolve_dagster_url
 from phlo_api.observatory_api.v1_preview import (
     PreviewLimitExceeded,
@@ -79,6 +82,7 @@ from phlo_api.v1_contract import (
     WireModel,
 )
 
+logger = get_logger(__name__)
 router = APIRouter(tags=["v1 assets"])
 Limit = Annotated[int, Query(ge=1, le=500)]
 CheckLimit = Annotated[int, Query(ge=1, le=100)]
@@ -91,6 +95,7 @@ _CHECK_INVENTORY_VERSION = 1
 _CHECK_INVENTORY_MAX_BYTES = 16_384
 _EXACT_COUNT_SNAPSHOT_LOOKUP_TIMEOUT_SECONDS = 5
 
+SchemaSource = Literal["materialization", "definition", "catalog", "unavailable"]
 ASSET_QUERY = """query V1Assets {
   repositoriesOrError {
     __typename
@@ -372,9 +377,7 @@ class AssetPage(WireModel):
 class AssetDetail(AssetView):
     columns: list[AssetColumn]
     schema_observed_at: datetime | None
-    schema_source: Literal["materialization", "definition", "catalog", "unavailable"] = (
-        "unavailable"
-    )
+    schema_source: SchemaSource = "unavailable"
     current_snapshot_id: str | None = None
     sort_order: list[str] | None = None
     column_lineage: dict[str, list[ColumnLineageDependency]] | None = None
@@ -478,6 +481,8 @@ class TableAccessSurface(WireModel):
     name: str
     description: str
     applies_to: Literal["listed_users", "everyone", "nobody"]
+    # Whether Observatory shows tables through it.
+    in_observatory: bool = False
 
 
 class TableAccessEnforcer(WireModel):
@@ -1374,6 +1379,11 @@ def _check_definition_scope(
     return "unique"
 
 
+# One page asks for several things about a table, and each starts from every definition,
+# which an orchestrator of hundreds of tables takes seconds to list.
+_nodes: Kept[list[dict[str, Any]]] = Kept(fresh=5, kept=60)
+
+
 async def _asset_nodes(
     request: Request,
     env: Environment,
@@ -1381,8 +1391,14 @@ async def _asset_nodes(
     allowed_query: frozenset[str] = frozenset({"env"}),
 ) -> list[dict[str, Any]]:
     """Read repository-bound definitions, never globally preferred duplicate keys."""
-    target = _target(request, env, allowed_query=allowed_query)
-    location = target.dagster_location
+    location = _target(request, env, allowed_query=allowed_query).dagster_location
+    if request.scope.get("method") != "GET":
+        # What someone changes is checked against the definitions as they are.
+        return await _read_asset_nodes(location)
+    return await _nodes.get(location, lambda: _read_asset_nodes(location))
+
+
+async def _read_asset_nodes(location: str) -> list[dict[str, Any]]:
     model = active_read_model()
     if model is not None:
         nodes, locations = await read_model_asset_nodes(model)
@@ -1573,6 +1589,7 @@ async def v1_table_snapshots(
     except TimeoutError as exc:
         raise BackendUnavailableError("Iceberg history exceeded the read time budget.") from exc
     except Exception as exc:
+        logger.warning("table_history_not_read", table=name, exc_info=True)
         raise BackendUnavailableError("Ref-scoped Iceberg history is unavailable.") from exc
     return history
 
@@ -1780,6 +1797,26 @@ async def v1_materialization_estimate(
     )
 
 
+async def _column_types(relation: str, env: str, target: EnvironmentTarget) -> dict[str, str]:
+    """A table's current columns: from its own metadata, or as the query engine lists them."""
+    try:
+        current_id, schemas = await asyncio.wait_for(
+            asyncio.to_thread(_iceberg_schema, relation, target.nessie_ref), timeout=5
+        )
+    except Exception:
+        # Not every table format keeps metadata that can be read without its engine.
+        logger.info("table_metadata_not_read", relation=relation, exc_info=True)
+        if found := await engine_columns.column_types(relation, env, target):
+            return found
+        raise BackendUnavailableError("The table's columns could not be read.") from None
+    return {
+        field["name"]: field["type"]
+        for schema in schemas
+        if schema["schema_id"] == current_id
+        for field in schema["fields"]
+    }
+
+
 async def _engine_preview(
     env: str, ref: str, relation: str, where: str, limit: int
 ) -> tuple[str, dict[str, Any]] | None:
@@ -1829,8 +1866,9 @@ async def v1_asset_preview(
     env: Environment = Query(),
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     filters: Annotated[str, Query(max_length=16384)] = "[]",
+    find: Annotated[str, Query(max_length=200)] = "",
 ) -> AssetPreview:
-    allowed = frozenset({"env", "limit", "filters"})
+    allowed = frozenset({"env", "limit", "filters", "find"})
     target = _target(request, env, allowed_query=allowed)
     if len(request.query_params.getlist("filters")) > 1:
         raise HTTPException(status_code=422, detail="Provide one filter list.")
@@ -1849,25 +1887,15 @@ async def v1_asset_preview(
     if not matches[0].relation:
         raise BackendUnavailableError("Asset has no declared physical relation for preview.")
     where = ""
-    if predicates:
+    find = find.strip()
+    if predicates or find:
+        known = await _column_types(matches[0].relation, env, target)
         try:
-            current_id, schemas = await asyncio.wait_for(
-                asyncio.to_thread(_iceberg_schema, matches[0].relation, target.nessie_ref),
-                timeout=5,
-            )
-            columns = {
-                field["name"]
-                for schema in schemas
-                if schema["schema_id"] == current_id
-                for field in schema["fields"]
-            }
-            where = preview_where(predicates, columns)
+            where = preview_where(predicates, known, find)
         except ValueError as exc:
             raise HTTPException(
                 status_code=422, detail="Invalid preview filter column or value."
             ) from exc
-        except Exception as exc:
-            raise BackendUnavailableError("Ref-scoped filter schema is unavailable.") from exc
     engine_preview = await _engine_preview(
         env, target.nessie_ref, matches[0].relation, where, limit
     )
@@ -4229,6 +4257,27 @@ async def _overview_quality_checks(
     )
 
 
+def _schema_columns(entries: list[Any]) -> list[AssetColumn]:
+    for entry in entries:
+        schema = entry.get("schema") if isinstance(entry, dict) else None
+        if isinstance(schema, dict) and isinstance(schema.get("columns"), list):
+            try:
+                return [AssetColumn.model_validate(column) for column in schema["columns"]]
+            except (TypeError, ValueError) as exc:
+                raise BadGatewayError("Dagster returned invalid asset schema metadata.") from exc
+    return []
+
+
+def node_columns(node: dict[str, Any], ref: str) -> tuple[list[AssetColumn], SchemaSource]:
+    """An asset's columns as its latest load wrote them, or else as it declares them."""
+    latest = _scoped_materialization(node, ref)
+    written = _schema_columns((latest.get("metadataEntries") or []) if latest else [])
+    if written:
+        return written, "materialization"
+    declared = _schema_columns(node.get("metadataEntries") or [])
+    return declared, "definition" if declared else "unavailable"
+
+
 def _column_lineage(entries: list[Any]) -> dict[str, list[ColumnLineageDependency]] | None:
     for entry in entries:
         lineage = entry.get("lineage") if isinstance(entry, dict) else None
@@ -4277,24 +4326,10 @@ async def v1_asset_detail(
         (materialization.get("metadataEntries") or []) if materialization else []
     )
 
-    def schema_columns(entries: list[Any]) -> list[AssetColumn]:
-        for entry in entries:
-            schema = entry.get("schema") if isinstance(entry, dict) else None
-            if isinstance(schema, dict) and isinstance(schema.get("columns"), list):
-                try:
-                    return [AssetColumn.model_validate(col) for col in schema["columns"]]
-                except (TypeError, ValueError) as exc:
-                    raise BadGatewayError(
-                        "Dagster returned invalid asset schema metadata."
-                    ) from exc
-        return []
-
-    latest_schema = schema_columns(materialization_entries)
-    columns = latest_schema or schema_columns(definition_entries)
-    schema_source: Literal["materialization", "definition", "catalog", "unavailable"] = (
-        "materialization" if latest_schema else "definition" if columns else "unavailable"
+    columns, schema_source = node_columns(payload, target.nessie_ref)
+    schema_observed_at = (
+        detail.last_materialization_at if schema_source == "materialization" else None
     )
-    schema_observed_at = detail.last_materialization_at if latest_schema else None
     table_metadata: dict[str, Any] = {}
     table_metadata_error = None
     if detail.relation:

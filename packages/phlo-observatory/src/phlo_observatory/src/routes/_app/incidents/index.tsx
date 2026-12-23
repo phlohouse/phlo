@@ -24,7 +24,7 @@ import {
 } from '@/components/incidents/list'
 import { Segmented } from '@/components/ui/toggle-group'
 import { NewIncidentDialog } from '@/components/incidents/new-incident-dialog'
-import { assetLayer, getAssetList } from '@/lib/data/api/assets'
+import { getTables } from '@/lib/data/api/tables'
 import type { FilterKey, Filters } from '@/components/incidents/list'
 import type { NewIncidentValues } from '@/components/incidents/new-incident-dialog'
 
@@ -35,11 +35,13 @@ export const Route = createFileRoute('/_app/incidents/')({
   }),
   loaderDeps: ({ search }) => ({ env: search.env }),
   loader: async ({ deps }) => {
-    const [list, assets] = await Promise.all([
+    const [list, tables] = await Promise.all([
       getIncidentList({ data: deps.env }),
-      getAssetList({ data: deps.env }).catch(() => null),
+      getTables({ data: { env: deps.env, sort: 'name', limit: 1000 } }).catch(
+        () => null,
+      ),
     ])
-    return { ...list, assets: assets?.items ?? [] }
+    return { ...list, tables: tables?.items ?? [] }
   },
   head: () => ({ meta: [{ title: 'Incidents · phlo' }] }),
   component: IncidentsPage,
@@ -52,13 +54,13 @@ function IncidentsPage() {
     ...incident,
     layers: Array.from(
       new Set(
-        data.assets
+        data.tables
           .filter(
-            (asset) =>
-              incident.asset_ids.includes(asset.id) ||
-              incident.asset_ids.includes(asset.key.join('.')),
+            (table) =>
+              incident.asset_ids.includes(table.asset_id) ||
+              incident.asset_ids.includes(table.asset_id.replaceAll('/', '.')),
           )
-          .flatMap((asset) => assetLayer(asset) ?? []),
+          .flatMap((table) => table.layer ?? []),
       ),
     ),
   }))
@@ -247,7 +249,7 @@ function IncidentsPage() {
       </div>
       <NewIncidentDialog
         open={dialog === 'new-incident'}
-        assets={data.assets.map((asset) => asset.id).sort()}
+        assets={data.tables.map((table) => table.asset_id)}
         owners={Array.from(
           new Set(incidents.flatMap((incident) => incident.owner ?? [])),
         ).sort()}

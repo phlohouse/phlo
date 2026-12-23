@@ -1,0 +1,115 @@
+/** Example answers about tables, for tests. */
+import type {
+  ListedTable,
+  MapTable,
+  TableAbout,
+  TableMap,
+  TablePage,
+} from './data/api/tables'
+import type { ApiAssetDetail } from './data/api/assets'
+
+export const now = '2026-12-22T12:00:00Z'
+
+export const listed = (more: Partial<ListedTable> = {}): ListedTable => ({
+  asset_id: 'dlt_sales_orders',
+  relation: 'raw.sales_orders',
+  team: 'sales',
+  owned: true,
+  description: 'Each order as it was placed.',
+  layer: 'bronze',
+  state: 'up_to_date',
+  updated_at: '2026-12-22T09:30:00Z',
+  uses: 14,
+  column: null,
+  ...more,
+})
+
+export const page = (more: Partial<TablePage> = {}): TablePage => ({
+  env: 'prod',
+  observed_at: now,
+  total: 402,
+  attention: 26,
+  never_loaded: 200,
+  teams: [
+    { team: 'finance', tables: 60, attention: 26 },
+    { team: 'sales', tables: 342, attention: 0 },
+  ],
+  matched: 402,
+  offset: 0,
+  items: [
+    listed({
+      asset_id: 'dlt_finance_orders',
+      team: 'finance',
+      state: 'stopped',
+    }),
+    listed(),
+  ],
+  columns_searched: true,
+  did_you_mean: null,
+  ...more,
+})
+
+export const about = (more: Partial<TableAbout> = {}): TableAbout => ({
+  env: 'prod',
+  observed_at: now,
+  table: listed(),
+  stopped_by: null,
+  runs: [],
+  next_at: null,
+  ...more,
+})
+
+export const onMap = (more: Partial<MapTable> = {}): MapTable => ({
+  asset_id: 'orders',
+  inside: true,
+  team: 'sales',
+  description: null,
+  layer: 'silver',
+  state: 'up_to_date',
+  updated_at: '2026-12-22T09:30:00Z',
+  uses: 3,
+  ...more,
+})
+
+const nothing = { tables: [], groups: [] }
+export const tableMap = (more: Partial<TableMap> = {}): TableMap => ({
+  env: 'prod',
+  observed_at: now,
+  total: 402,
+  centre: onMap(),
+  built_from: [],
+  more_back: false,
+  direct: nothing,
+  further: nothing,
+  edges: [],
+  depends: 0,
+  teams: [],
+  first_to_notice: null,
+  ...more,
+})
+
+export const detail = (more: Partial<ApiAssetDetail> = {}): ApiAssetDetail => ({
+  id: 'dlt_sales_orders',
+  key: ['dlt_sales_orders'],
+  description: 'Each order as it was placed.',
+  compute_kind: 'dlt',
+  group_name: 'sales',
+  is_source: false,
+  dependencies: [],
+  last_materialization_at: '2026-12-22T09:30:00Z',
+  last_run_id: 'run-1',
+  relation: 'raw.sales_orders',
+  history_scoped: true,
+  layer: 'bronze',
+  row_count: 40,
+  current_snapshot_id: '2',
+  columns: [
+    { name: 'id', type: 'long', description: null },
+    { name: 'name', type: 'string', description: null },
+    { name: 'amount', type: 'double', description: null },
+    { name: '_phlo_run_id', type: 'string', description: null },
+  ],
+  schema_observed_at: now,
+  materializations: [],
+  ...more,
+})

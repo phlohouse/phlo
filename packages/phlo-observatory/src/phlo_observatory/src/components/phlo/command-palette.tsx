@@ -11,7 +11,7 @@ import {
   SearchIcon,
   WorkflowIcon,
 } from 'lucide-react'
-import { getAssetList } from '@/lib/data/api/assets'
+import { getTables } from '@/lib/data/api/tables'
 import { getPipelineList } from '@/lib/data/api/pipelines'
 import { getIncidentList } from '@/lib/data/api/incidents'
 import { cn } from '@/lib/utils'
@@ -159,17 +159,17 @@ function CommandPalette({
     if (!open) return
     let stopped = false
     void Promise.all([
-      getAssetList({ data: env }),
+      getTables({ data: { env, sort: 'used', limit: 1000 } }),
       getPipelineList({ data: env }),
       getIncidentList({ data: env }),
     ])
-      .then(([assets, pipelines, incidents]) => {
+      .then(([tables, pipelines, incidents]) => {
         if (stopped) return
         const commands: Array<Cmd> = [
-          ...assets.items.map((asset): Cmd => ({
-            id: `asset:${asset.id}`,
+          ...tables.items.map((table): Cmd => ({
+            id: `table:${table.asset_id}`,
             group: 'Tables',
-            label: asset.id,
+            label: table.asset_id,
             mono: true,
             icon: (
               <span className={cn(iconCls, 'bg-soft text-muted-foreground')}>
@@ -179,7 +179,7 @@ function CommandPalette({
             run: (nav) =>
               nav({
                 to: '/assets/$assetId',
-                params: { assetId: asset.id },
+                params: { assetId: table.asset_id },
                 search: { env },
               }),
           })),

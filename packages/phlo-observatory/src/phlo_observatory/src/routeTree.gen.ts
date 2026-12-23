@@ -16,6 +16,7 @@ import { Route as AppBranchesRouteImport } from './routes/_app/branches'
 import { Route as AppConnectRouteImport } from './routes/_app/connect'
 import { Route as AppDatasetsRouteImport } from './routes/_app/datasets'
 import { Route as AppLogsRouteImport } from './routes/_app/logs'
+import { Route as AppMapRouteImport } from './routes/_app/map'
 import { Route as AppMetricsRouteImport } from './routes/_app/metrics'
 import { Route as AppNotebooksRouteImport } from './routes/_app/notebooks'
 import { Route as AppQueryRouteImport } from './routes/_app/query'
@@ -74,6 +75,11 @@ const AppDatasetsRoute = AppDatasetsRouteImport.update({
 const AppLogsRoute = AppLogsRouteImport.update({
   id: '/logs',
   path: '/logs',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMapRoute = AppMapRouteImport.update({
+  id: '/map',
+  path: '/map',
   getParentRoute: () => AppRoute,
 } as any)
 const AppMetricsRoute = AppMetricsRouteImport.update({
@@ -210,6 +216,7 @@ export interface FileRoutesByFullPath {
   '/connect': typeof AppConnectRoute
   '/datasets': typeof AppDatasetsRoute
   '/logs': typeof AppLogsRoute
+  '/map': typeof AppMapRoute
   '/metrics': typeof AppMetricsRoute
   '/notebooks': typeof AppNotebooksRoute
   '/query': typeof AppQueryRoute
@@ -242,6 +249,7 @@ export interface FileRoutesByTo {
   '/connect': typeof AppConnectRoute
   '/datasets': typeof AppDatasetsRoute
   '/logs': typeof AppLogsRoute
+  '/map': typeof AppMapRoute
   '/metrics': typeof AppMetricsRoute
   '/notebooks': typeof AppNotebooksRoute
   '/query': typeof AppQueryRoute
@@ -277,6 +285,7 @@ export interface FileRoutesById {
   '/_app/connect': typeof AppConnectRoute
   '/_app/datasets': typeof AppDatasetsRoute
   '/_app/logs': typeof AppLogsRoute
+  '/_app/map': typeof AppMapRoute
   '/_app/metrics': typeof AppMetricsRoute
   '/_app/notebooks': typeof AppNotebooksRoute
   '/_app/query': typeof AppQueryRoute
@@ -313,6 +322,7 @@ export interface FileRouteTypes {
     | '/connect'
     | '/datasets'
     | '/logs'
+    | '/map'
     | '/metrics'
     | '/notebooks'
     | '/query'
@@ -345,6 +355,7 @@ export interface FileRouteTypes {
     | '/connect'
     | '/datasets'
     | '/logs'
+    | '/map'
     | '/metrics'
     | '/notebooks'
     | '/query'
@@ -379,6 +390,7 @@ export interface FileRouteTypes {
     | '/_app/connect'
     | '/_app/datasets'
     | '/_app/logs'
+    | '/_app/map'
     | '/_app/metrics'
     | '/_app/notebooks'
     | '/_app/query'
@@ -461,6 +473,13 @@ declare module '@tanstack/react-router' {
       path: '/logs'
       fullPath: '/logs'
       preLoaderRoute: typeof AppLogsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/map': {
+      id: '/_app/map'
+      path: '/map'
+      fullPath: '/map'
+      preLoaderRoute: typeof AppMapRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/metrics': {
@@ -646,6 +665,7 @@ interface AppRouteChildren {
   AppConnectRoute: typeof AppConnectRoute
   AppDatasetsRoute: typeof AppDatasetsRoute
   AppLogsRoute: typeof AppLogsRoute
+  AppMapRoute: typeof AppMapRoute
   AppMetricsRoute: typeof AppMetricsRoute
   AppNotebooksRoute: typeof AppNotebooksRoute
   AppQueryRoute: typeof AppQueryRoute
@@ -679,6 +699,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppConnectRoute: AppConnectRoute,
   AppDatasetsRoute: AppDatasetsRoute,
   AppLogsRoute: AppLogsRoute,
+  AppMapRoute: AppMapRoute,
   AppMetricsRoute: AppMetricsRoute,
   AppNotebooksRoute: AppNotebooksRoute,
   AppQueryRoute: AppQueryRoute,

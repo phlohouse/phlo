@@ -3666,7 +3666,12 @@ def test_table_access_describes_the_policy_from_the_shared_layer(client, monkeyp
                         "engine": "engine",
                         "selected": True,
                         "surfaces": [
-                            {"name": "engine", "description": "d", "applies_to": "everyone"}
+                            {
+                                "name": "engine",
+                                "description": "d",
+                                "applies_to": "everyone",
+                                "in_observatory": True,
+                            }
                         ],
                     }
                 ],

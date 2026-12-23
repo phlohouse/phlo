@@ -639,7 +639,10 @@ function initialWorkspace(
     tabs: [
       {
         id: 'new-initial',
-        name: queryTabName(firstTable, 'Query 1'),
+        name:
+          suppliedSql === undefined
+            ? queryTabName(firstTable, 'Query 1')
+            : 'Query 1',
         sql: queryInitialSql(suppliedSql, initialSql(firstTable)),
         mode: 'results' as const,
         ...(suppliedSql === undefined && firstTable

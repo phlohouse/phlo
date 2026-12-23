@@ -1,0 +1,230 @@
+/** Finds tables among hundreds, keeps people's lists of them, and reads the map around one. */
+import { createServerFn } from '@tanstack/react-start'
+import { z } from 'zod'
+import { runStateSchema } from './activity'
+import { environmentSchema, optionalRead, phloApi, query } from './client'
+
+const count = z.number().int().nonnegative()
+const layerSchema = z.enum(['bronze', 'silver', 'gold']).nullable()
+const tableStateSchema = z.enum([
+  'stopped',
+  'late',
+  'never_loaded',
+  'up_to_date',
+])
+
+export const tablesPageSize = 25
+export const tableSortSchema = z.enum(['used', 'name', 'updated'])
+export const tableStandingSchema = z.enum([
+  'attention',
+  'ready',
+  'never_loaded',
+])
+
+const listedTableSchema = z.object({
+  asset_id: z.string(),
+  relation: z.string().nullable(),
+  team: z.string(),
+  owned: z.boolean(),
+  description: z.string().nullable(),
+  layer: layerSchema,
+  state: tableStateSchema,
+  updated_at: z.string().nullable(),
+  uses: count,
+  column: z.string().nullable(),
+})
+
+export const tablePageSchema = z.object({
+  env: environmentSchema,
+  observed_at: z.string(),
+  total: count,
+  attention: count,
+  never_loaded: count,
+  teams: z.array(
+    z.object({ team: z.string(), tables: count, attention: count }),
+  ),
+  matched: count,
+  offset: count,
+  items: z.array(listedTableSchema),
+  columns_searched: z.boolean(),
+  did_you_mean: z.string().nullable(),
+})
+
+const tableListSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  tables: z.array(z.string()),
+})
+const tableListsSchema = z.object({
+  env: environmentSchema,
+  items: z.array(tableListSchema),
+})
+
+const mapTableSchema = z.object({
+  asset_id: z.string(),
+  inside: z.boolean(),
+  team: z.string(),
+  description: z.string().nullable(),
+  layer: layerSchema,
+  state: tableStateSchema.nullable(),
+  updated_at: z.string().nullable(),
+  uses: count,
+})
+const mapGroupSchema = z.object({
+  id: z.string(),
+  kind: z.enum(['more', 'team', 'teams', 'reports']),
+  team: z.string().nullable(),
+  count,
+  names: z.array(z.string()),
+})
+const mapColumnSchema = z.object({
+  tables: z.array(mapTableSchema),
+  groups: z.array(mapGroupSchema),
+})
+export const tableMapSchema = z.object({
+  env: environmentSchema,
+  observed_at: z.string(),
+  total: count,
+  centre: mapTableSchema,
+  built_from: z.array(mapColumnSchema),
+  more_back: z.boolean(),
+  direct: mapColumnSchema,
+  further: mapColumnSchema,
+  edges: z.array(z.object({ source: z.string(), target: z.string() })),
+  depends: count,
+  teams: z.array(z.string()),
+  first_to_notice: mapTableSchema.nullable(),
+})
+
+const tableAboutSchema = z.object({
+  env: environmentSchema,
+  observed_at: z.string(),
+  table: listedTableSchema,
+  stopped_by: z
+    .object({
+      reason_id: z.string(),
+      title: z.string(),
+      run_id: z.string(),
+      retrying: z.boolean(),
+    })
+    .nullable(),
+  runs: z.array(
+    z.object({
+      run_id: z.string(),
+      job_id: z.string(),
+      state: runStateSchema,
+      at: z.string(),
+      duration_seconds: z.number().nullable(),
+      partition: z.string().nullable(),
+      reason_id: z.string().nullable(),
+      reason: z.string().nullable(),
+    }),
+  ),
+  next_at: z.string().nullable(),
+})
+export type TableAbout = z.infer<typeof tableAboutSchema>
+export type ListedTable = z.infer<typeof listedTableSchema>
+export type TablePage = z.infer<typeof tablePageSchema>
+export type TableList = z.infer<typeof tableListSchema>
+export type TableMap = z.infer<typeof tableMapSchema>
+export type MapTable = z.infer<typeof mapTableSchema>
+export type MapGroup = z.infer<typeof mapGroupSchema>
+
+const tablesFilter = z.object({
+  env: environmentSchema,
+  q: z.string().max(200).optional(),
+  team: z.string().optional(),
+  state: tableStandingSchema.optional(),
+  list: z.string().optional(),
+  sort: tableSortSchema.optional(),
+  offset: count.optional(),
+  limit: z.number().int().positive().max(1000).optional(),
+})
+
+const readTables = (filter: z.infer<typeof tablesFilter>) =>
+  phloApi(`api/v1/tables?${query(filter)}`, tablePageSchema, {
+    env: filter.env,
+    timeoutMs: 30_000,
+  })
+
+const readLists = async (env: string) => {
+  const lists = await optionalRead(
+    phloApi(`api/v1/table-lists?${query({ env })}`, tableListsSchema, { env }),
+  )
+  // Lists are kept in a database that can be down. The tables are shown without them.
+  return lists.state === 'available' ? lists.data.items : null
+}
+
+export const readTableAbout = (env: string, table: string) =>
+  phloApi(`api/v1/tables/about?${query({ env, table })}`, tableAboutSchema, {
+    env,
+    timeoutMs: 30_000,
+  })
+
+const tableMapRequest = z.object({
+  env: environmentSchema,
+  table: z.string().max(512).optional(),
+  back: z.number().int().min(1).max(10).optional(),
+})
+
+export const readTableMap = (request: z.infer<typeof tableMapRequest>) =>
+  phloApi(`api/v1/tables/map?${query(request)}`, tableMapSchema, {
+    env: request.env,
+    timeoutMs: 30_000,
+  })
+
+/** Every table there is, for choosing from. */
+export const readAllTables = async (env: string) =>
+  (await readTables({ env, sort: 'name', limit: 1000 })).items
+
+export const getTables = createServerFn({ method: 'GET' })
+  .validator(tablesFilter)
+  .handler(({ data }) => readTables(data))
+
+export const getTablesPage = createServerFn({ method: 'GET' })
+  .validator(tablesFilter)
+  .handler(async ({ data }) => {
+    const [tables, lists] = await Promise.all([
+      readTables({ ...data, limit: tablesPageSize }),
+      readLists(data.env),
+    ])
+    return { tables, lists }
+  })
+
+export const getTableLists = createServerFn({ method: 'GET' })
+  .validator(z.object({ env: environmentSchema }))
+  .handler(({ data: { env } }) => readLists(env))
+
+export const getTableMap = createServerFn({ method: 'GET' })
+  .validator(tableMapRequest)
+  .handler(({ data }) => readTableMap(data))
+
+/** Make a list, or change the one with this id. */
+export const saveTableList = createServerFn({ method: 'POST' })
+  .validator(
+    z.object({
+      env: environmentSchema,
+      id: z.string().optional(),
+      name: z.string().trim().min(1).max(80),
+      tables: z.array(z.string().min(1).max(512)).max(1000),
+    }),
+  )
+  .handler(({ data: { env, id, ...body } }) =>
+    phloApi(
+      id
+        ? `api/v1/table-lists/${encodeURIComponent(id)}?${query({ env })}`
+        : `api/v1/table-lists?${query({ env })}`,
+      tableListSchema,
+      { env, body, method: id ? 'PUT' : 'POST' },
+    ),
+  )
+
+export const deleteTableList = createServerFn({ method: 'POST' })
+  .validator(z.object({ env: environmentSchema, id: z.string().min(1) }))
+  .handler(({ data: { env, id } }) =>
+    phloApi(
+      `api/v1/table-lists/${encodeURIComponent(id)}?${query({ env })}`,
+      tableListsSchema,
+      { env, method: 'DELETE' },
+    ),
+  )

@@ -320,7 +320,7 @@ function SourcesPage() {
                   No source or ingestion assets are registered in this
                   environment. Existing tables appear in{' '}
                   <Link to="/assets" search={{ env: data.env }}>
-                    Assets
+                    Tables
                   </Link>
                   .
                 </div>
