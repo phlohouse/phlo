@@ -429,9 +429,15 @@ def secrets_key(output_json: bool) -> None:
     Give the key to somebody who can already read a project's secrets. They run
     `phlo secrets recipients add` with it. The private part stays on this machine.
     """
-    # ensure_identity returns the private part, which is not for showing.
-    _, created = age_keys.ensure_identity()
-    recipient = age_keys.local_recipients()[0]
+    # ensure_identity returns the private part, so show only the public key made from it.
+    try:
+        identity, created = age_keys.ensure_identity()
+        recipient = age_keys.public_key(identity)
+    except (OSError, ValueError) as exc:
+        raise click.ClickException(
+            f"the age key in {age_keys.key_file()} cannot be used: {exc}. "
+            "Restore it from your backup, or move the file away to make a new key."
+        ) from exc
     if output_json:
         echo_json(
             {"key": recipient, "created_age_key": str(created) if created is not None else None}

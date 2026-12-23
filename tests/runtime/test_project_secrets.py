@@ -372,6 +372,18 @@ def test_secrets_key_makes_a_key_once_and_never_shows_the_private_part(key_file)
     assert again.output == first.stdout
 
 
+def test_secrets_key_says_what_to_do_about_a_damaged_key(key_file):
+    from phlo.cli.commands.secrets import secrets_group
+
+    key_file.parent.mkdir(parents=True, exist_ok=True)
+    key_file.write_text("AGE-SECRET-KEY-1DAMAGED\n")
+    result = CliRunner().invoke(secrets_group, ["key"])
+    assert result.exit_code == 1
+    assert f"the age key in {key_file} cannot be used" in result.output
+    assert "Restore it from your backup" in result.output
+    assert "DAMAGED" not in result.output
+
+
 def test_encrypt_refuses_a_compose_file_that_reads_the_plaintext_file(
     key_file, phlo_dir, monkeypatch
 ):
