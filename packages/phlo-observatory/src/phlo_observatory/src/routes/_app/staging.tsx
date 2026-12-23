@@ -10,8 +10,11 @@ import {
   stagingChecksPassed,
 } from '@/lib/data/api/staging'
 import { dayAndClock, useTimeZone } from '@/lib/time'
-import { number, sentence } from '@/lib/words'
+import { number } from '@/lib/words'
+import { checkNames } from '@/components/branches/check-names'
+import { ActionButton } from '@/components/phlo/action-button'
 import { PageHeader } from '@/components/phlo/page'
+import { SigningNote, useSigning } from '@/components/phlo/signing'
 import { EmptyState } from '@/components/phlo/states'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { CheckLine } from '@/components/ui/checkbox'
@@ -86,8 +89,15 @@ type History = Array<{
   operation: string
   target: string
   subject: string
-  result: { status?: string }
+  result: { resulting_code_version?: string }
 }>
+
+const passedOf = (candidate: StagingCandidate, checks?: StagingChecks) => {
+  const passed = checks
+    ? checks.items.filter((item) => item.status === 'passed')
+    : candidate.check_readiness.filter((item) => item.status === 'ready')
+  return `${passed.length} of ${candidate.check_readiness.length} passed`
+}
 
 function StagingOverview({
   candidate,
@@ -160,14 +170,16 @@ function StagingOverview({
             >
               <RefreshCwIcon /> Look again
             </Button>
-            <Button
+            <ActionButton
+              operation="v1_staging_resync"
               variant="outline"
               disabled={Boolean(busy)}
               onClick={() => setDialog('resync')}
             >
               Copy the live data again…
-            </Button>
-            <Button
+            </ActionButton>
+            <ActionButton
+              operation="v1_staging_promote"
               variant={checksPassed ? 'default' : 'outline'}
               disabled={
                 Boolean(busy) || !checksPassed || !candidate.code_paths.length
@@ -175,12 +187,12 @@ function StagingOverview({
               onClick={() => setDialog('promote')}
             >
               Bring it live…
-            </Button>
+            </ActionButton>
           </>
         }
       />
       <Pane>
-        {error ? (
+        {error && !dialog ? (
           <Said tone="bad" className="border-b border-line px-3 py-1.5">
             {error}
           </Said>
@@ -193,12 +205,9 @@ function StagingOverview({
                 ? number(candidate.code_changes.length)
                 : 'None',
             ],
-            [
-              'Checks',
-              checks
-                ? `${checks.items.filter((item) => item.status === 'passed').length} of ${checks.items.length} passed`
-                : `${candidate.check_readiness.filter((item) => item.status === 'ready').length} of ${candidate.check_readiness.length} ready to run`,
-            ],
+            ...(candidate.code_paths.length
+              ? [['Checks', passedOf(candidate, checks)] as const]
+              : []),
             [
               'From and to',
               `${candidate.staging_ref} to ${candidate.prod_ref}`,
@@ -208,12 +217,18 @@ function StagingOverview({
         />
         <BlockPair>
           <Differences candidate={candidate} />
-          <Checks
-            candidate={candidate}
-            checks={checks}
-            busy={busy}
-            onRun={() => void run('checks', checkCandidate)}
-          />
+          {candidate.code_paths.length ? (
+            <Checks
+              candidate={candidate}
+              checks={checks}
+              busy={busy}
+              onRun={() => void run('checks', checkCandidate)}
+            />
+          ) : (
+            <Block title="Checks">
+              <Said>They run once a file differs.</Said>
+            </Block>
+          )}
         </BlockPair>
         <BlockPair>
           <WhereEachIs candidate={candidate} />
@@ -301,6 +316,7 @@ function ConfirmDialog({
   const [confirmed, setConfirmed] = React.useState(false),
     [justification, setJustification] = React.useState('')
   const promote = kind === 'promote'
+  const signing = useSigning()
   return (
     <Dialog
       open={open}
@@ -349,6 +365,7 @@ function ConfirmDialog({
                 ? 'I sign this with my name.'
                 : 'I know that this data is lost.'}
             </CheckLine>
+            {promote ? <SigningNote /> : null}
             {error ? <Said tone="bad">{error}</Said> : null}
           </DialogBody>
           <DialogFooter>
@@ -364,7 +381,9 @@ function ConfirmDialog({
               type="submit"
               variant={promote ? 'default' : 'destructive'}
               disabled={
-                busy || !confirmed || (promote && !justification.trim())
+                busy ||
+                !confirmed ||
+                (promote && (!signing.allowed || !justification.trim()))
               }
             >
               {busy
@@ -418,16 +437,12 @@ function Differences({ candidate }: { candidate: StagingCandidate }) {
   )
 }
 
-const checkNames: Record<string, string> = {
-  tests: 'Tests',
-  contracts: 'Columns are what they should be',
-  audits: 'Tables that use it',
-}
 const readiness: Record<
   StagingCandidate['check_readiness'][number]['status'],
   { says: string; tone: MarkTone }
 > = {
-  ready: { says: 'Ready', tone: 'ok' },
+  // The API calls a check ready once its run for these files has worked.
+  ready: { says: 'Passed', tone: 'ok' },
   unconfigured: { says: 'Not set up', tone: 'warn' },
   missing_job: { says: 'Its job is gone', tone: 'warn' },
   missing_evidence: { says: 'Not run yet', tone: 'none' },
@@ -444,6 +459,9 @@ const results: Record<
   failed: { says: 'Failed', tone: 'bad' },
   unavailable: { says: 'Could not run', tone: 'warn' },
 }
+
+/** Where the words of the API add to the one word in the row. */
+const explains = new Set<string>(['missing_job', 'failed', 'unavailable'])
 
 function Checks({
   candidate,
@@ -466,21 +484,22 @@ function Checks({
     <Block
       title="Checks"
       aside={
-        <Button
+        <ActionButton
+          operation="v1_staging_checks"
           variant="link"
           disabled={Boolean(busy) || !candidate.check_configuration_ready}
           onClick={onRun}
         >
           {busy === 'checks' ? 'Running…' : 'Run checks'}
-        </Button>
+        </ActionButton>
       }
     >
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
-        {rows.map(({ name, says, tone, message, run_id: runId }) => (
+        {rows.map(({ name, status, says, tone, message, run_id: runId }) => (
           <li key={name}>
             <span className="flex items-center gap-2">
               <StateMark tone={tone} />
-              <span className="min-w-0 flex-1">{checkNames[name] ?? name}</span>
+              <span className="min-w-0 flex-1">{checkNames[name]}</span>
               {runId ? (
                 <Link
                   to="/runs/$runId"
@@ -492,7 +511,7 @@ function Checks({
               ) : null}
               <span className="text-text-3">{says}</span>
             </span>
-            {message && tone !== 'ok' ? (
+            {message && explains.has(status) ? (
               <Said className="ml-4 text-[12.5px]">{message}</Said>
             ) : null}
           </li>
@@ -558,7 +577,7 @@ function OnlyInOne({ candidate }: { candidate: StagingCandidate }) {
             <div key={name}>
               <Said>
                 {name}: {number(here.size)} here, {number(live.size)} live
-                {only.length ? '.' : ', and they are the same.'}
+                {only.length ? '.' : ', with the same names.'}
               </Said>
               {only.length ? (
                 <Lines label={`${name} that only one has`}>
@@ -581,32 +600,23 @@ function OnlyInOne({ candidate }: { candidate: StagingCandidate }) {
 
 function Before({ history, zone }: { history: History; zone: string }) {
   return (
-    <Block title="What was done before" flush={history.length > 0}>
+    <Block title="What was brought live before" flush={history.length > 0}>
       {history.length ? (
         <DataTable
-          label="What was done before"
+          label="What was brought live before"
           frameless
           stacks
           rows={history.toReversed()}
           columns={[
-            {
-              key: 'what',
-              head: 'What',
-              cell: (item) => sentence(item.operation.replaceAll('_', ' ')),
-            },
             { key: 'who', head: 'Who', cell: (item) => item.subject },
             {
-              key: 'target',
-              head: 'On',
+              key: 'files',
+              head: 'Files',
               kind: 'code',
-              title: (item) => item.target,
-              cell: (item) => item.target,
-            },
-            {
-              key: 'status',
-              head: 'Went',
-              width: '120px',
-              cell: (item) => sentence(item.result.status ?? 'recorded'),
+              width: '130px',
+              title: (item) => item.result.resulting_code_version,
+              cell: (item) =>
+                item.result.resulting_code_version?.slice(0, 12) ?? '',
             },
             {
               key: 'when',

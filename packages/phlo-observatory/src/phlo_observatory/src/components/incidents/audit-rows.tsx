@@ -106,9 +106,16 @@ function AuditFailureGroups({ result }: { result: QueryResult }) {
     <Block
       title={`By ${column.replaceAll('_', ' ')}`}
       aside={
-        groups.length < counts.size
-          ? `The 8 biggest of ${counts.size}`
-          : undefined
+        [
+          groups.length < counts.size
+            ? `The 8 biggest of ${counts.size}`
+            : undefined,
+          result.has_more
+            ? `counts only the first ${result.rows.length} rows`
+            : undefined,
+        ]
+          .filter(Boolean)
+          .join(', ') || undefined
       }
     >
       <ul className="m-0 flex list-none flex-col gap-1 p-0">

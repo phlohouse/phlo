@@ -989,7 +989,8 @@ def v1_signature_create(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except PermissionError as exc:
         raise HTTPException(
-            status_code=403, detail="Recent MFA authentication is required."
+            status_code=403,
+            detail="To sign, you need to have signed in with a second factor in the last 5 minutes.",
         ) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

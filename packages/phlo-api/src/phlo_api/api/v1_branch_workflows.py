@@ -9,6 +9,7 @@ import json
 import re
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Annotated, Any, Literal
 from urllib.parse import quote
 from uuid import uuid4
@@ -147,6 +148,7 @@ class BranchComparison(WireModel):
     merge_base: str | None
     ahead: int | None
     behind: int | None
+    merged: bool
     status: Literal["compared", "unavailable"]
 
 
@@ -354,6 +356,13 @@ async def _scoped_reference(
     return result
 
 
+def _author(meta: dict[str, Any]) -> str | None:
+    """Who made a commit. Nessie's second API gives a list, and its first one name."""
+    authors = meta.get("authors")
+    first = authors[0] if isinstance(authors, list) and authors else meta.get("author")
+    return first if isinstance(first, str) and first else None
+
+
 async def _history(name: str, head_hash: str, *, limit: int) -> list[BranchCommit]:
     cursor: str | None = None
     items: list[BranchCommit] = []
@@ -395,7 +404,7 @@ async def _history(name: str, head_hash: str, *, limit: int) -> list[BranchCommi
                     hash=commit_hash,
                     parent_hashes=parents,
                     message=meta.get("message") if isinstance(meta.get("message"), str) else None,
-                    author=meta.get("author") if isinstance(meta.get("author"), str) else None,
+                    author=_author(meta),
                     committer=meta.get("committer")
                     if isinstance(meta.get("committer"), str)
                     else None,
@@ -468,9 +477,16 @@ def _commit_page(
 
 
 async def _diff(source: BranchReference, target: BranchReference, env: Environment) -> BranchDiff:
+    """Compare a branch with the point where it split off, or was last merged.
+
+    The target moves on by itself. Compared with its newest state, its own newer
+    tables would look like changes of the branch.
+    """
+    split = (await _comparison(source, target, env)).merge_base
+    name, base = (source.name, split) if split else (target.name, target.hash)
     value = await _nessie(
         "GET",
-        f"/api/v2/trees/{quote(source.name, safe='')}@{quote(source.hash, safe='')}/diff/{quote(target.name, safe='')}@{quote(target.hash, safe='')}",
+        f"/api/v2/trees/{quote(source.name, safe='')}@{quote(source.hash, safe='')}/diff/{quote(name, safe='')}@{quote(base, safe='')}",
         params={"max-records": _REFERENCE_LIMIT + 1},
     )
     payload = _object(value, "Nessie returned invalid branch differences.")
@@ -606,6 +622,34 @@ def _consume_independent_review(payload: BranchMerge, expected: SignatureRequest
         )
 
 
+@dataclass(frozen=True)
+class _Split:
+    """How many commits each side has since they last had the same content."""
+
+    ahead: int
+    behind: int
+    merged: bool
+
+
+def _split(source: list[BranchCommit], target: list[BranchCommit]) -> _Split | None:
+    """Find where a branch split off, or where the target last merged it.
+
+    A merge is one commit on the target. It names the branch commit that it took
+    as a further parent, and the branch keeps its own history.
+    """
+    own = {commit.hash: index for index, commit in enumerate(target)}
+    merges: dict[str, int] = {}
+    for index, commit in enumerate(target):
+        for parent in commit.parent_hashes[1:]:
+            merges.setdefault(parent, index)
+    for ahead, commit in enumerate(source):
+        if commit.hash in own:
+            return _Split(ahead, own[commit.hash], merged=False)
+        if commit.hash in merges:
+            return _Split(ahead, merges[commit.hash], merged=True)
+    return None
+
+
 async def _comparison(
     source: BranchReference, target: BranchReference, env: Environment
 ) -> BranchComparison:
@@ -613,14 +657,8 @@ async def _comparison(
         _history(source.name, source.hash, limit=_HISTORY_LIMIT),
         _history(target.name, target.hash, limit=_HISTORY_LIMIT),
     )
-    right_positions = {commit.hash: index for index, commit in enumerate(right)}
-    common = [
-        (left_index + right_index, left_index, right_index, commit_hash)
-        for left_index, commit in enumerate(left)
-        if (right_index := right_positions.get(commit.hash)) is not None
-        for commit_hash in [commit.hash]
-    ]
-    if not common:
+    split = _split(left, right)
+    if split is None:
         return BranchComparison(
             env=env,
             source=source.name,
@@ -630,18 +668,19 @@ async def _comparison(
             merge_base=None,
             ahead=None,
             behind=None,
+            merged=False,
             status="unavailable",
         )
-    _, left_index, right_index, merge_base = min(common)
     return BranchComparison(
         env=env,
         source=source.name,
         target=target.name,
         source_hash=source.hash,
         target_hash=target.hash,
-        merge_base=merge_base,
-        ahead=left_index,
-        behind=right_index,
+        merge_base=left[split.ahead].hash,
+        ahead=split.ahead,
+        behind=split.behind,
+        merged=split.merged,
         status="compared",
     )
 
@@ -1182,7 +1221,7 @@ async def v1_branch_diff(
     target_ref: Annotated[str, Query(alias="target", min_length=1, max_length=128)],
     env: Environment = Query(),
 ) -> BranchDiff:
-    """List the tables that differ between two branches."""
+    """List the tables that a branch changed since it split off from another."""
     target = _target(request, env, allowed_query=frozenset({"env", "target"}))
     require_scope(request, "lakehouse:read")
     _require_table_branches()
@@ -1437,17 +1476,12 @@ async def v1_branch_rebase(
             _history(source.name, source.hash, limit=_HISTORY_LIMIT),
             _history(target.name, target.hash, limit=_HISTORY_LIMIT),
         )
-        right_positions = {commit.hash: index for index, commit in enumerate(target_history)}
-        common = [
-            (source_index + target_index, source_index, target_index)
-            for source_index, commit in enumerate(source_history)
-            if (target_index := right_positions.get(commit.hash)) is not None
-        ]
-        if not common:
+        split = _split(source_history, target_history)
+        if split is None:
             raise MutationDeferred(
                 status_code=409, detail="Branches have no known common ancestor."
             )
-        _, source_ahead, target_behind = min(common)
+        source_ahead = split.ahead
         if not source_ahead:
             await _nessie(
                 "PUT",

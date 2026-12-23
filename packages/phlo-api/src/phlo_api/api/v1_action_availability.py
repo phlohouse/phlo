@@ -14,7 +14,10 @@ from typing import Any
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, HTTPException, Query, Request
+from phlo.capabilities.interfaces import AuthenticatedSession
+from phlo.compliance.signatures.step_up import RecentMfaClaimsChallenge
 
+from phlo_api.api.authentication import authenticate_request
 from phlo_api.api.operation_controls import require_scope
 from phlo_api.api.v1 import _target
 from phlo_api.api.v1_branch_workflows import _check_job_names, _require_branch_actions
@@ -55,6 +58,7 @@ _BRANCHES = {
     "v1_branch_merge",
 }
 _WAP = {"v1_wap_approval"}
+_STAGING = {"v1_staging_checks", "v1_staging_resync", "v1_staging_promote"}
 _CHANGES = {
     "v1_change_create",
     "v1_change_new_model",
@@ -74,8 +78,10 @@ _OPERATIONS = (
     | _JOBS
     | _BRANCHES
     | _WAP
+    | _STAGING
     | _CHANGES
     | {
+        "v1_signature_create",
         "v1_metric_model_create",
         "v1_metric_model_update",
         "v1_metric_model_export",
@@ -168,6 +174,17 @@ def _csv_prerequisites(
         _require_load_runtime()
 
 
+def _require_second_factor(request: Request) -> None:
+    session = authenticate_request(request).session
+    if (
+        not isinstance(session, AuthenticatedSession)
+        or not RecentMfaClaimsChallenge().challenge(session).success
+    ):
+        raise UnprocessableInputError(
+            "To sign, you need to have signed in with a second factor in the last 5 minutes."
+        )
+
+
 def _local_prerequisites(
     request: Request,
     env: Environment,
@@ -178,7 +195,11 @@ def _local_prerequisites(
     _lifecycle_prerequisites(request, operation)
     if operation in _QUERY:
         _workspace(request, env)
-    if operation in _JOBS | _BRANCHES | _WAP:
+    if operation == "v1_signature_create":
+        _require_second_factor(request)
+    if operation == "v1_staging_promote":
+        require_scope(request, "project:write")
+    if operation in _JOBS | _BRANCHES | _WAP | (_STAGING - {"v1_staging_promote"}):
         require_scope(request, "lakehouse:operate")
     if operation in _JOBS:
         _require_single_replica_actions()

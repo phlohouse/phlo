@@ -44,6 +44,8 @@ export const wapPageSchema = z.object({
       status: runStatusSchema,
       created_at: z.iso.datetime({ offset: true }),
       staging_ref: z.string().min(1),
+      tables: z.array(z.string()).default([]),
+      partition: z.string().nullable().default(null),
       catalog_system: z.string().nullable(),
       strategy: z.enum(['branch', 'snapshot', 'unknown']),
       branch_state: z.enum(['present', 'absent', 'unknown', 'not_applicable']),
@@ -99,6 +101,7 @@ const compareSchema = z.object({
   merge_base: z.string().nullable(),
   ahead: z.number().int().nonnegative().nullable(),
   behind: z.number().int().nonnegative().nullable(),
+  merged: z.boolean(),
   status: z.enum(['compared', 'unavailable']),
 })
 const checkSchema = z.object({

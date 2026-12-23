@@ -15,7 +15,8 @@ from typing import Annotated, Any, Literal
 from anyio.to_thread import run_sync
 from fastapi import APIRouter, Header, HTTPException, Query, Request
 from phlo.config.process import get_process_settings
-from phlo.wap_approval import ApprovalError, awaiting_candidate, decide
+from phlo.logging import get_logger
+from phlo.wap_approval import ApprovalError, WapApprovals, awaiting_candidate, decide
 from phlo.wap_evidence import WapEvidence
 from pydantic import AwareDatetime, Field
 
@@ -36,6 +37,7 @@ from phlo_api.api.v1_branch_workflows import (
 from phlo_api.errors import BackendUnavailableError, BadGatewayError
 from phlo_api.v1_contract import Environment, RunStatus, WireModel
 
+logger = get_logger(__name__)
 router = APIRouter(tags=["v1 WAP"])
 _RUN_LIMIT = 500
 
@@ -74,6 +76,8 @@ class WapRun(WireModel):
     status: RunStatus
     created_at: AwareDatetime
     staging_ref: str
+    tables: list[str]
+    partition: str | None
     catalog_system: str | None
     strategy: Literal["branch", "snapshot", "unknown"]
     branch_state: Literal["present", "absent", "unknown", "not_applicable"]
@@ -228,13 +232,15 @@ async def _observation(
             branch_state = "absent"
     return WapRun(
         failure_reason=report.get("failure_reason") if report else None,
-        approval=_approval(report),
+        approval=_approval(await run_sync(_decided, logical_id, report)),
         logical_run_id=logical_id,
         run_id=run.run_id,
         job_id=run.job_id,
         status=run.status,
         created_at=run.created_at,
         staging_ref=staging_ref,
+        tables=_tables(report),
+        partition=_partition(report),
         catalog_system=catalog_system,
         strategy=strategy,
         branch_state=branch_state,
@@ -253,6 +259,40 @@ def _timestamp(value: Any) -> datetime | None:
     except ValueError:
         return None
     return parsed if parsed.tzinfo is not None else None
+
+
+def _tables(report: dict[str, Any] | None) -> list[str]:
+    """The tables a run was started for, when its launch named them."""
+    names = (report or {}).get("asset_selection")
+    return [name for name in names if isinstance(name, str)] if isinstance(names, list) else []
+
+
+def _partition(report: dict[str, Any] | None) -> str | None:
+    partitioning = (report or {}).get("partitioning")
+    key = partitioning.get("partition_key") if isinstance(partitioning, dict) else None
+    return key if isinstance(key, str) else None
+
+
+def _decided(logical_run_id: str, report: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Add a decision that the report does not have yet.
+
+    A decision is a record of its own. The orchestrator copies it into the report
+    when it next looks, and until then the report still says that the run waits.
+    """
+    candidate = awaiting_candidate(report)
+    if report is None or candidate is None:
+        return report
+    try:
+        decision = WapApprovals(_project_root()).read(logical_run_id, candidate)
+    except ApprovalError:
+        logger.warning("wap_approval_unreadable", logical_run_id=logical_run_id)
+        return report
+    if decision is None:
+        return report
+    return {
+        **report,
+        "approval": {**report["approval"], **decision.to_report(), "state": decision.decision},
+    }
 
 
 def _approval(report: dict[str, Any] | None) -> WapApproval | None:

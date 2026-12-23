@@ -115,7 +115,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `POST /api/v1/branches/{branch_name}/checks` | Run the quality checks on a branch. |
 | `GET /api/v1/branches/{branch_name}/commits` | List the commits of a branch, newest first. |
 | `GET /api/v1/branches/{branch_name}/compare` | Say how far a branch is ahead of another, and behind it. |
-| `GET /api/v1/branches/{branch_name}/diff` | List the tables that differ between two branches. |
+| `GET /api/v1/branches/{branch_name}/diff` | List the tables that a branch changed since it split off from another. |
 | `POST /api/v1/branches/{branch_name}/merge` | Merge a branch into another. |
 | `POST /api/v1/branches/{branch_name}/rebase` | Bring a branch up to date with another. |
 | `GET /api/v1/branches/{branch_name}/schema-diff` | List the columns that differ between two branches. |

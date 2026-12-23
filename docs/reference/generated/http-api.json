@@ -642,7 +642,7 @@
     },
     {
       "deprecated": false,
-      "description": "List the tables that differ between two branches.",
+      "description": "List the tables that a branch changed since it split off from another.",
       "method": "GET",
       "operation_id": "v1_branch_diff_api_v1_branches__branch_name__diff_get",
       "path": "/api/v1/branches/{branch_name}/diff",
