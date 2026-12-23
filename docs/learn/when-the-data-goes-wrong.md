@@ -2,14 +2,7 @@
 
 Until now the shop behaved. Real sources do not: rows make no sense, files are late, and people change things without telling you. In this chapter you break the shop in five ways, find out what happened each time, and repair it. Two of the five need nothing from you, and one is a mistake in your own code that has been there since chapter 1.
 
-The `trouble` command of `shop.py` causes each problem. You load the day yourself, so that you do not have to wait until tomorrow morning. Stopping Observatory is not necessary.
-
-First, let the shop trade its second week, and build everything:
-
-```bash
-uv run python shop.py trade 2025-03-10 2025-03-16
-uv run phlo materialize --select "*" --partition-range 2025-03-10..2025-03-16
-```
+The `trouble` command of `shop.py` causes each problem. You load the day yourself, so that you do not have to wait until tomorrow morning. If Observatory is running, leave it on.
 
 ## 1. A row that makes no sense, and a file that is not there
 
