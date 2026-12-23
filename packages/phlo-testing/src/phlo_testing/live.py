@@ -47,8 +47,8 @@ from pathlib import Path
 from typing import Any
 
 import requests
-import yaml
 from phlo.yaml_reader import load_yaml
+from phlo.yaml_writer import dump_yaml
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -166,7 +166,7 @@ class LiveProject:
         target = self.phlo_dir / "overrides" / "compose.yaml"
         if present:
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(yaml.safe_dump({"services": present}), encoding="utf-8")
+            target.write_text(dump_yaml({"services": present}), encoding="utf-8")
         else:
             target.unlink(missing_ok=True)
 
@@ -315,7 +315,7 @@ def live_project(
         config_path = directory / "phlo.yaml"
         config = load_yaml(config_path.read_text(encoding="utf-8")) or {}
         configure(config)
-        config_path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+        config_path.write_text(dump_yaml(config), encoding="utf-8")
     services_init = ["services", "init", *init_args]
     if dev:
         services_init += ["--dev", "--phlo-source", str(source)]

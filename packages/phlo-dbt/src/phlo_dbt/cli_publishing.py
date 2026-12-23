@@ -33,13 +33,13 @@ from pathlib import Path
 from typing import Any
 
 import click
-import yaml
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import echo_json, json_option
 from phlo.config.yaml_blocks import render_changes
 from phlo.logging import get_logger
 from phlo.yaml_reader import load_yaml
+from phlo.yaml_writer import dump_yaml
 
 from phlo_dbt.authorization import get_dbt_adapter
 from phlo_dbt.settings import get_settings
@@ -82,11 +82,6 @@ def _load_yaml(path: Path) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise ValueError(f"Expected YAML mapping at root in {path}")
     return data
-
-
-def _dump_yaml(data: dict[str, Any]) -> str:
-    """Serialize a configuration mapping to YAML text."""
-    return yaml.safe_dump(data, sort_keys=False)
 
 
 def _load_manifest_models(manifest_path: Path) -> dict[str, dict[str, Any]]:
@@ -332,7 +327,7 @@ def scaffold_cmd(
     rendered = (
         render_changes(existing_text, updated_config)
         if existing_text.strip()
-        else _dump_yaml(updated_config)
+        else dump_yaml(updated_config)
     )
     if dry_run:
         logger.info(

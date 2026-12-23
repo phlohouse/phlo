@@ -41,6 +41,7 @@ from phlo.config.yaml_blocks import render_changes
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo.yaml_reader import load_yaml
+from phlo.yaml_writer import dump_yaml
 
 from phlo_dbt.discovery import read_dbt_project_name
 from phlo_dbt.settings import get_settings as get_dbt_settings
@@ -68,7 +69,7 @@ class DbtRuntimeConfig:
         ...     threads=4
         ... )
         >>> payload = config.to_profile_payload()
-        >>> print(yaml.dump(payload))
+        >>> print(dump_yaml(payload))
     """
 
     profile_name: str = DEFAULT_DBT_PROFILE_NAME
@@ -420,7 +421,7 @@ def render_dbt_profile_yaml(config: DbtRuntimeConfig) -> str:
               type: trino
               ...
     """
-    return yaml.safe_dump(config.to_profile_payload(), sort_keys=False)
+    return dump_yaml(config.to_profile_payload())
 
 
 # First line of every profile phlo writes. phlo owns only the output for the

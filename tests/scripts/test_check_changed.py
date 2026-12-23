@@ -161,6 +161,13 @@ def test_quick_run_takes_the_nearest_tests_and_leaves_the_rest_to_ci(tmp_path) -
     assert check_changed.nearest_tests(set(), tmp_path) == ["tests/test_guard.py"]
 
 
+def test_quick_run_covers_a_frontend_change() -> None:
+    paths = {"packages/phlo-observatory/src/phlo_observatory/src/routes/index.tsx"}
+    commands = check_changed.quick_commands(select_ci.select(paths), paths)
+    assert ["make", "lint-ts", "format-ts", "typecheck-ts"] in commands
+    assert ["npm", "--prefix", check_changed.OBSERVATORY, "run", "test"] in commands
+
+
 def test_dry_run_does_not_execute_and_failures_stop(monkeypatch) -> None:
     monkeypatch.setattr(select_ci, "git_paths", lambda *args, **kw: {"README.md"})
     calls = []
