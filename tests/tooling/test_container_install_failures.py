@@ -87,6 +87,8 @@ def _install(
     script = script.replace(
         "/tmp/phlo-url-requirements.txt", shlex.quote(str(tmp_path / "urls.txt"))
     )
+    # The cache removal must never reach the cache of whoever runs this test.
+    script = script.replace("/root/", f"{shlex.quote(str(tmp_path / 'root'))}/")
     script = script.replace("--system", f"--python {shlex.quote(str(python))}")
     script = script.replace("python -c", f"{shlex.quote(str(python))} -c")
     script = script.replace("apk del .build-deps", "echo build-deps-cleaned")
@@ -134,3 +136,22 @@ def test_container_install_includes_runtime_dependencies(tmp_path: Path, package
         == "installed dependency"
     )
     subprocess.run(["uv", "pip", "check", "--python", str(python)], check=True)
+
+
+def test_image_steps_that_install_remove_the_uv_cache() -> None:
+    # Removing it in a later step leaves it in the image, only hidden.
+    keep = [
+        f"{dockerfile.relative_to(REPO_ROOT)}: {block[:80]}"
+        for dockerfile in sorted((REPO_ROOT / "packages").glob("*/src/**/Dockerfile*"))
+        for block in re.findall(
+            r"^RUN (.*)$",
+            re.sub(r"^ *#.*\n", "", dockerfile.read_text(), flags=re.MULTILINE).replace(
+                "\\\n", " "
+            ),
+            re.MULTILINE,
+        )
+        if re.search(r"\buv (pip install|sync)\b", block)
+        and "--no-cache" not in block
+        and "rm -rf /root/.cache" not in block
+    ]
+    assert keep == []

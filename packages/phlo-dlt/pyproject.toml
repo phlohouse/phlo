@@ -43,6 +43,7 @@ dev = [
     "pytest>=7.0",
     "ruff>=0.1.0",
 ]
+pandera = ["pandera[pandas]>=0.26.1"]
 
 [project.readme]
 content-type = "text/plain"

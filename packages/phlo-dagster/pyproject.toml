@@ -59,6 +59,7 @@ dev = [
     "ruff>=0.1.0",
 ]
 iceberg = ["phlo-iceberg>=0.1.0"]
+postgres = ["dagster-postgres>=0.29.30,<0.30"]
 nessie = ["phlo-nessie>=0.1.0"]
 observatory = ["phlo-observatory>=0.1.0"]
 

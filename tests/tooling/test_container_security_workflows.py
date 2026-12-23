@@ -426,3 +426,33 @@ def test_minio_plugin_validation_cannot_bypass_qualified_publication() -> None:
     assert set(workflow["jobs"]) == {"build"}
     assert "uv publish" not in str(workflow)
     assert "id-token" not in str(workflow)
+
+
+@pytest.mark.parametrize(
+    "workflow",
+    ["build-service-images.yml", "container-rescan.yml", "upstream-image-visibility.yml"],
+)
+def test_image_scans_survive_a_dropped_connection(workflow: str) -> None:
+    scans = [
+        command
+        for script in _run_scripts(_load_workflow(workflow))
+        for command in script.replace("\\\n", " ").splitlines()
+        if "docker run" in command and "aquasecurity/trivy@" in command
+    ]
+    assert scans
+    assert all("scripts/retry.sh docker run" in scan for scan in scans)
+
+
+@pytest.mark.parametrize(("failures", "status", "attempts"), [(0, 0, 1), (2, 0, 3), (3, 7, 3)])
+def test_retry_script_gives_up_with_the_commands_own_status(
+    tmp_path: Path, failures: int, status: int, attempts: int
+) -> None:
+    calls = tmp_path / "calls"
+    command = f'echo x >> "{calls}"; [ "$(wc -l < "{calls}")" -gt {failures} ] || exit 7'
+    result = subprocess.run(
+        [str(REPO_ROOT / "scripts/retry.sh"), "bash", "-c", command],
+        env={**os.environ, "RETRY_DELAY_SECONDS": "0"},
+        check=False,
+    )
+    assert result.returncode == status
+    assert calls.read_text().count("x") == attempts

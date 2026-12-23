@@ -14,26 +14,20 @@ reuses a PR run that already passed every lane on the identical tree (below).
 When main has not moved since a PR's run, the merge queue entry is the same
 bytes the PR already tested. The queue then reuses that run instead of
 repeating it, and runs only the dependency-risk and container lanes against the
-queue base, plus the isolated package tests unless the PR passed every group of
-those too. Reuse needs all of these, or the entry gets the full run: a
+queue base. Reuse needs all of these, or the entry gets the full run: a
 same-repository PR; the PR's latest validation run is completed, green and under
-24 hours old; it ran every configured job, where only the isolated package tests
-may be missing; it recorded the tree it tested and that tree equals the queue
-commit's tree; and the PR head merged onto the queue base produces that tree.
-Main then accepts that queue entry the same way: it re-proves the named PR run
-(fresh, complete, green, same tree), the isolated package tests in whichever run
-had them, and the queue run's dependency assessment, so the suite runs once per
-change. Past 24 hours, or if anything differs, main runs full validation itself.
+24 hours old; it ran every configured job; it recorded the tree it tested and
+that tree equals the queue commit's tree; and the PR head merged onto the queue
+base produces that tree. Main then accepts that queue entry the same way: it
+re-proves the named PR run (fresh, complete, green, same tree) and the queue
+run's dependency assessment, so the suite runs once per change. Past 24 hours, or if anything differs, main runs full validation itself.
 
-Isolated package tests run each package in its own dependency environment. The
-workspace coverage shards already run those tests, so the isolated groups only
-check declared dependencies. A PR runs them only when it can change those: a
-package's `pyproject.toml` selects that package and its reverse dependencies,
-and the root `pyproject.toml`, `uv.lock`, the group list or `ci.yml` selects
-every group. Every merge group runs all of them before the change reaches main,
-unless the PR passed every group on the identical tree. So a source change that
-imports an undeclared dependency fails in the merge queue, not on the PR.
-Nightly runs every group too.
+The workspace has every package installed, so a test there cannot notice that a
+package forgot to declare something it imports.
+`tests/plugins/test_package_dependency_declarations.py` checks that instead, on
+every PR: each import must come with the package's own requirements or extras,
+unless the code handles its absence. Nightly also runs each package's tests on
+their own, to find a test that only passes after another package's tests ran.
 
 Required lanes cover Python quality and behaviour, installed provider artifacts,
 PostgreSQL concurrency, quickstart and recovery, Observatory, documentation,
@@ -101,14 +95,14 @@ environments.
 | Bucket | Execution layout |
 | --- | --- |
 | Quality and contracts | File hooks, workflow hardening and Python lint, format, types and reference checks share one job. Documentation builds retain their Node-based job and retry the npm install twice. |
-| Behaviour | The measured workspace shards run every non-integration test once. Each shard skips the other shards' files before importing them (`scripts/ci_shard.py`), and the coverage job fails unless all shards used the same split. Isolated package tests run on PRs only for dependency manifest changes, and in every merge group and nightly run. Observatory runs in its own Node job. Observatory uses pinned agent-browser with the runner's preinstalled Google Chrome, without browser or OS package installation. Missing Chrome fails the job. |
+| Behaviour | The measured workspace shards run every non-integration test once. Each shard skips the other shards' files before importing them (`scripts/ci_shard.py`), and the coverage job fails unless all shards used the same split. Nightly also runs each package's tests alone. Observatory runs in its own Node job. Observatory uses pinned agent-browser with the runner's preinstalled Google Chrome, without browser or OS package installation. Missing Chrome fails the job. |
 | Integration and portability | Storage/catalog contracts and two API groups run on separate Linux runners with the same checkout-built MinIO image. PostgreSQL concurrency, quickstart and recovery share an independent workspace. Windows launcher and shared-layout checks run nightly in one native Windows job. |
 | Artifact and dependency safety | Preparation builds wheels once for provider shards. Container waiver, Dockerfile lint and generated Compose checks share one job. Dependency assessments remain independent. |
 
 | Stage | Scope |
 | --- | --- |
 | Pull request | Affected checks and reverse dependencies, introduced dependency risk, conservative full coverage for unknown changes. |
-| Merge queue | All buckets on the exact prospective merge SHA, including the full dependency policy, unless a complete green PR run tested the identical tree; then only dependency risk, container policy and any isolated package tests the PR left out run. |
+| Merge queue | All buckets on the exact prospective merge SHA, including the full dependency policy, unless a complete green PR run tested the identical tree; then only dependency risk and container policy run. |
 | Main and beta | Authenticate and reuse full queue evidence. Run the full fallback only when evidence cannot be reused. |
 | Scheduled maintenance | Nightly: full integration, the source golden path, Python 3.13 and 3.14, Windows portability and the release rehearsal with image scans. Weekly: mutation report. Red scheduled runs open a tracking issue. |
 | Release Rehearsal | On the ReleaseX PR, release-machinery PRs and nightly: build the distributions and images once and run the artifact golden path against them. Publishes nothing. |

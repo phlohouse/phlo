@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import ast
+import re
+import sys
 import tomllib
+from collections.abc import Iterator
+from importlib.metadata import packages_distributions
 from pathlib import Path
 
 import pytest
@@ -149,3 +153,137 @@ def test_graph_rejects_nested_undeclared_imports_and_cycles(
     assert any(
         error.startswith("package import cycle:") for error in _graph_errors(packages, mapping)
     )
+
+
+def _normalized(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def _required_third_party_modules(node: ast.AST) -> Iterator[tuple[str, int]]:
+    """Yield imports that must work, skipping type hints and handled missing packages."""
+    if isinstance(node, ast.Try) and any(
+        handler.type is None
+        or re.search(r"\b(ImportError|ModuleNotFoundError|Exception)\b", ast.unparse(handler.type))
+        for handler in node.handlers
+    ):
+        children: list[ast.AST] = [*node.handlers, *node.orelse, *node.finalbody]
+    elif isinstance(node, ast.If) and "TYPE_CHECKING" in ast.unparse(node.test):
+        children = list(node.orelse)
+    else:
+        children = list(ast.iter_child_nodes(node))
+    names: list[str] = []
+    if isinstance(node, ast.Import):
+        names = [alias.name for alias in node.names]
+    elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+        names = [node.module]
+    for name in names:
+        module = name.split(".", 1)[0]
+        if module not in sys.stdlib_module_names:
+            yield module, node.lineno
+    for child in children:
+        yield from _required_third_party_modules(child)
+
+
+def _installed_with(package: str, locked: dict[str, list[dict]]) -> set[str]:
+    """Every distribution that installing the package with all its extras brings."""
+    own_extras = {
+        extra
+        for entry in locked.get(package, [])
+        for extra in entry.get("optional-dependencies", {})
+    }
+    seen: set[tuple[str, str]] = set()
+    pending = [(package, extra) for extra in ("", *own_extras)]
+    while pending:
+        name, extra = pending.pop()
+        if (name, extra) in seen:
+            continue
+        seen.add((name, extra))
+        for entry in locked.get(name, []):
+            requirements = (
+                entry.get("optional-dependencies", {}).get(extra, [])
+                if extra
+                else entry.get("dependencies", [])
+            )
+            for requirement in requirements:
+                dependency = _normalized(requirement["name"])
+                pending.extend((dependency, item) for item in ("", *requirement.get("extra", ())))
+    return {name for name, _extra in seen}
+
+
+def _undeclared_third_party_imports(
+    package: str,
+    src_dir: Path,
+    locked: dict[str, list[dict]],
+    distributions: dict[str, list[str]],
+    internal: dict[str, str],
+) -> list[str]:
+    installed = _installed_with(_normalized(package), locked)
+    errors: dict[str, str] = {}
+    for pyfile in sorted(src_dir.rglob("*.py")):
+        tree = ast.parse(pyfile.read_text(encoding="utf-8"), filename=str(pyfile))
+        for module, line in _required_third_party_modules(tree):
+            if module in internal or module in errors:
+                continue
+            providers = {_normalized(name) for name in distributions.get(module, [])}
+            if not providers & installed:
+                errors[module] = f"{package} imports {module} ({pyfile.name}:{line})"
+    return list(errors.values())
+
+
+def test_every_import_comes_with_the_package_that_uses_it() -> None:
+    """The workspace installs every package, so no other test sees a missing requirement."""
+    locked: dict[str, list[dict]] = {}
+    for entry in tomllib.loads((REPO_ROOT / "uv.lock").read_text(encoding="utf-8"))["package"]:
+        locked.setdefault(_normalized(entry["name"]), []).append(entry)
+    distributions = {name: list(found) for name, found in packages_distributions().items()}
+    internal = _module_to_distribution_map(PACKAGES_DIR)
+    errors = [
+        error
+        for pyproject in [
+            REPO_ROOT / "pyproject.toml",
+            *sorted(PACKAGES_DIR.glob("*/pyproject.toml")),
+        ]
+        for error in _undeclared_third_party_imports(
+            tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["name"],
+            pyproject.parent / "src",
+            locked,
+            distributions,
+            internal,
+        )
+    ]
+    assert errors == []
+
+
+def test_an_import_needs_a_requirement_unless_its_absence_is_handled(tmp_path: Path) -> None:
+    (tmp_path / "module.py").write_text(
+        """
+from typing import TYPE_CHECKING
+import json
+import declared
+import transitive.part
+if TYPE_CHECKING:
+    import hinted
+try:
+    import handled
+except ImportError:
+    handled = None
+def later():
+    import from_extra
+    import missing
+""",
+        encoding="utf-8",
+    )
+    locked: dict[str, list[dict]] = {
+        "phlo-alpha": [
+            {
+                "dependencies": [{"name": "declared"}],
+                "optional-dependencies": {"more": [{"name": "from-extra"}]},
+            }
+        ],
+        "declared": [{"dependencies": [{"name": "transitive"}]}],
+    }
+    names = ("declared", "transitive", "hinted", "handled", "from_extra", "missing")
+    found = _undeclared_third_party_imports(
+        "phlo-alpha", tmp_path, locked, {name: [name] for name in names}, {}
+    )
+    assert found == ["phlo-alpha imports missing (module.py:14)"]

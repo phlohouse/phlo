@@ -15,6 +15,7 @@ import select_ci
 _SCANS_THE_REPOSITORY = re.compile(r"\.r?glob\(")
 
 OBSERVATORY = "packages/phlo-observatory/src/phlo_observatory"
+EXAMPLE_LOCKS = ["make", "check-example-locks"]
 
 
 def module_names(path: str) -> set[str]:
@@ -75,6 +76,7 @@ def commands(selection: dict[str, object]) -> list[list[str]]:
                 "check_ci_package_groups",
             )
         )
+        checks.append(EXAMPLE_LOCKS)
         if "all" in selection["reasons"]:
             checks.append(
                 [
@@ -92,33 +94,15 @@ def commands(selection: dict[str, object]) -> list[list[str]]:
                 ]
             )
         else:
-            # Groups repeat once per CI Python version; local checks use one interpreter.
-            packages = dict.fromkeys(
-                package for group in selection["groups"] for package in group["packages"].split()
+            suites = [
+                f"packages/{package}/tests"
+                for package in selection["packages"]
+                if (select_ci.ROOT / "packages" / package / "tests").is_dir()
+            ]
+            checks.append(
+                ["uv", "run", "--locked", "pytest", "-m", "not integration", "-n", "auto"]
+                + ["--dist", "worksteal", "--timeout=300", "--tb=short", *suites]
             )
-            for package in packages:
-                checks.append(
-                    [
-                        "uv",
-                        "run",
-                        "--locked",
-                        "--package",
-                        package,
-                        # uv 0.13 syncs only the package's own groups with --package;
-                        # package tests rely on the workspace dev group.
-                        "--group",
-                        "dev",
-                        "--with-editable",
-                        "./packages/phlo-testing",
-                        "--with",
-                        "pytest",
-                        "pytest",
-                        "-m",
-                        "not integration",
-                        "--tb=short",
-                        f"packages/{package}/tests",
-                    ]
-                )
     if selection["frontend"]:
         checks.append(["make", "lint-ts", "format-ts", "typecheck-ts"])
         checks.extend(
@@ -137,6 +121,9 @@ def quick_commands(selection: dict[str, object], paths: set[str]) -> list[list[s
     checks: list[list[str]] = []
     if selection["python"]:
         checks.append(["make", "lint-python", "format-python", "typecheck-python"])
+        # The examples lock every package, so one new requirement or extra stales them all.
+        if any(path.endswith(("pyproject.toml", "uv.lock")) for path in paths):
+            checks.append(EXAMPLE_LOCKS)
     if selection["frontend"]:
         checks.append(["make", "lint-ts", "format-ts", "typecheck-ts"])
         checks.append(["npm", "--prefix", OBSERVATORY, "run", "test"])
