@@ -48,7 +48,7 @@ def added_suppressions(diff: str, root: Path) -> list[str]:
     line_no = 0
     for line in diff.splitlines():
         if line.startswith("+++ b/"):
-            path = line[6:]
+            path = line[6:].rstrip("\t")  # git ends a path with a space in it with a tab
             file = root / path
             lines = file.read_text(encoding="utf-8").splitlines() if file.is_file() else []
             comments = set()
@@ -91,6 +91,22 @@ def main() -> int:
         ],
         text=True,
     )
+    if not args.head:
+        # git diff leaves out files that were never added.
+        new = subprocess.check_output(
+            ["git", "ls-files", "--others", "--exclude-standard", "-z"], text=True
+        )
+        for path in filter(None, new.split("\0")):
+            command = [
+                "git",
+                "diff",
+                "--unified=0",
+                "--no-ext-diff",
+                "--no-index",
+                "/dev/null",
+                path,
+            ]
+            diff += subprocess.run(command, stdout=subprocess.PIPE, text=True, check=False).stdout
     violations = added_suppressions(diff, Path.cwd())
     if violations:
         print(f"{len(violations)} new suppression(s) lack an adjacent reason comment")

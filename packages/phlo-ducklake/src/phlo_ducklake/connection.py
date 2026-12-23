@@ -1,18 +1,23 @@
 """Open DuckDB connections with the project's DuckLake attached.
 
-Every write goes through its own short-lived connection, so a Dagster run, the
-API and a person at the CLI never hold the lake open between operations. The
-catalogue keeps paths relative to the data directory, and each attach names
+Every operation attaches the lake for itself and detaches it afterwards, so a
+Dagster run, the API and a person at the CLI never hold the lake open between
+operations. The DuckDB underneath is kept for the next operation: loading its
+extensions takes longer than most writes, and keeps every other thread waiting.
+The catalogue keeps paths relative to the data directory, and each attach names
 the data directory this process sees, so the same lake opens from the host and
 from inside the stack's containers.
 """
 
 from __future__ import annotations
 
+import os
 import random
+import threading
 import time
 from collections.abc import Callable, Generator, Iterable, Mapping
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
+from dataclasses import dataclass, field
 from typing import Any
 
 import duckdb
@@ -126,13 +131,19 @@ def retry_transient[T](operation: Callable[[], T], *, attempts: int = RETRY_ATTE
     raise AssertionError("unreachable")
 
 
+def _secret_names(attachment: EngineAttachment) -> list[str]:
+    return [f"phlo_{attachment.alias}_{index}" for index in range(len(attachment.secrets))]
+
+
 def attach(conn: duckdb.DuckDBPyConnection, attachment: EngineAttachment) -> None:
-    """Load the attachment's extensions, register its secrets and attach it under its alias."""
-    load_extensions(conn, attachment.extensions)
+    """Register the attachment's secrets and attach it under its alias.
+
+    ``conn`` has the attachment's extensions loaded.
+    """
     if "httpfs" in attachment.extensions:
         trust_stack_ca(conn)
-    for index, secret in enumerate(attachment.secrets):
-        conn.execute(secret_sql(f"phlo_{attachment.alias}_{index}", secret))
+    for name, secret in zip(_secret_names(attachment), attachment.secrets, strict=True):
+        conn.execute(secret_sql(name, secret))
     statement = (
         f"ATTACH {quote_literal(attachment.path)} AS {quote_identifier(attachment.alias)}"
         + attach_options_sql(attachment.options)
@@ -178,11 +189,106 @@ def new_connection(extension_directory: str) -> duckdb.DuckDBPyConnection:
     return duckdb.connect(config={"extension_directory": extension_directory, "TimeZone": "UTC"})
 
 
+@dataclass
+class _Engine:
+    """An in-memory DuckDB with its extensions loaded, and the settings it started with."""
+
+    root: duckdb.DuckDBPyConnection
+    settings: dict[str, str | None] = field(default_factory=dict)
+
+    def unchanged(self) -> bool:
+        """Whether no borrower left a setting that would apply to the next one.
+
+        A read-only query, for example, shuts its DuckDB off from all files.
+        Extensions that DuckDB loads by itself add settings, which is harmless.
+        """
+        return self.settings.items() <= self.read_settings().items()
+
+    def read_settings(self) -> dict[str, str | None]:
+        return dict(self.root.execute("SELECT name, value FROM duckdb_settings()").fetchall())
+
+    def release(self, attachment: EngineAttachment) -> bool:
+        """Let go of the lake; return whether the next operation can use this engine.
+
+        The operation is already done, so trouble here must not fail it: a
+        write reported as failed would be written again.
+        """
+        try:
+            self.root.execute(f"DETACH {quote_identifier(attachment.alias)}")
+            for name in _secret_names(attachment):
+                self.root.execute(f"DROP TEMPORARY SECRET {quote_identifier(name)}")
+            return self.unchanged()
+        except duckdb.Error:
+            return False
+
+
+# Engines between operations, with nothing attached. The key says what an engine
+# was set up with, and the process it belongs to: a forked child has the
+# parent's engines but none of the threads they need.
+_idle: dict[tuple[int, str, tuple[str, ...]], list[_Engine]] = {}
+# As many as one run builds assets at the same time. Each idle one takes about 5 MB.
+MAX_IDLE = 8
+
+
+@contextmanager
+def _borrowed(
+    extension_directory: str, attachment: EngineAttachment
+) -> Generator[duckdb.DuckDBPyConnection, None, None]:
+    """Attach ``attachment`` in an idle engine, or a new one, and yield a session of it.
+
+    The session's temporary tables and registered data go with it. An engine
+    whose operation raised is closed, whatever state it was left in.
+    """
+    key = (os.getpid(), extension_directory, attachment.extensions)
+    idle = _idle.setdefault(key, [])
+    try:
+        engine = idle.pop()
+    except IndexError:
+        engine = _Engine(new_connection(extension_directory))
+    reusable = False
+    try:
+        if not engine.settings:
+            load_extensions(engine.root, attachment.extensions)
+        attach(engine.root, attachment)
+        if not engine.settings:
+            engine.settings = engine.read_settings()
+        session = engine.root.cursor()
+        try:
+            yield session
+        finally:
+            session.close()
+        reusable = engine.release(attachment)
+    finally:
+        if reusable and len(idle) < MAX_IDLE:
+            idle.append(engine)
+        else:
+            engine.root.close()
+
+
+# Writers of one process take turns on a catalogue that is a file. An open
+# transaction keeps the file from being committed to, so writers that overlap
+# hold each other up, for five seconds at a time (SQLite's busy timeout).
+# Re-entrant: cleaning up a private copy opens the lake inside another write.
+_writing = threading.RLock()
+
+
+def _forget_parent_writers() -> None:
+    global _writing
+    _writing = threading.RLock()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_forget_parent_writers)
+
+
 @contextmanager
 def lake_connection(
     settings: DuckLakeSettings | None = None, *, read_only: bool = False
 ) -> Generator[duckdb.DuckDBPyConnection, None, None]:
-    """Yield a connection with the lake attached; close it afterwards."""
+    """Yield a connection with the lake attached; let go of the lake afterwards.
+
+    Writers of a file catalogue wait here for the one before them; readers do not.
+    """
     settings = settings or get_settings()
     if read_only and settings.local_catalog_missing():
         # A read-only ATTACH cannot open a catalogue file that does not exist,
@@ -192,9 +298,7 @@ def lake_connection(
             pass
     if not read_only:
         settings.prepare_local_paths()
-    conn = new_connection(settings.extension_directory())
-    try:
-        attach(conn, lake_attachment(settings, read_only=read_only))
+    attachment = lake_attachment(settings, read_only=read_only)
+    turn = nullcontext() if read_only or not settings.catalog_is_local_file() else _writing
+    with turn, _borrowed(settings.extension_directory(), attachment) as conn:
         yield conn
-    finally:
-        conn.close()

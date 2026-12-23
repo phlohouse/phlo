@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -34,3 +35,14 @@ def test_typescript_suppressions_require_reason(tmp_path: Path) -> None:
     assert any("@ts-ignore" in v for v in violations)
     assert any("@ts-nocheck" in v for v in violations)
     assert not any("@ts-expect-error" in v for v in violations)
+
+
+def test_a_file_that_was_never_added_is_checked_too(tmp_path, monkeypatch, capsys) -> None:
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    subprocess.run([*git, "init", "-q", str(tmp_path)], check=True)
+    monkeypatch.chdir(tmp_path)
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "base"], check=True)
+    (tmp_path / "new file.py").write_text("import os  # " + "noqa: F401\n")
+    monkeypatch.setattr(sys, "argv", ["check", "--base", "HEAD"])
+    assert check_new_suppressions.main() == 1
+    assert "new file.py:1" in capsys.readouterr().out
