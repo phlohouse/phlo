@@ -1619,13 +1619,15 @@ class ComposeStack:
 
     def last_words(self, service: str) -> list[str]:
         logs = self._compose(
-            self.profiles_for([service]), "logs", "--no-log-prefix", "--tail", "5", service
+            self.profiles_for([service]), "logs", "--no-log-prefix", "--tail", "40", service
         )
         result = self.run(logs, cwd=self.root, timeout=60)
         if result.returncode != 0:
             return []
         lines = click.unstyle(f"{result.stdout}\n{result.stderr}").splitlines()
-        return [line.strip()[:300] for line in lines if line.strip()]
+        # A service that keeps stopping says the same each time.
+        said = dict.fromkeys(line.strip()[:300] for line in reversed(lines) if line.strip())
+        return list(said)[:5][::-1]
 
     def exec(self, service: str, argv: Sequence[str]) -> CommandResult:
         backend = self._backend()
