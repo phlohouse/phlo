@@ -16,6 +16,20 @@ Ask what someone would do with newer data. A sales report read every morning gai
 
 Fresher costs more: more loads, more small files, and more hours in which something can break. So start with a day, and go faster when somebody can say what they would do with it.
 
+## An example from the shop
+
+The shop in the [Learn course](../learn/index.md) gets about 20 orders a day.
+
+| | Loads a day | Loads that find an order | How old the data gets |
+| --- | --- | --- | --- |
+| Once a night | 1 | 1 | A day |
+| Every ten minutes | 144 | At most 20 | Ten minutes |
+| As a stream | A program that never stops | | Seconds |
+
+The owner looks at the numbers each morning. For that, one load at 06:00 is as good as a stream, and there is one moment a day at which it can go wrong.
+
+Now the shop starts to pack orders on the same day, and the packers need a list. That is a reason to load more often, because somebody does something else when the data is newer. Load `orders` every ten minutes for them, and leave the products and the report as they are. You choose for each table, not for the whole project.
+
 ## How Phlo does it
 
 Phlo is made for batch and micro-batch.

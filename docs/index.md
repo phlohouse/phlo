@@ -31,7 +31,7 @@ Each guide does one job. They assume that you have finished the first pipeline.
 | Test my project | [Test a project](guides/test-a-project.md) |
 | Use other tools than the default ones | [Choose your stack](guides/choose-your-stack.md) |
 | Let other programs read my tables | [Expose data](guides/expose-data.md) |
-| Write tables to files | [Export files](guides/export-files.md) |
+| Write tables to files and send them to someone | [Export and send files](guides/export-files.md) |
 | Find out why something failed | [Monitor and debug](guides/monitor-and-debug.md) |
 | Look up a `PHLO-` error | [Troubleshoot Phlo errors](guides/troubleshoot-errors.md) |
 | Repair a failed run | [Recover a failed run](guides/recover-a-failed-run.md) |
@@ -40,7 +40,7 @@ Each guide does one job. They assume that you have finished the first pipeline.
 | Add sign-in and protect data | [Secure the stack](guides/secure-the-stack.md) |
 | Run Phlo on a server | [Run in production](guides/run-in-production.md) |
 | Move to a newer version | [Upgrade Phlo](guides/upgrade-phlo.md) |
-| Look at complete examples | [Example lakehouses](guides/example-lakehouses.md) |
+| Look at complete examples | [Example lakehouses](guides/choose-your-stack.md#complete-projects) |
 | Add something to Phlo | [Write a plugin](guides/write-a-plugin.md) |
 
 ## How Phlo works
@@ -78,8 +78,7 @@ Use these to look up a command, a setting or an exact rule:
 - [HTTP API](reference/http-api.md): every address of the Phlo API.
 - [Auth and access](reference/auth-and-access.md): users, roles and what they may do.
 - [Backup and restore](reference/backup-and-restore.md): what a backup contains.
-- [Errors](reference/errors.md): every `PHLO-` error code, its cause, and its fix.
-- [Glossary](reference/glossary.md): what the terms mean.
+- [Glossary](concepts/glossary.md): what the terms mean.
 - [Templates](reference/templates.md): what `phlo init` can start you with.
 - [Hooks and events](reference/hooks-and-events.md): running your own code when something happens.
 - [Write-audit-publish details](reference/write-audit-publish.md): every setting and state of a run that is checked before it is published.

@@ -14,6 +14,19 @@ Monitoring tells you that something is wrong. Observability is being able to fin
 
 The middle one is what makes data different. All programs can be fine while the data is not.
 
+## An example from the shop
+
+On 19 March, all the loads of the shop in the [Learn course](../learn/index.md) worked, all its services are up, and its tables are fresh. One sale is missing.
+
+This is how you find it:
+
+1. **Something is wrong.** One check failed: a payment does not agree with its order.
+2. **What?** The check is a query. Run it, and it names order 7799: 42.00 was paid, and the order has no items.
+3. **Why?** Look at the order. It was placed on 17 March and arrived on 19 March, from a phone without a signal.
+4. **So?** The orders are loaded by the day they *changed*, and the items by the day they were *placed*. The 17th had been loaded already, so nobody looked for its items again.
+
+Nobody had thought of late orders before, so there was no alarm for them. But every order was kept with both of its times, and the answer could be found by asking. That is the difference between monitoring and observability.
+
 ## How Phlo does it
 
 Every run records its stages, how long each took, how many rows it wrote, which checks ran, and the version of the code. You do not have to add anything.

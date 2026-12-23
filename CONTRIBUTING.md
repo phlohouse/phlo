@@ -150,7 +150,7 @@ worked from the root. Project lifecycle (init, start, stop, logs, service
 health) belongs to the `phlo` CLI (`phlo services init|start|stop|logs`,
 `phlo doctor`) run inside a Phlo project.
 
-Name things with the words in the [domain glossary](docs/concepts/glossary.md)
+Name things with the words in the [domain vocabulary](docs/contributing/domain-vocabulary.md)
 ([ADR 0052](docs/architecture/decisions/0052-domain-vocabulary.md)).
 
 Use the [engineering map](docs/contributing/engineering-map.md) to find source

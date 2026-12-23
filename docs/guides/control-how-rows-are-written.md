@@ -226,7 +226,7 @@ When a version conflicts, correct it at the source. Never overwrite the stored o
 - Leave arrival times and the `_phlo_` and `_dlt_` columns out of `payload_columns`. They differ on every load.
 - Do not deduplicate in the source function, because that hides conflicts.
 
-A table that already holds rows needs a migration first: see [Adopt a history table](adopt-history-table.md). The [history mode reference](../reference/python-api.md#immutable-history-mode) states the guarantees for concurrent writers.
+A table that already holds rows needs a migration first: see [Adopt a history table](../reference/adopt-history-table.md). The [history mode reference](../reference/python-api.md#immutable-history-mode) states the guarantees for concurrent writers.
 
 ## Decide what happens when the source schema changes
 

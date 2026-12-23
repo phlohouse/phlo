@@ -31,6 +31,36 @@ This choice matters more than the number of checks:
 
 If every check stops the run, people start to switch checks off. If every check only warns, nobody reads the warnings. Stop for the few things that make the data useless.
 
+## An example from the shop
+
+These are four mistakes in the shop from the [Learn course](../learn/index.md), and the check that finds each one:
+
+| What arrived | The check | What happened |
+| --- | --- | --- |
+| A payment of -52.00 | An amount is above zero | The load stopped. The other 21 rows were not saved either. |
+| An item with a quantity of -1 | A quantity is above zero | The same: 1 of 44 rows was wrong, and the table stayed as it was. |
+| A file with every payment twice | `payment_id` is unique | Nothing to repair. The second copy replaced the first. |
+| A payment of 42.00 for an order without items | The payment and the items of an order agree | The report was not built. |
+
+The last one is the interesting one. Every row was fine by itself: a good payment, a good order, all the types right. Only a check that compares *two tables* could see that something was missing. It is a query that returns the rows that should not exist:
+
+```sql
+select p.order_id, p.amount as paid, sum(i.amount) as ordered
+from raw.payments as p
+left join silver.order_items as i using (order_id)
+group by 1, 2
+having sum(i.amount) is distinct from p.amount
+```
+
+```text
+order_id  paid  ordered
+7799      42.0
+```
+
+If you have two sources that describe the same thing, such as sales and money, compare them. That finds mistakes that no check on a single column can see.
+
+[When the data goes wrong](../learn/when-the-data-goes-wrong.md) causes all of these except the first, which is in [chapter 1](../learn/load-the-shop.md#4-keep-a-bad-row-out).
+
 ## How Phlo does it
 
 | When | Write | A failure |

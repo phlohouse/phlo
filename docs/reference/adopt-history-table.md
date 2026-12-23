@@ -1,6 +1,6 @@
 # Adopt an existing history table
 
-A history table keeps every version of a thing that changes, such as each price a product has had. Phlo writes one when you set `merge_strategy="history"`: see [Control how rows are written](control-how-rows-are-written.md).
+A history table keeps every version of a thing that changes, such as each price a product has had. Phlo writes one when you set `merge_strategy="history"`: see [Control how rows are written](../guides/control-how-rows-are-written.md).
 
 This guide is for a table that you already have. If another program filled it, Phlo refuses to add history to it, because it does not know which columns say *what* a row is about and *which version* it is. Here you tell it, Phlo checks that the rows agree, and then marks the table. That is called adopting it.
 
@@ -11,7 +11,7 @@ Adopting never changes, removes or repairs a row. If you do not have such a tabl
 - The table is an Iceberg table, and rows were only ever added to it.
 - Your project has `phlo-iceberg`. The default stack includes it.
 - You can stop the programs that write to the table for a while.
-- Practise on a [branch](manage-catalog-branches-and-migrations.md), not on `main`. The examples use one called `migration`.
+- Practise on a [branch](../guides/manage-catalog-branches-and-migrations.md), not on `main`. The examples use one called `migration`.
 
 ## 1. Choose the columns
 
@@ -73,7 +73,7 @@ Keep `history-validation.json`. The next step needs it.
 First:
 
 1. Stop everything that writes to the table or changes it, including maintenance. This is important: Phlo cannot notice every change that another program makes at the same moment.
-2. [Make a backup](back-up-and-restore.md).
+2. [Make a backup](../guides/back-up-and-restore.md).
 
 Add this to the end of the script. Choose an `operation_id` that you have not used before, and write it down. You need it if the connection drops.
 
@@ -121,7 +121,7 @@ Do not start the other programs yet, and do not try again with a new `operation_
 
 In the last case, if the table was already marked, you get the same receipt and nothing happens twice. If it was not, Phlo checks and marks it now. If you get an error about another receipt or other columns, stop and find out who adopted the table.
 
-Going back to an older snapshot does not undo an adoption. The mark stays. To undo it, [restore the backup](back-up-and-restore.md).
+Going back to an older snapshot does not undo an adoption. The mark stays. To undo it, [restore the backup](../guides/back-up-and-restore.md).
 
 ## If the table cannot be adopted
 
@@ -137,6 +137,6 @@ Leave it as it is, and make a corrected copy:
 
 ## Related
 
-- [Control how rows are written](control-how-rows-are-written.md)
-- [The exact rules for history tables](../reference/python-api.md#immutable-history-mode)
-- [Manage catalog branches](manage-catalog-branches-and-migrations.md)
+- [Control how rows are written](../guides/control-how-rows-are-written.md)
+- [The exact rules for history tables](python-api.md#immutable-history-mode)
+- [Manage catalog branches](../guides/manage-catalog-branches-and-migrations.md)

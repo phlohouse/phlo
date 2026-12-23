@@ -150,6 +150,6 @@ All ports listen on this machine only unless you change that.
 
 ## Related
 
-- [Deliver exports](deliver-exports.md) to send files to a bucket, SFTP server or warehouse instead.
+- [Export and send files](export-files.md#4-store-the-passwords-of-the-destinations) to send files to a bucket, SFTP server or warehouse instead.
 - [Define metrics](define-metrics.md) so every tool computes a number the same way.
 - [Govern a dataset](govern-a-dataset.md) to record an owner, an audience and a publication state for a table.

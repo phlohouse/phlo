@@ -8,7 +8,27 @@ To see the error of the last run that failed, with the cause:
 uv run phlo why last-failed
 ```
 
-The [error reference](../reference/errors.md) explains every code.
+## All the codes
+
+| Code | What it means | Name in Python |
+| --- | --- | --- |
+| [PHLO-001](#phlo-001) | Dagster could not discover an asset. | `ASSET_NOT_DISCOVERED` |
+| [PHLO-002](#phlo-002) | A declared schema does not match the provider or destination schema. | `SCHEMA_MISMATCH` |
+| [PHLO-003](#phlo-003) | A schedule contains an invalid cron expression. | `INVALID_CRON` |
+| [PHLO-004](#phlo-004) | Data failed a validation rule. | `VALIDATION_FAILED` |
+| [PHLO-005](#phlo-005) | Required decorator schema configuration is missing or invalid. | `MISSING_SCHEMA` |
+| [PHLO-006](#phlo-006) | An ingestion run failed. | `INGESTION_FAILED` |
+| [PHLO-007](#phlo-007) | An Iceberg operation could not find its table. | `TABLE_NOT_FOUND` |
+| [PHLO-008](#phlo-008) | Infrastructure is unavailable or a capability could not be set up. | `INFRASTRUCTURE_ERROR` |
+| [PHLO-200](#phlo-200) | A Pandera schema could not be converted to PyIceberg. | `SCHEMA_CONVERSION_ERROR` |
+| [PHLO-201](#phlo-201) | A field type could not be converted. | `TYPE_CONVERSION_ERROR` |
+| [PHLO-300](#phlo-300) | A dlt pipeline failed during execution. | `DLT_PIPELINE_FAILED` |
+| [PHLO-301](#phlo-301) | A dlt source failed before data reached the pipeline. | `DLT_SOURCE_ERROR` |
+| [PHLO-400](#phlo-400) | An Iceberg catalog operation failed. | `ICEBERG_CATALOG_ERROR` |
+| [PHLO-401](#phlo-401) | An Iceberg table operation failed. | `ICEBERG_TABLE_ERROR` |
+| [PHLO-402](#phlo-402) | An Iceberg table write failed. | `ICEBERG_WRITE_ERROR` |
+
+The names are members of `PhloErrorCode` in `phlo.exceptions`.
 
 ## PHLO-001
 

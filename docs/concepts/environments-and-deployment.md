@@ -35,6 +35,25 @@ uv run phlo deploy v12
 
 `phlo deploy` first loads the new version in a separate copy. It lets running jobs finish, switches, and goes back by itself if the new version does not load. Every run is marked with the version it used, so you can see which code made a number.
 
+## An example from the shop
+
+Somebody at the shop from the [Learn course](../learn/index.md) wants to tidy up the orders and adds `where status = 'paid'` to the model. It is one line, and the SQL is correct. Then they try it on the real data:
+
+```bash
+uv run phlo try run orders
+```
+
+It says that 41 orders and 79 sales would disappear. The returned orders are gone from the table, and with them the only way to see how much is sent back. With ten made-up orders, all of them paid, nobody would have noticed.
+
+Compare that with a change that adds a column, `channel`:
+
+| Table | Rows before | Rows after | Changed |
+| --- | --- | --- | --- |
+| `silver.orders` | 360 | 360 | 0 |
+| `gold.fct_sales` | 723 | 723 | 0 |
+
+One new column, and not one row that differs. That one can go live today.
+
 ## Going back
 
 ```bash

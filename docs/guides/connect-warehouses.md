@@ -143,7 +143,7 @@ Keep `reflection_level="minimal"`. Without it, Snowflake's whole-number columns 
 
 ## 5. Send exports to a warehouse
 
-An [export](deliver-exports.md) writes files. To load those files into warehouse tables, use a destination of the form `connection://<name>/<schema>`. For BigQuery, the schema is a dataset:
+An [export](export-files.md#4-store-the-passwords-of-the-destinations) writes files. To load those files into warehouse tables, use a destination of the form `connection://<name>/<schema>`. For BigQuery, the schema is a dataset:
 
 ```yaml
 exports:

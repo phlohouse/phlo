@@ -123,6 +123,22 @@ Mark a test `integration` when it needs the running stack, and leave it out of t
 
 If your function itself reads a table or runs a query, add `phlo-testing` with `uv add --dev phlo-testing`. It has fake versions of these services, such as `MockIcebergCatalog` and `MockTrinoResource`, and `test_asset_execution` runs an asset against them. If your function only returns rows, you do not need this.
 
+## Run Dagster without its container
+
+On a lake, Dagster runs in a container, and you restart it after each change. When you change code a lot, run it directly on your machine instead. The other services stay in containers:
+
+```bash
+uv run phlo services start
+uv run phlo services stop --service dagster
+uv run phlo dev --port 10006
+```
+
+The second command stops the Dagster in the container, so that yours can use its port. Leave the third one running, and open `http://localhost:10006`. If your code is not in `workflows/`, add `--workflows-path` with its folder.
+
+- Runs you start this way are kept in `.phlo/state/dagster/`. The Dagster in the container has its own history and does not show them. To keep them in another folder, set `DAGSTER_HOME`.
+- You can also run the API, Observatory and SeaweedFS without containers: `uv run phlo services start --native`. Observatory needs `uv add "phlo-observatory[native]"` for this. Trino and most other services always need containers.
+- If the command says that `pyproject.toml` is not found, you are not in your project's folder.
+
 ## Related
 
 - [Add quality checks](add-quality-checks.md) to test the data itself on every run.

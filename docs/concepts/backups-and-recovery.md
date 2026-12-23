@@ -25,6 +25,23 @@ Versions of a table are not a backup. They are on the same disk as the table.
 
 Data you can fetch again needs less care than data you cannot. But check that you really can: many sources keep only the last 90 days.
 
+## An example from the shop
+
+If the shop in the [Learn course](../learn/index.md) loses its lakehouse, what is really gone? Go through the tables:
+
+| Table | Can you get it back without a backup? |
+| --- | --- |
+| Silver and gold | Yes. They are built again from the raw tables. |
+| `raw.payments` | As long as the payment company keeps its files |
+| `raw.orders` | Yes, from the shop's database |
+| `raw.customers` | **No** |
+
+The last one is a surprise. The shop's database has 12 customers, and you could load them again. But it says only where each customer lives *now*. That Ada lived in Leeds until 11 March is written down in one place, and that is the lakehouse.
+
+If you load the customers again from the source, everything seems fine. But 442.00 of revenue has moved from Leeds to York, and nobody can say why.
+
+Make this list for your own tables. The ones that say "no" decide how often you need a backup.
+
 ## How Phlo does it
 
 A backup holds everything that belongs together: the tables, the databases, the settings and the secrets.

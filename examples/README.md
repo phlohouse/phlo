@@ -1,6 +1,6 @@
 # Phlo examples
 
-Complete lakehouse examples live in [`lakehouses/`](lakehouses/). Each project owns its environment and runtime state. Open the [documentation catalogue](../docs/guides/example-lakehouses.md) to choose by use case, or read [`lakehouses/catalog.json`](lakehouses/catalog.json) for machine-readable discovery.
+Complete lakehouse examples live in [`lakehouses/`](lakehouses/). Each project owns its environment and runtime state. Open the [documentation catalogue](../docs/guides/choose-your-stack.md#complete-projects) to choose by use case, or read [`lakehouses/catalog.json`](lakehouses/catalog.json) for machine-readable discovery.
 
 [`online-shop/`](online-shop/) is the finished project of the [Learn course](../docs/learn/index.md). It needs no Docker.
 

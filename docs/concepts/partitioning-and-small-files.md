@@ -19,6 +19,24 @@ The table format keeps the lowest and highest value of each column for every fil
 
 Phlo adds the column `_phlo_partition_date` to tables that are loaded by day. Use it, or your own date column, in the `WHERE` of a large query.
 
+## An example from the shop
+
+The shop in the [Learn course](../learn/index.md) loads its payments once a day. After three weeks `raw.payments` has 360 rows in 19 files. Put `explain analyze` in front of a query to see how much of it is read:
+
+```bash
+uv run phlo duckdb query "explain analyze select sum(amount) from raw.payments"
+uv run phlo duckdb query "explain analyze select sum(amount) from raw.payments where _phlo_partition_date = '2025-03-10'"
+```
+
+| Query | Files read | Data read |
+| --- | --- | --- |
+| All days | 19 | 35.1 kB |
+| Only 10 March | 1 | 2.7 kB |
+
+The second query skipped 18 files, and nobody set up any partitions. At this size you do not notice it. With a million times the data, it is the difference between 35 GB and 3 GB.
+
+The same table shows the other problem too. Its 19 files hold 63 kB, so about 3 kB each. A year of this gives 365 tiny files, which is still fine for a small shop. A load every ten minutes makes that many in less than three days, and then you need the last part of this page.
+
 ## When to partition a table
 
 For most tables, do nothing. Consider it when a table is large, tens of gigabytes or more, and nearly every query filters on the same date.
@@ -54,5 +72,4 @@ uv run phlo operations maintenance inventory
 
 ## Related
 
-- [How a query runs](how-a-query-runs.md)
 - [How a query runs](how-a-query-runs.md) to find what is slow before you change anything

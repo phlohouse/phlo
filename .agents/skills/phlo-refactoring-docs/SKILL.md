@@ -7,7 +7,7 @@ description: "Rewrites Phlo documentation while preserving source-verified behav
 
 Read the target page and its entry points. Use the
 [engineering map](../../../docs/contributing/engineering-map.md) to find the
-implemented authority. Use the [domain glossary](../../../docs/concepts/glossary.md)
+implemented authority. Use the [domain vocabulary](../../../docs/contributing/domain-vocabulary.md)
 for terminology and [CONTRIBUTING.md](../../../CONTRIBUTING.md) for repository
 conventions.
 

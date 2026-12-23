@@ -12,6 +12,17 @@ Write-audit-publish, often shortened to WAP, adds a step in between:
 
 The copy is quick to make and uses little space, because it stores only what the run changes.
 
+## What it changes
+
+Take a night on which a shop's orders load well and the items in those orders do not, because one has a quantity of -1. Somebody opens the raw tables at 07:00:
+
+| | `raw.orders` | `raw.order_items` |
+| --- | --- | --- |
+| Without write-audit-publish | Up to 17 March | Up to 16 March |
+| With write-audit-publish | Up to 16 March | Up to 16 March |
+
+In the first row, each table is right by itself and they do not fit together: 17 March has orders with nothing in them. In the second row, nothing of that night is visible. People see one day less, and the tables agree.
+
 ## When to use it
 
 Use it when other people or programs rely on the data and wrong rows would cause trouble. It also helps when several tables must change together, because a run that writes five tables publishes all five at the same moment.

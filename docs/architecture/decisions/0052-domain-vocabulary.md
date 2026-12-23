@@ -27,7 +27,7 @@ Readers, including issue #957, cannot tell how these parts fit together.
 
 ## Decision
 
-Adopt the [domain glossary](../../concepts/glossary.md) as the single
+Adopt the [domain vocabulary](../../contributing/domain-vocabulary.md) as the single
 definition of Phlo's core nouns:
 
 | Term | Meaning |

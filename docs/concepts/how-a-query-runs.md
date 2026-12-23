@@ -38,6 +38,26 @@ uv run phlo trino query "EXPLAIN SELECT name FROM iceberg.raw.events WHERE value
 
 Read it from the bottom up. The line that starts with `TableScan` or `ScanFilter` is where files are read. If your filter is on that line, the engine can skip files.
 
+On a puddle or a pond, `explain analyze` runs the query and shows what it really did. This asks the shop in the [Learn course](../learn/index.md) for the payments of one day:
+
+```bash
+uv run phlo duckdb query "explain analyze select sum(amount) from raw.payments where _phlo_partition_date = '2025-03-10'"
+```
+
+These are the lines that matter:
+
+```text
+Data Read:  2.7 kB
+Ungrouped Aggregate      1 row
+Projection              20 rows
+Table Scan              20 rows
+  Projections: amount
+  Filters: _phlo_partition_date = '2025-03-10'
+  Total Files Read: 1
+```
+
+From the bottom up: it opened one of the table's 19 files, took one column of it, found 20 payments and added them up. Take the `where` away, and `Total Files Read` says 19 and `Data Read` says 35.1 kB. When a query is slow, look at these two lines first.
+
 ## What makes a query quick
 
 - Name the columns you need.

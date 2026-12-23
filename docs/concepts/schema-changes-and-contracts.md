@@ -25,6 +25,28 @@ If you choose nothing, the run fails and names the column. That is the careful c
 
 Phlo never changes the type of an existing column by itself. If a number suddenly arrives as text, something is wrong, and it is better that you look.
 
+### An example from the shop
+
+The shop in the [Learn course](../learn/index.md) starts to record whether an order came from its website or its app, and tells nobody. That night the load stops:
+
+```text
+Unexpected columns for raw.orders:
+['channel']
+```
+
+The column is harmless, so you choose `evolve` and load the day again. Then you count the orders per channel:
+
+```text
+channel  orders
+web      15
+app      8
+         337
+```
+
+The 337 older orders have no channel. Do not fill it with a guess such as `web`. When they were loaded nobody recorded it, and an empty value says exactly that.
+
+[When the data goes wrong](../learn/when-the-data-goes-wrong.md#4-a-new-column) goes through it. In [Share it with others](../learn/share-it-with-others.md#2-promise-its-columns) you are on the other side: you make the promise, and Phlo refuses to build when you break it.
+
 ## Changes you make to others
 
 Other people have built queries on your table.
@@ -59,10 +81,6 @@ This is called *expand and contract*.
 ## What no tool can see
 
 If `amount` changes from including tax to excluding it, the schema is the same and every number is different. Give it a new name, such as `amount_net`. Then everyone who used the old one notices.
-
-## Try it
-
-In the Learn course, [When the data goes wrong](../learn/when-the-data-goes-wrong.md) adds a column to a shop's orders and shows what Phlo says about it.
 
 ## Related
 

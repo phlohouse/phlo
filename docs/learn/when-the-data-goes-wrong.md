@@ -123,8 +123,8 @@ uv run phlo duckdb query "select count(*) as payments, count(distinct payment_id
 ```
 
 ```text
-payments	different
-19	19
+payments  different
+19        19
 ```
 
 Each is there once, because `unique_key="payment_id"` says that two rows with the same id are the same payment. If you had only added rows to the table, the payments of that day would be doubled. This problem was solved before it happened, by one line in chapter 1.
@@ -154,8 +154,8 @@ group by 1, 2 having sum(i.amount) is distinct from p.amount"
 ```
 
 ```text
-order_id	paid	ordered
-7799	42.0
+order_id  paid  ordered
+7799      42.0
 ```
 
 Somebody paid 42.00 for order 7799, and that order has no items. Is the order itself there?
@@ -166,8 +166,8 @@ uv run phlo duckdb query "select count(*) as items from raw.order_items where or
 ```
 
 ```text
-order_id	status	ordered_at	updated_at
-7799	paid	2025-03-17T16:20:00	2025-03-19T09:05:00
+order_id  status  ordered_at           updated_at
+7799      paid    2025-03-17T16:20:00  2025-03-19T09:05:00
 items
 0
 ```
@@ -203,8 +203,8 @@ uv run phlo duckdb query "select ordered_on, order_id, amount from gold.fct_sale
 ```
 
 ```text
-ordered_on	order_id	amount
-2025-03-17	7799	42.00
+ordered_on  order_id  amount
+2025-03-17  7799      42.00
 ```
 
 The kettle counts on the 17th, the day it was sold, so the revenue of that day went up by 42.00 two days later. That is right, but it can surprise people. Tell those who use the report that the last few days can still change.
@@ -270,10 +270,10 @@ uv run phlo duckdb query "select channel, count(*) as orders from raw.orders gro
 ```
 
 ```text
-channel	orders
-web	15
-app	8
-	337
+channel  orders
+web      15
+app      8
+         337
 ```
 
 The orders that were loaded before have no channel. That is what `nullable=True` allows. The empty value is honest: when they were loaded, nobody recorded it.

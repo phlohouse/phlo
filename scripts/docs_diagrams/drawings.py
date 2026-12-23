@@ -530,22 +530,22 @@ def star_schema() -> Diagram:
 @drawing("slowly-changing-dimensions")
 def slowly_changing() -> Diagram:
     d = Diagram("A customer moves house: overwrite the city, or keep both versions")
-    d.box(20, 20, 400, 40, "On 1 March, Ada moves from Leeds to York", tone="amber", size=14)
+    d.box(20, 20, 400, 40, "On 11 March, Ada moves from Leeds to York", tone="amber", size=14)
     d.heading(92, "Overwrite (type 1)")
     bottom = d.table(
         20, 102, [("customer", 110), ("city", 110)], [("Ada", "York")], cells_tone={(0, 1): "amber"}
     )
-    d.text(20, bottom + 20, "Simple. Her sales from January now count for York too.", size=13)
+    d.text(20, bottom + 20, "Simple. Her sales from early March now count for York too.", size=13)
     y = bottom + 58
     d.heading(y, "Keep each version (type 2)")
     bottom = d.table(
         20,
         y + 10,
         [("customer", 90), ("city", 80), ("from", 100), ("until", 130)],
-        [("Ada", "Leeds", "1 Jan 2024", "1 Mar 2025"), ("Ada", "York", "1 Mar 2025", "")],
+        [("Ada", "Leeds", "1 Mar 2025", "11 Mar 2025"), ("Ada", "York", "11 Mar 2025", "")],
         rows_tone={1: "green"},
     )
-    d.text(20, bottom + 20, "A sale in January finds Leeds, and one in April finds York.", size=13)
+    d.text(20, bottom + 20, "A sale on 5 March finds Leeds, one on 12 March finds York.", size=13)
     return d
 
 
