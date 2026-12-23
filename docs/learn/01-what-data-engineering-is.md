@@ -19,6 +19,8 @@ Data engineering does the same job in a way that you can repeat, check and expla
 
 ## The steps
 
+![Data goes from a shop database, a payment API and files through four steps: ingest, store, transform and serve. Checking, running on time and watching apply to all four.](../images/data-engineering-lifecycle.svg)
+
 | Step | What happens | In the example |
 | --- | --- | --- |
 | Ingest | Fetch data and store it | Copy new orders every night |
@@ -61,6 +63,10 @@ uv run phlo trino query "select event_id, name, value from iceberg.raw.events"
 ```
 
 Now look at where it came from. Open `data/events.csv`. It has the same two records. Between the file and the table, Phlo fetched the rows, checked them, gave each one an id and stored them. The next pages go through those steps one at a time.
+
+## More about the idea
+
+[The data engineering lifecycle](../concepts/data-engineering-lifecycle.md) and [Batch and streaming](../concepts/batch-and-streaming.md).
 
 ## Next
 

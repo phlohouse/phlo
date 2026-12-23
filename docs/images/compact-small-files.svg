@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="458" viewBox="0 0 440 359.9" role="img" font-family="Geist, Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>Compaction rewrites many small files into a few large ones</title>
+<rect x="0.75" y="0.75" width="438.5" height="358.4" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
+<text x="20" y="34" font-size="15" fill="#eceef1" text-anchor="start" font-weight="600">After three months of loads</text>
+<rect x="20" y="48" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="45.2" y="48" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="70.4" y="48" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="95.6" y="48" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="120.8" y="48" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="146" y="48" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="171.2" y="48" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="196.4" y="48" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="221.6" y="48" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="246.8" y="48" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="272" y="48" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="297.2" y="48" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="322.4" y="48" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="347.6" y="48" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="372.8" y="48" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="398" y="48" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="20" y="73" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="45.2" y="73" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="70.4" y="73" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="95.6" y="73" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="120.8" y="73" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="146" y="73" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="171.2" y="73" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="196.4" y="73" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="221.6" y="73" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="246.8" y="73" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="272" y="73" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="297.2" y="73" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="322.4" y="73" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="347.6" y="73" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="372.8" y="73" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="398" y="73" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="20" y="98" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="45.2" y="98" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="70.4" y="98" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="95.6" y="98" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="120.8" y="98" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="146" y="98" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="171.2" y="98" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="196.4" y="98" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="221.6" y="98" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="246.8" y="98" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="272" y="98" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="297.2" y="98" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="322.4" y="98" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="347.6" y="98" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="372.8" y="98" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<rect x="398" y="98" width="20" height="20" rx="3" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<text x="20" y="140" font-size="13" fill="#aeb2ba" text-anchor="start">2,000 small files. Opening them takes most of the time.</text>
+<path d="M220 152 L220 175" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="220.0,177.0 214.5,167.0 225.5,167.0" fill="#aeb2ba"/>
+<rect x="130" y="178" width="180" height="34" rx="8" fill="#241e39" stroke="#8a74cf" stroke-width="1.5"/>
+<text x="220" y="199.76" font-size="14" fill="#c9bbf7" text-anchor="middle" font-weight="600">Compact</text>
+<path d="M220 212 L220 235" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="220.0,237.0 214.5,227.0 225.5,227.0" fill="#aeb2ba"/>
+<text x="20" y="256" font-size="15" fill="#eceef1" text-anchor="start" font-weight="600">Afterwards</text>
+<rect x="20" y="268" width="128" height="44" rx="4" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
+<rect x="156" y="268" width="128" height="44" rx="4" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
+<rect x="292" y="268" width="128" height="44" rx="4" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
+<text x="20" y="336" font-size="13" fill="#aeb2ba" text-anchor="start">A few large files with exactly the same rows.</text>
+</svg>

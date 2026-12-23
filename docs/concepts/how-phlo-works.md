@@ -28,6 +28,8 @@ This is the default set. You can [choose others](../guides/choose-your-stack.md)
 
 ## From code to table
 
+![Your code and phlo materialize start a run in Dagster. The run fetches the rows, checks them and writes them. Bad rows stop at the check. Trino answers queries on the table, and Observatory shows it.](../images/how-phlo-works.svg)
+
 Say your project has this function:
 
 ```python
@@ -67,6 +69,7 @@ Put settings in `phlo.yaml`. Phlo generates the passwords for its services and k
 
 ## Where to read next
 
+- [The data engineering lifecycle](data-engineering-lifecycle.md), if the subject is new to you
 - [Assets, partitions, and schedules](assets-partitions-and-schedules.md)
 - [Write, audit, and publish](write-audit-publish.md), to check data before anyone sees it
 - [Plugins and capabilities](plugins-and-capabilities.md), if you want to swap or add parts

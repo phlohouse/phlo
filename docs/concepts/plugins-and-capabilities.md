@@ -2,6 +2,8 @@
 
 Phlo itself does not know how to talk to Trino, Iceberg or dbt. Each is a separate package, and you can replace one with another. This page explains how that works, which helps when you choose your services or write a package of your own.
 
+![Your workflows stay the same. For each job, such as storing tables or running queries, one package does it by default and others can take its place.](../images/swap-a-part.svg)
+
 ## The two words
 
 A **capability** is a job that has to be done, such as storing tables or running queries.

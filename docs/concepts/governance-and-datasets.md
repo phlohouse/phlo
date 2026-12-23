@@ -27,6 +27,8 @@ A **table** is stored data. A **Dataset**, with a capital D, is a table that som
 
 A table becomes a Dataset in two stages. First someone proposes it and someone else reviews it:
 
+![First a table goes from claimed to review to promoted, or is rejected. Then it goes from draft to published to retired.](../images/life-of-a-dataset.svg)
+
 `claimed` → `review` → `promoted` or `rejected`
 
 Until it is promoted, its name starts with `candidate:`, for example `candidate:raw.events`.

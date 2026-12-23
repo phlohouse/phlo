@@ -13,6 +13,8 @@ Something will break. This page gives you an order to work in, and lets you prac
 
 The most common mistake is to change several things at once. If it then works, you do not know why, and if it does not, you have two problems.
 
+![Five steps from an alert to a repair: something is wrong, what is wrong with phlo status, why with phlo why last-failed, what it did with phlo logs --run last, and then phlo materialize to run it again.](../images/from-alert-to-cause.svg)
+
 ## Practise
 
 Break something. In `data/events.csv`, put a word where the number should be:
@@ -56,6 +58,10 @@ uv run phlo materialize dlt_events --partition 2025-01-15
 uv run phlo trino query "select event_id, value from iceberg.raw.events where event_id like '%2025-01-15'"
 ```
 
+Observatory shows the same under **Runs**. Open a failed run to see what was wrong and what you can do. This one is from a small shop, where an order had a quantity of 0:
+
+![A failed run in Observatory. It says that 1 of 41 rows has a quantity that is not above zero, that the table is unchanged, and what to do if the data is wrong or if it is right. Below are the three steps: read the source, check the rows, write the table.](../images/observatory-failed-run.png)
+
 ## Your data, your code or a service?
 
 | The cause says | It is probably | Do this |
@@ -72,6 +78,10 @@ Usually yes. Rows are matched on their key, so loading a day twice does not doub
 ## Afterwards
 
 Write a few lines while you still remember: what people noticed, what caused it, how you fixed it. Then ask what would have shown it earlier. Often that is one more check or an alert. Ask what went wrong, not who.
+
+## More about the idea
+
+[Observability](../concepts/observability.md) and [Backups and recovery](../concepts/backups-and-recovery.md).
 
 ## Next
 

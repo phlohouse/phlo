@@ -4,6 +4,8 @@ Normally a run writes to a table, and people who read the table see the new rows
 
 Write-audit-publish, often shortened to WAP, adds a step in between:
 
+![A run writes to a private copy, called a branch. If the audit passes, the new rows appear in the real tables all at once. If it fails, people still read the old rows.](../images/write-audit-publish.svg)
+
 1. **Write.** The run writes to a private copy of the tables, called a branch. Nobody else sees it.
 2. **Audit.** Phlo runs your checks against that copy.
 3. **Publish.** If the checks pass, the new data appears in the real tables, all at once. If a check fails, the real tables stay as they were.

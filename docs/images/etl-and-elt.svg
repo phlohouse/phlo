@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="484" viewBox="0 0 440 379.9" role="img" font-family="Geist, Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>ETL changes data before it is stored, ELT stores it first</title>
+<rect x="0.75" y="0.75" width="438.5" height="378.4" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
+<text x="20" y="34" font-size="15" fill="#eceef1" text-anchor="start" font-weight="600">ETL: change, then store</text>
+<rect x="20" y="48" width="100" height="48" rx="8" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<text x="70" y="77.1" font-size="15" fill="#eceef1" text-anchor="middle" font-weight="600">Source</text>
+<path d="M120 72 L145 72" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="147.0,72.0 137.0,77.5 137.0,66.5" fill="#aeb2ba"/>
+<rect x="148" y="48" width="124" height="48" rx="8" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<text x="210" y="77.1" font-size="15" fill="#f3c983" text-anchor="middle" font-weight="600">Change it</text>
+<path d="M272 72 L297 72" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="299.0,72.0 289.0,77.5 289.0,66.5" fill="#aeb2ba"/>
+<rect x="300" y="48" width="120" height="48" rx="8" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
+<text x="360" y="76.76" font-size="14" fill="#93dcb3" text-anchor="middle" font-weight="600">Useful table</text>
+<text x="20" y="120" font-size="13" fill="#aeb2ba" text-anchor="start">Whatever the change threw away is gone.</text>
+<text x="20" y="166" font-size="15" fill="#eceef1" text-anchor="start" font-weight="600">ELT: store, then change</text>
+<rect x="20" y="180" width="100" height="48" rx="8" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<text x="70" y="209.1" font-size="15" fill="#eceef1" text-anchor="middle" font-weight="600">Source</text>
+<path d="M120 204 L145 204" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="147.0,204.0 137.0,209.5 137.0,198.5" fill="#aeb2ba"/>
+<rect x="148" y="180" width="124" height="48" rx="8" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<text x="210" y="209.1" font-size="15" fill="#a9cdf8" text-anchor="middle" font-weight="600">Raw table</text>
+<path d="M210 228 L210 257" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="210.0,259.0 204.5,249.0 215.5,249.0" fill="#aeb2ba"/>
+<rect x="148" y="260" width="124" height="48" rx="8" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<text x="210" y="289.1" font-size="15" fill="#f3c983" text-anchor="middle" font-weight="600">SQL model</text>
+<path d="M272 284 L297 284" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="299.0,284.0 289.0,289.5 289.0,278.5" fill="#aeb2ba"/>
+<rect x="300" y="260" width="120" height="48" rx="8" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
+<text x="360" y="288.76" font-size="14" fill="#93dcb3" text-anchor="middle" font-weight="600">Useful table</text>
+<path d="M360 308 L360 332 L210 332 L210 311" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round" stroke-dasharray="5 4"/>
+<polygon points="210.0,309.0 215.5,319.0 204.5,319.0" fill="#aeb2ba"/>
+<text x="20" y="356" font-size="13" fill="#aeb2ba" text-anchor="start">Made a mistake? Fix the SQL and build it again.</text>
+</svg>
