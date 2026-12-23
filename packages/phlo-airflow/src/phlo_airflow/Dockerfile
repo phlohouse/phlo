@@ -94,6 +94,7 @@ RUN if [ "$PHLO_UV_LOCKED" = "true" ]; then \
         UV_PROJECT_ENVIRONMENT=/opt/phlo-project-venv \
             UV_PYTHON=/usr/local/bin/python \
             uv sync --locked --no-dev --no-install-project --directory /tmp/project; \
+        rm -rf /root/.cache/uv /root/.cache/puccinialin /root/.cargo/registry; \
     fi
 
 # Lock-aware builds take Airflow itself from the project lock (the project
@@ -101,6 +102,7 @@ RUN if [ "$PHLO_UV_LOCKED" = "true" ]; then \
 # requirement rather than a project dependency.
 RUN if [ "$PHLO_UV_LOCKED" = "true" ]; then \
         uv pip install --python /opt/phlo-project-venv/bin/python "apache-airflow-providers-postgres>=6.0" "psycopg2-binary>=2.9"; \
+        rm -rf /root/.cache/uv /root/.cache/puccinialin /root/.cargo/registry; \
     fi
 
 ENV PATH="/opt/phlo-project-venv/bin:${PATH}"
@@ -111,6 +113,8 @@ ENV PATH="/opt/phlo-project-venv/bin:${PATH}"
 # uv requires transitive URL dependencies to be repeated as direct inputs, so
 # the non-lock path reads those requirements from the installed Phlo wheel.
 # Keep install conditionals outside && chains so set -e applies inside them.
+# Each step that installs also removes what uv cached: a later step would hide it but
+# leave it in the image, where vulnerability scanners read its package manifests.
 # Airflow's OpenTelemetry pins name beta releases (opentelemetry-semantic-
 # conventions 0.x bN), which "explicit" alone would refuse.
 RUN set -e; \
@@ -130,11 +134,8 @@ RUN set -e; \
     if [ -n "$PHLO_WHEELHOUSE" ] && [ -n "$PHLO_AIRFLOW_VERSION" ] && [ "$PHLO_DEV_MODE" != "true" ]; then \
         uv pip install --system --no-index --no-deps --reinstall --find-links /opt/phlo-wheelhouse "phlo-airflow==$PHLO_AIRFLOW_VERSION"; \
     fi; \
-    fi
-
-# Build caches contain package manifests that vulnerability scanners treat as runtime
-# dependencies. They are unnecessary after installation and must not ship in the image.
-RUN rm -rf /root/.cache/uv /root/.cache/puccinialin /root/.cargo/registry
+    fi; \
+    rm -rf /root/.cache/uv /root/.cache/puccinialin /root/.cargo/registry
 
 # Ship compiled bytecode. Airflow's processes drop to the host user on Linux,
 # which cannot write __pycache__ into site-packages, so without this every

@@ -90,6 +90,7 @@ RUN if [ "$PHLO_UV_LOCKED" = "true" ]; then \
         UV_PROJECT_ENVIRONMENT=/opt/phlo-project-venv \
             UV_PYTHON=/usr/local/bin/python \
             uv sync --locked --no-dev --no-install-project --directory /tmp/project; \
+        rm -rf /root/.cache/uv /root/.cache/puccinialin /root/.cargo/registry; \
     fi
 
 # Lock-aware builds resolve everything else from the project lock, but the
@@ -103,6 +104,7 @@ RUN if [ "$PHLO_UV_LOCKED" = "true" ]; then \
 # connection is returned closed and the webserver dies on its first query).
 RUN if [ "$PHLO_UV_LOCKED" = "true" ]; then \
         uv pip install --python /opt/phlo-project-venv/bin/python dagster-postgres "psycopg[binary]" "sqlalchemy>=2.0,<2.1"; \
+        rm -rf /root/.cache/uv /root/.cache/puccinialin /root/.cargo/registry; \
     fi
 
 ENV PATH="/opt/phlo-project-venv/bin:${PATH}"
@@ -113,6 +115,8 @@ ENV PATH="/opt/phlo-project-venv/bin:${PATH}"
 # uv requires transitive URL dependencies to be repeated as direct inputs, so
 # the non-lock path reads those requirements from the installed Phlo wheel.
 # Keep install conditionals outside && chains so set -e applies inside them.
+# Each step that installs also removes what uv cached: a later step would hide it but
+# leave it in the image, where vulnerability scanners read its package manifests.
 RUN set -e; \
     if [ "$PHLO_UV_LOCKED" != "true" ]; then \
     PHLO_DBT_REQUIREMENT="phlo-dbt"; \
@@ -149,11 +153,8 @@ RUN set -e; \
     if [ -n "$PHLO_WHEELHOUSE" ]; then \
         uv pip install --system --no-index --no-deps --reinstall --find-links /opt/phlo-wheelhouse "phlo==$PHLO_VERSION" "$PHLO_DAGSTER_REQUIREMENT"; \
     fi; \
-    fi
-
-# Build caches contain package manifests that vulnerability scanners treat as runtime
-# dependencies. They are unnecessary after installation and must not ship in the image.
-RUN rm -rf /root/.cache/uv /root/.cache/puccinialin /root/.cargo/registry
+    fi; \
+    rm -rf /root/.cache/uv /root/.cache/puccinialin /root/.cargo/registry
 
 # Ship compiled bytecode. Dagster's processes drop to the host user on Linux,
 # which cannot write __pycache__ into site-packages, so without this every
