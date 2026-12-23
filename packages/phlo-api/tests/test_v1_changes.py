@@ -11,10 +11,10 @@ from types import SimpleNamespace
 
 import pytest
 import security_test_support
+from phlo.capabilities.authentication import NO_AUTH_EMAIL
 from phlo.capabilities.model_promotion import PromotedFile
 from phlo.changes import live, model_files, records
 from phlo.hostjobs import store
-from phlo.infrastructure.sign_in import NO_AUTH_EMAIL
 from phlo.rbac.models import CanonicalAction
 from phlo.tries.compare import TableComparison
 from phlo.tries.records import TryRecord, reserve_name, write_record

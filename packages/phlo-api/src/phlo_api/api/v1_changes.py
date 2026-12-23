@@ -17,6 +17,7 @@ from typing import Annotated, Any, Literal
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Query, Request
+from phlo.capabilities.authentication import NO_AUTH_EMAIL, NO_AUTH_USER
 from phlo.capabilities.model_promotion import (
     ModelPromotionConflict,
     ModelPromotionInvalid,
@@ -28,7 +29,6 @@ from phlo.changes.records import Change, ChangedFile, Outcome, PutLive
 from phlo.config.project import load_project_model
 from phlo.exceptions import PhloConfigError
 from phlo.hostjobs import store
-from phlo.infrastructure.sign_in import NO_AUTH_EMAIL, NO_AUTH_USER
 from phlo.runs.causes import reason_for
 from phlo.runs.tree import Cause
 from phlo.tries.plan import short_name

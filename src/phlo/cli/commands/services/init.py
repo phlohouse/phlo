@@ -22,6 +22,7 @@ import yaml
 from pydantic import ValidationError
 
 from phlo.application.access_policies import check_access_policies
+from phlo.capabilities.authentication import NO_AUTH_USER
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services.common import (
     default_compose_service_names,
@@ -78,7 +79,6 @@ from phlo.infrastructure.sign_in import (
     LOCAL_SIGN_IN_EMAIL,
     LOCAL_SIGN_IN_SERVICES,
     NO_AUTH_AUTHENTICATION,
-    NO_AUTH_USER,
     local_subject,
 )
 from phlo.infrastructure.utils import compose_project_name
