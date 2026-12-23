@@ -11,7 +11,7 @@ from phlo.exceptions import PhloConfigError
 from security_test_support import authenticated_client
 
 from phlo_api.api import v1_action_availability as availability
-from phlo_api.api import v1_query
+from phlo_api.api import v1_branch_workflows, v1_query
 from phlo_api.main import app
 from phlo_api.trino_read_only import TrinoReadOnlyQuery
 
@@ -82,6 +82,14 @@ def test_availability_distinguishes_read_query_and_write_policy(
 
 def _no_orchestrator_launcher(*_args, **_kwargs):
     raise PhloConfigError("no orchestrator_launcher provider; install phlo-api[dagster]")
+
+
+def test_branch_actions_say_why_a_store_without_branches_has_none(configured, monkeypatch):
+    monkeypatch.setattr(v1_branch_workflows, "tables_have_branches", lambda: False)
+    response = authenticated_client("operator").get("/api/v1/action-availability?env=prod")
+    created = response.json()["actions"]["v1_branch_create"]
+    assert created["allowed"] is False
+    assert "no branches" in created["reason"]
 
 
 def test_availability_rechecks_configuration_and_never_overrides_mutation_policy(

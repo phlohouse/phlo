@@ -477,7 +477,8 @@ def preview_settings(
     require_binary(root, settings)
     if settings.adapter != "trino" or not settings.trino_endpoint or not settings.trino_catalog:
         raise TransformEditorError(
-            "Read-only planning requires an explicitly configured Trino endpoint and catalog.",
+            "Drafts are checked on Trino, and this project's models do not run there. "
+            "Change the model's file and run `phlo try run`.",
             status=503,
         )
     if required_catalog is not None and settings.trino_catalog != required_catalog:

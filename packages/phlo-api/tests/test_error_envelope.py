@@ -18,6 +18,7 @@ from fastapi.routing import APIRoute
 from phlo.capabilities import LogStoreResponseError, LogStoreUnavailableError, MonitoringSourceSpec
 from security_test_support import authenticated_client
 
+from phlo_api import main
 from phlo_api.api import maintenance, observability
 from phlo_api.errors import BackendUnavailableError
 from phlo_api.main import app
@@ -169,6 +170,20 @@ def test_log_stream_initial_failure_returns_typed_503(monkeypatch) -> None:
 
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "backend_unavailable"
+
+
+def test_a_backend_failure_leaves_its_cause_in_the_log_only(monkeypatch) -> None:
+    async def fail_query(**kwargs: object) -> typing.NoReturn:
+        raise BackendUnavailableError("The log store is unavailable.") from OSError("refused")
+
+    seen: list[dict[str, object]] = []
+    monkeypatch.setattr(logs, "fetch_run_log_entries", fail_query)
+    monkeypatch.setattr(main.logger, "warning", lambda event, **fields: seen.append(fields))
+
+    response = authenticated_client("admin").get("/api/v1/logs/runs/run-1/stream")
+
+    assert "refused" not in response.text
+    assert [fields["error"] for fields in seen] == ["OSError: refused"]
 
 
 def test_log_stream_later_failure_uses_safe_sse_error(monkeypatch) -> None:

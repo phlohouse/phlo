@@ -10,9 +10,9 @@ def _register_prompts(mcp: MCPServer) -> None:
     def debug_run(run_id: str) -> str:
         """Guide an agent through run failure debugging with Phlo tools."""
         return (
-            f"Debug Phlo run {run_id}. Use get_run_status, get_run_logs, "
-            "get_run_trace_spans, and render_run_trace_tree. Identify the failing span or "
-            "log line, explain the likely root cause, and propose the smallest safe fix."
+            f"Debug Phlo run {run_id}. Use list_environments to find its environment, then "
+            "explain_run for the recorded cause and get_run_logs with level=problems for the "
+            "lines around it. Explain the root cause and propose the smallest safe fix."
         )
 
     @mcp.prompt(name="phlo.triage_failure")
@@ -20,8 +20,8 @@ def _register_prompts(mcp: MCPServer) -> None:
         """Guide an agent through asset failure triage."""
         return (
             f"Triage the latest failure for Phlo asset {asset_key}. Use "
-            "inspect_materialization, render_materialization_trace_tree, get_run_logs, and "
-            "get_trace_spans. Summarize impact, suspected cause, and remediation steps."
+            "list_failures to find it, explain_run for the recorded cause, and get_run_logs "
+            "for the lines around it. Summarize impact, suspected cause, and remediation steps."
         )
 
     @mcp.prompt(name="phlo.audit_asset")

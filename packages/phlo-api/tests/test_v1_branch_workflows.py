@@ -635,6 +635,25 @@ def test_merge_rejects_a_stale_expected_head_before_running_checks(
     assert not any("/history/merge" in path for path in calls["paths"])
 
 
+def test_a_store_without_branches_says_so(branch_api, monkeypatch: pytest.MonkeyPatch) -> None:
+    client, calls = branch_api
+    _enable_branch_mutations(monkeypatch)
+    monkeypatch.setattr(v1_branch_workflows, "tables_have_branches", lambda: False)
+
+    created = client.post(
+        "/api/v1/branches?env=prod",
+        headers={"Idempotency-Key": "create-prod-feature"},
+        json={"name": "prod-new", "from_ref": "main"},
+    )
+    compared = client.get("/api/v1/branches/prod-feature/diff?env=prod&target=main")
+
+    for response in (created, compared):
+        assert response.status_code == 422
+        assert "no branches" in response.json()["error"]["message"]
+    # A Nessie that happens to run would have created the branch.
+    assert calls["paths"] == []
+
+
 def test_signed_merge_rechecks_exact_heads_and_records_the_result(
     branch_api, monkeypatch: pytest.MonkeyPatch
 ) -> None:

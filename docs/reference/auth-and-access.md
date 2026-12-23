@@ -108,7 +108,7 @@ Built-in authentication provider names include `static`, `proxy`, and `service_t
 
 ## Agent and MCP token scopes
 
-Agent-facing `phlo-api` routes require explicit bearer-token scopes. Tokens may come from the configured authentication provider, or from the local `PHLO_API_TOKENS` JSON object for single-project development and MCP use:
+A project without sign-in needs no token: its one local user may do everything. With sign-in, `phlo-api` routes that an agent uses require explicit bearer-token scopes. Tokens may come from the configured authentication provider, or from the local `PHLO_API_TOKENS` JSON object for single-project development and MCP use:
 
 ```bash
 export PHLO_API_TOKENS='{
@@ -121,9 +121,9 @@ export PHLO_API_TOKENS='{
 
 | Scope | Grants | Examples |
 |---|---|---|
-| `lakehouse:read` | Read-only inspection | status, logs, traces, assets, schemas |
-| `lakehouse:operate` | Data-plane mutations | materialize, retry, cancel, backfill |
-| `project:write` | Project filesystem authoring | create workflow, validate workflow/schema, lint project |
+| `lakehouse:read` | Read-only inspection | status, logs, traces, assets, schemas, queries |
+| `lakehouse:operate` | Data-plane mutations | materialize, retry, cancel, backfill, schedules, branches, held runs, incidents |
+| `project:write` | Project filesystem authoring | create workflow, validate workflow/schema, lint project, model drafts |
 | `admin` | All scoped operations | operator break-glass and local automation |
 
 Mutation routes also enforce per-subject rate limits, write JSONL audit records to `.phlo/audit/operations.jsonl`, and honour idempotency keys for repeat-safe operation replay.

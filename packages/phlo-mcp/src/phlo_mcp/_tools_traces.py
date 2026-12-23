@@ -134,8 +134,7 @@ def _register_materialization_tools(
             }
         latest = events[0]
         run_id = latest.get("run_id")
-        log_payload = client.get_run_logs(run_id, limit=log_limit) if run_id else {"entries": []}
-        entries = log_payload.get("entries", []) if isinstance(log_payload, dict) else []
+        entries = client.get_run_log_entries(run_id, env, limit=log_limit) if run_id else []
         span_payload = client.get_run_trace_spans(run_id, limit=span_limit) if run_id else []
         spans = span_payload if isinstance(span_payload, list) else []
         return {
@@ -219,7 +218,7 @@ def _register_materialization_tools(
 
     @mcp.tool()
     @trace_tool
-    def render_run_trace_tree(run_id: str, limit: int = 200) -> dict[str, Any]:
+    def render_run_trace_tree(run_id: str, env: Environment, limit: int = 200) -> dict[str, Any]:
         """Render a run execution tree using real spans when available, else logs."""
         with tracer.start_as_current_span("phlo.run.trace_tree"):
             span_payload = client.get_run_trace_spans(run_id, limit=max(limit, 500))
@@ -232,8 +231,7 @@ def _register_materialization_tools(
                     "span_count": len(spans),
                     "source": "spans",
                 }
-            payload = client.get_run_logs(run_id, limit=limit)
-            entries = payload.get("entries", []) if isinstance(payload, dict) else []
+            entries = client.get_run_log_entries(run_id, env, limit=limit)
             return {
                 "api_base_url": client.api_base_url,
                 "run_id": run_id,

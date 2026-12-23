@@ -50,7 +50,7 @@ uv run phlo query "SELECT region, revenue FROM semantic.metrics"
 
 ## Connect the MCP server
 
-`phlo-mcp` gives an agent tools to read assets, runs, quality results, lineage, logs and service health from your running stack, to list and compute your metrics, and to query tables. It talks to `phlo-api`, which the default stack runs on port 4000.
+`phlo-mcp` gives an agent tools to read assets, runs, quality results, lineage, logs and service health from your running stack, to find out why a run failed, to list and compute your metrics, and to query tables. It talks to `phlo-api`, which a pond and a lake run on port 4000. On a puddle, add it first with `uv run phlo services add phlo-api`.
 
 Add it to the project, then write the client configuration:
 
@@ -67,7 +67,13 @@ Check what the agent will see:
 uv run phlo mcp tools
 ```
 
-The server only reads by default. Tools that materialise, retry, cancel or backfill need `--enable-write-tools` and an API token, and default to a dry run. See the [`phlo-mcp` README](../../packages/phlo-mcp/README.md) for scopes and transports.
+The server only reads by default. To let the agent also run assets, change schedules, approve held runs, use branches, record incidents and draft models, install it with `--enable-write-tools`:
+
+```bash
+uv run phlo mcp install claude-code --enable-write-tools
+```
+
+If your project has sign-in, those tools also need an API token. See the [`phlo-mcp` README](../../packages/phlo-mcp/README.md) for every tool, its scope, and what stays with a person.
 
 ## What to tell the agent
 

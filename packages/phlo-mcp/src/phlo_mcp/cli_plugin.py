@@ -138,11 +138,16 @@ def prompts_cmd(output_json: bool) -> None:
 
 @mcp_group.command("install")
 @click.argument("client", type=click.Choice(["claude-code", "amp", "cursor", "vscode"]))
+@click.option(
+    "--enable-write-tools",
+    is_flag=True,
+    help="Also give the client the tools that change the lakehouse, such as materialize_asset.",
+)
 @click.option("--dry-run", is_flag=True, help="Print the config that would be written.")
 @click.option("--json", "output_json", is_flag=True, help="Emit machine-readable JSON.")
-def install_cmd(client: str, dry_run: bool, output_json: bool) -> None:
+def install_cmd(client: str, enable_write_tools: bool, dry_run: bool, output_json: bool) -> None:
     """Print or write an MCP client configuration snippet."""
-    snippet = {"mcpServers": {"phlo": _server_launch(Path.cwd())}}
+    snippet = {"mcpServers": {"phlo": _server_launch(Path.cwd(), write_tools=enable_write_tools)}}
     target = _client_config_target(client)
     if not dry_run:
         _write_client_config(target, snippet)
@@ -177,13 +182,15 @@ def _uv_project(start: Path) -> Path | None:
     return None
 
 
-def _server_launch(start: Path) -> dict[str, Any]:
+def _server_launch(start: Path, *, write_tools: bool = False) -> dict[str, Any]:
     """How an MCP client, started outside any virtual environment, runs the server.
 
     A uv project's ``phlo`` is only on PATH through ``uv run``, and the client
     may start the server from another directory, so name the project.
     """
     serve = ["mcp", "serve", "--transport", "stdio"]
+    if write_tools:
+        serve.append("--enable-write-tools")
     project = _uv_project(start) if shutil.which("uv") else None
     if project is not None:
         return {"command": "uv", "args": ["run", "--directory", str(project), "phlo", *serve]}

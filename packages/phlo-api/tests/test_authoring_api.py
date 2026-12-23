@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from phlo.workflow_authoring import WorkflowAuthoringError
 from phlo.workflow_validation import WorkflowCheck
 from security_test_support import authenticated_client
 
@@ -102,6 +103,48 @@ def test_authoring_create_workflow_returns_conflict_for_existing_files(
     }
     audit_path = tmp_path / ".phlo" / "audit" / "operations.jsonl"
     assert "workflow_already_exists" in audit_path.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("refusal", "status"),
+    [
+        (FileExistsError("Files already exist"), 409),
+        (WorkflowAuthoringError("Choose one with --provider"), 422),
+    ],
+)
+def test_a_refused_workflow_can_be_created_by_the_next_attempt(
+    monkeypatch, tmp_path, refusal, status
+) -> None:
+    from phlo_api.api import authoring
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.setenv(
+        "PHLO_API_TOKENS",
+        '{"project-token":{"subject":"agent","scopes":["project:write"]}}',
+    )
+    outcomes: list[object] = [
+        refusal,
+        _FakeWorkflowResult("ingestion", "dlt", "demo", "orders", ["orders.py"], []),
+    ]
+
+    def provider(**_kwargs):  # noqa: ANN003, ANN202
+        outcome = outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    monkeypatch.setattr(authoring, "create_workflow_with_provider", provider)
+    client = authenticated_client("operator")
+
+    def create():  # noqa: ANN202
+        return client.post(
+            "/api/v1/authoring/workflows",
+            json={"domain": "demo", "table": "orders", "unique_key": "id"},
+            headers={"Authorization": "Bearer project-token"},
+        )
+
+    assert create().status_code == status
+    assert create().json()["files"] == ["orders.py"]
 
 
 def test_authoring_create_workflow_uses_project_root_and_provider(monkeypatch, tmp_path) -> None:

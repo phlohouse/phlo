@@ -25,6 +25,7 @@ from phlo.workflow_validation import check_workflow_file, findings_text
 from pydantic import BaseModel, Field
 
 from phlo_api.api.operation_controls import (
+    MutationDeferred,
     audit_operation,
     enforce_rate_limit,
     replay_or_execute,
@@ -111,7 +112,11 @@ def create_workflow(request: CreateWorkflowRequest, http_request: Request) -> di
 
 
 def _create_workflow_files(request: CreateWorkflowRequest, auth: dict[str, Any]) -> dict[str, Any]:
-    """Create files only after operation controls have claimed the target."""
+    """Create files only after operation controls have claimed the target.
+
+    A refusal leaves the target free for another attempt: a provider never writes
+    over a file, so trying again cannot create a workflow twice.
+    """
     try:
         result = create_workflow_with_provider(
             project_root=_project_root(),
@@ -140,7 +145,7 @@ def _create_workflow_files(request: CreateWorkflowRequest, auth: dict[str, Any])
             payload=request.model_dump(mode="json"),
             result=payload,
         )
-        raise HTTPException(status_code=409, detail=payload) from exc
+        raise MutationDeferred(status_code=409, detail=payload) from exc
     except WorkflowAuthoringError as exc:
         payload = {
             "error": "workflow_authoring_unavailable",
@@ -155,7 +160,7 @@ def _create_workflow_files(request: CreateWorkflowRequest, auth: dict[str, Any])
             payload=request.model_dump(mode="json"),
             result=payload,
         )
-        raise HTTPException(status_code=422, detail=payload) from exc
+        raise MutationDeferred(status_code=422, detail=payload) from exc
     return {
         "workflow_type": result.workflow_type,
         "provider": result.provider,

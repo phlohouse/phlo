@@ -1625,6 +1625,7 @@ async def v1_table_rollback(
 
     from phlo_api.api.authentication import authenticate_request
     from phlo_api.api.operation_controls import (
+        MutationDeferred,
         audit_operation,
         enforce_rate_limit,
         replay_or_execute_async,
@@ -1660,17 +1661,18 @@ async def v1_table_rollback(
                     expected_metadata_location=payload.expected_metadata_location,
                 )
             )
+        # The store refuses these before it changes the table, so a later attempt may run.
         except PermissionError as exc:
-            raise HTTPException(
+            raise MutationDeferred(
                 status_code=403,
                 detail="Direct writes to main are protected; use a branch and signed merge.",
             ) from exc
         except StaleTableRevision as exc:
-            raise HTTPException(
+            raise MutationDeferred(
                 status_code=409, detail="Table revision changed; refresh history."
             ) from exc
         except ValueError as exc:
-            raise HTTPException(
+            raise MutationDeferred(
                 status_code=422, detail="Snapshot is not a current ancestor."
             ) from exc
         except Exception as exc:

@@ -333,9 +333,9 @@ async def _check_mcp_stdio(args: argparse.Namespace, repo_root: Path) -> None:
         missing = sorted(expected - names)
         if missing:
             raise SmokeFailure(f"MCP server is missing expected tools: {missing}")
-        write_tools = {"materialize_asset", "retry_failed_run", "get_run_status"}
+        write_tools = {"materialize_asset", "retry_failed_run", "set_schedule"}
         registered_write_tools = names & write_tools
-        if args.enable_write_tools and args.api_token:
+        if args.enable_write_tools:
             missing_write_tools = sorted(write_tools - names)
             if missing_write_tools:
                 raise SmokeFailure(
@@ -343,7 +343,7 @@ async def _check_mcp_stdio(args: argparse.Namespace, repo_root: Path) -> None:
                 )
         elif registered_write_tools:
             raise SmokeFailure(
-                f"MCP server registered write tools without opt-in auth: {registered_write_tools}"
+                f"MCP server registered write tools without being asked to: {registered_write_tools}"
             )
 
         await _check_mcp_resources(session, args.env)
@@ -393,10 +393,8 @@ async def _check_mcp_stdio(args: argparse.Namespace, repo_root: Path) -> None:
                 raise SmokeFailure(f"asset {args.asset_key!r} returned no materializations")
 
             if args.exercise_write_tools or args.exercise_live_write_tools:
-                if not args.enable_write_tools or not args.api_token:
-                    raise SmokeFailure(
-                        "write-tool smoke requires --enable-write-tools and --api-token"
-                    )
+                if not args.enable_write_tools:
+                    raise SmokeFailure("write-tool smoke requires --enable-write-tools")
                 materialize = await _call_tool_json(
                     session,
                     "materialize_asset",

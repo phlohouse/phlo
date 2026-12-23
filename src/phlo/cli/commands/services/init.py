@@ -13,6 +13,7 @@ import json
 import os
 import sys
 from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from pathlib import Path
 from typing import Any
 
@@ -1110,10 +1111,11 @@ def _wants_local_observatory(
     all_services: dict,
     production: bool,
     publish_all_interfaces: bool,
+    needs: AbstractSet[str] = frozenset({"phlo-api", "observatory"}),
 ) -> bool:
     """Return whether init should set up the local Observatory without a flag.
 
-    Only a development, loopback-only stack with the API and UI installed and
+    Only a development, loopback-only stack with ``needs`` installed and
     no authentication of its own qualifies; it gets no sign-in unless asked. Anything else keeps its settings.
     """
     from phlo.config.env import load_project_env
@@ -1121,12 +1123,12 @@ def _wants_local_observatory(
 
     if production or publish_all_interfaces or is_regulated():
         return False
-    if not {"phlo-api", "observatory"} <= set(all_services):
+    if not needs <= set(all_services):
         return False
     if config.get("authentication"):
         return False
     _enabled, disabled = get_enabled_disabled_service_names(config)
-    if disabled & {"phlo-api", "observatory"}:
+    if disabled & needs:
         return False
     environment = load_project_env(Path.cwd()).get("PHLO_ENVIRONMENT", "development")
     return environment.lower() in {"dev", "development", "local", "test"}
@@ -1297,7 +1299,7 @@ def _configure_observatory_dev(
     except ValidationError as exc:
         raise click.ClickException(f"phlo.yaml would not be valid: {exc}") from exc
     for name in ("phlo-api", "observatory"):
-        if services[name].get("ports"):
+        if services.get(name, {}).get("ports"):
             raise click.ClickException(
                 "Review custom UI/API port overrides before development onboarding."
             )
@@ -1531,17 +1533,18 @@ def set_up(*, encrypt: bool = False) -> list[ServiceDefinition]:
     services = _selected(_enabled(root))
     names = {service.name for service in services}
     config = _load_existing_project_config(config_file)
-    if "observatory" in names:
+    if served := names & {"phlo-api", "observatory"}:
+        # The API refuses every request until something says who may call it, so
+        # it needs this with or without the Observatory. Neither brings the other.
         _apply_observatory_dev(
             config,
             config.get("name") or root.name,
             phlo_dir,
             config_file,
             explicit=False,
-            automatic=_wants_local_observatory(config, known, False, False),
+            automatic=_wants_local_observatory(config, known, False, False, served),
             no_auth=True,
-            # The API comes with it, and goes with it.
-            enable=("observatory",),
+            enable=sorted(served - {"phlo-api"}),
         )
         clear_config_cache()
         config = _load_existing_project_config(config_file)

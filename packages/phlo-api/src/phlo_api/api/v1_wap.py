@@ -15,12 +15,13 @@ from typing import Annotated, Any, Literal
 from anyio.to_thread import run_sync
 from fastapi import APIRouter, Header, HTTPException, Query, Request
 from phlo.config.process import get_process_settings
-from phlo.wap_approval import ApprovalConflict, ApprovalError, awaiting_candidate, decide
+from phlo.wap_approval import ApprovalError, awaiting_candidate, decide
 from phlo.wap_evidence import WapEvidence
 from pydantic import AwareDatetime, Field
 
 from phlo_api.api import v1_jobs
 from phlo_api.api.operation_controls import (
+    MutationDeferred,
     enforce_rate_limit,
     replay_or_execute_async,
     require_scope,
@@ -32,7 +33,7 @@ from phlo_api.api.v1_branch_workflows import (
     _nessie,
     _require_action_key,
 )
-from phlo_api.errors import BackendUnavailableError, BadGatewayError, ConflictError, NotFoundError
+from phlo_api.errors import BackendUnavailableError, BadGatewayError
 from phlo_api.v1_contract import Environment, RunStatus, WireModel
 
 router = APIRouter(tags=["v1 WAP"])
@@ -343,10 +344,13 @@ async def v1_wap_approval(
         page = await _runs(request, env)
         run = next((item for item in page.items if item.logical_run_id == logical_run_id), None)
         if run is None or run.report_state != "verified":
-            raise NotFoundError("No verified WAP run with this ID in the selected environment.")
+            raise MutationDeferred(
+                status_code=404,
+                detail="No verified WAP run with this ID in the selected environment.",
+            )
         report = await run_sync(_evidence().read_report, logical_run_id)
         if awaiting_candidate(report) is None:
-            raise ConflictError("This run is not waiting for approval.")
+            raise MutationDeferred(status_code=409, detail="This run is not waiting for approval.")
         try:
             result = await run_sync(
                 lambda: decide(
@@ -359,10 +363,9 @@ async def v1_wap_approval(
                     channel="api",
                 )
             )
-        except ApprovalConflict as exc:
-            raise ConflictError(str(exc)) from exc
         except ApprovalError as exc:
-            raise ConflictError(str(exc)) from exc
+            # Refused before a decision is recorded, so the run can still be decided.
+            raise MutationDeferred(status_code=409, detail=str(exc)) from exc
         return {
             "env": env,
             "logical_run_id": logical_run_id,

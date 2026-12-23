@@ -11,6 +11,15 @@ from typing import Any
 
 import httpx
 
+_HINTS = {
+    401: "Give the server an API token: set PHLO_MCP_API_TOKEN or pass --api-token.",
+    # The API does not say which it is, so that nobody can probe for environments.
+    403: (
+        "The environment may not exist: list_environments names the ones this project has. "
+        "If it is one of those, this identity has no access."
+    ),
+}
+
 
 # Not frozen: Python sets the traceback and notes of a raised exception itself.
 @dataclass(eq=False)
@@ -60,6 +69,7 @@ def map_httpx_error(exc: httpx.HTTPError) -> PhloMcpError:
             message=detail.get("message") or f"phlo-api returned HTTP {status_code}",
             hint=detail.get("hint")
             or detail.get("error")
+            or _HINTS.get(status_code)
             or "Check phlo-api logs and the requested resource identifier.",
             retryable=status_code in {429, 500, 502, 503, 504},
         )
