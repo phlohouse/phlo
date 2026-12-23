@@ -1,3 +1,4 @@
+/** The models list: which ones to show, by team. */
 import { describe, expect, it } from 'vitest'
 import { isOpen, modelTeams, pickModels, tableStem } from './models'
 import type { ListedTable } from './data/api/tables'

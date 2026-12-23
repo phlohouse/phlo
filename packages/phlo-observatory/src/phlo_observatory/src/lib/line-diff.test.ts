@@ -1,3 +1,4 @@
+/** The differences between two texts, line by line. */
 import { describe, expect, it } from 'vitest'
 import { diffLines, hunks, newLines } from './line-diff'
 

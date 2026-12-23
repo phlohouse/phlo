@@ -298,10 +298,10 @@ async def test_query_rejection_reports_a_safe_reason_not_engine_unavailability(m
     [
         (
             "COLUMN_NOT_FOUND",
-            "SELECT id, statuss FROM raw.orders",
+            "SELECT id, stattus FROM raw.orders",
             1,
             12,
-            "There is no column called statuss, or you may not read it.",
+            "There is no column called stattus, or you may not read it.",
         ),
         (
             "TABLE_NOT_FOUND",

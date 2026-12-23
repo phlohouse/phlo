@@ -1,3 +1,4 @@
+/** The sentences that say what a change to a model does. */
 import { describe, expect, it } from 'vitest'
 import {
   changeTitle,
