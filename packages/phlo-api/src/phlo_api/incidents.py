@@ -40,9 +40,7 @@ async def _effect_lifespan(_application: Any):
                 logger.warning("incident_notification_recovery_unavailable")
             await asyncio.sleep(60)
 
-    task = (
-        asyncio.create_task(recover()) if get_process_settings().phlo_run_evidence_db_url else None
-    )
+    task = asyncio.create_task(recover()) if get_process_settings().api_database_url else None
     try:
         yield
     finally:
@@ -240,7 +238,7 @@ class AssetIncidentPolicyPage(WireModel):
 
 
 def _connection():
-    dsn = get_process_settings().phlo_run_evidence_db_url
+    dsn = get_process_settings().api_database_url
     if not dsn:
         raise BackendUnavailableError("Durable incident storage is unavailable.")
     try:

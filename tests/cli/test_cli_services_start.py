@@ -1412,14 +1412,14 @@ def test_services_start_requires_full_dependency_match_for_setup_companions(
 
 
 def test_load_native_env_overrides_merges_env_files(tmp_path) -> None:
-    from phlo.cli.commands.services import start as start_module
+    from phlo.cli.commands.services import processes as processes_module
 
     phlo_dir = tmp_path / ".phlo"
     phlo_dir.mkdir()
     (phlo_dir / ".env").write_text("PHLO_API_PORT=54000\nOBSERVATORY_PORT=3001\n")
     (phlo_dir / ".env.local").write_text("PHLO_API_PORT=54001\nSECRET_TOKEN='abc123'\n")
 
-    result = start_module._load_native_env_overrides(tmp_path)
+    result = processes_module._load_native_env_overrides(tmp_path)
 
     assert result["PHLO_API_PORT"] == "54001"
     assert result["OBSERVATORY_PORT"] == "3001"
@@ -1428,7 +1428,7 @@ def test_load_native_env_overrides_merges_env_files(tmp_path) -> None:
 
 def test_native_service_environment_reads_phlo_yaml(tmp_path) -> None:
     """A service's phlo.yaml environment reaches its native process, as in Compose."""
-    from phlo.cli.commands.services import start as start_module
+    from phlo.cli.commands.services import processes as processes_module
 
     (tmp_path / "phlo.yaml").write_text(
         "services:\n"
@@ -1442,7 +1442,7 @@ def test_native_service_environment_reads_phlo_yaml(tmp_path) -> None:
         "    enabled: true\n"
     )
 
-    result = start_module._native_service_environment(tmp_path)
+    result = processes_module._native_service_environment(tmp_path)
 
     assert result == {
         "phlo-api": {
@@ -1460,7 +1460,7 @@ def test_launch_native_services_passes_service_environment(
     """phlo.yaml service environment wins over the project env files for that service only."""
     import asyncio
 
-    from phlo.cli.commands.services import start as start_module
+    from phlo.cli.commands.services import processes as processes_module
 
     phlo_dir = tmp_path / ".phlo"
     phlo_dir.mkdir()
@@ -1468,7 +1468,7 @@ def test_launch_native_services_passes_service_environment(
     (tmp_path / "phlo.yaml").write_text(
         "services:\n  api:\n    environment:\n      PHLO_AUTHENTICATION_PROVIDER: static\n"
     )
-    monkeypatch.setattr(start_module, "_emit_service_lifecycle_events", lambda *a, **k: None)
+    monkeypatch.setattr(processes_module, "_emit_service_lifecycle_events", lambda *a, **k: None)
     seen: dict[str, dict[str, str]] = {}
 
     class _Manager:
@@ -1480,7 +1480,9 @@ def test_launch_native_services_passes_service_environment(
         for name in ("api", "other")
     ]
     asyncio.run(
-        start_module._launch_native_services(services, tmp_path, "demo", "req", _Manager(), set())
+        processes_module._launch_native_services(
+            services, tmp_path, "demo", "req", _Manager(), set()
+        )
     )
 
     assert seen["api"]["PHLO_AUTHENTICATION_PROVIDER"] == "static"
@@ -1746,6 +1748,7 @@ def test_native_start_reports_failures_without_losing_successful_services(
     failed_process: object | None,
 ) -> None:
     """Native failures fail the public command but preserve successful state."""
+    from phlo.cli.commands.services import processes as processes_module
     from phlo.cli.commands.services import start as start_module
     from phlo.plugins.discovery import ServiceDefinition
 
@@ -1796,15 +1799,15 @@ def test_native_start_reports_failures_without_losing_successful_services(
         lambda **_kwargs: pytest.fail("native-only start must not probe Docker Compose"),
     )
     monkeypatch.setattr("phlo.plugins.compose.native.NativeProcessManager", FakeNativeManager)
-    monkeypatch.setattr(start_module, "_stop_native_processes", lambda *_args: None)
-    monkeypatch.setattr(start_module, "_load_native_state", lambda *_args: {})
+    monkeypatch.setattr(processes_module, "_stop_native_processes", lambda *_args: None)
+    monkeypatch.setattr(processes_module, "_load_native_state", lambda *_args: {})
     monkeypatch.setattr(
-        start_module,
+        processes_module,
         "_save_native_state",
         lambda _root, state: saved_state.update(state),
     )
     monkeypatch.setattr(
-        start_module, "_emit_service_lifecycle_events", lambda *_args, **_kwargs: None
+        processes_module, "_emit_service_lifecycle_events", lambda *_args, **_kwargs: None
     )
 
     result = CliRunner().invoke(
@@ -1825,6 +1828,7 @@ def test_native_start_interrupt_persists_and_cleans_started_services(
     monkeypatch: pytest.MonkeyPatch, tmp_path
 ) -> None:
     """Interrupting a multi-service native start leaves the first service recoverable."""
+    from phlo.cli.commands.services import processes as processes_module
     from phlo.cli.commands.services import start as start_module
     from phlo.plugins.discovery import ServiceDefinition
 
@@ -1852,7 +1856,9 @@ def test_native_start_interrupt_persists_and_cleans_started_services(
             return {first.name: first, second.name: second}
 
     previous_sigterm_handler = object()
-    signal_handlers: dict[object, object] = {start_module.signal.SIGTERM: previous_sigterm_handler}
+    signal_handlers: dict[object, object] = {
+        processes_module.signal.SIGTERM: previous_sigterm_handler
+    }
 
     def record_signal(signum, handler):
         """Record the startup SIGTERM handler without changing this test process."""
@@ -1871,8 +1877,8 @@ def test_native_start_interrupt_persists_and_cleans_started_services(
             process = SimpleNamespace(pid=101 if service.name == "first" else 102, is_running=True)
             self.processes[service.name] = process
             if service.name == "second":
-                handler = signal_handlers[start_module.signal.SIGTERM]
-                handler(start_module.signal.SIGTERM, None)
+                handler = signal_handlers[processes_module.signal.SIGTERM]
+                handler(processes_module.signal.SIGTERM, None)
             return process
 
         async def stop_all(self) -> None:
@@ -1889,14 +1895,14 @@ def test_native_start_interrupt_persists_and_cleans_started_services(
     monkeypatch.setattr(
         "phlo.plugins.compose.native.NativeProcessManager", InterruptingNativeManager
     )
-    monkeypatch.setattr(start_module.signal, "signal", record_signal)
+    monkeypatch.setattr(processes_module.signal, "signal", record_signal)
     monkeypatch.setattr(
-        start_module,
+        processes_module,
         "_stop_native_processes",
         lambda _root, names=None: state_cleanup_calls.append(names),
     )
     monkeypatch.setattr(
-        start_module, "_emit_service_lifecycle_events", lambda *_args, **_kwargs: None
+        processes_module, "_emit_service_lifecycle_events", lambda *_args, **_kwargs: None
     )
 
     result = CliRunner().invoke(
@@ -1910,7 +1916,7 @@ def test_native_start_interrupt_persists_and_cleans_started_services(
         in result.output
     )
     assert state_cleanup_calls[-1] == ["first", "second"]
-    assert signal_handlers[start_module.signal.SIGTERM] is previous_sigterm_handler
+    assert signal_handlers[processes_module.signal.SIGTERM] is previous_sigterm_handler
     state = json.loads((phlo_dir / "native-processes.json").read_text())
     assert state["prior"] == prior_entry
     assert state["first"]["pid"] == 101
@@ -2349,7 +2355,7 @@ def test_saved_local_configuration_starts_without_repeated_flag(
 
 def test_settings_an_upgrade_bakes_into_compose_count_as_set(tmp_path, monkeypatch) -> None:
     """Verify start accepts required settings an upgrade wrote as Compose defaults."""
-    from phlo.cli.commands.services import start as start_module
+    from phlo.cli.commands.services import required_env
 
     monkeypatch.chdir(tmp_path)
     phlo_dir = tmp_path / ".phlo"
@@ -2368,7 +2374,7 @@ def test_settings_an_upgrade_bakes_into_compose_count_as_set(tmp_path, monkeypat
     for name in service.env_vars:
         monkeypatch.delenv(name, raising=False)
 
-    missing = start_module.missing_required_env_vars(
+    missing = required_env.missing_required_env_vars(
         phlo_dir=phlo_dir, project_root=tmp_path, services=[service]
     )
 

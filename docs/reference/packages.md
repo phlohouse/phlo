@@ -100,7 +100,7 @@ Provides Nessie catalog integration and catalog CLI commands. Install with `uv a
 
 ## phlo-observatory
 
-Provides the API-backed Observatory UI, run views, Python extension contracts, and service metadata. The old frontend and browser-extension loader have been removed. Install with `uv add phlo-observatory`. Settings class: `ObservatorySettings`. Service: `observatory`.
+Provides the API-backed Observatory UI, run views, Python extension contracts, and service metadata. The old frontend and browser-extension loader have been removed. Install with `uv add phlo-observatory`; `phlo-observatory[native]` adds Node.js, to run the web server without a container. Settings class: `ObservatorySettings`. Service: `observatory`.
 
 ## Durable run-report support boundary
 
@@ -112,7 +112,7 @@ Provides Pandera schemas, quality checks, the Pandera provider, and quality Obse
 
 ## phlo-postgres
 
-Provides Postgres resources and service metadata. Install with `uv add phlo-postgres`. Services: `postgres`, `postgres-volume-setup`, and `postgres-exporter`. Settings class: `PostgresSettings`.
+Provides Postgres resources and service metadata. Install with `uv add phlo-postgres`; `phlo-postgres[native]` adds the PostgreSQL server itself, to run it without a container. Services: `postgres`, `postgres-volume-setup`, and `postgres-exporter`. Settings class: `PostgresSettings`.
 
 ## phlo-transform
 

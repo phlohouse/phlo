@@ -20,6 +20,7 @@ import json
 import re
 import sys
 from datetime import timedelta
+from pathlib import Path
 
 import click
 from click.core import ParameterSource
@@ -29,6 +30,7 @@ from phlo.cli.commands.services.utils import ensure_compose_project, require_con
 from phlo.cli.contract import color_disabled
 from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.utils import get_project_name
+from phlo.config.project import runs_without_containers
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
@@ -162,6 +164,21 @@ def logs_cmd(
         return
     if output_json:
         raise click.UsageError("--json does not go with raw output.")
+    if runs_without_containers(Path.cwd()):
+        from phlo.cli.commands.services import containerless, processes
+
+        processes.refuse_container_options(
+            {
+                "--since": since,
+                "--until": until,
+                "--timestamps": timestamps,
+                "--backend": backend_name,
+            }
+        )
+        containerless.logs(
+            parse_service_args((*service_options, *services)), follow=follow, tail=tail
+        )
+        return
     require_container_backend(backend_name)
     phlo_dir = ensure_compose_project()
     project_name = get_project_name()

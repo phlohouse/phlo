@@ -49,6 +49,22 @@ compose:
     timeout: 5s
     retries: 10
 
+# Without containers: the same major version as a process, its data in .phlo/postgres.
+dev:
+  packages: ["phlo-postgres[native]"]
+  # Set in PostgreSQL's own data on every start, before it listens.
+  sets_at_start: [POSTGRES_PASSWORD]
+  depends_on: []
+  command: [python, -m, phlo_postgres.native]
+  environment:
+    POSTGRES_HOST: 127.0.0.1
+    POSTGRES_PORT: ${POSTGRES_PORT:-10000}
+    POSTGRES_USER: ${POSTGRES_USER:-phlo}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run phlo services init to generate POSTGRES_PASSWORD}
+    POSTGRES_DB: ${POSTGRES_DB:-phlo}
+  health_check: tcp://127.0.0.1:${POSTGRES_PORT:-10000}
+  cwd: "{project_root}"
+
 secrets:
   postgres_password:
     environment: POSTGRES_PASSWORD

@@ -31,7 +31,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from phlo.config import project_secrets as store
 from phlo.plugins.discovery._service_definition import SecretRotation
@@ -229,6 +229,22 @@ def _refusal(
 # --------------------------------------------------------------------------- run
 
 
+class RunningServices(Protocol):
+    """What a rotation needs of whatever runs the project's services."""
+
+    def exec_input(
+        self, service: str, argv: Sequence[str], *, input: str | None, user: str | None = None
+    ) -> CommandResult: ...
+
+    def run_input(
+        self, service: str, argv: Sequence[str], *, input: str | None
+    ) -> CommandResult: ...
+
+    def recreate(self, services: Sequence[str]) -> None: ...
+
+    def wait_healthy(self, services: Sequence[str], timeout: float) -> list[str]: ...
+
+
 @dataclass
 class RotationContext:
     """What a service's ``apply`` and ``verify`` functions get.
@@ -243,7 +259,7 @@ class RotationContext:
     new: str
     service: str
     root: Path
-    stack: RotationStack
+    stack: RunningServices
     values: Mapping[str, str] = field(default_factory=dict)
 
     def exec(
@@ -449,7 +465,7 @@ def rotate(
     root: Path,
     plan: RotationPlan,
     *,
-    stack: RotationStack | None = None,
+    stack: RunningServices | None = None,
     generate: Callable[[str], str] | None = None,
     after_restart: Callable[[Sequence[str]], None] | None = None,
     report: Reporter = lambda _: None,
@@ -549,14 +565,14 @@ def _context(
     new: str,
     service: str,
     root: Path,
-    stack: RotationStack,
+    stack: RunningServices,
     values: Mapping[str, str],
 ) -> RotationContext:
     return RotationContext(name, old, new, service, root, stack, dict(values))
 
 
 def _restart(
-    stack: RotationStack,
+    stack: RunningServices,
     running: Sequence[str],
     after_restart: Callable[[Sequence[str]], None] | None,
     report: Reporter,
@@ -579,7 +595,7 @@ def _undo(
     journal: Mapping[str, Any],
     old: Mapping[str, str],
     new: Mapping[str, str],
-    stack: RotationStack,
+    stack: RunningServices,
     after_restart: Callable[[Sequence[str]], None] | None,
     report: Reporter,
     health_timeout: float,
@@ -623,7 +639,7 @@ def _undo(
 def rollback(
     root: Path,
     *,
-    stack: RotationStack | None = None,
+    stack: RunningServices | None = None,
     after_restart: Callable[[Sequence[str]], None] | None = None,
     report: Reporter = lambda _: None,
     health_timeout: float = HEALTH_TIMEOUT_SECONDS,

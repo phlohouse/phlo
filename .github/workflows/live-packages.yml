@@ -77,6 +77,18 @@ jobs:
           uv python install 3.12
           uv sync --python 3.12 --all-packages --locked
 
+      # phlo-dbos runs a puddle whose Observatory and PostgreSQL are plain processes.
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238
+        if: matrix.package == 'phlo-dbos'
+        with:
+          node-version: "24"
+
+      - name: Prepare Observatory and PostgreSQL to run without containers
+        if: matrix.package == 'phlo-dbos'
+        run: |
+          make observatory-server
+          uv sync --python 3.12 --all-packages --extra native --locked
+
       - name: Run the package in a fresh lakehouse
         env:
           PHLO_LIVE_ROOT: ${{ runner.temp }}/phlo-live

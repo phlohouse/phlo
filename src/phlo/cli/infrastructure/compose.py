@@ -50,7 +50,7 @@ def host_identity_exec_args(service: str, *, backend_name: str | None = None) ->
     Services that declare ``host_identity`` in their service.yaml start as root
     only to bootstrap, then drop to the host user so files they write in the
     mounted project stay the host's. An exec without ``--user`` runs as root
-    instead, and the root-owned files it leaves (dbt ``target/``, ``/tmp/phlo``, ``data/``) break the next
+    instead, and the root-owned files it leaves (dbt ``target/``, ``/tmp/phlo-*``, ``data/``) break the next
     run as the host user (#1542). Empty for other services and off Linux.
     """
     from phlo.infrastructure.container_backend import project_container_host_identity

@@ -454,6 +454,18 @@ def test_generated_material_is_kept_out_of_image_build_contexts(tmp_path) -> Non
     assert lines.count("# phlo tls: begin generated") == 1
 
 
+def test_the_projects_data_and_secrets_are_kept_out_of_image_builds(tmp_path) -> None:
+    from phlo.cli.commands.services.init import create_shared_layout
+
+    phlo_dir = tmp_path / ".phlo"
+    create_shared_layout(phlo_dir)
+    ensure_certificates(phlo_dir / "certs", ["postgres"])
+    create_shared_layout(phlo_dir)
+    lines = (phlo_dir / ".dockerignore").read_text().splitlines()
+    for name in ("ducklake", "postgres", "secrets", "certs/postgres"):
+        assert lines.count(name) == 1
+
+
 def test_tls_endpoints_come_from_the_object_store_role(tmp_path) -> None:
     """Consumers read the TLS endpoint from whichever service provides object storage."""
     from phlo.plugins.discovery.service_roles import ServiceRoleError

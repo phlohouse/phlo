@@ -55,31 +55,24 @@ Phlo gives the keys to DuckDB for each connection and never writes them to disk.
 
 ## Keep a puddle's files in a storage service
 
-A puddle can keep its files in SeaweedFS, RustFS or MinIO on the same machine. Add the package:
+A puddle can keep its files in SeaweedFS on the same machine, without Docker. Install SeaweedFS's `weed` program, then add the service. Phlo finds the address and makes the keys by itself:
 
 ```bash
-uv add phlo-seaweedfs
+uv run phlo services add seaweedfs
 ```
 
-Turn the service on in `phlo.yaml`:
+RustFS and MinIO only run in Docker. To use one of them, or SeaweedFS in Docker, first let the project use Docker in `phlo.yaml`:
 
 ```yaml
-services:
-  seaweedfs:
-    enabled: true
+infrastructure:
+  container_backend: docker
 ```
 
-Then start it. Phlo finds the address and the keys by itself:
+Then add it:
 
 ```bash
 uv run phlo services init
-uv run phlo services start
-```
-
-SeaweedFS also runs without Docker. Install its `weed` program, then use this as the last command:
-
-```bash
-uv run phlo services start --native --service seaweedfs
+uv run phlo services add rustfs
 ```
 
 If the puddle already has tables on disk, Phlo refuses to continue, because their files are not in the store. Do one of these:

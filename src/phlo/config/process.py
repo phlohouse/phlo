@@ -51,6 +51,11 @@ class CoreProcessSettings(ProjectRootProcessSettings):
         return process_override(Settings, "phlo_project")
 
     @property
+    def api_database_url(self) -> str | None:
+        """The PostgreSQL database phlo-api keeps its own records in, if it has one."""
+        return self.phlo_api_db_url or self.phlo_run_evidence_db_url
+
+    @property
     def phlo_lineage_db_url(self) -> str | None:
         """Read only the namespaced shared database alias for the fallback chain."""
         return process_override(
@@ -281,6 +286,11 @@ class CoreProcessSettings(ProjectRootProcessSettings):
         None,
         validation_alias="PHLO_RUN_EVIDENCE_DB_URL",
         description="Run-evidence PostgreSQL DSN; required in production, staging and regulated environments unless PHLO_RUN_EVIDENCE_SQLITE_PATH is set explicitly (warns).",
+    )
+    phlo_api_db_url: str | None = Field(
+        None,
+        validation_alias="PHLO_API_DB_URL",
+        description="PostgreSQL DSN for what phlo-api itself keeps: incidents, query history and usage, and the durable audit trail. Default PHLO_RUN_EVIDENCE_DB_URL; set it when run evidence is a file.",
     )
     phlo_run_evidence_sqlite_path: str | None = Field(
         None,

@@ -1,8 +1,8 @@
 """DBOS's ``orchestrator_read_model``: the Observatory's view of a project on DBOS.
 
 Everything comes from the run database, which the API process reaches with
-``PHLO_DBOS_DATABASE_URL`` and nothing else: neither the project's code nor its
-worker answers requests.
+``PHLO_DBOS_DATABASE_URL``, or as the project's own file when both are on one
+machine: neither the project's code nor its worker answers requests.
 
 * assets and jobs: the description the worker writes when it loads the project
   (:mod:`phlo_dbos.description`). One job, ``materialize``, runs any assets;
@@ -19,11 +19,13 @@ worker answers requests.
 from __future__ import annotations
 
 import asyncio
+import os
 import uuid
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from phlo.capabilities.orchestrator_reads import (
@@ -103,6 +105,12 @@ def _at(moment: float) -> datetime:
     return datetime.fromtimestamp(moment, UTC)
 
 
+def _writable(folder: Path) -> bool:
+    """Whether this process can create or change files in ``folder``."""
+    existing = next(path for path in (folder, *folder.parents) if path.exists())
+    return os.access(existing, os.W_OK)
+
+
 def _ordered_keys(rows: Sequence[Mapping[str, Any]]) -> tuple[AssetKey, ...]:
     return tuple(sorted(asset_key(row["asset"]) for row in rows))
 
@@ -126,7 +134,9 @@ class DbosReadModel:
                 from phlo_dbos.settings import get_settings
 
                 settings = get_settings()
-                if not settings.phlo_dbos_database_url:
+                if not settings.phlo_dbos_database_url and not _writable(settings.state_dir):
+                    # An API in a container has the project read-only, and could not share
+                    # the file's locks with the machine outside it anyway.
                     raise OrchestratorUnavailable(
                         "This project keeps its runs in a file on the machine that runs them, "
                         "which the Observatory cannot reach. Use `phlo status` and `phlo logs` "

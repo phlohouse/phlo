@@ -245,7 +245,22 @@ def _config(root: Path, stack: str) -> tuple[str, dict[str, object]]:
     assert result.exit_code == 0, result.output
     text = (root / stack / "phlo.yaml").read_text()
     config = yaml.safe_load(text)
-    return text, {key: config.get(key) for key in ("capabilities", "env", "services")}
+    return text, {
+        key: config.get(key) for key in ("capabilities", "env", "infrastructure", "services")
+    }
+
+
+def test_only_a_stack_that_runs_here_has_services_without_containers(tmp_path: Path) -> None:
+    _text, puddle = _config(tmp_path, "puddle")
+    _text, pond = _config(tmp_path, "pond")
+    assert puddle["infrastructure"] == {"container_backend": "none"}
+    assert not pond["infrastructure"]
+
+
+def test_a_puddle_whose_orchestrator_needs_containers_uses_them(tmp_path: Path) -> None:
+    options = ["init", str(tmp_path / "big"), "--stack", "puddle", "--orchestrator", "dagster"]
+    assert CliRunner().invoke(cli, options).exit_code == 0
+    assert "container_backend: none" not in (tmp_path / "big" / "phlo.yaml").read_text()
 
 
 @pytest.mark.parametrize(("source", "target"), [("puddle", "pond"), ("pond", "puddle")])
