@@ -6,7 +6,7 @@ This guide adds a files source to a project, queries the result, and shows how t
 
 ## Before you start
 
-- You need a project with its services running. [Build your first pipeline](../getting-started/first-pipeline.md) creates one.
+- You need a project with its services running. If you have none, [create one](../getting-started/first-pipeline.md#create-the-project).
 - Add the `phlo-files` package to the project, then restart the services so that they install it too:
 
   ```bash

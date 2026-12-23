@@ -4,7 +4,7 @@ When several people use a table, they need to know who looks after it, how fresh
 
 ## Before you start
 
-You need a project with its services running and a table. The example uses `dlt_events` from [Build your first pipeline](../getting-started/first-pipeline.md).
+You need a project with its services running and a table. The example uses the load `dlt_events` and its table `raw.events`. Put your own names in their place.
 
 ## 1. Say who owns the table and who uses it
 

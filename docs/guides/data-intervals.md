@@ -4,7 +4,7 @@ Some sources can answer "which records changed between these two times?". If you
 
 ## Before you start
 
-- You have a project with a running stack, such as the one from [Build your first pipeline](../getting-started/first-pipeline.md).
+- You have a project with its services running. On a puddle or a pond, [two commands differ](index.md#about-the-examples).
 - Each record in the source has a timestamp that includes a time zone, and an id that never changes. Phlo uses the id to update a row instead of adding it twice.
 
 ## 1. Add a source to practise on
@@ -135,6 +135,6 @@ With `partitioned=False` there is no day to take the interval from, so the run f
 ## Related
 
 - [`phlo.ingest.dlt` reference](../reference/python-api.md) for every argument.
-- [Ingest data](ingest-data.md) for loading by date.
+- [Write a load in Python](ingest-data.md) for loading by date.
 - [Assets, partitions, and schedules](../concepts/assets-partitions-and-schedules.md)
 - [`examples/data_intervals.py`](https://github.com/phlohouse/phlo/blob/main/examples/data_intervals.py) runs the same steps across a daylight saving change, without a project.

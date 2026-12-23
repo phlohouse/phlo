@@ -1,10 +1,10 @@
-# Connect your first API
+# Load from an API
 
-This tutorial loads one day of New York City's public 311 service requests into a table: about 10,000 rows from an open API that needs no account. Phlo generates the code, you adjust it to the API, and you run it twice to see that a second run adds no duplicates. At the end you swap in your own API.
+This guide loads one day of New York City's public 311 service requests into a table: about 10,000 rows from an open API that needs no account. Phlo generates the code, you adjust it to the API, and you run it twice to see that a second run adds no duplicates. At the end you swap in your own API.
 
 ## Before you start
 
-- Finish [Build your first pipeline](../getting-started/first-pipeline.md). Run every command here from that project's directory, with its services started (`uv run phlo services start`).
+You need a project with its services running (`uv run phlo services start`). If you have none, [create one](../getting-started/first-pipeline.md#create-the-project). Run every command in its folder. On a puddle or a pond, [two commands differ](index.md#about-the-examples).
 
 ## 1. Look at the API first
 
@@ -187,5 +187,5 @@ Never put a token in `phlo.yaml`, a workflow, or a test. [Manage secrets](manage
 ## Next
 
 - [Add quality checks](add-quality-checks.md) to catch bad values as well as bad types.
-- [Ingest data](ingest-data.md) covers schedules, backfills, and sources that are not APIs.
+- [Write a load in Python](ingest-data.md) covers schedules, backfills, and sources that are not APIs.
 - [Test a project](test-a-project.md) shows how to test paging and response handling without calling the API.

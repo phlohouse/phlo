@@ -72,7 +72,7 @@ Everything is in your project, so you can also work without the page:
 
 New projects leave `inbox/` out of version control, because it holds data. Commit the description, and [back up](back-up-and-restore.md) the files.
 
-A file can have up to 10 MB. For more than that, or for data that comes from an API or a database, see [Ingest data](ingest-data.md).
+A file can have up to 10 MB. For more than that, or for data that comes from an API or a database, see [Write a load in Python](ingest-data.md).
 
 ### Add it to an older project
 

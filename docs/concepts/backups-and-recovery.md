@@ -27,7 +27,7 @@ Data you can fetch again needs less care than data you cannot. But check that yo
 
 ## An example from the shop
 
-If the shop in the [Learn course](../learn/index.md) loses its lakehouse, what is really gone? Go through the tables:
+If the shop in the [course](../learn/index.md) loses its lakehouse, what is really gone? Go through the tables:
 
 | Table | Can you get it back without a backup? |
 | --- | --- |

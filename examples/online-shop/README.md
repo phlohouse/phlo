@@ -1,6 +1,6 @@
 # Online shop
 
-The finished project of the course [Learn Phlo by building a lakehouse for a shop](../../docs/learn/index.md). Follow the course to build it step by step. These are the files that you have at the end.
+The finished project of the course [Build a lakehouse for a shop](../../docs/learn/index.md). Follow the course to build it step by step. These are the files that you have at the end.
 
 | Path | What it is |
 | --- | --- |

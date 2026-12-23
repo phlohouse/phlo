@@ -105,6 +105,6 @@ A sensor starts something when a condition is met instead of at a set time. Phlo
 
 ## Related
 
-- [Ingest data](../guides/ingest-data.md) to write an asset
+- [Write a load in Python](../guides/ingest-data.md) to write an asset
 - [Write, audit, and publish](write-audit-publish.md) to check data before anyone sees it
 - [CLI](../reference/cli.md) for every option of these commands

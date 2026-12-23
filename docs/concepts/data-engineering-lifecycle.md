@@ -17,7 +17,7 @@ The step before all of these is the source. You usually do not control it. It ca
 
 ## An example from the shop
 
-The [Learn course](../learn/index.md) takes one small shop through all four steps:
+the [course](../learn/index.md) takes one small shop through all four steps:
 
 | Step | What happens there |
 | --- | --- |
@@ -49,7 +49,7 @@ Phlo does that part. You write what you want in Python and SQL, and Phlo runs a 
 
 Do not build all of it at once. Pick one question that somebody asks every week. Load the one table it needs, write one query, and put it on a schedule. Add the next table when somebody needs it.
 
-[Build your first pipeline](../getting-started/first-pipeline.md) does the first of these in ten minutes, and [Learn Phlo](../learn/index.md) follows one small project through every step.
+[Try Phlo in ten minutes](../getting-started/first-pipeline.md) does the first of these, and [the course](../learn/index.md) follows one small project through every step.
 
 ## Further reading
 

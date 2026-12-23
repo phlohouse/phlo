@@ -33,7 +33,7 @@ If every check stops the run, people start to switch checks off. If every check 
 
 ## An example from the shop
 
-These are four mistakes in the shop from the [Learn course](../learn/index.md), and the check that finds each one:
+These are four mistakes in the shop from the [course](../learn/index.md), and the check that finds each one:
 
 | What arrived | The check | What happened |
 | --- | --- | --- |
