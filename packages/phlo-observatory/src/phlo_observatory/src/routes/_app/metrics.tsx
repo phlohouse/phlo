@@ -14,6 +14,7 @@ import { PageSkeleton, RouteError } from '@/components/phlo/states'
 import { Badge } from '@/components/ui/badge'
 import { ActionButton as Button } from '@/components/phlo/action-button'
 import { cn } from '@/lib/utils'
+import { DataTable } from '@/components/ui/table'
 import type { SemanticCatalog } from '@/lib/data/api/semantic'
 import type { MetricModel } from '@/lib/data/api/metrics'
 
@@ -287,50 +288,42 @@ function MetricTable({
         .includes(query.toLowerCase()),
     )
   return (
-    <div className="overflow-x-auto rounded-lg border border-line">
-      <table
-        className="w-full border-collapse text-left text-[13px]"
-        aria-label="Metric definitions"
-      >
-        <thead className="border-b border-line bg-raised text-xs text-muted-foreground">
-          <tr>
-            {['Metric', 'Calculated as', 'Model', 'Owner'].map((label) => (
-              <th scope="col" key={label} className="px-3 py-3 font-normal">
-                {label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(({ model, measure }) => (
-            <tr
-              key={`${model.model_id}:${measure.name}`}
-              className="border-b border-line-soft last:border-b-0"
+    <DataTable
+      label="Metric definitions"
+      rows={rows}
+      rowKey={({ model, measure }) => `${model.model_id}:${measure.name}`}
+      empty="No metrics match this search."
+      columns={[
+        {
+          key: 'metric',
+          head: 'Metric',
+          kind: 'code',
+          cell: ({ model, measure }) => (
+            <Button
+              variant="link"
+              className="font-mono text-[12.5px]"
+              onClick={() => select(model.model_id)}
             >
-              <td className="px-3 py-4 font-mono text-xs">
-                <button
-                  type="button"
-                  onClick={() => select(model.model_id)}
-                  className="text-left text-link"
-                >
-                  {measure.name}
-                </button>
-              </td>
-              <td className="px-3 py-4 font-mono text-xs text-muted-foreground">
-                {measure.aggregation}({measure.column})
-              </td>
-              <td className="px-3 py-4 font-mono text-xs">{model.model_id}</td>
-              <td className="px-3 py-4 text-muted-foreground">{model.owner}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {!rows.length ? (
-        <p className="p-4 text-sm text-muted-foreground">
-          No metrics match this search.
-        </p>
-      ) : null}
-    </div>
+              {measure.name}
+            </Button>
+          ),
+        },
+        {
+          key: 'calculation',
+          head: 'Calculated as',
+          kind: 'code',
+          className: 'text-muted-foreground',
+          cell: ({ measure }) => `${measure.aggregation}(${measure.column})`,
+        },
+        {
+          key: 'model',
+          head: 'Model',
+          kind: 'code',
+          cell: ({ model }) => model.model_id,
+        },
+        { key: 'owner', head: 'Owner', cell: ({ model }) => model.owner },
+      ]}
+    />
   )
 }
 

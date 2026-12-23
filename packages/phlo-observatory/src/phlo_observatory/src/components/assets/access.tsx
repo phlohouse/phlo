@@ -13,6 +13,7 @@ import { Mono } from '@/components/phlo/status'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { DataTable } from '@/components/ui/table'
 import type { ColumnAccess } from '@/lib/table-access'
 import type {
   ApiAssetDetail,
@@ -126,22 +127,32 @@ function UserCheck({ policy, data }: { policy: Policy; data: TableAccess }) {
         />
       </label>
       {name ? (
-        <div role="table" aria-label={`What ${name} sees`}>
-          {surfaces.map((surface) => {
-            const restricted = isRestricted(policy, name, surface.applies_to)
-            const denied =
-              surface.applies_to === 'listed_users' &&
-              data.allow_listed_denied.includes(name)
-            return (
-              <div
-                role="row"
-                key={`${surface.enforcer.engine}:${surface.name}`}
-                className="grid h-10 grid-cols-[minmax(0,1fr)_190px] items-center gap-x-3.5 border-b border-line-soft text-[13.5px] last:border-0"
-              >
-                <Mono role="cell" className="truncate">
-                  {surface.name}
-                </Mono>
-                <span role="cell">
+        <DataTable
+          label={`What ${name} sees`}
+          rows={surfaces}
+          rowKey={(surface) => `${surface.enforcer.engine}:${surface.name}`}
+          columns={[
+            {
+              key: 'place',
+              head: 'Reading through',
+              kind: 'code',
+              title: (surface) => surface.name,
+              cell: (surface) => surface.name,
+            },
+            {
+              key: 'sees',
+              head: 'Sees',
+              width: '190px',
+              cell: (surface) => {
+                const restricted = isRestricted(
+                  policy,
+                  name,
+                  surface.applies_to,
+                )
+                const denied =
+                  surface.applies_to === 'listed_users' &&
+                  data.allow_listed_denied.includes(name)
+                return (
                   <Badge variant={restricted || denied ? 'ok' : 'warn'}>
                     {denied
                       ? 'No access'
@@ -149,11 +160,11 @@ function UserCheck({ policy, data }: { policy: Policy; data: TableAccess }) {
                         ? restrictedLabel(policy)
                         : 'Everything'}
                   </Badge>
-                </span>
-              </div>
-            )
-          })}
-        </div>
+                )
+              },
+            },
+          ]}
+        />
       ) : null}
     </div>
   )
@@ -200,75 +211,61 @@ function AccessSummary({
   )
 }
 
-const columnGrid =
-  'grid grid-cols-[170px_110px_minmax(0,1fr)_130px] items-center gap-x-3.5 border-b border-line-soft'
-
-function ColumnRow({ row }: { row: ColumnAccess }) {
-  return (
-    <div
-      role="row"
-      className={cn(columnGrid, 'min-h-10 py-1.5 text-[13.5px] last:border-0')}
-    >
-      <span role="cell" className="flex min-w-0 flex-col">
-        <Mono className="truncate">{row.name}</Mono>
-        {!row.observed ? (
-          <span className="text-[11.5px] text-warn-ink">
-            Not a column of this table
-          </span>
-        ) : null}
-      </span>
-      <Mono role="cell" className="truncate text-muted-foreground">
-        {row.type ?? 'Unknown'}
-      </Mono>
-      <span role="cell" className="flex min-w-0 items-center gap-2">
-        {row.mask ? (
-          <>
-            <Badge variant="info" size="sm">
-              Hidden
-            </Badge>
-            <Mono className="text-[12.5px] [overflow-wrap:anywhere]">
-              {row.mask}
-            </Mono>
-          </>
-        ) : (
-          <span className="text-muted-foreground">The value</span>
-        )}
-      </span>
-      <span role="cell" className="text-muted-foreground">
-        The value
-      </span>
-    </div>
-  )
-}
-
 function ColumnTable({ rows }: { rows: Array<ColumnAccess> }) {
   return (
-    <div
-      role="table"
-      aria-label="Column access"
-      tabIndex={0}
-      className="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-    >
-      <div className="min-w-[620px]">
-        <div
-          role="row"
-          className={cn(columnGrid, 'h-8 text-xs text-muted-foreground')}
-        >
-          <span role="columnheader">Column</span>
-          <span role="columnheader">Type</span>
-          <span role="columnheader">Hidden from some</span>
-          <span role="columnheader">Everyone else</span>
-        </div>
-        {rows.map((row) => (
-          <ColumnRow key={row.name} row={row} />
-        ))}
-        {!rows.length ? (
-          <p className="px-4 py-3 text-sm text-muted-foreground">
-            phlo hasn’t read its columns yet.
-          </p>
-        ) : null}
-      </div>
-    </div>
+    <DataTable
+      label="Column access"
+      rows={rows}
+      rowKey={(row) => row.name}
+      empty="phlo hasn’t read its columns yet."
+      columns={[
+        {
+          key: 'name',
+          head: 'Column',
+          kind: 'code',
+          title: (row) => row.name,
+          cell: (row) => (
+            <>
+              {row.name}
+              {!row.observed ? (
+                <span className="block font-sans text-xs text-warn-ink">
+                  Not a column of this table
+                </span>
+              ) : null}
+            </>
+          ),
+        },
+        {
+          key: 'type',
+          head: 'Type',
+          kind: 'code',
+          className: 'text-muted-foreground',
+          cell: (row) => row.type ?? 'Unknown',
+        },
+        {
+          key: 'hidden',
+          head: 'Hidden from some',
+          wrap: true,
+          cell: (row) =>
+            row.mask ? (
+              <span className="flex items-center gap-2">
+                <Badge variant="info" size="sm">
+                  Hidden
+                </Badge>
+                <Mono className="text-[12.5px]">{row.mask}</Mono>
+              </span>
+            ) : (
+              <span className="text-muted-foreground">The value</span>
+            ),
+        },
+        {
+          key: 'others',
+          head: 'Everyone else',
+          className: 'text-muted-foreground',
+          cell: () => 'The value',
+        },
+      ]}
+    />
   )
 }
 

@@ -14,6 +14,12 @@ import {
   HistoricalUploadReview,
   UploadRetention,
 } from '@/components/sources/upload-history'
+import { DataTable } from '@/components/ui/table'
+import { Select } from '@/components/ui/select'
+import { Input } from '@/components/ui/input'
+import { Checkbox } from '@/components/ui/checkbox'
+import { cn } from '@/lib/utils'
+import type { Column } from '@/components/ui/table'
 import type { CsvUpload, UploadColumn } from '@/lib/data/api/uploads'
 
 export function CsvUploadReview({
@@ -201,110 +207,85 @@ export function CsvUploadReview({
                   <summary className="cursor-pointer px-3 py-2 text-xs font-medium hover:bg-raised">
                     Edit all columns
                   </summary>
-                  <fieldset
-                    disabled={busy}
-                    className="min-w-0 max-w-full overflow-x-auto rounded-xl border border-line"
-                  >
-                    <legend className="sr-only">Column choices</legend>
-                    <table className="w-full text-left text-[13px]">
-                      <thead className="bg-raised text-xs text-muted-foreground">
-                        <tr>
-                          <th className="p-2.5 font-normal">Original column</th>
-                          <th className="p-2.5 font-normal">
-                            Name as reviewed
-                          </th>
-                          <th className="p-2.5 font-normal">Type</th>
-                          <th className="p-2.5 font-normal">Nullable</th>
-                          <th className="p-2.5 font-normal">Date format</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {columns.map((column, index) => (
-                          <tr
-                            key={column.column}
-                            className="border-t border-line"
-                          >
-                            <td className="p-2.5 font-mono text-xs">
-                              {column.column}
-                            </td>
-                            <td className="p-2.5">
-                              <input
-                                aria-label={`Name for ${column.column}`}
-                                value={column.name}
-                                onChange={(event) =>
-                                  update(index, { name: event.target.value })
-                                }
-                                className="h-8 w-40 rounded-md border border-border bg-card px-2 font-mono text-xs"
-                              />
-                            </td>
-                            <td className="p-2.5">
-                              <select
-                                aria-label={`Type for ${column.column}`}
-                                value={column.type}
-                                onChange={(event) =>
-                                  update(index, {
-                                    type: event.target
-                                      .value as UploadColumn['type'],
-                                    qualifiers:
-                                      event.target.value === 'string'
-                                        ? column.qualifiers
-                                        : null,
-                                  })
-                                }
-                                className="h-8 rounded-md border border-border bg-card px-2"
-                              >
-                                {[
-                                  'string',
-                                  'integer',
-                                  'number',
-                                  'boolean',
-                                  'date',
-                                ].map((type) => (
-                                  <option key={type} value={type}>
-                                    {type === 'string' ? 'Keep as text' : type}
-                                  </option>
-                                ))}
-                              </select>
-                            </td>
-                            <td className="p-2.5">
-                              <input
-                                type="checkbox"
-                                aria-label={`Nullable ${column.column}`}
-                                checked={column.nullable}
-                                onChange={(event) =>
-                                  update(index, {
-                                    nullable: event.target.checked,
-                                  })
-                                }
-                              />
-                            </td>
-                            <td className="p-2.5">
-                              <select
-                                aria-label={`Date format for ${column.column}`}
-                                disabled={column.type !== 'date'}
-                                value={column.date_format}
-                                onChange={(event) =>
-                                  update(index, {
-                                    date_format: event.target
-                                      .value as UploadColumn['date_format'],
-                                  })
-                                }
-                                className="h-8 rounded-md border border-border bg-card px-2 disabled:opacity-40"
-                              >
-                                <option value="iso">ISO · YYYY-MM-DD</option>
-                                <option value="day_first">
-                                  Day first · UK + ISO
-                                </option>
-                                <option value="month_first">
-                                  Month first · US + ISO
-                                </option>
-                              </select>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </fieldset>
+                  <DataTable
+                    label="Column choices"
+                    frameless
+                    rows={columns}
+                    rowKey={(column) => column.column}
+                    columns={[
+                      {
+                        key: 'original',
+                        head: 'Original column',
+                        kind: 'code',
+                        cell: (column) => column.column,
+                      },
+                      {
+                        key: 'name',
+                        head: 'Name as reviewed',
+                        cell: (column, index) => (
+                          <Input
+                            aria-label={`Name for ${column.column}`}
+                            disabled={busy}
+                            value={column.name}
+                            onChange={(event) =>
+                              update(index, { name: event.target.value })
+                            }
+                            className="h-8 w-40 font-mono text-xs"
+                          />
+                        ),
+                      },
+                      {
+                        key: 'type',
+                        head: 'Type',
+                        cell: (column, index) => (
+                          <Select
+                            aria-label={`Type for ${column.column}`}
+                            disabled={busy}
+                            className="h-8 w-36"
+                            value={column.type}
+                            onValueChange={(type) =>
+                              update(index, {
+                                type,
+                                qualifiers:
+                                  type === 'string' ? column.qualifiers : null,
+                              })
+                            }
+                            options={columnTypes}
+                          />
+                        ),
+                      },
+                      {
+                        key: 'nullable',
+                        head: 'Nullable',
+                        cell: (column, index) => (
+                          <Checkbox
+                            aria-label={`Nullable ${column.column}`}
+                            disabled={busy}
+                            checked={column.nullable}
+                            onCheckedChange={(nullable) =>
+                              update(index, { nullable })
+                            }
+                          />
+                        ),
+                      },
+                      {
+                        key: 'dates',
+                        head: 'Date format',
+                        cell: (column, index) => (
+                          <Select
+                            aria-label={`Date format for ${column.column}`}
+                            disabled={busy || column.type !== 'date'}
+                            className="h-8 w-52"
+                            value={column.date_format}
+                            onValueChange={(date_format) =>
+                              update(index, { date_format })
+                            }
+                            options={dateFormats}
+                          />
+                        ),
+                      },
+                    ]}
+                  />
                 </details>
                 <UploadValidationErrors upload={upload} />
                 <UploadPreview upload={upload} />
@@ -330,6 +311,24 @@ export function CsvUploadReview({
     </div>
   )
 }
+type UploadRow = CsvUpload['raw_rows'][number]
+
+const columnTypes: Array<{ value: UploadColumn['type']; label: string }> = [
+  { value: 'string', label: 'Keep as text' },
+  { value: 'integer', label: 'integer' },
+  { value: 'number', label: 'number' },
+  { value: 'boolean', label: 'boolean' },
+  { value: 'date', label: 'date' },
+]
+const dateFormats: Array<{
+  value: UploadColumn['date_format']
+  label: string
+}> = [
+  { value: 'iso', label: 'ISO · YYYY-MM-DD' },
+  { value: 'day_first', label: 'Day first · UK + ISO' },
+  { value: 'month_first', label: 'Month first · US + ISO' },
+]
+
 function UploadSteps({ retained }: { retained: boolean }) {
   return (
     <div className="flex flex-wrap items-center gap-3 text-[13px]">
@@ -368,53 +367,43 @@ function UploadPreview({ upload }: { upload: CsvUpload }) {
         Up to {upload.sample_limit} rows. Invalid values show their original
         text; full-file validation errors are listed above.
       </p>
-      <div className="max-h-96 min-w-0 max-w-full overflow-auto rounded-xl border border-line">
-        <table className="w-full text-left font-mono text-xs">
-          <thead className="sticky top-0 bg-raised">
-            <tr>
-              {output.map((column) => (
-                <th
-                  key={column.name}
-                  className={`min-w-28 p-3 font-normal ${column.derived ? 'bg-info-soft text-info' : 'text-muted-foreground'}`}
+      <DataTable
+        label="First rows"
+        rows={upload.raw_rows}
+        columns={output.map((column): Column<UploadRow> => {
+          const issue = (index: number) =>
+            upload.errors.find(
+              (item) =>
+                item.row === index + 2 && item.column === column.source_column,
+            )
+          return {
+            key: column.name,
+            head: `${column.name} (${column.type})`,
+            kind: 'code',
+            cell: (raw, index) => {
+              const wrong = issue(index)
+              const value = wrong
+                ? column.derived
+                  ? null
+                  : raw[column.source_column]
+                : upload.rows[index]?.[column.name]
+              return (
+                <span
+                  title={
+                    wrong?.message ?? `Original: ${raw[column.source_column]}`
+                  }
+                  className={cn(
+                    wrong && 'text-warn-ink',
+                    column.derived && 'text-info',
+                  )}
                 >
-                  {column.name}
-                  <span className="ml-2 text-[10px]">{column.type}</span>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {upload.raw_rows.map((raw, index) => (
-              <tr key={index} className="border-t border-line">
-                {output.map((column) => {
-                  const issue = upload.errors.find(
-                    (item) =>
-                      item.row === index + 2 &&
-                      item.column === column.source_column,
-                  )
-                  const value = issue
-                    ? column.derived
-                      ? null
-                      : raw[column.source_column]
-                    : upload.rows[index]?.[column.name]
-                  return (
-                    <td
-                      key={column.name}
-                      title={
-                        issue?.message ??
-                        `Original: ${raw[column.source_column]}`
-                      }
-                      className={`px-3 py-2.5 whitespace-nowrap ${issue ? 'text-warn-ink' : ''} ${column.derived ? 'bg-info-soft/30' : ''}`}
-                    >
-                      {value == null ? '—' : String(value)}
-                    </td>
-                  )
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                  {value == null ? '—' : String(value)}
+                </span>
+              )
+            },
+          }
+        })}
+      />
     </section>
   )
 }

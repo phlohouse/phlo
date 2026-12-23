@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/dialog'
 import { Segmented } from '@/components/ui/toggle-group'
 import { Mono } from '@/components/phlo/status'
-import { cn } from '@/lib/utils'
+import { DataTable } from '@/components/ui/table'
 import type { CatalogDetails, CatalogSample } from '@/lib/data/api/catalog'
 
 export type TableRef = { env: string; schema: string; table: string }
@@ -89,38 +89,33 @@ function Pending<T>({
 }
 
 function ColumnsTable({ details }: { details: CatalogDetails }) {
-  const th =
-    'sticky top-0 h-8 border-b border-line bg-card px-3 text-left text-xs font-normal text-muted-foreground'
-  const td = 'border-b border-line-soft px-3 py-1.5 align-top'
   return (
-    <table className="w-full border-separate border-spacing-0 text-[12.5px]">
-      <thead>
-        <tr>
-          <th scope="col" className={th}>
-            Column
-          </th>
-          <th scope="col" className={th}>
-            Type
-          </th>
-          <th scope="col" className={th}>
-            Comment
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {details.columns.map((column) => (
-          <tr key={column.name}>
-            <td className={cn(td, 'font-mono text-foreground')}>
-              {column.name}
-            </td>
-            <td className={cn(td, 'font-mono text-[12px] text-text-2')}>
-              {column.data_type ?? '–'}
-            </td>
-            <td className={cn(td, 'text-text-2')}>{column.comment ?? ''}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <DataTable
+      label="Columns"
+      fills
+      rows={details.columns}
+      rowKey={(column) => column.name}
+      columns={[
+        {
+          key: 'name',
+          head: 'Column',
+          kind: 'code',
+          cell: (column) => column.name,
+        },
+        {
+          key: 'type',
+          head: 'Type',
+          kind: 'code',
+          cell: (column) => column.data_type ?? '–',
+        },
+        {
+          key: 'comment',
+          head: 'Comment',
+          wrap: true,
+          cell: (column) => column.comment ?? '',
+        },
+      ]}
+    />
   )
 }
 

@@ -39,6 +39,7 @@ import {
   scheduleConfirmation,
 } from '@/components/pipelines/schedules'
 import { formatRunLogTimestamp } from '@/components/pipelines/run-logs'
+import { DataTable } from '@/components/ui/table'
 
 export const Route = createFileRoute('/_app/pipelines/$jobName')({
   validateSearch: pipelineSearchSchema.extend({
@@ -433,38 +434,29 @@ function PipelinePage() {
                 {sibling.id}
               </Link>
             ))}
-            <div
-              className="grid h-8 grid-cols-[minmax(0,1fr)_148px] items-center gap-x-4 border-y border-line-soft bg-raised px-4 text-xs text-muted-foreground lg:px-6"
-              aria-hidden
-            >
-              <span>Selected assets</span>
-              <span className="text-right">Environment</span>
-            </div>
-            <ul className="m-0 list-none p-0">
-              {job.selected_assets.map((key) => (
-                <li
-                  key={key.join('/')}
-                  className="grid grid-cols-[minmax(0,1fr)_148px] items-center gap-x-4 border-b border-line-soft px-4 py-2 text-[13px] lg:px-6"
-                >
-                  <Link
-                    to="/assets/$assetId"
-                    params={{ assetId: key.join('/') }}
-                    search={{ env }}
-                    className="truncate font-mono text-[13px]"
-                  >
-                    {key.join('/')}
-                  </Link>
-                  <span className="text-right text-muted-foreground">
-                    {env}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            {!job.selected_assets.length ? (
-              <p className="m-0 px-4 py-5 text-sm text-muted-foreground lg:px-6">
-                No selected assets or sibling-job records are available.
-              </p>
-            ) : null}
+            <DataTable
+              label="Selected assets"
+              className="mx-4 my-4 lg:mx-6"
+              rows={job.selected_assets}
+              rowKey={(key) => key.join('/')}
+              empty="No selected assets or sibling-job records are available."
+              columns={[
+                {
+                  key: 'asset',
+                  head: 'Selected assets',
+                  kind: 'code',
+                  cell: (key) => (
+                    <Link
+                      to="/assets/$assetId"
+                      params={{ assetId: key.join('/') }}
+                      search={{ env }}
+                    >
+                      {key.join('/')}
+                    </Link>
+                  ),
+                },
+              ]}
+            />
           </section>
         </div>
       </div>

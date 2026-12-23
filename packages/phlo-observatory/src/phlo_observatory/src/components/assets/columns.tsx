@@ -6,6 +6,8 @@ import { counted, tableName } from '@/lib/words'
 import { HiddenNotice } from '@/components/assets/rows'
 import { Eyebrow } from '@/components/phlo/page'
 import { EmptyState } from '@/components/phlo/states'
+import { DataTable } from '@/components/ui/table'
+import type { Column as TableColumn } from '@/components/ui/table'
 import type { HiddenColumns } from '@/lib/table-facts'
 import type { ApiAssetDetail, AssetSchemaHistory } from '@/lib/data/api/assets'
 import type { Env } from '@/lib/data/types'
@@ -36,52 +38,60 @@ function Origins({
   })
 }
 
-function ColumnRow({
-  column,
-  origins,
-  mask,
-  env,
-}: {
-  column: Column
-  origins: Array<{ asset_key: Array<string>; column_name: string }>
-  mask: boolean
-  env: Env
-}) {
-  return (
-    <tr className="align-top">
-      <th
-        scope="row"
-        className="border-b border-line-soft py-2.5 pr-5 text-left font-mono text-[12.5px] font-normal [overflow-wrap:anywhere]"
-      >
+const columnTable = (
+  asset: ApiAssetDetail,
+  hidden: HiddenColumns | null,
+  env: Env,
+): Array<TableColumn<Column>> => [
+  {
+    key: 'name',
+    head: 'Column',
+    kind: 'code',
+    heads: true,
+    wrap: true,
+    cell: (column) => (
+      <>
         {column.name}
-        {mask ? (
+        {hidden?.masks.has(column.name.toLowerCase()) ? (
           <span className="mt-0.5 flex items-center gap-1.5 font-sans text-xs text-muted-foreground">
             <EyeOffIcon className="size-3.5" aria-hidden /> Hidden here
           </span>
         ) : null}
-      </th>
-      <td
-        className="border-b border-line-soft py-2.5 pr-5 whitespace-nowrap"
-        title={column.type ?? undefined}
-      >
+      </>
+    ),
+  },
+  {
+    key: 'type',
+    head: 'What it holds',
+    title: (column) => column.type ?? undefined,
+    cell: (column) => (
+      <>
         {typeWords(column.type)}
         {column.nullable === false ? (
           <span className="block text-xs text-muted-foreground">
             Always there
           </span>
         ) : null}
-      </td>
-      <td className="border-b border-line-soft py-2.5 pr-5 text-text-2 [overflow-wrap:anywhere]">
-        {column.description ?? (
-          <span className="text-muted-foreground">Nobody has said yet</span>
-        )}
-      </td>
-      <td className="max-w-[240px] border-b border-line-soft py-2.5">
-        <Origins origins={origins} env={env} />
-      </td>
-    </tr>
-  )
-}
+      </>
+    ),
+  },
+  {
+    key: 'about',
+    head: 'What it is',
+    wrap: true,
+    cell: (column) =>
+      column.description ?? (
+        <span className="text-muted-foreground">Nobody has said yet</span>
+      ),
+  },
+  {
+    key: 'from',
+    head: 'Comes from',
+    cell: (column) => (
+      <Origins origins={asset.column_lineage?.[column.name] ?? []} env={env} />
+    ),
+  },
+]
 
 export function ColumnsTab({
   asset,
@@ -105,61 +115,27 @@ export function ColumnsTab({
         </EmptyState>
       </div>
     )
-  const row = (column: Column) => (
-    <ColumnRow
-      key={column.name}
-      column={column}
-      origins={asset.column_lineage?.[column.name] ?? []}
-      mask={hidden?.masks.has(column.name.toLowerCase()) ?? false}
-      env={env}
-    />
-  )
   return (
     <div className="grid min-h-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="flex min-w-0 flex-col gap-4 px-4 py-6 lg:px-8">
         {hidden?.masks.size ? <HiddenNotice hidden={hidden} /> : null}
-        <div
-          tabIndex={0}
-          role="region"
-          aria-label="Columns. Scroll sideways to see all of it."
-          className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <table
-            aria-label="Columns"
-            className="w-full min-w-[640px] border-collapse text-[13px]"
-          >
-            <thead>
-              <tr className="text-left text-xs text-muted-foreground">
-                {['Column', 'What it holds', 'What it is', 'Comes from'].map(
-                  (heading) => (
-                    <th
-                      key={heading}
-                      className="h-8 border-b border-line pr-5 font-normal"
-                    >
-                      {heading}
-                    </th>
-                  ),
-                )}
-              </tr>
-            </thead>
-            <tbody>{own.map(row)}</tbody>
-            {tools.length ? (
-              <tbody>
-                <tr>
-                  <th
-                    colSpan={4}
-                    scope="rowgroup"
-                    className="pt-6 pb-1.5 text-left text-xs font-normal text-muted-foreground"
-                  >
-                    {counted(tools.length, 'column')} that phlo and its tools
-                    keep for themselves
-                  </th>
-                </tr>
-                {tools.map(row)}
-              </tbody>
-            ) : null}
-          </table>
-        </div>
+        <DataTable
+          label="Columns"
+          columns={columnTable(asset, hidden, env)}
+          rowKey={(column) => column.name}
+          groups={[
+            { key: 'own', rows: own },
+            ...(tools.length
+              ? [
+                  {
+                    key: 'tools',
+                    title: `${counted(tools.length, 'column')} that phlo and its tools keep for themselves`,
+                    rows: tools,
+                  },
+                ]
+              : []),
+          ]}
+        />
       </div>
       <aside className="flex flex-col gap-2 border-t border-line px-4 py-6 lg:border-t-0 lg:border-l lg:px-[22px]">
         <Eyebrow>How they changed</Eyebrow>

@@ -12,6 +12,7 @@ function Select<T extends string>({
   onValueChange,
   options,
   className,
+  size = 'default',
   id,
   disabled,
   'aria-label': ariaLabel,
@@ -20,6 +21,8 @@ function Select<T extends string>({
   onValueChange: (v: T) => void
   options: ReadonlyArray<Option<T>>
   className?: string
+  /** Small ones go in toolbars and tables. */
+  size?: 'default' | 'sm'
   id?: string
   disabled?: boolean
   'aria-label'?: string
@@ -38,6 +41,8 @@ function Select<T extends string>({
         aria-label={ariaLabel}
         className={cn(
           'flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg border border-input bg-card px-3 text-left text-sm text-foreground outline-none',
+          'disabled:cursor-not-allowed data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
+          size === 'sm' && 'h-7 rounded-md px-2 text-[12.5px]',
           'focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary-soft',
           className,
         )}

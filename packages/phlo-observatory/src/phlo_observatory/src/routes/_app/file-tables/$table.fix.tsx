@@ -36,6 +36,8 @@ import { PageHeader } from '@/components/phlo/page'
 import { EmptyState, PageSkeleton } from '@/components/phlo/states'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { DataTable } from '@/components/ui/table'
+import type { Column } from '@/components/ui/table'
 import type {
   FileTable,
   FileTablePage,
@@ -479,70 +481,62 @@ function BadRows({
   /** The rows come from more than one file. */
   many: boolean
 }) {
+  type BadRow = (typeof rows)[number]
   return (
-    <div
-      tabIndex={0}
-      role="region"
-      aria-label="The rows with something wrong. Scroll sideways for all columns."
-      className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring"
-    >
-      <table className="w-full min-w-max border-collapse text-[13px]">
-        <thead>
-          <tr>
-            {many ? <Heading>File</Heading> : null}
-            <Heading>Row</Heading>
-            {file.columns.map((column) => (
-              <Heading key={column.name}>{column.name}</Heading>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={`${row.file}:${row.row}`}>
-              {many ? (
-                <td className="h-[34px] pr-5 whitespace-nowrap">{row.file}</td>
-              ) : null}
-              <td className="h-[34px] pr-5 font-mono text-xs text-muted-foreground">
-                {row.row}
-              </td>
-              {file.columns.map((column) => {
-                const text = row.values[column.name] ?? ''
-                const wrong = column.name in row.wrong
-                return (
-                  <td
-                    key={column.name}
-                    title={row.wrong[column.name]}
-                    className="h-[34px] max-w-[260px] truncate pr-5 whitespace-nowrap"
-                  >
-                    <span
-                      className={cn(
-                        wrong &&
-                          'rounded-md bg-bad-soft px-1.5 py-0.5 font-medium text-bad-text',
-                        !wrong && !text && 'text-faint',
-                      )}
-                    >
-                      {text
-                        ? column.dates
-                          ? readDate(text, column.dates)
-                          : dateWords(text)
-                        : 'Empty'}
-                    </span>
-                  </td>
-                )
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      label="The rows with something wrong"
+      rows={rows}
+      rowKey={(row) => `${row.file}:${row.row}`}
+      columns={[
+        ...(many
+          ? [
+              {
+                key: ':file',
+                head: 'File',
+                cell: (row: BadRow) => row.file,
+              },
+            ]
+          : []),
+        {
+          key: ':row',
+          head: 'Row',
+          kind: 'number',
+          className: 'text-muted-foreground',
+          cell: (row) => row.row,
+        },
+        ...file.columns.map((column): Column<BadRow> => {
+          const wrong = (row: BadRow) => column.name in row.wrong
+          return {
+            key: column.name,
+            head: column.name,
+            kind: ['integer', 'number'].includes(column.type)
+              ? 'number'
+              : 'text',
+            title: (row) => row.wrong[column.name],
+            cell: (row) => {
+              const text = row.values[column.name] ?? ''
+              return (
+                <span
+                  className={cn(
+                    wrong(row) &&
+                      'rounded-md bg-bad-soft px-1.5 py-0.5 font-medium text-bad-text',
+                    !wrong(row) && !text && 'text-faint',
+                  )}
+                >
+                  {text
+                    ? column.dates
+                      ? readDate(text, column.dates)
+                      : dateWords(text)
+                    : 'Empty'}
+                </span>
+              )
+            },
+          }
+        }),
+      ]}
+    />
   )
 }
-
-const Heading = ({ children }: { children: React.ReactNode }) => (
-  <th className="h-[30px] border-b border-line pr-5 text-left text-xs font-normal whitespace-nowrap text-muted-foreground">
-    {children}
-  </th>
-)
 
 function Message({ text }: { text: string }) {
   const [copied, setCopied] = React.useState(false)

@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/dialog'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/input'
+import { DataTable } from '@/components/ui/table'
 import type { StagingCandidate, StagingChecks } from '@/lib/data/api/staging'
 
 export const Route = createFileRoute('/_app/staging')({
@@ -409,39 +410,34 @@ function StagingOverview({
         <Card className="p-4 lg:p-5">
           <h2 className="m-0 text-[15px] font-medium">Recent activity</h2>
           {history.length ? (
-            <div className="mt-2 overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="text-muted-foreground">
-                    <th className="py-2">When</th>
-                    <th>Subject</th>
-                    <th>Target</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[...history].reverse().map((item, index) => (
-                    <tr
-                      key={`${item.timestamp}:${index}`}
-                      className="border-t border-line-soft"
-                    >
-                      <td className="py-2 pr-4 whitespace-nowrap">
-                        {formatTime(item.timestamp)}
-                      </td>
-                      <td className="pr-4">{item.subject}</td>
-                      <td className="pr-4">
-                        <Mono className="break-all text-xs">{item.target}</Mono>
-                      </td>
-                      <td>
-                        {typeof item.result.status === 'string'
-                          ? item.result.status
-                          : 'recorded'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              label="Recent activity"
+              className="mt-3"
+              rows={history.toReversed()}
+              columns={[
+                {
+                  key: 'when',
+                  head: 'When',
+                  cell: (item) => formatTime(item.timestamp),
+                },
+                { key: 'who', head: 'Subject', cell: (item) => item.subject },
+                {
+                  key: 'target',
+                  head: 'Target',
+                  kind: 'code',
+                  wrap: true,
+                  cell: (item) => item.target,
+                },
+                {
+                  key: 'status',
+                  head: 'Status',
+                  cell: (item) =>
+                    typeof item.result.status === 'string'
+                      ? item.result.status
+                      : 'recorded',
+                },
+              ]}
+            />
           ) : (
             <p className="mb-0 text-sm text-muted-foreground">
               No promotion operations are recorded.

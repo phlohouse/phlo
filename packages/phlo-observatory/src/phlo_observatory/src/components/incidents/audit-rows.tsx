@@ -5,6 +5,8 @@ import { ExternalLinkIcon, PlayIcon } from 'lucide-react'
 import { getQuerySession, submitQuery } from '@/lib/data/api/query'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { DataTable } from '@/components/ui/table'
+import type { Column } from '@/components/ui/table'
 import type { QueryResult, QuerySession } from '@/lib/data/api/query'
 
 export function incidentFailureSql(
@@ -155,45 +157,17 @@ function FailingRowsTable({ result }: { result: QueryResult }) {
     ? columns
     : result.columns.slice(0, 7).map((column) => column.name)
   return (
-    <div
-      role="region"
-      aria-label="Current failing rows"
-      tabIndex={0}
-      className="overflow-x-auto rounded-lg border border-line focus-visible:outline-2 focus-visible:outline-ring"
-    >
-      <table className="w-full whitespace-nowrap text-left text-xs">
-        <caption className="sr-only">
-          First eight current rows failing the within_spec check
-        </caption>
-        <thead className="bg-raised text-muted-foreground">
-          <tr>
-            {visible.map((name) => (
-              <th
-                key={name}
-                scope="col"
-                className="border-r border-b border-line px-3 py-2 font-normal"
-              >
-                {name}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {result.rows.slice(0, 8).map((row, index) => (
-            <tr key={index} className="font-mono hover:bg-raised">
-              {visible.map((name) => (
-                <td
-                  key={name}
-                  className={`border-r border-b border-line-soft px-3 py-2 ${name === 'result_value' ? 'text-bad-text' : ''}`}
-                >
-                  {String(row[name] ?? 'NULL')}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      label="Current failing rows"
+      rows={result.rows.slice(0, 8)}
+      columns={visible.map((name): Column<QueryResult['rows'][number]> => ({
+        key: name,
+        head: name,
+        kind: 'code',
+        className: name === 'result_value' && 'text-bad-text',
+        cell: (row) => String(row[name] ?? 'NULL'),
+      }))}
+    />
   )
 }
 

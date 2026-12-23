@@ -5,8 +5,10 @@ import {
   infiniteQueryOptions,
   useInfiniteQuery,
 } from '@tanstack/react-query'
-import { useVirtualizer } from '@tanstack/react-virtual'
 import { Button } from '@/components/ui/button'
+import { RowButton } from '@/components/ui/table'
+import { VirtualTable } from '@/components/ui/virtual-table'
+import type { Column } from '@/components/ui/table'
 import type { InfiniteData, QueryFunctionContext } from '@tanstack/react-query'
 import type { getPipelineJob } from '@/lib/data/api/pipelines'
 
@@ -171,157 +173,105 @@ function RunLogTable({
   loadMore: () => Promise<unknown>
 }) {
   const [expanded, setExpanded] = React.useState<number | null>(null)
-  const scrollRef = React.useRef<HTMLDivElement>(null)
   const virtualOptions = React.useMemo(
     () => runLogVirtualizerOptions(items, rows),
     [items, rows],
   )
-  const virtualizer = useVirtualizer({
-    ...virtualOptions,
-    getScrollElement: () => scrollRef.current,
-  })
-  const visible = virtualizer.getVirtualItems()
-  const lastVisibleIndex = visible.at(-1)?.index
-  React.useEffect(() => {
-    if (
-      canLoadMore &&
-      !loading &&
-      !paused &&
-      (rows.length === 0 ||
-        (lastVisibleIndex !== undefined && lastVisibleIndex >= rows.length - 1))
-    )
-      void loadMore()
-  }, [canLoadMore, loading, paused, rows.length, lastVisibleIndex, loadMore])
-  const paddingTop = visible[0]?.start ?? 0
-  const paddingBottom = visible.length
-    ? virtualizer.getTotalSize() - (visible.at(-1)?.end ?? 0)
-    : 0
+  const keyOf = (index: number) => virtualOptions.getItemKey(index)
   return (
-    <div
-      ref={scrollRef}
-      role="region"
-      aria-label="Run log table; scroll to load more events or horizontally to view all columns"
-      tabIndex={0}
-      className="max-h-[min(60vh,640px)] min-w-0 overflow-auto rounded-md border border-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-    >
-      <table className="w-full min-w-[960px] table-fixed text-left text-xs">
-        <colgroup>
-          <col className="w-32" />
-          <col className="w-20" />
-          <col className="w-44" />
-          <col className="w-48" />
-          <col />
-        </colgroup>
-        <thead className="sticky top-0 bg-sunken text-muted-foreground">
-          <tr>
-            <th className="px-3 py-2 font-medium">Time (UTC)</th>
-            <th className="px-3 py-2 font-medium">Level</th>
-            <th className="px-3 py-2 font-medium">Event</th>
-            <th className="px-3 py-2 font-medium">Step</th>
-            <th className="px-3 py-2 font-medium">Message</th>
-          </tr>
-        </thead>
-        {paddingTop > 0 ? (
-          <tbody aria-hidden="true">
-            <tr>
-              <td colSpan={5} style={{ height: paddingTop, padding: 0 }} />
-            </tr>
-          </tbody>
-        ) : null}
-        {visible.map((virtualRow) => {
-          const index = virtualRow.index
-          const event = rows[index]
-          const eventKey = virtualOptions.getItemKey(index)
-          const isExpanded = expanded === eventKey
-          const fullTimestamp = formatRunLogTimestamp(event.timestamp)
-          return (
-            <tbody
-              key={virtualRow.key}
-              data-index={index}
-              ref={virtualizer.measureElement}
-              className="border-b border-line"
+    <VirtualTable
+      label="Run log"
+      rows={rows}
+      options={virtualOptions}
+      columns={[
+        ...logColumns,
+        {
+          key: 'message',
+          head: 'Message',
+          cell: (event, index) => (
+            <RowButton
+              aria-expanded={expanded === keyOf(index)}
+              onClick={() =>
+                setExpanded(expanded === keyOf(index) ? null : keyOf(index))
+              }
             >
-              <tr className="align-top hover:bg-sunken/70">
-                <td className="whitespace-nowrap px-3 py-2 font-mono">
-                  <time dateTime={event.timestamp} title={fullTimestamp}>
-                    <span className="sr-only">{fullTimestamp}</span>
-                    <span aria-hidden="true">
-                      {formatCompactRunLogTimestamp(event.timestamp)}
-                    </span>
-                  </time>
-                </td>
-                <td className="px-3 py-2">
-                  <span className="rounded bg-sunken px-1.5 py-0.5">
-                    {event.level ?? '—'}
-                  </span>
-                </td>
-                <td
-                  className="truncate px-3 py-2 font-mono"
-                  title={event.event_type}
-                >
-                  {event.event_type}
-                </td>
-                <td
-                  className="truncate px-3 py-2 font-mono"
-                  title={event.step_key ?? undefined}
-                >
-                  {event.step_key ?? '—'}
-                </td>
-                <td className="min-w-0 px-3 py-2">
-                  <button
-                    type="button"
-                    aria-expanded={isExpanded}
-                    aria-controls={`run-log-detail-${index}`}
-                    className="block w-full cursor-pointer rounded-sm text-left text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                    onClick={() => setExpanded(isExpanded ? null : eventKey)}
-                  >
-                    <span className="block truncate text-xs">
-                      {event.message}
-                    </span>
-                  </button>
-                </td>
-              </tr>
-              <tr id={`run-log-detail-${index}`} hidden={!isExpanded}>
-                <td colSpan={5} className="bg-sunken px-4 py-3">
-                  <p className="mt-0 mb-1 break-words text-xs text-muted-foreground">
-                    {fullTimestamp} · {event.event_type}
-                    {event.step_key ? ` · ${event.step_key}` : ''}
-                  </p>
-                  <p className="m-0 break-words text-sm">{event.message}</p>
-                  {event.error ? <ErrorDetails error={event.error} /> : null}
-                  {event.captured_file_key ? (
-                    <p className="mb-0 mt-2 text-xs text-muted-foreground">
-                      Captured output: {event.captured_file_key}
-                    </p>
-                  ) : null}
-                </td>
-              </tr>
-            </tbody>
-          )
-        })}
-        {paddingBottom > 0 ? (
-          <tbody aria-hidden="true">
-            <tr>
-              <td colSpan={5} style={{ height: paddingBottom, padding: 0 }} />
-            </tr>
-          </tbody>
-        ) : null}
-        {!rows.length ? (
-          <tbody>
-            <tr>
-              <td
-                colSpan={5}
-                className="px-3 py-8 text-center text-sm text-muted-foreground"
-              >
-                {items.length
-                  ? 'No logs match these filters.'
-                  : 'No log evidence returned.'}
-              </td>
-            </tr>
-          </tbody>
-        ) : null}
-      </table>
-    </div>
+              {event.message}
+            </RowButton>
+          ),
+        },
+      ]}
+      detail={(event, index) =>
+        expanded === keyOf(index) ? <LogDetail event={event} /> : null
+      }
+      onEnd={canLoadMore && !loading && !paused ? loadMore : undefined}
+      empty={
+        items.length
+          ? 'No logs match these filters.'
+          : 'No log evidence returned.'
+      }
+    />
+  )
+}
+
+const logColumns: Array<Column<RunEvent>> = [
+  {
+    key: 'time',
+    head: 'Time (UTC)',
+    kind: 'code',
+    width: '132px',
+    cell: (event) => (
+      <time
+        dateTime={event.timestamp}
+        title={formatRunLogTimestamp(event.timestamp)}
+      >
+        <span className="sr-only">
+          {formatRunLogTimestamp(event.timestamp)}
+        </span>
+        <span aria-hidden="true">
+          {formatCompactRunLogTimestamp(event.timestamp)}
+        </span>
+      </time>
+    ),
+  },
+  {
+    key: 'level',
+    head: 'Level',
+    width: '90px',
+    cell: (event) => event.level ?? '—',
+  },
+  {
+    key: 'event',
+    head: 'Event',
+    kind: 'code',
+    width: '180px',
+    title: (event) => event.event_type,
+    cell: (event) => event.event_type,
+  },
+  {
+    key: 'step',
+    head: 'Step',
+    kind: 'code',
+    width: '190px',
+    title: (event) => event.step_key ?? undefined,
+    cell: (event) => event.step_key ?? '—',
+  },
+]
+
+function LogDetail({ event }: { event: RunEvent }) {
+  return (
+    <>
+      <p className="mt-0 mb-1 break-words text-xs text-muted-foreground">
+        {formatRunLogTimestamp(event.timestamp)} · {event.event_type}
+        {event.step_key ? ` · ${event.step_key}` : ''}
+      </p>
+      <p className="m-0 break-words text-[13px]">{event.message}</p>
+      {event.error ? <ErrorDetails error={event.error} /> : null}
+      {event.captured_file_key ? (
+        <p className="mb-0 mt-2 text-xs text-muted-foreground">
+          Captured output: {event.captured_file_key}
+        </p>
+      ) : null}
+    </>
   )
 }
 

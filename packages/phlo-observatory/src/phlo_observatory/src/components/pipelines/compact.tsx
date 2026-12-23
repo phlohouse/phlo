@@ -6,6 +6,7 @@ import { getRunLogPage } from '@/lib/data/api/pipelines'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { cn, formatJobLabel } from '@/lib/utils'
+import { DataTable } from '@/components/ui/table'
 import { runBadge, runColor, runDuration } from './bits'
 import {
   averageRunDuration,
@@ -41,85 +42,88 @@ export function CompactPipelines({
     <div className="flex min-h-0 flex-1 flex-col overflow-auto xl:flex-row xl:overflow-hidden">
       <section
         aria-label="Pipeline run history"
-        className="min-h-0 min-w-0 flex-1 xl:overflow-y-auto"
+        className="min-h-0 min-w-0 flex-1 p-4 lg:p-6 xl:overflow-y-auto"
       >
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(100px,1fr)_64px] sm:grid-cols-[minmax(180px,1fr)_minmax(150px,1fr)_90px] gap-3 border-b border-line bg-raised px-5 py-2 text-xs text-muted-foreground">
-          <span>Job</span>
-          <span>Last 24 observed runs</span>
-          <span className="text-right">Average</span>
-        </div>
-        {jobs.map((job) => {
-          const history = recentPipelineRuns(runs, job.id)
-          const latest = history[0]
-          return (
-            <div
-              key={job.id}
-              className={cn(
-                'grid grid-cols-[minmax(0,1fr)_minmax(100px,1fr)_64px] sm:grid-cols-[minmax(180px,1fr)_minmax(150px,1fr)_90px] items-center gap-3 border-b border-line-soft px-5 py-3',
-                selected?.job.id === job.id && 'bg-primary-soft',
-              )}
-            >
-              <div className="min-w-0">
-                <button
-                  type="button"
-                  className="flex max-w-full items-center gap-2 text-left text-[13px] text-foreground outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-ring"
-                  aria-pressed={selected?.job.id === job.id}
-                  aria-label={`Inspect ${job.id}`}
-                  onClick={() => setSelection({ job, run: latest ?? null })}
-                >
-                  <span
-                    aria-hidden
-                    className={cn(
-                      'size-2 shrink-0 rounded-full',
-                      latest ? runColor(latest.status) : 'bg-skip-line',
-                    )}
-                  />
-                  <span className="truncate font-mono" title={job.id}>
-                    {formatJobLabel(job.id)}
-                  </span>
-                </button>
-                <p className="mb-0 mt-1 pl-4 text-xs text-muted-foreground">
-                  {job.source ?? 'Source not declared'} ·{' '}
-                  {latest?.status ?? 'No runs observed'}
-                </p>
-              </div>
-              <div
-                className="flex min-w-0 flex-wrap gap-0.5"
-                aria-label={`Recent runs for ${job.id}`}
-              >
-                {history.toReversed().map((run) => (
+        <DataTable
+          label="Jobs and their last 24 runs"
+          rows={jobs.map((job) => ({
+            job,
+            history: recentPipelineRuns(runs, job.id),
+          }))}
+          rowKey={({ job }) => job.id}
+          isSelected={({ job }) => selected?.job.id === job.id}
+          empty="No jobs match these filters."
+          columns={[
+            {
+              key: 'job',
+              head: 'Job',
+              cell: ({ job, history: [latest] }) => (
+                <>
                   <button
-                    key={run.run_id}
                     type="button"
-                    aria-label={`${job.id} ${run.status} run ${run.run_id}`}
-                    title={`${run.status} · ${run.created_at}`}
-                    aria-pressed={selected?.run?.run_id === run.run_id}
-                    onClick={() => setSelection({ job, run })}
-                    className={cn(
-                      'h-7 w-5 sm:w-3 shrink-0 rounded-[2px] outline-none hover:brightness-125 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-                      runColor(run.status),
-                      selected?.run?.run_id === run.run_id &&
-                        'ring-1 ring-foreground ring-offset-2 ring-offset-background',
-                    )}
-                  />
-                ))}
-                {!history.length ? (
-                  <span className="text-xs text-muted-foreground">
-                    No runs observed
-                  </span>
-                ) : null}
-              </div>
-              <span className="text-right font-mono text-xs text-muted-foreground">
-                {runDuration(averageRunDuration(history))}
-              </span>
-            </div>
-          )
-        })}
-        {!jobs.length ? (
-          <p className="p-5 text-sm text-muted-foreground">
-            No jobs match these filters.
-          </p>
-        ) : null}
+                    className="flex max-w-full items-center gap-2 text-left text-[13px] text-foreground outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-ring"
+                    aria-pressed={selected?.job.id === job.id}
+                    aria-label={`Inspect ${job.id}`}
+                    onClick={() => setSelection({ job, run: latest ?? null })}
+                  >
+                    <span
+                      aria-hidden
+                      className={cn(
+                        'size-2 shrink-0 rounded-full',
+                        latest ? runColor(latest.status) : 'bg-skip-line',
+                      )}
+                    />
+                    <span className="truncate font-mono" title={job.id}>
+                      {formatJobLabel(job.id)}
+                    </span>
+                  </button>
+                  <p className="mb-0 mt-1 pl-4 text-xs text-muted-foreground">
+                    {job.source ?? 'Source not declared'} ·{' '}
+                    {latest?.status ?? 'No runs observed'}
+                  </p>
+                </>
+              ),
+            },
+            {
+              key: 'runs',
+              head: 'Last 24 observed runs',
+              cell: ({ job, history }) => (
+                <div
+                  className="flex min-w-0 flex-wrap gap-0.5"
+                  aria-label={`Recent runs for ${job.id}`}
+                >
+                  {history.toReversed().map((run) => (
+                    <button
+                      key={run.run_id}
+                      type="button"
+                      aria-label={`${job.id} ${run.status} run ${run.run_id}`}
+                      title={`${run.status} · ${run.created_at}`}
+                      aria-pressed={selected?.run?.run_id === run.run_id}
+                      onClick={() => setSelection({ job, run })}
+                      className={cn(
+                        'h-7 w-5 sm:w-3 shrink-0 rounded-[2px] outline-none hover:brightness-125 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                        runColor(run.status),
+                        selected?.run?.run_id === run.run_id &&
+                          'ring-1 ring-foreground ring-offset-2 ring-offset-background',
+                      )}
+                    />
+                  ))}
+                  {!history.length ? (
+                    <span className="text-xs text-muted-foreground">
+                      No runs observed
+                    </span>
+                  ) : null}
+                </div>
+              ),
+            },
+            {
+              key: 'average',
+              head: 'Average',
+              kind: 'number',
+              cell: ({ history }) => runDuration(averageRunDuration(history)),
+            },
+          ]}
+        />
         <div className="flex flex-wrap gap-4 px-5 py-4 text-xs text-muted-foreground">
           {[
             ['Succeeded', 'bg-sla-ok'],

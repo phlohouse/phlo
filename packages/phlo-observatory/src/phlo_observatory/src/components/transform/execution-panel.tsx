@@ -19,6 +19,8 @@ import {
   SourceHandoffPanel,
 } from '@/components/phlo/retained-evidence'
 import { ActionGroup } from '@/components/ui/action-group'
+import { DataTable } from '@/components/ui/table'
+import type { Column } from '@/components/ui/table'
 import type {
   TransformCompilation,
   TransformDraft,
@@ -318,36 +320,16 @@ function CandidateRows({ preview }: { preview: Record<string, unknown> }) {
         Recorded candidate output · {String(preview.row_count)} rows · snapshot{' '}
         {String(preview.snapshot_id)}
       </p>
-      <div className="max-h-72 min-w-0 max-w-full overflow-auto rounded-lg border border-line">
-        <table className="w-full border-collapse text-left">
-          <thead>
-            <tr>
-              {columns.map((column) => (
-                <th
-                  key={column}
-                  className="border-b border-line bg-background px-3 py-2 font-medium"
-                >
-                  {column}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, index) => (
-              <tr key={index}>
-                {columns.map((column) => (
-                  <td
-                    key={column}
-                    className="border-b border-line px-3 py-2 font-mono whitespace-nowrap"
-                  >
-                    {row[column] === null ? 'NULL' : String(row[column])}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        label="Candidate rows"
+        rows={rows}
+        columns={columns.map((column): Column<Record<string, unknown>> => ({
+          key: column,
+          head: column,
+          kind: 'code',
+          cell: (row) => (row[column] === null ? 'NULL' : String(row[column])),
+        }))}
+      />
       {preview.has_more ? (
         <p className="m-0 text-muted-foreground">
           Showing the first {rows.length} observed rows.

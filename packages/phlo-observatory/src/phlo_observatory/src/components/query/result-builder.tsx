@@ -27,6 +27,8 @@ import {
 } from '@/components/ui/chart'
 import { Select } from '@/components/ui/select'
 import { Segmented } from '@/components/ui/toggle-group'
+import { DataTable } from '@/components/ui/table'
+import type { Column } from '@/components/ui/table'
 import type { ResultAggregation } from '@/lib/query-results'
 import type { QueryView } from '@/lib/data/api/query-view'
 import type { QueryResult } from '@/lib/data/api/query'
@@ -458,48 +460,34 @@ export function ResultsPivot({
           {operations.find((item) => item.value === builder.operation)?.label}{' '}
           {builder.y}
         </h2>
-        <table
-          className="w-full border-collapse text-left text-xs tabular-nums"
-          aria-label="Pivot results"
-        >
-          <thead>
-            <tr className="border-b border-line text-muted-foreground">
-              <th scope="col" className="p-2 font-medium">
-                {builder.x || 'Row'}
-              </th>
-              {builder.data.series.map((series) => (
-                <th
-                  scope="col"
-                  key={series.key}
-                  className="p-2 text-right font-medium"
-                >
-                  {series.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {builder.data.rows.map((row) => (
-              <tr key={row.label} className="border-b border-line-soft">
-                <th scope="row" className="p-2 font-normal">
-                  {row.label}
-                </th>
-                {builder.data.series.map((series) => {
+        <DataTable
+          label="Pivot results"
+          rows={builder.data.rows}
+          rowKey={(row) => row.label}
+          columns={[
+            {
+              key: 'x',
+              head: builder.x || 'Row',
+              heads: true,
+              cell: (row) => row.label,
+            },
+            ...builder.data.series.map(
+              (series): Column<(typeof builder.data.rows)[number]> => ({
+                key: series.key,
+                head: series.label,
+                kind: 'number',
+                cell: (row) => {
                   const value = (row as Record<string, unknown>)[series.key]
-                  return (
-                    <td key={series.key} className="p-2 text-right font-mono">
-                      {typeof value === 'number'
-                        ? value.toLocaleString(undefined, {
-                            maximumFractionDigits: 4,
-                          })
-                        : 'NULL'}
-                    </td>
-                  )
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                  return typeof value === 'number'
+                    ? value.toLocaleString(undefined, {
+                        maximumFractionDigits: 4,
+                      })
+                    : 'NULL'
+                },
+              }),
+            ),
+          ]}
+        />
         <ReturnedRowsNote result={result} />
       </div>
     </div>

@@ -11,6 +11,8 @@ import {
 import { ActionButton as Button } from '@/components/phlo/action-button'
 import { Badge } from '@/components/ui/badge'
 import { ActionGroup } from '@/components/ui/action-group'
+import { DataTable } from '@/components/ui/table'
+import type { Column } from '@/components/ui/table'
 import type {
   UploadCandidate,
   UploadCandidatePreview,
@@ -610,43 +612,24 @@ function CandidatePreview({
         ) : null}
       </div>
       {columns.length ? (
-        <div className="min-w-0 max-w-full overflow-x-auto rounded-lg border border-line">
-          <table className="w-full text-left text-sm">
-            <caption className="sr-only">Candidate table preview</caption>
-            <thead className="bg-raised">
-              <tr>
-                {columns.map((name) => (
-                  <th
-                    key={name}
-                    scope="col"
-                    className="whitespace-nowrap border-b border-line px-3 py-2 font-medium"
-                  >
-                    {name}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {preview.rows.map((row, index) => (
-                <tr key={index}>
-                  {columns.map((name) => (
-                    <td
-                      key={name}
-                      className="max-w-64 truncate border-b border-line px-3 py-2 tabular-nums"
-                      title={row[name] === null ? 'NULL' : String(row[name])}
-                    >
-                      {row[name] === null ? (
-                        <span className="text-muted-foreground">NULL</span>
-                      ) : (
-                        String(row[name])
-                      )}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          label="Candidate table preview"
+          rows={preview.rows}
+          columns={columns.map(
+            (name): Column<(typeof preview.rows)[number]> => ({
+              key: name,
+              head: name,
+              title: (row) =>
+                row[name] === null ? 'empty' : String(row[name]),
+              cell: (row) =>
+                row[name] === null ? (
+                  <span className="text-faint">empty</span>
+                ) : (
+                  String(row[name])
+                ),
+            }),
+          )}
+        />
       ) : (
         <p className="text-sm text-muted-foreground">
           No reviewed user columns are available in this preview. Show technical

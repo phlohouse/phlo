@@ -14,10 +14,13 @@ import { counted, number } from '@/lib/words'
 import { PageTitle, Panel } from '@/components/activity/panel'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { DataTable } from '@/components/ui/table'
+import { Select } from '@/components/ui/select'
 import { Beside, InOrder, NextCard, Problem, Quiet, WithNext } from './path'
 import { PickFile } from './pick-file'
 import { useNewFile } from './start'
 import { useLoad } from './use-load'
+import type { Column } from '@/components/ui/table'
 import type { CsvUpload } from '@/lib/data/api/uploads'
 import type { ColumnType, DateOrder } from '@/lib/data/api/file-tables'
 import type { Env } from '@/lib/data/types'
@@ -172,67 +175,42 @@ function Preview({
             : counted(rows.length, 'row')}
         </Quiet>
       </div>
-      <div
-        tabIndex={0}
-        role="region"
-        aria-label="The first rows. Scroll sideways for all columns."
-        className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring"
-      >
-        <table className="w-full min-w-max border-collapse text-[13px]">
-          <thead>
-            <tr>
-              {upload.columns.map(({ column, name }) => {
-                const choice = choices[column] ?? 'string'
-                return (
-                  <th
-                    key={column}
-                    className="border-b border-line pr-5 pb-2 text-left align-top font-normal"
-                  >
-                    <span className="block font-mono text-xs">{name}</span>
-                    <select
-                      aria-label={`What ${name} is`}
-                      value={choice}
-                      onChange={(event) =>
-                        onChoice(column, event.target.value as Choice)
-                      }
-                      className="-ml-1 h-7 cursor-pointer rounded-md bg-transparent px-0.5 text-[12.5px] text-muted-foreground hover:bg-soft hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-                    >
-                      {(Object.keys(choiceNames) as Array<Choice>)
-                        .filter(
-                          (item) =>
-                            item === choice ||
-                            !['iso', 'unanswered'].includes(item),
-                        )
-                        .map((item) => (
-                          <option key={item} value={item}>
-                            {choiceNames[item]}
-                          </option>
-                        ))}
-                    </select>
-                  </th>
-                )
-              })}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, index) => (
-              <tr key={index}>
-                {upload.columns.map(({ column }) => (
-                  <td
-                    key={column}
-                    className="h-[34px] max-w-[260px] truncate border-b border-line-soft pr-5 whitespace-nowrap"
-                  >
-                    <Value
-                      text={row[column] ?? ''}
-                      choice={choices[column] ?? 'string'}
-                    />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        label="The first rows"
+        rows={rows}
+        columns={upload.columns.map(
+          ({ column, name }): Column<(typeof rows)[number]> => {
+            const choice = choices[column] ?? 'string'
+            return {
+              key: column,
+              head: (
+                <span className="flex flex-col gap-1 pt-2 pb-1.5">
+                  <span className="font-mono text-foreground">{name}</span>
+                  <Select
+                    aria-label={`What ${name} is`}
+                    size="sm"
+                    className="w-[150px]"
+                    value={choice}
+                    onValueChange={(next) => onChoice(column, next)}
+                    options={(Object.keys(choiceNames) as Array<Choice>)
+                      .filter(
+                        (item) =>
+                          item === choice ||
+                          !['iso', 'unanswered'].includes(item),
+                      )
+                      .map((item) => ({
+                        value: item,
+                        label: choiceNames[item],
+                      }))}
+                  />
+                </span>
+              ),
+              kind: ['integer', 'number'].includes(choice) ? 'number' : 'text',
+              cell: (row) => <Value text={row[column] ?? ''} choice={choice} />,
+            }
+          },
+        )}
+      />
     </section>
   )
 }

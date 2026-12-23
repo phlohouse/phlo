@@ -5,6 +5,7 @@ import { DownloadIcon } from 'lucide-react'
 import { getLoads } from '@/lib/data/api/loads'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { DataTable } from '@/components/ui/table'
 import type { LoadObservation, LoadsPage } from '@/lib/data/api/loads'
 
 function statusLabel(status: string) {
@@ -169,83 +170,80 @@ function PagedLoadsInventory({ initial }: { initial: LoadsPage }) {
           are not added together.
         </p>
         {items.length ? (
-          <div className="max-w-full overflow-x-auto rounded-lg border border-line">
-            <table className="w-full min-w-[780px] text-left text-xs">
-              <thead className="border-b border-line bg-raised text-muted-foreground">
-                <tr>
-                  {[
-                    'File or observation',
-                    'Source',
-                    'Observed',
-                    'Rows',
-                    'Size',
-                    'Into',
-                    'Status',
-                  ].map((name) => (
-                    <th key={name} className="px-3 py-3 font-normal">
-                      {name}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {items.map((item) => (
-                  <tr
-                    key={item.id}
-                    className={
-                      selected?.id === item.id
-                        ? 'bg-primary-soft'
-                        : 'hover:bg-raised'
-                    }
-                  >
-                    <td className="px-3 py-3">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedId(item.id)}
-                        aria-pressed={selected?.id === item.id}
-                        className="text-left text-link underline-offset-4 hover:underline"
-                      >
-                        <span className="block max-w-60 truncate font-mono">
-                          {item.upload_filename ?? item.name}
-                        </span>
-                        <span className="text-[11px] text-muted-foreground">
-                          {item.evidence_kind === 'ingestion_run'
-                            ? 'Ingestion run · file not recorded'
-                            : item.evidence_kind === 'csv_attempt'
-                              ? 'Prior CSV attempt'
-                              : 'Private CSV receipt'}
-                        </span>
-                      </button>
-                    </td>
-                    <td className="px-3 py-3">{item.source}</td>
-                    <td className="px-3 py-3 whitespace-nowrap">
-                      {item.observed_at
-                        ? new Date(item.observed_at).toLocaleString()
-                        : 'Not recorded'}
-                      <span className="block text-[11px] text-muted-foreground">
-                        {item.timestamp_basis?.replaceAll('_', ' ') ??
-                          'Timestamp basis not recorded'}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3 tabular-nums">
-                      {item.rows?.toLocaleString() ?? 'Not recorded'}
-                    </td>
-                    <td className="px-3 py-3 whitespace-nowrap">
-                      {formatBytes(item.byte_count)}
-                    </td>
-                    <td className="max-w-48 truncate px-3 py-3 font-mono">
-                      {item.relation ?? 'Not recorded'}
-                    </td>
-                    <td className="px-3 py-3">
-                      <Badge variant={statusVariant(item.status)}>
-                        {statusLabel(item.status)}
-                      </Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            label="Loads"
+            rows={items}
+            rowKey={(item) => item.id}
+            isSelected={(item) => selected?.id === item.id}
+            columns={[
+              {
+                key: 'name',
+                head: 'File or observation',
+                cell: (item) => (
+                  <>
+                    <Button
+                      variant="link"
+                      onClick={() => setSelectedId(item.id)}
+                      aria-pressed={selected?.id === item.id}
+                      className="block max-w-60 truncate font-mono text-[12.5px]"
+                    >
+                      {item.upload_filename ?? item.name}
+                    </Button>
+                    <span className="block text-xs text-muted-foreground">
+                      {item.evidence_kind === 'ingestion_run'
+                        ? 'Ingestion run · file not recorded'
+                        : item.evidence_kind === 'csv_attempt'
+                          ? 'Prior CSV attempt'
+                          : 'Private CSV receipt'}
+                    </span>
+                  </>
+                ),
+              },
+              { key: 'source', head: 'Source', cell: (item) => item.source },
+              {
+                key: 'observed',
+                head: 'Observed',
+                cell: (item) => (
+                  <>
+                    {item.observed_at
+                      ? new Date(item.observed_at).toLocaleString()
+                      : 'Not recorded'}
+                    <span className="block text-xs text-muted-foreground">
+                      {item.timestamp_basis?.replaceAll('_', ' ') ??
+                        'Timestamp basis not recorded'}
+                    </span>
+                  </>
+                ),
+              },
+              {
+                key: 'rows',
+                head: 'Rows',
+                kind: 'number',
+                cell: (item) => item.rows?.toLocaleString() ?? 'Not recorded',
+              },
+              {
+                key: 'size',
+                head: 'Size',
+                kind: 'number',
+                cell: (item) => formatBytes(item.byte_count),
+              },
+              {
+                key: 'into',
+                head: 'Into',
+                kind: 'code',
+                cell: (item) => item.relation ?? 'Not recorded',
+              },
+              {
+                key: 'status',
+                head: 'Status',
+                cell: (item) => (
+                  <Badge variant={statusVariant(item.status)}>
+                    {statusLabel(item.status)}
+                  </Badge>
+                ),
+              },
+            ]}
+          />
         ) : (
           <p className="rounded-lg border border-line p-6 text-sm">
             No authorized observations match these filters.

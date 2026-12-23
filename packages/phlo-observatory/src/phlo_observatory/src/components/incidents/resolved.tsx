@@ -20,14 +20,7 @@ import {
   updateFollowUp,
   updateIncident,
 } from '@/lib/data/api/incidents'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { DataTable } from '@/components/ui/table'
 import { IncidentSignals } from './signals'
 import { incidentEvidence, incidentEvidenceValue } from './evidence'
 import type { Env } from '@/lib/data/types'
@@ -292,34 +285,35 @@ function ColumnHistory({
         <Badge variant="outline">Current #{history.current_schema_id}</Badge>
       </div>
       {history.items.map((schema) => (
-        <div
-          key={schema.schema_id}
-          className="overflow-x-auto rounded-lg border border-border-card"
-        >
-          <Table>
-            <caption className="px-3 py-2 text-left text-sm">
-              Schema #{schema.schema_id}
-              {schema.schema_id === history.current_schema_id
-                ? ' · current'
-                : ''}
-            </caption>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Column</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Required</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {schema.fields.map((field) => (
-                <TableRow key={field.name}>
-                  <TableCell className="font-mono">{field.name}</TableCell>
-                  <TableCell className="font-mono">{field.type}</TableCell>
-                  <TableCell>{field.required ? 'Yes' : 'No'}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+        <div key={schema.schema_id} className="flex flex-col gap-2">
+          <p className="m-0 text-[13px]">
+            Schema #{schema.schema_id}
+            {schema.schema_id === history.current_schema_id ? ' · current' : ''}
+          </p>
+          <DataTable
+            label={`Schema ${schema.schema_id}`}
+            rows={schema.fields}
+            rowKey={(field) => field.name}
+            columns={[
+              {
+                key: 'name',
+                head: 'Column',
+                kind: 'code',
+                cell: (field) => field.name,
+              },
+              {
+                key: 'type',
+                head: 'Type',
+                kind: 'code',
+                cell: (field) => field.type,
+              },
+              {
+                key: 'required',
+                head: 'Required',
+                cell: (field) => (field.required ? 'Yes' : 'No'),
+              },
+            ]}
+          />
         </div>
       ))}
       <p className="m-0 text-sm text-muted-foreground">
@@ -462,50 +456,54 @@ function IncidentInvestigation({
         <>
           <h3 className="m-0 text-sm font-medium">Audit results</h3>
           {investigation.checks.executions.length ? (
-            <div className="overflow-x-auto rounded-lg border border-border-card">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Check</TableHead>
-                    <TableHead>Result</TableHead>
-                    <TableHead>Severity</TableHead>
-                    <TableHead>Observed</TableHead>
-                    <TableHead>Run</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {investigation.checks.executions.map((check, index) => (
-                    <TableRow
-                      key={`${check.run_id}:${check.check_name}:${index}`}
+            <DataTable
+              label="Audit results"
+              rows={investigation.checks.executions}
+              columns={[
+                {
+                  key: 'check',
+                  head: 'Check',
+                  cell: (check) => check.check_name,
+                },
+                {
+                  key: 'result',
+                  head: 'Result',
+                  cell: (check) => (
+                    <Badge
+                      variant={
+                        check.passed === true
+                          ? 'ok'
+                          : check.passed === false
+                            ? 'bad'
+                            : 'outline'
+                      }
                     >
-                      <TableCell>{check.check_name}</TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={
-                            check.passed === true
-                              ? 'ok'
-                              : check.passed === false
-                                ? 'bad'
-                                : 'outline'
-                          }
-                        >
-                          {check.passed === true
-                            ? 'Passed'
-                            : check.passed === false
-                              ? 'Failed'
-                              : check.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>{check.severity ?? 'Unknown'}</TableCell>
-                      <TableCell>{formatDate(check.timestamp)}</TableCell>
-                      <TableCell className="font-mono text-xs">
-                        {check.run_id}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                      {check.passed === true
+                        ? 'Passed'
+                        : check.passed === false
+                          ? 'Failed'
+                          : check.status}
+                    </Badge>
+                  ),
+                },
+                {
+                  key: 'severity',
+                  head: 'Severity',
+                  cell: (check) => check.severity ?? 'Unknown',
+                },
+                {
+                  key: 'observed',
+                  head: 'Observed',
+                  cell: (check) => formatDate(check.timestamp),
+                },
+                {
+                  key: 'run',
+                  head: 'Run',
+                  kind: 'code',
+                  cell: (check) => check.run_id,
+                },
+              ]}
+            />
           ) : (
             <EmptyState title="No audit executions">
               {investigation.checks.definitions.length} check definitions, but
@@ -582,62 +580,59 @@ function IncidentRuns({
       {runs.error ? (
         <EmptyState title="Runs unavailable">{runs.error}</EmptyState>
       ) : runs.items.length ? (
-        <div
-          role="region"
-          aria-label="Incident run history"
-          tabIndex={0}
-          className="overflow-x-auto rounded-lg border border-border-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <Table className="min-w-[620px] whitespace-nowrap">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Run</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Job</TableHead>
-                <TableHead>Started</TableHead>
-                <TableHead>Duration</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {runs.items.map((run) => (
-                <TableRow key={run.run_id}>
-                  <TableCell>
-                    <Link
-                      to="/pipelines/$jobName"
-                      params={{ jobName: run.job_id }}
-                      search={{ env, run: run.run_id }}
-                      className="font-mono text-xs"
-                    >
-                      {run.run_id}
-                    </Link>
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      variant={
-                        run.status === 'SUCCESS'
-                          ? 'ok'
-                          : run.status === 'FAILURE'
-                            ? 'bad'
-                            : 'outline'
-                      }
-                    >
-                      {run.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>{run.job_id}</TableCell>
-                  <TableCell>
-                    {formatDate(run.started_at ?? run.created_at)}
-                  </TableCell>
-                  <TableCell>
-                    {run.duration_seconds === null
-                      ? '—'
-                      : `${run.duration_seconds.toFixed(1)} s`}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <DataTable
+          label="Incident run history"
+          rows={runs.items}
+          rowKey={(run) => run.run_id}
+          columns={[
+            {
+              key: 'run',
+              head: 'Run',
+              kind: 'code',
+              cell: (run) => (
+                <Link
+                  to="/pipelines/$jobName"
+                  params={{ jobName: run.job_id }}
+                  search={{ env, run: run.run_id }}
+                >
+                  {run.run_id}
+                </Link>
+              ),
+            },
+            {
+              key: 'status',
+              head: 'Status',
+              cell: (run) => (
+                <Badge
+                  variant={
+                    run.status === 'SUCCESS'
+                      ? 'ok'
+                      : run.status === 'FAILURE'
+                        ? 'bad'
+                        : 'outline'
+                  }
+                >
+                  {run.status}
+                </Badge>
+              ),
+            },
+            { key: 'job', head: 'Job', cell: (run) => run.job_id },
+            {
+              key: 'started',
+              head: 'Started',
+              cell: (run) => formatDate(run.started_at ?? run.created_at),
+            },
+            {
+              key: 'took',
+              head: 'Duration',
+              kind: 'number',
+              cell: (run) =>
+                run.duration_seconds === null
+                  ? '—'
+                  : `${run.duration_seconds.toFixed(1)} s`,
+            },
+          ]}
+        />
       ) : (
         <EmptyState title="No related runs observed">
           No affected-asset runs were returned in the bounded environment

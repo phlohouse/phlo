@@ -10,6 +10,8 @@ import { EmptyState } from '@/components/phlo/states'
 import { Mono } from '@/components/phlo/status'
 import { Stat } from '@/components/phlo/kpi'
 import { Badge } from '@/components/ui/badge'
+import { DataTable } from '@/components/ui/table'
+import type { Column } from '@/components/ui/table'
 import type { TransformModel } from '@/lib/data/api/transform'
 
 export const Route = createFileRoute('/_app/transform')({
@@ -52,63 +54,69 @@ function runBadge(
   return <Badge variant={runTone[status] ?? 'neutral'}>{status}</Badge>
 }
 
-function ModelRow({ model, env }: { model: TransformModel; env: string }) {
-  const tests = model.tests?.length ?? 0
-  const lastRun = model.last_run
-  return (
-    <tr className="border-b border-line-soft last:border-0">
-      <td className="px-3 py-2.5 align-top break-words">
-        <Link
-          to="/assets/$assetId"
-          params={{ assetId: model.asset_id }}
-          search={{ env }}
-          className="font-mono text-[12.5px] underline-offset-2 hover:underline"
-        >
-          {model.asset_id}
-        </Link>
-      </td>
-      <td className="px-3 py-2.5 align-top break-words">
-        <Link
-          to="/transform"
-          search={{ env, model: model.model, focus: '0' }}
-          className="font-mono text-link"
-        >
-          {model.model}
-        </Link>
-      </td>
-      <td className="px-3 py-2.5 align-top whitespace-nowrap text-muted-foreground">
-        {model.materialization ?? '—'}
-      </td>
-      <td className="px-3 py-2.5 align-top break-words text-muted-foreground">
-        <Mono>{model.target ?? '—'}</Mono>
-      </td>
-      <td className="px-3 py-2.5 align-top font-mono text-xs break-words text-muted-foreground">
-        {modelVersionText(model)}
-      </td>
-      <td className="px-3 py-2.5 align-top font-mono text-xs text-muted-foreground">
-        {tests}
-      </td>
-      <td className="px-3 py-2.5 align-top">
-        <span className="flex flex-col items-start gap-0.5">
-          {runBadge(lastRun?.status, lastRun?.action)}
-          {lastRun?.duration_ms != null ? (
-            <span className="text-[11px] text-muted-foreground">
-              {lastRun.duration_ms} ms
-            </span>
-          ) : null}
-          {lastRun?.reasons?.length ? (
-            <span
-              className="line-clamp-2 break-all text-[11px] leading-tight text-muted-foreground"
-              title={lastRun.reasons.join(' · ')}
-            >
-              {lastRun.reasons[0]}
-            </span>
-          ) : null}
-        </span>
-      </td>
-    </tr>
-  )
-}
+const modelColumns = (env: string): Array<Column<TransformModel>> => [
+  {
+    key: 'asset',
+    head: 'Asset',
+    kind: 'code',
+    cell: (model) => (
+      <Link
+        to="/assets/$assetId"
+        params={{ assetId: model.asset_id }}
+        search={{ env }}
+      >
+        {model.asset_id}
+      </Link>
+    ),
+  },
+  {
+    key: 'model',
+    head: 'Model',
+    kind: 'code',
+    cell: (model) => (
+      <Link
+        to="/transform"
+        search={{ env, model: model.model, focus: '0' }}
+        className="text-link"
+      >
+        {model.model}
+      </Link>
+    ),
+  },
+  {
+    key: 'kind',
+    head: 'Materialization',
+    cell: (model) => model.materialization ?? '—',
+  },
+  {
+    key: 'target',
+    head: 'Target',
+    kind: 'code',
+    cell: (model) => model.target ?? '—',
+  },
+  { key: 'version', head: 'Version', kind: 'code', cell: modelVersionText },
+  {
+    key: 'tests',
+    head: 'Tests',
+    kind: 'number',
+    cell: (model) => model.tests?.length ?? 0,
+  },
+  {
+    key: 'run',
+    head: 'Last run',
+    title: (model) => model.last_run?.reasons?.join(' · '),
+    cell: ({ last_run: run }) => (
+      <span className="flex items-center gap-2">
+        {runBadge(run?.status, run?.action)}
+        {run?.duration_ms != null ? (
+          <span className="text-xs text-muted-foreground">
+            {run.duration_ms} ms
+          </span>
+        ) : null}
+      </span>
+    ),
+  },
+]
 
 function TransformPage() {
   const data = Route.useLoaderData()
@@ -275,35 +283,12 @@ function TransformPage() {
               content hashes
             </span>
           </div>
-          <div className="overflow-x-auto rounded-lg border border-line">
-            <table className="w-full min-w-[860px] table-fixed border-collapse text-left text-[12.5px]">
-              <colgroup>
-                <col className="w-[180px]" />
-                <col className="w-[200px]" />
-                <col className="w-[100px]" />
-                <col className="w-[140px]" />
-                <col className="w-[130px]" />
-                <col className="w-[55px]" />
-                <col className="w-[150px]" />
-              </colgroup>
-              <thead className="text-xs text-muted-foreground">
-                <tr className="border-b border-line">
-                  <th className="px-3 py-2 font-normal">Asset</th>
-                  <th className="px-3 py-2 font-normal">Model</th>
-                  <th className="px-3 py-2 font-normal">Materialization</th>
-                  <th className="px-3 py-2 font-normal">Target</th>
-                  <th className="px-3 py-2 font-normal">Version</th>
-                  <th className="px-3 py-2 font-normal">Tests</th>
-                  <th className="px-3 py-2 font-normal">Last run</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.models.map((model) => (
-                  <ModelRow key={model.asset_id} model={model} env={data.env} />
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            label="Models"
+            rows={data.models}
+            rowKey={(model) => model.asset_id}
+            columns={modelColumns(data.env)}
+          />
         </section>
 
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
@@ -317,42 +302,34 @@ function TransformPage() {
                 {data.test_count} blocking asset checks
               </span>
             </div>
-            <div className="overflow-x-auto rounded-lg border border-line">
-              <table className="w-full min-w-[640px] table-fixed border-collapse text-left text-[12.5px]">
-                <colgroup>
-                  <col />
-                  <col className="w-[220px]" />
-                </colgroup>
-                <thead className="text-xs text-muted-foreground">
-                  <tr className="border-b border-line">
-                    <th className="px-3 py-2 font-normal">Test</th>
-                    <th className="px-3 py-2 font-normal">Asset</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {tests.map(({ test, model }) => (
-                    <tr
-                      key={`${model.asset_id}:${test}`}
-                      className="border-b border-line-soft last:border-0"
+            <DataTable
+              label="Tests"
+              rows={tests}
+              rowKey={({ test, model }) => `${model.asset_id}:${test}`}
+              columns={[
+                {
+                  key: 'test',
+                  head: 'Test',
+                  kind: 'code',
+                  wrap: true,
+                  cell: ({ test }) => test,
+                },
+                {
+                  key: 'asset',
+                  head: 'Asset',
+                  kind: 'code',
+                  cell: ({ model }) => (
+                    <Link
+                      to="/assets/$assetId"
+                      params={{ assetId: model.asset_id }}
+                      search={{ env: data.env }}
                     >
-                      <td className="px-3 py-2 align-top break-words">
-                        <Mono>{test}</Mono>
-                      </td>
-                      <td className="px-3 py-2 align-top whitespace-nowrap">
-                        <Link
-                          to="/assets/$assetId"
-                          params={{ assetId: model.asset_id }}
-                          search={{ env: data.env }}
-                          className="font-mono text-[12.5px] underline-offset-2 hover:underline"
-                        >
-                          {model.asset_id}
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                      {model.asset_id}
+                    </Link>
+                  ),
+                },
+              ]}
+            />
           </section>
 
           <section

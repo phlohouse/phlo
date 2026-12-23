@@ -29,6 +29,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { DataTable } from '@/components/ui/table'
 import type { RunStory } from '@/lib/data/api/activity'
 import type { Env } from '@/lib/data/types'
 
@@ -408,53 +409,67 @@ function RunTables({ env, tables }: { env: Env; tables: Array<RunTable> }) {
   const [all, setAll] = React.useState(false)
   const shown = all ? tables : tables.slice(0, shownTables)
   return (
-    <Panel aria-label="The tables in this run">
-      <ul className="m-0 list-none p-0">
-        {shown.map((table) => (
-          <li
-            key={table.asset_id}
-            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 border-t border-line-soft px-4 py-2 text-[13px] first:border-t-0 md:grid-cols-[minmax(0,1.2fr)_90px_minmax(0,1.6fr)_70px]"
-          >
+    <DataTable
+      label="The tables in this run"
+      stacks
+      rows={shown}
+      rowKey={(table) => table.asset_id}
+      columns={[
+        {
+          key: 'table',
+          head: 'Table',
+          kind: 'code',
+          className: 'max-lg:flex-1',
+          title: (table) => table.asset_id,
+          cell: (table) => (
             <Link
               to="/assets/$assetId"
               params={{ assetId: table.asset_id }}
               search={{ env }}
-              title={table.asset_id}
-              className="truncate font-mono text-[12.5px]"
             >
               {tableName(table.asset_id)}
             </Link>
-            <span
-              className={cn(
-                table.state === 'failed' && 'text-bad-text',
-                table.state === 'worked' && 'text-ok-text',
-                !['failed', 'worked'].includes(table.state) &&
-                  'text-muted-foreground',
-              )}
-            >
-              {tableSays[table.state]}
-            </span>
-            <span className="col-span-2 truncate text-muted-foreground md:col-span-1">
-              {table.reason ?? ''}
-            </span>
-            <span className="hidden text-right text-muted-foreground tabular-nums md:inline">
-              {table.duration_seconds === null
-                ? ''
-                : span(table.duration_seconds)}
-            </span>
-          </li>
-        ))}
-      </ul>
-      {tables.length > shownTables ? (
-        <button
-          type="button"
-          onClick={() => setAll((before) => !before)}
-          className="w-full cursor-pointer border-t border-line px-4 py-2.5 text-left text-[13px] text-link"
-        >
-          {all ? 'Show fewer' : `Show all ${number(tables.length)}`}
-        </button>
-      ) : null}
-    </Panel>
+          ),
+        },
+        {
+          key: 'state',
+          head: 'Result',
+          width: '100px',
+          className: (table) =>
+            table.state === 'failed'
+              ? 'text-bad-text'
+              : table.state === 'worked'
+                ? 'text-ok-text'
+                : 'text-muted-foreground',
+          cell: (table) => tableSays[table.state],
+        },
+        {
+          key: 'why',
+          head: 'Why',
+          phone: 'line',
+          className: 'text-muted-foreground',
+          title: (table) => table.reason ?? undefined,
+          cell: (table) => table.reason ?? '',
+        },
+        {
+          key: 'took',
+          head: 'Took',
+          width: '90px',
+          kind: 'number',
+          phone: 'hide',
+          className: 'text-muted-foreground',
+          cell: (table) =>
+            table.duration_seconds === null ? '' : span(table.duration_seconds),
+        },
+      ]}
+      footer={
+        tables.length > shownTables ? (
+          <Button variant="link" onClick={() => setAll((before) => !before)}>
+            {all ? 'Show fewer' : `Show all ${number(tables.length)}`}
+          </Button>
+        ) : null
+      }
+    />
   )
 }
 
