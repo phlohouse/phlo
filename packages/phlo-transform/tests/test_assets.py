@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from phlo.capabilities import AssetSpec, CheckResult, EngineSession, MaterializeResult
+from phlo.capabilities import CheckResult, EngineSession, MaterializeResult
 from phlo.capabilities.asset_roles import is_transform, supports_full_refresh
 from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError
 from phlo.helpers.testing import FakeRuntimeContext
@@ -414,9 +414,7 @@ def test_adapter_args_use_explicit_duckdb(
 def test_transform_assets_skip_the_workspace_when_dbt_is_active(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    declared = AssetSpec(key="declared", group=None, description=None)
     called: list[bool] = []
-    monkeypatch.setattr(assets_module, "get_transform_assets", lambda: [declared])
     monkeypatch.setattr(
         assets_module,
         "build_workspace_asset_specs",
@@ -424,7 +422,7 @@ def test_transform_assets_skip_the_workspace_when_dbt_is_active(
     )
     monkeypatch.setenv("PHLO_TRANSFORMATION_PROVIDER", "dbt")
 
-    assert assets_module.build_transform_asset_specs(tmp_path) == [declared]
+    assert assets_module.build_transform_asset_specs(tmp_path) == []
     assert called == []
 
 

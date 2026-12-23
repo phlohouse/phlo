@@ -73,7 +73,7 @@ def test_all_is_a_sorted_tuple_across_hash_seeds() -> None:
         outputs.append(json.loads(result.stdout))
     assert outputs[0] == outputs[1] == outputs[2]
     assert outputs[0] == sorted(set(outputs[0]))
-    assert {"ingest", "quality", "transform"} <= set(outputs[0])
+    assert {"ingest", "quality"} <= set(outputs[0])
 
 
 _HELPERS = {"warn_deprecated", "deprecated", "deprecated_option_callback"}

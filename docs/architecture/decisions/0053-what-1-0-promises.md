@@ -77,7 +77,6 @@ The 1.0 promise does not cover:
 - Human-readable CLI text, log messages, and error wording. Reason codes and JSON fields are covered.
 - Underscore-prefixed modules and names, and modules not listed above.
 - Non-`/api/v1` HTTP families other than `/health`. Decision 3 removes `/api/observatory`. The remaining legacy families are outside the promise.
-- `phlo.transform.sql`, which requires providers that no shipped package supplies.
 - Provider-native shapes that Phlo passes through, such as Dagster GraphQL fields and raw provider records.
 
 ### 3. Legacy `/api/observatory` routes
