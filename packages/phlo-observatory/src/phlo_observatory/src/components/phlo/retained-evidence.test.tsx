@@ -162,7 +162,7 @@ it('sends the selected draft version and keeps a conflict visible instead of rep
 it('shows stale source evidence and source files while routing release through Branches, never POST URLs', async () => {
   const handoff: SourceHandoff = {
     env: 'sandbox',
-    kind: 'transform_revision',
+    kind: 'csv_candidate',
     source_review_required: true,
     automatic_promotion: false,
     files: [

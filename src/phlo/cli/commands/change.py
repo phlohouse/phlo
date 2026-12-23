@@ -12,7 +12,6 @@ from __future__ import annotations
 import difflib
 import getpass
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -56,9 +55,9 @@ def _root() -> Path:
 def _who(root: Path) -> str:
     """Who asked: the person on the page when a page did, or else whoever is at the terminal."""
     from phlo.hostjobs import store
-    from phlo.hostjobs.helper import JOB_ENV
+    from phlo.hostjobs.helper import job_at_hand
 
-    asked = os.environ.get(JOB_ENV)
+    asked = job_at_hand()
     job = store.find(root, asked) if asked else None
     return job.asked_by if job else getpass.getuser()
 

@@ -655,7 +655,6 @@ def test_operational_openapi_exposes_closed_typed_evidence_review_and_handoff():
         )
 
     upload = "/api/v1/uploads/csv/{upload_id}/candidate"
-    transform = "/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}"
     review = response(upload + "/review")
     assert review == response(upload + "/reconcile", "post")
     assert review["additionalProperties"] is False
@@ -674,13 +673,9 @@ def test_operational_openapi_exposes_closed_typed_evidence_review_and_handoff():
     reconciliation = model(review["properties"]["reconciliation"])
     assert reconciliation["properties"]["resolution"]["enum"] == ["verified_success", "unresolved"]
     assert set(reconciliation["required"]) == {"resolution", "reason"}
-    execution = response(transform + "/executions/{execution_id}")
-    assert model(execution["properties"]["evidence"]) == evidence
-    assert model(execution["properties"]["reconciliation"]) == reconciliation
     handoff = response(upload + "/handoff")
-    assert handoff == response(transform + "/handoff")
     assert handoff["additionalProperties"] is False
-    assert handoff["properties"]["kind"]["enum"] == ["csv_candidate", "transform_revision"]
+    assert handoff["properties"]["kind"]["const"] == "csv_candidate"
     assert handoff["properties"]["automatic_promotion"]["const"] is False
     assert handoff["properties"]["source_review_required"]["const"] is True
     assert set(model(handoff["properties"]["files"]["items"])["required"]) == {

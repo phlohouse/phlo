@@ -107,7 +107,7 @@ _BUILTIN_COMMANDS = {
     ),
     "change": (
         "phlo.cli.commands.change:change_group",
-        "Put a change to a model, made in Observatory, live, or undo it.",
+        "Put a change to a model live, or undo it.",
     ),
     "dataset": ("phlo.cli.commands.dataset:dataset_group", "Dataset workflow commands."),
     "deploy": (
