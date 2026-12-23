@@ -8,7 +8,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.alerts import (
     ALERT_KINDS,
@@ -20,6 +20,9 @@ from phlo.capabilities.alerts import (
 from phlo.config.secret_references import redact
 from phlo.logging_context import get_logger
 
+if TYPE_CHECKING:
+    from phlo.config_schema import AlertsConfig
+
 logger = get_logger(__name__)
 
 __all__ = [
@@ -30,6 +33,7 @@ __all__ = [
     "AlertEvent",
     "AlertsConfigError",
     "ResolvedDestination",
+    "alerts_by_hand",
     "alerts_enabled",
     "alerts_setting",
     "approval_events",
@@ -87,6 +91,11 @@ def alerts_setting(project_root: Path):
     config = load_yaml((project_root / "phlo.yaml").read_text(encoding="utf-8")) or {}
     value = config.get("alerts") if isinstance(config, dict) else None
     return None if value is None else AlertsConfig.model_validate(value)
+
+
+def alerts_by_hand(setting: AlertsConfig) -> bool:
+    """Whether someone wrote more than ``phlo alerts on`` writes, which it must not replace."""
+    return setting.model_dump() != type(setting).model_validate(ALERTS_REFERENCE).model_dump()
 
 
 def alerts_enabled(project_root: Path | None = None) -> bool:

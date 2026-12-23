@@ -61,6 +61,20 @@ def test_the_service_it_added_goes_again(stack) -> None:
     assert stack.calls == [(False, ["dagster"]), ("orphans", "dagster")]
 
 
+def test_a_stopped_stack_without_containers_stays_stopped(stack, monkeypatch) -> None:
+    from phlo.cli.commands.services import containerless, init
+
+    started: list[object] = []
+    monkeypatch.setattr(apply_module, "runs_without_containers", lambda root: True)
+    monkeypatch.setattr(init, "set_up", lambda: None)
+    monkeypatch.setattr(containerless, "_load_native_state", lambda root: {})
+    monkeypatch.setattr(containerless, "stop", started.append)
+    monkeypatch.setattr(containerless, "start", started.append)
+    assert _apply() == []
+    containerless.ProcessStack(Path()).recreate([])
+    assert started == []
+
+
 def test_a_stack_that_is_not_running_is_left_for_its_next_start(stack) -> None:
     stack.running = set()
     assert _apply() == []

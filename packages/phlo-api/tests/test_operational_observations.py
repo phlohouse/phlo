@@ -934,6 +934,10 @@ def test_the_services_of_a_stack_without_containers_are_its_processes(monkeypatc
     }
     other = target.model_copy(update={"compose_project": "elsewhere"})
     assert v1._process_snapshots(other) == {}
+    file.write_text("name: My Shop\ninfrastructure:\n  container_backend: none\n")
+    clear_config_cache()
+    named = target.model_copy(update={"compose_project": "my-shop"})
+    assert set(v1._process_snapshots(named)) == {"web", "worker"}
     file.write_text("name: shop\n")
     clear_config_cache()
     assert v1._process_snapshots(target) == {}

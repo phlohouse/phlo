@@ -18,6 +18,7 @@ from phlo.alerts import (
     ALERTS_SECRET,
     AlertDeliveryError,
     AlertsConfigError,
+    alerts_by_hand,
     send_test,
 )
 from phlo.cli.authorization_wrappers import require_mutation_authorization
@@ -94,7 +95,7 @@ def alerts_on(from_stdin: bool, output_json: bool) -> None:
     """
     root = _project()
     current = load_project_model(root).alerts
-    if current is not None and current.to != [ALERTS_REFERENCE]:
+    if current is not None and alerts_by_hand(current):
         raise user_error(
             "phlo.yaml already says where alerts go, in a way of its own",
             details=["Change `alerts:` there, or run `phlo alerts off` first."],

@@ -12,7 +12,7 @@ import contextlib
 import json
 import os
 import uuid
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
@@ -23,6 +23,7 @@ from phlo.hostjobs.kinds import checked, shown, written
 
 REQUESTS = Path(".phlo") / "state" / "host-jobs"
 RECORDS = Path(".phlo") / "host-jobs"
+LEAVE = "leave"
 _ALIVE_WITHIN = timedelta(seconds=15)
 _MAX_REQUEST_BYTES = 256 * 1024
 _ID = r"^[0-9a-f]{32}$"
@@ -108,7 +109,10 @@ def ask(root: Path, kind: str, details: dict[str, Any], asked_by: str) -> Job:
 def helper_state(root: Path) -> HelperState | None:
     """What the process on the host last said about itself."""
     with contextlib.suppress(OSError, ValidationError):
-        return HelperState.model_validate_json((root / RECORDS / "helper.json").read_text("utf-8"))
+        text = (root / RECORDS / "helper.json").read_text("utf-8")
+        state = HelperState.model_validate_json(text)
+        state.leaving = state.leaving or was_asked_to_leave(root, state.process)
+        return state
     return None
 
 
@@ -171,11 +175,39 @@ def _waiting(path: Path) -> Job | None:
 # -- answering, on the host -------------------------------------------------------
 
 
-def read_request(path: Path) -> Request | None:
-    """A request, or None when the file is not one. A link is never followed."""
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+_NO_LINKS = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+
+
+@contextlib.contextmanager
+def _request_folder(root: Path) -> Generator[tuple[Path, int | None]]:
+    """The folder of requests, held open so that nobody can swap it for another.
+
+    A container can write to it, and to the folder above it. With a link in their
+    place the host would read, and delete, files of the container's choosing.
+    """
+    if os.open not in os.supports_dir_fd:
+        at = root
+        for part in REQUESTS.parts:
+            at = at / part
+            if at.is_symlink() or at.is_junction():
+                raise NotADirectoryError(at)
+        yield at, None
+        return
+    handle = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
     try:
-        with os.fdopen(os.open(path, flags), "rb") as file:
+        for part in REQUESTS.parts:
+            inner = os.open(part, _NO_LINKS | os.O_DIRECTORY, dir_fd=handle)
+            os.close(handle)
+            handle = inner
+        yield Path(), handle
+    finally:
+        os.close(handle)
+
+
+def read_request(path: Path, *, folder: int | None = None) -> Request | None:
+    """A request, or None when the file is not one. A link is never followed."""
+    try:
+        with os.fdopen(os.open(path, _NO_LINKS, dir_fd=folder), "rb") as file:
             content = file.read(_MAX_REQUEST_BYTES + 1)
         if len(content) > _MAX_REQUEST_BYTES:
             return None
@@ -185,11 +217,39 @@ def read_request(path: Path) -> Request | None:
     return request if request.id == path.stem else None
 
 
-def requests(root: Path) -> Iterator[tuple[Path, Request | None]]:
-    """What is waiting for the host, the oldest first."""
-    found = [(path, read_request(path)) for path in (root / REQUESTS).glob("*.json")]
+def requests(root: Path) -> Iterator[tuple[str, Request | None]]:
+    """The files that wait for the host by name, the oldest request first."""
+    found: list[tuple[str, Request | None]] = []
+    with (
+        contextlib.suppress(OSError),
+        _request_folder(root) as (base, folder),
+        os.scandir(base if folder is None else folder) as entries,
+    ):
+        found = [
+            (entry.name, read_request(base / entry.name, folder=folder))
+            for entry in entries
+            if entry.name.endswith(".json")
+        ]
     epoch = datetime.min.replace(tzinfo=UTC)
     yield from sorted(found, key=lambda item: item[1].asked_at if item[1] else epoch)
+
+
+def discard(root: Path, name: str) -> None:
+    """Delete a request that was taken, or that is none."""
+    with contextlib.suppress(OSError), _request_folder(root) as (base, folder):
+        os.unlink(base / name, dir_fd=folder)
+
+
+def ask_to_leave(root: Path, process: int) -> None:
+    """Leave word for the helper that it can go. A signal would end it at once on Windows."""
+    write_private(root / RECORDS / LEAVE, str(process))
+
+
+def was_asked_to_leave(root: Path, process: int) -> bool:
+    """Whether someone left word for this very process."""
+    with contextlib.suppress(OSError):
+        return (root / RECORDS / LEAVE).read_text("utf-8") == str(process)
+    return False
 
 
 def keep(root: Path, job: Job) -> None:

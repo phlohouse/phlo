@@ -64,6 +64,7 @@ class Helper:
         self._close_left_open()
         while (self.root / ".phlo").is_dir():
             self._finish()
+            self.leaving = self.leaving or store.was_asked_to_leave(self.root, os.getpid())
             if not self.leaving:
                 self._take()
             elif not self._running:
@@ -112,10 +113,10 @@ class Helper:
                 old.unlink(missing_ok=True)
 
     def _take(self) -> None:
-        for path, request in store.requests(self.root):
+        for name, request in store.requests(self.root):
             if request is None:
-                logger.warning("host_job_unreadable", file=path.name)
-                path.unlink(missing_ok=True)
+                logger.warning("host_job_unreadable", file=name)
+                store.discard(self.root, name)
                 continue
             job = store.Job.model_validate({**request.model_dump(), "details": {}})
             try:
@@ -123,7 +124,7 @@ class Helper:
             except ValueError as exc:
                 job.state, job.said, job.finished_at = "refused", str(exc), datetime.now(UTC)
                 store.keep(self.root, job)
-                path.unlink(missing_ok=True)
+                store.discard(self.root, name)
                 continue
             if self._running and (
                 kind.alone
@@ -133,7 +134,7 @@ class Helper:
                 return  # In the order they were asked for.
             job.details = shown(details)
             self._start(job, kind, details)
-            path.unlink(missing_ok=True)
+            store.discard(self.root, name)
 
     def _start(self, job: store.Job, kind: HostJobKind, details: Any) -> None:
         job.state, job.started_at = "running", datetime.now(UTC)
@@ -251,10 +252,8 @@ def ask_to_leave(root: Path) -> bool:
     state = store.helper_state(root)
     if state is None or lock_is_free(root / store.RECORDS / "helper.lock"):
         return False
-    with contextlib.suppress(ProcessLookupError):
-        os.kill(state.process, signal.SIGTERM)
-        return True
-    return False
+    store.ask_to_leave(root, state.process)
+    return True
 
 
 def _wait_for_turn(folder: Path, handle: IO[str]) -> bool:
@@ -279,6 +278,7 @@ def main(arguments: list[str] | None = None) -> int:
     with (folder / "helper.lock").open("a+", encoding="utf-8") as handle:
         if not _wait_for_turn(folder, handle):
             return 0
+        (folder / store.LEAVE).unlink(missing_ok=True)
         helper = Helper(root)
         signal.signal(signal.SIGTERM, helper.leave)
         signal.signal(signal.SIGINT, helper.leave)

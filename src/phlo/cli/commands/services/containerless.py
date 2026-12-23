@@ -312,6 +312,9 @@ class ProcessStack:
         """Restart ``services`` with the project's present settings."""
         from phlo.secret_rotation import RotationError
 
+        if not services:
+            return  # To stop and start, no name at all means every service.
+
         try:
             # Progress goes to standard error: standard output may be a JSON result.
             with redirect_stdout(sys.stderr):
