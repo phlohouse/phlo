@@ -1,7 +1,5 @@
 """Keep nightly maintenance separate from immutable candidate acceptance."""
 
-import json
-import os
 import shlex
 import subprocess
 from pathlib import Path
@@ -95,100 +93,6 @@ def _nightly_status_step(name: str) -> dict:
     return next(step for step in nightly["jobs"]["nightly-status"]["steps"] if step["name"] == name)
 
 
-def _platform_jobs(tmp_path, jobs: list[dict]) -> dict[str, str]:
-    """Put a fake gh on PATH that answers the run's jobs, as the API does."""
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    payload = tmp_path / "jobs.json"
-    # GitHub lists every step of every job, which is too long for one argument.
-    steps = [{"name": "Run a step", "conclusion": "success", "number": n} for n in range(30)]
-    others = [
-        {"name": f"nightly / package {n}", "conclusion": "success", "runner_name": "x"}
-        for n in range(90)
-    ]
-    payload.write_text(json.dumps({"jobs": [{**job, "steps": steps} for job in jobs + others]}))
-    fake = bin_dir / "gh"
-    fake.write_text(f'#!/usr/bin/env bash\njq -c "${{@: -1}}" "{payload}"\n')
-    fake.chmod(0o755)
-    return {
-        "PATH": f"{bin_dir}:{os.environ['PATH']}",
-        "GITHUB_OUTPUT": str(tmp_path / "output"),
-        "GITHUB_STEP_SUMMARY": str(tmp_path / "summary"),
-        "GITHUB_REPOSITORY": "phlohouse/phlo",
-        "GITHUB_RUN_ID": "1",
-        "GITHUB_RUN_ATTEMPT": "1",
-        "GH_TOKEN": "unused",
-    }
-
-
-_MACOS = "nightly / platform support / platforms / CLI and workspace tests (macOS, Apple Silicon)"
-
-
-@pytest.mark.parametrize(
-    ("result", "jobs", "expected", "warns"),
-    [
-        ("success", [], "success", False),
-        # No runner ever picked the job up: a capacity problem, not a phlo failure.
-        (
-            "failure",
-            [{"name": _MACOS, "conclusion": "cancelled", "runner_name": ""}],
-            "success",
-            True,
-        ),
-        (
-            "failure",
-            [{"name": _MACOS, "conclusion": "cancelled", "runner_name": None}],
-            "success",
-            True,
-        ),
-        # A job that started and was then cancelled (timeout) still fails.
-        (
-            "failure",
-            [{"name": _MACOS, "conclusion": "cancelled", "runner_name": "GitHub Actions 7"}],
-            "failure",
-            False,
-        ),
-        (
-            "failure",
-            [{"name": _MACOS, "conclusion": "failure", "runner_name": "GitHub Actions 7"}],
-            "failure",
-            False,
-        ),
-        (
-            "failure",
-            [
-                {"name": _MACOS, "conclusion": "cancelled", "runner_name": ""},
-                {
-                    "name": "nightly / platform support / platforms / golden path (arm64 Linux, Docker)",
-                    "conclusion": "failure",
-                    "runner_name": "GitHub Actions 8",
-                },
-            ],
-            "failure",
-            False,
-        ),
-        # Other workflows' jobs never excuse the platform lanes, and no evidence fails closed.
-        (
-            "failure",
-            [{"name": "nightly / full integration", "conclusion": "cancelled", "runner_name": ""}],
-            "failure",
-            False,
-        ),
-        ("cancelled", [], "cancelled", False),
-    ],
-)
-def test_nightly_tolerates_only_an_unacquired_platform_runner(
-    tmp_path, result, jobs, expected, warns
-):
-    step = _nightly_status_step("Tell a missing hosted runner apart from a platform failure")
-    env = _platform_jobs(tmp_path, jobs)
-    env["RESULT"] = result
-    completed = subprocess.run(["bash", "-c", step["run"]], env=env, capture_output=True, text=True)
-    assert completed.returncode == 0, completed.stderr
-    assert (tmp_path / "output").read_text() == f"result={expected}\n"
-    assert ("::warning::No hosted runner picked up" in completed.stdout) is warns
-
-
 @pytest.mark.parametrize(
     ("overrides", "exit_code", "message"),
     [
@@ -204,6 +108,11 @@ def test_nightly_tolerates_only_an_unacquired_platform_runner(
             {"RELEASE_GOLDEN_PATH": "cancelled"},
             1,
             "Required nightly check finished with result: cancelled",
+        ),
+        (
+            {"PLATFORM_SUPPORT": "failure"},
+            1,
+            "Required nightly check finished with result: failure",
         ),
         (
             {"OPERATIONS_EVIDENCE": "skipped"},
@@ -347,3 +256,11 @@ def test_release_smoke_evidence_survives_a_rerun_of_only_the_failed_jobs() -> No
         if "smoke-part-" in str(step.get("with", {}).get("pattern"))
     )
     assert "run_attempt" not in download["with"]["pattern"]
+
+
+def test_no_workflow_waits_for_a_macos_runner() -> None:
+    """GitHub often has no macOS runner free, which left Nightly red with nothing broken."""
+    for path in WORKFLOW_ROOT.glob("*.yml"):
+        for name, job in yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"].items():
+            runners = [job.get("runs-on"), job.get("strategy")]
+            assert "macos" not in str(runners), f"{path.name}: {name}"
