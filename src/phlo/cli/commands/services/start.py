@@ -207,6 +207,7 @@ def _not_ready_in_time(
 ) -> click.ClickException:
     """Name the services that are not ready, and only those."""
     rendered = _format_service_statuses(waiting, statuses)
+    longer = max(600, 2 * timeout_seconds)
     logger.error(
         "services_start_readiness_timeout",
         project_name=project_name,
@@ -217,7 +218,7 @@ def _not_ready_in_time(
         f"services did not become ready within {timeout_seconds:g}s: {rendered}. "
         "Containers were left running for inspection; "
         "`phlo services logs <service>` shows why a service is not ready. "
-        "On a slow machine, allow longer with `phlo services start --ready-timeout 600`.",
+        f"On a slow machine, allow longer with `phlo services start --ready-timeout {longer:g}`.",
         run="phlo services list",
         reason_code="services_not_ready",
     )

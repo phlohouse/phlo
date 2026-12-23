@@ -627,6 +627,7 @@ def test_services_start_ready_timeout_sets_the_readiness_deadline(
 
     assert result.exit_code == 1
     assert "services did not become ready within 600s" in result.output
+    assert "--ready-timeout 1200" in " ".join(result.output.split())
 
 
 def test_get_profile_service_names_returns_profile_services() -> None:

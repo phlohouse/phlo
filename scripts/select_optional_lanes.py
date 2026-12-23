@@ -38,6 +38,9 @@ LANE_PATHS = {
     "ducklake-stack": (
         "packages/phlo-ducklake/**",
         "packages/phlo-duckdb/**",
+        # Its last step asks a question on the Query page, in a browser.
+        "packages/phlo-observatory/src/phlo_observatory/src/routes/_app/query.tsx",
+        "packages/phlo-observatory/src/phlo_observatory/src/components/query/**",
         "scripts/golden_path_ducklake.py",
         "scripts/run_golden_path.py",
         ".github/workflows/ducklake-stack.yml",
