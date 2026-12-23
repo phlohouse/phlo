@@ -202,7 +202,7 @@ Phlo data workflows for {project_name}.
 ## Documentation
 
 - [Phlo Documentation](https://phlohouse.com/docs)
-- [Ingest data guide](https://phlohouse.com/docs/guides/ingest-data)
+- [Write a load in Python](https://phlohouse.com/docs/guides/ingest-data)
 """,
     )
 

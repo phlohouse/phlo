@@ -52,7 +52,7 @@ class DatasetInventory(WireModel):
 def v1_datasets(
     request: Request, limit: int = Query(default=100, ge=1, le=500)
 ) -> DatasetInventory:
-    """Project declarations, not environment materialisations or all stored candidates."""
+    """List the datasets that the project declares."""
     if set(request.query_params) - {"limit"}:
         raise BadInputError(
             "Dataset authority is project-scoped; environment filters are unsupported."

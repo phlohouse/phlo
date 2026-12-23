@@ -17,7 +17,7 @@ The step before all of these is the source. You usually do not control it. It ca
 
 ## An example from the shop
 
-the [course](../learn/index.md) takes one small shop through all four steps:
+The [course](../learn/index.md) takes one small shop through all four steps:
 
 | Step | What happens there |
 | --- | --- |

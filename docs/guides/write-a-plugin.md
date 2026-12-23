@@ -302,4 +302,4 @@ Only declare `phlo/full_refresh` when your run honours it.
 
 - [Choose your stack](choose-your-stack.md) for provider capabilities and service selection.
 - [Plugin API](../reference/plugin-api.md) for plugin base classes and lifecycle interfaces.
-- [Project layout](../reference/project-layout.md) for project-local directories.
+- [Project files and templates](../reference/project-layout.md) for project-local directories.

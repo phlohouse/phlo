@@ -1,6 +1,6 @@
 # Package support
 
-> Generated from `registry/support/v1.json` by `scripts/generate_reference_docs.py`. Do not edit this page directly.
+<!-- Generated from registry/support/v1.json by scripts/generate_reference_docs.py. Do not edit this page directly. -->
 
 Every `phlo-*` package has one of three support statuses. Use this page to decide which packages to rely on.
 

@@ -648,6 +648,7 @@ def _relation(sql: str) -> str:
 
 @router.get("/query/catalog", response_model=QueryCatalog)
 async def v1_query_catalog(request: Request, env: Environment) -> QueryCatalog:
+    """List the schemas and tables that a query can use."""
     workspace = _workspace(request, env)
     relations = _catalog_engine(workspace).catalog_relations(workspace.scope)
     result = await _catalog_read(
@@ -713,7 +714,7 @@ async def v1_query_catalog_objects(
     table: str | None = Query(default=None, max_length=256),
     offset: int = Query(default=0, ge=0, le=_BROWSE_MAX_OFFSET),
 ) -> CatalogObjects:
-    """Browse the lakehouse one level at a time, like a database explorer."""
+    """Browse the databases, schemas and tables one level at a time."""
     workspace = _workspace(request, env, _BROWSE_QUERY, sessions=False)
     relations = _catalog_engine(workspace).catalog_relations(workspace.scope)
     if schema is None and table is not None:
@@ -835,7 +836,7 @@ async def v1_query_catalog_sample(
     schema: str = Query(max_length=256),
     table: str = Query(max_length=256),
 ) -> CatalogSample:
-    """The first rows of a table or view, like Snowsight's data preview."""
+    """Read the first rows of a table or view."""
     workspace = _workspace(request, env, _TABLE_QUERY, sessions=False)
     name = _quoted(workspace.scope, schema, table)
     try:
@@ -917,6 +918,7 @@ async def v1_query_catalog_search(
 
 @router.get("/query/refs", response_model=QueryRefs)
 async def v1_query_refs(request: Request, env: Environment) -> QueryRefs:
+    """Name the branch that queries read."""
     workspace = _workspace(request, env)
     return QueryRefs(
         env=env, items=[QueryRef(env=env, name=workspace.nessie_ref, catalog=workspace.scope)]
@@ -925,6 +927,7 @@ async def v1_query_refs(request: Request, env: Environment) -> QueryRefs:
 
 @router.get("/query/engines", response_model=QueryEngines)
 async def v1_query_engines(request: Request, env: Environment) -> QueryEngines:
+    """Name the engine that runs the queries, and what it can do."""
     workspace = _workspace(request, env)
     engine = workspace.engine
     return QueryEngines(
@@ -948,7 +951,7 @@ async def v1_query_history(
     env: Environment,
     limit: int = Query(default=50, ge=1, le=100),
 ) -> QueryHistoryPage:
-    """Shared completed-execution metadata, never another actor's SQL or results."""
+    """List the queries that finished. Their SQL and rows are left out."""
     target = _target(request, env, allowed_query=frozenset({"env", "limit"}))
     if not get_process_settings().api_database_url:
         return QueryHistoryPage(
@@ -974,6 +977,7 @@ async def v1_query_history(
 async def v1_query_submit(
     request: Request, env: Environment, payload: QueryRequest
 ) -> QuerySessionView:
+    """Run a read-only SQL query."""
     workspace = _prepare_query_attempt(request, env, operation="query.attempt", sql=payload.sql)
     nessie_ref = workspace.nessie_ref
     try:
@@ -1010,6 +1014,7 @@ async def v1_query_submit(
 async def v1_query_explain(
     request: Request, env: Environment, payload: QueryRequest
 ) -> QuerySessionView:
+    """Show how the engine would run a query, without running it."""
     workspace = _prepare_query_attempt(request, env, operation="query.explain", sql=payload.sql)
     nessie_ref = workspace.nessie_ref
     try:
@@ -1072,6 +1077,7 @@ def _session_for_actor(query_id: str, request: Request, env: Environment) -> Que
 
 @router.post("/queries/{query_id}/cancel", response_model=QuerySessionView)
 async def v1_query_cancel(query_id: str, request: Request, env: Environment) -> QuerySessionView:
+    """Stop a query."""
     session = _session_for_actor(query_id, request, env)
     if session.status in {"queued", "running"}:
         _audit_query(
@@ -1092,6 +1098,7 @@ async def v1_query_cancel(query_id: str, request: Request, env: Environment) -> 
     responses={200: {"content": {"text/csv": {"schema": {"type": "string"}}}}},
 )
 async def v1_query_csv(query_id: str, request: Request, env: Environment) -> Response:
+    """Download the rows of a query as CSV."""
     session = _session_for_actor(query_id, request, env)
     if session.status != "completed" or session.result is None:
         raise HTTPException(status_code=409, detail={"error": "query_not_complete"})
@@ -1113,6 +1120,7 @@ async def v1_query_csv(query_id: str, request: Request, env: Environment) -> Res
 
 @router.get("/queries/saved", response_model=SavedQueryPage)
 async def v1_saved_queries(request: Request, env: Environment) -> SavedQueryPage:
+    """List the saved queries."""
     nessie_ref = _workspace(request, env).nessie_ref
     return SavedQueryPage(
         env=env,
@@ -1124,6 +1132,7 @@ async def v1_saved_queries(request: Request, env: Environment) -> SavedQueryPage
 async def v1_saved_query_create(
     request: Request, env: Environment, payload: SavedQueryRequest
 ) -> SavedQuery:
+    """Save a query."""
     if payload.env != env:
         raise HTTPException(status_code=422, detail={"error": "environment_mismatch"})
     workspace = _workspace(request, env)
@@ -1172,6 +1181,7 @@ async def v1_saved_query_create(
 async def v1_saved_query_update(
     query_id: str, request: Request, env: Environment, payload: SavedQueryUpdate
 ) -> SavedQuery:
+    """Change a saved query."""
     if payload.env != env:
         raise HTTPException(status_code=422, detail={"error": "environment_mismatch"})
     workspace = _workspace(request, env)
@@ -1225,6 +1235,7 @@ async def v1_saved_query_update(
 async def v1_saved_query_delete(
     query_id: str, request: Request, env: Environment, payload: SavedQueryDelete
 ) -> Response:
+    """Delete a saved query."""
     if payload.env != env:
         raise HTTPException(status_code=422, detail={"error": "environment_mismatch"})
     nessie_ref = _workspace(request, env).nessie_ref
@@ -1260,4 +1271,5 @@ async def v1_saved_query_delete(
 
 @router.get("/queries/{query_id}", response_model=QuerySessionView)
 async def v1_query_result(query_id: str, request: Request, env: Environment) -> QuerySessionView:
+    """Read the state and the rows of a query."""
     return _query_view(_session_for_actor(query_id, request, env))

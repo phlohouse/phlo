@@ -30,7 +30,7 @@ Nothing measured whether anyone still used the deprecated paths.
 ## Decision
 
 1. **Every deprecation names a removal release and a replacement.** Warnings,
-   the [Python API removal schedule](../../reference/python-api.md#removal-schedule)
+   the [Python API removal schedule](../../reference/python-api.md#names-that-changed)
    and the changelog state the version. Tests audit deprecation sources and public
    compatibility APIs for a named release (`tests/plugins/test_deprecation_release.py`).
 2. **The current deadline is 0.19.0.** Deprecated ingestion aliases,

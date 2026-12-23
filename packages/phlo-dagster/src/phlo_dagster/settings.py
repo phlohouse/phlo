@@ -62,18 +62,17 @@ class DagsterSettings(BaseConfig):
     workflows_path: str = Field(
         default="workflows",
         validation_alias=AliasChoices("PHLO_WORKFLOWS_PATH", "WORKFLOWS_PATH", "workflows_path"),
-        description="Path to user workflows directory (for external projects)",
+        description="Folder with your workflows.",
     )
     phlo_force_in_process_executor: bool = Field(
-        default=False, description="Force use of in-process executor"
+        default=False, description="With true, all the steps of a run share one process."
     )
     phlo_force_multiprocess_executor: bool = Field(
-        default=False, description="Force use of multiprocess executor"
+        default=False, description="With true, each step of a run has its own process."
     )
     phlo_host_platform: str | None = Field(
         default=None,
-        description="Host platform for executor selection (Darwin/Linux/Windows). "
-        "Auto-detected in CLI; set explicitly for daemon/webserver on macOS.",
+        description="The system that the stack runs on: Darwin (macOS), Linux or Windows. Phlo usually works it out.",
     )
 
     @model_validator(mode="after")
@@ -99,77 +98,77 @@ class DagsterProcessSettings(ProcessOverrides):
     phlo_dagster_allowed_service_ids: Annotated[list[str], NoDecode] = Field(
         ["phlo-api"],
         validation_alias="PHLO_DAGSTER_ALLOWED_SERVICE_IDS",
-        description="Comma-separated allowed service callers, stripped with blanks removed; default phlo-api. Explicit blank allows no callers.",
+        description="The services that may call Dagster, separated by commas. An empty value allows none.",
     )
     phlo_dagster_access_token: str | None = Field(
         None,
         validation_alias="PHLO_DAGSTER_ACCESS_TOKEN",
-        description="Dagster access token for CLI operations; no default.",
+        description="Token with which the phlo command signs in to Dagster.",
     )
     phlo_launched_by: str | None = Field(
         None,
         validation_alias="PHLO_LAUNCHED_BY",
-        description="Who ran `phlo materialize` on the host, passed to the launcher it runs in the Dagster container; no default.",
+        description="Set by Phlo: who typed `phlo materialize`.",
     )
     phlo_auto_refresh_contracts: bool = Field(
         False,
         validation_alias="PHLO_AUTO_REFRESH_CONTRACTS",
-        description="Contract refresh opt-in. Stripped lowercase 1/true/yes enable (not on); default disabled.",
+        description="With 1, true or yes, contracts are refreshed when their tables are built.",
     )
     phlo_contract_refresh_selection: str | None = Field(
         None,
         validation_alias="PHLO_CONTRACT_REFRESH_SELECTION",
-        description="Optional selection for automatic contract refresh.",
+        description="The assets whose contracts Phlo refreshes by itself, written as for --select.",
     )
     phlo_dagster_incident_location_env_map: str | None = Field(
         None,
         validation_alias="PHLO_DAGSTER_INCIDENT_LOCATION_ENV_MAP",
-        description="Incident location-to-environment map, validated by the incident sensor.",
+        description="Which environment each Dagster code location belongs to, as JSON, for reporting failed runs.",
     )
     phlo_incident_api_url: str | None = Field(
         None,
         validation_alias="PHLO_INCIDENT_API_URL",
-        description="Incident ingestion API URL; sensor handles absent configuration.",
+        description="Address to which Dagster reports failed runs, so that they become incidents.",
     )
     phlo_observatory_maintenance_execute: bool = Field(
         False,
         validation_alias="PHLO_OBSERVATORY_MAINTENANCE_EXECUTE",
-        description="Maintenance execution opt-in; only exact 1 enables, otherwise dry-run.",
+        description="With 1, planned maintenance changes the tables. Otherwise it only says what it would do.",
     )
     phlo_dagster_oidc_issuer: str | None = Field(
         None,
         validation_alias="PHLO_DAGSTER_OIDC_ISSUER",
-        description="OIDC issuer; stripped, default blank.",
+        description="The sign-in service that a token for Dagster must come from.",
     )
     phlo_dagster_oidc_audience: str | None = Field(
         None,
         validation_alias="PHLO_DAGSTER_OIDC_AUDIENCE",
-        description="OIDC audience; stripped, default blank.",
+        description="The audience that a token for Dagster must name.",
     )
     phlo_dagster_oidc_jwks_url: str | None = Field(
         None,
         validation_alias="PHLO_DAGSTER_OIDC_JWKS_URL",
-        description="OIDC JWKS URL; stripped, default blank.",
+        description="Address of the sign-in service's public keys, for Dagster.",
     )
     phlo_dagster_oidc_ca_file: str | None = Field(
         None,
         validation_alias="PHLO_DAGSTER_OIDC_CA_FILE",
-        description="OIDC CA file; stripped, blank means absent.",
+        description="Certificate file to trust when Dagster talks to the sign-in service.",
     )
     phlo_dagster_oidc_groups_claim: str | None = Field(
         None,
         validation_alias="PHLO_DAGSTER_OIDC_GROUPS_CLAIM",
-        description="OIDC groups claim; default groups, explicit blank preserved.",
+        description="The part of the token that lists a person's groups. Without it, groups.",
     )
     phlo_dagster_oidc_allow_insecure_http: bool = Field(
         False,
         validation_alias="PHLO_DAGSTER_OIDC_ALLOW_INSECURE_HTTP",
-        description="OIDC loopback HTTP opt-in; lowercase true enables, without trimming.",
+        description="With true, allows http instead of https for a sign-in service on this computer.",
     )
     phlo_dagster_oidc_required: bool = Field(
         False,
         validation_alias="PHLO_DAGSTER_OIDC_REQUIRED",
-        description="OIDC-required override; stripped lowercase true enables. Production authorization policy remains independent.",
+        description="With true, Dagster refuses anyone without a token.",
     )
 
     @field_validator("phlo_auto_refresh_contracts", mode="before")
@@ -219,12 +218,12 @@ class WapSensorSettings(BaseSettings):
     cleanup_interval_seconds: int = Field(
         3600,
         validation_alias="PHLO_WAP_CLEANUP_INTERVAL_SECONDS",
-        description="Cleanup sensor interval, int syntax; read at sensor module import.",
+        description="How often Phlo looks for old branches to delete, in seconds.",
     )
     promotion_interval_seconds: int = Field(
         60,
         validation_alias="PHLO_WAP_PROMOTION_INTERVAL_SECONDS",
-        description="Promotion sensor interval, int syntax; read at sensor module import.",
+        description="How often Phlo looks for runs to publish, in seconds.",
     )
 
     @field_validator("cleanup_interval_seconds", "promotion_interval_seconds", mode="before")
@@ -240,12 +239,12 @@ class WapBackfillSettings(BaseSettings):
     timeout_seconds: float = Field(
         3600,
         validation_alias="PHLO_WAP_BACKFILL_TIMEOUT_SECONDS",
-        description="WAP backfill wait timeout; float syntax, no additional range restriction.",
+        description="How long a backfill waits for each partition to be published, in seconds.",
     )
     poll_seconds: float = Field(
         2,
         validation_alias="PHLO_WAP_BACKFILL_POLL_SECONDS",
-        description="WAP backfill polling interval; float syntax, no additional range restriction.",
+        description="How often a backfill looks whether a partition is published, in seconds.",
     )
 
 
@@ -256,17 +255,17 @@ class DagsterOidcTimingSettings(BaseSettings):
     leeway_seconds: int = Field(
         30,
         validation_alias="PHLO_DAGSTER_OIDC_LEEWAY_SECONDS",
-        description="OIDC leeway, integer seconds from 0 through 300; ignored while identity is unconfigured.",
+        description="How many seconds a token may be past its time, because clocks differ. At most 300.",
     )
     jwks_cache_ttl_seconds: int = Field(
         300,
         validation_alias="PHLO_DAGSTER_OIDC_JWKS_CACHE_TTL_SECONDS",
-        description="JWKS cache TTL, integer seconds from 1 through 86400; ignored while identity is unconfigured.",
+        description="How long Dagster keeps the sign-in service's public keys, from 1 to 86400 seconds.",
     )
     refresh_min_interval_seconds: int = Field(
         5,
         validation_alias="PHLO_DAGSTER_OIDC_REFRESH_MIN_INTERVAL_SECONDS",
-        description="JWKS refresh interval, integer seconds from 1 through 300; ignored while identity is unconfigured.",
+        description="The least time between two downloads of the sign-in service's public keys, from 1 to 300 seconds.",
     )
 
     @field_validator(
@@ -297,7 +296,7 @@ class DagsterWebsocketSettings(BaseSettings):
     init_timeout_seconds: float = Field(
         10.0,
         validation_alias="PHLO_DAGSTER_GRAPHQL_WS_INIT_TIMEOUT_SECONDS",
-        description="Websocket connection_init timeout, float seconds greater than 0 and at most 60.",
+        description="How long a browser may take to open a live connection to Dagster, up to 60 seconds.",
     )
 
     @field_validator("init_timeout_seconds", mode="before")

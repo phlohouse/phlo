@@ -246,6 +246,7 @@ async def _preview_readiness(request: Request, env: str, ref: str) -> list[Readi
 
 @router.get("/readiness", response_model=FeatureReadiness)
 async def v1_readiness(request: Request, env: Annotated[Environment, Query()]) -> FeatureReadiness:
+    """Say whether an environment is ready, and what to fix if it is not."""
     try:
         target = _target(request, env)
     except BackendUnavailableError:

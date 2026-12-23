@@ -616,6 +616,7 @@ def sql_rows(deployment: ApiDeploymentSettings) -> Callable[..., Any]:
 
 @router.get("/notebooks", response_model=NotebookList)
 async def v1_notebooks(request: Request, env: Environment) -> NotebookList:
+    """List the notebooks."""
     _target(request, env)
     items, truncated = files.list_notebooks(project_root())
     return NotebookList(
@@ -631,6 +632,7 @@ async def v1_notebooks(request: Request, env: Environment) -> NotebookList:
 
 @router.get("/notebooks/content", response_model=Notebook)
 async def v1_notebook(request: Request, env: Environment, path: str) -> Notebook:
+    """Read one notebook."""
     target = _target(request, env, allowed_query=_PATH_QUERY)
     return _document(request, env, target.nessie_ref, _read(path))
 
@@ -885,6 +887,7 @@ def _protected(deployment: ApiDeploymentSettings) -> set[str]:
 
 @router.get("/notebooks/git", response_model=GitState)
 async def v1_notebook_git(request: Request, env: Environment) -> GitState:
+    """Say which notebooks changed since the last Git commit."""
     _target(request, env)
     deployment = _deployment()
     if not deployment.notebook_git_commit:
@@ -911,6 +914,7 @@ async def v1_notebook_git(request: Request, env: Environment) -> GitState:
 async def v1_notebook_git_commit(
     request: Request, env: Environment, payload: GitCommitRequest
 ) -> GitCommitView:
+    """Commit changed notebooks to Git."""
     _target(request, env)
     deployment = _deployment()
     if not deployment.notebook_git_commit:
@@ -948,6 +952,7 @@ async def v1_notebook_git_commit(
 
 @router.get("/notebooks/kernels", response_model=list[KernelView])
 async def v1_notebook_kernels(request: Request, env: Environment) -> list[KernelView]:
+    """List your running kernels. A kernel is the process that runs a notebook's cells."""
     _target(request, env)
     _require_kernels()
     try:
@@ -1084,6 +1089,7 @@ def _error(message: str, name: str) -> ExecutionResult:
 async def v1_notebook_kernel_run_status(
     request: Request, env: Environment, kernel_id: str, run_id: str
 ) -> RunView:
+    """Read the output of a cell that is running or has finished."""
     record = await _kernel(request, env, kernel_id)
     try:
         return _run_view(REGISTRY.get_run(record, run_id))
@@ -1099,6 +1105,7 @@ def _busy() -> ConflictError:
 async def v1_notebook_kernel_variables(
     request: Request, env: Environment, kernel_id: str
 ) -> KernelVariables:
+    """List the variables in a kernel's memory."""
     record = await _kernel(request, env, kernel_id)
     try:
         items = await REGISTRY.variables(record)
@@ -1136,6 +1143,7 @@ async def v1_notebook_kernel_complete(
 async def v1_notebook_kernel_interrupt(
     request: Request, env: Environment, kernel_id: str
 ) -> KernelView:
+    """Stop the cell that a kernel is running."""
     record = await _kernel(request, env, kernel_id)
     await REGISTRY.interrupt(record)
     _audit(
@@ -1152,6 +1160,7 @@ async def v1_notebook_kernel_interrupt(
 async def v1_notebook_kernel_restart(
     request: Request, env: Environment, kernel_id: str
 ) -> KernelView:
+    """Start a kernel again, with nothing in its memory."""
     record = await _kernel(request, env, kernel_id)
     try:
         record = await REGISTRY.restart(record)
@@ -1169,6 +1178,7 @@ async def v1_notebook_kernel_restart(
 
 @router.delete("/notebooks/kernels/{kernel_id}", status_code=204)
 async def v1_notebook_kernel_stop(request: Request, env: Environment, kernel_id: str) -> Response:
+    """Stop a kernel."""
     record = await _kernel(request, env, kernel_id)
     await REGISTRY.shutdown(record)
     _audit(

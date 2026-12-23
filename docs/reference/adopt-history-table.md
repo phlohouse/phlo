@@ -138,5 +138,5 @@ Leave it as it is, and make a corrected copy:
 ## Related
 
 - [Control how rows are written](../guides/control-how-rows-are-written.md)
-- [The exact rules for history tables](python-api.md#immutable-history-mode)
+- [The exact rules for history tables](load-options.md#keep-every-version)
 - [Manage catalog branches](../guides/manage-catalog-branches-and-migrations.md)

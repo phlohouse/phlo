@@ -195,7 +195,7 @@ def v1_admin_audit_records(
     until: AwareDatetime | None = None,
     signed_only: bool = False,
 ) -> AuditRecordPage:
-    """Search one audit surface, with bounded scanning and result size."""
+    """Search the audit records: who did what, and when."""
     if since is not None and until is not None and since >= until:
         raise HTTPException(status_code=422, detail="since must precede until")
     with _audit_store() as store:
@@ -225,7 +225,7 @@ def v1_admin_audit_records(
 
 @router.get("/admin/audit/verify", response_model=AuditChainVerification)
 def v1_admin_audit_verify(surface: Surface) -> AuditChainVerification:
-    """Verify every record in a surface's chain without returning its hashes."""
+    """Check that nobody changed the audit records."""
     expected_previous = GENESIS_HASH
     cursor: int | None = None
     total = 0
@@ -282,7 +282,7 @@ def v1_admin_audit_export(
     until: AwareDatetime | None = None,
     signed_only: bool = False,
 ) -> StreamingResponse:
-    """Export the same bounded filters as the record list, preserving chain evidence."""
+    """Download the audit records that a search finds."""
     if since is not None and until is not None and since >= until:
         raise HTTPException(status_code=422, detail="since must precede until")
     with _audit_store() as store:

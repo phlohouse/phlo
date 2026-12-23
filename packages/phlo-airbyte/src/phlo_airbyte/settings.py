@@ -26,8 +26,7 @@ class AirbyteSettings(BaseConfig):
     airbyte_api_url: str = Field(
         default=DEFAULT_API_URL,
         description=(
-            "Base URL of Airbyte's public API: https://api.airbyte.com/v1 for Airbyte Cloud, "
-            "your Airbyte's URL followed by /api/public/v1 for a self-managed Airbyte"
+            "Address of Airbyte's API. For Airbyte Cloud, leave it. For your own Airbyte, its address followed by /api/public/v1."
         ),
     )
     airbyte_workspace_id: str | None = Field(

@@ -289,7 +289,7 @@ async def v1_activity_tables(
     team: Annotated[list[str] | None, Query(max_length=100)] = None,
     limit: Annotated[int, Query(ge=1, le=5000)] = 1000,
 ) -> StandingTables:
-    """Which tables the numbers on Home are about."""
+    """List the tables that Observatory's Home page counts."""
     allowed = frozenset({"env", "state", "owned", "team", "limit"})
     target = _target(request, env, allowed_query=allowed)
     scene = await read_scene(request, env, target, 24, allowed)
@@ -516,7 +516,7 @@ async def v1_activity_runs(
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     cursor: Annotated[str | None, Query(max_length=1024)] = None,
 ) -> ActivityRunPage:
-    """The environment's runs, newest first, narrowed the way the runs page narrows them."""
+    """Search the runs, newest first."""
     allowed = frozenset(
         {"env", "hours", "state", "team", "reason", "q", "start", "end", "limit", "cursor"}
     )

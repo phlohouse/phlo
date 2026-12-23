@@ -60,5 +60,5 @@ This lists published tables without an owner, and other gaps. It fails when some
 ## Related
 
 - [Govern a dataset](../guides/govern-a-dataset.md)
-- [Auth and access](../reference/auth-and-access.md) for roles and permissions
+- [Sign-in and permissions](../reference/auth-and-access.md) for roles and permissions
 - [Expose data](../guides/expose-data.md) to let people and programs read a table

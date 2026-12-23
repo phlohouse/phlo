@@ -75,9 +75,18 @@ class AlertingSettings(BaseConfig):
     phlo_alert_email_recipients: list[str] = Field(
         default_factory=list, description="Email recipients for alerts"
     )
-    phlo_alert_qa_email_recipients: list[str] = Field(default_factory=list)
-    phlo_alert_owner_recipients: dict[str, list[str]] = Field(default_factory=dict)
-    phlo_alert_consumer_recipients: dict[str, list[str]] = Field(default_factory=dict)
+    phlo_alert_qa_email_recipients: list[str] = Field(
+        default_factory=list,
+        description="Email addresses of the destination named qa_email, as a JSON list.",
+    )
+    phlo_alert_owner_recipients: dict[str, list[str]] = Field(
+        default_factory=dict,
+        description="Email addresses for each owner, as JSON. An alert sent to owner:NAME goes there.",
+    )
+    phlo_alert_consumer_recipients: dict[str, list[str]] = Field(
+        default_factory=dict,
+        description="Email addresses for each group of readers, as JSON. An alert sent to consumer:NAME goes there.",
+    )
 
 
 @project_root_cached

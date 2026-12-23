@@ -41,7 +41,7 @@ class DbtDescriptionSettings(BaseSettings):
     include_compiled_sql_in_description: bool = Field(
         False,
         validation_alias="PHLO_DBT_INCLUDE_COMPILED_SQL_IN_DESCRIPTION",
-        description="Include compiled SQL in descriptions; stripped lowercase 1/true/yes/y/on enable.",
+        description="With true, a model's description in Dagster has the SQL that dbt made of it.",
     )
 
     @field_validator("include_compiled_sql_in_description", mode="before")
@@ -60,7 +60,7 @@ class DbtTranslatorSettings(DbtDescriptionSettings, BaseSettings):
     compiled_sql_max_bytes: int = Field(
         64000,
         validation_alias="PHLO_DBT_COMPILED_SQL_MAX_BYTES",
-        description="Compiled SQL UTF-8 byte limit. Integer syntax; invalid values warn once and fall back to 64000. Read only for enabled descriptions or metadata; no new range restriction.",
+        description="The longest compiled SQL to show, in bytes.",
     )
 
     @field_validator("compiled_sql_max_bytes", mode="before")
@@ -144,7 +144,7 @@ class DbtSettings(BaseConfig):
 
     dbt_group_execution: bool = Field(
         default=True,
-        description="Build compatible assets together; disable for legacy per-model Dagster op configuration",
+        description="With true, dbt builds models together, which is faster. With false, each model is a step of its own.",
     )
     dbt_query_engine_type: str = Field(
         default="trino",
@@ -192,38 +192,30 @@ class DbtSettings(BaseConfig):
     dbt_keep_build_snapshots: bool = Field(
         default=False,
         description=(
-            "Keep every snapshot a dbt build commits. By default, in a table store "
-            "whose history is lake-wide (DuckLake), the half-built snapshots between "
-            "the states before and after a successful build are expired."
+            "With true, keeps the versions of the lake that a dbt build makes halfway. By default they are removed once the build works. Only a lake with one shared history, such as DuckLake, has them."
         ),
     )
 
     dbt_project_dir: str = Field(
         default="workflows/transforms/dbt",
-        description="Path to dbt project directory",
+        description="Folder of the dbt project.",
     )
     dbt_project_dirs: str = Field(
         default="",
         description=(
-            "Comma-separated list of dbt project directories to activate "
-            "together (multi-project federation). Overrides dbt_project_dir."
+            "Folders of several dbt projects to use together, separated by commas. Wins over DBT_PROJECT_DIR."
         ),
     )
     dbt_namespaced_asset_keys: bool = Field(
         default=False,
         description=(
-            "Prefix dbt-derived asset keys with the dbt project name "
-            "(e.g. sales.deal_pipeline) to prevent cross-domain collisions. "
-            "Recommended when multiple projects are activated."
+            "With true, puts the dbt project's name in front of each asset, such as sales.deal_pipeline. Use it when you have several dbt projects."
         ),
     )
     dbt_shared_schema: bool = Field(
         default=False,
         description=(
-            "Keep the shared dbt_query_schema for every activated project. "
-            "By default, multi-project activation isolates each project in "
-            "its own schema ({project_name}_{schema}) so independent domains "
-            "do not write into the same relations."
+            "With true, all dbt projects write to one schema. By default, each project of several has its own."
         ),
     )
     dbt_manifest_path: str = Field(
@@ -232,7 +224,7 @@ class DbtSettings(BaseConfig):
     )
     dbt_catalog_path: str = Field(
         default="",
-        description="Path to dbt catalog.json for column-level documentation",
+        description="Path to dbt's catalog.json, which has the columns of each table.",
     )
 
     def model_post_init(self, __context: object) -> None:

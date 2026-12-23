@@ -784,6 +784,7 @@ def list_incidents(
     limit: PageLimit = 100,
     cursor: str | None = None,
 ) -> IncidentPage:
+    """List the incidents."""
     _actor(request)
     decoded = _decode_cursor(cursor, env, "incidents")
     with _transaction() as connection, connection.cursor() as cur:
@@ -809,6 +810,7 @@ def list_incidents(
 
 @router.get("/incidents/stats", response_model=IncidentStatsResponse)
 def incident_stats(request: Request, env: Environment = Query()) -> IncidentStatsResponse:
+    """Count the incidents by state."""
     _actor(request)
     with _transaction() as connection, connection.cursor() as cur:
         cur.execute(
@@ -824,6 +826,7 @@ def create_incident(
     idempotency_key: Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=200)],
     env: Environment = Query(),
 ) -> IncidentView:
+    """Open an incident."""
     actor = _actor(request)
     asset_ids = list(dict.fromkeys([body.asset_id, *body.asset_ids]))
     for asset in asset_ids:
@@ -924,6 +927,7 @@ def create_incident(
 
 @router.get("/incidents/{incident_id}", response_model=IncidentView)
 def incident_detail(request: Request, incident_id: str, env: Environment = Query()) -> IncidentView:
+    """Read one incident."""
     _actor(request)
     with _transaction() as connection, connection.cursor() as cur:
         cur.execute(
@@ -942,6 +946,7 @@ def incident_detail(request: Request, incident_id: str, env: Environment = Query
 def incident_timeline(
     request: Request, incident_id: str, env: Environment = Query()
 ) -> IncidentTimelineResponse:
+    """List what happened in an incident, in order."""
     _actor(request)
     with _transaction() as connection, connection.cursor() as cur:
         cur.execute(
@@ -986,6 +991,7 @@ def load_schema_decisions(
 def list_schema_decisions(
     request: Request, incident_id: str, env: Environment = Query()
 ) -> SchemaDecisionPage:
+    """List what was decided about a changed schema."""
     _actor(request)
     with _transaction() as connection, connection.cursor() as cur:
         cur.execute(
@@ -1015,6 +1021,7 @@ def create_schema_decision(
     idempotency_key: Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=200)],
     env: Environment = Query(),
 ) -> SchemaDecision:
+    """Write down what was decided about a changed schema."""
     actor = _actor(request)
     payload = body.model_dump(mode="json")
     action_target = f"incident:{incident_id}:schema-decision"
@@ -1106,6 +1113,7 @@ def update_incident(
     env: Environment = Query(),
     if_match: Annotated[str | None, Header(alias="If-Match")] = None,
 ) -> IncidentView:
+    """Change one incident, for example its state or its owner."""
     actor = _actor(request)
     expected_version = _validate_incident_update(body, if_match)
     with _transaction() as connection, connection.cursor() as cur:
@@ -1283,6 +1291,7 @@ def subscribe_incident(
     env: Environment = Query(),
     subscribed: bool = True,
 ) -> dict[str, Any]:
+    """Follow an incident, or stop following it."""
     actor = _actor(request)
     action_target = f"incident:{incident_id}:subscription"
     payload = {"incident_id": incident_id, "subscribed": subscribed}
@@ -1317,6 +1326,7 @@ def subscribe_incident(
 def list_follow_ups(
     request: Request, incident_id: str, env: Environment = Query()
 ) -> dict[str, Any]:
+    """List what is left to do after an incident."""
     _actor(request)
     with _transaction() as connection, connection.cursor() as cur:
         cur.execute(
@@ -1347,6 +1357,7 @@ def create_follow_up(
     idempotency_key: Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=200)],
     env: Environment = Query(),
 ) -> dict[str, Any]:
+    """Add something to do after an incident."""
     actor = _actor(request)
     action_target = f"incident:{incident_id}:follow-up"
     with _transaction() as connection, connection.cursor() as cur:
@@ -1387,6 +1398,7 @@ def update_follow_up(
     idempotency_key: Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=200)],
     env: Environment = Query(),
 ) -> dict[str, Any]:
+    """Change something that is left to do after an incident."""
     actor = _actor(request)
     action_target = f"incident:{incident_id}:follow-up:{follow_up_id}"
     payload = {"follow_up_id": follow_up_id, "completed": body.completed}
@@ -1411,6 +1423,7 @@ def update_follow_up(
 def get_asset_incident_policy(
     request: Request, asset_id: str, env: Environment = Query()
 ) -> dict[str, Any]:
+    """Read who owns the incidents of one asset, and how fresh it must be."""
     _actor(request)
     with _transaction() as connection, connection.cursor() as cur:
         cur.execute(
@@ -1442,6 +1455,7 @@ def list_asset_incident_policies(
     limit: PageLimit = 100,
     cursor: str | None = None,
 ) -> AssetIncidentPolicyPage:
+    """List who owns the incidents of each asset, and how fresh each must be."""
     _actor(request)
     after_asset_id = _decode_policy_cursor(cursor, env)
     with _transaction() as connection, connection.cursor() as cur:
@@ -1482,6 +1496,7 @@ def put_asset_incident_policy(
     env: Environment = Query(),
     if_match: Annotated[str | None, Header(alias="If-Match")] = None,
 ) -> dict[str, Any]:
+    """Set who owns the incidents of one asset, and how fresh it must be."""
     actor = _actor(request)
     if if_match is None or not if_match.isdecimal():
         raise HTTPException(status_code=428, detail="A numeric If-Match version is required.")
@@ -1526,6 +1541,7 @@ def activity(
     limit: PageLimit = 100,
     cursor: str | None = None,
 ) -> ActivityPage:
+    """Count the runs and tables of the last hours, hour by hour."""
     _actor(request)
     decoded = _decode_cursor(cursor, env, "activity")
     with _transaction() as connection, connection.cursor() as cur:

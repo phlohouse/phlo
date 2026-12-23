@@ -41,60 +41,60 @@ class Settings(BaseConfig):
     phlo_orchestrator: str = Field(
         default="dagster",
         validation_alias=AliasChoices("PHLO_ORCHESTRATOR", "PHLO_ORCHESTRATOR_NAME"),
-        description="Active orchestrator adapter name",
+        description="The package that runs your assets: dagster, airflow or dbos.",
     )
 
     phlo_log_level: str = Field(
         default="WARNING",
-        description="Resolved default log level for Phlo. Telemetry also projects the exact process override alone: absent is blank, stripped uppercase DEBUG preserves framework logs; no dotenv fallback in that projection.",
+        description="The lowest level of log message to show: DEBUG, INFO, WARNING or ERROR.",
     )
     phlo_log_export_level: str | None = Field(
         default=None,
-        description="Lowest log level sent to log destinations that subscribe to Phlo's logs (OpenTelemetry, so ClickStack), when lower than PHLO_LOG_LEVEL; the console and log files keep PHLO_LOG_LEVEL. Unset sends what the console shows. A telemetry service (ClickStack) sets INFO for the services that export to it.",
+        description="The lowest level of log message to send to a monitoring service, when that should be lower than PHLO_LOG_LEVEL. Without it, the service gets what the console shows. ClickStack sets it to INFO.",
     )
     phlo_log_format: str = Field(
         default="auto",
-        description="Log format (auto|json|console)",
+        description="How logs look: console for people, json for programs. auto chooses.",
     )
     phlo_log_router_enabled: bool = Field(
         default=True,
-        description="Emit structured log events to the hook bus",
+        description="With true, log messages also go to hooks, as telemetry.log events.",
     )
     phlo_log_service_name: str = Field(
         default="phlo",
         validation_alias=AliasChoices(
             "PHLO_SERVICE_NAME", "OTEL_SERVICE_NAME", "PHLO_LOG_SERVICE_NAME"
         ),
-        description="Name this process reports itself by in logs, telemetry and OpenTelemetry resources; first present of PHLO_SERVICE_NAME, OTEL_SERVICE_NAME, PHLO_LOG_SERVICE_NAME. Generated service containers set PHLO_SERVICE_NAME to their service name; elsewhere (the host CLI) it is phlo.",
+        description="The name of this process in logs and telemetry. Each service has its own name, and the command you type is phlo. If several of these names are set, the first one in this list is used.",
     )
     phlo_log_file_template: str = Field(
         default=".phlo/logs/{YMD}.log",
-        description="Optional log file path template (empty to disable)",
+        description="Name of the log file, with the date in it. Empty means no file.",
     )
     phlo_environment: str = Field(
         default="dev",
         validation_alias=AliasChoices("PHLO_ENVIRONMENT", "ENVIRONMENT"),
-        description="Runtime environment attached to structured logs; resolved PHLO_ENVIRONMENT then ENVIRONMENT then dev, including project dotenv. Security projects only the exact process PHLO_ENVIRONMENT value, preserving absence/blank and consumer-local dev defaults.",
+        description="The environment that this is, such as dev or prod. It appears in the logs, and production turns on stricter checks.",
     )
     phlo_service_namespace: str = Field(
         default="phlo",
         validation_alias=AliasChoices("PHLO_SERVICE_NAMESPACE", "OTEL_SERVICE_NAMESPACE"),
-        description="Default service namespace attached to observability resources",
+        description="The group that the services belong to in telemetry.",
     )
     phlo_service_version: str | None = Field(
         default=None,
         validation_alias=AliasChoices("PHLO_SERVICE_VERSION", "OTEL_SERVICE_VERSION"),
-        description="Optional default service version attached to observability resources",
+        description="The version of the process in telemetry.",
     )
     phlo_service_instance_id: str | None = Field(
         default=None,
         validation_alias=AliasChoices("PHLO_SERVICE_INSTANCE_ID", "OTEL_SERVICE_INSTANCE_ID"),
-        description="Optional default service instance identifier for observability resources",
+        description="A name for this copy of the process in telemetry, when several run.",
     )
     phlo_project: str | None = Field(
         default=None,
         validation_alias=AliasChoices("PHLO_PROJECT"),
-        description="Optional project identifier attached to observability resources. OpenTelemetry projects the process PHLO_PROJECT override before resolved project/service-name fallback, preserving explicit blank.",
+        description="The project's name in telemetry.",
     )
     phlo_catalog_url: str | None = Field(
         default=None,
@@ -104,32 +104,36 @@ class Settings(BaseConfig):
         default_factory=dict,
         validation_alias=AliasChoices("PHLO_DEFAULT_CAPABILITIES"),
         description=(
-            "Default capability provider names keyed by capability type "
-            "(for example {'table_store': 'iceberg'})"
+            'Which package does each job, when several can, as JSON. For example {"table_store": "iceberg"}.'
         ),
     )
 
-    plugins_enabled: bool = Field(default=True, description="Enable plugin system")
+    plugins_enabled: bool = Field(
+        default=True, description="With false, Phlo loads no plugins at all."
+    )
     plugins_auto_discover: bool = Field(
         default=True,
-        description="Automatically discover plugins from entry points on import",
+        description="With true, Phlo finds the installed plugins by itself.",
     )
     plugins_whitelist: list[str] = Field(
         default_factory=list,
-        description="Whitelist of plugin names to load (empty = all allowed)",
+        description="The only plugins that Phlo may load, as a JSON list of names. Empty means all of them.",
     )
     plugins_blacklist: list[str] = Field(
-        default_factory=list, description="Blacklist of plugin names to exclude"
+        default_factory=list,
+        description="Plugins that Phlo must not load, as a JSON list of names.",
     )
     plugin_registry_url: str = Field(
         default="https://registry.phlohouse.com/plugins.json",
-        description="URL for the plugin registry catalog",
+        description="Address of the list of packages that can be installed.",
     )
     plugin_registry_cache_ttl_seconds: int = Field(
-        default=3600, description="Registry cache TTL in seconds"
+        default=3600,
+        description="How long Phlo keeps the list of packages that can be installed, in seconds.",
     )
     plugin_registry_timeout_seconds: int = Field(
-        default=10, description="Registry fetch timeout in seconds"
+        default=10,
+        description="How long Phlo waits for the list of packages that can be installed, in seconds.",
     )
 
 

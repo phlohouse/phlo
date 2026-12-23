@@ -1,4 +1,4 @@
-"""Project template for the Learn course: an empty project next to a small shop.
+"""Project template for the course on phlohouse.com: an empty project next to a small shop.
 
 ``shop.py`` stands in for the systems a data team loads from. The project gets a
 copy of it, and the first week of what it produces in ``source/``.
@@ -18,7 +18,7 @@ _FIRST_WEEK = ("2025-03-03", "2025-03-09")
 
 
 class OnlineShopTemplate:
-    """Generate the project that the Learn course starts from."""
+    """Generate the project that the course on phlohouse.com starts from."""
 
     metadata = TemplateMetadata(
         name="online-shop",

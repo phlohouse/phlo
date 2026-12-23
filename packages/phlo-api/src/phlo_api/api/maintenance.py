@@ -111,7 +111,7 @@ class MaintenanceStatusSnapshot(BaseModel):
 
 @router.get("/status", response_model=MaintenanceStatusSnapshot)
 def get_maintenance_status() -> MaintenanceStatusSnapshot:
-    """Get maintenance status snapshot from the read model."""
+    """Say when table maintenance last ran, and what it did."""
     try:
         snapshot = _resolve_maintenance_read_model().load_maintenance_status()
         logger.debug("maintenance_status_loaded", operation_count=len(snapshot.operations))
@@ -123,7 +123,7 @@ def get_maintenance_status() -> MaintenanceStatusSnapshot:
 
 @router.get("/metrics", response_class=PlainTextResponse)
 def get_maintenance_metrics() -> PlainTextResponse:
-    """Expose maintenance metrics in Prometheus text format."""
+    """Read the maintenance numbers in Prometheus format."""
     try:
         metrics_payload = _resolve_maintenance_read_model().render_maintenance_prometheus()
         logger.debug("maintenance_metrics_rendered", payload_length=len(metrics_payload))

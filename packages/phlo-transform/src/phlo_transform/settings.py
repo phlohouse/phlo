@@ -20,27 +20,27 @@ class TransformSettings(BaseConfig):
     binary: str | None = Field(
         default=None,
         validation_alias=AliasChoices("PHLO_TRANSFORM_BIN"),
-        description="Path to the phlo-transform executable; overrides project and PATH lookup.",
+        description="The phlo-transform program to use. Wins over the project's own and over PATH.",
     )
     root: str | None = Field(
         default=None,
         validation_alias=AliasChoices("PHLO_TRANSFORM_ROOT"),
-        description="Transform workspace containing phlo.toml; auto-discovered when unset.",
+        description="Folder that has phlo.toml. Without it, Phlo looks for it.",
     )
     adapter: str | None = Field(
         default=None,
         validation_alias=AliasChoices("PHLO_TRANSFORM_ADAPTER"),
-        description="Execution adapter (trino or duckdb); inferred from the query engine when unset.",
+        description="The engine that runs the models: trino or duckdb. Without it, the project's query engine.",
     )
     duckdb_path: str | None = Field(
         default=None,
         validation_alias=AliasChoices("PHLO_TRANSFORM_DUCKDB_PATH"),
-        description="DuckDB database file used when the adapter is duckdb.",
+        description="DuckDB file to use when the engine is duckdb.",
     )
     trino_endpoint: str | None = Field(
         default=None,
         validation_alias=AliasChoices("PHLO_TRANSFORM_TRINO_ENDPOINT"),
-        description="Trino HTTP endpoint; defaults to the resolved query engine.",
+        description="Address of Trino. Without it, the project's own.",
     )
     trino_user: str | None = Field(
         default=None,
@@ -50,12 +50,12 @@ class TransformSettings(BaseConfig):
     trino_password: str | None = Field(
         default=None,
         validation_alias=AliasChoices("PHLO_TRANSFORM_TRINO_PASSWORD"),
-        description="Trino password; prefer the environment over checked-in files.",
+        description="Password for Trino. Do not write it in a file that goes in Git.",
     )
     trino_catalog: str | None = Field(
         default=None,
         validation_alias=AliasChoices("PHLO_TRANSFORM_TRINO_CATALOG"),
-        description="Trino catalog for model targets; defaults to the query engine catalog.",
+        description="The Trino catalogue that models are written to. Without it, the project's own.",
     )
     trino_schema: str | None = Field(
         default=None,
@@ -65,19 +65,18 @@ class TransformSettings(BaseConfig):
     jobs: int = Field(
         default=4,
         validation_alias=AliasChoices("PHLO_TRANSFORM_JOBS"),
-        description="Maximum concurrent model builds.",
+        description="How many models are built at the same time.",
     )
     group_execution: bool = Field(
         default=True,
         validation_alias=AliasChoices("PHLO_TRANSFORM_GROUP_EXECUTION"),
-        description="Run compatible workspace assets together; disable for legacy per-model Dagster op configuration.",
+        description="With true, models are built together, which is faster. With false, each model is a step of its own.",
     )
     asset_key: str = Field(
         default="leaf",
         validation_alias=AliasChoices("PHLO_TRANSFORM_ASSET_KEY"),
         description=(
-            "Asset key shape for workspace models: leaf uses the last dotted "
-            "name segment (dbt-compatible); logical keeps the namespace prefix."
+            "How assets are named after models: leaf uses only the last part of the name, as dbt does, and logical uses the whole name."
         ),
     )
     state_url: str | None = Field(
@@ -91,7 +90,7 @@ class TransformSettings(BaseConfig):
     timeout_seconds: float = Field(
         default=900.0,
         validation_alias=AliasChoices("PHLO_TRANSFORM_TIMEOUT_SECONDS"),
-        description="Upper bound for one phlo-transform command.",
+        description="How long one phlo-transform command may take, in seconds.",
     )
 
     @property

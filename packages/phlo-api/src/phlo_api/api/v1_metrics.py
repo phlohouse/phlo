@@ -272,6 +272,7 @@ def metric_sql(record: MetricRecord, group_by: list[str]) -> str:
 async def v1_metric_models(
     request: Request, env: Environment = Query(), include_archived: bool = Query(False)
 ) -> MetricInventory:
+    """List the metrics that were made in Observatory."""
     target = _target(request, env, allowed_query=frozenset({"env", "include_archived"}))
     scoped = Request({**request.scope, "query_string": urlencode({"env": env}).encode()})
     records = _records(env, target.nessie_ref)
@@ -313,6 +314,7 @@ async def _inventory_item(
 async def v1_metric_model(
     request: Request, model_id: ModelId, env: Environment = Query()
 ) -> MetricInventoryItem:
+    """Read one metric."""
     record = await _record(request, env, model_id)
     return await _inventory_item(request, env, record)
 
@@ -391,6 +393,7 @@ async def _write(request: Request, env: Environment, payload: MetricWrite) -> Me
 async def v1_metric_model_create(
     request: Request, payload: MetricWrite, env: Environment = Query()
 ) -> MetricRecord:
+    """Make a metric."""
     if payload.expected_version != 0:
         raise UnprocessableInputError("New metric models require expected_version zero.")
     return await _write(request, env, payload)
@@ -400,6 +403,7 @@ async def v1_metric_model_create(
 async def v1_metric_model_update(
     request: Request, model_id: ModelId, payload: MetricWrite, env: Environment = Query()
 ) -> MetricRecord:
+    """Change one metric."""
     if model_id != payload.model_id or payload.expected_version < 1:
         raise UnprocessableInputError("Updates require the matching model ID and current version.")
     return await _write(request, env, payload)
@@ -466,6 +470,7 @@ async def _set_status(
 async def v1_metric_model_archive(
     request: Request, model_id: ModelId, payload: MetricLifecycleWrite, env: Environment = Query()
 ) -> MetricRecord:
+    """Put a metric away. You can restore it."""
     return await _set_status(request, env, model_id, payload, "archived")
 
 
@@ -473,6 +478,7 @@ async def v1_metric_model_archive(
 async def v1_metric_model_restore(
     request: Request, model_id: ModelId, payload: MetricLifecycleWrite, env: Environment = Query()
 ) -> MetricRecord:
+    """Bring back a metric that was put away."""
     return await _set_status(request, env, model_id, payload, "draft")
 
 
@@ -480,7 +486,7 @@ async def v1_metric_model_restore(
 async def v1_metric_model_reclaim(
     request: Request, model_id: ModelId, payload: MetricReclaimWrite, env: Environment = Query()
 ) -> MetricTombstone:
-    """Compact an archived definition, retaining its identity and durable evidence forever."""
+    """Delete the text of a metric that was put away, and keep its record."""
     _target(request, env)
     try:
         original = await _record(request, env, model_id)
@@ -547,6 +553,7 @@ async def v1_metric_model_reclaim(
 async def v1_metric_model_export(
     request: Request, model_id: ModelId, env: Environment = Query()
 ) -> MetricExport:
+    """Download the definition of one metric."""
     record = await _record(request, env, model_id)
     await enforce_http_operation(
         request, HTTP_ROUTE_MANIFEST["v1_asset_detail"], {"asset_id": record.asset_id}
@@ -570,6 +577,7 @@ async def v1_metric_model_export(
 async def v1_metric_model_preview(
     request: Request, model_id: ModelId, payload: MetricPreviewRequest, env: Environment = Query()
 ) -> MetricPreview:
+    """Show the SQL that one metric becomes."""
     record = await _record(request, env, model_id)
     if record.status == "archived":
         raise ConflictError("Restore the archived metric model before previewing.")
