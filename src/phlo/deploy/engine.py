@@ -499,9 +499,16 @@ def _check(deployment: Deployment, target: LiveVersion, *, packages: bool) -> in
     links: list[Path] = []
     try:
         _git(
-            root, "worktree", "add", "--quiet", "--detach", "--force", str(copy), target.commit,
+            root,
+            "worktree",
+            "add",
+            "--quiet",
+            "--detach",
+            "--force",
+            str(copy),
+            target.commit,
             what=f"Copying {target.label}",
-        )  # fmt: skip
+        )
         links = _share_local_files(root, copy)
         python = deployment.python
         if packages:
