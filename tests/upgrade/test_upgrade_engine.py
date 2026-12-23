@@ -36,7 +36,7 @@ from phlo.upgrade.migrations import (
     discover_adoptions,
     discover_migrations,
 )
-from phlo.upgrade.overview import _with_diff, note_newest, overview
+from phlo.upgrade.overview import _past, _with_diff, note_newest, overview
 
 OLD = {"phlo": "0.19.0", "phlo-dagster": "0.19.0"}
 ADOPTIONS = (
@@ -1403,6 +1403,22 @@ def test_a_failed_start_says_which_service_and_its_last_words(ctx, project, stac
     assert load_journal(project, plan.token).error == (
         "trino did not start. The last lines of its log:\ncannot read the new settings"
     )
+
+
+@pytest.mark.parametrize(
+    ("states", "can_go_back"),
+    [
+        (["applied", "applied"], [False, True]),
+        (["applied", "rolled_back"], [True, False]),
+        (["rollback_failed", "rolled_back"], [False, False]),
+        (["applied", "failed"], [False, True]),
+        (["rollback_failed", "planned"], [True, False]),
+    ],
+)
+def test_only_the_last_upgrade_in_place_can_be_undone(project, states, can_go_back) -> None:
+    history = [{"token": f"{number}", "state": state} for number, state in enumerate(states)]
+    past = _past(project, history)
+    assert [upgrade["can_go_back"] for upgrade in reversed(past)] == can_go_back
 
 
 def _overview(project, stack) -> dict:

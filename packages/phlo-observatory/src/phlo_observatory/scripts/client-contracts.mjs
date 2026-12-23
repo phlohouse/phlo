@@ -230,8 +230,15 @@ function dereference(schema, document) {
     .reduce((node, key) => node[key], document)
 }
 
+const saysNothing = (schema) =>
+  !['type', 'anyOf', 'allOf', 'oneOf', 'enum', 'const'].some(
+    (key) => key in schema,
+  )
+
 function compatible(api, client, document, location) {
   api = dereference(api, document)
+  // The API passes on what a command said, so it promises nothing about it.
+  if (saysNothing(api)) return
   if (api.anyOf) {
     for (const option of api.anyOf)
       compatible(option, client, document, location)
@@ -284,10 +291,20 @@ function compatible(api, client, document, location) {
     compatible(api.items ?? {}, client.items, document, `${location}[]`)
 }
 
-export function checkContract(document, contract) {
-  const path = Object.keys(document.paths).find(
-    (path) => normalize(path) === contract.path,
+/** Whether a call names the value of a route's parameter, as in host-looks/backups.look. */
+function fills(route, called) {
+  const [parts, words] = [route, called].map((path) => path.split('/'))
+  return (
+    parts.length === words.length &&
+    parts.every((part, at) => part === words[at] || /^{.+}$/.test(part))
   )
+}
+
+export function checkContract(document, contract) {
+  const paths = Object.keys(document.paths)
+  const path =
+    paths.find((path) => normalize(path) === contract.path) ??
+    paths.find((path) => fills(path, contract.path))
   assert(path, `${contract.file}: API route missing ${contract.path}`)
   const operation = document.paths[path][contract.method]
   assert(

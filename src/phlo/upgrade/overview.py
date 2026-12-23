@@ -56,7 +56,7 @@ def overview(project_dir: Path, stack: Stack | None = None) -> dict[str, Any]:
         "plan": {**_what_changes(plan), "not_answering": _not_answering(plan, stack)}
         if plan
         else None,
-        "upgrades": [_how_it_went(root, item) for item in reversed(history)][:_SHOWN],
+        "upgrades": _past(root, history)[:_SHOWN],
     }
 
 
@@ -145,7 +145,21 @@ def _not_answering(plan: UpgradePlan, stack: Stack | None) -> list[str]:
         return []
 
 
-def _how_it_went(root: Path, item: dict[str, Any]) -> dict[str, Any]:
+def _past(root: Path, history: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """How each upgrade went, newest first. Only the last one still in place can be undone."""
+    past: list[dict[str, Any]] = []
+    started = in_place = False
+    for item in reversed(history):
+        state = item["state"]
+        # One that failed is over once another was started after it.
+        open_to_undo = state == "applied" or (state in _CAN_GO_BACK and not started)
+        past.append(_how_it_went(root, item, can_go_back=open_to_undo and not in_place))
+        started = started or state not in {"planned", "aborted"}
+        in_place = in_place or open_to_undo
+    return past
+
+
+def _how_it_went(root: Path, item: dict[str, Any], *, can_go_back: bool) -> dict[str, Any]:
     journal = load_journal(root, item["token"]) or UpgradeJournal(token=item["token"])
     return {
         **item,
@@ -154,5 +168,5 @@ def _how_it_went(root: Path, item: dict[str, Any]) -> dict[str, Any]:
         "error": journal.error,
         "not_started": journal.not_started,
         "tables_checked": len(journal.table_counts) if journal.table_counts else None,
-        "can_go_back": item["state"] in _CAN_GO_BACK,
+        "can_go_back": can_go_back,
     }
