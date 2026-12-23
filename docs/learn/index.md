@@ -1,41 +1,40 @@
-# Learn Phlo from first principles
+# Learn Phlo by building a lakehouse for a shop
 
-This series explains how data gets from where it is made to where people use it, for readers who have not done this before. It uses one small project all the way through. Each page explains one idea, then has you try it.
+In this course you build one project from an empty folder to something a company could use every day. It loads the data of an online shop, turns it into tables that answer questions, runs by itself every morning, and tells you when something is wrong.
 
-You do not need to know anything about data engineering. It helps if you can read a little Python and SQL and are comfortable typing commands.
+Each chapter takes 20 to 40 minutes. You run every step yourself, and you see here what should come back. You need to read a little Python and SQL. You do not need to know anything about data engineering, because each idea is explained where you need it.
 
-Each page ends with links to the [concept pages](../concepts/data-engineering-lifecycle.md), which say more about the ideas behind it.
+![The shop's database and the payment company's files are loaded into raw tables. They become the silver tables orders and order_items, and then the gold tables fct_sales, dim_customers and dim_products, which answer questions about revenue.](../images/online-shop.svg)
 
-If you already know these ideas and want steps for a task, use the [guides](../guides/ingest-data.md).
+## The shop
 
-## Before you start
+The shop sells teapots, tea and notebooks to twelve customers. Its data is in two places, as it is in most companies:
 
-Do [Build your first pipeline](../getting-started/first-pipeline.md). It takes about ten minutes and creates the project that every page here uses. Leave the services running.
+- **The shop's own database** has its customers, products, orders, and the items in each order. It holds only how things are *now*. When a customer moves, the old address is gone.
+- **A payment company** sends one CSV file for each day.
 
-To come back later, open a terminal in the project's folder and start them again:
+The owner wants to know what the shop earns, per day, per product category and per city. That sounds like one query. On the way you meet the things that make it a job: orders that are sent back days later, customers who move, files that do not arrive, and numbers that do not agree.
 
-```bash
-cd my-lakehouse
-uv run phlo services start
-```
+The shop is a small Python script, so you can let it trade for a day, a week or a month whenever you like. It always makes up the same orders for the same dates, so your numbers will match the ones on these pages.
 
-## The pages
+## The chapters
 
-Read them in order the first time. Each takes about five minutes, plus the time to try things.
-
-| Page | What you learn |
+| Chapter | At the end you have |
 | --- | --- |
-| 1. [What data engineering is](01-what-data-engineering-is.md) | Why copying data is not enough |
-| 2. [Your first Phlo project](02-your-first-phlo-project.md) | What the files and services in your project are for |
-| 3. [Ingestion with dlt](03-ingestion-with-dlt.md) | How to load data, and load it again safely |
-| 4. [Tables with Iceberg and Nessie](04-tables-with-iceberg-and-nessie.md) | How tables keep their history, and how to try a change on a copy |
-| 5. [Orchestration with Dagster](05-orchestration-with-dagster.md) | How to run things in order and on time |
-| 6. [Transformation with dbt](06-transformation-with-dbt.md) | How to turn loaded data into useful tables with SQL |
-| 7. [Quality with Pandera](07-quality-with-pandera.md) | How to stop bad data |
-| 8. [Schema evolution and contracts](08-schema-evolution-and-contracts.md) | How to change a table without breaking things for others |
-| 9. [Observability](09-observability.md) | How to see what is going on |
-| 10. [Incidents and debugging](10-incidents-and-debugging.md) | What to do when it breaks |
-| 11. [Performance and cost](11-performance-and-cost.md) | How to make it faster |
-| 12. [Extending Phlo](12-extending-phlo.md) | How to add something Phlo does not have |
+| 1. [Load the shop's data](load-the-shop.md) | Five tables with a week of orders, checked, without duplicates and without readable email addresses |
+| 2. [Turn it into answers](turn-it-into-answers.md) | Clean tables, a star schema that remembers where customers lived, and one definition of revenue |
+| 3. [Run it every day](run-it-every-day.md) | A project that loads and rebuilds itself each morning, with a web page to watch it |
+| 4. [When the data goes wrong](when-the-data-goes-wrong.md) | Five real failures found, understood and repaired |
 
-Start with [What data engineering is](01-what-data-engineering-is.md).
+Do them in order. Each one continues with the project from the one before.
+
+The finished project is in [`examples/online-shop`](../../examples/online-shop/), in case you want to compare.
+
+## What you need
+
+- [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs Python and Phlo for you.
+- About 2 GB of free disk space.
+
+You do not need Docker. The project uses a *puddle*, the smallest of Phlo's three [stacks](../guides/choose-your-stack.md#pick-a-stack), which runs on your own machine without any services. Your code stays the same when you move it to a larger one later.
+
+Start with [Load the shop's data](load-the-shop.md).

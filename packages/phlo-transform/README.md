@@ -61,6 +61,10 @@ default_materialization = "table"
 # Optional: keep ingestion -> transform dependency edges in the orchestrator.
 [phlo_transform.sources]
 "raw.orders" = "sling_orders"
+
+# Optional: rebuild models on a schedule (UTC), by name or pattern.
+[phlo_transform.schedules]
+"*" = "0 6 * * *"
 ```
 
 Discovery checks `PHLO_TRANSFORM_ROOT`, then `transforms/`,

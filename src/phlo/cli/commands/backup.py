@@ -427,14 +427,16 @@ def schedule_group() -> None:
 def schedule_enable(expression: str | None, output_json: bool) -> None:
     """Install the schedule and record it as backup.schedule in phlo.yaml."""
     from phlo.backup import cron, schedule
+    from phlo.backup.stack import StackError, require_containers
 
     config = _backup_config()
     expression = expression or config.schedule or "0 2 * * *"
     try:
         expression = cron.parse(expression).expression
-        _set_backup_setting("schedule", expression)
+        require_containers(Path.cwd())
         entry = schedule.install(Path.cwd(), expression)
-    except (cron.CronError, schedule.ScheduleError, OSError) as exc:
+        _set_backup_setting("schedule", expression)
+    except (cron.CronError, schedule.ScheduleError, StackError, OSError) as exc:
         raise _fail(exc) from exc
     data = {"schedule": expression, "scheduler": entry.scheduler, "entry": entry.entry}
     if output_json:

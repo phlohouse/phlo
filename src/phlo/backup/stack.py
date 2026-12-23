@@ -84,17 +84,22 @@ def _read_backend_name(project_dir: Path) -> str | None:
     return None
 
 
+def require_containers(project_dir: Path) -> None:
+    """Refuse a project without containers, whose backup is a copy of its folder."""
+    if _read_backend_name(project_dir) == "none":
+        raise StackError(
+            "This project runs without containers, so its data is ordinary files in the "
+            "project folder. Run `phlo services stop`, then copy the folder."
+        )
+
+
 class ComposeStack:
     """A project's Compose stack, addressed only through its files on disk."""
 
     def __init__(self, project_dir: Path, *, backend: ContainerBackend | None = None) -> None:
         self.project_dir = Path(project_dir).resolve()
         self.phlo_dir = self.project_dir / ".phlo"
-        if _read_backend_name(self.project_dir) == "none":
-            raise StackError(
-                "This project runs without containers, so its data is ordinary files in the "
-                "project folder. Run `phlo services stop`, then copy the folder."
-            )
+        require_containers(self.project_dir)
         if not (self.phlo_dir / "docker-compose.yml").is_file():
             raise StackError(
                 f"{self.project_dir} has no .phlo/docker-compose.yml. "

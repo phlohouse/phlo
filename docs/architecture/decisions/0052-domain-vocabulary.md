@@ -61,7 +61,7 @@ Rules for new code and docs:
 - The Jobs presentation change preserves existing route contracts. Dataset
   production models and fields use canonical names, with old names deprecated
   until 0.19.0 under the public-name process from #997. The
-  [compatibility inventory](../../reference/public-name-compatibility.md)
+  [compatibility inventory](https://github.com/phlohouse/phlo/blob/2f995a7b7f8f5c81afbd2415c6b9b707b1ab31ab/docs/reference/public-name-compatibility.md)
   records each replacement and the provider or persisted contracts retained
   deliberately. Production stages do not become jobs or publication state.
 - [Service topology ownership](../service-topology.md#typed-authority-and-projections)

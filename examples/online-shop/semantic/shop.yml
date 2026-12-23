@@ -1,0 +1,41 @@
+semantic_models:
+  - name: sales
+    description: One row per item sold.
+    table: gold.fct_sales
+    entities:
+      - {name: item, type: primary, expr: item_id}
+      - {name: product, type: foreign, expr: product_id}
+      - {name: customer, type: foreign, expr: customer_version_id}
+    dimensions:
+      - {name: ordered_on, type: time, type_params: {time_granularity: day}}
+      - {name: returned}
+    measures:
+      - {name: amount_kept, agg: sum, expr: amount}
+      - {name: orders, agg: count_distinct, expr: order_id}
+
+  - name: products
+    table: gold.dim_products
+    entities:
+      - {name: product, type: primary, expr: product_id}
+    dimensions:
+      - {name: category}
+
+  - name: customers
+    table: gold.dim_customers
+    entities:
+      - {name: customer, type: primary, expr: version_id}
+    dimensions:
+      - {name: city}
+
+metrics:
+  - name: revenue
+    label: Revenue
+    description: What customers paid, without the orders they sent back.
+    type: simple
+    type_params: {measure: amount_kept}
+    filter: "not returned"
+  - name: orders
+    label: Orders
+    description: Orders placed, returned or not.
+    type: simple
+    type_params: {measure: orders}

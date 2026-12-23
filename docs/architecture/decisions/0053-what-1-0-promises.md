@@ -84,7 +84,7 @@ The 1.0 promise does not cover:
 
 All remaining `/api/observatory` endpoints (67 at `d1529bd6`) are removed in `0.20.0`, after `0.19.0` has announced every route with its replacement. Amended 2026-11-01: the deletion does not ship in `1.0.0` itself. It ships in the release that starts the candidate line, so the build that runs the maintainer's deployment for 7 days under decision 7 is a build without the routes. The routes are not frozen under the promise.
 
-Removal follows the [phase-0 classification](../unified-api-phase-0.md) and the ["Remaining legacy consumers"](../../reference/unified-api-remaining-acceptance.md#remaining-legacy-consumers) inventory:
+Removal follows the [phase-0 classification](https://github.com/phlohouse/phlo/blob/2f995a7b7f8f5c81afbd2415c6b9b707b1ab31ab/docs/architecture/unified-api-phase-0.md) and the ["Remaining legacy consumers"](https://github.com/phlohouse/phlo/blob/2f995a7b7f8f5c81afbd2415c6b9b707b1ab31ab/docs/reference/unified-api-remaining-acceptance.md#remaining-legacy-consumers) inventory:
 
 1. Each capability classified as `Keep` or `Migrate` gets a canonical `/api/v1` resource first. This includes capabilities that have no v1 resource today: extension manifests, extension assets and settings, package installation, operations and agent context, aggregate quality, asset partitions, asset-graph neighbours, schema diff, and search.
 2. Every first-party consumer migrates to those resources. This includes `phlo-mcp` (`packages/phlo-mcp/src/phlo_mcp/api_client.py`) and every URL producer, such as the `assets_base_path` that `observatory_api/extensions.py` advertises.
@@ -106,7 +106,7 @@ A covered public name is removed only after a documented deprecation that meets 
 
 - The deprecation ships in a release at least one minor release before the removing major release.
 - The deprecation names the replacement and the removal release, both in the runtime warning or OpenAPI `deprecated` marker and in the [removal schedule](../../reference/python-api.md#removal-schedule).
-- The deprecation cites usage evidence: a compatibility counter, as in the [public-name compatibility inventory](../../reference/public-name-compatibility.md), or a recorded consumer migration. Disabled telemetry or a zero counter alone does not prove that no consumers remain.
+- The deprecation cites usage evidence: a compatibility counter, as in the [public-name compatibility inventory](https://github.com/phlohouse/phlo/blob/2f995a7b7f8f5c81afbd2415c6b9b707b1ab31ab/docs/reference/public-name-compatibility.md), or a recorded consumer migration. Disabled telemetry or a zero counter alone does not prove that no consumers remain.
 
 A change to the run-evidence or configuration schema version ships with a supported forward migration (`phlo migrate`, `phlo config upgrade`, or the ADR 0049 upgrade path) in the same release. A schema change that 1.x cannot read is a major-release change.
 
@@ -205,5 +205,5 @@ Rejected. Parallel work would deliver features sooner. However, each new capabil
 - ADR 0065: Deprecations name a removal release, a replacement and a usage measure. Decision 4 keeps this rule and adds major-only removal for covered names.
 - `registry/support/v1.json` and `registry/support/schema/v1.json`
 - [Support matrix](../../reference/support-matrix.md)
-- [Unified API phase 0](../unified-api-phase-0.md) and [remaining acceptance](../../reference/unified-api-remaining-acceptance.md)
-- [Public name compatibility](../../reference/public-name-compatibility.md)
+- [Unified API phase 0](https://github.com/phlohouse/phlo/blob/2f995a7b7f8f5c81afbd2415c6b9b707b1ab31ab/docs/architecture/unified-api-phase-0.md) and [remaining acceptance](https://github.com/phlohouse/phlo/blob/2f995a7b7f8f5c81afbd2415c6b9b707b1ab31ab/docs/reference/unified-api-remaining-acceptance.md)
+- [Public name compatibility](https://github.com/phlohouse/phlo/blob/2f995a7b7f8f5c81afbd2415c6b9b707b1ab31ab/docs/reference/public-name-compatibility.md)

@@ -496,41 +496,9 @@ supplies both providers can enable SQL authoring through this decorator.
 
 ## Removal schedule
 
-New deprecations use the helpers in `phlo.deprecation` and are recorded in `registry/compatibility/register.json`; the [stability policy](stability-policy.md) lists what is deprecated now and the rules. The tables below are the 0.19.0 removals.
+The [stability policy](stability-policy.md) lists the names that are deprecated now, what replaces them and when they go. A deprecated name still works and prints a warning.
 
-The following deprecated Python names and plugin SDK types were removed in
-0.19.0. The `phlo migrate decorators-2026-05 PATH` codemod remains through at
-least 0.20.0 to rewrite the removed decorator names. Its C901 exception ends
-only when the codemod is removed.
-
-| Removed name | Replacement |
-| --- | --- |
-| `phlo.phlo_ingestion`, `phlo.ingestion.phlo_ingestion`, and the callable `phlo.ingestion(...)` module | `phlo.ingest.dlt` or `phlo.ingest.provider(name)` |
-| `phlo.get_ingestion_assets`, `phlo.ingestion.get_ingestion_assets` | `phlo.ingest.assets("dlt")` |
-| `phlo.phlo_quality`, `phlo.quality.phlo_quality` | `phlo.quality.pandera` or `phlo.quality.provider(name)` |
-| `phlo.backfill` | The `phlo backfill` CLI for partitioned provider assets |
-| `phlo.schedule` | A provider decorator's `cron` argument or native Dagster schedules |
-| `SyncToAsyncIngesterAdapter`, `AsyncToSyncIngesterAdapter`, `SyncToAsyncTransformerAdapter`, `AsyncToSyncTransformerAdapter` | Implement the target sync or async contract directly |
-| `TransformationPlugin` and the `phlo.plugins.transforms` plugin family | `AssetProviderPlugin` or `TransformationProviderPlugin` |
-| Dagster `IngestionEnginePlugin` | Capability specs translated by an orchestrator adapter |
-
-`TransformationProviderPlugin` and `AssetProviderPlugin` remain supported
-provider boundaries.
-
-The Observatory production model aliases, the profile `pipeline` field,
-production `last_run`, and the Dataset `/api/observatory/pipelines` route were
-removed in 0.19.0. The [Dataset production name inventory](public-name-compatibility.md)
-lists each replacement. Replacements describe production stages and operations,
-not jobs or publication transitions. Existing Jobs UI URLs remain supported.
-
-The compatibility paths below were removed in 0.19.0, together with their
-usage counters. Use the replacement.
-
-| Removed compatibility path | Removed counter | Replacement |
-| --- | --- | --- |
-| `PHLO_REGULATED_MODE` environment fallback, the phlo.yaml `regulated_mode` key, and the aliases `is_regulated_mode_enabled`, `PHLO_REGULATED_MODE_ENV`, `get_regulated_mode_config`, `create_regulated_mode_bridge`, `run_regulated_mode_validation`, and `require_regulated_mode_validation` | `phlo.legacy.regulated_mode_env.uses` | `PHLO_REGULATED` or `regulated: true` in `phlo.yaml`; `is_regulated`, `PHLO_REGULATED_ENV`, `get_regulated_config`, `create_regulated_bridge`, `run_regulated_validation`, and `require_regulated_validation`. A `regulated_mode` key now fails phlo.yaml validation, and a set `PHLO_REGULATED_MODE` raises when neither `PHLO_REGULATED` nor explicit configuration decides regulated mode. |
-| Legacy Dagster `.env` and `.env.local` attachment per generated Phlo-dev service | `phlo.legacy.dagster_env_file.uses` | `phlo services migrate` to `overrides/.env` and `secrets/.env`. Generation fails while either legacy file remains; `phlo services migrate` also accepts a project that has only `.env.local`. |
-| Legacy MCP JSONL debug tracing (`--trace-file`, `PHLO_MCP_TRACE_FILE`) and its readers `load_spans` and `render_trace_tree` | `phlo.legacy.mcp_jsonl_span.uses` | `OBSERVE_DRAINS` or `OBSERVE_HTTP_ENDPOINT`. Canonical trace queries remain supported. |
+To rewrite the decorator names that were removed in 0.19.0, such as `phlo_ingestion` and `phlo_quality`, run `phlo migrate decorators-2026-05 PATH` on your project.
 
 ## Contracts
 

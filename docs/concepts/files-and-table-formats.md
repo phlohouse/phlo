@@ -31,7 +31,7 @@ uv run phlo tables history raw.events
 uv run phlo tables inspect raw.events
 ```
 
-[Tables with Iceberg and Nessie](../learn/04-tables-with-iceberg-and-nessie.md) goes through this step by step, with a branch you can change without harm.
+[Try a change on a branch](../guides/manage-catalog-branches-and-migrations.md#try-a-change-on-a-branch) goes through this step by step, on a copy you can change without harm.
 
 ## Old versions take up space
 

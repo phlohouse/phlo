@@ -8,6 +8,8 @@ To change a table's columns, use [Evolve a schema](evolve-a-schema.md) instead.
 
 This needs the Nessie catalogue, which the default stack uses. A new branch copies no data. It starts as another name for the same tables, and stores only what you change.
 
+![The branches main and dev share file A. After two rows are deleted on dev, its table uses file C in place of file B, while main still has all six rows.](../images/branch-of-a-table.svg)
+
 ### 1. Create the branch
 
 Create a small table on `main` first, so there is something to drop later:
@@ -180,4 +182,4 @@ No setting changes the type of an existing column or fills a missing required on
 
 - [Evolve a schema](evolve-a-schema.md) to add, rename or remove columns.
 - [Back up and restore](back-up-and-restore.md) before a change you cannot repeat.
-- [Tables with Iceberg and Nessie](../learn/04-tables-with-iceberg-and-nessie.md) for how branches work.
+- [Files and table formats](../concepts/files-and-table-formats.md) for how a table can have versions.

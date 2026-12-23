@@ -9,13 +9,13 @@
   freshness), [#1198](https://github.com/phlohouse/phlo/pull/1198) (grain and aggregate
   reconciliation rules) and [#1199](https://github.com/phlohouse/phlo/pull/1199)
   (bounded data intervals), all merged 2026-10-26;
-  [research assessment](../../research/ssp-vault-phlo-assessment.md)
+  [research assessment](https://github.com/phlohouse/phlo/blob/2f995a7b7f8f5c81afbd2415c6b9b707b1ab31ab/docs/research/ssp-vault-phlo-assessment.md)
 - Decision owner: Phlo project maintainers
 
 ## Context
 
 Phlo's quality and scheduling contracts described successful execution, not the
-properties of the data. The [research assessment](../../research/ssp-vault-phlo-assessment.md)
+properties of the data. The [research assessment](https://github.com/phlohouse/phlo/blob/2f995a7b7f8f5c81afbd2415c6b9b707b1ab31ab/docs/research/ssp-vault-phlo-assessment.md)
 behind the three pull requests recorded the baseline:
 
 - `SLA` recorded a freshness threshold but not which timestamp it applied to, so

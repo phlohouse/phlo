@@ -6,6 +6,8 @@ A [puddle or a pond](run-a-puddle-or-pond.md) uses DBOS from the start. This gui
 
 This is a preview. See [Limits](#limits).
 
+> Phlo 0.20 does not have DBOS yet. Until the next release, [install the newest version](../getting-started/install.md#use-the-newest-version-before-it-is-released).
+
 ## Start a project
 
 This makes a puddle, which needs no Docker:

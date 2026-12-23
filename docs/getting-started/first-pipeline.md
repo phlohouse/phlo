@@ -71,6 +71,8 @@ uv run phlo services start
 
 `phlo services init` writes the Docker Compose files and generates a password for each service, all under `.phlo/`. You do not edit these files. To read a password, use `uv run phlo secrets get NAME`.
 
+![Dagster runs the files you write. MinIO and Nessie keep the tables. Trino answers questions about them, and Observatory shows them.](../images/project-and-services.svg)
+
 The first start pulls images and can take a few minutes. When it returns, check that everything is healthy:
 
 ```bash
@@ -173,4 +175,4 @@ Run the same partition again. The run should fail validation and name the `value
 - [Ingest data](../guides/ingest-data.md) shows how to pull from a REST API or replicate a database instead of reading a CSV.
 - [Add quality checks](../guides/add-quality-checks.md) shows how to block a bad partition before it is published.
 - [How Phlo works](../concepts/how-phlo-works.md) explains what happened between `phlo materialize` and the table in the catalog.
-- [Learn Phlo from first principles](../learn/index.md) explains the data-engineering ideas behind this project.
+- [Learn Phlo by building a lakehouse for a shop](../learn/index.md) is a course that builds a complete project, from the first load to a daily run.

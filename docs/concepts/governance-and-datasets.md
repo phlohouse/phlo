@@ -47,7 +47,7 @@ A contract is a saved copy of a table's columns and types. Later you compare the
 uv run phlo contracts check --table raw.events --fail-on breaking
 ```
 
-[Schema evolution and contracts](../learn/08-schema-evolution-and-contracts.md) explains this with an example you can try.
+[When the data goes wrong](../learn/when-the-data-goes-wrong.md) has an example you can try, in which a new column appears in the source.
 
 ## Checking that nothing is missing
 

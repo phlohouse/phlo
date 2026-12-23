@@ -12,6 +12,8 @@ A stack is the set of programs that store your tables, run your queries and star
 
 If you are not sure, start with a puddle. [One command](move-between-stacks.md) moves the project to a bigger stack later, with its tables. The code that loads and checks your data is the same on all three.
 
+> Phlo 0.20 does not have the puddle and the pond yet. Until the next release, [install the newest version](../getting-started/install.md#use-the-newest-version-before-it-is-released).
+
 Name the stack when you create the project. Without `--stack`, you get a lake:
 
 ```bash

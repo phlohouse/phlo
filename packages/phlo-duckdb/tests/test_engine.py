@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
+from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
 
@@ -391,3 +394,84 @@ def test_a_store_that_does_not_answer_does_not_show_its_password() -> None:
     with pytest.raises(duckdb.IOException, match="db/lake") as caught:
         engine.attach(cast("duckdb.DuckDBPyConnection", Refused()), store)
     assert "hunter2" not in str(caught.value)
+
+
+@pytest.fixture
+def started(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
+    """Start with no idle DuckDB and record each one that is started."""
+    created: list[str] = []
+    real = engine._start
+
+    def start(attachment: EngineAttachment, directory: str) -> duckdb.DuckDBPyConnection:
+        created.append(directory)
+        return real(attachment, directory)
+
+    monkeypatch.setattr(engine, "_idle", {})
+    monkeypatch.setattr(engine, "_start", start)
+    yield created
+    for idle in engine._idle.values():
+        for conn in idle:
+            conn.close()
+
+
+def test_reads_share_a_duckdb_and_see_new_rows(
+    attachment: EngineAttachment, started: list[str]
+) -> None:
+    db = DuckDBEngine()
+    assert db.query("SELECT count(*) FROM raw.events").rows == [(3,)]
+    db.execute("INSERT INTO raw.events VALUES (4, 'd', 4.0)")
+    started.clear()
+    assert db.query("SELECT count(*) FROM raw.events").rows == [(4,)]
+    assert len(db.preview("raw.events", limit=10).rows) == 4
+    assert db.relation_columns("lake", "raw", "events")[0] == ("id", "INTEGER")
+    assert started == []
+    [[conn]] = engine._idle.values()
+    assert conn.execute(
+        "SELECT count(*) FROM duckdb_databases() WHERE NOT internal"
+    ).fetchall() == [(1,)]
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SET threads = 1",
+        "CREATE TABLE memory.main.left_behind (n INTEGER)",
+        "ATTACH ':memory:' AS left_behind",
+        "SELECT 1; SET threads = 1",
+        "SELECT * FROM missing",
+    ],
+)
+def test_a_duckdb_that_ran_more_than_selects_is_closed(
+    attachment: EngineAttachment, started: list[str], sql: str
+) -> None:
+    with contextlib.suppress(duckdb.Error):
+        DuckDBEngine().query(sql)
+    assert [conn for idle in engine._idle.values() for conn in idle] == []
+
+
+def test_a_failing_read_reports_its_own_error(
+    attachment: EngineAttachment, started: list[str]
+) -> None:
+    with pytest.raises(duckdb.ParserException):
+        DuckDBEngine().query("SELEC 1")
+
+
+def test_every_use_of_the_store_takes_its_turn(
+    attachment: EngineAttachment, started: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    turns: list[str] = []
+
+    @contextlib.contextmanager
+    def turn() -> Iterator[None]:
+        turns.append("start")
+        yield
+        turns.append("end")
+
+    fake = engine.table_store_attachment
+    monkeypatch.setattr(
+        engine, "table_store_attachment", lambda **kwargs: replace(fake(**kwargs), turn=turn)
+    )
+    db = DuckDBEngine()
+    db.query("SELECT 1")
+    db.execute("SELECT 1")
+    assert turns == ["start", "end"] * 2

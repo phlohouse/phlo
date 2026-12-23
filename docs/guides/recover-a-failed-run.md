@@ -94,4 +94,4 @@ curl -X POST "http://localhost:4000/api/v1/runs/<run-id>/retry?env=sandbox" \
 
 - [Monitor and debug](monitor-and-debug.md)
 - [Troubleshoot errors](troubleshoot-errors.md) for each `PHLO-` code
-- [Incidents and debugging](../learn/10-incidents-and-debugging.md) for how to approach an incident
+- [When the data goes wrong](../learn/when-the-data-goes-wrong.md) for five failures and how each was found
