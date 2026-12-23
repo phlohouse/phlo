@@ -136,11 +136,11 @@ def _with_diff(text: str, diff: str) -> str:
 
 def _not_answering(plan: UpgradePlan, stack: Stack | None) -> list[str]:
     """Services that are down already. The upgrade does not wait for them, or mend them."""
-    from phlo.upgrade.engine import ComposeStack, subprocess_runner
+    from phlo.upgrade.engine import ComposeStack, broken_services, subprocess_runner
 
     try:
         stack = stack or ComposeStack(Path(plan.project_root), subprocess_runner)
-        return sorted(stack.wait_healthy(plan.running_services, 0))
+        return broken_services(stack)
     except (UpgradeError, StackError, OSError):
         return []
 

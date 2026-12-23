@@ -756,14 +756,11 @@ def restore_cmd(
         return
     if not backup:
         raise click.ClickException("name the BACKUP to restore, or pass --to TIME")
-    from phlo.backup.checks import check_backup
     from phlo.backup.engine import (
         BackupError,
         StackError,
-        create_backup,
         resolve_backup,
         restore_backup,
-        verify_backup,
     )
 
     try:
@@ -771,53 +768,12 @@ def restore_cmd(
     except BackupError as exc:
         raise _fail(exc) from exc
     if not confirm:
-        verification = verify_backup(set_dir)
-        if not verification.ok or verification.manifest is None:
-            raise click.ClickException(
-                "the backup failed verification:\n  " + "\n  ".join(verification.problems)
-            )
-        manifest = verification.manifest
-        parts = manifest["parts"]
-        summary = {
-            "backup_id": verification.backup_id,
-            "created_at": manifest.get("created_at"),
-            "databases": sorted((parts["postgres"].get("databases") or {}).keys()),
-            "volumes": sorted((parts["volumes"].get("volumes") or {}).keys()),
-            "project_paths": [entry["path"] for entry in parts["project"].get("paths") or []],
-            "confirm_with": f"phlo restore {verification.backup_id} --confirm "
-            f"{verification.backup_id}",
-        }
-        if output_json:
-            click.echo(json_envelope(data=summary, status="planned"))
-            return
-        click.echo(f"Backup {summary['backup_id']} from {summary['created_at']} is intact.")
-        click.echo("Restoring it stops every service and replaces, in this project:")
-        click.echo(f"  databases: {', '.join(summary['databases'])}")
-        click.echo(f"  volumes: {', '.join(summary['volumes']) or 'none'}")
-        click.echo(f"  files: {', '.join(summary['project_paths'])}")
-        click.echo(f"To go ahead, run: {summary['confirm_with']}")
+        _preview_restore(set_dir, output_json)
         return
     kept = None
     try:
         if keep_current:
-            if confirm != set_dir.name:
-                raise BackupError(f"confirm with the backup id {set_dir.name}")
-            checked = check_backup(Path.cwd(), set_dir)
-            if not checked.ok:
-                raise BackupError(
-                    "the backup is damaged and was not restored:\n  "
-                    + "\n  ".join(checked.problems)
-                )
-            _progress("Backing up what is there now")
-            current = create_backup(
-                Path.cwd(), reason=f"before going back to {set_dir.name}", progress=_progress
-            )
-            if not (read := check_backup(Path.cwd(), current.path)).ok:
-                raise BackupError(
-                    "the backup of what is there now is damaged, so nothing was restored:\n  "
-                    + "\n  ".join(read.problems)
-                )
-            kept = current.backup_id
+            kept = _keep_current(set_dir, confirm)
         result = restore_backup(
             Path.cwd(),
             set_dir,
@@ -842,6 +798,60 @@ def restore_cmd(
     click.echo(f"Restored backup {result.backup_id}; row counts and content digests match.")
     if not result.restarted:
         click.echo("Services are stopped. Start them with: phlo services start")
+
+
+def _preview_restore(set_dir: Path, output_json: bool) -> None:
+    """Check the backup and say what a restore would replace."""
+    from phlo.backup.engine import verify_backup
+
+    verification = verify_backup(set_dir)
+    if not verification.ok or verification.manifest is None:
+        raise click.ClickException(
+            "the backup failed verification:\n  " + "\n  ".join(verification.problems)
+        )
+    manifest = verification.manifest
+    parts = manifest["parts"]
+    summary = {
+        "backup_id": verification.backup_id,
+        "created_at": manifest.get("created_at"),
+        "databases": sorted((parts["postgres"].get("databases") or {}).keys()),
+        "volumes": sorted((parts["volumes"].get("volumes") or {}).keys()),
+        "project_paths": [entry["path"] for entry in parts["project"].get("paths") or []],
+        "confirm_with": f"phlo restore {verification.backup_id} --confirm {verification.backup_id}",
+    }
+    if output_json:
+        click.echo(json_envelope(data=summary, status="planned"))
+        return
+    click.echo(f"Backup {summary['backup_id']} from {summary['created_at']} is intact.")
+    click.echo("Restoring it stops every service and replaces, in this project:")
+    click.echo(f"  databases: {', '.join(summary['databases'])}")
+    click.echo(f"  volumes: {', '.join(summary['volumes']) or 'none'}")
+    click.echo(f"  files: {', '.join(summary['project_paths'])}")
+    click.echo(f"To go ahead, run: {summary['confirm_with']}")
+
+
+def _keep_current(set_dir: Path, confirm: str) -> str:
+    """Back up what is there now, before ``set_dir`` replaces it; return the new backup's id."""
+    from phlo.backup.checks import check_backup
+    from phlo.backup.engine import BackupError, create_backup
+
+    if confirm != set_dir.name:
+        raise BackupError(f"confirm with the backup id {set_dir.name}")
+    checked = check_backup(Path.cwd(), set_dir)
+    if not checked.ok:
+        raise BackupError(
+            "the backup is damaged and was not restored:\n  " + "\n  ".join(checked.problems)
+        )
+    _progress("Backing up what is there now")
+    current = create_backup(
+        Path.cwd(), reason=f"before going back to {set_dir.name}", progress=_progress
+    )
+    if not (read := check_backup(Path.cwd(), current.path)).ok:
+        raise BackupError(
+            "the backup of what is there now is damaged, so nothing was restored:\n  "
+            + "\n  ".join(read.problems)
+        )
+    return current.backup_id
 
 
 def _restore_to_time(

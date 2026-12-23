@@ -185,9 +185,13 @@ class FakeStack:
         self.events: list[str] = []
         self.running_before = set(running)
         self.adoptable: set[str] = set()
+        self.logs: dict[str, list[str]] = {}
 
     def running_services(self) -> tuple[str, ...]:
         return tuple(sorted(self.running))
+
+    def created_services(self) -> tuple[str, ...]:
+        return tuple(sorted(self.running | set(self.unhealthy)))
 
     def profiles_for(self, services: Sequence[str]) -> tuple[str, ...]:
         return ("api",) if "phlo-api" in services else ()
@@ -215,6 +219,9 @@ class FakeStack:
 
     def exec(self, service: str, argv: Sequence[str]) -> CommandResult:
         raise AssertionError("not used")
+
+    def last_words(self, service: str) -> list[str]:
+        return self.logs.get(service, [])
 
     def adopt(self, adoption: DataAdoption) -> bool:
         self.events.append(f"adopt {adoption.id}")
@@ -1308,6 +1315,43 @@ def test_a_service_that_was_down_before_does_not_undo_the_upgrade(ctx, project, 
     stack.unhealthy = ["superset"]
     assert apply_upgrade(ctx, plan.token).broken_before == ["superset"]
     assert load_journal(project, plan.token).state == "applied"
+
+
+NOT_READY = CommandResult(
+    1,
+    "Starting...\n",
+    " Container trino Started\nError: services did not become ready within 60s: x (state=restarting)."
+    "\n\nRun: phlo services list\n",
+)
+
+
+def test_a_service_that_was_down_before_may_stay_down(ctx, project, stack, world) -> None:
+    """`phlo services start` fails on it, though everything else runs."""
+    ctx.get_migrations = list
+    plan = plan_upgrade(ctx)
+    stack.unhealthy = ["superset"]  # It keeps stopping, so it does not count as running.
+    world.fail["services start"] = NOT_READY
+
+    assert apply_upgrade(ctx, plan.token).state == "applied"
+
+    world.fail["services start"] = NOT_READY
+    assert rollback_upgrade(ctx, plan.token, confirm=plan.token).state == "rolled_back"
+
+
+def test_a_failed_start_says_which_service_and_its_last_words(ctx, project, stack, world) -> None:
+    ctx.get_migrations = list
+    plan = plan_upgrade(ctx)
+    stack.logs = {"trino": ["cannot read the new settings"]}
+
+    answers = iter([[], ["trino"], []])
+    stack.wait_healthy = lambda services, timeout: next(answers)
+    world.fail["services start"] = NOT_READY
+    with pytest.raises(UpgradeError):
+        apply_upgrade(ctx, plan.token)
+
+    assert load_journal(project, plan.token).error == (
+        "trino did not start. The last lines of its log:\ncannot read the new settings"
+    )
 
 
 def _overview(project, stack) -> dict:

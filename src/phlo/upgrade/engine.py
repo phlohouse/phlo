@@ -35,6 +35,7 @@ from importlib.metadata import version as installed_version
 from pathlib import Path
 from typing import Any, Protocol
 
+import click
 from packaging.version import InvalidVersion, Version
 
 from phlo.config.project import read_older_format_in_memory
@@ -99,6 +100,16 @@ class CommandResult:
         lines = (self.stdout + "\n" + self.stderr).strip().splitlines()
         return "\n".join(lines[-OUTPUT_TAIL_LINES:])
 
+    def reason(self) -> str:
+        """What a phlo command said went wrong, without the progress before it."""
+        lines = [line.rstrip() for line in self.tail().splitlines()]
+        starts = [at for at, line in enumerate(lines) if line.startswith("Error: ")]
+        if not starts:
+            return "\n".join(lines)
+        said = lines[starts[-1] :]
+        said[0] = said[0].removeprefix("Error: ")
+        return "\n".join(line for line in said if line and not line.startswith("Run: "))
+
 
 class Runner(Protocol):
     def __call__(
@@ -134,6 +145,10 @@ class Stack(Protocol):
 
     def running_services(self) -> tuple[str, ...]: ...
 
+    def created_services(self) -> tuple[str, ...]:
+        """Every service with a container, also one that keeps stopping."""
+        ...
+
     def profiles_for(self, services: Sequence[str]) -> tuple[str, ...]: ...
 
     def stop_all(self) -> None: ...
@@ -149,6 +164,10 @@ class Stack(Protocol):
     def start_services(self, services: Sequence[str], profiles: Sequence[str]) -> None: ...
 
     def exec(self, service: str, argv: Sequence[str]) -> CommandResult: ...
+
+    def last_words(self, service: str) -> list[str]:
+        """The last lines of a service's log, to say why it is down."""
+        ...
 
     def table_counts(self) -> dict[str, int] | None:
         """Row counts of the tables services declare they can count, or None."""
@@ -291,7 +310,7 @@ class UpgradeJournal:
     steps: list[dict[str, Any]] = field(default_factory=list)
     backup_id: str | None = None
     running_services: list[str] = field(default_factory=list)
-    # Those that ran but did not answer before, so the upgrade is not judged by them.
+    # Those that did not answer before, so the upgrade is not judged by them.
     broken_before: list[str] = field(default_factory=list)
     profiles: list[str] = field(default_factory=list)
     table_counts: dict[str, int] | None = None
@@ -543,7 +562,7 @@ def _driver_phlo(ctx: UpgradeContext, *args: str) -> list[str]:
 def _checked(ctx: UpgradeContext, argv: Sequence[str], what: str, timeout: float | None = None):
     result = ctx.run(argv, cwd=ctx.root, timeout=timeout)
     if result.returncode != 0:
-        raise UpgradeError(f"{what} failed (exit {result.returncode}):\n{result.tail()}")
+        raise UpgradeError(f"{what} failed (exit {result.returncode}):\n{result.reason()}")
     return result
 
 
@@ -880,7 +899,7 @@ def _apply_upgrade(
     assert ctx.stack is not None and ctx.backups is not None
     try:
         run.journal.running_services = sorted(ctx.stack.running_services())
-        run.journal.broken_before = sorted(ctx.stack.wait_healthy(run.journal.running_services, 0))
+        run.journal.broken_before = broken_services(ctx.stack)
         run.journal.profiles = list(ctx.stack.profiles_for(run.journal.running_services))
         _snapshot(run)
         run.step("check", "Counting table rows before the upgrade")
@@ -1106,7 +1125,12 @@ def _forward(run: _Run, candidate: Path) -> None:
     run.save()
 
     run.step("start", f"Starting the phlo {plan.to_version} stack")
-    _start(ctx, journal.profiles)
+    _start(
+        ctx,
+        journal.profiles,
+        _services_to_start(root, journal.running_services),
+        journal.broken_before,
+    )
 
     run.step("verify", "Checking services and data")
     _verify(ctx, journal)
@@ -1127,18 +1151,62 @@ def _stop(ctx: UpgradeContext, profiles: Sequence[str]) -> None:
         raise UpgradeError("could not stop the stack")
 
 
-def _start(ctx: UpgradeContext, profiles: Sequence[str]) -> None:
+def _start(
+    ctx: UpgradeContext,
+    profiles: Sequence[str],
+    services: Sequence[str] = (),
+    broken_before: Sequence[str] = (),
+) -> None:
+    """Start the stack. A service that was down before may stay down."""
     # Some releases start only the profile's services when given --profile, so
     # start the default services first and the profiles after them.
-    _checked(ctx, _project_phlo(ctx, "services", "start"), "starting services", timeout=3600)
+    commands = [([], "starting services")]
     if profiles:
         args = [arg for profile in profiles for arg in ("--profile", profile)]
-        _checked(
-            ctx,
-            _project_phlo(ctx, "services", "start", *args),
-            f"starting {', '.join(profiles)} services",
-            timeout=3600,
+        commands.append((args, f"starting {', '.join(profiles)} services"))
+    expected = [name for name in services if name not in broken_before]
+    failure: UpgradeError | None = None
+    for args, what in commands:
+        try:
+            _checked(ctx, _project_phlo(ctx, "services", "start", *args), what, timeout=3600)
+        except UpgradeError as exc:
+            if not broken_before:
+                raise _why_down(ctx, expected, exc) from exc
+            failure = failure or exc
+    if failure is not None:
+        assert ctx.stack is not None
+        if ctx.stack.wait_healthy(expected, HEALTH_TIMEOUT_SECONDS):
+            raise _why_down(ctx, expected, failure) from failure
+
+
+def broken_services(stack: Stack) -> list[str]:
+    """Services that are down or not healthy, on a stack that runs."""
+    if not stack.running_services():
+        return []
+    return sorted(stack.wait_healthy(stack.created_services(), 0))
+
+
+def _why_down(ctx: UpgradeContext, expected: Sequence[str], exc: UpgradeError) -> UpgradeError:
+    """``exc``, or when services never became ready, which ones and what they said."""
+    assert ctx.stack is not None
+    if "did not become ready" not in str(exc):
+        return exc
+    down = ctx.stack.wait_healthy(expected, 0)
+    return UpgradeError(_down(ctx, down)) if down else exc
+
+
+def _down(ctx: UpgradeContext, services: Sequence[str]) -> str:
+    """Name the services that did not start, with the last lines of their logs."""
+    assert ctx.stack is not None
+    parts = []
+    for service in sorted(services):
+        words = ctx.stack.last_words(service)
+        parts.append(
+            "\n".join([f"{service} did not start. The last lines of its log:", *words])
+            if words
+            else f"{service} did not start, and its log is empty."
         )
+    return "\n".join(parts)
 
 
 def _services_to_start(root: Path, running: Sequence[str]) -> list[str]:
@@ -1221,7 +1289,7 @@ def _verify(ctx: UpgradeContext, journal: UpgradeJournal) -> None:
     expected = [name for name in expected if name not in journal.broken_before]
     unhealthy = ctx.stack.wait_healthy(expected, HEALTH_TIMEOUT_SECONDS)
     if unhealthy:
-        raise UpgradeError("services did not become healthy: " + ", ".join(sorted(unhealthy)))
+        raise UpgradeError(_down(ctx, unhealthy))
     if journal.table_counts is None:
         return
     after = ctx.stack.table_counts()
@@ -1404,7 +1472,7 @@ def _rollback(run: _Run) -> None:
         ctx.backups.restore(ctx.root, journal.backup_id, options=options)
     if journal.running_services:
         run.step("rollback-start", f"Starting the phlo {plan.from_version} stack")
-        _start(ctx, journal.profiles)
+        _start(ctx, journal.profiles, journal.running_services, journal.broken_before)
         _verify(ctx, journal)
     else:
         ctx.stack.stop_all()
@@ -1514,6 +1582,16 @@ class ComposeStack:
             )
             if result.returncode != 0:
                 raise UpgradeError(f"could not start {', '.join(services)}:\n{result.tail()}")
+
+    def last_words(self, service: str) -> list[str]:
+        logs = self._compose(
+            self.profiles_for([service]), "logs", "--no-log-prefix", "--tail", "5", service
+        )
+        result = self.run(logs, cwd=self.root, timeout=60)
+        if result.returncode != 0:
+            return []
+        lines = click.unstyle(f"{result.stdout}\n{result.stderr}").splitlines()
+        return [line.strip()[:300] for line in lines if line.strip()]
 
     def exec(self, service: str, argv: Sequence[str]) -> CommandResult:
         backend = self._backend()
