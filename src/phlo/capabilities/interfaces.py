@@ -10,7 +10,7 @@ and phlo-delta; builds its object inventory on phlo.capabilities.inventory.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -200,7 +200,9 @@ class EngineAttachment:
     ``filesystems`` are the fsspec filesystems the engine registers to read the
     table files when no secret of its own reaches them. ``path_is_secret`` says
     the path itself carries a credential (a database password in a connection
-    string), so an engine never writes it to a file in the project.
+    string), so an engine never writes it to a file in the project. ``turn``
+    is for a store whose users in one process must not overlap freely: the
+    engine enters what it returns for as long as it has the store attached.
     """
 
     alias: str
@@ -212,6 +214,7 @@ class EngineAttachment:
     locations: tuple[str, ...] = ()
     filesystems: tuple[EngineFilesystem, ...] = ()
     path_is_secret: bool = False
+    turn: Callable[[], AbstractContextManager[None]] | None = field(default=None, compare=False)
 
 
 @runtime_checkable

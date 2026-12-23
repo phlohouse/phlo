@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import time
 import uuid
 from collections.abc import Collection, Generator, Mapping, Sequence
@@ -744,8 +745,7 @@ class DuckLakeResource:
         """Return the lake snapshots that changed this table, newest first."""
         name = self._name(table_name)
         with self.connect(read_only=True) as conn:
-            rows = _table_snapshots(conn, self.settings, name)
-        return rows[:limit]
+            return _table_snapshots(conn, self.settings, name, limit=limit)
 
     def rollback_to_snapshot(self, *, table_name: str, snapshot_id: int | str) -> dict[str, Any]:
         """Restore the table's rows as of ``snapshot_id`` as a new snapshot.
@@ -1289,10 +1289,14 @@ def _table_partition_spec(
     ]
 
 
-def _table_snapshots(
-    conn: Any, settings: DuckLakeSettings, name: TableName
-) -> list[dict[str, Any]]:
-    catalog = settings.ducklake_catalog_name
+def _snapshot_ids(
+    conn: Any, settings: DuckLakeSettings, name: TableName, *, limit: int | None = None
+) -> list[int]:
+    """Return the snapshots that changed the table, newest first.
+
+    Read from the catalogue's own table: ``snapshots()`` unpacks the changes of
+    every snapshot the lake has, for whichever table.
+    """
     metadata = settings.metadata_database()
     table_id = _first_row(
         conn.execute(
@@ -1305,28 +1309,43 @@ def _table_snapshots(
     )
     if table_id is None:
         return []
-    wanted = {str(name), str(table_id[0])}
+    # ``changes_made`` lists changes as ``inserted_into_table:12,created_table:"raw"."events"``.
+    created = f"{quote_identifier(name.namespace)}.{quote_identifier(name.table)}"
+    changed = rf"(^|,)[a-z_]+:({int(table_id[0])}|{re.escape(created)})(,|$)"
+    rows = conn.execute(
+        f"SELECT snapshot_id FROM {metadata}.ducklake_snapshot_changes "
+        "WHERE regexp_matches(changes_made, ?) ORDER BY snapshot_id DESC LIMIT ?",
+        [changed, limit],
+    ).fetchall()
+    return [int(row[0]) for row in rows]
+
+
+def _table_snapshots(
+    conn: Any, settings: DuckLakeSettings, name: TableName, *, limit: int | None = None
+) -> list[dict[str, Any]]:
+    """Describe the snapshots that changed the table, newest first."""
+    wanted = _snapshot_ids(conn, settings, name, limit=limit)
     snapshots: list[dict[str, Any]] = []
     for snapshot_id, timestamp, changes, extra in conn.execute(
         f"SELECT snapshot_id, snapshot_time, changes, commit_extra_info "
-        f"FROM {quote_identifier(catalog)}.snapshots() ORDER BY snapshot_id DESC"
+        f"FROM {quote_identifier(settings.ducklake_catalog_name)}.snapshots() "
+        "WHERE list_contains(?::BIGINT[], snapshot_id) ORDER BY snapshot_id DESC",
+        [wanted],
     ).fetchall():
-        touched = {str(value) for values in (changes or {}).values() for value in values or []}
-        if touched & wanted:
-            snapshot = {
-                "snapshot_id": int(snapshot_id),
-                "timestamp": timestamp.isoformat() if timestamp else None,
-                "operation": ",".join(sorted((changes or {}).keys())),
-                "changes": dict(changes or {}),
-            }
-            snapshot.update(_commit_labels(extra))
-            snapshots.append(snapshot)
+        snapshot = {
+            "snapshot_id": int(snapshot_id),
+            "timestamp": timestamp.isoformat() if timestamp else None,
+            "operation": ",".join(sorted((changes or {}).keys())),
+            "changes": dict(changes or {}),
+        }
+        snapshot.update(_commit_labels(extra))
+        snapshots.append(snapshot)
     return snapshots
 
 
 def _latest_table_snapshot(conn: Any, settings: DuckLakeSettings, name: TableName) -> int | None:
-    snapshots = _table_snapshots(conn, settings, name)
-    return snapshots[0]["snapshot_id"] if snapshots else None
+    newest = _snapshot_ids(conn, settings, name, limit=1)
+    return newest[0] if newest else None
 
 
 def _label_commit(conn: Any, catalog: str, name: TableName, operation: str) -> None:
