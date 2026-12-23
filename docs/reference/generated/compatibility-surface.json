@@ -3598,6 +3598,113 @@
       ]
     },
     {
+      "command": "phlo deploy",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "version",
+          "nargs": 1,
+          "options": [],
+          "required": false,
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "back",
+          "nargs": 1,
+          "options": [
+            "--back"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "status",
+          "nargs": 1,
+          "options": [
+            "--status"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "dry_run",
+          "nargs": 1,
+          "options": [
+            "--dry-run"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": 60,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "wait_minutes",
+          "nargs": 1,
+          "options": [
+            "--wait-minutes"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "float range"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "yes",
+          "nargs": 1,
+          "options": [
+            "-y",
+            "--yes"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
       "command": "phlo dev",
       "package": "phlo-dagster",
       "parameters": [
@@ -12562,7 +12669,7 @@
     }
   ],
   "counts": {
-    "cli_commands": 219,
+    "cli_commands": 220,
     "entry_point_groups": 14,
     "entry_points": 66,
     "hook_event_types": 11,

@@ -20,11 +20,16 @@ from pathlib import Path
 from typing import Any
 
 import click
+from phlo.deploy.hold import Hold, current_hold
 from phlo.logging import get_logger
+from sqlalchemy.exc import OperationalError
 
 from phlo_dbos import wap
 
 logger = get_logger(__name__)
+
+# The hold the worker last saw and stopped starting runs for.
+HELD_CURSOR = "held_for"
 
 WORKER_LOCK = "worker"
 TICK_SECONDS = 1.0
@@ -161,6 +166,10 @@ class Launcher:
                 busy += 1
                 self._spawn(launch)
 
+    def idle(self) -> bool:
+        """Whether every launch this worker started has ended."""
+        return all(child.poll() is not None for child in self._children.values())
+
     def _spawn(self, launch: dict[str, Any]) -> None:
         if launch["starts"]:
             _say(f"{launch['plan']['job']}: carrying on after an interruption")
@@ -229,9 +238,24 @@ def _database_lost() -> None:
     os._exit(EXIT_RELOAD)
 
 
-def _wait_for_change(root: Path, files: dict[str, Any], stopping: threading.Event) -> int:
+def _wait_for_release(root: Path, stopping: threading.Event) -> None:
+    """Return once no deploy holds the project's runs, or when told to stop."""
+    while current_hold(root) is not None and not stopping.wait(TICK_SECONDS):
+        continue
+
+
+def _wait_for_change(
+    root: Path, files: dict[str, Any], stopping: threading.Event, store: Any = None
+) -> int:
+    """Wait for another version of the project, a deployed one included."""
+    held = False
     while not stopping.wait(TICK_SECONDS):
-        if project_files(root) != files:
+        hold = current_hold(root)
+        if hold is not None:
+            if store is not None and not held:
+                store.set_cursor(HELD_CURSOR, hold.id)
+            held = True
+        elif held or project_files(root) != files:
             _say("Workflows changed, loading them again")
             return EXIT_RELOAD
     return 0
@@ -275,6 +299,12 @@ def main() -> int:
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), lambda _number, _frame: stopping.set())
     root = resolve_project_root(None)
+    if current_hold(root) is not None:
+        # The code in the folder is changing: a version loaded now could be half of each.
+        _say("A deploy is under way; waiting for it")
+        _wait_for_release(root, stopping)
+        if stopping.is_set():
+            return 0
     files = project_files(root)
     try:
         load_environment()  # It can say where the run database is.
@@ -297,7 +327,7 @@ def main() -> int:
             publish(project, schedules, store)
         except Exception as exc:  # noqa: BLE001  # reason: shown, and tried again once a file changes
             _say(f"The workflows could not be loaded; nothing runs until they change:\n{exc}")
-            code = _wait_for_change(root, files, stopping)
+            code = _wait_for_change(root, files, stopping, store)
             if code == 0:
                 launcher.stop()
             return code
@@ -316,12 +346,33 @@ def main() -> int:
         store.close()
 
 
+def _hold(
+    root: Path, hold: Hold, stopping: threading.Event, schedules: Any, launcher: Launcher
+) -> int:
+    """Start nothing while a deploy changes the code; then load what it left there."""
+    _say(f"{hold.version} is being put live: running jobs finish, new ones wait")
+    told = False
+    while not stopping.is_set() and current_hold(root) is not None:
+        # Told only once what this worker started has ended: a launch it has
+        # just started may not hold its lock yet, and would look like none.
+        if not told and launcher.idle() and schedules.idle():
+            with suppress(OperationalError):
+                schedules.store.set_cursor(HELD_CURSOR, hold.id)
+                told = True
+        stopping.wait(TICK_SECONDS)
+    if stopping.is_set():
+        return 0
+    _say("The deploy is over, loading the workflows again")
+    return EXIT_RELOAD
+
+
 def _tick_until_changed(
     root: Path, files: dict[str, Any], stopping: threading.Event, schedules: Any, launcher: Launcher
 ) -> int:
-    from sqlalchemy.exc import OperationalError
-
     while not stopping.wait(TICK_SECONDS):
+        hold = current_hold(root)
+        if hold is not None:
+            return _hold(root, hold, stopping, schedules, launcher)
         if project_files(root) != files:
             _say("Workflows changed, loading them again")
             return EXIT_RELOAD

@@ -22,6 +22,7 @@ import click
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import confirm_action, json_envelope, user_error
+from phlo.cli.starts_runs import starts_runs
 
 if TYPE_CHECKING:
     from phlo.tries.compare import TableComparison
@@ -269,6 +270,7 @@ def _run_local(model: str, partition: str | None, key: tuple[str, ...], output_j
 @_local_option
 @_json_option
 @require_mutation_authorization("try.run")
+@starts_runs
 def run_cmd(
     model: str,
     partition: str | None,

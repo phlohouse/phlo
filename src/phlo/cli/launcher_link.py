@@ -31,6 +31,11 @@ LAUNCHER_LINK_ENV = "PHLO_STOP_WITH_LAUNCHER"
 _UNWIND_SECONDS = 15.0
 
 
+def was_forwarded(environ: dict[str, str] | None = None) -> bool:
+    """Whether another phlo command started this one and waits for it."""
+    return (environ if environ is not None else os.environ).get(LAUNCHER_LINK_ENV) == "1"
+
+
 def stop_with_launcher(
     *,
     environ: dict[str, str] | None = None,
@@ -43,7 +48,7 @@ def stop_with_launcher(
     command run by hand, by a schedule or with its input at ``/dev/null`` is
     never stopped by this.
     """
-    if (environ if environ is not None else os.environ).get(LAUNCHER_LINK_ENV) != "1":
+    if not was_forwarded(environ):
         return None
 
     def interrupt_self() -> None:

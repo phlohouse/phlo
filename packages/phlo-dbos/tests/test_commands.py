@@ -17,9 +17,10 @@ import time
 import pytest
 from click.testing import CliRunner
 from phlo.capabilities.specs import AssetCheckSpec, CheckResult, PartitionSpec
+from phlo.deploy.hold import lift_hold, place_hold
 from phlo.exceptions import PhloConfigError, PhloInfrastructureError, RetryableError
 
-from phlo_dbos import cli, engine, reporting, runner, worker
+from phlo_dbos import cli, code_deploy, engine, reporting, runner, worker
 from phlo_dbos.adapter import DbosOrchestratorAdapter
 from phlo_dbos.engine import launch_lock
 from phlo_dbos.project import Project
@@ -389,6 +390,65 @@ def test_a_project_that_does_not_load_is_tried_again_once_it_changes(
     assert code == 0 and "not like this" in said
     code, lines = working(lambda _line: (tmp_path / "phlo.toml").touch())
     assert code == worker.EXIT_RELOAD and len(lines) == 2
+
+
+def test_the_worker_starts_nothing_during_a_deploy_and_then_loads_again(
+    here, asset, working, tmp_path, monkeypatch
+):
+    here.add(asset("hourly", cron="0 * * * *"))
+    asked = []
+
+    def spawn(_launcher, found) -> None:
+        raise AssertionError(f"started {found} during a deploy")
+
+    def on(line: str) -> None:
+        if line == "Worker ready":
+            hold = place_hold(tmp_path, "v2")
+            here.plan("hourly")
+
+            def deploy() -> None:
+                while here.store.cursor(worker.HELD_CURSOR) != hold.id:
+                    time.sleep(0.01)
+                asked.append(code_deploy._running(hold.id))
+                lift_hold(tmp_path)
+
+            threading.Thread(target=deploy).start()
+
+    monkeypatch.setattr(worker.Launcher, "_spawn", spawn)
+    code, lines = working(on)
+    assert code == worker.EXIT_RELOAD and asked == [{"running": []}]
+    assert lines == [
+        "Worker ready",
+        "v2 is being put live: running jobs finish, new ones wait",
+        "The deploy is over, loading the workflows again",
+    ]
+
+
+def test_a_worker_that_starts_during_a_deploy_waits_for_it(here, working, tmp_path):
+    place_hold(tmp_path, "v2")
+
+    def on(line: str) -> None:
+        if "waiting for it" in line:
+            lift_hold(tmp_path)
+        else:
+            signal.raise_signal(signal.SIGTERM)
+
+    code, lines = working(on)
+    assert code == 0 and lines[0] == "A deploy is under way; waiting for it"
+
+
+def test_a_deploy_waits_for_the_worker_and_for_each_launch_with_a_runner(here, asset, tmp_path):
+    here.add(asset("orders"))
+    launch = here.plan("orders")
+    hold = place_hold(tmp_path, "v2")
+    assert code_deploy._running(hold.id) == {"running": []}  # Waiting, and nobody starts it.
+    for lock, named in (
+        (engine.launch_lock(launch), "orders (materialize)"),
+        (worker.WORKER_LOCK, "the worker, which has not stopped starting runs yet"),
+    ):
+        assert here.locks.acquire(lock)
+        assert code_deploy._running(hold.id) == {"running": [named]}
+        here.locks.release(lock)
 
 
 def test_a_project_has_one_worker(here, working, monkeypatch, capsys):

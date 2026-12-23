@@ -73,6 +73,7 @@ from phlo.cli.output import (
     user_error,
 )
 from phlo.cli.partitions import parse_partitions
+from phlo.cli.starts_runs import starts_runs
 from phlo.config_schema import WapConfig
 from phlo.infrastructure import load_wap_config
 from phlo.logging import get_logger
@@ -296,6 +297,7 @@ def wait_for_dagster_runtime(
     type=click.FloatRange(min=1),
     help="With --wait, give up after this many seconds (default 3600)",
 )
+@starts_runs
 def materialize(
     asset_name: str | None,
     partition: str | None,

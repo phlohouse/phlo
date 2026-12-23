@@ -17,6 +17,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from phlo.runs.code_version import CodeVersion, from_attributes
 from phlo.runs.journal import PRIVATE_RUN_EVENT
 from phlo.runs.services import (
     SERVICE_EVENTS,
@@ -188,6 +189,8 @@ class RunTree:
     partition: str | None = None
     # Built on a private copy of the lake (``phlo try``), not on the live tables.
     private: bool = False
+    # The project's code it ran, when git could say.
+    version: CodeVersion | None = None
     # Each asset's own partition: an unpartitioned one in the run has none.
     partitions: dict[str, str] = field(default_factory=dict)
     job: str | None = None
@@ -266,6 +269,7 @@ class RunTree:
             duration_ms=self.duration_ms,
             partition=self.partition,
             private=self.private,
+            version=self.version,
             partitions={key: value for key, value in self.partitions.items() if key in keys},
             job=self.job,
             finished=self.finished,
@@ -339,6 +343,8 @@ class RunTree:
             "duration_ms": self.duration_ms,
             "partition": self.partition,
             "private": self.private,
+            "code_version": self.version.mark if self.version else None,
+            "code_version_name": self.version.name if self.version else None,
             "job": self.job,
             "cause": cause.to_dict() if cause else None,
             "services": self.services.to_dict(),
@@ -604,6 +610,7 @@ def build_run_tree(run_id: str, events: Iterable[Mapping[str, Any]]) -> RunTree:
             continue
         if event.get("event") == STARTED_EVENT:
             attrs = _attributes(event)
+            tree.version = from_attributes(attrs) or tree.version
             tree.started.append(
                 Started(
                     at=_time(event),

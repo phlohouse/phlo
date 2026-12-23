@@ -19,6 +19,7 @@ import click
 from phlo.cli.contract import PhloCommand
 from phlo.cli.output import json_envelope, service_unavailable_error
 from phlo.cli.partitions import parse_partitions
+from phlo.cli.starts_runs import starts_runs
 
 SCHEDULER = "airflow-scheduler"
 
@@ -156,6 +157,7 @@ def _cause_lines(run_id: str) -> list[str]:
 )
 @click.option("--dry-run", is_flag=True, help="Show command without executing")
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
+@starts_runs
 def materialize(
     asset_name: str | None,
     partition: str | None,

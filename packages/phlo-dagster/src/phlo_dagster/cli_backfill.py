@@ -60,6 +60,7 @@ from phlo.cli.infrastructure.container_backend import (
 )
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import json_envelope, service_unavailable_error, user_error
+from phlo.cli.starts_runs import starts_runs
 from phlo.config_schema import WapConfig
 from phlo.infrastructure import load_wap_config
 from phlo.logging import get_logger
@@ -199,6 +200,7 @@ def _in_stack_backfill_args(**options: Any) -> list[str]:
     help="With WAP, seconds to wait for each partition to be published (default 3600)",
 )
 @_serialize_backfill
+@starts_runs
 def backfill(
     asset_name: str | None,
     start_date: str | None,

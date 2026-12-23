@@ -204,6 +204,11 @@ def _guesses(diff: RunDiff | None, cause: Cause, about_services: list[str]) -> l
     measured = [c for c in ranked(diff.changed) if c.measure not in {"outcome", "attempts"}]
     guesses = [
         *about_services,
+        *(
+            [f"the code is {diff.code[1]}, and the last good run was on {diff.code[0]}"]
+            if diff.code
+            else []
+        ),
         *(f"{c.title}: {c.measure} {c.now}, {c.was}" for c in measured[:MAX_GUESSES]),
     ]
     guesses.extend(

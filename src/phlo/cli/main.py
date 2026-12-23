@@ -106,6 +106,10 @@ _BUILTIN_COMMANDS = {
         "Warehouses and other databases outside the stack that pipelines read and write.",
     ),
     "dataset": ("phlo.cli.commands.dataset:dataset_group", "Dataset workflow commands."),
+    "deploy": (
+        "phlo.cli.commands.deploy:deploy_cmd",
+        "Put one version of this project live, or go back to the one before it.",
+    ),
     "exports": (
         "phlo.cli.commands.exports:exports_group",
         "Deliver export sets to named destinations: client buckets, SFTP servers, warehouses.",

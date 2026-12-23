@@ -762,7 +762,7 @@ def test_a_stage_notes_in_the_journal_that_it_began(tmp_path: Path, monkeypatch)
     drain.close()
     (note,) = list(journal.iter_events(root))
     assert note["event"] == "work.started"
-    assert note["attributes"] == {"kind": "stage", "name": "extract"}
+    assert note["attributes"].items() >= {"kind": "stage", "name": "extract"}.items()
     assert note["correlation"] == {"run_id": "live", "asset_key": ASSET, "span_id": "sp"}
     tree = build_run_tree("live", [note])
     assert [(n.kind, n.name, n.step) for n in tree.open_work()] == [("stage", "extract", ASSET)]

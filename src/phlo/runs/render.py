@@ -373,6 +373,8 @@ def render_tree(
     started = clock(tree.started_at)
     if started:
         head.append(f"started {started}")
+    if tree.version:
+        head.append(f"on {tree.version.label}")
     lines = ["  ".join(head), ""]
     cause = tree.cause()
     for step in tree.steps:
@@ -431,8 +433,10 @@ def render_runs(runs: list[RunSummary], *, style: Style = plain) -> list[str]:
         assets = ", ".join(run.assets[:3]) + (" ..." if len(run.assets) > 3 else "")
         partition = f"  partition {run.partition}" if run.partition else ""
         private = "  (on a private copy)" if run.private else ""
+        version = f"  on {run.version.label}" if run.version else ""
         lines.append(
             f"{short_run_id(run.run_id)}  {status}  {when:<19}  {assets or '-'}{partition}{private}"
+            f"{version}"
         )
     return lines
 
@@ -471,6 +475,8 @@ def render_diff(diff: RunDiff, *, style: Style = plain) -> list[str]:
     lines = [head]
     if diff.history > 1:
         lines.append(f"numbers are judged against the last {diff.history} good runs")
+    if diff.code:
+        lines.append(f"the code is another version: {diff.code[0]} then, {diff.code[1]} now")
     lines.append("")
     if diff.same:
         lines.extend(_section("same", [" · ".join(diff.same)], style, fg="green"))

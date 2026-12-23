@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 
 from phlo.runs import capture, journal
+from phlo.runs.code_version import CodeVersion
 from phlo.runs.live import LiveRunView, run_result_lines
 from phlo.runs.render import duration, render_runs, render_tree
 from phlo.runs.tree import build_run_tree
@@ -876,3 +877,23 @@ def test_steps_side_by_side_keep_their_own_output(
 
     assert sorted(sent) == [("a", "a begins and ends"), ("b", "b begins and ends")]
     assert sys.stdout is stdout and logging.getLogger().level == level
+
+
+def test_the_list_of_runs_is_json_with_each_runs_code_version(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from click.testing import CliRunner
+
+    from phlo.cli.commands.services.logs import logs_cmd
+
+    runs = [
+        journal.RunSummary("a", finished=True, version=CodeVersion("abc", "v1", modified=True)),
+        journal.RunSummary("b"),
+    ]
+    monkeypatch.setattr(journal, "journal_root", lambda: tmp_path)
+    monkeypatch.setattr(journal, "list_runs", lambda *_args, **_options: runs)
+    listed = json.loads(CliRunner().invoke(logs_cmd, ["--runs", "--json"]).output)
+    assert [(run["status"], run["code_version"], run["code_version_name"]) for run in listed] == [
+        ("ok", "abc-modified", "v1"),
+        ("running", None, None),
+    ]

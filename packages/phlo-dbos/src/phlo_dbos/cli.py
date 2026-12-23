@@ -21,6 +21,7 @@ import click
 from phlo.cli.contract import PhloCommand
 from phlo.cli.output import json_envelope
 from phlo.cli.partitions import parse_partitions
+from phlo.cli.starts_runs import starts_runs
 
 
 @contextlib.contextmanager
@@ -84,6 +85,7 @@ def _answer_only_on_stdout(active: bool) -> Generator[None]:
 @click.option("--dry-run", is_flag=True, help="Show what would run without running it")
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 @click.pass_context
+@starts_runs
 def materialize(
     ctx: click.Context,
     asset_name: str | None,

@@ -32,6 +32,7 @@ from phlo.cli.commands.services.utils import ensure_phlo_dir
 from phlo.cli.infrastructure.compose import compose_base_cmd, host_identity_exec_args
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import echo_json, json_option, user_error
+from phlo.cli.starts_runs import starts_runs
 from phlo.logging import get_logger
 from phlo.plugins.base import cli_command_plugin_class
 from phlo.plugins.compose.secret_env import with_secret_env
@@ -340,6 +341,7 @@ def compile_cmd(target: str, local: bool, output_json: bool) -> None:
     "--local", is_flag=True, help="Run dbt on the host instead of in the orchestrator container."
 )
 @json_option
+@starts_runs
 def run_cmd(target: str, select_exprs: tuple[str, ...], local: bool, output_json: bool) -> None:
     """Run dbt models in the local project."""
     enforce_surface_mutation_authorization("dbt.run", get_dbt_adapter)

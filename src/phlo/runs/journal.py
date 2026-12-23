@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any
 
 from phlo.config.env import resolve_project_root
+from phlo.runs.code_version import CodeVersion, from_attributes
 
 DEFAULT_RETENTION_DAYS = 14
 _SAFE = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
@@ -303,6 +304,7 @@ class RunSummary:
     errors: int = 0
     events: int = 0
     private: bool = False
+    version: CodeVersion | None = None
 
     @property
     def status(self) -> str:
@@ -312,6 +314,16 @@ class RunSummary:
         if self.failed:
             return "failed"
         return "ok" if self.finished else "running"
+
+    def to_dict(self) -> dict[str, Any]:
+        """Plain-data form for ``--json``."""
+        plain = {**self.__dict__, "status": self.status}
+        del plain["version"]
+        return {
+            **plain,
+            "code_version": self.version.mark if self.version else None,
+            "code_version_name": self.version.name if self.version else None,
+        }
 
 
 _DOWN = {"out_of_memory", "killed", "died"}
@@ -356,6 +368,8 @@ def _note_event(summary: RunSummary, event: Mapping[str, Any]) -> Any:
             summary.assets.append(str(name))
     if correlation.get("partition_key") and summary.partition is None:
         summary.partition = str(correlation["partition_key"])
+    # A run carried on by another process may end on a newer version: the last one counts.
+    summary.version = from_attributes(attributes) or summary.version
     if event.get("severity") in {"error", "critical"}:
         summary.errors += 1
     return asset

@@ -42,6 +42,7 @@ from phlo.run_evidence.store import (
     _SqlRunEvidenceStore,
     default_run_evidence_store,
 )
+from phlo.runs.code_version import running_code_version
 
 _LIFECYCLE_EVENT_TYPES = {
     "run.start",
@@ -124,6 +125,7 @@ class CoreRunEvidenceHookProvider:
             trace_id=event.correlation.trace_id,
             status=run_status,
             attempt=event.correlation.attempt,
+            code_version=version.mark if (version := running_code_version()) else None,
             started_at=event.timestamp if event.event_type == "run.start" else None,
             finished_at=event.timestamp if run_status in terminal_statuses else None,
             failure_summary=getattr(event, "error", None),

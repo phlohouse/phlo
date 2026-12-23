@@ -11,6 +11,7 @@ tables' files in SeaweedFS, with nothing of the lake on disk.
 from __future__ import annotations
 
 import json
+import subprocess
 from collections.abc import Iterator
 from uuid import uuid4
 
@@ -99,6 +100,37 @@ def _try_a_change(project: LiveProject) -> None:
     project.phlo("try", "discard", tried["name"], "--yes")
 
 
+def _deploys_and_goes_back(project: LiveProject) -> None:
+    """``phlo deploy`` puts a tagged version live, runs are marked with it, and back again."""
+
+    def git(*arguments: str) -> None:
+        identity = ("-c", "user.name=t", "-c", "user.email=t@example.com")
+        command = ["git", *identity, "-c", "commit.gpgsign=false", *arguments]
+        subprocess.run(command, cwd=project.directory, check=True, capture_output=True)
+
+    def rows() -> list[object]:
+        project.phlo("materialize", "by_name", timeout=900)
+        return [row["total"] for row in _rows(project, "select total from gold.by_name order by 1")]
+
+    git("init", "--quiet")
+    for tag, factor in (("v1", 1), ("v2", 3)):
+        project.write(
+            "transforms/gold/by_name.sql", MODEL.replace("sum(value)", f"sum(value) * {factor}")
+        )
+        git("add", "--all")
+        git("commit", "--quiet", "--message", tag)
+        git("tag", tag)
+    git("checkout", "--quiet", "v1")
+
+    project.phlo("deploy", "v2", "--yes", timeout=900)
+    assert rows() == [30, 60]
+    runs = project.phlo("logs", "--runs").stdout
+    assert "on v2" in runs
+    back = project.phlo("deploy", "--back", "--yes", timeout=900)
+    assert "by_name  1 run" in back.stdout
+    assert rows() == [10, 20]
+
+
 def _query(project: LiveProject) -> None:
     """``phlo query`` reads tables and metrics the same way on every stack."""
     project.write("semantic/names.yml", METRICS)
@@ -135,6 +167,7 @@ def test_a_puddle_needs_no_containers() -> None:
         _try_a_change(project)
         _query(project)
         _keeps_rejected_rows(project)
+        _deploys_and_goes_back(project)
         assert (project.phlo_dir / "ducklake" / "catalog.sqlite").is_file()
         assert not (project.phlo_dir / "docker-compose.yml").exists()
 
