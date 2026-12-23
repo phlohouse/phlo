@@ -191,3 +191,22 @@ def test_a_changed_requirement_checks_the_example_locks() -> None:
     assert check in check_changed.quick_commands(select_ci.select(manifest), manifest)
     assert check not in check_changed.quick_commands(select_ci.select(source), source)
     assert check in check_changed.commands(select_ci.select(source))
+
+
+@pytest.mark.parametrize("installed", [True, False])
+def test_missing_npm_packages_are_installed_before_the_frontend_checks(
+    monkeypatch, capsys, tmp_path, installed
+) -> None:
+    if installed:
+        (tmp_path / check_changed.OBSERVATORY / "node_modules").mkdir(parents=True)
+    monkeypatch.setattr(select_ci, "ROOT", tmp_path)
+    monkeypatch.setattr(
+        select_ci, "git_paths", lambda *args, **kw: {"packages/phlo-observatory/pyproject.toml"}
+    )
+    monkeypatch.setattr(check_changed, "nearest_tests", lambda paths: [])
+    monkeypatch.setattr(sys, "argv", ["check_changed.py", "--quick", "--dry-run"])
+    check_changed.main()
+    planned = [line for line in capsys.readouterr().out.splitlines() if line.startswith("$ ")]
+    assert ("$ make setup-js" in planned) is not installed
+    assert installed or planned[0] == "$ make setup-js"
+    assert "$ make lint-ts format-ts typecheck-ts" in planned

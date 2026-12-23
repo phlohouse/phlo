@@ -64,6 +64,8 @@ jobs:
 
       - if: matrix.backend == 'docker'
         uses: ./.github/actions/docker-mirror
+        with:
+          builds-images: "true"
 
       - name: Start rootless Podman with Docker Compose as its compose provider
         if: matrix.backend == 'podman'

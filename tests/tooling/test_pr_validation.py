@@ -312,7 +312,7 @@ SELECTED = {
     ("ci.yml", "installed-provider-artifacts"): "fromJSON(inputs.selection).python",
     ("ci.yml", "python-coverage-workspace"): "fromJSON(inputs.selection).python",
     ("ci.yml", "python-coverage-postgres"): "fromJSON(inputs.selection).python",
-    ("ci.yml", "python-coverage"): "always() && fromJSON(inputs.selection).python",
+    ("ci.yml", "python-coverage"): "${{ !cancelled() && fromJSON(inputs.selection).python }}",
     ("ci.yml", "frontend"): "fromJSON(inputs.selection).frontend",
 }
 
@@ -685,6 +685,7 @@ def test_a_reused_queue_entry_runs_only_the_cheap_lanes(tmp_path) -> None:
         "ducklake-stack",
         "lived-in-project",
         "live-packages",
+        "platform-support",
         "scale-benchmark",
         "transform-stack",
         "wap-matrix",
@@ -699,3 +700,11 @@ def test_live_stack_lanes_keep_the_images_they_build_uncompressed(lane) -> None:
     ]
     assert mirrors
     assert all(step["with"]["builds-images"] == "true" for step in mirrors)
+
+
+def test_only_the_docs_deployment_keeps_the_built_site() -> None:
+    steps = workflow("docs-build.yml")["jobs"]["build"]["steps"]
+    upload = next(step for step in steps if step.get("name") == "Upload docs site artifact")
+    assert upload["if"] == "inputs.keep-site"
+    assert workflow("docs.yml")["jobs"]["build"]["with"] == {"keep-site": True}
+    assert "with" not in workflow("pr.yml")["jobs"]["docs"]

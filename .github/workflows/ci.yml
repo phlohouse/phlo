@@ -285,7 +285,9 @@ jobs:
   python-coverage:
     name: python / measured coverage floors
     needs: [python-coverage-workspace, python-coverage-postgres]
-    if: always() && fromJSON(inputs.selection).python
+    # Not always(): a run that a newer push cancelled would still run this job, and
+    # the newer run waits for it. The merge queue never reuses a run that lacks it.
+    if: ${{ !cancelled() && fromJSON(inputs.selection).python }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
