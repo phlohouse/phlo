@@ -97,3 +97,22 @@ def test_remove_still_reports_a_name_phlo_yaml_never_enabled(
     result = CliRunner().invoke(remove_module.remove_cmd, ["typo", "--keep-running"])
 
     assert "Removed 'typo'" not in result.output
+
+
+def test_a_check_without_the_package_names_everything_asked_for(
+    monkeypatch: pytest.MonkeyPatch, project
+) -> None:
+    """The rest of a request, such as a profile's services, is not lost with the one unknown."""
+    from phlo.cli.commands.services import uninstalled
+
+    phlo_dir, _config_file = project
+    asked: list[list[str]] = []
+    monkeypatch.setattr(uninstalled, "ServiceDiscovery", RustfsOnly)
+    monkeypatch.setattr(uninstalled, "running_services", lambda *_args: [])
+    monkeypatch.setattr(uninstalled, "_check_with", lambda _p, names, _r: asked.append(names))
+
+    change = uninstalled.check_uninstalled(["superset"], ["rustfs", "superset"], phlo_dir)
+
+    assert asked == [["rustfs", "superset"]]
+    assert [part.name for part in change.starts] == ["rustfs", "superset"]
+    assert change.complete is False

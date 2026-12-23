@@ -107,6 +107,11 @@ def prepare_api_runtime_directories(phlo_dir: Path, service_names: Iterable[str]
         raise click.ClickException(str(exc)) from exc
 
 
+def is_uv_managed(project_root: Path) -> bool:
+    """Whether the project's packages come from its own uv lockfile."""
+    return all((project_root / name).is_file() for name in UV_LOCK_METADATA_FILES)
+
+
 def stage_uv_lock_metadata(project_root: Path, phlo_dir: Path) -> bool:
     """Stage the project's uv lock metadata into the generated build context.
 
@@ -118,12 +123,11 @@ def stage_uv_lock_metadata(project_root: Path, phlo_dir: Path) -> bool:
     current lockfile; a lockfile out of sync with its ``pyproject.toml`` fails
     the image build instead of silently resolving a fresh dependency graph.
     """
-    sources = [project_root / name for name in UV_LOCK_METADATA_FILES]
-    if not all(source.is_file() for source in sources):
+    if not is_uv_managed(project_root):
         return False
     phlo_dir.mkdir(parents=True, exist_ok=True)
-    for source in sources:
-        shutil.copy2(source, phlo_dir / source.name)
+    for name in UV_LOCK_METADATA_FILES:
+        shutil.copy2(project_root / name, phlo_dir / name)
     return True
 
 
@@ -799,7 +803,7 @@ def apply_project_tls(
     is kept unless missing.
     """
     from phlo.plugins.compose.query_auth import apply_query_auth
-    from phlo.plugins.compose.tls import apply_tls, tls_services
+    from phlo.plugins.compose.tls import apply_tls
 
     query_auth = project_query_auth_enabled(config)
     if not project_tls_enabled(config):
@@ -818,24 +822,33 @@ def apply_project_tls(
     except ValueError as exc:
         raise user_error("query sign-in cannot be set up", details={"Error": str(exc)}) from exc
     if issue:
-        from phlo.cli.infrastructure.tls_certs import ensure_certificates
-
-        try:
-            result = ensure_certificates(
-                phlo_dir / "certs",
-                tls_services(overlaid),
-                force=force,
-                allow_insecure=allow_insecure,
-            )
-        except (OSError, ValueError) as exc:
-            raise user_error(
-                "could not generate TLS certificates", details={"Error": str(exc)}
-            ) from exc
-        if result.ca_created:
-            click.echo("Created: .phlo/certs/ca.crt (trust it on this host to use the stack's TLS)")
-        if result.issued:
-            click.echo(f"Issued TLS certificates: {', '.join(result.issued)}")
+        issue_certificates(overlaid, phlo_dir, force=force, allow_insecure=allow_insecure)
     return overlaid
+
+
+def issue_certificates(
+    services: list[ServiceDefinition],
+    phlo_dir: Path,
+    *,
+    force: bool = False,
+    allow_insecure: bool = False,
+) -> None:
+    """Write the certificates these services need and do not have yet."""
+    from phlo.cli.infrastructure.tls_certs import ensure_certificates
+    from phlo.plugins.compose.tls import tls_services
+
+    try:
+        result = ensure_certificates(
+            phlo_dir / "certs", tls_services(services), force=force, allow_insecure=allow_insecure
+        )
+    except (OSError, ValueError) as exc:
+        raise user_error(
+            "could not generate TLS certificates", details={"Error": str(exc)}
+        ) from exc
+    if result.ca_created:
+        click.echo("Created: .phlo/certs/ca.crt (trust it on this host to use the stack's TLS)")
+    if result.issued:
+        click.echo(f"Issued TLS certificates: {', '.join(result.issued)}")
 
 
 def container_limits(project_config: dict) -> ContainerLimits:
@@ -1514,7 +1527,7 @@ def plan_stack(discovery, config: dict, phlo_dir: Path) -> PlannedStack:
         excluded=disabled_names,
         project_config=config,
     )
-    services_to_install = apply_project_tls(services_to_install, config, phlo_dir)
+    services_to_install = apply_project_tls(services_to_install, config, phlo_dir, issue=False)
     services_to_install = apply_backup_overlays(services_to_install, config)
 
     # Get user service overrides from config
@@ -1546,7 +1559,8 @@ def plan_stack(discovery, config: dict, phlo_dir: Path) -> PlannedStack:
         )
     except (ValueError, OSError) as exc:
         raise user_error("cannot prepare service files", details={"Error": str(exc)}) from exc
-    env_overrides = apply_uv_lock_env_override(phlo_dir, env_overrides)
+    if is_uv_managed(phlo_dir.parent):
+        env_overrides.setdefault(UV_LOCKED_ENV_VAR, "true")
     # A dev-mode stack keeps mounting the same phlo source after regeneration.
     phlo_src_path = _existing_dev_source(phlo_dir)
     dev = {"dev_mode": True, "phlo_src_path": phlo_src_path} if phlo_src_path else {}
@@ -1594,6 +1608,10 @@ def write_stack(stack: PlannedStack, config: dict, phlo_dir: Path) -> None:
     generated = [compose_file, env_file, *(phlo_dir / name for name in stack.files.files)]
     before = {path: _content(path) for path in generated}
 
+    # Image builds read both, so they are there before anything is built.
+    stage_uv_lock_metadata(phlo_dir.parent, phlo_dir)
+    if project_tls_enabled(config):
+        issue_certificates(stack.services, phlo_dir)
     write_compose_layers(phlo_dir, stack.compose)
 
     _warn_secret_env_overrides(stack.env_overrides, stack.services)

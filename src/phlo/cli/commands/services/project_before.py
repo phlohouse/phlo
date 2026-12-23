@@ -10,13 +10,14 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from phlo.cli.commands.services.utils import UV_LOCK_METADATA_FILES, PlannedStack
 from phlo.config.layout import env_defaults_path, env_secrets_path
 from phlo.config.project_secrets import encrypted_secrets_path
 from phlo.installed_packages import installed_packages
 from phlo.logging import get_logger
 from phlo.operations.generated_stack import BASELINE
 from phlo.plugins.compose.artifacts import HOST_OVERRIDES
-from phlo.plugins.compose.service_files import ServiceFilePlan
+from phlo.plugins.compose.tls import CA_BUNDLE_FILE, TRUSTSTORE_FILE, tls_services
 
 logger = get_logger(__name__)
 
@@ -46,7 +47,7 @@ class ProjectBefore:
                 (path.read_bytes(), path.stat().st_mode & 0o777) if path.is_file() else None
             )
 
-    def keep_generated(self, phlo_dir: Path, planned: ServiceFilePlan) -> None:
+    def keep_generated(self, phlo_dir: Path, stack: PlannedStack) -> None:
         """Keep what writing a stack replaces."""
         self.keep(
             [
@@ -57,8 +58,21 @@ class ProjectBefore:
                 env_defaults_path(phlo_dir),
                 env_secrets_path(phlo_dir),
                 encrypted_secrets_path(phlo_dir),
+                phlo_dir / ".dockerignore",
+                *(phlo_dir / name for name in UV_LOCK_METADATA_FILES),
+                *(
+                    phlo_dir / "certs" / name
+                    for name in ("ca.crt", "ca.key", CA_BUNDLE_FILE, TRUSTSTORE_FILE)
+                ),
+                *(
+                    phlo_dir / "certs" / service / name
+                    for service in tls_services(stack.services)
+                    for name in ("server.crt", "server.key")
+                ),
             ]
         )
+        planned = stack.files
+        self.keep(path for path in (phlo_dir / "certs").rglob("*") if path.is_file())
         self.keep(phlo_dir / name for name in [*planned.files, *planned.removed])
         for directory in planned.directories:
             self.keep(path for path in (phlo_dir / directory).rglob("*") if path.is_file())

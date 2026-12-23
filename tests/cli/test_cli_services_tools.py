@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import jsonschema
 import pytest
 from click.testing import CliRunner
 
@@ -64,6 +65,13 @@ def test_a_tool_whose_package_is_not_installed_is_listed_too(
     assert hasura["installed"] is False and hasura["title"] == "Hasura"
 
 
+def test_a_tool_opens_at_the_port_the_project_gave_it(project: Path) -> None:
+    (project / "phlo.yaml").write_text(
+        "name: shop\nservices:\n  enabled: [grafana]\n  grafana:\n    ports: ['3999:3000']\n"
+    )
+    assert _listed()["grafana"]["port"] == 3999
+
+
 def test_the_list_in_words(project: Path) -> None:
     said = CliRunner().invoke(tools_module.tools_cmd, []).output
     assert "Look at data" in said and "phlo services add <name> --check" in said
@@ -91,6 +99,12 @@ def test_the_registry_describes_tools_as_their_packages_do() -> None:
     assert {name: published[name] for name in installed.keys() & published.keys()} == {
         name: card for name, card in installed.items() if name in published
     }
+
+
+def test_the_published_registry_follows_its_schema() -> None:
+    registry = Path(__file__).parents[2] / "registry"
+    schema = json.loads((registry / "schema" / "v1.json").read_text("utf-8"))
+    jsonschema.validate(json.loads((registry / "plugins.json").read_text("utf-8")), schema)
 
 
 def test_no_tool_runs_without_containers_yet() -> None:
