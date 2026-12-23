@@ -42,7 +42,7 @@ const show = () =>
       env="sandbox"
       reasonId="shop-db"
       runIds={runs}
-      tableOf={(id) => id.replace('run', 'table')}
+      nameOf={(id) => id.replace('run', 'table')}
     />,
   )
 
@@ -65,12 +65,30 @@ afterEach(() => {
 })
 
 describe('running everything a reason stopped again', () => {
+  it('keeps calling a run by its name once the page lists newer ones', async () => {
+    ended('failed')
+    const user = userEvent.setup()
+    const page = (run: string, name: string) => (
+      <RetryAll
+        env="sandbox"
+        reasonId="shop-db"
+        runIds={[run]}
+        nameOf={(id) => (id === run ? name : id)}
+      />
+    )
+    const { rerender } = render(page('run-1', 'export'))
+    await user.click(screen.getByRole('button', { name: 'Run it again' }))
+    await screen.findByText(/export failed again\./)
+    rerender(page('again', 'export'))
+    expect(screen.getByText(/export failed again\./)).toBeTruthy()
+  })
+
   it('starts the others in batches once the first one worked', async () => {
     ended('worked')
     const user = userEvent.setup()
     show()
     await user.click(screen.getByRole('button', { name: 'Try one first' }))
-    await screen.findByText(/table-0 loaded\./)
+    await screen.findByText(/table-0 worked\./)
     expect(retryRun).toHaveBeenCalledOnce()
     await user.click(screen.getByRole('button', { name: 'Run the other 44' }))
     await screen.findByText(/43 runs started/)
@@ -100,7 +118,7 @@ describe('running everything a reason stopped again', () => {
     await user.click(screen.getByRole('button', { name: 'Try one first' }))
     expect((await screen.findByRole('alert')).textContent).toBe('No answer.')
     await user.click(screen.getByRole('button', { name: 'Try one first' }))
-    await screen.findByText(/table-0 loaded\./)
+    await screen.findByText(/table-0 worked\./)
     const keys = vi
       .mocked(retryRun)
       .mock.calls.map(([{ data }]) => data.idempotency_key)

@@ -109,7 +109,11 @@ class RunLine(WireModel):
 
 
 class RunLines(WireModel):
-    """A stretch of a run's log. Numbers count every line, also those not shown."""
+    """A stretch of a run's log.
+
+    A line's number is its place in the whole log, whichever lines are asked
+    for. The counts leave out debug lines unless those are asked for too.
+    """
 
     env: Environment
     run_id: str
@@ -119,6 +123,9 @@ class RunLines(WireModel):
     warnings: int = Field(ge=0)
     matching: int = Field(ge=0)
     first_error: int | None = Field(default=None, ge=1)
+    # How many of the matching lines come before and after these.
+    earlier: int = Field(ge=0)
+    later: int = Field(ge=0)
     items: list[RunLine]
 
 
@@ -162,7 +169,8 @@ def _run_tables(scene_team: Callable[[str], str], run: Run, tree: RunTree) -> li
         asset: part
         for step in tree.steps
         for asset in step.assets
-        if (part := step.about(asset)) is not None
+        # A step of a job that builds no table goes by its own name.
+        if asset in tree.assets and (part := step.about(asset)) is not None
     }
     begun = {note.step for note in tree.open_work()}
     over = run.status in TERMINAL
@@ -266,7 +274,7 @@ async def v1_run_story(request: Request, run_id: str, env: Environment = Query()
         failing_since=moment_of(answer.since) if answer else None,
         last_worked_at=good,
         usual_seconds=statistics.median(same) if len(same) >= USUAL_AT_LEAST else None,
-        recorded=bool(tree.steps or tree.started),
+        recorded=bool(tree.steps or tree.started or tree.loose),
     )
 
 
@@ -310,10 +318,12 @@ async def v1_run_lines(
         index.runs(datetime.now(UTC) - timedelta(days=journal.DEFAULT_RETENTION_DAYS))
         return tree_lines(build_run_tree(run_id, index.events(run_id)))
 
-    everything = [
-        line for line in await run_sync(read) if level == "debug" or line.level != "debug"
+    # Numbered before debug lines are left out, so a line keeps its number.
+    numbered = [
+        (number, line)
+        for number, line in enumerate(await run_sync(read), start=1)
+        if level == "debug" or line.level != "debug"
     ]
-    numbered = list(enumerate(everything, start=1))
     needle = q.strip().lower() if q else ""
     matching = [
         (number, line)
@@ -323,16 +333,18 @@ async def v1_run_lines(
     ]
     page = [item for item in matching if item[0] > after and (before is None or item[0] < before)]
     page = page[-limit:] if before is not None else page[:limit]
-    levels = Counter(line.level for line in everything)
+    levels = Counter(line.level for _, line in numbered)
     return RunLines(
         env=env,
         run_id=run_id,
         finished=run.status in TERMINAL,
-        total=len(everything),
+        total=len(numbered),
         errors=levels["error"],
         warnings=levels["warning"],
         matching=len(matching),
         first_error=next((number for number, line in numbered if line.level == "error"), None),
+        earlier=sum(number < page[0][0] for number, _ in matching) if page else 0,
+        later=sum(number > page[-1][0] for number, _ in matching) if page else 0,
         items=[
             RunLine(
                 number=number,

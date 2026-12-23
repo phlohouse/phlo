@@ -24,6 +24,7 @@ const reasonKindSchema = z.enum([
   'code',
   'error',
 ])
+const stoppedStateSchema = z.enum(['failed', 'held', 'retrying', 'recovered'])
 const teamCountSchema = z.object({ team: z.string(), count })
 const failureReasonSchema = z.object({
   id: z.string(),
@@ -45,6 +46,14 @@ const failureReasonSchema = z.object({
   never_loaded_count: count,
   teams: z.array(teamCountSchema),
   affected: z.array(z.string()),
+  /** Failed jobs that build no table, or stopped before saying which. */
+  jobs: z.array(
+    z.object({
+      job_id: z.string(),
+      state: stoppedStateSchema,
+      run_id: z.string(),
+    }),
+  ),
 })
 export const activitySchema = z.object({
   env: environmentSchema,
@@ -103,7 +112,7 @@ const reasonDetailSchema = failureReasonSchema.extend({
     z.object({
       asset_id: z.string(),
       team: z.string(),
-      state: z.enum(['failed', 'held', 'retrying', 'recovered']),
+      state: stoppedStateSchema,
       run_id: z.string(),
       failed_at: z.string(),
       last_worked_at: z.string().nullable(),
@@ -202,6 +211,9 @@ const linesSchema = z.object({
   warnings: count,
   matching: count,
   first_error: count.nullable(),
+  /** How many of the matching lines come before and after these. */
+  earlier: count,
+  later: count,
   items: z.array(
     z.object({
       number: count,

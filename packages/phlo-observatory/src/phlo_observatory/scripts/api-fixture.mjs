@@ -812,6 +812,7 @@ export function startApiFixture({
       never_loaded_count: 0,
       teams: [{ team: 'warehouse', count: 2 }],
       affected: ['bronze/orders', 'bronze/refunds'],
+      jobs: [],
     }
     const activity = {
       env,
@@ -1023,6 +1024,12 @@ export function startApiFixture({
         warnings: 0,
         matching: lines.length,
         first_error: failedLine,
+        earlier: url.searchParams.has('before')
+          ? Math.max(0, lines.length - lineLimit)
+          : 0,
+        later: url.searchParams.has('before')
+          ? 0
+          : Math.max(0, lines.length - lineLimit),
         items: url.searchParams.has('before')
           ? lines.slice(-lineLimit)
           : lines.slice(0, lineLimit),

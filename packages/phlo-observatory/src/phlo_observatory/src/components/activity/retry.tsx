@@ -108,17 +108,18 @@ type Asked = {
   env: Env
   reasonId: string
   runIds: Array<string>
-  /** What to call a run: the table it is for. */
-  tableOf: (runId: string) => string
+  /** What to call a run: the table or job it is for. */
+  nameOf: (runId: string) => string
 }
 
-function useRetries({ env, reasonId, runIds, tableOf }: Asked) {
+function useRetries({ env, reasonId, runIds, nameOf }: Asked) {
   const router = useRouter()
   const [trial, setTrial] = React.useState<Trial>({ step: 'ready' })
   const [rest, setRest] = React.useState<Rest>({ step: 'ready' })
   const [error, setError] = React.useState<string>()
-  // The runs as they were when someone began. The page is read again meanwhile.
-  const [begun, setBegun] = React.useState<Array<string>>()
+  // The runs and their names as they were when someone began. The page is read
+  // again meanwhile, and then lists the newer runs.
+  const [begun, setBegun] = React.useState<Map<string, string>>()
   const mounted = React.useRef(true)
   React.useEffect(() => {
     mounted.current = true
@@ -126,10 +127,10 @@ function useRetries({ env, reasonId, runIds, tableOf }: Asked) {
       mounted.current = false
     }
   }, [])
-  const ids = begun ?? runIds
+  const names = begun ?? new Map(runIds.map((id) => [id, nameOf(id)]))
 
   async function tryOne(first: string) {
-    setBegun(ids)
+    setBegun(names)
     setError(undefined)
     setTrial({ step: 'starting' })
     try {
@@ -146,7 +147,7 @@ function useRetries({ env, reasonId, runIds, tableOf }: Asked) {
   }
 
   async function runAll(remaining: Array<string>) {
-    setBegun(ids)
+    setBegun(names)
     setError(undefined)
     const problems: Array<string> = []
     let count = 0
@@ -169,7 +170,7 @@ function useRetries({ env, reasonId, runIds, tableOf }: Asked) {
         for (const item of items)
           if (!item.new_run_id)
             problems.push(
-              `${tableOf(item.run_id)}: ${item.problem ?? 'not started'}`,
+              `${names.get(item.run_id)}: ${item.problem ?? 'not started'}`,
             )
       }
       setRest({ step: 'started', count, problems })
@@ -181,7 +182,7 @@ function useRetries({ env, reasonId, runIds, tableOf }: Asked) {
       setRest({ step: 'ready' })
     }
   }
-  return { ids, trial, rest, error, tryOne, runAll }
+  return { names, trial, rest, error, tryOne, runAll }
 }
 
 /**
@@ -189,10 +190,12 @@ function useRetries({ env, reasonId, runIds, tableOf }: Asked) {
  * failure says so just as well as hundreds do.
  */
 export function RetryAll(asked: Asked) {
-  const { ids, trial, rest, error, tryOne, runAll } = useRetries(asked)
-  const [first, ...others] = ids
-  if (!first) return null
-  const name = asked.tableOf(first)
+  const { names, trial, rest, error, tryOne, runAll } = useRetries(asked)
+  const ids = [...names.keys()]
+  const [tried] = names
+  if (!tried) return null
+  const [first, name] = tried
+  const others = ids.slice(1)
   const worked = trial.step === 'worked'
   const trying = trial.step === 'starting' || trial.step === 'running'
   const remaining = worked ? others : ids
@@ -266,7 +269,7 @@ function Progress({
       {rest.step === 'started' ? (
         <p className="m-0">
           {rest.count
-            ? `${counted(rest.count, 'run')} started. They load a few at a time.`
+            ? `${counted(rest.count, 'run')} started. They run a few at a time.`
             : 'None were started.'}
         </p>
       ) : null}
@@ -275,8 +278,8 @@ function Progress({
 }
 
 const trialSays = {
-  running: (name: string) => `Loading ${name}.`,
-  worked: (name: string) => `${name} loaded.`,
+  running: (name: string) => `${name} is running.`,
+  worked: (name: string) => `${name} worked.`,
   failed: (name: string) => `${name} failed again.`,
 }
 

@@ -1,7 +1,7 @@
 /** Reads a run's log a stretch at a time: around the error first, then what someone asks for. */
 import * as React from 'react'
 import { getRunLines } from './data/api/activity'
-import type { RunLine, RunLines } from './data/api/activity'
+import type { RunLines } from './data/api/activity'
 import type { Env } from './data/types'
 
 export type LogView = 'error' | 'problems' | 'all'
@@ -15,13 +15,6 @@ export const logStep = 200
 const newest = Number.MAX_SAFE_INTEGER
 const secondsBetweenLooks = 3
 
-export type Log = Omit<RunLines, 'items'> & {
-  items: Array<RunLine>
-  /** Whether there are lines before and after the ones shown. */
-  earlier: boolean
-  later: boolean
-}
-
 export type Asked = {
   view: LogView
   q: string
@@ -34,55 +27,44 @@ const levelOf = ({ view, debug }: Asked) =>
   view === 'problems' ? 'problems' : debug ? 'debug' : 'info'
 
 /** The lines around one. */
-async function around(read: Read, line: number, level: Request['level']) {
-  const page = await read({
-    level,
-    before: line + after,
-    limit: before + after,
-  })
-  return {
-    ...page,
-    earlier: (page.items[0]?.number ?? 1) > 1,
-    later: (page.items.at(-1)?.number ?? page.total) < page.total,
-  }
-}
+const around = (read: Read, line: number, level: Request['level']) =>
+  read({ level, before: line + after, limit: before + after })
 
 /** The end of the log, or the first error when there is one. */
-async function aroundError(read: Read, level: Request['level']): Promise<Log> {
+async function aroundError(read: Read, level: Request['level']) {
   const end = await read({ level, before: newest, limit: before + after })
-  if (end.first_error) return around(read, end.first_error, level)
-  return { ...end, earlier: (end.items[0]?.number ?? 1) > 1, later: false }
+  return end.first_error ? around(read, end.first_error, level) : end
 }
 
-async function opening(read: Read, asked: Asked): Promise<Log> {
+async function opening(read: Read, asked: Asked) {
   const level = levelOf(asked)
   if (!asked.q && asked.view === 'error') return aroundError(read, level)
   if (!asked.q && asked.view === 'all' && asked.line !== null)
     return around(read, asked.line, level)
-  const page = await read({ level, q: asked.q || undefined, limit: logStep })
-  return { ...page, earlier: false, later: page.items.length >= logStep }
+  return read({ level, q: asked.q || undefined, limit: logStep })
 }
 
 const failure = (error: unknown) =>
   error instanceof Error ? error.message : 'The log could not be read.'
 
 /** The log with more lines before or after it. */
-function joined(shown: Log, page: RunLines, where: 'earlier' | 'later'): Log {
+function joined(
+  shown: RunLines,
+  page: RunLines,
+  where: 'earlier' | 'later',
+): RunLines {
   const known = new Set(shown.items.map((line) => line.number))
   const added = page.items.filter((line) => !known.has(line.number))
-  const more = page.items.length >= logStep
   return where === 'earlier'
     ? {
         ...page,
         items: [...added, ...shown.items],
-        earlier: more,
         later: shown.later,
       }
     : {
         ...page,
         items: [...shown.items, ...added],
         earlier: shown.earlier,
-        later: more,
       }
 }
 
@@ -93,7 +75,7 @@ export function useRunLog(
   asked: Asked | null,
   finished: boolean,
 ) {
-  const [log, setLog] = React.useState<Log | null>(null)
+  const [log, setLog] = React.useState<RunLines | null>(null)
   const [busy, setBusy] = React.useState(true)
   const [error, setError] = React.useState<string>()
   // Counts what was asked for, so that an answer to an earlier question is dropped.
@@ -168,7 +150,6 @@ export function useRunLog(
     busy,
     error,
     following,
-    hidden: first - 1,
     earlier: () => more('earlier', first),
     later: () => more('later', last),
   }

@@ -74,6 +74,14 @@ class ReasonTable(WireModel):
     last_worked_at: AwareDatetime | None = None
 
 
+class ReasonJob(WireModel):
+    """A job that builds no table and failed, with the run that shows its latest try."""
+
+    job_id: str
+    state: TableState
+    run_id: str
+
+
 class TeamCount(WireModel):
     team: str
     count: int = Field(ge=0)
@@ -105,12 +113,14 @@ class FailureReason(WireModel):
     teams: list[TeamCount]
     # A few of the tables, for naming them when there are few.
     affected: list[str]
+    # Failed jobs that build no table, or stopped before saying which.
+    jobs: list[ReasonJob]
 
 
 class ReasonDetail(FailureReason):
     env: Environment
     tables: list[ReasonTable]
-    # The failed runs to start again to load every table that is still stopped.
+    # The failed runs to start again for every table and job that is still stopped.
     retry_run_ids: list[str]
     # Tables built from the stopped ones, which still show their last good data.
     downstream_count: int = Field(ge=0)
@@ -156,6 +166,8 @@ class SeenRun:
     # Why each table failed; ``None`` when a run failed and nothing says why yet.
     reasons: dict[str, Reason] = field(default_factory=dict)
     held: dict[str, Reason] = field(default_factory=dict)
+    # Why a run failed that has no tables to hold the reason against.
+    job_reason: Reason | None = None
 
     @property
     def state(self) -> RunState:
@@ -165,10 +177,15 @@ class SeenRun:
     def moment(self) -> datetime:
         return self.run.ended_at or self.run.started_at or self.run.created_at
 
+    @property
+    def why(self) -> list[Reason]:
+        """Every reason the run failed."""
+        return [*self.reasons.values(), *([self.job_reason] if self.job_reason else [])]
+
 
 @dataclass(slots=True)
 class Stop:
-    """A table that a reason stopped, and what has happened to it since."""
+    """A table or job that a reason stopped, and what has happened to it since."""
 
     reason: Reason
     seen: SeenRun
@@ -184,6 +201,8 @@ class Scene:
     runs: list[SeenRun]
     tables: dict[str, Table]
     stops: dict[str, Stop] = field(default_factory=dict)
+    # Jobs that failed in a run without tables.
+    jobs: dict[str, Stop] = field(default_factory=dict)
     last_worked: dict[str, datetime] = field(default_factory=dict)
 
     def team(self, asset: str) -> str:
@@ -201,7 +220,7 @@ class Scene:
 _histories: dict[tuple[str, str], RunHistory[Run]] = {}
 _inventories: Kept[dict[str, Table]] = Kept(fresh=30, kept=300)
 # A finished run's error does not change, so each is asked for once.
-_orchestrator_reasons: dict[str, Reason] = {}
+_orchestrator_reasons: dict[tuple[str, str, str], Reason] = {}
 
 
 def forget() -> None:
@@ -287,7 +306,8 @@ async def orchestrator_reason(run: Run, target: EnvironmentTarget) -> Reason:
     A run whose process died, or that never got as far as a step, left nothing
     in the journal.
     """
-    known = _orchestrator_reasons.get(run.run_id)
+    key = (target.dagster_location, target.nessie_ref, run.run_id)
+    known = _orchestrator_reasons.get(key)
     if known is not None:
         return known
     found: v1_jobs.RunError | None = None
@@ -311,7 +331,7 @@ async def orchestrator_reason(run: Run, target: EnvironmentTarget) -> Reason:
     reason = _reason_from(found, said, run)
     if len(_orchestrator_reasons) > 5000:
         _orchestrator_reasons.clear()
-    _orchestrator_reasons[run.run_id] = reason
+    _orchestrator_reasons[key] = reason
     return reason
 
 
@@ -350,9 +370,21 @@ async def _explain(scene: Scene, target: EnvironmentTarget) -> None:
         if seen.state != "failed":
             continue
         if seen.record and seen.record.reasons:
-            seen.reasons = dict(seen.record.reasons)
+            recorded = seen.record.reasons
             reported = {table.asset for table in seen.record.tables}
-            first = next(iter(seen.reasons.values()))
+            first = next(iter(recorded.values()))
+            seen.reasons = {
+                asset: reason
+                for asset, reason in recorded.items()
+                if asset in reported or asset in seen.tables
+            }
+            if not seen.reasons:
+                # A failure outside any table is recorded under the step it was in. It
+                # stopped the tables that were still to load, or only the job.
+                loaded = {table.asset for table in seen.record.tables if table.status == "ok"}
+                waiting = (asset for asset in seen.tables if asset not in loaded)
+                seen.reasons = dict.fromkeys(waiting, first)
+            seen.job_reason = None if seen.reasons else first
             # Asked for, but never tried: an earlier table in the run failed.
             seen.held = {
                 asset: first
@@ -361,11 +393,12 @@ async def _explain(scene: Scene, target: EnvironmentTarget) -> None:
             }
         else:
             reason = asked_about.get(seen.run.run_id) or _reason_from(None, "", seen.run)
-            seen.reasons = dict.fromkeys(seen.tables or (seen.run.job_id,), reason)
+            seen.reasons = dict.fromkeys(seen.tables, reason)
+            seen.job_reason = None if seen.tables else reason
 
 
-def _follow_tables(scene: Scene) -> None:
-    """Say what state each table that failed is in now."""
+def _follow(scene: Scene) -> None:
+    """Say what state each table and job that failed is in now."""
     for seen in sorted(scene.runs, key=lambda item: item.moment):
         state = seen.state
         worked: Iterable[str] = ()
@@ -382,10 +415,14 @@ def _follow_tables(scene: Scene) -> None:
                 scene.stops[asset] = Stop(reason, seen, "held")
         for asset, reason in seen.reasons.items():
             scene.stops[asset] = Stop(reason, seen, "failed")
+        if seen.job_reason is not None:
+            scene.jobs[seen.run.job_id] = Stop(seen.job_reason, seen, "failed")
+        elif state == "worked" and seen.run.job_id in scene.jobs:
+            scene.jobs[seen.run.job_id].state = "recovered"
     for seen in scene.runs:
         if seen.state in {"running", "waiting"}:
-            for asset in seen.tables:
-                stop = scene.stops.get(asset)
+            stopped = [scene.stops.get(asset) for asset in seen.tables]
+            for stop in (*stopped, scene.jobs.get(seen.run.job_id)):
                 if (
                     stop is not None
                     and stop.state in {"failed", "held"}
@@ -418,7 +455,7 @@ async def read_scene(
             )
         )
     await _explain(scene, target)
-    _follow_tables(scene)
+    _follow(scene)
     return scene
 
 
@@ -433,11 +470,11 @@ def team_counts(teams: Iterable[str]) -> list[TeamCount]:
 
 
 def failure_reasons(scene: Scene) -> list[tuple[FailureReason, dict[str, Stop]]]:
-    """The reasons runs failed, those still stopping the most tables first."""
+    """The reasons runs failed, those still stopping the most first."""
     runs: dict[str, list[SeenRun]] = defaultdict(list)
     shown: dict[str, Reason] = {}
     for seen in scene.runs:
-        for reason in {reason.id: reason for reason in seen.reasons.values()}.values():
+        for reason in {reason.id: reason for reason in seen.why}.values():
             runs[reason.id].append(seen)
             shown.setdefault(reason.id, reason)
     stops: dict[str, dict[str, Stop]] = defaultdict(dict)
@@ -476,12 +513,21 @@ def failure_reasons(scene: Scene) -> list[tuple[FailureReason, dict[str, Stop]]]
                     never_loaded_count=sum(scene.never_loaded(asset) for asset in standing),
                     teams=team_counts(scene.team(asset) for asset in set(affected)),
                     affected=sorted(set(affected))[:LISTED_TABLES],
+                    jobs=[
+                        ReasonJob(job_id=job, state=stop.state, run_id=stop.seen.run.run_id)
+                        for job, stop in sorted(scene.jobs.items())
+                        if stop.reason.id == reason_id
+                    ],
                 ),
                 stopped,
             )
         )
     found.sort(
-        key=lambda item: (item[0].stopped_count, item[0].run_count, item[0].last_failed_at),
+        key=lambda item: (
+            item[0].stopped_count + sum(job.state != "recovered" for job in item[0].jobs),
+            item[0].run_count,
+            item[0].last_failed_at,
+        ),
         reverse=True,
     )
     return found

@@ -203,6 +203,19 @@ def test_a_line_still_being_written_is_read_once_it_is_whole(root: Path) -> None
     assert len(index.events("r1")) == 2
 
 
+def test_a_run_that_was_over_is_read_whole_from_every_file_with_more_of_it(root: Path) -> None:
+    """Two processes added to a settled run between two reads of the journal."""
+    said = [_failed("r1", f"raw/{name}", "boom")[0] for name in ("orders", "refunds", "stock")]
+    index, since, later = RunIndex(root), NOW - timedelta(hours=24), NOW + timedelta(hours=3)
+    _write(root, said[0])
+    index.runs(since, now=later)
+    assert "r1" in index._settled
+    _write(root, said[1], session="second")
+    _write(root, said[2], session="third")
+    index.runs(since, now=NOW)
+    assert len(index._events["r1"]) == len(index.events("r1")) == 3
+
+
 # -- the lines of a run ---------------------------------------------------------------------------
 
 
