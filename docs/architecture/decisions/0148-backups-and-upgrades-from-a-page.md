@@ -19,7 +19,7 @@ A lakehouse with a service that was already broken had a second problem. A resto
 2. **A look is the command's own `--json` answer.** `phlo backup status --json` and `phlo upgrade status --json` hold what the pages show.
 3. **Looking for a newer Phlo happens when someone asks.** No page contacts a package index by itself.
 4. **An upgrade can only apply the plan that was shown.** The page sends the plan's code. If the project changed since, the upgrade refuses.
-5. **A service is waited for if it answered before.** This holds for a backup and an upgrade. A restore waits for the others for one minute. A service that was broken before does not make the work fail. The result names it.
+5. **A service is waited for if it answered before.** This holds for a backup and an upgrade. A restore waits for the others for one minute. A service that was broken before does not make the work fail. The result names it. Going back to the release before is done once its files and data are back. A service that then stays down is named.
 6. **A copy to a bucket is tried before it is turned on.** `phlo backup remote on` writes, reads and deletes a small file. If that fails, or if a lock was asked for and the bucket has none, nothing changes.
 7. **Going back can keep today's data.** `phlo restore --keep-current` makes a backup first and checks it. If that backup is damaged, nothing is replaced. The page always offers it.
 
