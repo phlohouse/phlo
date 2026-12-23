@@ -31,7 +31,9 @@ class Kept[V]:
 
             async def run() -> V:
                 value = await work()
-                self._answers[key] = (monotonic(), value)
+                # What was asked before `forget` may describe how things were then.
+                if self._working.get(key) is asyncio.current_task():
+                    self._answers[key] = (monotonic(), value)
                 return value
 
             working = asyncio.create_task(run())

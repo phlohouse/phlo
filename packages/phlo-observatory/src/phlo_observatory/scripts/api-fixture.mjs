@@ -1,6 +1,7 @@
 /** Controlled HTTP fixture for the built-app smoke, never live-service evidence. */
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
+import { fileTableAnswers } from './file-table-fixture.mjs'
 import { tableAnswer } from './tables-fixture.mjs'
 
 const sqlCell = (id, name, source, engine = 'trino') => ({
@@ -749,6 +750,7 @@ export function startApiFixture({
       },
     },
   }
+  const fileTableAnswer = fileTableAnswers()
   const controls = { delayMs: 0, overrides: new Map() }
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://fixture')
@@ -1142,7 +1144,10 @@ export function startApiFixture({
         .end(handled.status === 204 ? '' : JSON.stringify(handled.body))
       return
     }
-    const response = responses[url.pathname] ?? tableAnswer(url, env, ref)
+    const response =
+      responses[url.pathname] ??
+      fileTableAnswer(req.method, url, env) ??
+      tableAnswer(url, env, ref)
     if (!response) {
       res
         .writeHead(404)

@@ -16,6 +16,7 @@ import { RetryRunButton } from '@/components/activity/retry'
 import { StateBadge, runName } from '@/components/activity/run-list'
 import { RunLog } from '@/components/activity/run-lines'
 import { ActionButton } from '@/components/phlo/action-button'
+import { FixRowLink } from '@/components/file-tables/fix-link'
 import { PageHeader } from '@/components/phlo/page'
 import { PageSkeleton } from '@/components/phlo/states'
 import { overlappingMaintenance } from '@/components/pipelines/evidence'
@@ -243,6 +244,18 @@ function Fixes({ env, story }: { env: Env; story: RunStory }) {
           <p className="m-0 text-[13px] leading-normal text-text-2">
             {fix.says}
           </p>
+          {fix.row ? (
+            <div className="mt-auto pt-2">
+              <FixRowLink
+                env={env}
+                kind={reason?.kind}
+                asset={
+                  story.tables.find((table) => table.state === 'failed')
+                    ?.asset_id
+                }
+              />
+            </div>
+          ) : null}
           {index === Math.max(again, 0) ? (
             <div className="mt-auto flex flex-wrap items-center gap-3 pt-2">
               <RetryRunButton env={env} runId={run.run_id} />

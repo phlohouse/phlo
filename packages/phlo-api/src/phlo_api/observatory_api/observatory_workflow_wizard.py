@@ -71,7 +71,7 @@ WORKFLOW_WIZARD_PLUGIN_TYPES = (
     "resource_provider",
     "service",
 )
-SOURCE_KIND_FLOWS = ("fields", "file-upload")
+SOURCE_KIND_FLOWS = ("csv-table", "file-upload", "fields")
 # Fields every form-based source contribution declares, so the authoring
 # request can name its target without knowing the provider.
 SOURCE_KIND_TARGET_FIELDS = ("domain", "table_name", "unique_key")
@@ -230,21 +230,25 @@ def _authoring_providers_by_contribution() -> dict[str, str]:
     return providers
 
 
-def file_upload_source_kind() -> dict[str, Any] | None:
-    """Return the installed source kind that loads reviewed file uploads, if any.
+def source_kind_for_flow(flow: str) -> dict[str, Any] | None:
+    """Return the installed source kind for one of Observatory's own upload pages, if any.
 
-    Any package can offer it: a source-stage contribution whose
-    ``browser_flow`` is ``file-upload`` and that an installed workflow
-    authoring provider writes.
+    Any package can offer it: a source-stage contribution that declares the
+    ``browser_flow`` and that an installed workflow authoring provider writes.
     """
     return next(
         (
             kind
             for kind in list_source_kinds()
-            if kind["flow"] == "file-upload" and kind["provider"] is not None
+            if kind["flow"] == flow and kind["provider"] is not None
         ),
         None,
     )
+
+
+def file_upload_source_kind() -> dict[str, Any] | None:
+    """Return the source kind that loads reviewed file uploads on a branch of their own."""
+    return source_kind_for_flow("file-upload")
 
 
 def list_source_kinds() -> list[dict[str, Any]]:
@@ -286,7 +290,9 @@ def list_source_kinds() -> list[dict[str, Any]]:
                 "fields": contribution.get("fields") or [],
             }
         )
-    return sorted(kinds, key=lambda kind: (kind["flow"] != "file-upload", kind["label"].lower()))
+    return sorted(
+        kinds, key=lambda kind: (SOURCE_KIND_FLOWS.index(kind["flow"]), kind["label"].lower())
+    )
 
 
 def build_workflow_proposal(

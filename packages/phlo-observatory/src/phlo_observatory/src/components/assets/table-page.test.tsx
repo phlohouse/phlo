@@ -68,6 +68,7 @@ const noChecks = {
 const extras = (preview: Promise<AssetPreview> = Promise.resolve(rows())) => ({
   rows: later(preview),
   checks: later(Promise.resolve(noChecks)),
+  files: later(Promise.resolve(null)),
   map: later(Promise.resolve(tableMap())),
   access: null,
 })

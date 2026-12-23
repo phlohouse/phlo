@@ -88,6 +88,9 @@ def prepare_runtime_directories(phlo_dir: Path, service_names: Iterable[str]) ->
         (".phlo/editors", 0o700),
         ("contracts/uploads", 0o700),
         ("workflows/uploads", 0o700),
+        # Tables made from CSV files: the files, and what the project says about them.
+        ("inbox", 0o755),
+        ("workflows/files", 0o755),
         # Source workflow files written from the Sources page. Project source, so readable.
         ("workflows/ingestion", 0o755),
         ("workflows/schemas", 0o755),

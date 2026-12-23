@@ -37,7 +37,14 @@ def parse_csv(
                 ["CSV column names must be non-empty, unique and at most 256 characters."],
             )
         rows = []
+        blank = None
         for number, row in enumerate(reader, start=2):
+            # Many programs leave empty lines at the end of a file. One in the middle is a mistake.
+            if not row:
+                blank = blank or number
+                continue
+            if blank is not None:
+                return header, [], [f"Row {blank} is empty."]
             if len(rows) >= max_rows or (len(rows) + 1) * len(header) > max_cells:
                 return (
                     header,
@@ -48,13 +55,16 @@ def parse_csv(
                 return (
                     header,
                     [],
-                    [f"CSV record {number} has {len(row)} values; expected {len(header)}."],
+                    [
+                        f"Row {number} has {len(row)} {'value' if len(row) == 1 else 'values'}, "
+                        f"but the first row names {len(header)} columns."
+                    ],
                 )
             if any(len(value) > 65_536 for value in row):
                 return (
                     header,
                     [],
-                    [f"CSV record {number} contains a value longer than 65,536 characters."],
+                    [f"Row {number} has a value longer than 65,536 characters."],
                 )
             rows.append(row)
         return header, rows, []

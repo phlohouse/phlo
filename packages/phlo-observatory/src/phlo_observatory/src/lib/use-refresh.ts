@@ -10,6 +10,9 @@ export function useRefresh(seconds: number, enabled = true) {
     let reading = false
     const read = async () => {
       if (reading || document.hidden) return
+      // Reading again gives up what is still being read. A page whose answers
+      // take longer than `seconds` would then never show any of them.
+      if (router.state.matches.some((match) => match.isFetching)) return
       reading = true
       try {
         await router.invalidate()

@@ -79,6 +79,27 @@ class StaleTableRevision(ValueError):
 
 
 @runtime_checkable
+class TableRemovalStore(Protocol):
+    """Optional table-store capability to take a whole table away."""
+
+    def drop_table(self, *, table_name: str, override_ref: str | None = None) -> bool:
+        """Remove the table from ``override_ref``; return whether it was there."""
+        ...
+
+
+@runtime_checkable
+class DefinitionsReloader(Protocol):
+    """Optional orchestrator capability to pick up changed workflow files when asked.
+
+    An orchestrator that watches the project's files needs none of this.
+    """
+
+    async def reload_definitions(self, location: str) -> None:
+        """Load the project's workflow files again, returning once they are in use."""
+        ...
+
+
+@runtime_checkable
 class TableRevisionStore(Protocol):
     """Optional table-store capability for reading and rolling back tables per ref.
 
@@ -173,7 +194,7 @@ class EngineAttachment:
     extensions to load first, and ``secrets`` the credentials the engine needs to
     reach the store's catalog and files (for example object storage).
     ``schema`` is the schema unqualified names resolve in, for a catalog that
-    has no default schema of its own. ``locations`` are the remote URL prefixes
+    has no default schema of its own. ``locations`` are the folders and URL prefixes
     the engine reads while querying (the catalog's endpoint, the table files),
     so a connection locked away from every other file or URL can still reach them.
     ``filesystems`` are the fsspec filesystems the engine registers to read the

@@ -262,7 +262,7 @@ class DuckDBReadOnlyQuery:
         ready.set()
         try:
             if attachment.locations:
-                # The store's own remote locations (catalog, table files) stay
+                # The store's own locations (catalog, table files) stay
                 # readable; every other file and URL is closed below.
                 listed = ", ".join(quote_literal(location) for location in attachment.locations)
                 conn.execute(f"SET allowed_directories = [{listed}]")

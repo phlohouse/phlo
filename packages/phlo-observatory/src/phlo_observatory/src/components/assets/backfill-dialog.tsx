@@ -190,6 +190,7 @@ export function BackfillDialog({
       assetId={assetId}
       env={env}
       jobs={jobs}
+      modes={['latest', 'backfill']}
       initialMode="backfill"
       onExplicitPartitions={() => setExplicit(true)}
     />

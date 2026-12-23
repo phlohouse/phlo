@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 275,
+  "endpoint_count": 286,
   "endpoints": [
     {
       "deprecated": false,
@@ -944,6 +944,106 @@
       "summary": "V1 Extension Settings",
       "tags": [
         "v1 extensions"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_file_tables_api_v1_file_tables_get",
+      "path": "/api/v1/file-tables",
+      "summary": "V1 File Tables",
+      "tags": [
+        "v1 file tables"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_file_table_create_api_v1_file_tables_post",
+      "path": "/api/v1/file-tables",
+      "summary": "V1 File Table Create",
+      "tags": [
+        "v1 file tables"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "DELETE",
+      "operation_id": "v1_file_table_undo_api_v1_file_tables__table__delete",
+      "path": "/api/v1/file-tables/{table}",
+      "summary": "V1 File Table Undo",
+      "tags": [
+        "v1 file tables"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_file_table_api_v1_file_tables__table__get",
+      "path": "/api/v1/file-tables/{table}",
+      "summary": "V1 File Table",
+      "tags": [
+        "v1 file tables"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "PUT",
+      "operation_id": "v1_file_table_checks_api_v1_file_tables__table__checks_put",
+      "path": "/api/v1/file-tables/{table}/checks",
+      "summary": "V1 File Table Checks",
+      "tags": [
+        "v1 file tables"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_file_table_file_api_v1_file_tables__table__files_post",
+      "path": "/api/v1/file-tables/{table}/files",
+      "summary": "V1 File Table File",
+      "tags": [
+        "v1 file tables"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_file_table_load_api_v1_file_tables__table__load_post",
+      "path": "/api/v1/file-tables/{table}/load",
+      "summary": "V1 File Table Load",
+      "tags": [
+        "v1 file tables"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_file_table_practice_api_v1_file_tables__table__practice_post",
+      "path": "/api/v1/file-tables/{table}/practice",
+      "summary": "V1 File Table Practice",
+      "tags": [
+        "v1 file tables"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "PUT",
+      "operation_id": "v1_file_table_schedule_api_v1_file_tables__table__schedule_put",
+      "path": "/api/v1/file-tables/{table}/schedule",
+      "summary": "V1 File Table Schedule",
+      "tags": [
+        "v1 file tables"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_file_table_set_aside_api_v1_file_tables__table__set_aside_post",
+      "path": "/api/v1/file-tables/{table}/set-aside",
+      "summary": "V1 File Table Set Aside",
+      "tags": [
+        "v1 file tables"
       ]
     },
     {
@@ -2702,6 +2802,16 @@
       "summary": "V1 Csv Upload Reclaim",
       "tags": [
         "v1 CSV uploads"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_sample_orders_api_v1_uploads_samples_orders_post",
+      "path": "/api/v1/uploads/samples/orders",
+      "summary": "V1 Sample Orders",
+      "tags": [
+        "v1 file tables"
       ]
     },
     {

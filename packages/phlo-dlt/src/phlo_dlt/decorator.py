@@ -322,7 +322,7 @@ def phlo_ingestion(
     retry_delay_seconds: int = 30,
     validate: bool = True,
     strict_validation: bool = True,
-    merge_strategy: Literal["append", "merge", "history"] = "merge",
+    merge_strategy: Literal["append", "merge", "replace", "history"] = "merge",
     merge_config: dict[str, Any] | None = None,
     add_metadata_columns: bool = True,
     owner: str | None = None,
@@ -446,7 +446,8 @@ def phlo_ingestion(
           the policy is validated here and recorded in the asset metadata.
         - `partition_spec` format depends on the provider (e.g., Iceberg transforms).
         - `merge_strategy` selects ``"append"``, ``"merge"`` upserts on
-          `unique_key`, or immutable ``"history"``. History requires
+          `unique_key`, ``"replace"`` makes the table exactly the rows of
+          this run in one commit, or immutable ``"history"``. History requires
           `merge_config` with entity_key, version_key and exactly one of
           payload_columns or payload_hash_column, excluding arrival metadata.
         - With `add_metadata_columns` enabled, Phlo injects `_phlo_row_id`,

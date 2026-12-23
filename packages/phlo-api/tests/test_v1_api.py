@@ -1008,6 +1008,7 @@ def test_shared_asset_key_preserves_verified_repository_history(client, monkeypa
     assert response.status_code == 200
     item = response.json()["items"][0]
     assert item["history_scoped"] is True
+    assert item["load_modes"] == ["latest"]
     assert item["last_materialization_at"] is not None
     assert item["last_run_id"] == "prod"
     staging = http.get("/api/v1/assets?env=staging")

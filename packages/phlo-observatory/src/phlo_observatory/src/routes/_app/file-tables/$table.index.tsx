@@ -1,0 +1,543 @@
+/** A table that was just made from a file: how the load went, and what is in it. */
+import * as React from 'react'
+import {
+  Link,
+  createFileRoute,
+  getRouteApi,
+  useNavigate,
+  useRouter,
+} from '@tanstack/react-router'
+import { CheckIcon, LoaderCircleIcon } from 'lucide-react'
+import { z } from 'zod'
+import { getRunPage } from '@/lib/data/api/activity'
+import {
+  getFileTable,
+  getFirstRows,
+  takeTableBack,
+} from '@/lib/data/api/file-tables'
+import {
+  countByKind,
+  dateWords,
+  fileTableSummary,
+  fromFiles,
+  scheduleWords,
+  things,
+} from '@/lib/file-tables'
+import { forgetRecent } from '@/lib/recent'
+import { ago, span } from '@/lib/time'
+import { useRefresh } from '@/lib/use-refresh'
+import { counted, number, sentence } from '@/lib/words'
+import { PageTitle } from '@/components/activity/panel'
+import { Bars } from '@/components/file-tables/bars'
+import {
+  Beside,
+  InOrder,
+  NextCard,
+  Problem,
+  Quiet,
+  StepOf,
+  WithNext,
+  errorWords,
+} from '@/components/file-tables/path'
+import { useAnswer } from '@/components/file-tables/use-answer'
+import { useLoad } from '@/components/file-tables/use-load'
+import { later } from '@/components/assets/overview'
+import { RowsGrid } from '@/components/assets/rows'
+import { KeyValues, PageHeader } from '@/components/phlo/page'
+import { PageSkeleton } from '@/components/phlo/states'
+import { Button, buttonVariants } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Skeleton } from '@/components/ui/separator'
+import type { RunStory } from '@/lib/data/api/activity'
+import type { FileTable, FileTablePage } from '@/lib/data/api/file-tables'
+import type { Later } from '@/components/assets/overview'
+import type { AssetPreview } from '@/lib/data/api/assets'
+import type { Env } from '@/lib/data/types'
+
+export const Route = createFileRoute('/_app/file-tables/$table/')({
+  validateSearch: z.object({ run: z.string().optional() }),
+  loaderDeps: ({ search }) => ({ env: search.env, run: search.run }),
+  loader: async ({ params: { table }, deps: { env, run } }) => {
+    const [page, story] = await Promise.all([
+      getFileTable({ data: { env, table } }),
+      run
+        ? getRunPage({ data: { env, id: run } }).then(
+            (found) => found.story,
+            // It can take a moment before a run that was just started is known.
+            () => null,
+          )
+        : null,
+    ])
+    const loaded = page.about?.table.updated_at != null
+    return {
+      env,
+      page,
+      story,
+      run,
+      rows:
+        loaded && page.relation
+          ? later(getFirstRows({ data: { env, id: page.file.asset_id } }))
+          : null,
+    }
+  },
+  head: ({ params }) => ({ meta: [{ title: `${params.table} · phlo` }] }),
+  pendingComponent: PageSkeleton,
+  component: FirstTable,
+})
+
+function FirstTable() {
+  const { env, page, story, run, rows } = Route.useLoaderData()
+  const { file, about } = page
+  const state = story?.run.state ?? (run === undefined ? null : 'waiting')
+  const going = state === 'running' || state === 'waiting'
+  // The table is read again once more after its run, until the catalog knows it.
+  const settling = state === 'worked' && !rows
+  useRefresh(going || settling ? 2 : 60)
+  return (
+    <>
+      <PageHeader
+        crumbs={[{ label: 'Tables', to: '/assets' }]}
+        title={<span className="font-mono text-[13px]">{file.table}</span>}
+        actions={file.schedule ? undefined : <StepOf step={1} />}
+      />
+      {going || settling ? (
+        <Loading file={file} story={story} />
+      ) : state === 'failed' || state === 'cancelled' ? (
+        <NotLoaded env={env} file={file} story={story} />
+      ) : about?.table.updated_at ? (
+        <Loaded env={env} page={page} story={story} rows={rows} />
+      ) : (
+        <NotLoaded env={env} file={file} story={null} />
+      )}
+    </>
+  )
+}
+
+function Loading({ file, story }: { file: FileTable; story: RunStory | null }) {
+  const { one, many } = things(file.table)
+  const stages = story?.tables[0]?.stages ?? []
+  const written = stages.some(
+    (stage) => stage.name === 'write' && stage.state === 'worked',
+  )
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex flex-col gap-6 px-4 py-6 text-[13px] lg:px-8 lg:py-7"
+    >
+      <PageTitle
+        title={
+          many === file.table
+            ? `Loading ${counted(file.row_count, one, many)}`
+            : `Loading ${counted(file.row_count, one, many)} into ${file.table}`
+        }
+      >
+        This usually takes a few seconds. The page changes by itself when it is
+        done.
+      </PageTitle>
+      <InOrder
+        items={[
+          { title: 'phlo kept your file as it is', mark: 'ok' },
+          {
+            title: story
+              ? 'It is reading and checking the rows'
+              : 'It is about to start',
+            mark: written ? 'ok' : 'none',
+          },
+          { title: 'You get a table' },
+        ]}
+      />
+      <LoaderCircleIcon
+        className="size-5 text-muted-foreground motion-safe:animate-spin"
+        aria-hidden
+      />
+    </div>
+  )
+}
+
+function NotLoaded({
+  env,
+  file,
+  story,
+}: {
+  env: Env
+  file: FileTable
+  story: RunStory | null
+}) {
+  const { doing, error, load } = useLoad(env, file.table)
+  const { one, many } = things(file.table)
+  const wrong = file.problem_count > 0
+  return (
+    <div className="flex flex-col items-start gap-4 px-4 py-6 lg:px-8 lg:py-7">
+      <PageTitle
+        title={
+          story
+            ? `${sentence(many)} didn’t load`
+            : `${file.table} has not loaded yet`
+        }
+      >
+        {story
+          ? 'Nothing was saved, so the table is as it was before.'
+          : `Its ${counted(file.row_count, one, many)} are ready to go in.`}
+      </PageTitle>
+      {story?.reason ? <Problem>{story.reason.title}</Problem> : null}
+      <div className="flex flex-wrap gap-2">
+        {wrong ? (
+          <Link
+            to="/file-tables/$table/fix"
+            params={{ table: file.table }}
+            search={{ env }}
+            className={buttonVariants()}
+          >
+            See the row and fix it
+          </Link>
+        ) : (
+          <Button disabled={doing !== null} onClick={() => void load()}>
+            {doing ? 'Starting the load…' : story ? 'Load it again' : 'Load it'}
+          </Button>
+        )}
+        {story ? (
+          <Link
+            to="/runs/$runId"
+            params={{ runId: story.run.run_id }}
+            search={{ env }}
+            className={buttonVariants({ variant: 'outline' })}
+          >
+            See every step
+          </Link>
+        ) : null}
+        <TakeBack env={env} file={file} />
+      </div>
+      <Problem>{error}</Problem>
+    </div>
+  )
+}
+
+function NextStep({ env, file }: { env: Env; file: FileTable }) {
+  const { one, many } = things(file.table)
+  return file.checks.length ? (
+    <NextCard title={`${counted(file.checks.length, 'check')} turned on`}>
+      <Quiet className="text-[13px]">
+        phlo checks {many} each time, so mistakes never reach this table.
+      </Quiet>
+      <Link
+        to="/file-tables/$table/ask"
+        params={{ table: file.table }}
+        search={{ env }}
+        className={buttonVariants()}
+      >
+        Ask it a question
+      </Link>
+      <Link
+        to="/file-tables/$table/checks"
+        params={{ table: file.table }}
+        search={{ env }}
+        className={buttonVariants({ variant: 'outline' })}
+      >
+        Change the checks
+      </Link>
+    </NextCard>
+  ) : (
+    <NextCard title="Next, say what should always be true">
+      <Quiet className="text-[13px]">
+        For example, that every {one} has{' '}
+        {file.columns[2]?.name ?? file.columns[0]?.name ?? 'a value'}. phlo
+        checks it each time, so mistakes never reach this table.
+      </Quiet>
+      <Link
+        to="/file-tables/$table/checks"
+        params={{ table: file.table }}
+        search={{ env }}
+        className={buttonVariants()}
+      >
+        Choose the checks
+      </Link>
+      <Link
+        to="/file-tables/$table/ask"
+        params={{ table: file.table }}
+        search={{ env }}
+        className={buttonVariants({ variant: 'outline' })}
+      >
+        Ask it a question first
+      </Link>
+    </NextCard>
+  )
+}
+
+function About({
+  env,
+  file,
+  rows,
+}: {
+  env: Env
+  file: FileTable
+  rows: number | null
+}) {
+  const { me } = getRouteApi('/_app').useLoaderData()
+  return (
+    <Beside title="About this table">
+      <KeyValues
+        keyWidth={76}
+        className="w-full text-[13px]"
+        items={[
+          [
+            'From',
+            <span key="from" className="[overflow-wrap:anywhere]">
+              {fromFiles(file)}
+            </span>,
+          ],
+          ['Columns', number(file.columns.length)],
+          ['Rows', number(rows ?? file.row_count)],
+          ...(file.set_aside_count
+            ? [
+                [
+                  'Left aside',
+                  `${counted(file.set_aside_count, 'row')}, until the file is corrected`,
+                ] satisfies [string, string],
+              ]
+            : []),
+          [
+            'Owner',
+            file.owner === me.subject ? 'You' : (file.owner ?? 'Nobody yet'),
+          ],
+          [
+            'New files',
+            file.schedule
+              ? scheduleWords(file.schedule)
+              : 'Only when you load it',
+          ],
+        ]}
+      />
+      <Link
+        to="/assets/$assetId"
+        params={{ assetId: file.asset_id }}
+        search={{ env }}
+      >
+        Open the table’s own page
+      </Link>
+    </Beside>
+  )
+}
+
+function Loaded({
+  env,
+  page: { file, about, rows: tableRows, relation },
+  story,
+  rows,
+}: {
+  env: Env
+  page: FileTablePage
+  story: RunStory | null
+  rows: Later<AssetPreview> | null
+}) {
+  const { workspaceFeatures } = getRouteApi('/_app').useLoaderData()
+  const took = story?.run.duration_seconds
+  const only = file.files.length === 1 && !file.schedule
+  const kinds =
+    relation && workspaceFeatures?.query !== false
+      ? countByKind(file, relation)
+      : null
+  const updated = about?.table.updated_at
+  return (
+    <WithNext
+      next={
+        <>
+          <NextStep env={env} file={file} />
+          <About env={env} file={file} rows={tableRows} />
+          <Beside title="Something look wrong?">
+            <Quiet>
+              Take it back and nothing is left behind. Your files are kept.
+            </Quiet>
+            <TakeBack env={env} file={file} />
+          </Beside>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <p className="m-0 flex items-center gap-2.5 text-[13px] text-ok-text">
+          <span className="inline-flex size-5 items-center justify-center rounded-full bg-ok-soft">
+            <CheckIcon className="size-3" aria-hidden />
+          </span>
+          {updated ? `Loaded ${ago(updated, about.observed_at)}` : 'Loaded'}
+          {took == null ? '' : `, in ${span(took)}`}
+        </p>
+        <PageTitle
+          title={
+            only
+              ? `Your table ${file.table} is ready`
+              : `${file.table} is up to date`
+          }
+        >
+          {fileTableSummary(file)}
+        </PageTitle>
+      </div>
+      {rows ? <FirstRows file={file} rows={rows} /> : null}
+      {kinds ? <Kinds env={env} {...kinds} /> : null}
+    </WithNext>
+  )
+}
+
+function FirstRows({
+  file,
+  rows,
+}: {
+  file: FileTable
+  rows: Later<AssetPreview>
+}) {
+  const [answer, setAnswer] = React.useState<Awaited<typeof rows> | null>(null)
+  React.useEffect(() => {
+    let wanted = true
+    void rows.then((found) => {
+      if (wanted) setAnswer(found)
+    })
+    return () => {
+      wanted = false
+    }
+  }, [rows])
+  if (!answer)
+    return (
+      <div role="status" aria-label="Loading" className="flex flex-col gap-3">
+        {Array.from({ length: 8 }).map((_, index) => (
+          <Skeleton key={index} className="h-4 w-full" />
+        ))}
+      </div>
+    )
+  if (!answer.value)
+    return <Quiet>Its rows could not be read. {answer.error}</Quiet>
+  const names = new Map(file.columns.map((column) => [column.name, column]))
+  const columns = answer.value.columns.filter(({ name }) => names.has(name))
+  const shown = answer.value.rows.map((row) =>
+    Object.fromEntries(
+      columns.map(({ name }) => {
+        const value = row[name]
+        return [
+          name,
+          typeof value === 'string' && names.get(name)?.type === 'date'
+            ? dateWords(value)
+            : (value ?? null),
+        ]
+      }),
+    ),
+  )
+  return (
+    <section aria-label="The first rows" className="flex flex-col gap-2.5">
+      <RowsGrid
+        label={`The first rows of ${file.table}`}
+        columns={columns}
+        rows={shown}
+        hidden={null}
+      />
+      <Quiet>
+        {shown.length < file.row_count
+          ? `${shown.length} of ${counted(file.row_count, 'row')}.`
+          : `All ${counted(file.row_count, 'row')}.`}
+      </Quiet>
+    </section>
+  )
+}
+
+function Kinds({
+  env,
+  title,
+  sql,
+  name,
+  value,
+}: {
+  env: Env
+  title: string
+  sql: string
+  name: string
+  value: string
+}) {
+  const answer = useAnswer(env, sql)
+  // The rows are there either way; a query engine that is busy is no trouble here.
+  if (answer?.error) return null
+  return (
+    <section className="flex flex-col gap-3">
+      <h3 className="m-0 text-sm font-medium">{title}</h3>
+      {answer?.result ? (
+        <Bars
+          label={title}
+          rows={answer.result.rows}
+          name={name}
+          value={value}
+        />
+      ) : (
+        <Skeleton className="h-24 w-full" />
+      )}
+    </section>
+  )
+}
+
+function TakeBack({ env, file }: { env: Env; file: FileTable }) {
+  const navigate = useNavigate()
+  const router = useRouter()
+  const [open, setOpen] = React.useState(false)
+  const [busy, setBusy] = React.useState(false)
+  const [error, setError] = React.useState<string | null>(null)
+  const undo = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await takeTableBack({ data: { env, table: file.table } })
+      forgetRecent(env, file.asset_id)
+      await navigate({ to: '/', search: { env } })
+      // Home shows what the menu around every page has read.
+      await router.invalidate()
+    } catch (reason) {
+      setError(errorWords(reason))
+      setBusy(false)
+    }
+  }
+  return (
+    <>
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        Undo this load
+      </Button>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => (busy ? null : setOpen(next))}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Take {file.table} back?</DialogTitle>
+          </DialogHeader>
+          <DialogBody className="flex flex-col gap-3 text-[13px] leading-normal">
+            <p className="m-0">
+              The table goes, with its checks and its schedule. Anyone who asks
+              for it no longer finds it.
+            </p>
+            <p className="m-0">
+              Your {counted(file.files.length, 'file')} stay in the project,
+              under <code>inbox/taken-back</code>.
+            </p>
+            <Problem>{error}</Problem>
+          </DialogBody>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => setOpen(false)}
+            >
+              Keep it
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={busy}
+              onClick={() => void undo()}
+            >
+              {busy ? 'Taking it back…' : 'Take it back'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}

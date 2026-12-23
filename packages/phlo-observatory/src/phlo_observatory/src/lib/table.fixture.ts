@@ -100,6 +100,7 @@ export const detail = (more: Partial<ApiAssetDetail> = {}): ApiAssetDetail => ({
   last_run_id: 'run-1',
   relation: 'raw.sales_orders',
   history_scoped: true,
+  load_modes: ['latest', 'backfill'],
   layer: 'bronze',
   row_count: 40,
   current_snapshot_id: '2',

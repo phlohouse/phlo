@@ -65,7 +65,7 @@ The guarantee covers complete-set visibility on a local filesystem with atomic s
 | `retry_delay_seconds` | `int` | `30` | Delay between retries. |
 | `validate` | `bool` | `True` | Enable validation. |
 | `strict_validation` | `bool` | `True` | Make validation failures blocking. |
-| `merge_strategy` | `Literal["append", "merge", "history"]` | `"merge"` | Append rows, upsert on `unique_key`, or insert immutable versions. |
+| `merge_strategy` | `Literal["append", "merge", "replace", "history"]` | `"merge"` | Append rows, upsert on `unique_key`, replace every row in one commit, or insert immutable versions. |
 | `merge_config` | `dict[str, Any] \| None` | `None` | Merge overrides or required [history policy](#immutable-history-mode). |
 | `schema_policy` | `Literal["strict", "additive", "drop_extra"]` | `"strict"` | Schema handling for opted-in table stores. See [Iceberg write schema policies](#iceberg-write-schema-policies). |
 | `on_schema_change` | `Literal["evolve", "freeze", "discard_columns", "discard_rows"] \| None` | `None` | What happens when the source schema drifts from the table. Enforced with DLT schema contracts and sets `schema_policy`. See [Source schema-change policy](#source-schema-change-policy). |

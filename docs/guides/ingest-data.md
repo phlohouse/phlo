@@ -124,6 +124,7 @@ uv run phlo backfill --resume
 
 | Source | Use |
 | --- | --- |
+| A CSV file you have | [Turn a file into a table](set-up-observatory-locally.md#turn-a-file-into-a-table) in Observatory, without code |
 | Files in a folder or bucket | [Load files](load-files.md) |
 | A database | `@phlo.ingest.sling` from `phlo-sling`. `phlo init --template sling-replication` creates a working example. |
 | Fivetran or Airbyte | [Sync Fivetran connections](sync-fivetran-connections.md), [Sync Airbyte connections](sync-airbyte-connections.md) |

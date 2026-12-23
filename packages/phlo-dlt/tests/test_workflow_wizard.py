@@ -33,18 +33,24 @@ def test_dlt_contributes_rest_api_source_wizard() -> None:
 
 
 def test_dlt_contributes_csv_upload_source_with_upload_flow() -> None:
-    upload = get_workflow_wizard_contributions()[1].to_browser_dict()
+    uploads = [item.to_browser_dict() for item in get_workflow_wizard_contributions()[1:]]
 
-    assert upload["id"] == "dlt.reviewed-csv-upload"
-    assert upload["stage"] == "source"
-    assert upload["metadata"] == {"browser_flow": "file-upload"}
+    assert [(item["id"], item["metadata"]["browser_flow"]) for item in uploads] == [
+        ("dlt.csv-table", "csv-table"),
+        ("dlt.reviewed-csv-upload", "file-upload"),
+    ]
+    assert {item["stage"] for item in uploads} == {"source"}
 
 
-def test_dlt_authoring_declares_both_source_contributions() -> None:
+def test_dlt_authoring_declares_every_source_contributions() -> None:
     from phlo_dlt.plugin import DLTIngestionProvider
 
     (spec,) = DLTIngestionProvider().get_workflow_authoring_providers()
-    assert spec.metadata["contribution_ids"] == ["dlt.rest-api-source", "dlt.reviewed-csv-upload"]
+    assert spec.metadata["contribution_ids"] == [
+        "dlt.rest-api-source",
+        "dlt.csv-table",
+        "dlt.reviewed-csv-upload",
+    ]
 
 
 def test_dlt_authoring_refuses_urls_with_credentials_or_query(tmp_path) -> None:

@@ -54,6 +54,7 @@ describe('current materialisation and signature dialogs', () => {
             assetId="analytics.daily_revenue"
             env="prod"
             jobs={[]}
+            modes={['latest', 'backfill', 'full']}
           />
         </>
       )
@@ -99,6 +100,7 @@ describe('current materialisation and signature dialogs', () => {
         assetId="orders"
         env="prod"
         jobs={[]}
+        modes={['latest', 'backfill', 'full']}
       />,
     )
     await screen.findByText('The table everyone sees.')

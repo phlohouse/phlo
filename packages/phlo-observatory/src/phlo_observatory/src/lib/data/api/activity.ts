@@ -21,6 +21,7 @@ const reasonKindSchema = z.enum([
   'table',
   'column',
   'check',
+  'row',
   'code',
   'error',
 ])

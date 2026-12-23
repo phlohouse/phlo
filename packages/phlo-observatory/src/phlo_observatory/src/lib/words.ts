@@ -27,5 +27,6 @@ export function listed(names: Array<string>, total = names.length) {
 export const sentence = (words: string) =>
   words.charAt(0).toUpperCase() + words.slice(1)
 
-/** "Shop": team names as headings. */
-export const teamName = sentence
+/** "Shop": team names as headings. A user name such as dev_user stays as it is. */
+export const teamName = (team: string) =>
+  /[^\p{L}\s-]/u.test(team) ? team : sentence(team)

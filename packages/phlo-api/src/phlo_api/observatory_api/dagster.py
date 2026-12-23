@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import httpx
 from fastapi import HTTPException
 from phlo.application.discovery import require_capability
 from phlo.capabilities import OrchestratorLauncherProvider
@@ -21,6 +22,7 @@ from phlo.security.service_identity import (
 from pydantic import BaseModel, Field
 
 from phlo_api.api.continuity import durable_operation_journal
+from phlo_api.errors import BackendUnavailableError
 from phlo_api.observatory_api.http_client import backend_client
 
 logger = get_logger(__name__)
@@ -42,6 +44,43 @@ def _dagster_operations() -> OrchestratorLauncherProvider:
         ).provider
     except PhloConfigError as exc:
         raise ImportError(str(exc)) from exc
+
+
+_RELOAD = """
+mutation Reload($name: String!) {
+    reloadRepositoryLocation(repositoryLocationName: $name) {
+        __typename
+        ... on WorkspaceLocationEntry {
+            loadStatus
+            locationOrLoadError {
+                __typename
+                ... on RepositoryLocation { name }
+                ... on PythonError { message }
+            }
+        }
+    }
+}
+"""
+
+
+async def reload_location(location: str) -> None:
+    """Load the project's workflow files again; what was written stays if that fails."""
+    try:
+        value = await graphql_request(
+            resolve_dagster_url(), _RELOAD, {"name": location}, timeout=60.0
+        )
+    except httpx.HTTPError as exc:
+        raise BackendUnavailableError(
+            "The files were written, but Dagster did not answer when asked to load them."
+        ) from exc
+    entry = value.get("data", {}).get("reloadRepositoryLocation", {})
+    loaded = entry.get("locationOrLoadError") or {}
+    if entry.get("loadStatus") != "LOADED" or loaded.get("name") != location:
+        reason = str(loaded.get("message") or "").strip().splitlines()
+        raise BackendUnavailableError(
+            "The files were written, but Dagster could not load the project"
+            + (f": {reason[-1]}" if reason else ".")
+        )
 
 
 def resolve_dagster_url() -> str:

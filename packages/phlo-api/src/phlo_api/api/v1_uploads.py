@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import re
+from collections.abc import AsyncIterable
+from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -12,6 +14,7 @@ from urllib.parse import unquote
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query, Request
+from phlo.operations.csv_table import suggest_columns
 from phlo.operations.csv_upload import (
     csv_output_columns,
     csv_review_values,
@@ -181,6 +184,17 @@ class CsvColumnAssistance(WireModel):
     qualifiers: CsvQualifierRecognition | None
 
 
+class CsvQuestion(WireModel):
+    """Something about the file only a person can say."""
+
+    kind: Literal["date_order", "empty_column"]
+    column: str
+    example: str | None
+    day_first: str | None
+    month_first: str | None
+    likely: Literal["iso", "day_first", "month_first"] | None
+
+
 class CsvUploadView(CsvUpload):
     raw_columns: list[str]
     raw_rows: list[dict[str, str]]
@@ -191,6 +205,7 @@ class CsvUploadView(CsvUpload):
     column_assistance: list[CsvColumnAssistance] = Field(
         default_factory=list, max_length=MAX_COLUMNS
     )
+    questions: list[CsvQuestion] = Field(default_factory=list, max_length=MAX_COLUMNS)
 
 
 def _file_path(upload_id: str) -> Path:
@@ -304,25 +319,18 @@ def _value(value: str, choice: ColumnChoice) -> Any:
 
 
 def _choices(header: list[str], rows: list[list[str]]) -> list[ColumnChoice]:
-    choices = []
-    for index, column in enumerate(header):
-        name = re.sub(r"[^a-z0-9_]+", "_", column.casefold()).strip("_")[:60]
-        name = name if name and not name[0].isdigit() else f"column_{index + 1}"
-        used = {item.name for item in choices}
-        suffix = 1
-        base = name
-        while name in used:
-            name = f"{base}_{suffix}"
-            suffix += 1
-        choices.append(
-            ColumnChoice(
-                column=column,
-                name=name,
-                type="string",
-                nullable=any(not row[index] for row in rows),
-            )
+    """Start the review with what every value of each column fits; a person can change it."""
+    columns, _ = suggest_columns(header, rows)
+    return [
+        ColumnChoice(
+            column=column.source,
+            name=column.name,
+            type=column.type,
+            nullable=any(not row[index] for row in rows),
+            date_format=column.dates or "iso",
         )
-    return choices
+        for index, column in enumerate(columns)
+    ]
 
 
 def _review_rows(
@@ -368,6 +376,10 @@ def _view(record: CsvUpload, data: bytes) -> CsvUploadView:
         column_assistance=[
             CsvColumnAssistance.model_validate(column)
             for column in inspect_csv_columns(header, rows)
+        ],
+        questions=[
+            CsvQuestion.model_validate(asdict(question))
+            for question in suggest_columns(header, rows)[1]
         ],
     )
 
@@ -447,21 +459,34 @@ async def v1_csv_upload_archive(
         return updated
 
 
-@router.post("/uploads/csv", response_model=CsvUploadView, status_code=201)
-async def v1_csv_upload(request: Request, env: Environment = Query()) -> CsvUploadView:
-    _target(request, env)
-    auth = _upload_auth(request)
-    enforce_rate_limit(auth["subject"], "csv_upload")
+def upload_filename(request: Request) -> str:
+    """The name of the file being sent, once it cannot point anywhere else."""
     try:
         filename = unquote(request.headers.get("x-phlo-upload-name", "upload.csv"), errors="strict")
     except UnicodeDecodeError as exc:
         raise UnprocessableInputError("Upload filename is invalid.") from exc
     if (
         not filename.lower().endswith(".csv")
+        or filename.startswith(".")
         or len(filename) > 255
         or any(character in filename for character in "/\\\x00\r\n")
     ):
         raise UnprocessableInputError("Choose a CSV filename without path separators.")
+    return filename
+
+
+@router.post("/uploads/csv", response_model=CsvUploadView, status_code=201)
+async def v1_csv_upload(request: Request, env: Environment = Query()) -> CsvUploadView:
+    _target(request, env)
+    auth = _upload_auth(request)
+    enforce_rate_limit(auth["subject"], "csv_upload")
+    return await keep_upload(env, auth, upload_filename(request), request.stream())
+
+
+async def keep_upload(
+    env: Environment, auth: dict[str, Any], filename: str, chunks: AsyncIterable[bytes]
+) -> CsvUploadView:
+    """Keep a file as it is and work out what its columns are."""
     async with _UPLOAD_LOCK:
         upload_id = uuid4().hex
         path = _file_path(upload_id)
@@ -471,7 +496,7 @@ async def v1_csv_upload(request: Request, env: Environment = Query()) -> CsvUplo
             digest = hashlib.sha256()
             byte_count = 0
             with path.open("xb") as handle:
-                async for chunk in request.stream():
+                async for chunk in chunks:
                     byte_count += len(chunk)
                     if byte_count > MAX_BYTES:
                         raise HTTPException(413, "CSV upload exceeds the 10 MiB limit.")

@@ -59,7 +59,10 @@ preview do.
 `phlo services init` and `start` prepare four private authoring directories:
 `.phlo/uploads`, `.phlo/editors` (drafts of editors that packages add, such as
 phlo-transform's), `contracts/uploads`, and
-`workflows/uploads`. The API mounts only these subtrees writable in addition to
+`workflows/uploads`. They also prepare `inbox` and `workflows/files`, which hold
+the CSV files of tables made in Observatory and the description of each table.
+Those two are project source, so anyone who can read the project can read them.
+The API mounts only these subtrees writable in addition to
 its existing state, audit, settings, and log directories. The project root and
 unrelated workflow and contract files remain read-only. Existing directory
 permissions and ownership are not changed. Symlinked authoring directories are

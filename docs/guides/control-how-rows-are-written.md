@@ -6,6 +6,7 @@ When Phlo loads a row it has seen before, it updates it. Other rows are added. I
 | --- | --- |
 | Corrects or resends records | Nothing. Rows with the same `unique_key` are updated. |
 | Sends events that never change | [`merge_strategy="append"`](#append-events-that-never-change) |
+| Sends everything each time, and old rows must go | [`merge_strategy="replace"`](#replace-every-row) |
 | Has no dates to load by | [`partitioned=False`](#load-a-source-that-has-no-dates) |
 | Returns nothing on some days | [`allow_empty`](#days-with-no-data) |
 | Can be asked for new rows only | [`dlt.sources.incremental`](#read-only-new-rows) |
@@ -29,6 +30,25 @@ When Phlo loads a row it has seen before, it updates it. Other rows are added. I
 )
 def clicks(partition_date: str): ...
 ```
+
+## Replace every row
+
+`merge_strategy="replace"` puts the rows of the load in place of all rows in the table, in one commit. People who read the table see either the old rows or the new ones. A row that the source no longer sends is gone.
+
+```python
+@phlo.ingest.dlt(
+    table_name="price_list",
+    unique_key="sku",
+    group="shop",
+    validation_schema=PriceSchema,
+    partitioned=False,
+    merge_strategy="replace",
+)
+def price_list():
+    return load_price_list()
+```
+
+Each load must contain the whole table. With a source that sends one day at a time, only that day would be left. If you need to know which rows went away, use [`change_tracking`](#write-only-what-changed) with `soft_delete`. The table store must be able to replace a table. Iceberg, DuckLake and Delta can.
 
 ## Load a source that has no dates
 

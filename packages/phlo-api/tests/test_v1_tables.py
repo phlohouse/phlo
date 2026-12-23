@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections import Counter
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 import test_orchestrator_read_model_api as model_api
@@ -14,6 +16,8 @@ from phlo.capabilities.orchestrator_reads import OrchestratorAsset
 from phlo.capabilities.read_only_query import ReadOnlyCatalogRelations
 
 from phlo_api import activity, engine_columns, lookup
+from phlo_api.api import v1_assets
+from phlo_api.errors import BadGatewayError
 
 client = model_api.client
 airflowish = model_api.airflowish
@@ -150,6 +154,39 @@ def test_columns_that_cannot_be_read_do_not_stop_a_search(tables, monkeypatch) -
     assert page["matched"] == 8
 
 
+def test_a_loaded_table_that_the_engine_leaves_out_was_not_searched() -> None:
+    def table(*, loaded: bool) -> Any:
+        return SimpleNamespace(relation="shop.refunds", columns=(), loaded=loaded)
+
+    async def complete(*, loaded: bool) -> bool:
+        with patch.object(
+            engine_columns, "read_columns", lambda *_: asyncio.ensure_future(_nothing())
+        ):
+            tables = {"refunds": table(loaded=loaded)}
+            return (await lookup.all_columns(tables, "prod", None, wait=5))[1]
+
+    assert asyncio.run(complete(loaded=True)) is False
+    # It has no columns yet, so a search cannot have missed any.
+    assert asyncio.run(complete(loaded=False)) is True
+
+
+async def _nothing() -> dict[str, dict[str, str]]:
+    return {}
+
+
+def test_a_schema_nobody_can_read_does_not_hide_the_other_tables(tables, monkeypatch) -> None:
+    read = v1_assets.node_columns
+
+    def node_columns(node: dict[str, Any], ref: str):
+        if node["assetKey"]["path"] == ["orders"]:
+            raise BadGatewayError("The orchestrator returned an invalid schema.")
+        return read(node, ref)
+
+    monkeypatch.setattr(v1_assets, "node_columns", node_columns)
+
+    assert _get(tables.http, "tables?limit=1")["total"] == len(TABLES)
+
+
 def test_the_most_used_come_first(tables, monkeypatch) -> None:
     monkeypatch.setattr(lookup, "_queried", lambda *_: Counter({"shop.weekly_sales": 9}))
     monkeypatch.setattr(lookup, "_opened", lambda *_: Counter({"daily_sales": 2}))
@@ -169,6 +206,7 @@ def test_what_a_query_reads_leaves_out_names_it_made_itself() -> None:
         SELECT * FROM recent JOIN "shop"."Customers" c ON true
     """
     assert lookup.tables_read(query, "duckdb") == {"shop.orders", "shop.customers"}
+    assert lookup.tables_read("select * from orders", "duckdb") == frozenset()
     assert lookup.tables_read("not a query (", "duckdb") == frozenset()
 
 

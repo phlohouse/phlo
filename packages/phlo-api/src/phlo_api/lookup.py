@@ -60,9 +60,13 @@ async def all_columns(
     except (TimeoutError, BackendUnavailableError):
         logger.info("columns_not_known_yet", exc_info=True)
         return known, False
+    complete = True
     for asset in missing:
-        known[asset] = tuple(held.get((tables[asset].relation or "").lower(), ()))
-    return known, True
+        columns = held.get((tables[asset].relation or "").lower())
+        known[asset] = tuple(columns or ())
+        # The engine cannot know a table that was never loaded, and nobody misses it.
+        complete = complete and (columns is not None or not tables[asset].loaded)
+    return known, complete
 
 
 # -- use ---------------------------------------------------------------------------------
@@ -70,16 +74,13 @@ async def all_columns(
 
 @lru_cache(maxsize=4096)
 def tables_read(statement: str, dialect: str) -> frozenset[str]:
-    """The ``schema.table`` names that a query reads."""
+    """The ``schema.table`` names that a query reads. A name without a schema could be any."""
     try:
         query = parse_one(statement, read=dialect)
     except SqlglotError:
         return frozenset()
-    named = {cte.alias_or_name.lower() for cte in query.find_all(exp.CTE)}
     return frozenset(
-        f"{table.db}.{table.name}".lower()
-        for table in query.find_all(exp.Table)
-        if table.db or table.name.lower() not in named
+        f"{table.db}.{table.name}".lower() for table in query.find_all(exp.Table) if table.db
     )
 
 

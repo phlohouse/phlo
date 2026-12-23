@@ -49,6 +49,7 @@ type MaterializeDialogProps = {
   assetId: string
   env: Env
   jobs: Array<string>
+  modes: Array<MaterializationInput['mode']>
   initialMode?: MaterializationInput['mode']
   onExplicitPartitions?: () => void
 }
@@ -343,10 +344,12 @@ type Materialization = ReturnType<typeof useMaterialization>
 function LoadingFields({
   operation: op,
   jobs,
+  modes,
   onExplicitPartitions,
 }: {
   operation: Materialization
   jobs: Array<string>
+  modes: MaterializeDialogProps['modes']
   onExplicitPartitions?: () => void
 }) {
   const namedJobs = jobs.filter((name) => !name.startsWith('__ASSET_JOB'))
@@ -373,37 +376,47 @@ function LoadingFields({
           </FieldDescription>
         </Field>
       ) : null}
-      <div className="flex flex-col gap-1.5">
-        <span id="mz-mode" className="text-[13.5px] font-medium">
-          What to load
-        </span>
-        <RadioGroup
-          aria-labelledby="mz-mode"
-          value={op.mode}
-          disabled={op.locked}
-          onValueChange={(value) => {
-            if (value === 'latest' || value === 'backfill' || value === 'full')
-              op.setMode(value)
-          }}
-          className="flex-col flex-nowrap"
-        >
-          <OptionCard
-            value="latest"
-            title="What’s new"
-            hint="Loads the newest day, or whatever its source has added since the last load."
-          />
-          <OptionCard
-            value="backfill"
-            title="Some older days"
-            hint="Loads the days you choose again."
-          />
-          <OptionCard
-            value="full"
-            title="Everything again"
-            hint="Builds a dbt table from the start, on a branch. You need to have signed in with a second step in the last five minutes."
-          />
-        </RadioGroup>
-      </div>
+      {modes.length > 1 ? (
+        <div className="flex flex-col gap-1.5">
+          <span id="mz-mode" className="text-[13.5px] font-medium">
+            What to load
+          </span>
+          <RadioGroup
+            aria-labelledby="mz-mode"
+            value={op.mode}
+            disabled={op.locked}
+            onValueChange={(value) => {
+              if (
+                value === 'latest' ||
+                value === 'backfill' ||
+                value === 'full'
+              )
+                op.setMode(value)
+            }}
+            className="flex-col flex-nowrap"
+          >
+            <OptionCard
+              value="latest"
+              title="What’s new"
+              hint="Loads the newest day, or whatever its source has added since the last load."
+            />
+            {modes.includes('backfill') ? (
+              <OptionCard
+                value="backfill"
+                title="Some older days"
+                hint="Loads the days you choose again."
+              />
+            ) : null}
+            {modes.includes('full') ? (
+              <OptionCard
+                value="full"
+                title="Everything again"
+                hint="Builds a dbt table from the start, on a branch. You need to have signed in with a second step in the last five minutes."
+              />
+            ) : null}
+          </RadioGroup>
+        </div>
+      ) : null}
       {op.mode === 'backfill' ? (
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -706,6 +719,7 @@ export function MaterializeDialog(props: MaterializeDialogProps) {
             <LoadingFields
               operation={op}
               jobs={jobs}
+              modes={props.modes}
               onExplicitPartitions={onExplicitPartitions}
             />
             <WriteTargetField operation={op} />

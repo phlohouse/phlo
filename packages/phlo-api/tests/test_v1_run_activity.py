@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -429,6 +430,27 @@ async def test_a_kept_answer_is_given_while_a_newer_one_is_worked_out() -> None:
     assert await kept.get("k", work) == "first"
     await kept._working["k"]
     assert kept._answers["k"][1] == "second"
+
+
+@pytest.mark.anyio
+async def test_an_answer_asked_for_before_a_change_is_not_kept() -> None:
+    changed = asyncio.Event()
+
+    async def before() -> str:
+        await changed.wait()
+        return "before"
+
+    async def after() -> str:
+        return "after"
+
+    kept: Kept[str] = Kept(fresh=60, kept=60)
+    asked = asyncio.create_task(kept.get("k", before))
+    await asyncio.sleep(0)
+    kept.forget()
+    assert await kept.get("k", after) == "after"
+    changed.set()
+    assert await asked == "before"
+    assert await kept.get("k", before) == "after"
 
 
 @pytest.fixture

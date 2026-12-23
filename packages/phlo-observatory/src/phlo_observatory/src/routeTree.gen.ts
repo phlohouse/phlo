@@ -31,6 +31,7 @@ import { Route as AppAssetsAssetIdRouteImport } from './routes/_app/assets/$asse
 import { Route as AppDataProductsIndexRouteImport } from './routes/_app/data-products/index'
 import { Route as AppDataProductsProductIdRouteImport } from './routes/_app/data-products/$productId'
 import { Route as AppExtensionsNameRouteImport } from './routes/_app/extensions.$name'
+import { Route as AppFileTablesNewRouteImport } from './routes/_app/file-tables/new'
 import { Route as AppIncidentsIndexRouteImport } from './routes/_app/incidents/index'
 import { Route as AppIncidentsIncidentIdRouteImport } from './routes/_app/incidents/$incidentId'
 import { Route as AppPipelinesIndexRouteImport } from './routes/_app/pipelines/index'
@@ -41,6 +42,11 @@ import { Route as AppRunsRunIdRouteImport } from './routes/_app/runs/$runId'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
 import { Route as AppSettingsAuditLogRouteImport } from './routes/_app/settings/audit-log'
 import { Route as AppSettingsMembersRouteImport } from './routes/_app/settings/members'
+import { Route as AppFileTablesTableIndexRouteImport } from './routes/_app/file-tables/$table.index'
+import { Route as AppFileTablesTableAskRouteImport } from './routes/_app/file-tables/$table.ask'
+import { Route as AppFileTablesTableChecksRouteImport } from './routes/_app/file-tables/$table.checks'
+import { Route as AppFileTablesTableFixRouteImport } from './routes/_app/file-tables/$table.fix'
+import { Route as AppFileTablesTableKeepRouteImport } from './routes/_app/file-tables/$table.keep'
 import { Route as AppRunsCausesCauseIdRouteImport } from './routes/_app/runs/causes.$causeId'
 
 const AppRoute = AppRouteImport.update({
@@ -153,6 +159,11 @@ const AppExtensionsNameRoute = AppExtensionsNameRouteImport.update({
   path: '/extensions/$name',
   getParentRoute: () => AppRoute,
 } as any)
+const AppFileTablesNewRoute = AppFileTablesNewRouteImport.update({
+  id: '/file-tables/new',
+  path: '/file-tables/new',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppIncidentsIndexRoute = AppIncidentsIndexRouteImport.update({
   id: '/incidents/',
   path: '/incidents/',
@@ -203,6 +214,32 @@ const AppSettingsMembersRoute = AppSettingsMembersRouteImport.update({
   path: '/settings/members',
   getParentRoute: () => AppRoute,
 } as any)
+const AppFileTablesTableIndexRoute = AppFileTablesTableIndexRouteImport.update({
+  id: '/file-tables/$table/',
+  path: '/file-tables/$table/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppFileTablesTableAskRoute = AppFileTablesTableAskRouteImport.update({
+  id: '/file-tables/$table/ask',
+  path: '/file-tables/$table/ask',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppFileTablesTableChecksRoute =
+  AppFileTablesTableChecksRouteImport.update({
+    id: '/file-tables/$table/checks',
+    path: '/file-tables/$table/checks',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppFileTablesTableFixRoute = AppFileTablesTableFixRouteImport.update({
+  id: '/file-tables/$table/fix',
+  path: '/file-tables/$table/fix',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppFileTablesTableKeepRoute = AppFileTablesTableKeepRouteImport.update({
+  id: '/file-tables/$table/keep',
+  path: '/file-tables/$table/keep',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppRunsCausesCauseIdRoute = AppRunsCausesCauseIdRouteImport.update({
   id: '/runs/causes/$causeId',
   path: '/runs/causes/$causeId',
@@ -229,6 +266,7 @@ export interface FileRoutesByFullPath {
   '/assets/$assetId': typeof AppAssetsAssetIdRoute
   '/data-products/$productId': typeof AppDataProductsProductIdRoute
   '/extensions/$name': typeof AppExtensionsNameRoute
+  '/file-tables/new': typeof AppFileTablesNewRoute
   '/incidents/$incidentId': typeof AppIncidentsIncidentIdRoute
   '/pipelines/$jobName': typeof AppPipelinesJobNameRoute
   '/pipelines/timeline': typeof AppPipelinesTimelineRoute
@@ -241,7 +279,12 @@ export interface FileRoutesByFullPath {
   '/pipelines/': typeof AppPipelinesIndexRoute
   '/runs/': typeof AppRunsIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
+  '/file-tables/$table/ask': typeof AppFileTablesTableAskRoute
+  '/file-tables/$table/checks': typeof AppFileTablesTableChecksRoute
+  '/file-tables/$table/fix': typeof AppFileTablesTableFixRoute
+  '/file-tables/$table/keep': typeof AppFileTablesTableKeepRoute
   '/runs/causes/$causeId': typeof AppRunsCausesCauseIdRoute
+  '/file-tables/$table/': typeof AppFileTablesTableIndexRoute
 }
 export interface FileRoutesByTo {
   '/healthz': typeof HealthzRoute
@@ -263,6 +306,7 @@ export interface FileRoutesByTo {
   '/assets/$assetId': typeof AppAssetsAssetIdRoute
   '/data-products/$productId': typeof AppDataProductsProductIdRoute
   '/extensions/$name': typeof AppExtensionsNameRoute
+  '/file-tables/new': typeof AppFileTablesNewRoute
   '/incidents/$incidentId': typeof AppIncidentsIncidentIdRoute
   '/pipelines/$jobName': typeof AppPipelinesJobNameRoute
   '/pipelines/timeline': typeof AppPipelinesTimelineRoute
@@ -275,7 +319,12 @@ export interface FileRoutesByTo {
   '/pipelines': typeof AppPipelinesIndexRoute
   '/runs': typeof AppRunsIndexRoute
   '/settings': typeof AppSettingsIndexRoute
+  '/file-tables/$table/ask': typeof AppFileTablesTableAskRoute
+  '/file-tables/$table/checks': typeof AppFileTablesTableChecksRoute
+  '/file-tables/$table/fix': typeof AppFileTablesTableFixRoute
+  '/file-tables/$table/keep': typeof AppFileTablesTableKeepRoute
   '/runs/causes/$causeId': typeof AppRunsCausesCauseIdRoute
+  '/file-tables/$table': typeof AppFileTablesTableIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -299,6 +348,7 @@ export interface FileRoutesById {
   '/_app/assets/$assetId': typeof AppAssetsAssetIdRoute
   '/_app/data-products/$productId': typeof AppDataProductsProductIdRoute
   '/_app/extensions/$name': typeof AppExtensionsNameRoute
+  '/_app/file-tables/new': typeof AppFileTablesNewRoute
   '/_app/incidents/$incidentId': typeof AppIncidentsIncidentIdRoute
   '/_app/pipelines/$jobName': typeof AppPipelinesJobNameRoute
   '/_app/pipelines/timeline': typeof AppPipelinesTimelineRoute
@@ -311,7 +361,12 @@ export interface FileRoutesById {
   '/_app/pipelines/': typeof AppPipelinesIndexRoute
   '/_app/runs/': typeof AppRunsIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
+  '/_app/file-tables/$table/ask': typeof AppFileTablesTableAskRoute
+  '/_app/file-tables/$table/checks': typeof AppFileTablesTableChecksRoute
+  '/_app/file-tables/$table/fix': typeof AppFileTablesTableFixRoute
+  '/_app/file-tables/$table/keep': typeof AppFileTablesTableKeepRoute
   '/_app/runs/causes/$causeId': typeof AppRunsCausesCauseIdRoute
+  '/_app/file-tables/$table/': typeof AppFileTablesTableIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -335,6 +390,7 @@ export interface FileRouteTypes {
     | '/assets/$assetId'
     | '/data-products/$productId'
     | '/extensions/$name'
+    | '/file-tables/new'
     | '/incidents/$incidentId'
     | '/pipelines/$jobName'
     | '/pipelines/timeline'
@@ -347,7 +403,12 @@ export interface FileRouteTypes {
     | '/pipelines/'
     | '/runs/'
     | '/settings/'
+    | '/file-tables/$table/ask'
+    | '/file-tables/$table/checks'
+    | '/file-tables/$table/fix'
+    | '/file-tables/$table/keep'
     | '/runs/causes/$causeId'
+    | '/file-tables/$table/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/healthz'
@@ -369,6 +430,7 @@ export interface FileRouteTypes {
     | '/assets/$assetId'
     | '/data-products/$productId'
     | '/extensions/$name'
+    | '/file-tables/new'
     | '/incidents/$incidentId'
     | '/pipelines/$jobName'
     | '/pipelines/timeline'
@@ -381,7 +443,12 @@ export interface FileRouteTypes {
     | '/pipelines'
     | '/runs'
     | '/settings'
+    | '/file-tables/$table/ask'
+    | '/file-tables/$table/checks'
+    | '/file-tables/$table/fix'
+    | '/file-tables/$table/keep'
     | '/runs/causes/$causeId'
+    | '/file-tables/$table'
   id:
     | '__root__'
     | '/_app'
@@ -404,6 +471,7 @@ export interface FileRouteTypes {
     | '/_app/assets/$assetId'
     | '/_app/data-products/$productId'
     | '/_app/extensions/$name'
+    | '/_app/file-tables/new'
     | '/_app/incidents/$incidentId'
     | '/_app/pipelines/$jobName'
     | '/_app/pipelines/timeline'
@@ -416,7 +484,12 @@ export interface FileRouteTypes {
     | '/_app/pipelines/'
     | '/_app/runs/'
     | '/_app/settings/'
+    | '/_app/file-tables/$table/ask'
+    | '/_app/file-tables/$table/checks'
+    | '/_app/file-tables/$table/fix'
+    | '/_app/file-tables/$table/keep'
     | '/_app/runs/causes/$causeId'
+    | '/_app/file-tables/$table/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -580,6 +653,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppExtensionsNameRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/file-tables/new': {
+      id: '/_app/file-tables/new'
+      path: '/file-tables/new'
+      fullPath: '/file-tables/new'
+      preLoaderRoute: typeof AppFileTablesNewRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/incidents/': {
       id: '/_app/incidents/'
       path: '/incidents'
@@ -650,6 +730,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsMembersRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/file-tables/$table/': {
+      id: '/_app/file-tables/$table/'
+      path: '/file-tables/$table'
+      fullPath: '/file-tables/$table/'
+      preLoaderRoute: typeof AppFileTablesTableIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/file-tables/$table/ask': {
+      id: '/_app/file-tables/$table/ask'
+      path: '/file-tables/$table/ask'
+      fullPath: '/file-tables/$table/ask'
+      preLoaderRoute: typeof AppFileTablesTableAskRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/file-tables/$table/checks': {
+      id: '/_app/file-tables/$table/checks'
+      path: '/file-tables/$table/checks'
+      fullPath: '/file-tables/$table/checks'
+      preLoaderRoute: typeof AppFileTablesTableChecksRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/file-tables/$table/fix': {
+      id: '/_app/file-tables/$table/fix'
+      path: '/file-tables/$table/fix'
+      fullPath: '/file-tables/$table/fix'
+      preLoaderRoute: typeof AppFileTablesTableFixRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/file-tables/$table/keep': {
+      id: '/_app/file-tables/$table/keep'
+      path: '/file-tables/$table/keep'
+      fullPath: '/file-tables/$table/keep'
+      preLoaderRoute: typeof AppFileTablesTableKeepRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/runs/causes/$causeId': {
       id: '/_app/runs/causes/$causeId'
       path: '/runs/causes/$causeId'
@@ -679,6 +794,7 @@ interface AppRouteChildren {
   AppAssetsAssetIdRoute: typeof AppAssetsAssetIdRoute
   AppDataProductsProductIdRoute: typeof AppDataProductsProductIdRoute
   AppExtensionsNameRoute: typeof AppExtensionsNameRoute
+  AppFileTablesNewRoute: typeof AppFileTablesNewRoute
   AppIncidentsIncidentIdRoute: typeof AppIncidentsIncidentIdRoute
   AppPipelinesJobNameRoute: typeof AppPipelinesJobNameRoute
   AppPipelinesTimelineRoute: typeof AppPipelinesTimelineRoute
@@ -691,7 +807,12 @@ interface AppRouteChildren {
   AppPipelinesIndexRoute: typeof AppPipelinesIndexRoute
   AppRunsIndexRoute: typeof AppRunsIndexRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
+  AppFileTablesTableAskRoute: typeof AppFileTablesTableAskRoute
+  AppFileTablesTableChecksRoute: typeof AppFileTablesTableChecksRoute
+  AppFileTablesTableFixRoute: typeof AppFileTablesTableFixRoute
+  AppFileTablesTableKeepRoute: typeof AppFileTablesTableKeepRoute
   AppRunsCausesCauseIdRoute: typeof AppRunsCausesCauseIdRoute
+  AppFileTablesTableIndexRoute: typeof AppFileTablesTableIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -713,6 +834,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAssetsAssetIdRoute: AppAssetsAssetIdRoute,
   AppDataProductsProductIdRoute: AppDataProductsProductIdRoute,
   AppExtensionsNameRoute: AppExtensionsNameRoute,
+  AppFileTablesNewRoute: AppFileTablesNewRoute,
   AppIncidentsIncidentIdRoute: AppIncidentsIncidentIdRoute,
   AppPipelinesJobNameRoute: AppPipelinesJobNameRoute,
   AppPipelinesTimelineRoute: AppPipelinesTimelineRoute,
@@ -725,7 +847,12 @@ const AppRouteChildren: AppRouteChildren = {
   AppPipelinesIndexRoute: AppPipelinesIndexRoute,
   AppRunsIndexRoute: AppRunsIndexRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,
+  AppFileTablesTableAskRoute: AppFileTablesTableAskRoute,
+  AppFileTablesTableChecksRoute: AppFileTablesTableChecksRoute,
+  AppFileTablesTableFixRoute: AppFileTablesTableFixRoute,
+  AppFileTablesTableKeepRoute: AppFileTablesTableKeepRoute,
   AppRunsCausesCauseIdRoute: AppRunsCausesCauseIdRoute,
+  AppFileTablesTableIndexRoute: AppFileTablesTableIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

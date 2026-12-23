@@ -75,7 +75,7 @@ export const Route = createFileRoute('/_app/sources')({
 function hasUploadKind(kinds: Awaited<ReturnType<typeof readSourceKinds>>) {
   return (
     kinds.state === 'available' &&
-    kinds.data.items.some((kind) => kind.flow === 'file-upload')
+    kinds.data.items.some((kind) => kind.flow === 'csv-table')
   )
 }
 function readSourceKinds() {
@@ -178,7 +178,10 @@ function SourcesPage() {
           canUpload ? (
             <Button
               onClick={() =>
-                void navigate({ search: { env: data.env, tab: 'upload' } })
+                void navigate({
+                  to: '/file-tables/new',
+                  search: { env: data.env },
+                })
               }
             >
               <UploadIcon />
@@ -347,8 +350,13 @@ function SourcesPage() {
             <>
               <SourceKindPicker
                 kinds={data.kinds}
-                onUpload={() =>
-                  void navigate({ search: { env: data.env, tab: 'upload' } })
+                onUpload={(flow) =>
+                  void (flow === 'csv-table'
+                    ? navigate({
+                        to: '/file-tables/new',
+                        search: { env: data.env },
+                      })
+                    : navigate({ search: { env: data.env, tab: 'upload' } }))
                 }
               />
             </>

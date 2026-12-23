@@ -317,3 +317,18 @@ def test_a_container_reads_the_services_from_what_the_recorder_saw(
     assert [(item.kind, item.subject, item.text) for item in view.unusual] == [
         ("down", "superset", said)
     ]
+
+
+def test_a_bad_row_is_a_reason_of_its_own_table() -> None:
+    message = (
+        "orders_13.csv, row 15: country is empty. There are 2 more like it. Nothing was saved."
+    )
+    reason = reason_for(_cause(message, "CsvTableError"), ["dlt_orders"])
+
+    assert (reason.kind, reason.subject) == ("row", "orders_13.csv, row 15")
+    assert reason.title == "country is empty in orders_13.csv, row 15"
+    later = _cause(message.replace("row 15", "row 9"), "CsvTableError")
+    assert reason_for(later, ["dlt_orders"]).id == reason.id
+    assert reason_for(later, ["dlt_refunds"]).id != reason.id
+    another = _cause(message.replace("orders_13", "orders_14"), "CsvTableError")
+    assert reason_for(another, ["dlt_orders"]).id != reason.id

@@ -41,15 +41,25 @@ export function recentOf(
   return null
 }
 
+const readRecent = (env: string) =>
+  parse(JSON.parse(window.localStorage.getItem(keyFor(env)) ?? '[]'))
+
+/** The table is gone, so there is no way back to it. */
+export const forgetRecent = (env: string, table: string) =>
+  remember(
+    keyFor(env),
+    readRecent(env).filter(
+      (item) => item.kind !== 'table' || item.id !== table,
+    ),
+  )
+
 export function useRecent(env: string) {
   const items = useRemembered(keyFor(env), parse)
   const location = useRouterState({ select: (state) => state.location })
   React.useEffect(() => {
     const opened = recentOf(location.pathname, location.search)
     if (!opened) return
-    const before = parse(
-      JSON.parse(window.localStorage.getItem(keyFor(env)) ?? '[]'),
-    )
+    const before = readRecent(env)
     remember(
       keyFor(env),
       [

@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import pyarrow as pa
 import pytest
-from phlo.capabilities import RetentionTableStore
+from phlo.capabilities import RetentionTableStore, TableRemovalStore
 from phlo.exceptions import PhloConfigError
 from pyiceberg.catalog.sql import SqlCatalog
 from pyiceberg.schema import Schema
@@ -413,3 +413,12 @@ def test_history_expiry_removes_files_no_snapshot_reaches_on_a_real_catalog(
         assert not Path(urlsplit(path).path).exists()
     reloaded = catalog.load_table("raw.events")
     assert reloaded.scan().to_arrow().column("id").to_pylist() == [5]
+
+
+def test_a_table_can_be_removed_from_one_ref(catalog) -> None:
+    store = IcebergResource(ref="main")
+    assert isinstance(store, TableRemovalStore)
+    catalog.create_table("raw.events", Schema(NestedField(1, "id", LongType())))
+    assert store.drop_table(table_name="raw.events") is True
+    assert not catalog.table_exists("raw.events")
+    assert store.drop_table(table_name="raw.events") is False

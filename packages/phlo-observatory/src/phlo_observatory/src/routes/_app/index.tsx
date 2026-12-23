@@ -20,7 +20,14 @@ import { remember, useRemembered } from '@/lib/remembered'
 import { ago } from '@/lib/time'
 import { useRefresh } from '@/lib/use-refresh'
 import { cn } from '@/lib/utils'
-import { counted, number, sentence, tableName, teamName } from '@/lib/words'
+import {
+  are,
+  counted,
+  number,
+  sentence,
+  tableName,
+  teamName,
+} from '@/lib/words'
 import { FactPanel, PageTitle, Panel } from '@/components/activity/panel'
 import {
   ProblemTile,
@@ -30,7 +37,10 @@ import {
 import { TableListButton } from '@/components/activity/table-list'
 import { servicesDown } from '@/components/phlo/nav-badges'
 import { Eyebrow, PageBody, PageHeader } from '@/components/phlo/page'
+import { Start } from '@/components/file-tables/start'
+import { FixRowLink } from '@/components/file-tables/fix-link'
 import { EmptyState, PanelUnavailable } from '@/components/phlo/states'
+import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/toggle-group'
 import type * as React from 'react'
@@ -71,6 +81,8 @@ function HomePage() {
     getRouteApi('/_app').useLoaderData()
   const approvals = Route.useLoaderData()
   useRefresh(30)
+  if (activity && isNew(activity))
+    return <NewProject env={env} activity={activity} services={services} />
   return (
     <>
       <PageHeader
@@ -107,6 +119,55 @@ function HomePage() {
             message="phlo could not read what has been running, so Home has nothing to show."
           />
         )}
+      </PageBody>
+    </>
+  )
+}
+
+/** There is no table, or none has ever loaded and nothing went wrong trying to. */
+const isNew = ({ tables, reasons, running }: Activity) =>
+  !running.length &&
+  (!tables.total || (tables.never_loaded === tables.total && !reasons.length))
+
+function NewProject({
+  env,
+  activity,
+  services,
+}: {
+  env: Env
+  activity: Activity
+  services: Services | null
+}) {
+  const down = services ? servicesDown(services) : []
+  const described = activity.tables.total
+  return (
+    <>
+      <PageHeader
+        title="Home"
+        meta="New project"
+        actions={
+          services ? (
+            <Link to="/services" search={{ env }}>
+              <Badge variant={down.length ? 'bad' : 'ok'}>
+                {down.length
+                  ? `${counted(down.length, 'service')} down`
+                  : 'All services running'}
+              </Badge>
+            </Link>
+          ) : undefined
+        }
+      />
+      <PageBody className="lg:px-9 lg:py-8">
+        <Start env={env} />
+        {described ? (
+          <p className="m-0 text-[13px] text-text-3">
+            Your project already describes {counted(described, 'table')} that{' '}
+            {are(described, 'has', 'have')} not been loaded.{' '}
+            <Link to="/assets" search={{ env }}>
+              See {are(described, 'it', 'them')}
+            </Link>
+          </p>
+        ) : null}
       </PageBody>
     </>
   )
@@ -280,7 +341,9 @@ function ProblemItem({
   now: string
   first: boolean
 }) {
-  const style = buttonVariants({ variant: first ? 'default' : 'outline' })
+  const style = buttonVariants({
+    variant: first && reason.kind !== 'row' ? 'default' : 'outline',
+  })
   return (
     <Item
       tile={<ReasonTile kind={reason.kind} />}
@@ -288,6 +351,12 @@ function ProblemItem({
       when={ago(reason.last_failed_at, now)}
       actions={
         <>
+          <FixRowLink
+            env={env}
+            kind={reason.kind}
+            asset={reason.affected[0]}
+            first={first}
+          />
           {stopped + jobs.length > 1 ? (
             <Link
               to="/runs/causes/$causeId"
@@ -315,32 +384,12 @@ function ProblemItem({
   )
 }
 
-function AllQuiet({ env, view }: { env: Env; view: HomeView }) {
-  return view.total && view.neverLoaded < view.total ? (
-    <EmptyState title="Nothing needs you">
-      phlo tells you here when a load fails, a service goes down, or something
-      waits for your approval.
-    </EmptyState>
-  ) : (
-    <EmptyState
-      title={view.total ? 'Load your first table' : 'Start with a source'}
-      icon={<PlusIcon className="size-3" />}
-      action={
-        <Link
-          to={view.total ? '/assets' : '/sources'}
-          search={{ env }}
-          className={buttonVariants({ size: 'sm' })}
-        >
-          {view.total ? 'See the tables' : 'Add data'}
-        </Link>
-      }
-    >
-      {view.total
-        ? 'Open a table and choose Run. What it does shows up here.'
-        : 'A file, a database or an app that phlo reads from.'}
-    </EmptyState>
-  )
-}
+const allQuiet = (
+  <EmptyState title="Nothing needs you">
+    phlo tells you here when a load fails, a service goes down, or something
+    waits for your approval.
+  </EmptyState>
+)
 
 function DownItem({ env, down }: { env: Env; down: Services }) {
   const [first, ...others] = down
@@ -390,8 +439,7 @@ function Attention({
 }) {
   const problems = view.problems.slice(0, shownProblems)
   const more = view.problems.length - problems.length
-  if (!problems.length && !down.length && !approvals.length)
-    return <AllQuiet env={env} view={view} />
+  if (!problems.length && !down.length && !approvals.length) return allQuiet
   return (
     <Panel aria-label="What needs attention">
       <ul className="m-0 list-none p-0">

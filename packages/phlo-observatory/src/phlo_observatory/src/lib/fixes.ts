@@ -1,7 +1,14 @@
 /** Says what someone can do about a reason that loads failed. */
 import type { FailureReason } from './data/api/activity'
 
-export type Fix = { title: string; says: string; run?: boolean }
+export type Fix = {
+  title: string
+  says: string
+  /** Running it again is part of it. */
+  run?: boolean
+  /** It is done on the page that shows the row. */
+  row?: boolean
+}
 
 type Failed = Pick<
   FailureReason,
@@ -65,6 +72,19 @@ export function fixesFor(reason: Failed): Array<Fix> {
         {
           title: 'The data is right',
           says: `Change the check to allow it${where ? `, in ${where}` : ', in the schema of the table'}. Then run this again.`,
+        },
+      ]
+    case 'row':
+      return [
+        {
+          title: 'Look at the row',
+          says: `It is in ${subject}. You can add a corrected file, load the others without it, or allow it.`,
+          row: true,
+        },
+        {
+          title: 'It has been corrected',
+          says: 'Then run this again. phlo reads the files anew.',
+          run: true,
         },
       ]
     case 'stopped':

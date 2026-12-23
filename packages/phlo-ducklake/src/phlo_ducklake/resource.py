@@ -661,6 +661,21 @@ class DuckLakeResource:
             schema_policy=schema_policy,
         )
 
+    def drop_table(self, *, table_name: str, override_ref: str | None = None) -> bool:
+        """Remove the table; its rows stay readable in the lake's history until it expires."""
+        check_ref(override_ref)
+        name = self._name(table_name)
+
+        def drop() -> bool:
+            with self.connect() as conn:
+                if self._table_schema(conn, name) is None:
+                    return False
+                with _labelled_transaction(conn, self.catalog_name, name, "drop"):
+                    conn.execute(f"DROP TABLE {name.qualified(self.catalog_name)}")
+                return True
+
+        return retry_transient(drop)
+
     def delete_rows(
         self, *, table_name: str, predicate: str, override_ref: str | None = None
     ) -> dict[str, int]:

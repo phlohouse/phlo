@@ -18,7 +18,7 @@ export const uploadColumnSchema = z.object({
     })
     .nullish(),
 })
-const uploadSchema = archiveMetadataSchema.extend({
+export const uploadSchema = archiveMetadataSchema.extend({
   upload_id: z.string().regex(/^[a-f0-9]{32}$/),
   env: environmentSchema,
   filename: z.string(),
@@ -90,6 +90,19 @@ const uploadSchema = archiveMetadataSchema.extend({
       }),
     )
     .optional(),
+  /** What only a person can say about the file. */
+  questions: z
+    .array(
+      z.object({
+        kind: z.enum(['date_order', 'empty_column']),
+        column: z.string(),
+        example: z.string().nullable(),
+        day_first: z.string().nullable(),
+        month_first: z.string().nullable(),
+        likely: z.enum(['iso', 'day_first', 'month_first']).nullable(),
+      }),
+    )
+    .default([]),
 })
 export type CsvUpload = z.infer<typeof uploadSchema>
 const uploadSummarySchema = uploadSchema.omit({
@@ -100,6 +113,7 @@ const uploadSummarySchema = uploadSchema.omit({
   loaded: true,
   output_columns: true,
   column_assistance: true,
+  questions: true,
 })
 export type CsvUploadSummary = z.infer<typeof uploadSummarySchema>
 export type UploadColumn = z.infer<typeof uploadColumnSchema>

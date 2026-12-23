@@ -34,6 +34,12 @@ def test_api_authoring_directories_are_private_and_preserve_existing_permissions
         assert path.is_dir()
         if os.name == "posix":
             assert path.stat().st_mode & 0o777 == 0o700
+    # The orchestrator reads these, and may run as someone else.
+    for relative in ("inbox", "workflows/files"):
+        path = tmp_path / relative
+        assert path.is_dir()
+        if os.name == "posix":
+            assert path.stat().st_mode & 0o777 == 0o755
     if os.name == "posix":
         assert existing.stat().st_mode & 0o777 == 0o750
     assert not (tmp_path / "workflows/unrelated").exists()

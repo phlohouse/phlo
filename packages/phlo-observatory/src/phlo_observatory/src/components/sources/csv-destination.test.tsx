@@ -62,6 +62,7 @@ const upload: CsvUpload = {
   rows: [],
   sample_limit: 25,
   loaded: false,
+  questions: [],
 }
 const prepared: UploadCandidate = {
   upload_id: upload.upload_id,

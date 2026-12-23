@@ -12,7 +12,7 @@ The 67 `/api/observatory` routes were removed in `0.20.0` ([ADR 0053](../archite
 
 The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`, `/api/loki` and the rest) were also removed in `0.20.0`; each is served under `/api/v1` under the v1 contract. [Unversioned route replacements](#unversioned-route-replacements) lists each one. The [stability policy](stability-policy.md) states the rules.
 
-## Endpoints (275)
+## Endpoints (286)
 
 | Method | Path | Summary | Tags |
 | --- | --- | --- | --- |
@@ -111,6 +111,16 @@ The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`
 | `GET` | `/api/v1/extensions` | V1 Extensions | `v1 extensions` |
 | `GET` | `/api/v1/extensions/{name}/assets/{asset_path}` | V1 Extension Asset | `v1 extensions` |
 | `GET` | `/api/v1/extensions/{name}/settings` | V1 Extension Settings | `v1 extensions` |
+| `GET` | `/api/v1/file-tables` | V1 File Tables | `v1 file tables` |
+| `POST` | `/api/v1/file-tables` | V1 File Table Create | `v1 file tables` |
+| `DELETE` | `/api/v1/file-tables/{table}` | V1 File Table Undo | `v1 file tables` |
+| `GET` | `/api/v1/file-tables/{table}` | V1 File Table | `v1 file tables` |
+| `PUT` | `/api/v1/file-tables/{table}/checks` | V1 File Table Checks | `v1 file tables` |
+| `POST` | `/api/v1/file-tables/{table}/files` | V1 File Table File | `v1 file tables` |
+| `POST` | `/api/v1/file-tables/{table}/load` | V1 File Table Load | `v1 file tables` |
+| `POST` | `/api/v1/file-tables/{table}/practice` | V1 File Table Practice | `v1 file tables` |
+| `PUT` | `/api/v1/file-tables/{table}/schedule` | V1 File Table Schedule | `v1 file tables` |
+| `POST` | `/api/v1/file-tables/{table}/set-aside` | V1 File Table Set Aside | `v1 file tables` |
 | `GET` | `/api/v1/incident-policies` | List Asset Incident Policies | `v1 incidents` |
 | `GET` | `/api/v1/incidents` | List Incidents | `v1 incidents` |
 | `POST` | `/api/v1/incidents` | Create Incident | `v1 incidents` |
@@ -288,6 +298,7 @@ The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`
 | `PUT` | `/api/v1/uploads/csv/{upload_id}/columns` | V1 Csv Upload Review | `v1 CSV uploads` |
 | `POST` | `/api/v1/uploads/csv/{upload_id}/destination` | V1 Csv Destination | `v1 CSV candidate ingestion` |
 | `POST` | `/api/v1/uploads/csv/{upload_id}/reclaim` | V1 Csv Upload Reclaim | `v1 CSV uploads` |
+| `POST` | `/api/v1/uploads/samples/orders` | V1 Sample Orders | `v1 file tables` |
 | `GET` | `/api/v1/wap/runs` | V1 Wap Runs | `v1 WAP` |
 | `POST` | `/api/v1/wap/runs/{logical_run_id}/approval` | V1 Wap Approval | `v1 WAP` |
 | `GET` | `/health` | Health | none |

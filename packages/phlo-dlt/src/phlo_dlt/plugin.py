@@ -149,11 +149,22 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
             metadata={"generator": "phlo_dlt.scaffold.create_ingestion_workflow"},
         ),
         WorkflowWizardContribution(
-            id="dlt.reviewed-csv-upload",
+            id="dlt.csv-table",
             package="phlo-dlt",
             stage="source",
             label="Upload a CSV file",
-            description="UTF-8 CSV, up to 10 MiB. Review columns and load a separate candidate.",
+            description="A CSV file from your computer becomes a table. Up to 10 MB.",
+            required_capabilities=["table_store"],
+            modes={WorkflowContributionMode.APPLY},
+            # Observatory works out the columns from the file instead of showing a form.
+            metadata={"browser_flow": "csv-table"},
+        ),
+        WorkflowWizardContribution(
+            id="dlt.reviewed-csv-upload",
+            package="phlo-dlt",
+            stage="source",
+            label="CSV file on a branch of its own",
+            description="Load a CSV file where only you see it, for someone to review and merge.",
             required_capabilities=["table_store"],
             modes={WorkflowContributionMode.APPLY},
             # Observatory runs its upload and review flow instead of a field form.
@@ -314,7 +325,11 @@ class DLTIngestionProvider(IngestionProviderPlugin):
                 provider=DltWorkflowAuthoringProvider(),
                 metadata={
                     "contribution_id": "dlt.rest-api-source",
-                    "contribution_ids": ["dlt.rest-api-source", "dlt.reviewed-csv-upload"],
+                    "contribution_ids": [
+                        "dlt.rest-api-source",
+                        "dlt.csv-table",
+                        "dlt.reviewed-csv-upload",
+                    ],
                 },
             )
         ]
@@ -348,6 +363,10 @@ class DltWorkflowAuthoringProvider:
             from phlo_dlt.csv_upload import author_csv_upload
 
             return author_csv_upload(project_root, values)
+        if contribution_id == "dlt.csv-table":
+            from phlo_dlt.csv_table import author_csv_table
+
+            return author_csv_table(project_root, values)
         if contribution_id not in {None, "", "dlt.rest-api-source"}:
             raise ValueError(f"DLT cannot author contribution {contribution_id!r}")
 

@@ -24,7 +24,7 @@ import {
 } from '@/components/incidents/list'
 import { Segmented } from '@/components/ui/toggle-group'
 import { NewIncidentDialog } from '@/components/incidents/new-incident-dialog'
-import { getTables } from '@/lib/data/api/tables'
+import { getAllTables } from '@/lib/data/api/tables'
 import type { FilterKey, Filters } from '@/components/incidents/list'
 import type { NewIncidentValues } from '@/components/incidents/new-incident-dialog'
 
@@ -37,11 +37,9 @@ export const Route = createFileRoute('/_app/incidents/')({
   loader: async ({ deps }) => {
     const [list, tables] = await Promise.all([
       getIncidentList({ data: deps.env }),
-      getTables({ data: { env: deps.env, sort: 'name', limit: 1000 } }).catch(
-        () => null,
-      ),
+      getAllTables({ data: { env: deps.env, sort: 'name' } }).catch(() => null),
     ])
-    return { ...list, tables: tables?.items ?? [] }
+    return { ...list, tables: tables ?? [] }
   },
   head: () => ({ meta: [{ title: 'Incidents · phlo' }] }),
   component: IncidentsPage,

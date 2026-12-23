@@ -19,6 +19,7 @@ from phlo_dlt.csv_upload import author_csv_upload
 from security_test_support import authenticated_client
 
 from phlo_api.api import v1_upload_ingestion as ingestion
+from phlo_api.observatory_api import dagster
 
 
 @pytest.fixture
@@ -64,7 +65,7 @@ def candidate(monkeypatch, tmp_path):
     monkeypatch.setattr(ingestion, "verify_candidate", AsyncMock(return_value="base-head"))
     monkeypatch.setattr(ingestion, "resolve_dagster_url", lambda: "http://dagster.test")
     monkeypatch.setattr(
-        ingestion,
+        dagster,
         "graphql_request",
         AsyncMock(
             side_effect=lambda url, query, variables, **kwargs: {
@@ -96,12 +97,12 @@ def test_reload_timeout_is_unavailable_and_preserves_incomplete_registration(
 ):
     client, path, upload, root = candidate
     reload = AsyncMock(side_effect=httpx.ReadTimeout("private transport details"))
-    monkeypatch.setattr(ingestion, "graphql_request", reload)
+    monkeypatch.setattr(dagster, "graphql_request", reload)
     response = client.post(
         path + "/destination?env=sandbox", json={"expected_version": 2, "table": "reviewed_batch"}
     )
     assert response.status_code == 503, response.text
-    assert "retained" in response.text and "private transport" not in response.text
+    assert "files were written" in response.text and "private transport" not in response.text
     assert reload.await_count == 1 and reload.await_args.kwargs["timeout"] == 60.0
     receipt = client.get(path + "/candidate?env=sandbox").json()
     assert (
