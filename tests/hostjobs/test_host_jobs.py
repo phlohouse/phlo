@@ -42,7 +42,9 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "    answer = {'data': None, 'errors': ['It is refused.'], 'warnings': ['Trying...']}\n"
         "    sys.exit(json.dumps(answer))\n"
         "print('Something said first')\n"
-        "print(json.dumps({'data': data, 'errors': ['It is broken.'] if failed else []}, indent=2))\n"
+        "answer = {'data': data, 'errors': ['It is broken.'] if failed else [],\n"
+        "          'warnings': ['Dagster is slow.'] if 'warned' in words else []}\n"
+        "print(json.dumps(answer, indent=2))\n"
         "sys.exit(failed)\n"
     )
     monkeypatch.setenv("PYTHONPATH", str(tmp_path / "fake"))
@@ -114,6 +116,15 @@ def test_a_command_that_fails_says_why(root: Path) -> None:
     _work(root)
     job = _done(root, asked)
     assert (job.state, job.said) == ("failed", "It is broken.")
+
+
+def test_a_command_that_is_done_with_a_warning_passes_it_on(root: Path) -> None:
+    warned = store.ask(root, "say", {"services": ["warned"]}, "sam")
+    fine = store.ask(root, "say", {"services": ["fine"]}, "sam")
+    _work(root)
+
+    assert (_done(root, warned).state, _done(root, warned).said) == ("done", "Dagster is slow.")
+    assert _done(root, fine).said is None
 
 
 def test_an_answer_among_the_lines_is_taken_out_of_them(root: Path) -> None:

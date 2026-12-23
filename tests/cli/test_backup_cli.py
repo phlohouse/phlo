@@ -285,3 +285,24 @@ def test_status_of_a_project_without_containers_says_what_to_do(tmp_path, monkey
     )
     result = CliRunner().invoke(backup_group, ["status"])
     assert result.exit_code == 0 and "copy the folder" in result.output
+
+
+def test_a_preview_repeats_that_the_current_data_is_to_be_kept(monkeypatch, tmp_path: Path) -> None:
+    import phlo.backup.engine as backup
+
+    manifest = {
+        "created_at": "2026-12-08T10:00:00+00:00",
+        "parts": {"postgres": {}, "volumes": {}, "project": {}},
+    }
+    monkeypatch.setattr(backup, "resolve_backup", lambda _root, _backup: tmp_path)
+    monkeypatch.setattr(
+        backup,
+        "verify_backup",
+        lambda path: backup.VerifyResult(BACKUP_ID, path, True, manifest=manifest),
+    )
+
+    kept = CliRunner().invoke(restore_cmd, [BACKUP_ID, "--keep-current"])
+    plain = CliRunner().invoke(restore_cmd, [BACKUP_ID])
+
+    assert f"--confirm {BACKUP_ID} --keep-current" in kept.output
+    assert "--keep-current" not in plain.output

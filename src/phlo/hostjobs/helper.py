@@ -179,7 +179,10 @@ class Helper:
             job.finished_at = datetime.now(UTC)
             job.state = "done" if code == 0 else "failed"
             job.result = answer.get("data")
-            if code != 0:
+            if code == 0:
+                # Done, with something the person who asked should know.
+                job.said = "\n".join(map(str, answer.get("warnings") or [])) or None
+            else:
                 errors = answer.get("errors") or store.lines(self.root, job.id, 3)
                 job.said = "\n".join(map(str, errors)) or f"It ended with exit code {code}."
             store.keep(self.root, job)

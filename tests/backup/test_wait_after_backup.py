@@ -1,6 +1,6 @@
 """A backup waits for the services it stopped, and not for one that was down before."""
 
-from phlo.backup.engine import _serving, _wait_after_restore
+from phlo.backup.engine import _serving, _wait_after_restore, _wait_until_serving
 from phlo.backup.stack import StackError
 
 
@@ -22,6 +22,14 @@ def test_a_service_that_was_down_before_is_not_waited_for() -> None:
 
 def test_all_are_waited_for_when_nobody_knows() -> None:
     assert _serving(_Stack(None), ["api", "dashboards"]) == ["api", "dashboards"]
+
+
+def test_a_backup_names_a_service_that_was_down_before_and_still_is() -> None:
+    stack = _Stack(["dashboards"])
+    (said,) = _wait_until_serving(stack, ["api"], ["dashboards"], lambda _: None)
+    assert said.startswith("dashboards did not answer before the backup, and still does not")
+    assert stack.waited[("dashboards",)] == 0
+    assert _wait_until_serving(_Stack([]), ["api"], ["dashboards"], lambda _: None) == ()
 
 
 def test_a_restore_is_done_also_when_a_broken_service_stays_broken() -> None:

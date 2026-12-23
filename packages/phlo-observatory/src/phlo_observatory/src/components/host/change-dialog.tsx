@@ -181,6 +181,15 @@ function Lines({ lines }: { lines: Array<string> }) {
   )
 }
 
+/** It is done, and there is still something to know about it. */
+function DoneWithWarnings({ job }: { job: HostJobWithLines | null }) {
+  return job?.state === 'done' && job.said ? (
+    <Notice tone="warn" className="whitespace-pre-line">
+      {sentence(job.said)}
+    </Notice>
+  ) : null
+}
+
 /** How something the lakehouse's computer does is going, with what it says. */
 export function HostProgress({
   job,
@@ -213,6 +222,7 @@ export function HostProgress({
           {sentence(job?.said ?? 'It did not work.')}
         </Notice>
       )}
+      <DoneWithWarnings job={job} />
       {job?.lines.length ? <Lines lines={job.lines} /> : null}
     </>
   )
