@@ -121,7 +121,7 @@ const maximumDetailLength = 600
 
 // SQL by its shape, in any case, so that prose such as "Select a table" is kept.
 const quotedStatement =
-  /\bselect\s+(?:distinct\s+)?(?:\*|["`\w.]+(?:\([^)]*\))?(?:\s*,|\s+(?:as|from)\b))|\binsert\s+into\b|\bdelete\s+from\b|\bupdate\s+\S+\s+set\b/i
+  /\bselect\s+(?:distinct\s+)?(?:\*\s+from\s+["`\w]|["`\w.]+(?:\([^)]*\))?(?:\s*,|\s+(?:as|from)\b))|\binsert\s+into\b|\bdelete\s+from\b|\bupdate\s+\S+\s+set\b/i
 
 /** Make an API message safe to show, or return nothing when it explains nothing. */
 function safeDetail(message: string | undefined): string | undefined {

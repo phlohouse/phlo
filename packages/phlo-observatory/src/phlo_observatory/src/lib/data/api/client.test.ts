@@ -203,6 +203,14 @@ describe('Phlo API response boundary', () => {
     ['Could not run Insert Into gold.pay values (1)', undefined],
     ['Query failed near select id, pay from staff', undefined],
     [
+      'Name the metrics to select; SELECT * is not supported.',
+      'Name the metrics to select; SELECT * is not supported.',
+    ],
+    [
+      'Only SELECT * FROM <known_table> is supported.',
+      'Only SELECT * FROM <known_table> is supported.',
+    ],
+    [
       'Select a table before you upload the file.',
       'Select a table before you upload the file.',
     ],
