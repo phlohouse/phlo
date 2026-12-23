@@ -94,11 +94,18 @@ def ensure_identity() -> tuple[str, Path | None]:
     """Return an available identity, generating one into :func:`key_file` if none exists.
 
     The second element is the file a new key was written to, or ``None`` when
-    an existing key was used.
+    an existing key was used. Damaged key lines are skipped; ValueError is raised
+    when every line is damaged, so a new key never hides the need for a backup.
     """
     existing = load_identities()
+    for identity in existing:
+        try:
+            public_key(identity)
+        except ValueError:
+            continue
+        return identity, None
     if existing:
-        return existing[0], None
+        raise ValueError("it holds no usable age identity")
     _, x25519 = age_modules()
 
     identity = x25519.Identity.generate()

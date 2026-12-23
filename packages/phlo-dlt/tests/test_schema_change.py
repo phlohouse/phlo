@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 
 import dlt
+import pandas as pd
 import phlo
 import pyarrow as pa
 import pytest
@@ -10,6 +11,7 @@ from pandera.pandas import DataFrameModel
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo_iceberg.resource import IcebergResource
+from pydantic import BaseModel
 from pyiceberg.catalog.sql import SqlCatalog
 
 from phlo_dlt.decorator import clear_ingestion_assets, get_ingestion_assets
@@ -113,6 +115,79 @@ def test_second_load_with_new_column(lakehouse, mode, loaded, has_column):
         row["event_id"]: row.get("watering_method") for row in table.scan().to_arrow().to_pylist()
     }
     assert result == loaded
+
+
+def _ingest_frames(rows, **policy):
+    @phlo.ingest.dlt(
+        table_name="watering",
+        unique_key="event_id",
+        group="raw",
+        validation_schema=Watering,
+        validate=False,
+        strict_validation=False,
+        **policy,
+    )
+    def watering(partition_date):
+        return pd.DataFrame(rows)
+
+
+@pytest.mark.parametrize(
+    ("mode", "loaded"),
+    [("discard_columns", {1, 2, 3}), ("discard_rows", {1, 3}), ("freeze", {1, 2})],
+)
+def test_data_frame_loads_into_a_table_with_required_columns(lakehouse, mode, loaded):
+    rows = list(FIRST)
+    _ingest_frames(rows, on_schema_change=mode)
+    _runner("2026-10-07")()
+    assert lakehouse.load_table("raw.watering").schema().find_field("event_id").required
+
+    # Freeze gets the same columns again, which is not a change to refuse.
+    rows[:] = [{"event_id": 2, "bed_id": "x", "litres": 1.0}] if mode == "freeze" else DRIFTED
+    _runner("2026-10-08")()
+
+    table = lakehouse.load_table("raw.watering")
+    assert "watering_method" not in table.schema().column_names
+    assert {row["event_id"] for row in table.scan().to_arrow().to_pylist()} == loaded
+
+
+class WateringRow(BaseModel):
+    event_id: int
+    bed_id: str
+    litres: float
+
+
+@pytest.mark.parametrize("hints", [{"primary_key": "event_id"}, {"columns": WateringRow}])
+def test_freeze_accepts_a_resource_that_declares_its_columns(lakehouse, hints):
+    rows = list(FIRST)
+
+    @phlo.ingest.dlt(
+        table_name="watering",
+        unique_key="event_id",
+        group="raw",
+        validation_schema=Watering,
+        validate=False,
+        strict_validation=False,
+        on_schema_change="freeze",
+    )
+    def watering(partition_date):
+        return dlt.resource(rows, name="watering", **hints)
+
+    _runner("2026-10-07")()
+    rows[:] = [{"event_id": 2, "bed_id": "x", "litres": 1.0}]
+    _runner("2026-10-08")()
+    loaded = lakehouse.load_table("raw.watering").scan().to_arrow().to_pylist()
+    assert {row["event_id"] for row in loaded} == {1, 2}
+
+
+def test_an_empty_required_value_is_still_refused(lakehouse):
+    rows = list(FIRST)
+    _ingest_frames(rows, on_schema_change="discard_columns")
+    _runner("2026-10-07")()
+    rows[:] = [{"event_id": 2, "bed_id": None, "litres": 1.0}]
+    with pytest.raises(Exception, match="bed_id"):
+        _runner("2026-10-08")()
+    loaded = lakehouse.load_table("raw.watering").scan().to_arrow().to_pylist()
+    assert {row["event_id"] for row in loaded} == {1}
 
 
 def test_freeze_fails_naming_column_and_leaves_table_unchanged(lakehouse):

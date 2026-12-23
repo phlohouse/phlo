@@ -500,8 +500,7 @@ def _write_encrypted(
     else:
         targets = previous.recipients if previous else []
     if not targets:
-        identity, _ = age_keys.ensure_identity()
-        targets = [age_keys.public_key(identity)]
+        targets = [own_recipient()[0]]
     unchanged = (
         previous is not None
         and previous_values is not None
@@ -612,13 +611,24 @@ def encrypt_project_secrets(phlo_dir: Path, recipients: Sequence[str] = ()) -> P
     return encrypted
 
 
+def own_recipient() -> tuple[str, Path | None]:
+    """This machine's public age key, and the file it was written to when it is new."""
+    try:
+        identity, created = age_keys.ensure_identity()
+        return age_keys.public_key(identity), created
+    except (OSError, ValueError) as exc:
+        raise ProjectSecretsError(
+            f"the age key in {age_keys.key_file()} cannot be used: {exc}. "
+            "Restore it from your backup, or move the file away to make a new key."
+        ) from exc
+
+
 def _write_encrypted_fresh(
     phlo_dir: Path, values: Mapping[str, str], recipients: Sequence[str] | None
 ) -> None:
     targets = list(recipients or [])
     if not targets:
-        identity, _ = age_keys.ensure_identity()
-        targets = [age_keys.public_key(identity)]
+        targets = [own_recipient()[0]]
     previous, old_key, _ = _open_previous(phlo_dir)
     try:
         content = sops_dotenv.encrypt(values, targets, previous=previous, previous_key=old_key)
