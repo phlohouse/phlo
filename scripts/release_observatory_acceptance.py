@@ -46,7 +46,7 @@ ROUTES = {
     "assets": "Tables",
     "map": "Map",
     "incidents": "Incidents",
-    "runs": "All runs",
+    "runs": "Runs",
     "logs": "Logs",
     "services": "Services",
     "upgrades": "Upgrades",
