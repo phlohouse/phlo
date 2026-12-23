@@ -302,3 +302,61 @@ def test_a_lock_is_held_by_one_process_at_a_time(tmp_path: Path) -> None:
         assert lock_file(handle)
         assert not lock_is_free(path)
     assert lock_is_free(path)
+
+
+@pytest.fixture
+def looking(root: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setitem(
+        kinds.KINDS,
+        "look",
+        kinds.HostJobKind(
+            name="look",
+            title="Look",
+            details=kinds.Nothing,
+            command=lambda _details: kinds.Command(["look"]),
+            alone=False,
+            looks=True,
+        ),
+    )
+    Helper(root)._say()
+    return root
+
+
+def test_a_look_is_answered_from_the_newest_one(looking: Path) -> None:
+    assert store.look(looking, "look", {}, "dana") == (None, True)
+    # A second page asks while the host has yet to answer.
+    assert store.look(looking, "look", {}, "sam") == (None, True)
+    assert len(list(store.requests(looking))) == 1
+    _work(looking)
+
+    answer, again = store.look(looking, "look", {}, "dana")
+    assert answer is not None and answer.result["words"] == ["look"]
+    assert again is False
+    # What people did is a list of changes, not of pages that were open.
+    assert store.recent(looking) == []
+
+
+def test_the_host_looks_again_after_a_change_and_keeps_the_newest_answer(looking: Path) -> None:
+    store.look(looking, "look", {}, "dana")
+    _work(looking)
+    store.ask(looking, "say", {"services": ["changed"]}, "dana")
+    _work(looking)
+
+    before, again = store.look(looking, "look", {}, "dana")
+    assert before is not None and again is True
+    _work(looking)
+    after, again = store.look(looking, "look", {}, "dana")
+    assert after is not None and after.id != before.id and again is False
+    assert store.find(looking, before.id) is None
+
+
+def test_an_old_answer_stands_when_the_host_is_gone(
+    looking: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store.look(looking, "look", {}, "dana")
+    _work(looking)
+    monkeypatch.setattr(store, "_LOOK_AGAIN_AFTER", timedelta(0))
+    (looking / store.RECORDS / "helper.json").unlink()
+    answer, again = store.look(looking, "look", {}, "dana")
+    assert answer is not None and again is False
+    assert not list(store.requests(looking))

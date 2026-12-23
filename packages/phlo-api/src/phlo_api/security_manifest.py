@@ -169,6 +169,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_signatures",
             "v1_host_jobs",
             "v1_host_job",
+            "v1_host_look",
             "v1_alerts",
         ),
         action=CanonicalAction.ADMIN_READ.value,

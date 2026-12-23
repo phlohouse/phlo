@@ -306,6 +306,7 @@ def run_job(project_dir: Path, *, progress: Progress = lambda _message: None) ->
     non-zero exit and the log holds the message.
     """
     from phlo.backup import prune as pruning
+    from phlo.backup.checks import check_backup
     from phlo.backup.engine import BackupBusy, create_backup
     from phlo.backup.remote import configured_store
     from phlo.config.project import load_backup_config
@@ -322,6 +323,12 @@ def run_job(project_dir: Path, *, progress: Progress = lambda _message: None) ->
         record["mode"] = result.manifest.get("mode")
         record["paused_services"] = result.manifest.get("paused_services")
         record["warnings"] = list(result.warnings)
+        progress("Checking the backup")
+        checked = check_backup(project_dir, result.path)
+        if not checked.ok:
+            raise ScheduleError(
+                "the backup was written but is damaged: " + "; ".join(checked.problems)
+            )
         store = configured_store(project_dir, progress=progress)
         if store is not None:
             record["remote_warnings"] = store.upload(result.path)

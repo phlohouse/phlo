@@ -221,7 +221,7 @@ class RemoteStore:
         try:
             exists = self.client.bucket_exists(bucket)
         except S3Error as exc:
-            raise RemoteError(f"cannot reach bucket {bucket!r}: {exc}") from exc
+            raise RemoteError(f"cannot reach bucket {bucket!r}: {exc.message or exc}") from exc
         if not exists:
             self.progress(f"Creating bucket {bucket}" + (" with object lock" if lock else ""))
             try:
@@ -249,6 +249,28 @@ class RemoteStore:
                 "The upload continues without retention."
             )
         return usable
+
+    @_unreachable
+    def try_out(self) -> bool:
+        """Write to the bucket and read it back; return whether a lock holds there.
+
+        On a bucket with object lock the few bytes stay until the lock runs out.
+        """
+        from io import BytesIO
+
+        from minio.error import S3Error
+
+        locked = self.ensure_bucket()
+        key = self._key("phlo-was-here")
+        try:
+            self.client.put_object(self.config.bucket, key, BytesIO(b"phlo\n"), 5)
+            self.client.stat_object(self.config.bucket, key)
+        except S3Error as exc:
+            raise RemoteError(
+                f"cannot write to bucket {self.config.bucket!r}: {exc.message or exc}"
+            ) from exc
+        self.client.remove_object(self.config.bucket, key)
+        return locked
 
     # -- upload ---------------------------------------------------------
 
@@ -426,18 +448,24 @@ def _rmtree(path: Path) -> None:
     shutil.rmtree(path, ignore_errors=True)
 
 
+def load_backup_environment(project_dir: Path) -> dict[str, str]:
+    """Where the keys are looked for: the environment and the project's env layers."""
+    from phlo.config.env import load_project_env
+
+    return dict(load_project_env(project_dir))
+
+
 def configured_store(
     project_dir: Path, *, progress: Progress = lambda _message: None
 ) -> RemoteStore | None:
     """Return the project's remote store, or None when ``backup.remote`` is not set."""
-    from phlo.config.env import load_project_env
     from phlo.config.project import load_backup_config
 
     root = Path(project_dir).resolve()
     remote = load_backup_config(root).remote
     if remote is None:
         return None
-    return RemoteStore(remote, load_project_env(root), progress=progress)
+    return RemoteStore(remote, load_backup_environment(root), progress=progress)
 
 
 def require_store(project_dir: Path, *, progress: Progress = lambda _message: None) -> RemoteStore:
@@ -455,6 +483,7 @@ __all__ = [
     "RemoteError",
     "RemoteStore",
     "configured_store",
+    "load_backup_environment",
     "parse_endpoint",
     "require_store",
     "resolve_credentials",

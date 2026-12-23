@@ -8,17 +8,15 @@ from typing import Any
 import click
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
+from phlo.cli.commands.backup_remote import remote_group
+from phlo.cli.commands.backup_settings import set_backup_setting
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import json_envelope
-from phlo.config.yaml_blocks import replace_top_level_block
 
 
-def _progress(output_json: bool):
-    def emit(message: str) -> None:
-        if not output_json:
-            click.echo(message, err=True)
-
-    return emit
+def _progress(message: str) -> None:
+    # Beside the answer, so that whoever follows a --json run sees how it goes too.
+    click.echo(message, err=True)
 
 
 def _fail(exc: Exception) -> click.ClickException:
@@ -73,16 +71,16 @@ def _backup_config():
         raise _fail(exc) from exc
 
 
-def _remote_store(output_json: bool):
+def _remote_store():
     from phlo.backup.remote import RemoteError, require_store
 
     try:
-        return require_store(Path.cwd(), progress=_progress(output_json))
+        return require_store(Path.cwd(), progress=_progress)
     except RemoteError as exc:
         raise _fail(exc) from exc
 
 
-def _fetch_remote(backup: str, output_json: bool) -> Path:
+def _fetch_remote(backup: str) -> Path:
     """Make a remote set available under .phlo/backups and return its directory."""
     from phlo.backup.engine import DEFAULT_DIR, BackupError, resolve_backup
     from phlo.backup.remote import RemoteError
@@ -91,7 +89,7 @@ def _fetch_remote(backup: str, output_json: bool) -> Path:
         return resolve_backup(Path.cwd(), backup)
     except BackupError:
         pass
-    store = _remote_store(output_json)
+    store = _remote_store()
     try:
         return store.download(backup, Path.cwd().resolve() / DEFAULT_DIR)
     except (RemoteError, OSError) as exc:
@@ -146,6 +144,7 @@ def backup_create(
     has a backup.remote block, the finished set is also uploaded there
     (encrypted and object-locked if configured).
     """
+    from phlo.backup.checks import check_backup
     from phlo.backup.engine import BackupError, StackError, create_backup
     from phlo.backup.pitr import PitrError
 
@@ -156,13 +155,19 @@ def backup_create(
             Path.cwd(),
             reason=reason,
             target=target,
-            progress=_progress(output_json),
+            progress=_progress,
             online=online,
             space_check=not skip_space_check,
         )
     except (BackupError, StackError, PitrError, OSError) as exc:
         _alert_backup_failed(str(exc))
         raise _fail(exc) from exc
+    _progress("Checking the backup")
+    checked = check_backup(Path.cwd(), result.path)
+    if not checked.ok:
+        problems = "\n  ".join(checked.problems)
+        _alert_backup_failed(problems)
+        raise click.ClickException(f"the backup was written but is damaged:\n  {problems}")
     data: dict[str, Any] = {
         "backup_id": result.backup_id,
         "path": str(result.path),
@@ -172,7 +177,7 @@ def backup_create(
     uploaded = False
     if not no_upload:
         try:
-            uploaded = _upload_if_configured(result.path, data, output_json)
+            uploaded = _upload_if_configured(result.path, data)
         except click.ClickException as exc:
             _alert_backup_failed(exc.message)
             raise
@@ -185,11 +190,11 @@ def backup_create(
     click.echo(f"Restore it with: phlo restore {result.backup_id}")
 
 
-def _upload_if_configured(set_dir: Path, data: dict[str, Any], output_json: bool) -> bool:
+def _upload_if_configured(set_dir: Path, data: dict[str, Any]) -> bool:
     from phlo.backup.remote import RemoteError, configured_store
 
     try:
-        store = configured_store(Path.cwd(), progress=_progress(output_json))
+        store = configured_store(Path.cwd(), progress=_progress)
         if store is None:
             return False
         warnings = store.upload(set_dir)
@@ -217,7 +222,7 @@ def backup_push(backup: str, output_json: bool) -> None:
     from phlo.backup.engine import BackupError, resolve_backup, verify_backup
     from phlo.backup.remote import RemoteError
 
-    store = _remote_store(output_json)
+    store = _remote_store()
     try:
         set_dir = resolve_backup(Path.cwd(), backup)
         verification = verify_backup(set_dir)
@@ -245,7 +250,7 @@ def backup_list(remote: bool, output_json: bool) -> None:
 
     if remote:
         try:
-            rows = _remote_store(output_json).list_backups()
+            rows = _remote_store().list_backups()
         except (RemoteError, OSError) as exc:
             raise _fail(exc) from exc
     else:
@@ -267,6 +272,46 @@ def backup_list(remote: bool, output_json: bool) -> None:
         )
 
 
+@backup_group.command("status", cls=PhloCommand)
+@click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
+def backup_status(output_json: bool) -> None:
+    """Show how far back you can go, the schedule, and where copies are kept."""
+    from phlo.backup.overview import overview
+    from phlo.config.project import ProjectConfigError
+
+    try:
+        report = overview(Path.cwd())
+    except (ProjectConfigError, ValueError) as exc:
+        raise _fail(exc) from exc
+    if output_json:
+        click.echo(json_envelope(data=report))
+        return
+    if report["not_possible"]:
+        click.echo(report["not_possible"])
+        return
+    sets = [row for row in report["backups"] if row.get("readable")]
+    if sets:
+        newest, oldest = sets[0], sets[-1]
+        check = newest["checked"]
+        said = "not checked" if not check else "checked, and whole" if check["ok"] else "damaged"
+        click.echo(f"Newest backup: {newest['created_at']} ({newest['backup_id']}), {said}")
+        click.echo(f"Oldest backup: {oldest['created_at']}, {len(sets)} in all")
+    else:
+        click.echo("No backups yet. Create one with: phlo backup create")
+    timed = report["schedule"]
+    click.echo(
+        f"Schedule: {timed['schedule']}, {timed['state']}"
+        if timed["state"] != "off"
+        else "Schedule: none. Turn one on with: phlo backup schedule enable"
+    )
+    remote = report["remote"]
+    click.echo(
+        f"Copies: {remote['bucket']} at {remote['endpoint']}"
+        if remote
+        else "Copies: none away from this machine. Add a bucket with: phlo backup remote on"
+    )
+
+
 @backup_group.command("verify", cls=PhloCommand)
 @click.argument("backup")
 @click.option(
@@ -280,13 +325,12 @@ def backup_verify(backup: str, remote: bool, output_json: bool) -> None:
 
     BACKUP is a backup id from `phlo backup list` or a backup directory.
     """
-    from phlo.backup.engine import BackupError, resolve_backup, verify_backup
+    from phlo.backup.checks import check_backup
+    from phlo.backup.engine import BackupError, resolve_backup
 
     try:
-        set_dir = (
-            _fetch_remote(backup, output_json) if remote else resolve_backup(Path.cwd(), backup)
-        )
-        result = verify_backup(set_dir)
+        set_dir = _fetch_remote(backup) if remote else resolve_backup(Path.cwd(), backup)
+        result = check_backup(Path.cwd(), set_dir)
     except BackupError as exc:
         raise _fail(exc) from exc
     data: dict[str, Any] = {
@@ -328,7 +372,7 @@ def backup_run(output_json: bool) -> None:
     from phlo.backup.schedule import run_job
 
     try:
-        record = run_job(Path.cwd(), progress=_progress(output_json))
+        record = run_job(Path.cwd(), progress=_progress)
     except Exception as exc:
         _alert_backup_failed(str(exc), command="Scheduled backup (phlo backup run)")
         raise _fail(exc) from exc
@@ -384,11 +428,9 @@ def backup_prune(
             "no retention policy: set backup.retention in phlo.yaml "
             "(for example {keep_last: 7, keep_days: 30}) or pass --keep-last/--keep-days"
         )
-    store = _remote_store(output_json) if (remote or policy.remote) else None
+    store = _remote_store() if (remote or policy.remote) else None
     try:
-        result = pruning.prune(
-            Path.cwd(), policy, apply=apply, store=store, progress=_progress(output_json)
-        )
+        result = pruning.prune(Path.cwd(), policy, apply=apply, store=store, progress=_progress)
     except (RemoteError, StackError, PitrError, OSError) as exc:
         raise _fail(exc) from exc
     if output_json:
@@ -410,6 +452,9 @@ def backup_prune(
         click.echo("Nothing was deleted. Run again with --apply to delete.")
 
 
+backup_group.add_command(remote_group)
+
+
 @backup_group.group("schedule", cls=PhloGroup)
 def schedule_group() -> None:
     """Run backups on a schedule with the host's scheduler (cron or Task Scheduler)."""
@@ -422,9 +467,15 @@ def schedule_group() -> None:
     default=None,
     help="Cron schedule in host local time (default: backup.schedule, else '0 2 * * *').",
 )
+@click.option(
+    "--keep-days",
+    type=click.IntRange(min=1),
+    default=None,
+    help="Also set backup.retention.keep_days: delete backups older than this many days.",
+)
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 @require_mutation_authorization("backup.schedule")
-def schedule_enable(expression: str | None, output_json: bool) -> None:
+def schedule_enable(expression: str | None, keep_days: int | None, output_json: bool) -> None:
     """Install the schedule and record it as backup.schedule in phlo.yaml."""
     from phlo.backup import cron, schedule
     from phlo.backup.stack import StackError, require_containers
@@ -435,7 +486,10 @@ def schedule_enable(expression: str | None, output_json: bool) -> None:
         expression = cron.parse(expression).expression
         require_containers(Path.cwd())
         entry = schedule.install(Path.cwd(), expression)
-        _set_backup_setting("schedule", expression)
+        set_backup_setting("schedule", expression)
+        if keep_days is not None:
+            kept = config.retention.model_dump(exclude_none=True) if config.retention else {}
+            set_backup_setting("retention", {**kept, "keep_days": keep_days})
     except (cron.CronError, schedule.ScheduleError, StackError, OSError) as exc:
         raise _fail(exc) from exc
     data = {"schedule": expression, "scheduler": entry.scheduler, "entry": entry.entry}
@@ -443,7 +497,7 @@ def schedule_enable(expression: str | None, output_json: bool) -> None:
         click.echo(json_envelope(data=data))
         return
     click.echo(f"Backups scheduled ({expression}, host local time) with {entry.scheduler}.")
-    if config.retention is None:
+    if config.retention is None and keep_days is None:
         click.echo(
             "No backup.retention is set, so every set is kept. Add one to prune, "
             "for example:\n  backup:\n    retention: {keep_last: 7, keep_days: 30}"
@@ -460,7 +514,7 @@ def schedule_disable(output_json: bool) -> None:
 
     try:
         removed = schedule.remove(Path.cwd())
-        _set_backup_setting("schedule", None)
+        set_backup_setting("schedule", None)
     except (schedule.ScheduleError, OSError) as exc:
         raise _fail(exc) from exc
     if output_json:
@@ -473,28 +527,16 @@ def schedule_disable(output_json: bool) -> None:
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 def schedule_status(output_json: bool) -> None:
     """Show the schedule, the next run and whether the last run succeeded."""
-    from phlo.backup import schedule
+    from phlo.backup.overview import schedule_report
 
-    config = _backup_config()
-    entry = schedule.installed(Path.cwd())
-    report = schedule.health(config.schedule, schedule.read_last_run(Path.cwd()))
-    report["installed"] = entry.entry is not None
-    report["scheduler"] = entry.scheduler
-    installed = schedule.installed_expression(entry.entry) if entry.scheduler == "cron" else None
-    if config.schedule and not entry.entry:
-        report["problem"] = "backup.schedule is set but nothing is installed on this host"
-    elif installed and config.schedule and installed != config.schedule:
-        report["problem"] = (
-            f"the installed schedule ({installed}) differs from backup.schedule; "
-            "run phlo backup schedule enable"
-        )
+    report = schedule_report(Path.cwd(), _backup_config())
     if output_json:
         click.echo(json_envelope(data=report))
         return
-    if report["state"] == "off" and not entry.entry:
+    if report["state"] == "off" and not report["installed"]:
         click.echo("No backup schedule. Turn one on with: phlo backup schedule enable")
         return
-    click.echo(f"Schedule: {report.get('schedule')} ({entry.scheduler}, host local time)")
+    click.echo(f"Schedule: {report.get('schedule')} ({report['scheduler']}, host local time)")
     click.echo(f"Next run: {report.get('next_run')}")
     last = report.get("last_run")
     if last:
@@ -509,31 +551,12 @@ def schedule_status(output_json: bool) -> None:
         click.echo(f"Problem: {report['problem']}")
 
 
-def _set_backup_setting(key: str, value: Any) -> None:
-    """Set (or with None remove) ``backup.<key>`` in phlo.yaml, validating the result."""
-    from phlo.config_schema import BackupConfig
-    from phlo.yaml_reader import load_yaml
-
-    path = Path.cwd() / "phlo.yaml"
-    text = path.read_text(encoding="utf-8") if path.is_file() else ""
-    config = load_yaml(text) or {}
-    if not isinstance(config, dict):
-        raise click.ClickException("phlo.yaml is not a mapping")
-    block = dict(config.get("backup") or {})
-    if value is None:
-        block.pop(key, None)
-    else:
-        block[key] = value
-    BackupConfig.model_validate(block)
-    path.write_text(replace_top_level_block(text, "backup", block), encoding="utf-8")
-
-
 @backup_group.group("pitr", cls=PhloGroup)
 def pitr_group() -> None:
     """Point-in-time recovery for PostgreSQL (WAL archiving); off by default."""
 
 
-def _apply_pitr(enabled: bool, output_json: bool) -> dict[str, Any]:
+def _apply_pitr(enabled: bool) -> dict[str, Any]:
     from phlo.backup.stack import ComposeStack, StackError
     from phlo.cli.commands.services.utils import _regenerate_compose
     from phlo.plugins.compose.backup import pitr_capable
@@ -546,7 +569,7 @@ def _apply_pitr(enabled: bool, output_json: bool) -> dict[str, Any]:
         raise click.ClickException(
             "no installed service can archive its write-ahead log for point-in-time recovery"
         )
-    _set_backup_setting("pitr", True if enabled else None)
+    set_backup_setting("pitr", True if enabled else None)
     config = load_yaml((Path.cwd() / "phlo.yaml").read_text(encoding="utf-8")) or {}
     phlo_dir = Path.cwd() / ".phlo"
     _regenerate_compose(discovery, config, phlo_dir)
@@ -555,7 +578,7 @@ def _apply_pitr(enabled: bool, output_json: bool) -> dict[str, Any]:
     recreated = [name for name in capable if name in running]
     try:
         if recreated:
-            _progress(output_json)(f"Recreating {', '.join(recreated)} with the new settings")
+            _progress(f"Recreating {', '.join(recreated)} with the new settings")
             stack.up(recreated)
     except StackError as exc:
         raise _fail(exc) from exc
@@ -572,7 +595,7 @@ def pitr_enable(output_json: bool) -> None:
     PostgreSQL if it is running. Recovery reaches back to the oldest backup set
     taken while archiving is on, so take one after enabling it.
     """
-    data = _apply_pitr(True, output_json)
+    data = _apply_pitr(True)
     if output_json:
         click.echo(json_envelope(data=data))
         return
@@ -587,7 +610,7 @@ def pitr_enable(output_json: bool) -> None:
 @require_mutation_authorization("backup.pitr")
 def pitr_disable(output_json: bool) -> None:
     """Stop archiving WAL. The archive volume and base backups are left in place."""
-    data = _apply_pitr(False, output_json)
+    data = _apply_pitr(False)
     if output_json:
         click.echo(json_envelope(data=data))
         return
@@ -671,6 +694,11 @@ def pitr_status(output_json: bool) -> None:
     is_flag=True,
     help="Download the set from backup.remote into .phlo/backups first if it is not local.",
 )
+@click.option(
+    "--keep-current",
+    is_flag=True,
+    help="Back up what is there now first, so that you can come back to it.",
+)
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 @require_mutation_authorization("restore", when=lambda params: bool(params.get("confirm")))
 def restore_cmd(
@@ -680,6 +708,7 @@ def restore_cmd(
     confirm: str | None,
     no_restart: bool,
     remote: bool,
+    keep_current: bool,
     output_json: bool,
 ) -> None:
     """Restore a backup into this project's stack, replacing its current data.
@@ -694,8 +723,11 @@ def restore_cmd(
     takes the id of the base backup the preview names.
     """
     if to_time is not None:
-        if backup or remote:
-            raise click.ClickException("--to picks its own base backup; do not name BACKUP")
+        if backup or remote or keep_current:
+            raise click.ClickException(
+                "--to picks its own base backup and keeps the current data as a copy; "
+                "do not name BACKUP, --remote or --keep-current"
+            )
         _restore_to_time(to_time, service, confirm, not no_restart, output_json)
         return
     if not backup:
@@ -705,63 +737,97 @@ def restore_cmd(
         StackError,
         resolve_backup,
         restore_backup,
-        verify_backup,
     )
 
     try:
-        set_dir = (
-            _fetch_remote(backup, output_json) if remote else resolve_backup(Path.cwd(), backup)
-        )
+        set_dir = _fetch_remote(backup) if remote else resolve_backup(Path.cwd(), backup)
     except BackupError as exc:
         raise _fail(exc) from exc
     if not confirm:
-        verification = verify_backup(set_dir)
-        if not verification.ok or verification.manifest is None:
-            raise click.ClickException(
-                "the backup failed verification:\n  " + "\n  ".join(verification.problems)
-            )
-        manifest = verification.manifest
-        parts = manifest["parts"]
-        summary = {
-            "backup_id": verification.backup_id,
-            "created_at": manifest.get("created_at"),
-            "databases": sorted((parts["postgres"].get("databases") or {}).keys()),
-            "volumes": sorted((parts["volumes"].get("volumes") or {}).keys()),
-            "project_paths": [entry["path"] for entry in parts["project"].get("paths") or []],
-            "confirm_with": f"phlo restore {verification.backup_id} --confirm "
-            f"{verification.backup_id}",
-        }
-        if output_json:
-            click.echo(json_envelope(data=summary, status="planned"))
-            return
-        click.echo(f"Backup {summary['backup_id']} from {summary['created_at']} is intact.")
-        click.echo("Restoring it stops every service and replaces, in this project:")
-        click.echo(f"  databases: {', '.join(summary['databases'])}")
-        click.echo(f"  volumes: {', '.join(summary['volumes']) or 'none'}")
-        click.echo(f"  files: {', '.join(summary['project_paths'])}")
-        click.echo(f"To go ahead, run: {summary['confirm_with']}")
+        _preview_restore(set_dir, output_json)
         return
+    kept = None
     try:
+        if keep_current:
+            kept = _keep_current(set_dir, confirm)
         result = restore_backup(
             Path.cwd(),
             set_dir,
             confirm=confirm,
             restart=not no_restart,
-            progress=_progress(output_json),
+            progress=_progress,
         )
     except (BackupError, StackError) as exc:
         raise _fail(exc) from exc
     data = {
         "backup_id": result.backup_id,
+        "kept_backup_id": kept,
         "restarted": list(result.restarted),
         "evidence": result.evidence,
+        "warnings": list(result.warnings),
     }
     if output_json:
         click.echo(json_envelope(data=data))
         return
+    if kept:
+        click.echo(f"What was there before is in backup {kept}.")
     click.echo(f"Restored backup {result.backup_id}; row counts and content digests match.")
     if not result.restarted:
         click.echo("Services are stopped. Start them with: phlo services start")
+
+
+def _preview_restore(set_dir: Path, output_json: bool) -> None:
+    """Check the backup and say what a restore would replace."""
+    from phlo.backup.engine import verify_backup
+
+    verification = verify_backup(set_dir)
+    if not verification.ok or verification.manifest is None:
+        raise click.ClickException(
+            "the backup failed verification:\n  " + "\n  ".join(verification.problems)
+        )
+    manifest = verification.manifest
+    parts = manifest["parts"]
+    summary = {
+        "backup_id": verification.backup_id,
+        "created_at": manifest.get("created_at"),
+        "databases": sorted((parts["postgres"].get("databases") or {}).keys()),
+        "volumes": sorted((parts["volumes"].get("volumes") or {}).keys()),
+        "project_paths": [entry["path"] for entry in parts["project"].get("paths") or []],
+        "confirm_with": f"phlo restore {verification.backup_id} --confirm {verification.backup_id}",
+    }
+    if output_json:
+        click.echo(json_envelope(data=summary, status="planned"))
+        return
+    click.echo(f"Backup {summary['backup_id']} from {summary['created_at']} is intact.")
+    click.echo("Restoring it stops every service and replaces, in this project:")
+    click.echo(f"  databases: {', '.join(summary['databases'])}")
+    click.echo(f"  volumes: {', '.join(summary['volumes']) or 'none'}")
+    click.echo(f"  files: {', '.join(summary['project_paths'])}")
+    click.echo(f"To go ahead, run: {summary['confirm_with']}")
+
+
+def _keep_current(set_dir: Path, confirm: str) -> str:
+    """Back up what is there now, before ``set_dir`` replaces it; return the new backup's id."""
+    from phlo.backup.checks import check_backup
+    from phlo.backup.engine import BackupError, create_backup
+
+    if confirm != set_dir.name:
+        raise BackupError(f"confirm with the backup id {set_dir.name}")
+    checked = check_backup(Path.cwd(), set_dir)
+    if not checked.ok:
+        raise BackupError(
+            "the backup is damaged and was not restored:\n  " + "\n  ".join(checked.problems)
+        )
+    _progress("Backing up what is there now")
+    current = create_backup(
+        Path.cwd(), reason=f"before going back to {set_dir.name}", progress=_progress
+    )
+    if not (read := check_backup(Path.cwd(), current.path)).ok:
+        raise BackupError(
+            "the backup of what is there now is damaged, so nothing was restored:\n  "
+            + "\n  ".join(read.problems)
+        )
+    return current.backup_id
 
 
 def _restore_to_time(
@@ -798,9 +864,7 @@ def _restore_to_time(
             f"confirm with the base backup id {plan.backup_id}: {summary['confirm_with']}"
         )
     try:
-        result = recovery.restore_to_time(
-            Path.cwd(), plan, restart=restart, progress=_progress(output_json)
-        )
+        result = recovery.restore_to_time(Path.cwd(), plan, restart=restart, progress=_progress)
     except (pitr.PitrError, BackupError, StackError) as exc:
         raise _fail(exc) from exc
     data = {

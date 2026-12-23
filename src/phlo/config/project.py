@@ -527,6 +527,7 @@ def clear_config_cache() -> None:
     load_project_config.cache_clear()
     load_infrastructure_config.cache_clear()
     load_wap_config.cache_clear()
+    load_backup_config.cache_clear()
     runs_without_containers.cache_clear()
 
 

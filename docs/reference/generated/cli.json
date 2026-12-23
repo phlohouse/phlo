@@ -1,5 +1,5 @@
 {
-  "command_count": 289,
+  "command_count": 293,
   "commands": [
     {
       "capabilities": {
@@ -1833,6 +1833,189 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
+        "json": false
+      },
+      "command": "phlo backup remote",
+      "description": "Send a copy of every backup to an S3 bucket, away from this machine.",
+      "kind": "group",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Never prompt; fail when an action needs confirmation.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "non_interactive",
+          "nargs": 1,
+          "options": [
+            "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo backup remote off",
+      "description": "Keep backups on this machine only.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo backup remote on",
+      "description": "Send every new backup to this bucket too.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "S3 endpoint URL, or host:port.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "endpoint",
+          "nargs": 1,
+          "options": [
+            "--endpoint"
+          ],
+          "required": true,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "The bucket. It is created when it is not there.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "bucket",
+          "nargs": 1,
+          "options": [
+            "--bucket"
+          ],
+          "required": true,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "The bucket's region, when the service needs one.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "region",
+          "nargs": 1,
+          "options": [
+            "--region"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Lock each copy against deletion for this many days. The bucket needs object lock.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "lock_days",
+          "nargs": 1,
+          "options": [
+            "--lock-days"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "integer range"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Read the access key and the secret key from standard input, a line each.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "from_stdin",
+          "nargs": 1,
+          "options": [
+            "--stdin"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
         "json": true
       },
       "command": "phlo backup run",
@@ -1960,6 +2143,22 @@
           "type": "text"
         },
         {
+          "default": null,
+          "envvar": null,
+          "help": "Also set backup.retention.keep_days: delete backups older than this many days.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "keep_days",
+          "nargs": 1,
+          "options": [
+            "--keep-days"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "integer range"
+        },
+        {
           "default": false,
           "envvar": null,
           "help": "Emit a structured result.",
@@ -1985,6 +2184,35 @@
       },
       "command": "phlo backup schedule status",
       "description": "Show the schedule, the next run and whether the last run succeeded.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo backup status",
+      "description": "Show how far back you can go, the schedule, and where copies are kept.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -11601,6 +11829,22 @@
           "nargs": 1,
           "options": [
             "--remote"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Back up what is there now first, so that you can come back to it.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "keep_current",
+          "nargs": 1,
+          "options": [
+            "--keep-current"
           ],
           "required": false,
           "secondary_options": [],

@@ -174,6 +174,59 @@ async function changeModel() {
   await browser('wait', '--text', '5 of 7 up to date')
 }
 
+/** Backs the lakehouse up, plans it for every day, and upgrades it. */
+async function lookAfter() {
+  const press = (name) =>
+    browser('find', 'role', 'button', 'click', '--name', name, '--exact')
+  const confirm = async (name) => {
+    await browser('wait', '--text', 'What stays the same')
+    await browser(
+      'eval',
+      `Array.from(document.querySelectorAll('[role=dialog] button')).find((button) => button.textContent.trim() === '${name}').click()`,
+    )
+  }
+  await browser('open', `${base}/backups?env=staging`)
+  await browser('wait', '--text', 'You cannot go back yet')
+  await press('Back up now')
+  await confirm('Back up now')
+  await browser('wait', '--text', 'The backup is made')
+  await press('Close')
+  await browser('wait', '--text', 'You can go back to')
+  await press('Back up every day')
+  await confirm('Back up every day')
+  await browser('wait', '--text', 'A backup is made every day at 02:00')
+  await press('Close')
+  await browser('wait', '--text', 'Kept for 14 days')
+  await capture('01o-backups')
+  await press('Go back')
+  await browser('wait', '--text', 'so that I can change my mind')
+  await capture('01p-go-back')
+  await browser('open', `${base}/upgrades?env=staging`)
+  await browser('wait', '--text', 'This lakehouse runs phlo 0.20.0')
+  await press('Look for a newer phlo')
+  await browser('wait', '--text', 'Upgrade phlo from 0.20.0 to 0.21.0')
+  await capture('01q-upgrade')
+  await press('Upgrade to 0.21.0')
+  await confirm('Upgrade now')
+  await browser('wait', '--text', 'This lakehouse runs phlo 0.21.0 now')
+  await press('Close')
+  await browser('wait', '--text', '7 tables checked')
+  await capture('01r-upgraded')
+  const asked = fixture.requests
+    .filter(
+      ({ method, path }) => method === 'POST' && path === '/api/v1/host-jobs',
+    )
+    .map(({ body }) => JSON.parse(body).kind)
+  assert.deepEqual(asked, [
+    'backups.create',
+    'backups.schedule.on',
+    'upgrades.plan',
+    'upgrades.apply',
+  ])
+  await browser('open', `${base}/?env=staging`)
+  await browser('wait', '--text', '5 of 7 up to date')
+}
+
 try {
   let ready = false
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -202,6 +255,7 @@ try {
   await findTable()
   await makeTable()
   await changeModel()
+  await lookAfter()
   const before = fixture.requests.length
   // Navigate through the real application link, not a direct route load.
   fixture.controls.delayMs = 1_500
@@ -440,6 +494,7 @@ try {
           'navigation preserving staging',
           'finding one table among hundreds',
           'a model changed, tried, put live and undone',
+          'a backup, a daily backup and an upgrade',
           'query result',
           'permission failure without stale results',
           'Node bearer identity',

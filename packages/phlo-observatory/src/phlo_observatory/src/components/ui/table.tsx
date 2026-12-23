@@ -285,7 +285,7 @@ function Footer({ children }: { children?: React.ReactNode }) {
 }
 
 const frames = {
-  card: 'overflow-hidden rounded-xl border border-border-card bg-card',
+  card: 'shrink-0 overflow-hidden rounded-xl border border-border-card bg-card',
   fills: 'flex min-h-0 flex-1 flex-col',
   none: '',
 }

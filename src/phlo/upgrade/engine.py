@@ -17,6 +17,7 @@ starting point later.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import importlib
 import json
@@ -27,7 +28,7 @@ import sys
 import time
 import tomllib
 import uuid
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from importlib.metadata import PackageNotFoundError
@@ -35,12 +36,14 @@ from importlib.metadata import version as installed_version
 from pathlib import Path
 from typing import Any, Protocol
 
+import click
 from packaging.version import InvalidVersion, Version
 
 from phlo.config.project import read_older_format_in_memory
 from phlo.metadata_schema.ledger import overall_state
 from phlo.plugins.compose.runtime_dirs import prepare_runtime_directories
 from phlo.plugins.discovery._service_definition import ServiceUpgradePolicy
+from phlo.process_lock import hold_lock, lock_is_free
 from phlo.upgrade.migrations import (
     DataAdoption,
     DataReload,
@@ -54,10 +57,14 @@ from phlo.yaml_reader import load_yaml
 
 SCHEMA_VERSION = 4
 UPGRADES_DIR = Path(".phlo") / "upgrades"
-LOCK_NAME = ".lock"
+LOCK_NAME = "running.lock"
 INPUT_FILES = ("pyproject.toml", "uv.lock", "phlo.yaml")
 PROJECT_FILES = ("pyproject.toml", "uv.lock")
 STACK_RECORDS = (".phlo/upgrade-baseline.json", ".phlo/upgrade-rewrites.json")
+# What `phlo services start` says when it waited for a service in vain.
+_NOT_READY = "did not become ready"
+# How long the others get when a start fails on a service that was down before.
+BROKEN_BEFORE_TIMEOUT_SECONDS = 60
 HEALTH_TIMEOUT_SECONDS = 600.0
 OUTPUT_TAIL_LINES = 25
 
@@ -68,6 +75,14 @@ class UpgradeError(Exception):
     def __init__(self, message: str, *, hint: str | None = None) -> None:
         super().__init__(message)
         self.hint = hint
+
+
+class NothingNewer(UpgradeError):
+    """The project already runs the newest release it can resolve."""
+
+    def __init__(self, version: str) -> None:
+        super().__init__(f"already on phlo {version}; nothing to upgrade")
+        self.version = version
 
 
 class DriverMismatch(UpgradeError):
@@ -90,6 +105,16 @@ class CommandResult:
     def tail(self) -> str:
         lines = (self.stdout + "\n" + self.stderr).strip().splitlines()
         return "\n".join(lines[-OUTPUT_TAIL_LINES:])
+
+    def reason(self) -> str:
+        """What a phlo command said went wrong, without the progress before it."""
+        lines = [line.rstrip() for line in self.tail().splitlines()]
+        starts = [at for at, line in enumerate(lines) if line.startswith("Error: ")]
+        if not starts:
+            return "\n".join(lines)
+        said = lines[starts[-1] :]
+        said[0] = said[0].removeprefix("Error: ")
+        return "\n".join(line for line in said if line and not line.startswith("Run: "))
 
 
 class Runner(Protocol):
@@ -126,6 +151,10 @@ class Stack(Protocol):
 
     def running_services(self) -> tuple[str, ...]: ...
 
+    def created_services(self) -> tuple[str, ...]:
+        """Every service with a container, also one that keeps stopping."""
+        ...
+
     def profiles_for(self, services: Sequence[str]) -> tuple[str, ...]: ...
 
     def stop_all(self) -> None: ...
@@ -141,6 +170,10 @@ class Stack(Protocol):
     def start_services(self, services: Sequence[str], profiles: Sequence[str]) -> None: ...
 
     def exec(self, service: str, argv: Sequence[str]) -> CommandResult: ...
+
+    def last_words(self, service: str) -> list[str]:
+        """The last lines of a service's log, to say why it is down."""
+        ...
 
     def table_counts(self) -> dict[str, int] | None:
         """Row counts of the tables services declare they can count, or None."""
@@ -254,6 +287,8 @@ class UpgradePlan:
     # Why this release was not tested upgrading straight from the installed one,
     # when the user accepted that with --allow-untested-path (phlo.upgrade.paths).
     untested_path: str | None = None
+    # Counts up when the same upgrade was tried before, so that it keeps its own record.
+    attempt: int = 1
     schema_version: int = SCHEMA_VERSION
 
     @property
@@ -265,7 +300,14 @@ class UpgradePlan:
         return self.target["phlo"]
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        body = asdict(self)
+        if self.attempt == 1:
+            # The phlo before this one can read the plan too, once it is back.
+            del body["attempt"]
+        return body
+
+
+_ROLLBACK_SAID = "\nrollback: "
 
 
 @dataclass
@@ -277,6 +319,10 @@ class UpgradeJournal:
     steps: list[dict[str, Any]] = field(default_factory=list)
     backup_id: str | None = None
     running_services: list[str] = field(default_factory=list)
+    # Those that did not answer before, so the upgrade is not judged by them.
+    broken_before: list[str] = field(default_factory=list)
+    # Those that did not start again after going back, although everything else is back.
+    not_started: list[str] = field(default_factory=list)
     profiles: list[str] = field(default_factory=list)
     table_counts: dict[str, int] | None = None
     migrations: list[dict[str, Any]] = field(default_factory=list)
@@ -287,8 +333,23 @@ class UpgradeJournal:
     reloads: dict[str, dict[str, Any]] = field(default_factory=dict)
     error: str | None = None
 
+    @property
+    def reason(self) -> str:
+        """Why the upgrade itself did not work, without what a rollback said."""
+        return f"\n{self.error or ''}".split(_ROLLBACK_SAID)[0].strip()
+
+    def left_down(self) -> str:
+        """A sentence about services that did not start after going back, or nothing."""
+        if not self.not_started:
+            return ""
+        return f"Everything is back, but {', '.join(self.not_started)} did not start."
+
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        body = asdict(self)
+        for name in ("broken_before", "not_started"):
+            if not body[name]:
+                del body[name]
+        return body
 
 
 # --------------------------------------------------------------------------- helpers
@@ -380,6 +441,17 @@ def _require_driver(ctx: UpgradeContext, target: Mapping[str, str]) -> None:
 
 def _input_digests(root: Path) -> dict[str, str | None]:
     return {name: _sha256(root / name) for name in INPUT_FILES}
+
+
+def has_changed_since(root: Path, plan: UpgradePlan) -> bool:
+    """Whether someone edited the project's packages or settings after ``plan`` was made."""
+    return _input_digests(root) != plan.inputs
+
+
+def locked_release(root: Path) -> str:
+    """The phlo release this project's lock file installs."""
+    _require_project(root)
+    return _phlo_packages(root / "uv.lock")["phlo"]
 
 
 def _uv(ctx: UpgradeContext, *args: str) -> list[str]:
@@ -513,7 +585,7 @@ def _driver_phlo(ctx: UpgradeContext, *args: str) -> list[str]:
 def _checked(ctx: UpgradeContext, argv: Sequence[str], what: str, timeout: float | None = None):
     result = ctx.run(argv, cwd=ctx.root, timeout=timeout)
     if result.returncode != 0:
-        raise UpgradeError(f"{what} failed (exit {result.returncode}):\n{result.tail()}")
+        raise UpgradeError(f"{what} failed (exit {result.returncode}):\n{result.reason()}")
     return result
 
 
@@ -561,7 +633,7 @@ def plan_upgrade(
                 hint="downgrades are not upgrades; use `phlo upgrade rollback` for an applied upgrade",
             )
         if target == current:
-            raise UpgradeError(f"already on phlo {current['phlo']}; nothing to upgrade")
+            raise NothingNewer(current["phlo"])
         _require_driver(ctx, target)
 
         config, config_blockers = _plan_config(ctx, root)
@@ -633,6 +705,9 @@ def plan_upgrade(
             untested_path=untested if allow_untested_path else None,
         )
         plan.token = _plan_token(plan)
+        while (_upgrade_dir(root, plan.token) / "journal.json").exists():
+            plan.attempt += 1
+            plan.token = _plan_token(plan)
         final = _upgrade_dir(root, plan.token)
         if final.exists():
             shutil.rmtree(final)
@@ -732,21 +807,26 @@ def load_plan(root: Path, token: str | None = None) -> UpgradePlan:
 
 
 def upgrade_history(root: Path) -> list[dict[str, Any]]:
-    """Summaries of every saved plan and its journal, oldest first."""
+    """Summaries of every saved plan and its journal, oldest first.
+
+    An upgrade that no process works on any more, say after a power cut, is interrupted.
+    """
     root = root.resolve()
+    nobody = lock_is_free(root / UPGRADES_DIR / LOCK_NAME)
     history = []
     for path in sorted(
         (root / UPGRADES_DIR).glob("*/plan.json"), key=lambda item: item.stat().st_mtime
     ):
         data = json.loads(path.read_text(encoding="utf-8"))
         journal = load_journal(root, data["token"])
+        state = journal.state if journal else "planned"
         history.append(
             {
                 "token": data["token"],
                 "from": data["current"]["phlo"],
                 "to": data["target"]["phlo"],
                 "created_at": data["created_at"],
-                "state": journal.state if journal else "planned",
+                "state": "interrupted" if state == "in_progress" and nobody else state,
                 "backup_id": journal.backup_id if journal else None,
             }
         )
@@ -789,17 +869,15 @@ class _Run:
         self.save()
 
 
-def _acquire(root: Path) -> Path:
+@contextlib.contextmanager
+def _alone(root: Path) -> Generator[None]:
+    """Hold the project for one apply or rollback. A process that ends lets go of it."""
     lock = root / UPGRADES_DIR / LOCK_NAME
     lock.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    try:
-        lock.mkdir(mode=0o700)
-    except FileExistsError as exc:
-        raise UpgradeError(
-            "another upgrade or rollback is running, or one was interrupted",
-            hint=f"if no phlo upgrade is running, check `phlo upgrade status`, then remove {lock}",
-        ) from exc
-    return lock
+    with hold_lock(lock) as held:
+        if not held:
+            raise UpgradeError("another upgrade or rollback is running")
+        yield
 
 
 def apply_upgrade(
@@ -834,7 +912,7 @@ def _apply_upgrade(
             hint="resolve them and run `phlo upgrade plan` again",
         )
     _require_driver(ctx, plan.target)
-    if _input_digests(root) != plan.inputs:
+    if has_changed_since(root, plan):
         raise UpgradeError(
             "the project changed since this plan was made", hint="run `phlo upgrade plan` again"
         )
@@ -842,11 +920,17 @@ def _apply_upgrade(
     if _sha256(candidate) != plan.candidate_lock_sha256:
         raise UpgradeError("the planned package lock is missing or was edited; plan again")
 
-    lock = _acquire(root)
-    run = _Run(ctx, plan, UpgradeJournal(token=plan.token, state="in_progress"))
+    with _alone(root):
+        run = _Run(ctx, plan, UpgradeJournal(token=plan.token, state="in_progress"))
+        return _apply_alone(run, candidate, rollback_on_failure=rollback_on_failure)
+
+
+def _apply_alone(run: _Run, candidate: Path, *, rollback_on_failure: bool) -> UpgradeJournal:
+    ctx, plan, root = run.ctx, run.plan, run.ctx.root
     assert ctx.stack is not None and ctx.backups is not None
     try:
         run.journal.running_services = sorted(ctx.stack.running_services())
+        run.journal.broken_before = broken_services(ctx.stack)
         run.journal.profiles = list(ctx.stack.profiles_for(run.journal.running_services))
         _snapshot(run)
         run.step("check", "Counting table rows before the upgrade")
@@ -862,7 +946,6 @@ def _apply_upgrade(
         run.journal.state = "aborted"
         run.journal.error = str(exc)
         run.save()
-        lock.rmdir()
         raise _as_upgrade_error(exc, "nothing was changed") from exc
 
     try:
@@ -872,7 +955,6 @@ def _apply_upgrade(
         run.journal.error = str(exc)
         run.save()
         if not rollback_on_failure:
-            lock.rmdir()
             raise _as_upgrade_error(
                 exc, f"left as failed; run `phlo upgrade rollback {plan.token}`"
             ) from exc
@@ -881,24 +963,21 @@ def _apply_upgrade(
             _rollback(run)
         except Exception as rollback_exc:
             run.journal.state = "rollback_failed"
-            run.journal.error = f"{exc}\nrollback: {rollback_exc}"
+            run.journal.error = f"{exc}{_ROLLBACK_SAID}{rollback_exc}"
             run.save()
-            lock.rmdir()
             raise UpgradeError(
                 f"upgrade failed and so did the rollback:\n{exc}\nrollback: {rollback_exc}",
                 hint=f"backup {run.journal.backup_id} and the file snapshot in "
                 f"{run.directory} are intact; fix the cause and run "
                 f"`phlo upgrade rollback {plan.token}`",
             ) from rollback_exc
-        lock.rmdir()
         raise UpgradeError(
             f"upgrade to phlo {plan.to_version} failed and was rolled back to "
-            f"phlo {plan.from_version}:\n{exc}"
+            f"phlo {plan.from_version}:\n{exc}\n{run.journal.left_down()}".rstrip()
         ) from exc
     run.journal.state = "applied"
     run.journal.error = None
     run.save()
-    lock.rmdir()
     return run.journal
 
 
@@ -1072,7 +1151,11 @@ def _forward(run: _Run, candidate: Path) -> None:
     run.save()
 
     run.step("start", f"Starting the phlo {plan.to_version} stack")
-    _start(ctx, journal.profiles)
+    _start(
+        ctx,
+        journal.profiles,
+        journal.broken_before,
+    )
 
     run.step("verify", "Checking services and data")
     _verify(ctx, journal)
@@ -1093,18 +1176,54 @@ def _stop(ctx: UpgradeContext, profiles: Sequence[str]) -> None:
         raise UpgradeError("could not stop the stack")
 
 
-def _start(ctx: UpgradeContext, profiles: Sequence[str]) -> None:
+def _start(
+    ctx: UpgradeContext,
+    profiles: Sequence[str],
+    broken_before: Sequence[str] = (),
+) -> None:
+    """Start the stack. A service that was down before may stay down."""
     # Some releases start only the profile's services when given --profile, so
     # start the default services first and the profiles after them.
-    _checked(ctx, _project_phlo(ctx, "services", "start"), "starting services", timeout=3600)
+    commands = [([], "starting services")]
     if profiles:
         args = [arg for profile in profiles for arg in ("--profile", profile)]
-        _checked(
-            ctx,
-            _project_phlo(ctx, "services", "start", *args),
-            f"starting {', '.join(profiles)} services",
-            timeout=3600,
+        commands.append((args, f"starting {', '.join(profiles)} services"))
+    for args, what in commands:
+        try:
+            _checked(ctx, _project_phlo(ctx, "services", "start", *args), what, timeout=3600)
+        except UpgradeError as exc:
+            assert ctx.stack is not None
+            # Starting waits for the services by itself, so there is no need to wait again.
+            timeout = 0 if _NOT_READY in str(exc) else BROKEN_BEFORE_TIMEOUT_SECONDS
+            unhealthy = ctx.stack.wait_healthy(ctx.stack.created_services(), timeout)
+            down = [name for name in unhealthy if name not in broken_before]
+            if _NOT_READY in str(exc) and down:
+                raise UpgradeError(_down(ctx, down)) from exc
+            if down or not broken_before:
+                raise
+
+
+def broken_services(stack: Stack) -> list[str]:
+    """Services that are down or not healthy, on a stack that runs."""
+    return _not_serving(stack) if stack.running_services() else []
+
+
+def _not_serving(stack: Stack) -> list[str]:
+    return sorted(stack.wait_healthy(stack.created_services(), 0))
+
+
+def _down(ctx: UpgradeContext, services: Sequence[str]) -> str:
+    """Name the services that did not start, with the last lines of their logs."""
+    assert ctx.stack is not None
+    parts = []
+    for service in sorted(services):
+        words = ctx.stack.last_words(service)
+        parts.append(
+            "\n".join([f"{service} did not start. The last lines of its log:", *words])
+            if words
+            else f"{service} did not start, and its log is empty."
         )
+    return "\n".join(parts)
 
 
 def _services_to_start(root: Path, running: Sequence[str]) -> list[str]:
@@ -1184,9 +1303,10 @@ def _run_migration(
 def _verify(ctx: UpgradeContext, journal: UpgradeJournal) -> None:
     assert ctx.stack is not None
     expected = journal.running_services or list(ctx.stack.running_services())
+    expected = [name for name in expected if name not in journal.broken_before]
     unhealthy = ctx.stack.wait_healthy(expected, HEALTH_TIMEOUT_SECONDS)
     if unhealthy:
-        raise UpgradeError("services did not become healthy: " + ", ".join(sorted(unhealthy)))
+        raise UpgradeError(_down(ctx, unhealthy))
     if journal.table_counts is None:
         return
     after = ctx.stack.table_counts()
@@ -1275,11 +1395,8 @@ def migrate_metadata_schema(ctx: UpgradeContext) -> dict[str, Any]:
     status = metadata_schema_status(ctx)
     if status.get("state") == "current":
         return {"state": "current", "backup_id": None, "status": status}
-    lock = _acquire(ctx.root)
-    try:
+    with _alone(ctx.root):
         return _migrate_metadata_locked(ctx)
-    finally:
-        lock.rmdir()
 
 
 def _migrate_metadata_locked(ctx: UpgradeContext) -> dict[str, Any]:
@@ -1338,17 +1455,15 @@ def _rollback_upgrade(ctx: UpgradeContext, token: str, *, confirm: str) -> Upgra
     if journal is None or journal.state in {"planned", "aborted", "rolled_back"}:
         state = journal.state if journal else "planned"
         raise UpgradeError(f"upgrade {plan.token} is {state}; there is nothing to roll back")
-    lock = _acquire(root)
-    run = _Run(ctx, plan, journal)
-    try:
-        _rollback(run)
-    except Exception as exc:
-        journal.state = "rollback_failed"
-        journal.error = str(exc)
-        run.save()
-        raise _as_upgrade_error(exc, "the backup and file snapshot are intact") from exc
-    finally:
-        lock.rmdir()
+    with _alone(root):
+        run = _Run(ctx, plan, journal)
+        try:
+            _rollback(run)
+        except Exception as exc:
+            journal.state = "rollback_failed"
+            journal.error = f"{journal.reason}{_ROLLBACK_SAID}{exc}".strip()
+            run.save()
+            raise _as_upgrade_error(exc, "the backup and file snapshot are intact") from exc
     return journal
 
 
@@ -1369,12 +1484,34 @@ def _rollback(run: _Run) -> None:
         ctx.backups.restore(ctx.root, journal.backup_id, options=options)
     if journal.running_services:
         run.step("rollback-start", f"Starting the phlo {plan.from_version} stack")
-        _start(ctx, journal.profiles)
-        _verify(ctx, journal)
+        _start_again(run)
     else:
         ctx.stack.stop_all()
     journal.state = "rolled_back"
+    journal.error = journal.reason or None
     run.save()
+
+
+def _start_again(run: _Run) -> None:
+    """Start the stack that was put back.
+
+    Its files and data are in place by now, so a service that does not start is
+    named and does not make going back a failure, unless nothing starts.
+    """
+    ctx, journal = run.ctx, run.journal
+    assert ctx.stack is not None
+    expected = [name for name in journal.running_services if name not in journal.broken_before]
+    try:
+        _start(ctx, journal.profiles, journal.broken_before)
+    except UpgradeError as exc:
+        if set(ctx.stack.wait_healthy(expected, 0)) == set(expected):
+            raise
+        journal.not_started = [
+            name for name in _not_serving(ctx.stack) if name not in journal.broken_before
+        ]
+        ctx.report(str(exc))
+    if not journal.not_started:
+        _verify(ctx, journal)
 
 
 # --------------------------------------------------------------------------- defaults
@@ -1479,6 +1616,18 @@ class ComposeStack:
             )
             if result.returncode != 0:
                 raise UpgradeError(f"could not start {', '.join(services)}:\n{result.tail()}")
+
+    def last_words(self, service: str) -> list[str]:
+        logs = self._compose(
+            self.profiles_for([service]), "logs", "--no-log-prefix", "--tail", "40", service
+        )
+        result = self.run(logs, cwd=self.root, timeout=60)
+        if result.returncode != 0:
+            return []
+        lines = click.unstyle(f"{result.stdout}\n{result.stderr}").splitlines()
+        # A service that keeps stopping says the same each time.
+        said = dict.fromkeys(line.strip()[:300] for line in reversed(lines) if line.strip())
+        return list(said)[:5][::-1]
 
     def exec(self, service: str, argv: Sequence[str]) -> CommandResult:
         backend = self._backend()

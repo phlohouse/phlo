@@ -46,6 +46,7 @@ _LOCK_NAME = ".phlo/backup.lock"
 _ID_PATTERN = re.compile(r"^\d{8}T\d{6}Z-[0-9a-f]{6}$")
 # How long a backup waits for the services it stopped to answer again.
 _READY_TIMEOUT = 300
+_BROKEN_BEFORE_TIMEOUT = 60
 _PART_DIRS = ("postgres", "volumes", "project")
 
 Progress = Callable[[str], None]
@@ -92,6 +93,8 @@ class RestoreResult:
     path: Path
     restarted: tuple[str, ...]
     evidence: dict[str, Any] = field(default_factory=dict)
+    # Such as a restarted service that did not answer in time.
+    warnings: tuple[str, ...] = ()
 
 
 def _noop(_message: str) -> None:
@@ -256,6 +259,7 @@ def create_backup(
             )
         else:
             stopped = _writers(running)
+        served = _serving(stack, stopped)
         staging.mkdir(mode=0o700)
         paused = False
         try:
@@ -324,7 +328,7 @@ def create_backup(
         staging.rename(set_dir)
         # Still under the lock: another backup or restore would stop the
         # services this one is waiting for.
-        warnings = _wait_until_serving(stack, stopped, progress) if paused else ()
+        warnings = _wait_until_serving(stack, served, progress) if paused else ()
     for warning in warnings:
         progress(warning)
     if outside:
@@ -424,6 +428,17 @@ def _restart_after_backup(
         stack.start(stopped)
 
 
+def _serving(stack: ComposeStack, services: list[str]) -> list[str]:
+    """Those that answer now. One that already did not is not waited for later."""
+    if not services:
+        return []
+    try:
+        silent = set(stack.wait_healthy(services, 0))
+    except StackError:
+        return services
+    return [service for service in services if service not in silent]
+
+
 def _wait_until_serving(
     stack: ComposeStack, services: list[str], progress: Progress
 ) -> tuple[str, ...]:
@@ -442,6 +457,34 @@ def _wait_until_serving(
             f"{_READY_TIMEOUT // 60} minutes; check `phlo status`.",
         )
     return ()
+
+
+def _wait_after_restore(
+    stack: ComposeStack, restarted: list[str], served: list[str], progress: Progress
+) -> tuple[str, ...]:
+    """Return once the services answer again. The data is back by now, whatever they do.
+
+    One that did not answer before the restore either gets less time.
+    """
+    if not restarted:
+        return ()
+    progress("Waiting for the restarted services to be ready")
+    groups = (
+        ([name for name in restarted if name in served], _READY_TIMEOUT),
+        ([name for name in restarted if name not in served], _BROKEN_BEFORE_TIMEOUT),
+    )
+    try:
+        pending = [
+            name
+            for names, timeout in groups
+            if names
+            for name in stack.wait_healthy(names, timeout)
+        ]
+    except StackError as exc:
+        return (f"Everything is back, but the services could not be checked: {exc}",)
+    if not pending:
+        return ()
+    return (f"Everything is back, but not ready yet: {', '.join(pending)}. See `phlo status`.",)
 
 
 def _apply_restore(
@@ -477,7 +520,13 @@ def _apply_restore(
         )
     if restart and running:
         progress(f"Recreating {', '.join(running)}")
-        stack.up(running)
+        try:
+            stack.up(running, wait=False)
+        except StackError as exc:
+            raise BackupError(
+                f"everything is back from the backup, but not every service started: {exc}\n"
+                "Start them with `phlo services start`."
+            ) from exc
         return restored_pg, restored_volumes, running
     stack.stop([POSTGRES_SERVICE])
     return restored_pg, restored_volumes, []
@@ -641,6 +690,7 @@ def restore_backup(
     with _project_lock(project_dir):
         stack = stack or ComposeStack(project_dir)
         running = stack.running_services()
+        served = _serving(stack, running)
         if running:
             progress(f"Stopping {', '.join(running)}")
             stack.stop(running)
@@ -656,12 +706,16 @@ def restore_backup(
                 "Fix the cause and run the same restore again; it replaces everything "
                 "from the backup each time."
             ) from exc
+        warnings = _wait_after_restore(stack, restarted, served, progress)
+    for warning in warnings:
+        progress(warning)
     progress(f"Restored backup {backup_id}")
     return RestoreResult(
         backup_id=backup_id,
         path=set_dir,
         restarted=tuple(restarted),
         evidence={"postgres": restored_pg, "volumes": restored_volumes},
+        warnings=warnings,
     )
 
 

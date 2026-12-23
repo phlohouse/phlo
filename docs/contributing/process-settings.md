@@ -132,6 +132,7 @@ helpers, imported constants, whole-environment copies and iteration separately.
 | Auto-discovery imported constant | Replaced by `PluginDiscoverySettings`; unknown nonempty tokens still disable discovery and warn. |
 | `application/observability.py::_service_env_value(key)` | Closed callers use non-PHLO provider URL, path and port keys. Shared PHLO public host and scheme are settings fields. |
 | `helpers/connections.py::resolve_database(env_prefix=...)` | Caller-defined connection namespace, not a finite Phlo setting family. No production caller supplies a PHLO prefix. URL precedes DSN, then capability resolution. |
+| `cli/contract.py` with `JSON_LINES_ENV` | Internal transport hook; the helper sets `PHLO_JSON_LINES` for the commands it runs, and each command removes it before it starts others. |
 | `telemetry.py::_hidden_env(name)` | Internal transport hook; only `OBSERVE_DRAINS` is hidden and restored verbatim. |
 | OpenTelemetry exporter and endpoint selectors | Construct only third-party `OTEL_*` keys. |
 | `infrastructure/container_backend.py::_export_project_secrets` | Project secret names, decrypted from `.phlo/secrets.sops.env` or read from the secret manager phlo.yaml names, and exported for Compose interpolation. Reads only check whether the shell already set a name, so a shell value keeps winning; none are Phlo settings. |
