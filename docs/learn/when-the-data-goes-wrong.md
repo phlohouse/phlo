@@ -1,6 +1,6 @@
 # When the data goes wrong
 
-Until now the shop behaved. Real sources do not: rows make no sense, files are late, and people change things without telling you. In this chapter you break the shop in five ways, find out what happened each time, and repair it. Two of the five need nothing from you, and one is a mistake in your own code that has been there since chapter 1.
+Until now the shop behaved. Real sources do not: rows make no sense, files are late, and people change things without telling you. In this chapter you break the shop in five ways, find out what happened each time, and repair it. One of the five needs nothing from you, and another is a mistake in your own code that has been there since chapter 1.
 
 The `trouble` command of `shop.py` causes each problem. You load the day yourself, so that you do not have to wait until tomorrow morning. If Observatory is running, leave it on.
 
