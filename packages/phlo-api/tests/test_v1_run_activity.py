@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections import Counter
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -15,7 +16,7 @@ from phlo.capabilities.orchestrator_reads import OrchestratorAsset, Orchestrator
 from phlo.runs import journal
 
 from phlo_api import activity
-from phlo_api.api import v1_activity_logs, v1_jobs
+from phlo_api.api import v1_activity, v1_activity_logs, v1_jobs
 from phlo_api.kept import Kept
 from phlo_api.run_history import RunHistory
 
@@ -211,6 +212,51 @@ def test_a_table_that_loaded_since_is_not_held_up_any_more(lakehouse) -> None:
     assert detail["retry_run_ids"] == ["s1"]
 
 
+def test_a_reason_says_when_it_failed_and_what_is_used_the_most(lakehouse, monkeypatch) -> None:
+    http, house = lakehouse
+
+    async def uses(*_: Any) -> Counter[str]:
+        return Counter(shop_1=7)
+
+    async def job_data(*_: Any) -> Any:
+        return None, [], {("lake", "every_minute"): [["shop_1"]], ("lake", "off"): [["shop_0"]]}
+
+    def schedule(job: str, cron: str, status: str = "RUNNING") -> Any:
+        return SimpleNamespace(
+            id=job, kind="schedule", job_id=job, cron=cron, timezone=None, status=status, assets=[]
+        )
+
+    schedules = [schedule("every_minute", "* * * * *"), schedule("off", "* * * * *", "STOPPED")]
+    monkeypatch.setattr(v1_activity.lookup, "uses", uses)
+    monkeypatch.setattr(v1_activity.v1_jobs, "_job_data", job_data)
+    monkeypatch.setattr(v1_activity.v1_jobs, "_schedules", lambda _: schedules)
+    house.ran("good", "shop_0", 10 * 60)
+    house.ran("s0", "shop_0", 5 * 60, failed=DOWN.format("0"))
+    house.ran("s1", "shop_1", 30, failed=DOWN.format("1"))
+    house.ran("other", "finance_0", 30)
+    found = _get(http, "run-activity")
+    [reason] = found["reasons"]
+
+    def total(buckets: list[dict[str, int]]) -> tuple[int, int]:
+        return sum(b["runs"] for b in buckets), sum(b["failed"] for b in buckets)
+
+    assert total(reason["buckets"]) == (3, 2)
+    assert total(found["buckets"]) == (4, 2)
+    assert len(reason["buckets"]) == len(found["buckets"])
+    detail = _get(http, f"run-activity/reasons/{reason['id']}")
+    assert [(table["asset_id"], table["uses"]) for table in detail["tables"]] == [
+        ("shop_1", 7),
+        ("shop_0", 0),
+    ]
+    assert detail["buckets_since"] == found["buckets_since"]
+    assert datetime.fromisoformat(detail["next_at"]) - datetime.now(UTC) < timedelta(minutes=1)
+
+    coming = _get(http, "run-activity/upcoming")
+    assert (coming["count"], coming["paused"]) == (60, 1) or coming["count"] == 59
+    assert len(coming["turns"]) == 10
+    assert coming["turns"][0]["names"] == ["shop_1"]
+
+
 def test_running_them_all_again_says_what_happened_to_each(lakehouse) -> None:
     http, house = lakehouse
     house.ran("s0", "shop_0", 30, failed=DOWN.format("0"))
@@ -311,6 +357,26 @@ def test_a_failed_job_is_fixed_once_it_works(lakehouse) -> None:
     assert reason["jobs"][0]["state"] == "recovered"
 
 
+def test_the_runs_of_exactly_one_table_or_job_are_found(lakehouse) -> None:
+    http, house = lakehouse
+    many = tuple((f"shop_{number}",) for number in range(12))
+    house.ran("all", "", 30, assets=many)
+    house.ran("w1", "shop_1", 20)
+    house.ran("w11", "shop_11", 10)
+    house.runs[-1] = replace(house.runs[-1], job_id="shop_nightly")
+
+    def of(subject: str) -> list[str]:
+        page = _get(http, f"run-activity/runs?subject={subject}")
+        return [run["run_id"] for run in page["items"]]
+
+    # A run names only a few of its tables, and this one is not among them.
+    assert "shop_11" not in _get(http, "run-activity/runs?subject=shop_0")["items"][0]["tables"]
+    assert of("shop_11") == ["w11", "all"]
+    assert of("shop_1") == ["w1", "all"]
+    assert of("shop_nightly") == ["w11"]
+    assert of("shop") == []
+
+
 def test_a_failure_outside_any_table_stops_every_table_of_the_run(lakehouse) -> None:
     http, house = lakehouse
     both = (("shop_0",), ("shop_1",))
@@ -375,6 +441,21 @@ def test_lines_that_say_the_same_thing_are_counted(lakehouse) -> None:
         3,
     )
     assert _get(http, "run-activity/logs?hours=6&team=finance")["entries"] == []
+
+
+def test_a_service_that_runs_as_a_process_shows_the_end_of_its_file(lakehouse) -> None:
+    http, house = lakehouse
+    phlo = house.root.parents[1]
+    (phlo / "native-processes.json").write_text(json.dumps({"worker": {"pid": 1}}))
+    (phlo / "native-logs").mkdir()
+    (phlo / "native-logs" / "worker.log").write_text("ready\n\npassword=hunter2\nwaiting\n")
+    (phlo / "native-logs" / "other.log").write_text("not started by phlo\n")
+    found = _get(http, "run-activity/logs?service=worker")
+    assert (found["file_lines"][0], found["file_lines"][-1]) == ("ready", "waiting")
+    assert "hunter2" not in str(found)
+    assert found["services"] == ["worker"]
+    assert _get(http, "run-activity/logs?service=worker&limit=1")["file_lines"] == ["waiting"]
+    assert _get(http, "run-activity/logs?service=other")["file_lines"] == []
 
 
 def test_the_journal_of_another_environment_is_not_shown(lakehouse) -> None:

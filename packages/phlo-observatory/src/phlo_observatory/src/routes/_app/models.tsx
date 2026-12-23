@@ -188,7 +188,7 @@ function Start({
 }) {
   const open = changes.filter(isOpen)
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto p-4 lg:p-6">
+    <div className="flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto p-3 lg:p-4">
       <PageTitle title={`${counted(count, 'table')} made with SQL`}>
         Each one is a model: a query that {engine} keeps as a table. Pick one to
         read or change its SQL. The live table carries on as it was until you
@@ -274,7 +274,7 @@ function Model({
                 <About env={env} picked={picked} source={source} />
               </div>
             ) : tab === 'changes' ? (
-              <div className="p-4 lg:p-6">
+              <div className="p-3 lg:p-4">
                 <ChangeTable
                   env={env}
                   changes={picked.changes}

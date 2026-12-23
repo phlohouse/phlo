@@ -269,7 +269,7 @@ function EmptyPage({
   const notebook = workspace.notebook
   return (
     <>
-      <header className="flex min-h-[52px] shrink-0 items-center border-b border-line px-4 py-2.5 lg:pl-5">
+      <header className="flex min-h-[42px] shrink-0 items-center border-b border-line px-3 py-2">
         <Heading level={1}>Notebooks</Heading>
         <Button size="sm" className="ml-auto" onClick={onNew}>
           <PlusIcon /> Notebook

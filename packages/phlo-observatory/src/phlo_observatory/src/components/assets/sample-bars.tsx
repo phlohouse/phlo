@@ -49,7 +49,7 @@ export function SampleBars({
         <span className="font-mono">{value.name}</span> for each{' '}
         <span className="font-mono">{name.name}</span>
       </figcaption>
-      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+      <ul className="m-0 flex list-none flex-col gap-1 p-0">
         {rows.map((row, index) => {
           const size = amount(row[value.name])
           return (

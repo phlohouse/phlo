@@ -17,8 +17,8 @@ import { SampleBars, barColumns } from '@/components/assets/sample-bars'
 import { SearchBox } from '@/components/activity/search-box'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { DataTable, rowNumber } from '@/components/ui/table'
-import { Heading } from '@/components/ui/heading'
 import { Said } from '@/components/ui/notice'
+import { Block } from '@/components/ui/split'
 import type { Column as TableColumn } from '@/components/ui/table'
 import type { HiddenColumns } from '@/lib/table-facts'
 import type {
@@ -49,16 +49,20 @@ export function RowsGrid({
   rows,
   hidden,
   numbered = false,
+  frameless = false,
 }: {
   label: string
   columns: Array<Column>
   rows: Array<Row>
   hidden: HiddenColumns | null
   numbered?: boolean
+  /** In a pane, which has edges already. */
+  frameless?: boolean
 }) {
   return (
     <DataTable
       label={label}
+      frameless={frameless}
       rows={rows}
       columns={[
         ...(numbered ? [rowNumber<Row>()] : []),
@@ -82,7 +86,7 @@ export function RowsGrid({
 
 export function HiddenNotice({ hidden }: { hidden: HiddenColumns }) {
   return (
-    <p className="m-0 flex items-center gap-2.5 rounded-[10px] border border-branch-line bg-branch-soft px-3.5 py-2.5 text-[13px]">
+    <p className="m-0 flex items-center gap-2.5 rounded-lg border border-branch-line bg-branch-soft px-3 py-1.5 text-[13px]">
       <EyeOffIcon className="size-4 shrink-0" aria-hidden />
       {hiddenWords(hidden)}
     </p>
@@ -128,9 +132,7 @@ function useRows(env: Env, id: string, first: AssetPreview) {
   return { data, pending, error, setError, read }
 }
 
-const sampleSize = 10
-
-/** A few rows on a table's first page. */
+/** Some of a table's rows, in a pane. */
 export function SampleRows({
   env,
   asset,
@@ -147,69 +149,65 @@ export function SampleRows({
   const { data, pending, error, read } = useRows(env, asset.id, first)
   const columns = data.columns.filter((column) => !isBookkeeping(column))
   const shown = columns.length ? columns : data.columns
-  const left = data.columns.length - shown.length
   const drawn = barColumns(shown, data.rows)
   const all = asset.row_count
   return (
-    <section aria-label="What’s in it" aria-busy={pending}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-1.5">
-        <Heading level={2}>What’s in it</Heading>
-        <span className="text-[12.5px] text-muted-foreground">
-          {find
-            ? `${data.has_more ? 'The first ' : ''}${counted(data.rows.length, 'row')} with “${find}”`
-            : all == null
-              ? `The first ${counted(data.rows.length, 'row')}`
-              : data.rows.length < all
-                ? `The first ${data.rows.length} of ${counted(all, 'row')}`
-                : counted(all, 'row')}
-        </span>
-        <SearchBox
-          value={find}
-          placeholder="Find a row"
-          className="ml-auto w-[180px]"
-          onChange={(text) => {
-            setFind(text)
-            void read({ limit: sampleSize, find: text })
-          }}
-        />
-        {drawn ? (
-          <Button variant="link" onClick={() => setBars((on) => !on)}>
-            {bars ? 'See the rows' : 'See as a chart'}
-          </Button>
+    <Block
+      title="What’s in it"
+      flush
+      aside={
+        <>
+          <span aria-live="polite" className="hidden @lg:inline">
+            {find
+              ? `${data.has_more ? 'The first ' : ''}${counted(data.rows.length, 'row')} with “${find}”`
+              : all == null
+                ? `The first ${counted(data.rows.length, 'row')}`
+                : data.rows.length < all
+                  ? `The first ${data.rows.length} of ${counted(all, 'row')}`
+                  : counted(all, 'row')}
+          </span>
+          {drawn ? (
+            <Button variant="link" onClick={() => setBars((on) => !on)}>
+              {bars ? 'Rows' : 'Chart'}
+            </Button>
+          ) : null}
+          <SearchBox
+            value={find}
+            placeholder="Find a row"
+            className="w-[150px] lg:h-6"
+            onChange={(text) => {
+              setFind(text)
+              void read({ limit: Math.max(10, first.rows.length), find: text })
+            }}
+          />
+        </>
+      }
+    >
+      <div aria-busy={pending}>
+        {error ? (
+          <Said tone="bad" className="px-3 py-1.5">
+            {error}
+          </Said>
         ) : null}
+        {!data.rows.length ? (
+          <Said className="px-3 pb-2">
+            {find ? `No row has “${find}” in it.` : 'The table is empty.'}
+          </Said>
+        ) : bars && drawn ? (
+          <div className="px-3 pb-2">
+            <SampleBars columns={drawn} rows={data.rows} />
+          </div>
+        ) : (
+          <RowsGrid
+            label={`Some rows of ${asset.id}`}
+            columns={shown}
+            rows={data.rows}
+            hidden={hidden}
+            frameless
+          />
+        )}
       </div>
-      {error ? (
-        <Said tone="bad" className="py-2">
-          {error}
-        </Said>
-      ) : null}
-      {!data.rows.length ? (
-        <p className="m-0 py-4 text-[13px] text-text-3">
-          {find ? `No row has “${find}” in it.` : 'The table is empty.'}
-        </p>
-      ) : bars && drawn ? (
-        <SampleBars columns={drawn} rows={data.rows} />
-      ) : (
-        <RowsGrid
-          label={`Some rows of ${asset.id}`}
-          columns={shown}
-          rows={data.rows}
-          hidden={hidden}
-        />
-      )}
-      <p className="m-0 pt-2.5 text-[12.5px] text-muted-foreground">
-        {left
-          ? `${counted(left, 'more column')} that phlo and its tools keep for themselves. `
-          : null}
-        <Link
-          to="/assets/$assetId"
-          params={{ assetId: asset.id }}
-          search={{ env, tab: 'data' }}
-        >
-          See more rows
-        </Link>
-      </p>
-    </section>
+    </Block>
   )
 }
 
@@ -239,7 +237,7 @@ export function DataTab({
   ]
   return (
     <div
-      className="flex min-h-0 flex-col gap-4 px-4 py-5 lg:px-8"
+      className="flex min-h-0 flex-col gap-4 px-3 py-3 lg:p-4"
       aria-busy={pending}
     >
       {hidden ? <HiddenNotice hidden={hidden} /> : null}

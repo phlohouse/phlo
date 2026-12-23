@@ -114,7 +114,7 @@ export function HistoryTab({
   )
   if (!all.length)
     return (
-      <div className="px-4 py-5 lg:px-8">
+      <div className="px-3 py-3 lg:p-4">
         <EmptyState title="Nothing has happened to it yet">
           Each load shows up here, and you can go back to the table as it was
           then.
@@ -122,7 +122,7 @@ export function HistoryTab({
       </div>
     )
   return (
-    <div className="flex flex-col gap-4 px-4 py-6 lg:px-8">
+    <div className="flex flex-col gap-4 px-3 py-3 lg:p-4">
       <p className="m-0 max-w-[90ch] text-[13px] text-text-2">
         {versions
           ? 'Each load leaves a version of the table. Going back to one changes what everyone sees, and the later versions are kept.'

@@ -29,8 +29,8 @@ function ToggleGroupItem({
     <TogglePrimitive
       data-slot="toggle-group-item"
       className={cn(
-        // 36px touch target on phones, compact 26px on desktop
-        'h-9 cursor-pointer rounded-md px-3 text-[13px] text-text-3 outline-none lg:h-[26px] lg:px-2.5',
+        // A touch target on phones, and as low as a button on desktop
+        'h-9 cursor-pointer rounded-md px-3 text-[13px] text-text-3 outline-none lg:h-[22px] lg:px-2',
         'data-[pressed]:bg-card data-[pressed]:text-foreground data-[pressed]:shadow-[0_0_0_1px_var(--border)]',
         'focus-visible:outline-2 focus-visible:outline-ring',
         className,

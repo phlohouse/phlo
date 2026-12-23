@@ -1,0 +1,108 @@
+/** The tables that one reason keeps from loading, with what people see in them meanwhile. */
+import * as React from 'react'
+import { Link } from '@tanstack/react-router'
+import { moment } from '@/lib/time'
+import { cn } from '@/lib/utils'
+import { number, tableName, teamName } from '@/lib/words'
+import { LayerSwatch } from '@/components/phlo/status'
+import { Button } from '@/components/ui/button'
+import { DataTable, rowLinkClass } from '@/components/ui/table'
+import type { Column } from '@/components/ui/table'
+import type { ReasonDetail } from '@/lib/data/api/activity'
+import type { Env } from '@/lib/data/types'
+
+type HeldTable = ReasonDetail['tables'][number]
+
+const showsFrom = (table: HeldTable, zone: string, now: string) => {
+  if (table.state === 'recovered') return 'Loaded since'
+  if (table.state === 'retrying') return 'Loading now'
+  return table.last_worked_at
+    ? moment(table.last_worked_at, zone, now)
+    : 'Never loaded'
+}
+
+export function HeldTables({
+  env,
+  tables,
+  first,
+  zone,
+  now,
+}: {
+  env: Env
+  tables: ReasonDetail['tables']
+  /** How many to show before someone asks for all of them. */
+  first: number
+  zone: string
+  now: string
+}) {
+  const [all, setAll] = React.useState(false)
+  const columns: Array<Column<HeldTable>> = [
+    {
+      key: 'table',
+      head: 'Table',
+      title: (table) => table.asset_id,
+      cell: (table) => (
+        <span className="flex min-w-0 items-center gap-2">
+          {table.layer ? <LayerSwatch layer={table.layer} /> : null}
+          <Link
+            to="/assets/$assetId"
+            params={{ assetId: table.asset_id }}
+            search={{ env }}
+            className={cn(rowLinkClass, 'truncate font-mono text-[12.5px]')}
+          >
+            {tableName(table.asset_id)}
+          </Link>
+        </span>
+      ),
+    },
+    {
+      key: 'team',
+      head: 'Team',
+      width: '90px',
+      title: (table) => table.team,
+      cell: (table) => teamName(table.team),
+    },
+    {
+      key: 'from',
+      head: 'Shows data from',
+      width: '120px',
+      className: (table) => table.state === 'recovered' && 'text-ok-text',
+      cell: (table) => showsFrom(table, zone, now),
+    },
+    {
+      key: 'used',
+      head: 'Used, 7 d',
+      hint: 'Times it was queried or opened here in the last 7 days',
+      width: '72px',
+      kind: 'number',
+      phone: 'hide',
+      cell: (table) => number(table.uses),
+    },
+  ]
+  if (tables.some(({ description }) => description))
+    columns.push({
+      key: 'about',
+      head: 'What it is',
+      phone: 'hide',
+      className: 'text-text-3',
+      title: (table) => table.description ?? undefined,
+      cell: (table) => table.description ?? '',
+    })
+  return (
+    <DataTable
+      label="Tables it holds up"
+      frameless
+      stacks
+      rows={all ? tables : tables.slice(0, first)}
+      rowKey={(table) => table.asset_id}
+      columns={columns}
+      footer={
+        tables.length > first ? (
+          <Button variant="link" onClick={() => setAll((before) => !before)}>
+            {all ? 'Show fewer' : `Show all ${number(tables.length)}`}
+          </Button>
+        ) : null
+      }
+    />
+  )
+}

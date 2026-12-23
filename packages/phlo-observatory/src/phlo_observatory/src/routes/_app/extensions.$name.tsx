@@ -123,7 +123,7 @@ function ExtensionHostPage() {
   return (
     <>
       <PageHeader title={title} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-4 lg:p-7">
+      <div className="min-h-0 flex-1 overflow-y-auto p-3 lg:p-4">
         {loadError ? (
           <Said tone="bad">{loadError}</Said>
         ) : Component ? (

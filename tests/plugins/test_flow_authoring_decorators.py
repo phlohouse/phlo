@@ -1,22 +1,17 @@
 """Tests for terse flow authoring decorators.
 
-Supported decorators register provider-neutral declarations. SQL without a
-provider fails immediately.
+Supported decorators register provider-neutral declarations.
 """
 
 from __future__ import annotations
 
-import importlib
 import sys
 from collections.abc import Iterator
-from types import SimpleNamespace
 
 import pytest
 
-from phlo.contracts import SLA, Consumer
+from phlo.contracts import Consumer
 from phlo.helpers.testing import FakeRuntimeContext
-from phlo.plugins.base import AssetProviderPlugin, PluginMetadata, TransformationProviderPlugin
-from phlo.plugins.discovery.registry import PluginRegistry
 
 pytestmark = [pytest.mark.core_regression, pytest.mark.filterwarnings("ignore::DeprecationWarning")]
 
@@ -30,118 +25,6 @@ def _clear_flow_declarations() -> Iterator[None]:
 
     yield
     phlo.clear_flow_declarations()
-
-
-@pytest.fixture
-def sql_provider(monkeypatch: pytest.MonkeyPatch) -> PluginRegistry:
-    """Use the provider contracts supplied by PR #961, without its open branch."""
-    from phlo.transform import get_transform_assets
-
-    class TransformProvider(TransformationProviderPlugin):
-        @property
-        def metadata(self):
-            return PluginMetadata(
-                name="transform", version="0.1.0", plugin_api=">=1.0,<2", description="SQL"
-            )
-
-        def get_asset_retriever(self):
-            return get_transform_assets
-
-    class TransformAssetProvider(AssetProviderPlugin):
-        @property
-        def metadata(self):
-            return PluginMetadata(
-                name="transform", version="0.1.0", plugin_api=">=1.0,<2", description="SQL"
-            )
-
-        def get_assets(self):
-            return get_transform_assets()
-
-    registry = PluginRegistry()
-    providers = {
-        "phlo.plugins.transformation_providers": TransformProvider,
-        "phlo.plugins.assets": TransformAssetProvider,
-    }
-    monkeypatch.setattr(
-        "phlo.plugins.discovery._plugin_loading.entry_points_for_group",
-        lambda group: [
-            SimpleNamespace(
-                name="transform", value="test:TransformProvider", load=lambda: providers[group]
-            )
-        ],
-    )
-    monkeypatch.setattr(
-        "phlo.plugins.discovery._plugin_lifecycle.get_global_registry", lambda: registry
-    )
-    monkeypatch.setattr("phlo.plugins.discovery.registry.get_global_registry", lambda: registry)
-    return registry
-
-
-@pytest.mark.usefixtures("sql_provider")
-def test_transform_sql_registers_provider_neutral_asset() -> None:
-    """SQL transforms should register asset specs with the returned SQL text."""
-    import phlo
-
-    transform = importlib.import_module("phlo.transform")
-    transform.clear_transform_assets()
-
-    @phlo.transform.sql(
-        table="silver.orders",
-        depends_on=["bronze.orders"],
-        materialized="incremental",
-        owner="data-platform",
-        consumers=[Consumer(name="analytics")],
-        sla=SLA(freshness_hours=4),
-    )
-    def orders_sql() -> str:
-        return "select * from bronze.orders"
-
-    assets = transform.get_transform_assets()
-
-    assert orders_sql() == "select * from bronze.orders"
-    assert len(assets) == 1
-    assert assets[0].key == "transform_silver_orders"
-    assert assets[0].deps == ["bronze.orders"]
-    assert assets[0].kinds == {"sql", "transform"}
-    assert assets[0].tags == {
-        "asset_type": "transform",
-        "provider": "core",
-        "transform_type": "sql",
-        "materialized": "incremental",
-    }
-    assert assets[0].metadata["table"] == "silver.orders"
-    assert assets[0].metadata["sql"] == "select * from bronze.orders"
-    assert assets[0].metadata["owner"] == "data-platform"
-    assert assets[0].metadata["consumers"] == [
-        {"name": "analytics", "contact": None, "usage": None}
-    ]
-    assert assets[0].metadata["sla"] == {
-        "freshness_hours": 4,
-        "quality_threshold": 1.0,
-        "max_failures": None,
-        "notify": None,
-    }
-
-
-@pytest.mark.usefixtures("sql_provider")
-def test_transform_sql_accepts_ref_dependencies() -> None:
-    """SQL transform deps should use logical relation asset keys."""
-    import phlo
-
-    transform = importlib.import_module("phlo.transform")
-    transform.clear_transform_assets()
-
-    @phlo.transform.sql(
-        table="gold.orders",
-        depends_on=[phlo.ref("fct_orders", discover=False)],
-    )
-    def orders_sql() -> str:
-        return "select * from {{ ref('fct_orders') }}"
-
-    assets = transform.get_transform_assets()
-
-    assert orders_sql() == "select * from {{ ref('fct_orders') }}"
-    assert assets[0].deps == ["fct_orders"]
 
 
 def test_publish_accepts_source_dependencies() -> None:
@@ -184,49 +67,6 @@ def test_observe_preserves_mixed_string_and_relation_dependencies() -> None:
 
     assert orders_observe() is None
     assert assets[0].deps == ["legacy.asset", "fct_orders", "raw.orders"]
-
-
-@pytest.mark.usefixtures("sql_provider")
-def test_transform_sql_defers_context_aware_sql_rendering() -> None:
-    """Context-aware SQL transforms should not execute during decoration."""
-    import phlo
-
-    transform = importlib.import_module("phlo.transform")
-    transform.clear_transform_assets()
-
-    @phlo.transform.sql(table="silver.orders_daily")
-    def orders_sql(context: FakeRuntimeContext) -> str:
-        return f"select * from bronze.orders where ds = '{context.partition_key}'"
-
-    assets = transform.get_transform_assets()
-
-    assert orders_sql(FakeRuntimeContext(partition_key="2026-05-18")) == (
-        "select * from bronze.orders where ds = '2026-05-18'"
-    )
-    assert len(assets) == 1
-    assert assets[0].metadata["sql"] is None
-    assert assets[0].run is not None
-    results = list(assets[0].run.fn(FakeRuntimeContext(partition_key="2026-05-18")))
-    assert results[0].metadata["result"] == "select * from bronze.orders where ds = '2026-05-18'"
-
-
-@pytest.mark.usefixtures("sql_provider")
-def test_transform_sql_does_not_call_required_keyword_only_functions() -> None:
-    """Required keyword-only SQL parameters should not be treated as static SQL."""
-    import phlo
-
-    transform = importlib.import_module("phlo.transform")
-    transform.clear_transform_assets()
-
-    @phlo.transform.sql(table="silver.orders_daily")
-    def orders_sql(*, ds: str) -> str:
-        return f"select * from bronze.orders where ds = '{ds}'"
-
-    assets = transform.get_transform_assets()
-
-    assert orders_sql(ds="2026-05-18") == "select * from bronze.orders where ds = '2026-05-18'"
-    assert len(assets) == 1
-    assert assets[0].metadata["sql"] is None
 
 
 def test_flow_run_rejects_unsupported_callable_signatures() -> None:
@@ -379,7 +219,6 @@ def test_top_level_exports_lazy_load_new_authoring_surfaces() -> None:
     import phlo
 
     for name in [
-        "phlo.transform",
         "phlo.publish",
         "phlo.observe",
     ]:
@@ -389,111 +228,6 @@ def test_top_level_exports_lazy_load_new_authoring_surfaces() -> None:
     assert callable(phlo.observe)
     assert callable(phlo.contract)
     assert callable(phlo.access)
-    assert callable(phlo.transform.sql)
-
-
-@pytest.mark.parametrize("missing_family", ["transformation_provider", "asset_provider"])
-def test_sql_fails_without_both_provider_bridges(
-    sql_provider: PluginRegistry, missing_family: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A transformation declaration provider alone cannot expose runnable assets."""
-    from phlo.plugins.discovery import _plugin_loading, discover_plugins
-    from phlo.plugins.discovery._plugin_constants import ENTRY_POINT_GROUPS
-
-    discover_plugins(plugin_type="transformation_provider")
-    discover_plugins(plugin_type="asset_provider")
-    entry_points = _plugin_loading.entry_points_for_group
-    monkeypatch.setattr(
-        _plugin_loading,
-        "entry_points_for_group",
-        lambda group: [] if group == ENTRY_POINT_GROUPS[missing_family] else entry_points(group),
-    )
-    transform = importlib.import_module("phlo.transform")
-    transform.clear_transform_assets()
-    sql_provider.remove(missing_family, "transform")
-    with pytest.raises(ModuleNotFoundError, match="Install phlo-transform.*dbt"):
-        transform.sql(table="silver.orders")
-    assert transform.get_transform_assets() == []
-
-
-def test_sql_provider_bridge_exposes_executable_assets(sql_provider: PluginRegistry) -> None:
-    """Keep working SQL providers, rather than retiring them based on an old audit."""
-    import warnings
-
-    from phlo.capabilities.registry import iter_provider_capabilities
-    from phlo.transform import clear_transform_assets, sql
-
-    clear_transform_assets()
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", DeprecationWarning)
-
-        @sql(table="silver.orders")
-        def orders() -> str:
-            return "select 42"
-
-    provider = sql_provider.get("asset_provider", "transform")
-    families = dict(iter_provider_capabilities(provider))
-    assets = families["asset"]
-    assert len(assets) == 1
-    assert assets[0].key == "transform_silver_orders"
-    assert assets[0].metadata["sql"] == "select 42"
-    assert list(assets[0].run.fn(FakeRuntimeContext()))[0].metadata["result"] == "select 42"
-
-
-def test_sql_declarations_do_not_replace_existing_providers(
-    sql_provider: PluginRegistry,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from phlo.plugins.discovery import _plugin_loading
-    from phlo.plugins.discovery._plugin_lifecycle import register_plugin_with_lifecycle
-    from phlo.transform import clear_transform_assets, sql
-
-    events: list[str] = []
-
-    class OtherProvider(AssetProviderPlugin):
-        @property
-        def metadata(self):
-            return PluginMetadata(name="other", version="0.1.0", plugin_api=">=1.0,<2")
-
-        def initialize(self, config):
-            events.append("initialize")
-
-        def cleanup(self):
-            events.append("cleanup")
-
-        def get_assets(self):
-            return []
-
-    other = OtherProvider()
-    register_plugin_with_lifecycle("asset_provider", other)
-    entry_points = _plugin_loading.entry_points_for_group
-    monkeypatch.setattr(
-        _plugin_loading,
-        "entry_points_for_group",
-        lambda group: (
-            [
-                *entry_points(group),
-                SimpleNamespace(
-                    name="other",
-                    value="test:OtherProvider",
-                    load=lambda: OtherProvider,
-                ),
-            ]
-            if group == "phlo.plugins.assets"
-            else entry_points(group)
-        ),
-    )
-    clear_transform_assets()
-    sql(table="silver.orders")(lambda: "select 42")
-    bridge = sql_provider.get("asset_provider", "transform")
-    sql(table="silver.refunds")(lambda: "select 17")
-    assert sql_provider.get("asset_provider", "transform") is bridge
-    assert sql_provider.get("asset_provider", "other") is other
-    assert events == ["initialize"]
-    assert [asset.key for asset in bridge.get_assets()] == [
-        "transform_silver_orders",
-        "transform_silver_refunds",
-    ]
 
 
 def test_governance_metadata_decorators_do_not_warn() -> None:

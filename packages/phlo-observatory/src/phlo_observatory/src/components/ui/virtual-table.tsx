@@ -99,7 +99,7 @@ export function VirtualTable<TRow>({
                   <tr>
                     <td
                       colSpan={columns.length}
-                      className="border-b border-line-soft bg-sunken px-[18px] py-3"
+                      className="border-b border-line-soft bg-sunken px-3 py-2"
                     >
                       {more}
                     </td>

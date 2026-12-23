@@ -93,9 +93,6 @@ if TYPE_CHECKING:
     from phlo import (
         quality as quality,
     )
-    from phlo import (
-        transform as transform,
-    )
 
     helpers: ModuleType
     from phlo.config.workflow import (
@@ -309,7 +306,7 @@ _FLOW_EXPORTS = {
 }
 _CONFIG_EXPORTS = {"settings"}
 _REFERENCE_EXPORTS = {"LogicalRelation", "quote_identifier", "ref", "source"}
-_SUBMODULE_EXPORTS = {"helpers", "ingest", "metrics", "quality", "transform"}
+_SUBMODULE_EXPORTS = {"helpers", "ingest", "metrics", "quality"}
 _HELPER_EXPORTS = {"read_dataframe", "synthetic_key"}
 _RUN_EXPORTS = {"log"}
 

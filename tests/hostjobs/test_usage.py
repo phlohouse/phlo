@@ -1,14 +1,16 @@
-"""The host reads the services only while someone looks at them."""
+"""The host reads the services often while someone looks at them, and now and then otherwise."""
 
 from __future__ import annotations
 
 import json
 import os
+import signal
 import subprocess
 import sys
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -16,30 +18,83 @@ from phlo.hostjobs import usage
 from phlo.infrastructure.container_activity import ContainerDetail
 from phlo.infrastructure.container_usage import ContainerUsageSample
 
+TRINO = usage.ServiceUsage(service="trino", running=True, mark="ok")
 
-def test_it_reads_while_someone_looks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+
+def test_it_reads_often_while_someone_looks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     reads = []
-
-    def reader(_root: Path):
-        return lambda: reads.append(1) or [usage.ServiceUsage(service="trino", running=True)]
-
-    monkeypatch.setattr(usage, "_reader", reader)
+    monkeypatch.setattr(
+        usage, "_reader", lambda _root: lambda: reads.append(1) or [TRINO.model_copy()]
+    )
     watch = usage.Watch(tmp_path)
+    watch.look()  # For the history, though nobody looks.
+    watch._read_at -= usage._READ_EVERY
     watch.look()
-    assert not reads and usage.last_seen(tmp_path) is None
+    assert len(reads) == 1
 
     usage.someone_looks(tmp_path)
     watch.look()
     watch.look()  # The last reading is still fresh.
     seen = usage.last_seen(tmp_path)
-    assert len(reads) == 1
+    assert len(reads) == 2
     assert seen and [service.service for service in seen.services] == ["trino"]
 
     long_ago = time.time() - 3600
     os.utime(tmp_path / usage._MARK, (long_ago, long_ago))
-    watch._read_at = 0.0
+    watch._read_at -= usage._READ_EVERY
     watch.look()
-    assert len(reads) == 1
+    assert len(reads) == 2
+    watch._kept_at -= usage._KEEP_EVERY
+    watch.look()
+    assert len(reads) == 3
+
+
+def test_the_last_day_keeps_the_worst_and_the_most_of_each_half_hour(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = datetime.now(UTC)
+    slot = datetime.fromtimestamp(now.timestamp() // 1800 * 1800, UTC) - timedelta(hours=2)
+    file = tmp_path / usage.store.RECORDS / usage._HISTORY
+    readings = [
+        (now - timedelta(hours=26), "bad", 9, 9.0),
+        (slot, "ok", 5, None),
+        (slot + timedelta(minutes=5), "bad", None, None),
+        (slot + timedelta(minutes=10), "ok", 7, 30.0),
+        (slot + timedelta(minutes=30), "off", None, None),
+    ]
+    lines = [
+        json.dumps({"at": at.isoformat(), "services": {"trino": [mark, memory, cpu]}})
+        for at, mark, memory, cpu in readings
+    ]
+    usage.store.write_private(file, "\n".join([*lines, "cut off {"]))
+    points = usage.last_day(tmp_path)["trino"]
+    assert [(p.at, p.mark, p.memory_bytes, p.cpu_percent) for p in points] == [
+        (slot, "bad", 7, 30.0),
+        (slot + timedelta(minutes=30), "off", None, None),
+    ]
+    # The next reading is added, and what is too old goes.
+    monkeypatch.setattr(usage, "_reader", lambda _root: lambda: [TRINO.model_copy()])
+    usage.Watch(tmp_path).look()
+    assert len(file.read_text().splitlines()) == len(readings)
+    assert usage.last_day(tmp_path)["trino"][-1].mark == "ok"
+
+
+def test_a_service_that_is_close_to_its_limit_has_a_problem(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    known = {
+        "superset": SimpleNamespace(description="Dashboards", depends_on=["postgres", "redis"]),
+    }
+    monkeypatch.setattr(usage.ServiceDiscovery, "discover", lambda _self: known)
+    superset = usage.ServiceUsage(
+        service="superset", running=True, mark="ok", memory_bytes=95, memory_limit_bytes=100
+    )
+    postgres = usage.ServiceUsage(service="postgres", running=True, mark="ok")
+    usage._describe([superset, postgres])
+    assert (superset.mark, superset.needs, superset.about) == ("warn", ["postgres"], "Dashboards")
+    assert postgres.mark == "ok"
 
 
 def test_a_reading_that_fails_does_not_end_the_helper(
@@ -56,22 +111,38 @@ def test_a_reading_that_fails_does_not_end_the_helper(
 
 @pytest.mark.skipif(os.name == "nt", reason="reads the process list with ps")
 def test_a_process_and_its_children_count_as_one_service(tmp_path: Path) -> None:
-    child = f"import subprocess, sys; subprocess.run([{sys.executable!r}, '-c', 'input()'])"
-    process = subprocess.Popen(
-        [sys.executable, "-c", child], stdin=subprocess.PIPE, start_new_session=True
-    )
+    works = "while True: sum(range(1000))"
+    child = f"import subprocess, sys; subprocess.run([{sys.executable!r}, '-c', {works!r}])"
+    process = subprocess.Popen([sys.executable, "-c", child], start_new_session=True)
     try:
         (tmp_path / ".phlo").mkdir()
         (tmp_path / ".phlo" / "native-processes.json").write_text(
             json.dumps({"api": {"pid": process.pid, "started_at": 1_700_000_000.0}})
         )
-        [service] = usage._processes(tmp_path)
+        processors = usage._Processors()
+        [first] = usage._processes(tmp_path, processors)
+        time.sleep(1.5)
+        [service] = usage._processes(tmp_path, processors)
     finally:
-        process.communicate(b"\n")
+        os.killpg(process.pid, signal.SIGKILL)
+        process.wait()
+    assert first.cpu_percent is None
+    # It is never idle, but a busy computer may give it little.
+    assert service.cpu_percent and 1 < service.cpu_percent < 250
     assert service.running and service.since == datetime.fromtimestamp(1_700_000_000, UTC)
     assert service.memory_bytes and service.memory_bytes > 1024 * 1024
-    [gone] = usage._processes(tmp_path)
+    [gone] = usage._processes(tmp_path, processors)
     assert (gone.running, gone.since, gone.memory_bytes) == (False, None, None)
+    assert gone.cpu_percent is None
+
+
+@pytest.mark.parametrize(
+    ("spent", "seconds"),
+    [("0:01.25", 1.25), ("00:02:03", 123), ("2-01:00:00", 176_400)],
+)
+def test_processor_time_is_read_as_macos_and_linux_write_it(spent: str, seconds: float) -> None:
+    no_such_process = 2**30
+    assert usage._spent(no_such_process, spent) == seconds
 
 
 def test_containers_show_their_memory_and_how_long_they_are_up(
@@ -115,4 +186,5 @@ def test_containers_show_their_memory_and_how_long_they_are_up(
     trino, superset = usage._reader(tmp_path)()
     assert trino.since == datetime(2026, 12, 23, 10, tzinfo=UTC)
     assert (trino.memory_bytes, trino.memory_limit_bytes) == (1024, 4 * 1024**3)
+    assert (trino.cpu_percent, trino.mark, superset.mark) == (1.0, "ok", "off")
     assert (superset.running, superset.since, superset.memory_bytes) == (False, None, None)

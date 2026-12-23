@@ -17,7 +17,8 @@ import { PinQueryDialog } from '@/components/query/pin-dialog'
 import { QueryPreviewStatus } from '@/components/query/preview-status'
 import { QueryHeader } from '@/components/query/query-header'
 import { SqlEditor } from '@/components/query/sql-editor'
-import { useQueries } from '@/components/query/use-queries'
+import { RowPane } from '@/components/query/row-pane'
+import { isRunning, useQueries, viewOf } from '@/components/query/use-queries'
 import { pickTables } from '@/lib/pick-tables'
 import { TableTree } from '@/components/tables/table-tree'
 import { Button } from '@/components/ui/button'
@@ -26,6 +27,9 @@ import { Heading } from '@/components/ui/heading'
 import { Listed } from '@/components/ui/listed'
 import { Said } from '@/components/ui/notice'
 import { SideList } from '@/components/ui/side'
+import { Split } from '@/components/ui/split'
+import type { PickTable } from '@/lib/pick-tables'
+import type { QueryResult } from '@/lib/data/api/query'
 import type { Queries } from '@/components/query/use-queries'
 import type { PickedColumn } from '@/components/tables/table-tree'
 import type { ErrorComponentProps } from '@tanstack/react-router'
@@ -53,7 +57,7 @@ type Available = Extract<Loaded, { state: 'available' }>
 function QueryUnavailable(props: ErrorComponentProps) {
   const { env } = appRoute.useSearch()
   return (
-    <div className="min-h-0 overflow-y-auto p-4 lg:p-7">
+    <div className="min-h-0 overflow-y-auto p-3 lg:p-4">
       <RouteError {...props} />
       <QueryHistory key={env} env={env} />
     </div>
@@ -70,7 +74,7 @@ function QueryPage() {
     const { query_preview: preview, environment } =
       loaded.readiness.capabilities
     return (
-      <div className="flex min-h-0 flex-col gap-4 overflow-y-auto p-4 lg:p-7">
+      <div className="flex min-h-0 flex-col gap-4 overflow-y-auto p-3 lg:p-4">
         <Heading level={1} size="page">
           Queries can’t run here yet
         </Heading>
@@ -136,6 +140,57 @@ function BelowTables({
   )
 }
 
+/** What stands beside the answer: a row of it, or a column of a table. */
+function useBeside({ tab }: Queries) {
+  const [column, setColumn] = React.useState<PickedColumn | null>(null)
+  // Nobody picked one yet: a wide screen shows the first row. Null is closed.
+  const [row, setRow] = React.useState<number | null>()
+  const session = tab.session?.id
+  React.useEffect(
+    () => setRow((before) => (before === null ? null : undefined)),
+    [session],
+  )
+  const rows = tab.session?.result?.rows.length ?? 0
+  const shows = viewOf(tab) === 'results' && !isRunning(tab) && !tab.error
+  const at = row === undefined ? 0 : row
+  return {
+    column,
+    setColumn,
+    at: shows && at !== null && at < rows ? at : null,
+    picked: column !== null || typeof row === 'number',
+    pick: (next: number | null) => {
+      setColumn(null)
+      setRow(next)
+    },
+  }
+}
+
+/** Leaves the room to the answer when there is nothing to say beside it. */
+function besideAnswer({
+  env,
+  beside: { column, setColumn, at, pick },
+  result,
+  ...asked
+}: {
+  env: string
+  beside: ReturnType<typeof useBeside>
+  result?: QueryResult | null
+  sql: string
+  tables: Array<PickTable>
+}) {
+  if (column)
+    return (
+      <ColumnFacts
+        key={`${column.table.sql}.${column.name}`}
+        env={env}
+        column={column}
+        onClose={() => setColumn(null)}
+      />
+    )
+  if (at === null || !result) return null
+  return <RowPane env={env} result={result} at={at} onPick={pick} {...asked} />
+}
+
 const engineTitle = (
   engine: Available['data']['engines'][number] | undefined,
 ) => engine?.display_name || engine?.id || 'No query engine'
@@ -176,7 +231,7 @@ function Workspace({
     },
   })
   const { tab } = queries
-  const [column, setColumn] = React.useState<PickedColumn | null>(null)
+  const beside = useBeside(queries)
   const [dialog, setDialog] = React.useState<
     'name' | 'pin' | 'notebook' | 'table'
   >()
@@ -194,8 +249,8 @@ function Workspace({
       tables={pickable}
       truncated={data.readable.truncated}
       act={{ label: 'Look at its rows', run: queries.lookAt }}
-      picked={column}
-      onColumn={setColumn}
+      picked={beside.column}
+      onColumn={beside.setColumn}
     >
       <BelowTables
         env={env}
@@ -219,57 +274,68 @@ function Workspace({
         }
         onPin={() => setDialog('pin')}
       />
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto xl:flex-row xl:overflow-visible">
-        <div className="flex min-h-0 min-w-0 flex-1">
-          <SideList hides aria-label="Tables">
-            {tables}
-          </SideList>
-          <section
-            id={`query-panel-${tab.id}`}
-            role="tabpanel"
-            aria-labelledby={`query-tab-${tab.id}`}
-            className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto lg:overflow-hidden"
-          >
-            <div className="shrink-0" style={{ height: editorHeight(tab.sql) }}>
-              <SqlEditor
-                key={tab.id}
-                value={tab.sql}
-                onChange={queries.write}
-                onRun={() => void queries.run()}
-                complete={complete}
-                label={`SQL of ${tab.name}`}
-                className="h-full"
+      <div className="flex min-h-0 flex-1">
+        <SideList hides aria-label="Tables">
+          {tables}
+        </SideList>
+        <Split
+          side="detail"
+          from="xl"
+          picked={beside.picked}
+          list={
+            <section
+              id={`query-panel-${tab.id}`}
+              role="tabpanel"
+              aria-labelledby={`query-tab-${tab.id}`}
+              className="flex min-h-full min-w-0 flex-col lg:h-full lg:min-h-0"
+            >
+              <div
+                className="shrink-0"
+                style={{ height: editorHeight(tab.sql) }}
+              >
+                <SqlEditor
+                  key={tab.id}
+                  value={tab.sql}
+                  onChange={queries.write}
+                  onRun={() => void queries.run()}
+                  complete={complete}
+                  label={`SQL of ${tab.name}`}
+                  className="h-full"
+                />
+              </div>
+              <AnswerBar
+                queries={queries}
+                engine={engineName}
+                canExplain={canExplain}
               />
-            </div>
-            <AnswerBar
-              queries={queries}
-              engine={engineName}
-              canExplain={canExplain}
-            />
-            <Answer queries={queries} />
-            <KeepBar
-              queries={queries}
-              onNotebook={
-                workspaceFeatures?.notebooks === false
-                  ? undefined
-                  : () => setDialog('notebook')
-              }
-              onTable={
-                workspaceFeatures?.transform === false
-                  ? undefined
-                  : () => setDialog('table')
-              }
-            />
-          </section>
-        </div>
-        {column ? (
-          <ColumnFacts
-            key={`${column.table.sql}.${column.name}`}
-            env={env}
-            column={column}
-            onClose={() => setColumn(null)}
-          />
-        ) : null}
+              <Answer
+                queries={queries}
+                picked={beside.at}
+                onPick={beside.pick}
+              />
+              <KeepBar
+                queries={queries}
+                onNotebook={
+                  workspaceFeatures?.notebooks === false
+                    ? undefined
+                    : () => setDialog('notebook')
+                }
+                onTable={
+                  workspaceFeatures?.transform === false
+                    ? undefined
+                    : () => setDialog('table')
+                }
+              />
+            </section>
+          }
+          detail={besideAnswer({
+            env,
+            beside,
+            tables: pickable,
+            result: tab.session?.result,
+            sql: answered,
+          })}
+        />
       </div>
       <NameDialog
         name={tab.name}

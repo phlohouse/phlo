@@ -19,6 +19,10 @@ export const reason = (change: Partial<FailureReason> = {}): FailureReason => ({
   recovered_count: 0,
   retrying_count: 0,
   never_loaded_count: 0,
+  buckets: Array.from({ length: 24 }, (_, hour) => ({
+    runs: hour === 23 ? 38 : 0,
+    failed: hour === 23 ? 38 : 0,
+  })),
   teams: [
     { team: 'shop', count: 30 },
     { team: 'finance', count: 8 },
@@ -36,6 +40,10 @@ export const activity = (change: Partial<Activity> = {}): Activity => ({
   bucket_seconds: 3600,
   complete: true,
   runs: { worked: 200, failed: 44, running: 0, waiting: 0, cancelled: 0 },
+  buckets: Array.from({ length: 24 }, (_, hour) => ({
+    runs: 10,
+    failed: hour === 23 ? 44 : 0,
+  })),
   tables: {
     total: 640,
     stopped: 44,

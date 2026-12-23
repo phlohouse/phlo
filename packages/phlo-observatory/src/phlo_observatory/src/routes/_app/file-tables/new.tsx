@@ -39,7 +39,7 @@ function NewFileTable() {
           crumbs={[{ label: 'Sources', to: '/sources' }]}
           title="Upload a file"
         />
-        <PageBody className="lg:px-9 lg:py-8">
+        <PageBody>
           <Start env={env} sources={false} />
         </PageBody>
       </>

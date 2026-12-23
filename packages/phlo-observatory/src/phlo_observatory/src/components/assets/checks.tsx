@@ -102,7 +102,7 @@ export function ChecksTab({
   const all = checksOf(checks)
   const now = new Date().toISOString()
   return (
-    <div className="flex flex-col gap-4 px-4 py-6 lg:px-8">
+    <div className="flex flex-col gap-4 px-3 py-3 lg:p-4">
       <div className="flex flex-wrap items-center gap-3">
         <p className="m-0 text-[13px] text-text-2">
           {all.length

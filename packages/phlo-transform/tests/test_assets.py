@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from phlo.capabilities import AssetSpec, CheckResult, EngineSession, MaterializeResult
+from phlo.capabilities import CheckResult, EngineSession, MaterializeResult
 from phlo.capabilities.asset_roles import is_transform, supports_full_refresh
 from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError
 from phlo.helpers.testing import FakeRuntimeContext
@@ -249,7 +249,12 @@ def test_failed_run_materialises_as_failure(
         "counts": {"passed": 0, "failed": 1},
         "models": [{"model": "analytics.orders", "status": "failed", "duration_ms": 2}],
         "tests": [
-            {"test": "analytics.orders.generated.not_null_id", "status": "failed", "row_count": 4}
+            {
+                "test": "analytics.orders.generated.not_null_id",
+                "status": "failed",
+                "row_count": 4,
+                "failure": {"category": "test", "message": "test returned 4 row(s)", "attempt": 1},
+            }
         ],
     }
     monkeypatch.setattr(
@@ -262,6 +267,7 @@ def test_failed_run_materialises_as_failure(
     checks = [result for result in results if isinstance(result, CheckResult)]
     materializations = [result for result in results if isinstance(result, MaterializeResult)]
     assert checks[0].passed is False
+    assert checks[0].metadata["error"] == "test returned 4 row(s)"
     assert materializations[0].status == "failure"
 
 
@@ -414,9 +420,7 @@ def test_adapter_args_use_explicit_duckdb(
 def test_transform_assets_skip_the_workspace_when_dbt_is_active(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    declared = AssetSpec(key="declared", group=None, description=None)
     called: list[bool] = []
-    monkeypatch.setattr(assets_module, "get_transform_assets", lambda: [declared])
     monkeypatch.setattr(
         assets_module,
         "build_workspace_asset_specs",
@@ -424,7 +428,7 @@ def test_transform_assets_skip_the_workspace_when_dbt_is_active(
     )
     monkeypatch.setenv("PHLO_TRANSFORMATION_PROVIDER", "dbt")
 
-    assert assets_module.build_transform_asset_specs(tmp_path) == [declared]
+    assert assets_module.build_transform_asset_specs(tmp_path) == []
     assert called == []
 
 

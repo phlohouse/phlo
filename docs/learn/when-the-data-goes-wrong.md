@@ -333,11 +333,13 @@ Try to break something as well. Add `where status = 'paid'` to the end of the fi
 
 ## Look back in Observatory
 
-If Observatory is running, open **Runs**:
+If Observatory is running, open **Runs** and choose **Failed**:
 
-![Observatory says that 4 runs failed in the last 24 hours, for 4 reasons. Each reason has a line: the check payments_match_orders, the unexpected column channel, the missing file and the bad quantity. All say "Working again since".](../images/learn-runs.png)
+![Observatory's list of runs. 24 runs in the last 24 hours, of which 4 failed. Each has a line with its tables, when it ran and how long it took.](../images/learn-runs.png)
 
-It groups the failures by reason. That helps on a morning when thirty tables fail because one password expired: you see one line, and not thirty.
+Pick a run to read why it failed and what to do. **Any reason** lists the reasons, and shows only the runs that failed for the one you choose.
+
+What still needs you is on **Home**, with one line for each reason. That helps on a morning when thirty tables fail because one password expired: you see one line, and not thirty.
 
 ## What to do the next time
 

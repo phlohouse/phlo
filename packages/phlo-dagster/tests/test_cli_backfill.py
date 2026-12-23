@@ -1357,6 +1357,9 @@ def test_a_failed_partition_names_its_cause_and_how_to_look_closer(monkeypatch, 
         drain.close()
         return CompletedProcess(cmd, 1, stdout="", stderr="Error: Materialization failed.")
 
+    monkeypatch.setattr(
+        "phlo_dagster.materialization_command.container_host_identity", lambda _name: (1000, 1000)
+    )
     monkeypatch.setattr(cli_backfill.subprocess, "run", run_command)
 
     ok, error = cli_backfill._materialize_partition(

@@ -26,13 +26,13 @@ def _metadata() -> PluginMetadata:
         name="transform",
         version=__version__,
         plugin_api=">=1.0,<2",
-        description="SQL transforms from phlo.transform.sql and Phlo Transform workspaces",
+        description="SQL models from Phlo Transform workspaces",
         homepage="https://github.com/phlohouse/phlo-transform",
     )
 
 
 class TransformAssetProvider(AssetProviderPlugin):
-    """Expose transform declarations and compiled workspace models as assets."""
+    """Expose compiled workspace models as assets."""
 
     @property
     def metadata(self) -> PluginMetadata:

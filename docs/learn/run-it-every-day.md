@@ -72,7 +72,7 @@ After about half a minute, open [localhost:3001](http://localhost:3001). This al
 
 Open **Data** and choose `fct_sales`:
 
-![The page of the table fct_sales. Its last load worked, and it loads again on 24 December at 06:00. All 4 checks pass. Finance looks after it. Below are its first rows.](../images/learn-table.png)
+![The page of the table fct_sales. Its last load worked, and it loads again on 24 December at 06:00. All 4 checks pass. Finance looks after it. Below are its columns, with an example of what each holds.](../images/learn-table.png)
 
 These are the three questions that people have about a table: is it up to date, is it right, and who do I ask? You already gave the answers. They come from the `cron`, from the `@key` and `@not-null` lines, and from `@owner`.
 

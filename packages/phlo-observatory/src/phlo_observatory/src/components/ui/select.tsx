@@ -50,9 +50,10 @@ function Select<T extends string>({
         id={id}
         aria-label={ariaLabel}
         className={cn(
-          'flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg border border-input bg-card px-3 text-left text-sm text-foreground outline-none',
+          'flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg border border-input bg-card px-3 text-left text-sm lg:h-7 lg:px-2.5 lg:text-[13px] text-foreground outline-none',
           'disabled:cursor-not-allowed data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
-          size === 'sm' && 'h-7 rounded-md px-2 text-[12.5px]',
+          size === 'sm' &&
+            'h-7 rounded-md px-2 text-[12.5px] lg:h-6 lg:px-2 lg:text-[12.5px]',
           'focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary-soft',
           className,
         )}
@@ -74,7 +75,7 @@ function Select<T extends string>({
                 <SelectPrimitive.Item
                   key={o.value}
                   value={o.value}
-                  className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-[13.5px] outline-none select-none data-[highlighted]:bg-soft"
+                  className="flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] outline-none select-none data-[highlighted]:bg-soft"
                 >
                   <SelectPrimitive.ItemText className="flex-1">
                     {o.label}

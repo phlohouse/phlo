@@ -113,15 +113,15 @@ export function ColumnsTab({
   const changes = history ? schemaChanges(history.items) : []
   if (!asset.columns.length)
     return (
-      <div className="px-4 py-5 lg:px-8">
+      <div className="px-3 py-3 lg:p-4">
         <EmptyState title="Its columns aren’t known yet">
           They show up here once the table has loaded.
         </EmptyState>
       </div>
     )
   return (
-    <div className="grid min-h-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="flex min-w-0 flex-col gap-4 px-4 py-6 lg:px-8">
+    <div className="grid min-h-0 grid-cols-1 @4xl:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="flex min-w-0 flex-col gap-4 px-3 py-3 lg:p-4">
         {hidden?.masks.size ? <HiddenNotice hidden={hidden} /> : null}
         <DataTable
           label="Columns"
@@ -142,7 +142,7 @@ export function ColumnsTab({
           ]}
         />
       </div>
-      <SidePanel>
+      <SidePanel from="pane">
         <Heading level={3} size="label">
           How they changed
         </Heading>

@@ -1,5 +1,4 @@
-/** All runs: why some failed, each reason once, then who ran what and when. */
-import * as React from 'react'
+/** All runs: who ran what and when, and what happened to one of them beside the list. */
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { PlayIcon, XIcon } from 'lucide-react'
 import { z } from 'zod'
@@ -8,81 +7,104 @@ import {
   rangeSchema,
   runStateSchema,
 } from '@/lib/data/api/activity'
-import { clock, day, moment, span, useTimeZone } from '@/lib/time'
+import { runBars, stepSpan, stepTicks } from '@/lib/marks'
 import { rangeOptions, rangeWords } from '@/lib/range'
+import { clock, day, moment, span, useTimeZone } from '@/lib/time'
 import { useRefresh } from '@/lib/use-refresh'
-import { counted, number, tableName, teamName } from '@/lib/words'
-import { FactPanel, PageTitle, Panel } from '@/components/activity/panel'
-import { isRetrying, isStanding, standingCount } from '@/lib/reasons'
-import { ReasonTile, reasonStory } from '@/components/activity/reason'
-import { RunList, runName, stateLabel } from '@/components/activity/run-list'
+import { cn } from '@/lib/utils'
+import { counted, number, teamName } from '@/lib/words'
+import { RunPane } from '@/components/activity/run'
+import {
+  runName,
+  stateLabel,
+  stateMark,
+  useMoreRuns,
+} from '@/components/activity/run-list'
 import { SearchBox } from '@/components/activity/search-box'
-import { GridLegend, TeamGrid } from '@/components/activity/team-grid'
-import { PageBody, PageHeader } from '@/components/phlo/page'
+import { PageHeader } from '@/components/phlo/page'
 import { EmptyState, PageSkeleton } from '@/components/phlo/states'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { ColumnBars, StateMark } from '@/components/ui/marks'
+import { Said } from '@/components/ui/notice'
 import { Select } from '@/components/ui/select'
+import { ListPad, Split, usePicked } from '@/components/ui/split'
+import { DataTable, RowButton } from '@/components/ui/table'
 import { Segmented } from '@/components/ui/toggle-group'
-import { Heading } from '@/components/ui/heading'
-import type {
-  Activity,
-  ActivityRange,
-  FailureReason,
-  Upcoming,
-} from '@/lib/data/api/activity'
-import type { Env } from '@/lib/data/types'
+import type { Column } from '@/components/ui/table'
+import type { Activity, ActivityRun, RunState } from '@/lib/data/api/activity'
 
 const searchSchema = z.object({
   range: rangeSchema.catch('24h').default('24h'),
   state: runStateSchema.optional().catch(undefined),
   team: z.string().optional(),
+  reason: z.string().optional(),
   q: z.string().optional(),
   start: z.string().optional(),
   end: z.string().optional(),
+  /** The run beside the list. */
+  pick: z.string().optional().catch(undefined),
 })
+type RunsSearch = Partial<z.infer<typeof searchSchema>>
 
 export const Route = createFileRoute('/_app/runs/')({
   validateSearch: searchSchema,
-  loaderDeps: ({ search }) => search,
+  loaderDeps: ({ search: { pick: _pick, ...search } }) => search,
   loader: ({ deps }) => getRunsPage({ data: deps }),
+  staleTime: 10_000,
   head: () => ({ meta: [{ title: 'Runs · phlo' }] }),
   pendingComponent: PageSkeleton,
   component: RunsPage,
 })
 
-function title({ runs, reasons }: Activity, range: ActivityRange) {
-  const when = rangeWords[range]
-  if (runs.failed)
-    return `${counted(runs.failed, 'run')} failed ${when}, for ${counted(reasons.length, 'reason')}`
-  return runs.worked ? `No runs failed ${when}` : `Nothing ran ${when}`
+const unfiltered: RunsSearch = {
+  state: undefined,
+  team: undefined,
+  reason: undefined,
+  q: undefined,
+  start: undefined,
+  end: undefined,
 }
 
 function RunsPage() {
-  const { activity, runs, upcoming } = Route.useLoaderData()
+  const { activity, runs } = Route.useLoaderData()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
-  const zone = useTimeZone()
-  useRefresh(30)
-  const { env, range } = search
-  const set = (next: Partial<z.infer<typeof searchSchema>>) =>
+  const { pick, ...query } = search
+  const { env, range } = query
+  const listing = useMoreRuns(runs, query)
+  const set = (next: RunsSearch, replace = true) =>
     void navigate({
       search: (previous) => ({ ...previous, ...next }),
-      replace: true,
+      replace,
       resetScroll: false,
     })
-  const none = !activity.runs.worked && !activity.runs.failed
-  const busy = activity.runs.running + activity.runs.waiting
+  const narrow = (next: RunsSearch) => set({ pick: undefined, ...next })
+  const open = (id: string) => set({ pick: id }, pick !== undefined)
+  const picking = usePicked(listing.items, (run) => run.run_id, pick, open)
+  useRefresh(activity.runs.running ? 10 : 30)
+  const total = Object.values(activity.runs).reduce(
+    (sum, some) => sum + some,
+    0,
+  )
   return (
     <>
       <PageHeader
-        title="All runs"
+        title="Runs"
+        views={
+          <States
+            activity={activity}
+            total={total}
+            state={query.state}
+            onPick={narrow}
+          />
+        }
         actions={
           <>
             <Segmented
               aria-label="How far back to look"
               value={range}
               onValueChange={(value) =>
-                set({ range: value, start: undefined, end: undefined })
+                narrow({ range: value, start: undefined, end: undefined })
               }
               options={rangeOptions}
             />
@@ -92,320 +114,313 @@ function RunsPage() {
           </>
         }
       />
-      <PageBody className="lg:px-8 lg:py-7">
-        <PageTitle title={title(activity, range)}>
-          {activity.runs.failed
-            ? `${number(activity.runs.worked)} worked. Fix a reason once, then run everything it stopped again together.`
-            : none
-              ? 'Runs show up here as soon as something starts one.'
-              : `${number(activity.runs.worked)} worked.`}
-          {activity.complete
-            ? ''
-            : ' There were more runs than phlo keeps at hand, so the oldest are left out.'}
-        </PageTitle>
-        {activity.reasons.length ? (
-          <Reasons env={env} range={range} activity={activity} zone={zone} />
-        ) : null}
-        {none && !busy ? (
-          <EmptyState title="Nothing has run here yet">
-            Start a job, or open a table and choose Run.
-          </EmptyState>
-        ) : (
+      <Split
+        picked={pick !== undefined}
+        list={
           <>
-            {activity.teams.length ? (
-              <Panel className="flex flex-col gap-3.5 p-4 lg:p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Heading level={3}>
-                    Every run, by team and {range === '24h' ? 'hour' : 'day'}
-                  </Heading>
-                  <GridLegend />
-                </div>
-                <TeamGrid
-                  activity={activity}
-                  zone={zone}
-                  picked={search}
-                  onPick={(pick) =>
-                    set(
-                      pick.team === search.team && pick.start === search.start
-                        ? { team: undefined, start: undefined, end: undefined }
-                        : { start: undefined, end: undefined, ...pick },
-                    )
-                  }
-                />
-              </Panel>
-            ) : null}
-            <Now
-              env={env}
-              activity={activity}
-              upcoming={upcoming}
-              zone={zone}
+            <Over activity={activity} search={query} onPick={narrow} />
+            <Filters activity={activity} search={query} onPick={narrow} />
+            {activity.complete ? null : (
+              <Said tone="info" className="border-b border-line px-3 py-1.5">
+                There were more runs than phlo keeps at hand, so the oldest are
+                left out.
+              </Said>
+            )}
+            <RunRows
+              total={runs.total}
+              listing={listing}
+              now={activity.observed_at}
+              picked={picking.id}
+              onPick={open}
+              empty={
+                total
+                  ? 'No runs match.'
+                  : `Nothing ran ${rangeWords[range]}. Runs show up here as soon as something starts one.`
+              }
             />
-            <Panel aria-labelledby="runs-heading">
-              <div className="flex flex-wrap items-center gap-2.5 p-4">
-                <Heading level={3} id="runs-heading" className="mr-auto">
-                  Runs
-                </Heading>
-                {search.start ? (
-                  <Button
-                    variant="secondary"
-                    onClick={() => set({ start: undefined, end: undefined })}
-                  >
-                    {day(search.start, zone)}, {clock(search.start, zone)}
-                    {search.end ? ` to ${clock(search.end, zone)}` : ''}
-                    <XIcon aria-label="Show every time" />
-                  </Button>
-                ) : null}
-                <SearchBox
-                  key={range}
-                  value={search.q ?? ''}
-                  onChange={(q) => set({ q: q || undefined })}
-                />
-                <Select
-                  aria-label="Team"
-                  className="w-[150px]"
-                  value={search.team ?? ''}
-                  onValueChange={(team) => set({ team: team || undefined })}
-                  options={[
-                    { value: '', label: 'All teams' },
-                    ...activity.teams
-                      .map(({ team }) => ({
-                        value: team,
-                        label: teamName(team),
-                      }))
-                      .sort((a, b) => a.label.localeCompare(b.label)),
-                  ]}
-                />
-                <Select
-                  aria-label="Result"
-                  className="w-[130px]"
-                  value={search.state ?? ''}
-                  onValueChange={(state) => set({ state: state || undefined })}
-                  options={[
-                    { value: '', label: 'Any result' },
-                    ...runStateSchema.options.map((state) => ({
-                      value: state,
-                      label: stateLabel[state],
-                    })),
-                  ]}
-                />
-              </div>
-              <RunList
-                key={JSON.stringify(search)}
-                first={runs}
-                query={search}
-                zone={zone}
-              />
-            </Panel>
           </>
-        )}
-      </PageBody>
+        }
+        detail={
+          picking.id === undefined ? (
+            <EmptyState
+              className="m-6"
+              title={total ? 'No runs match' : 'Nothing has run here yet'}
+              action={
+                total ? (
+                  <Button variant="link" onClick={() => narrow(unfiltered)}>
+                    Show every run
+                  </Button>
+                ) : undefined
+              }
+            >
+              {total
+                ? null
+                : 'Start a job, or open a table and choose Update now.'}
+            </EmptyState>
+          ) : (
+            <RunPane
+              key={picking.id}
+              env={env}
+              id={picking.id}
+              previous={picking.previous}
+              next={picking.next}
+              onBack={() => set({ pick: undefined })}
+            />
+          )
+        }
+      />
     </>
   )
 }
 
-const shownReasons = 8
-
-function Reasons({
-  env,
-  range,
-  activity,
-  zone,
+/** All runs, or those that went one way. */
+function States({
+  activity: { runs },
+  total,
+  state,
+  onPick,
 }: {
-  env: Env
-  range: ActivityRange
   activity: Activity
-  zone: string
+  total: number
+  state?: RunState
+  onPick: (next: RunsSearch) => void
 }) {
-  const [all, setAll] = React.useState(false)
-  const reasons = all
-    ? activity.reasons
-    : activity.reasons.slice(0, shownReasons)
+  const shown = runStateSchema.options.filter(
+    (each) =>
+      each === state || each === 'failed' || (each !== 'worked' && runs[each]),
+  )
   return (
-    <Panel aria-label="Why runs failed" className="px-4 lg:px-5">
-      <ul className="m-0 list-none p-0">
-        {reasons.map((reason, index) => (
-          <ReasonRow
-            key={reason.id}
-            env={env}
-            range={range}
-            reason={reason}
-            zone={zone}
-            now={activity.observed_at}
-            first={index === 0 && isStanding(reason)}
-          />
-        ))}
-      </ul>
-      {activity.reasons.length > shownReasons ? (
+    <Segmented
+      aria-label="Which runs to show"
+      value={state ?? 'all'}
+      onValueChange={(value) =>
+        onPick({ state: value === 'all' ? undefined : value })
+      }
+      options={[
+        { value: 'all', label: `All ${number(total)}` },
+        ...shown.map((each) => ({
+          value: each,
+          label: `${stateLabel[each]} ${number(runs[each])}`,
+        })),
+      ]}
+    />
+  )
+}
+
+type ListProps = {
+  activity: Activity
+  search: Omit<z.infer<typeof searchSchema>, 'pick'>
+  onPick: (next: RunsSearch) => void
+}
+
+/** How many runs there were over the time looked at, and how many of them failed. */
+function Over({ activity, search, onPick }: ListProps) {
+  const zone = useTimeZone()
+  const steps = {
+    since: activity.buckets_since,
+    seconds: activity.bucket_seconds,
+  }
+  const start = search.start && Date.parse(search.start)
+  const picked = activity.buckets.findIndex(
+    (_, index) => Date.parse(stepSpan(steps, index).start) === start,
+  )
+  return (
+    <ListPad className="border-b border-line">
+      <ColumnBars
+        label={`Runs ${rangeWords[search.range]}`}
+        tone="quiet"
+        className="h-8"
+        bars={runBars(activity.buckets, steps, zone)}
+        ticks={stepTicks(activity.buckets.length, steps, zone)}
+        picked={picked}
+        onPick={(index) =>
+          onPick(
+            index === picked
+              ? { start: undefined, end: undefined }
+              : stepSpan(steps, index),
+          )
+        }
+      />
+    </ListPad>
+  )
+}
+
+function Filters({ activity, search, onPick }: ListProps) {
+  const zone = useTimeZone()
+  return (
+    <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-line px-3 py-1.5">
+      <SearchBox
+        key={search.range}
+        value={search.q ?? ''}
+        onChange={(q) => onPick({ q: q || undefined })}
+        className="w-full min-w-32 sm:flex-1"
+      />
+      <Select
+        aria-label="Team"
+        className="w-[112px]"
+        value={search.team ?? ''}
+        onValueChange={(team) => onPick({ team: team || undefined })}
+        options={[
+          { value: '', label: 'Every team' },
+          ...activity.teams
+            .map(({ team }) => ({ value: team, label: teamName(team) }))
+            .sort((a, b) => a.label.localeCompare(b.label)),
+        ]}
+      />
+      {activity.reasons.length || search.reason ? (
+        <Select
+          aria-label="Why it failed"
+          className="w-[128px]"
+          value={search.reason ?? ''}
+          onValueChange={(reason) => onPick({ reason: reason || undefined })}
+          options={[
+            { value: '', label: 'Any reason' },
+            ...activity.reasons.map((reason) => ({
+              value: reason.id,
+              label: `${reason.title}, ${number(reason.run_count)}`,
+            })),
+          ]}
+        />
+      ) : null}
+      {search.start ? (
         <Button
-          variant="link"
-          onClick={() => setAll((before) => !before)}
-          className="py-3"
+          variant="secondary"
+          onClick={() => onPick({ start: undefined, end: undefined })}
         >
-          {all
-            ? 'Show fewer'
-            : `Show ${counted(activity.reasons.length - shownReasons, 'more reason')}`}
+          {day(search.start, zone)}, {clock(search.start, zone)}
+          {search.end ? ` to ${clock(search.end, zone)}` : ''}
+          <XIcon aria-label="Show every time" />
         </Button>
       ) : null}
-    </Panel>
-  )
-}
-
-function whereItFailed(reason: FailureReason) {
-  if (!reason.stopped_count) return reasonStory(reason)
-  const [only, ...others] = reason.teams
-  if (reason.affected.length === 1 && only?.count === 1)
-    return `Only ${tableName(reason.affected[0] ?? '')} is affected.`
-  if (only && !others.length) return `All in ${teamName(only.team)}.`
-  const shown = reason.teams.slice(0, 4)
-  const rest = reason.teams.length - shown.length
-  return `${shown.map((row) => `${teamName(row.team)} ${row.count}`).join(', ')}${rest ? ` and ${counted(rest, 'more team')}` : ''}.`
-}
-
-function ReasonRow({
-  env,
-  range,
-  reason,
-  zone,
-  now,
-  first,
-}: {
-  env: Env
-  range: ActivityRange
-  reason: FailureReason
-  zone: string
-  now: string
-  first: boolean
-}) {
-  const fixed = !isStanding(reason)
-  const stopped = standingCount(reason)
-  const since = moment(reason.first_failed_at, zone, now)
-  return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line py-3.5 first:border-t-0">
-      <ReasonTile kind={reason.kind} fixed={fixed} />
-      <div className="min-w-0 flex-1 basis-[220px]">
-        <div className="text-[13px] font-medium break-words">
-          {reason.title}
-        </div>
-        <div className="text-[12.5px] text-muted-foreground">
-          {fixed
-            ? `Working again since. It first failed at ${since}.`
-            : isRetrying(reason)
-              ? reasonStory(reason)
-              : `${reason.run_count > 1 ? 'Since' : 'At'} ${since}. ${whereItFailed(reason)}`}
-        </div>
-      </div>
-      <span className="text-[13px] tabular-nums">
-        {counted(reason.run_count, 'run')}
-      </span>
-      <Link
-        to="/runs/causes/$causeId"
-        params={{ causeId: reason.id }}
-        search={{ env, range }}
-        aria-label={`Open: ${reason.title}`}
-        className={buttonVariants({
-          variant: first ? 'default' : 'outline',
-          className: 'min-w-[88px]',
-        })}
-      >
-        {first && stopped > 1 ? `See all ${number(stopped)}` : 'Open'}
-      </Link>
-    </li>
-  )
-}
-
-function Now({
-  env,
-  activity,
-  upcoming,
-  zone,
-}: {
-  env: Env
-  activity: Activity
-  upcoming: Upcoming | null
-  zone: string
-}) {
-  const { running, waiting } = activity.runs
-  const slow = activity.running.filter((run) => run.slow)
-  const slowest = slow[0]
-  const oldest = activity.running.at(0)
-  return (
-    <div className="grid gap-4 md:grid-cols-3">
-      <FactPanel
-        label="Running now"
-        env={env}
-        fact={
-          running || waiting
-            ? `${number(running)}${waiting ? `, with ${number(waiting)} waiting` : ''}`
-            : 'Nothing'
-        }
-      >
-        {oldest ? (
-          <p className="m-0 truncate text-[12.5px] text-muted-foreground">
-            <Link
-              to="/runs/$runId"
-              params={{ runId: oldest.run_id }}
-              search={{ env }}
-            >
-              {runName({ ...oldest, job_id: 'A job' })}
-            </Link>
-            {oldest.doing ? `: ${oldest.doing}` : ''},{' '}
-            {span(oldest.elapsed_seconds)} so far
-          </p>
-        ) : null}
-      </FactPanel>
-      <FactPanel
-        label="Slower than usual"
-        env={env}
-        fact={
-          slowest
-            ? `${runName({ ...slowest, job_id: 'A job' })}, ${span(slowest.elapsed_seconds)}`
-            : 'Nothing'
-        }
-      >
-        {slowest?.usual_seconds != null ? (
-          <p className="m-0 text-[12.5px] text-muted-foreground">
-            It usually takes {span(slowest.usual_seconds)}
-            {slow.length > 1 ? `. ${counted(slow.length - 1, 'more')}` : ''}
-          </p>
-        ) : null}
-      </FactPanel>
-      <ComingUp env={env} upcoming={upcoming} zone={zone} />
     </div>
   )
 }
 
-function ComingUp({
-  env,
-  upcoming,
-  zone,
+const runColumns = (
+  zone: string,
+  now: string,
+  picked: string | undefined,
+  onPick: (id: string) => void,
+): Array<Column<ActivityRun>> => [
+  {
+    key: 'result',
+    head: 'Result',
+    width: '86px',
+    className: (run) => run.state === 'failed' && 'text-bad-text',
+    cell: (run) => (
+      <span className="flex items-center gap-2">
+        <StateMark tone={stateMark[run.state]} />
+        {stateLabel[run.state]}
+      </span>
+    ),
+  },
+  {
+    key: 'tables',
+    head: 'Tables',
+    title: (run) => run.tables.join(', ') || run.job_id,
+    className: 'max-lg:flex-1',
+    cell: (run) => (
+      <RowButton
+        onClick={() => onPick(run.run_id)}
+        aria-current={run.run_id === picked ? 'true' : undefined}
+        className={cn(run.tables.length && 'font-mono text-[12.5px]')}
+      >
+        {runName(run)}
+        {run.partition ? (
+          <span className="font-sans text-muted-foreground">
+            {' '}
+            for {run.partition}
+          </span>
+        ) : null}
+      </RowButton>
+    ),
+  },
+  {
+    key: 'team',
+    head: 'Team',
+    width: '88px',
+    phone: 'hide',
+    title: (run) => run.teams.map(teamName).join(', '),
+    className: 'text-text-3',
+    cell: (run) => run.teams.map(teamName).join(', '),
+  },
+  {
+    key: 'at',
+    head: 'At',
+    width: '64px',
+    kind: 'number',
+    title: (run) =>
+      `${day(run.created_at, zone)}, ${clock(run.created_at, zone)}`,
+    className: 'text-text-3',
+    cell: (run) =>
+      // Within a day the clock says enough.
+      Date.parse(now) - Date.parse(run.created_at) < 86_400_000
+        ? clock(run.created_at, zone)
+        : moment(run.created_at, zone, now).split(',')[0],
+  },
+  {
+    key: 'took',
+    head: 'Took',
+    width: '74px',
+    kind: 'number',
+    className: 'text-text-3',
+    cell: (run) =>
+      run.duration_seconds === null ? '' : span(run.duration_seconds),
+  },
+]
+
+function RunRows({
+  total,
+  listing,
+  now,
+  picked,
+  onPick,
+  empty,
 }: {
-  env: Env
-  upcoming: Upcoming | null
-  zone: string
+  total: number
+  listing: ReturnType<typeof useMoreRuns>
+  now: string
+  picked: string | undefined
+  onPick: (id: string) => void
+  empty: string
 }) {
+  const zone = useTimeZone()
+  const { items, more, busy, error } = listing
   return (
-    <FactPanel
-      label="Coming up"
-      to="/pipelines"
-      env={env}
-      fact={
-        !upcoming
-          ? 'Schedules could not be read'
-          : upcoming.count
-            ? `${counted(upcoming.count, 'load')} by ${clock(upcoming.until, zone)}`
-            : 'Nothing in the next hour'
+    <DataTable
+      label="Runs"
+      stacks
+      fills
+      rows={items}
+      rowKey={(run) => run.run_id}
+      isSelected={(run) => run.run_id === picked}
+      columns={runColumns(zone, now, picked, onPick)}
+      empty={empty}
+      footer={
+        <>
+          <span aria-live="polite">
+            {items.length < total
+              ? `${number(items.length)} of ${counted(total, 'run')}`
+              : counted(total, 'run')}
+          </span>
+          {error ? (
+            <Said tone="bad" as="span">
+              {error}
+            </Said>
+          ) : null}
+          {more ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className="ml-auto"
+              disabled={busy}
+              onClick={more}
+            >
+              {busy ? 'Reading…' : 'Show more'}
+            </Button>
+          ) : null}
+        </>
       }
-    >
-      {upcoming?.next_at ? (
-        <p className="m-0 truncate text-[12.5px] text-muted-foreground">
-          Next at {clock(upcoming.next_at, zone)}:{' '}
-          {upcoming.next.map(tableName).join(', ')}
-        </p>
-      ) : upcoming?.paused ? (
-        <p className="m-0 text-[12.5px] text-muted-foreground">
-          {counted(upcoming.paused, 'schedule')} switched off
-        </p>
-      ) : null}
-    </FactPanel>
+    />
   )
 }

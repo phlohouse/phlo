@@ -9,12 +9,13 @@ the run journal.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import binascii
 import json
 import statistics
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from collections.abc import Collection
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from typing import Annotated, Any
@@ -22,20 +23,25 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from croniter import CroniterError, croniter
 from fastapi import APIRouter, HTTPException, Query, Request
+from phlo.logging import get_logger
 from pydantic import AwareDatetime, Field
 
+from phlo_api import lookup
 from phlo_api.activity import (
     LISTED_TABLES,
     USUAL_AT_LEAST,
     USUAL_RUNS,
+    ActivityBucket,
     ActivityRun,
     FailureReason,
+    Grid,
     Hours,
     ReasonDetail,
     ReasonTable,
     RunState,
     Scene,
     SeenRun,
+    Stop,
     TableStanding,
     downstream,
     failure_reasons,
@@ -44,13 +50,21 @@ from phlo_api.activity import (
 from phlo_api.api import operation_controls, v1_jobs
 from phlo_api.api.v1 import _target
 from phlo_api.api.v1_jobs import Run
-from phlo_api.errors import NotFoundError, PhloApiError
+from phlo_api.errors import (
+    BackendUnavailableError,
+    BadGatewayError,
+    NotFoundError,
+    PhloApiError,
+)
 from phlo_api.observatory_api import run_action_contract
 from phlo_api.v1_contract import Environment, WireModel
 
+logger = get_logger(__name__)
 router = APIRouter(tags=["v1 activity"])
 
 _AHEAD = timedelta(hours=1)
+_DAY_AHEAD = timedelta(days=1)
+_LISTED_TURNS = 10
 # Something that runs less often than this has no next time worth showing.
 _FAR_AHEAD = timedelta(days=366)
 _MOST_TURNS = 60
@@ -96,11 +110,6 @@ class RunCounts(WireModel):
     cancelled: int = Field(ge=0)
 
 
-class ActivityBucket(WireModel):
-    runs: int = Field(ge=0)
-    failed: int = Field(ge=0)
-
-
 class TeamActivity(WireModel):
     team: str
     runs: int = Field(ge=0)
@@ -127,21 +136,32 @@ class Activity(WireModel):
     # False when there were more runs than are kept, so counts are of the latest.
     complete: bool
     runs: RunCounts
+    # Every run, by when it was asked for.
+    buckets: list[ActivityBucket]
     tables: TableCounts
     reasons: list[FailureReason]
     teams: list[TeamActivity]
     running: list[RunningRun]
 
 
+class UpcomingTurn(WireModel):
+    """What schedules load at one moment."""
+
+    at: AwareDatetime
+    count: int = Field(ge=1)
+    # A few of the names.
+    names: list[str]
+
+
 class Upcoming(WireModel):
-    """The runs that schedules start by themselves before ``until``."""
+    """What schedules load by themselves."""
 
     env: Environment
     until: AwareDatetime
+    # How many loads start before ``until``.
     count: int = Field(ge=0)
-    next_at: AwareDatetime | None
-    # What starts next, a few names when several start together.
-    next: list[str]
+    # What starts first within a day, also when that is after ``until``.
+    turns: list[UpcomingTurn]
     # Schedules that start nothing because they are switched off.
     paused: int = Field(ge=0)
 
@@ -177,29 +197,7 @@ def _table_counts(scene: Scene) -> TableCounts:
     )
 
 
-@dataclass(frozen=True, slots=True)
-class _Grid:
-    """The columns runs are counted in: whole hours, quarters of a day, or days."""
-
-    start: datetime
-    width: int
-    count: int
-
-    @classmethod
-    def over(cls, scene: Scene, hours: int) -> _Grid:
-        # The first column starts before ``since``, so every run is in the
-        # column its clock time says: a whole day touches 25 clock hours.
-        width = 3600 if hours <= 24 else 6 * 3600 if hours <= 168 else 24 * 3600
-        first = scene.since.timestamp() // width * width
-        last = scene.observed_at.timestamp() // width * width
-        return cls(datetime.fromtimestamp(first, UTC), width, int((last - first) // width) + 1)
-
-    def column(self, moment: datetime) -> int:
-        # A run may have been created just after the scene was observed.
-        return min(int((moment - self.start).total_seconds() // self.width), self.count - 1)
-
-
-def _team_activity(scene: Scene, columns: _Grid) -> list[TeamActivity]:
+def _team_activity(scene: Scene, columns: Grid) -> list[TeamActivity]:
     grid: dict[str, list[list[int]]] = defaultdict(lambda: [[0, 0] for _ in range(columns.count)])
     totals: Counter[str] = Counter()
     for seen in scene.runs:
@@ -258,7 +256,7 @@ async def v1_activity(request: Request, env: Environment = Query(), hours: Hours
     target = _target(request, env, allowed_query=allowed)
     scene = await read_scene(request, env, target, hours, allowed)
     states = Counter(seen.state for seen in scene.runs)
-    columns = _Grid.over(scene, hours)
+    columns = Grid.over(scene)
     return Activity(
         env=env,
         observed_at=scene.observed_at,
@@ -273,6 +271,7 @@ async def v1_activity(request: Request, env: Environment = Query(), hours: Hours
             waiting=states["waiting"],
             cancelled=states["cancelled"],
         ),
+        buckets=columns.count_runs((seen, seen.state == "failed") for seen in scene.runs),
         tables=_table_counts(scene),
         reasons=[reason for reason, _ in failure_reasons(scene)],
         teams=_team_activity(scene, columns),
@@ -303,6 +302,21 @@ async def v1_activity_tables(
     return StandingTables(env=env, total=len(found), items=found[:limit])
 
 
+def _reason_table(scene: Scene, asset: str, stop: Stop, uses: int) -> ReasonTable:
+    known = scene.tables.get(asset)
+    return ReasonTable(
+        asset_id=asset,
+        team=scene.team(asset),
+        state=stop.state,
+        run_id=stop.seen.run.run_id,
+        failed_at=stop.seen.moment,
+        last_worked_at=scene.updated_at(asset) if known else scene.last_worked.get(asset),
+        layer=known.layer if known else None,
+        description=known.description if known else None,
+        uses=uses,
+    )
+
+
 @router.get("/run-activity/reasons/{reason_id}", response_model=ReasonDetail)
 async def v1_activity_reason(
     request: Request, reason_id: str, env: Environment = Query(), hours: Hours = 24
@@ -316,23 +330,23 @@ async def v1_activity_reason(
         raise NotFoundError("Nothing failed for this reason in the chosen time.")
     reason, stops = match
     standing = {asset for asset, stop in stops.items() if stop.state != "recovered"}
+    uses, next_at = await asyncio.gather(
+        lookup.uses(scene.tables, env, target), next_load(request, env, standing, allowed)
+    )
     tables = [
-        ReasonTable(
-            asset_id=asset,
-            team=scene.team(asset),
-            state=stop.state,
-            run_id=stop.seen.run.run_id,
-            failed_at=stop.seen.moment,
-            last_worked_at=scene.last_worked.get(asset),
-        )
-        for asset, stop in sorted(stops.items())
+        _reason_table(scene, asset, stop, uses[asset])
+        for asset, stop in sorted(stops.items(), key=lambda item: (-uses[item[0]], item[0]))
     ]
+    columns = Grid.over(scene)
     retry = {
         stop.seen.run.run_id: None for stop in stops.values() if stop.state in {"failed", "held"}
     } | {job.run_id: None for job in reason.jobs if job.state == "failed"}
     return ReasonDetail(
         **reason.model_dump(),
         env=env,
+        buckets_since=columns.start,
+        bucket_seconds=columns.width,
+        next_at=next_at,
         tables=tables,
         retry_run_ids=list(retry),
         downstream_count=sum(
@@ -433,12 +447,19 @@ def _turns(
 
 
 async def next_load(
-    request: Request, env: Environment, asset: str, allowed: frozenset[str]
+    request: Request, env: Environment, tables: Collection[str], allowed: frozenset[str]
 ) -> datetime | None:
-    """When a schedule next loads this table, or ``None`` when nothing starts it on a clock."""
-    _, repositories, assets = await v1_jobs._job_data(request, env, allowed)
+    """When a schedule next loads any of these tables, or ``None`` when that is not known."""
+    try:
+        _, repositories, assets = await v1_jobs._job_data(request, env, allowed)
+    except (BackendUnavailableError, BadGatewayError, NotFoundError):
+        # Not every orchestrator says when it starts what. How the tables are doing still counts.
+        logger.info("next_load_not_known", tables=len(tables), exc_info=True)
+        return None
     jobs = {
-        job for (_, job), keys in assets.items() if asset in {"/".join(parts) for parts in keys}
+        job
+        for (_, job), keys in assets.items()
+        if not {"/".join(parts) for parts in keys}.isdisjoint(tables)
     }
     now = datetime.now(UTC)
     turns: list[datetime] = []
@@ -448,7 +469,7 @@ async def next_load(
         if schedule.kind == "schedule":
             crons = [(schedule.cron, schedule.timezone)] if schedule.job_id in jobs else []
         else:
-            crons = [(own.cron, own.timezone) for own in schedule.assets if own.asset_id == asset]
+            crons = [(own.cron, own.timezone) for own in schedule.assets if own.asset_id in tables]
         for cron, timezone in crons:
             if cron:
                 turns += _turns(cron, timezone, now, now + _FAR_AHEAD, most=1)
@@ -457,28 +478,37 @@ async def next_load(
 
 @router.get("/run-activity/upcoming", response_model=Upcoming)
 async def v1_activity_upcoming(request: Request, env: Environment = Query()) -> Upcoming:
-    """What schedules start in the next hour."""
-    _, repositories, _ = await v1_jobs._job_data(request, env, frozenset({"env"}))
+    """What schedules load in the next hour, and what comes first within a day."""
+    _, repositories, assets = await v1_jobs._job_data(request, env, frozenset({"env"}))
+    tables: dict[str, set[str]] = defaultdict(set)
+    for (_, job), keys in assets.items():
+        tables[job].update("/".join(parts) for parts in keys)
     schedules = v1_jobs._schedules(repositories)
     now = datetime.now(UTC)
-    turns: list[tuple[datetime, str]] = []
+    turns: dict[datetime, set[str]] = defaultdict(set)
     for schedule in schedules:
         if schedule.status != "RUNNING":
             continue
         if schedule.kind == "schedule":
-            crons = [(schedule.id, schedule.cron, schedule.timezone)]
+            # A job that loads no tables goes by its own name.
+            loads = tables.get(schedule.job_id) or {schedule.id}
+            crons = [(name, schedule.cron, schedule.timezone) for name in loads]
         else:
             crons = [(asset.asset_id, asset.cron, asset.timezone) for asset in schedule.assets]
         for name, cron, timezone in crons:
-            if cron:
-                turns += [(turn, name) for turn in _turns(cron, timezone, now, now + _AHEAD)]
-    first = min((turn for turn, _ in turns), default=None)
+            if not cron:
+                continue
+            soon = _turns(cron, timezone, now, now + _AHEAD)
+            for turn in soon or _turns(cron, timezone, now, now + _DAY_AHEAD, most=1):
+                turns[turn].add(name)
     return Upcoming(
         env=env,
         until=now + _AHEAD,
-        count=len(turns),
-        next_at=first,
-        next=sorted(name for turn, name in turns if turn == first)[:LISTED_TABLES],
+        count=sum(len(names) for turn, names in turns.items() if turn < now + _AHEAD),
+        turns=[
+            UpcomingTurn(at=turn, count=len(names), names=sorted(names)[:LISTED_TABLES])
+            for turn, names in sorted(turns.items())[:_LISTED_TURNS]
+        ],
         paused=sum(schedule.status != "RUNNING" for schedule in schedules),
     )
 
@@ -511,6 +541,10 @@ async def v1_activity_runs(
     team: Annotated[str | None, Query(max_length=512)] = None,
     reason: Annotated[str | None, Query(max_length=64)] = None,
     q: Annotated[str | None, Query(max_length=512)] = None,
+    subject: Annotated[
+        str | None,
+        Query(max_length=512, description="The exact name of a job, or of a table it loads."),
+    ] = None,
     start: AwareDatetime | None = None,
     end: AwareDatetime | None = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
@@ -518,7 +552,19 @@ async def v1_activity_runs(
 ) -> ActivityRunPage:
     """Search the runs, newest first."""
     allowed = frozenset(
-        {"env", "hours", "state", "team", "reason", "q", "start", "end", "limit", "cursor"}
+        {
+            "env",
+            "hours",
+            "state",
+            "team",
+            "reason",
+            "q",
+            "subject",
+            "start",
+            "end",
+            "limit",
+            "cursor",
+        }
     )
     target = _target(request, env, allowed_query=allowed)
     after = _decode_after(cursor)
@@ -530,6 +576,7 @@ async def v1_activity_runs(
         if (state is None or seen.state == state)
         and (team is None or team in scene.teams(seen.tables))
         and (reason is None or any(item.id == reason for item in seen.why))
+        and (subject is None or subject == seen.run.job_id or subject in seen.tables)
         and (start is None or seen.run.created_at >= start)
         and (end is None or seen.run.created_at < end)
         and (

@@ -357,7 +357,7 @@ export function ReadFile({ env, upload }: { env: Env; upload: CsvUpload }) {
   )
   if (upload.parse_errors.length || !rows)
     return (
-      <div className="flex flex-col items-start gap-4 px-4 py-6 lg:px-8">
+      <div className="flex flex-col items-start gap-4 px-3 py-3 lg:p-4">
         <PageTitle title={`phlo can’t read ${upload.filename}`}>
           Nothing was saved. Correct this in the file, then choose it again.
         </PageTitle>

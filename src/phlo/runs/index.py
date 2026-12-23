@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import threading
 from collections import deque
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -38,6 +38,8 @@ class TableResult:
     asset: str
     status: str
     duration_ms: float | None = None
+    # How many rows it wrote, where the load said so.
+    rows: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,10 +66,22 @@ class _File:
     rest: bytes = b""
 
 
-def _record(run_id: str, events: Iterable[Mapping[str, Any]]) -> RunRecord:
+def _rows_written(events: Iterable[Mapping[str, Any]]) -> dict[str, int]:
+    """The rows each table was given, from the last thing said about each."""
+    found = {}
+    for event in events:
+        rows = (event.get("attributes") or {}).get("rows_out")
+        asset = (event.get("correlation") or {}).get("asset_key")
+        if event.get("event") == "asset.materialize" and asset and isinstance(rows, int):
+            found[asset] = rows
+    return found
+
+
+def _record(run_id: str, events: Sequence[Mapping[str, Any]]) -> RunRecord:
     tree = build_run_tree(run_id, events)
+    rows = _rows_written(events)
     tables = tuple(
-        TableResult(asset, part.status, part.last.node.duration_ms)
+        TableResult(asset, part.status, part.last.node.duration_ms, rows.get(asset))
         for step in tree.steps
         for asset in step.assets
         # A step of a job that builds no table goes by its own name.

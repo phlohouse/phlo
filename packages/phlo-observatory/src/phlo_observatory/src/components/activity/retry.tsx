@@ -110,7 +110,7 @@ type Asked = {
   nameOf: (runId: string) => string
 }
 
-function useRetries({ env, reasonId, runIds, nameOf }: Asked) {
+export function useRetries({ env, reasonId, runIds, nameOf }: Asked) {
   const router = useRouter()
   const [trial, setTrial] = React.useState<Trial>({ step: 'ready' })
   const [rest, setRest] = React.useState<Rest>({ step: 'ready' })
@@ -183,12 +183,14 @@ function useRetries({ env, reasonId, runIds, nameOf }: Asked) {
   return { names, trial, rest, error, tryOne, runAll }
 }
 
+export type Retries = ReturnType<typeof useRetries>
+
 /**
  * Tries one run before the rest. When a source is still broken, one more
  * failure says so just as well as hundreds do.
  */
-export function RetryAll(asked: Asked) {
-  const { names, trial, rest, error, tryOne, runAll } = useRetries(asked)
+export function RetryButtons({ retries }: { retries: Retries }) {
+  const { names, trial, rest, tryOne, runAll } = retries
   const ids = [...names.keys()]
   const [tried] = names
   if (!tried) return null
@@ -201,34 +203,49 @@ export function RetryAll(asked: Asked) {
   const showRest =
     rest.step !== 'started' && remaining.length > (worked ? 0 : 1)
   return (
-    <div className="flex flex-col gap-2.5">
-      <div className="flex flex-wrap items-center gap-2.5">
-        {!worked && rest.step === 'ready' ? (
-          <ActionButton
-            operation="v1_run_retry"
-            actionContext={context}
-            disabled={trying}
-            onClick={() => void tryOne(first)}
-          >
-            <RotateCwIcon />
-            {trying ? `Trying ${name}…` : tryLabel(ids.length, trial)}
-          </ActionButton>
-        ) : null}
-        {showRest ? (
-          <ActionButton
-            operation="v1_run_retry"
-            actionContext={context}
-            variant={worked ? 'default' : 'outline'}
-            disabled={trying || rest.step === 'starting'}
-            onClick={() => void runAll(remaining)}
-          >
-            {rest.step === 'starting'
-              ? `Starting ${number(rest.done)} of ${number(rest.total)}…`
-              : restLabel(remaining.length, worked)}
-          </ActionButton>
-        ) : null}
-      </div>
-      <Progress env={asked.env} name={name} trial={trial} rest={rest} />
+    <>
+      {showRest ? (
+        <ActionButton
+          operation="v1_run_retry"
+          actionContext={context}
+          variant={worked ? 'default' : 'outline'}
+          disabled={trying || rest.step === 'starting'}
+          onClick={() => void runAll(remaining)}
+        >
+          {rest.step === 'starting'
+            ? `Starting ${number(rest.done)} of ${number(rest.total)}…`
+            : restLabel(remaining.length, worked)}
+        </ActionButton>
+      ) : null}
+      {!worked && rest.step === 'ready' ? (
+        <ActionButton
+          operation="v1_run_retry"
+          actionContext={context}
+          disabled={trying}
+          onClick={() => void tryOne(first)}
+        >
+          <RotateCwIcon />
+          {trying ? `Trying ${name}…` : tryLabel(ids.length, trial)}
+        </ActionButton>
+      ) : null}
+    </>
+  )
+}
+
+/** How far starting them again is. Nothing until someone asks for it. */
+export function RetryProgress({
+  env,
+  retries,
+}: {
+  env: Env
+  retries: Retries
+}) {
+  const { names, trial, rest, error } = retries
+  const [name = ''] = names.values()
+  if (trial.step === 'ready' && rest.step === 'ready' && !error) return null
+  return (
+    <div className="flex shrink-0 flex-col gap-1 border-b border-line bg-info-soft px-3 py-1.5 empty:hidden">
+      <Progress env={env} name={name} trial={trial} rest={rest} />
       {rest.step === 'started' ? <NotStarted problems={rest.problems} /> : null}
       {error ? <Said tone="bad">{error}</Said> : null}
     </div>

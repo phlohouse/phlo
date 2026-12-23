@@ -81,7 +81,7 @@ function MapPage() {
         }
       />
       <div className="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:overflow-hidden">
-        <div className="flex min-w-0 flex-col gap-5 p-4 lg:overflow-y-auto lg:px-8 lg:py-7">
+        <div className="flex min-w-0 flex-col gap-5 p-4 lg:overflow-y-auto lg:px-4 lg:py-7">
           <PageTitle
             title={
               map.depends
