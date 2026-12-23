@@ -277,8 +277,8 @@ uv run phlo services add observatory
 
 Then open `http://localhost:3001`:
 
-- **Home** says what needs someone now: each problem once, with how many tables it stopped.
-- **Runs** puts failed runs together by what broke. If 30 tables failed because one source was down, that is one line, not 30.
+- **Home** says what needs someone now: each problem once, with how many tables it stopped. Pick one to see when it began, what it said and what to do.
+- **Runs** lists every run. **Failed** puts them together by what broke. If 30 tables failed because one source was down, that is one line, not 30.
 - Open a problem to see its tables, what it said and what to do. Once you have fixed it, choose **Try one first**. If that table loads, choose **Run the other 29**.
 - Open a run to read its log across the whole page. It opens at the error. You can search it, show only the problems, or follow it while it runs.
 - **Runs → Logs** is `phlo logs` in the browser. It reads every run and service together, hides what they always write, and counts lines that say the same thing.
@@ -289,7 +289,7 @@ Dagster at `http://localhost:10006` shows the steps, schedules and asset checks.
 
 ### Restart a service from the browser
 
-**Lakehouse**, **Services** shows what each service does, how long it has been up and how much memory it uses. An administrator can restart one there. A small helper on the computer that runs the services does the work. `uv run phlo services start` starts it.
+**Lakehouse**, **Services** shows what each service does, how long it has been up, how much memory it uses, its log, and how it did over the last day. An administrator can restart one there. A small helper on the computer that runs the services does the work. `uv run phlo services start` starts it.
 
 ```bash
 uv run phlo helper status

@@ -158,17 +158,13 @@ function LogsPage() {
             />
           </div>
         </div>
-        {everything && logs.file_lines.length ? (
-          <div className="border-t border-line-soft py-2">
-            <LogLines
-              label={`Newest lines of ${search.service ?? 'the service'}`}
-              lines={plainLines(logs.file_lines)}
-              zone={zone}
-              wraps
-            />
-          </div>
-        ) : everything ? (
-          <Entries env={env} logs={logs} zone={zone} />
+        {everything ? (
+          <Everything
+            env={env}
+            logs={logs}
+            zone={zone}
+            service={search.service}
+          />
         ) : (
           <Unusual env={env} logs={logs} zone={zone} />
         )}
@@ -199,6 +195,32 @@ function LogsPage() {
         </Note>
       </div>
     </>
+  )
+}
+
+function Everything({
+  env,
+  logs,
+  zone,
+  service = 'the service',
+}: {
+  env: Env
+  logs: ActivityLogs
+  zone: string
+  service?: string
+}) {
+  // Nothing learns the lines of a service that runs as a process, so its file is shown.
+  return logs.file_lines.length ? (
+    <div className="border-t border-line-soft py-2">
+      <LogLines
+        label={`Newest lines of ${service}`}
+        lines={plainLines(logs.file_lines)}
+        zone={zone}
+        wraps
+      />
+    </div>
+  ) : (
+    <Entries env={env} logs={logs} zone={zone} />
   )
 }
 

@@ -20,6 +20,7 @@ const listed = (name) => {
       run_id: `run-${load}`,
       state: index < 26 && load === 5 ? 'failed' : 'worked',
       at,
+      rows: index < 26 && load === 5 ? null : 1200 + load * 40,
     })),
   }
 }

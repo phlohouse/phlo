@@ -165,8 +165,8 @@ export function OverviewPane(
         </Said>
       ) : null}
       <BlockPair>
-        <Block title="Rows added by each load">
-          <RowsByLoad asset={asset} table={table} zone={zone} now={now} />
+        <Block title="Rows each load wrote">
+          <RowsByLoad table={table} zone={zone} now={now} />
         </Block>
         <Block
           title="Checks"
@@ -349,9 +349,8 @@ export function OverviewPage({
           </>
         ) : (
           <>
-            <Block title="Rows added by each load">
+            <Block title="Rows each load wrote">
               <RowsByLoad
-                asset={asset}
                 table={about.table}
                 zone={zone}
                 now={about.observed_at}

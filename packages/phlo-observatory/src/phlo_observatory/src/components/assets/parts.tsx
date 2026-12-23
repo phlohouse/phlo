@@ -22,7 +22,7 @@ import { cn } from '@/lib/utils'
 import { counted, number, tableName } from '@/lib/words'
 import { Dot, LayerSwatch } from '@/components/phlo/status'
 import { Button } from '@/components/ui/button'
-import { ColumnBars, Marks } from '@/components/ui/marks'
+import { ColumnBars, Marks, PLACES } from '@/components/ui/marks'
 import { Said } from '@/components/ui/notice'
 import { Line, Lines } from '@/components/ui/split'
 import { DataTable, RowButton } from '@/components/ui/table'
@@ -83,50 +83,53 @@ export function LoadMarks({
   )
 }
 
-/** A bar for each of the last loads, as tall as the rows it added. */
+/** A bar for each of the last loads, as tall as the rows it wrote. */
 export function RowsByLoad({
-  asset,
   table,
   zone,
   now,
 }: {
-  asset: ApiAssetDetail
   table: ListedTable
   zone: string
   now: string
 }) {
-  const added = new Map(
-    asset.materializations.map((load) => [load.run_id, load.rows_inserted]),
-  )
   const { loads } = table
   const words = loadsWords(loads, zone, now)
-  if (!loads.some(({ run_id }) => added.get(run_id) != null))
+  if (!loads.some(({ rows }) => rows != null))
     return (
       <div className="flex flex-col gap-2 pt-1">
         <LoadMarks table={table} zone={zone} now={now} />
         <Said>
           {words}
-          {loads.length ? ' How many rows each added isn’t recorded.' : ''}
+          {loads.length ? ' How many rows each wrote isn’t recorded.' : ''}
         </Said>
       </div>
     )
-  const bars = loads.map(({ run_id, state, at }) => {
-    const rows = added.get(run_id) ?? 0
+  const bars = loads.map(({ state, at, rows }) => {
     const when = moment(at, zone, now)
-    return state === 'failed'
-      ? { value: 0, bad: 1, says: `${when}: failed` }
-      : { value: rows, says: `${when}: ${counted(rows, 'row')} added` }
+    if (state === 'failed') return { value: 0, bad: 1, says: `${when}: failed` }
+    return {
+      value: rows ?? 0,
+      says: `${when}: ${rows == null ? 'rows not recorded' : `${counted(rows, 'row')} written`}`,
+    }
   })
-  const every = Math.ceil(loads.length / 6)
+  // As many places as marks, so that a table's first loads aren't giant blocks.
+  const before = Math.max(0, PLACES - loads.length)
+  const places = before + loads.length
+  // A label needs the width of four of them on a phone.
+  const every = Math.max(4, Math.ceil(loads.length / 6))
   return (
     <div className="flex flex-col gap-1.5 pt-1">
       <ColumnBars
-        label={`Rows added by the last ${counted(loads.length, 'load')}. ${words}`}
-        bars={bars}
+        label={`Rows written by the last ${counted(loads.length, 'load')}. ${words}`}
+        bars={[
+          ...Array.from({ length: before }, () => ({ value: 0, says: '' })),
+          ...bars,
+        ]}
         ticks={loads.flatMap(({ at }, index) =>
           index % every
             ? []
-            : [{ at: index / loads.length, label: clock(at, zone) }],
+            : [{ at: (before + index) / places, label: clock(at, zone) }],
         )}
       />
       <Said>{words}</Said>

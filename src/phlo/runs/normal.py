@@ -75,14 +75,25 @@ _LEVEL_FIELDS = ("level", "severity", "lvl")
 
 
 _ERROR = re.compile(
-    r"\b(ERROR|FATAL|CRITICAL|SEVERE|PANIC)\b|level=(error|fatal)|\"level\":\s*\"(error|fatal)\""
-    r"|Traceback \(most recent call last\)|OutOfMemoryError|Out of memory",
+    r"\b(ERROR|FATAL|CRITICAL|SEVERE|PANIC)\b|level=(error|fatal)|\"level\":\s*\"(error|fatal)\"",
 )
+_CRASHED = re.compile(r"Traceback \(most recent call last\)|OutOfMemoryError|Out of memory")
 _WARN = re.compile(r"\b(WARN|WARNING)\b|level=warn|\"level\":\s*\"warn", re.IGNORECASE)
+
+
+# The first level a line names is its own; one further on is in what it says.
+_NAMED = re.compile(r"\b(TRACE|DEBUG|INFO|NOTICE|WARN|WARNING|ERROR|FATAL|CRITICAL|SEVERE|PANIC)\b")
+_QUIET = {"TRACE", "DEBUG", "INFO", "NOTICE"}
 
 
 def level_of(text: str) -> str | None:
     """``error`` or ``warn`` when a service's line reads as one, else None."""
+    text = _ANSI.sub("", text)
+    if _CRASHED.search(text):
+        return "error"
+    named = _NAMED.search(text)
+    if named and named[1] in _QUIET:
+        return None
     if _ERROR.search(text):
         return "error"
     if _WARN.search(text):

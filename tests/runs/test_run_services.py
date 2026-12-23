@@ -546,6 +546,9 @@ def test_lines_are_levelled_by_what_they_say() -> None:
     assert services.level_of('{"level":"error","msg":"x"}') == "error"
     assert services.level_of("level=warn msg=slow") == "warn"
     assert services.level_of("GET /errors HTTP/1.1 200") is None
+    # Trino lists its settings, and one is set to WARN.
+    assert services.level_of("\x1b[32mINFO\x1b[0m main io.trino PROPERTY WARN") is None
+    assert services.level_of("INFO Out of memory") == "error"
 
 
 def test_a_finished_command_reads_its_runs_again_with_the_services(

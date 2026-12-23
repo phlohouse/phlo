@@ -189,6 +189,21 @@ def test_the_index_groups_runs_and_reads_only_what_was_added(root: Path) -> None
     assert [line.source for line in index.lines(since, now=NOW)] == ["raw/orders", "raw/refunds"]
 
 
+def test_the_index_says_how_many_rows_each_table_was_given(root: Path) -> None:
+    def went(asset: str, **attributes: Any) -> list[dict[str, Any]]:
+        return [
+            _event("asset.materialize", "r1", asset, attributes=attributes),
+            _event("pipeline.step", "r1", asset),
+        ]
+
+    _write(root, *went("raw/orders", rows_out=539), *went("raw/refunds"))
+    [record] = RunIndex(root).runs(NOW - timedelta(hours=24), now=NOW).values()
+    assert {table.asset: table.rows for table in record.tables} == {
+        "raw/orders": 539,
+        "raw/refunds": None,
+    }
+
+
 def test_a_line_still_being_written_is_read_once_it_is_whole(root: Path) -> None:
     index = RunIndex(root)
     [step, run] = _failed("r1", "raw/orders", "boom")

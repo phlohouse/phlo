@@ -115,6 +115,10 @@ export function ServicePane({
   )
 }
 
+/** A line needs two looks at it. */
+const drawable = (points: Array<number | null>) =>
+  points.filter((each) => each !== null).length > 1
+
 /** Its memory and processor over the last day. */
 function Day({ host, zone, now }: { host: OnHost; zone: string; now: string }) {
   const slots = serviceSlots(host.history, now)
@@ -131,7 +135,7 @@ function Day({ host, zone, now }: { host: OnHost; zone: string; now: string }) {
         title="Memory, 24 hours"
         aside={limit ? `Limit ${memory(limit, null)}` : null}
       >
-        {memories.some((each) => each !== null) ? (
+        {drawable(memories) ? (
           <Trend
             label="Memory over the last 24 hours"
             points={memories}
@@ -149,7 +153,7 @@ function Day({ host, zone, now }: { host: OnHost; zone: string; now: string }) {
           host.cpu_percent === null ? null : `Now ${percent(host.cpu_percent)}`
         }
       >
-        {cpus.some((each) => each !== null) ? (
+        {drawable(cpus) ? (
           <Trend
             label="Share of one processor core over the last 24 hours"
             points={cpus}

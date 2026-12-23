@@ -13,11 +13,14 @@ const looks: Record<MarkTone, string> = {
   none: 'h-0.5 bg-border-strong',
 }
 
+/** How many of the last loads are shown. */
+export const PLACES = 24
+
 /** One thin mark for each load, or for each stretch of time, with the newest on the right. */
 export function Marks({
   label,
   marks,
-  places = 24,
+  places = PLACES,
   className,
 }: {
   /** What they say all together, since the marks are only looked at. */

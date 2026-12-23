@@ -35,7 +35,12 @@ const listedTableSchema = z.object({
   column: z.string().nullable(),
   /** The latest tries at loading it, oldest first. */
   loads: z.array(
-    z.object({ run_id: z.string(), state: runStateSchema, at: z.string() }),
+    z.object({
+      run_id: z.string(),
+      state: runStateSchema,
+      at: z.string(),
+      rows: count.nullable(),
+    }),
   ),
 })
 

@@ -51,18 +51,11 @@ async function capture(name) {
 
 /** From Home to the line that says why a load failed, and back. */
 async function followFailure() {
-  await browser('find', 'role', 'link', 'click', '--name', 'See all 2')
-  await browser('wait', '--text', '2 tables are waiting for warehouse')
-  await capture('01c-cause')
-  await browser(
-    'find',
-    'role',
-    'link',
-    'click',
-    '--name',
-    'Open the latest run, with its logs',
-  )
+  // The reason and its newest lines are beside the list already.
   await browser('wait', '--text', 'warehouse did not answer after 30 s')
+  await capture('01c-cause')
+  await browser('find', 'role', 'link', 'click', '--name', 'All lines')
+  await browser('wait', 'ol[aria-label="Log lines"] > li')
   const shown = `document.querySelectorAll('ol[aria-label="Log lines"] > li').length`
   assert.equal((await browser('eval', shown)).result, 100)
   assert.match(
@@ -71,24 +64,24 @@ async function followFailure() {
   )
   await capture('01d-run-log')
   await browser('open', `${base}/?env=staging`)
-  await browser('wait', '--text', '5 of 7 up to date')
+  await browser('wait', '--text', 'holding up 2 of 7 tables')
 }
 
 /** Finds one table among hundreds and opens it, as someone who only knows part of its name. */
 async function findTable() {
   await browser('open', `${base}/assets?env=staging`)
-  await browser('wait', '--text', '402 tables')
+  await browser('wait', '--text', 'All 402')
   await capture('01e-tables')
   await browser(
     'fill',
     'input[placeholder="Search names, columns and descriptions"]',
     'orders_7',
   )
-  await browser('wait', '--text', 'for “orders_7”')
+  await browser('wait', '--fn', `location.search.includes('q=orders_7')`)
   await browser(
     'find',
     'role',
-    'link',
+    'button',
     'click',
     '--name',
     'orders_7',
@@ -101,7 +94,7 @@ async function findTable() {
   await browser('wait', '--text', 'Uses it directly')
   await capture('01g-map')
   await browser('open', `${base}/?env=staging`)
-  await browser('wait', '--text', '5 of 7 up to date')
+  await browser('wait', '--text', 'holding up 2 of 7 tables')
 }
 
 /** From a file to a table, and on to the row that stops the next load. */
@@ -127,7 +120,7 @@ async function makeTable() {
   await browser('wait', '--text', 'one has no country')
   await capture('01j-fix-row')
   await browser('open', `${base}/?env=staging`)
-  await browser('wait', '--text', '5 of 7 up to date')
+  await browser('wait', '--text', 'holding up 2 of 7 tables')
 }
 
 /** Changes a model, sees what it does on a copy, puts it live and undoes it. */
@@ -171,7 +164,7 @@ async function changeModel() {
     .map(({ path }) => path.split('/').at(-1))
   assert.deepEqual(steps, ['changes', 'try', 'live', 'undo'])
   await browser('open', `${base}/?env=staging`)
-  await browser('wait', '--text', '5 of 7 up to date')
+  await browser('wait', '--text', 'holding up 2 of 7 tables')
 }
 
 try {
@@ -194,9 +187,12 @@ try {
     `${base}/?env=staging`,
   )
   await browser('set', 'viewport', '1280', '800', '2')
-  await browser('wait', '--text', '5 of 7 up to date')
+  await browser('wait', '--text', 'holding up 2 of 7 tables')
   assert.equal((await browser('get', 'text', 'h1')).text, 'Home')
-  assert.match((await browser('get', 'text', 'main')).text, /5 of 7 up to date/)
+  assert.match(
+    (await browser('get', 'text', 'main')).text,
+    /holding up 2 of 7 tables/,
+  )
   await capture('01-startup')
   await followFailure()
   await findTable()
@@ -383,7 +379,10 @@ try {
   await browser('open', `${base}/?env=staging`)
   await browser('wait', '--text', 'Services unavailable')
   await browser('click', 'main > details > summary')
-  assert.match((await browser('get', 'text', 'main')).text, /5 of 7 up to date/)
+  assert.match(
+    (await browser('get', 'text', 'main')).text,
+    /holding up 2 of 7 tables/,
+  )
   await capture('07-backend-outage')
   fixture.controls.overrides.clear()
   await browser(
@@ -400,7 +399,10 @@ try {
     '--fn',
     `!document.querySelector('main').textContent.includes('Services unavailable')`,
   )
-  assert.match((await browser('get', 'text', 'main')).text, /5 of 7 up to date/)
+  assert.match(
+    (await browser('get', 'text', 'main')).text,
+    /holding up 2 of 7 tables/,
+  )
   await capture('08-recovered-without-restart')
   await browser('set', 'viewport', '390', '844', '2')
   assert.equal(

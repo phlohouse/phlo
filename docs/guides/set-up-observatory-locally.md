@@ -29,11 +29,15 @@ Press `Ctrl+K` (`⌘K` on a Mac) to go straight to a table, a page or an action.
 
 A team is the `owner` you give a table. A table without one is counted under its `group`.
 
+On most pages, what you pick in a list opens beside it. Use the arrow buttons there to go to the next one. On a phone you see one of the two at a time.
+
+The row of small marks next to a table or a service shows how it did lately, the newest on the right. A tall red mark is a time it failed.
+
 ### Find a table
 
-Open **Data**. Type part of a name, a column or a description, or pick a team on the left. Put the tables you use often in a list with **Add to a list**. Only you see your lists.
+Open **Data**. Type part of a name, a column or a description, or choose a team. Put the tables you use often in a list with **Add to a list**. Only you see your lists.
 
-A table's page first says whether the table is up to date, whether it is right and who looks after it. The tabs hold the rest:
+Pick a table to see it beside the list, and choose **Open** for its own page. It first says whether the table is up to date, whether it is right and who looks after it. The tabs hold the rest:
 
 | Tab | What it shows |
 | --- | --- |
@@ -140,7 +144,7 @@ This account is for one person on their own machine. For a team, connect your co
 
 The Query page and the SQL cells in notebooks can read your data but never change it. They work without any setup.
 
-The list on the left shows every table by the team that looks after it. Open a table to see its columns, and choose a column to see what it holds. An answer shows at most 1,000 rows. **Add to a notebook** keeps a query with its answer, and **Download** saves the answer as a CSV file.
+The list on the left shows every table by the team that looks after it. Open a table to see its columns, and choose a column to see what it holds. Pick a row of an answer to see all its values beside it, and the rows like it. An answer shows at most 1,000 rows. **Add to a notebook** keeps a query with its answer, and **Download** saves the answer as a CSV file.
 
 With the default services, they use a separate copy of Trino called `trino-preview`, so a heavy query does not slow down your loads. A query stops after 20 seconds, or when it has read 256 MB. In a project that uses DuckDB, queries run on DuckDB instead.
 

@@ -153,6 +153,8 @@ class TableLoad(WireModel):
     run_id: str
     state: RunState
     at: AwareDatetime
+    # How many rows it wrote, where the load said so.
+    rows: int | None = Field(ge=0)
 
 
 class ActivityRun(WireModel):
@@ -579,6 +581,10 @@ def _load_of(run: Run, record: RunRecord | None, asset: str) -> RunState:
     return "failed" if status == "failed" else STATES[run.status]
 
 
+def _rows_of(record: RunRecord | None, asset: str) -> int | None:
+    return next((t.rows for t in record.tables if t.asset == asset), None) if record else None
+
+
 async def latest_loads(target: EnvironmentTarget) -> dict[str, list[TableLoad]]:
     """The latest tries at loading each table in the last week, oldest first."""
     since = datetime.now(UTC) - timedelta(hours=LOADS_HOURS)
@@ -599,9 +605,10 @@ async def latest_loads(target: EnvironmentTarget) -> dict[str, list[TableLoad]]:
                         run_id=run.run_id,
                         state=_load_of(run, record, asset),
                         at=run.ended_at or run.started_at or run.created_at,
+                        rows=_rows_of(record, asset),
                     )
                 )
-    return {asset: loads[::-1] for asset, loads in found.items()}
+    return {asset: sorted(loads, key=lambda load: load.at) for asset, loads in found.items()}
 
 
 def downstream(tables: Mapping[str, Table], start: set[str]) -> set[str]:
