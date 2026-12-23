@@ -67,6 +67,8 @@ const fileTable = (env, broken) => ({
   folder: 'inbox/orders',
   owner: 'sam',
   schedule: null,
+  expect_within_hours: null,
+  files_late: false,
   columns: columns.map(({ name, type }) => ({
     name,
     source: name,

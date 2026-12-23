@@ -93,6 +93,63 @@
       ]
     },
     {
+      "command": "phlo alerts off",
+      "package": "phlo-alerting",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo alerts on",
+      "package": "phlo-alerting",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "from_stdin",
+          "nargs": 1,
+          "options": [
+            "--stdin"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
       "command": "phlo alerts status",
       "package": "phlo-alerting",
       "parameters": [
@@ -4149,6 +4206,136 @@
           "options": [],
           "required": false,
           "type": "text"
+        }
+      ]
+    },
+    {
+      "command": "phlo helper",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "non_interactive",
+          "nargs": 1,
+          "options": [
+            "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo helper show",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "job_id",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo helper start",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo helper status",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo helper stop",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -12669,11 +12856,11 @@
     }
   ],
   "counts": {
-    "cli_commands": 220,
+    "cli_commands": 227,
     "entry_point_groups": 14,
     "entry_points": 66,
     "hook_event_types": 11,
-    "http_routes": 286,
+    "http_routes": 292,
     "python_api_names": 60
   },
   "entry_points": {
@@ -12807,6 +12994,7 @@
     "DELETE /api/v1/admin/service-accounts/{subject}",
     "GET /api/v1/admin/settings",
     "PUT /api/v1/admin/settings",
+    "GET /api/v1/alerts",
     "GET /api/v1/assets",
     "GET /api/v1/assets/{asset_id}",
     "POST /api/v1/assets/{asset_id}/audits",
@@ -12889,11 +13077,16 @@
     "DELETE /api/v1/file-tables/{table}",
     "GET /api/v1/file-tables/{table}",
     "PUT /api/v1/file-tables/{table}/checks",
+    "PUT /api/v1/file-tables/{table}/expectation",
     "POST /api/v1/file-tables/{table}/files",
     "POST /api/v1/file-tables/{table}/load",
     "POST /api/v1/file-tables/{table}/practice",
     "PUT /api/v1/file-tables/{table}/schedule",
     "POST /api/v1/file-tables/{table}/set-aside",
+    "GET /api/v1/host-jobs",
+    "POST /api/v1/host-jobs",
+    "GET /api/v1/host-jobs/{job_id}",
+    "GET /api/v1/host-services",
     "GET /api/v1/incident-policies",
     "GET /api/v1/incidents",
     "POST /api/v1/incidents",

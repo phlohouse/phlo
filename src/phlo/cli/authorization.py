@@ -104,6 +104,7 @@ MUTATION_COMMANDS: frozenset[str] = frozenset(
         "wap.reject",
         "wap.discard",
         "connect.configure",
+        "alerts.configure",
     }
 )
 
@@ -200,6 +201,7 @@ COMMAND_RESOURCE_MAP: dict[str, str] = {
     "wap.reject": "lakehouse",
     "wap.discard": "lakehouse",
     "connect.configure": "infrastructure",
+    "alerts.configure": "infrastructure",
 }
 
 COMMAND_ACTION_MAP: dict[str, str] = {
@@ -261,6 +263,7 @@ COMMAND_ACTION_MAP: dict[str, str] = {
     # Discarding unpublished staging data is decided by whoever may reject it.
     "wap.discard": "lakehouse.approve",
     "connect.configure": "infrastructure.configure",
+    "alerts.configure": "infrastructure.configure",
 }
 
 

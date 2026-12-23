@@ -73,6 +73,8 @@ class ServiceSnapshot(WireModel):
     reason: str | None = None
     detail: str | None = None
     health_origin: str | None = None
+    # What it is for, in a few words.
+    about: str | None = None
 
     @model_validator(mode="after")
     def require_observation_for_measured_status(self) -> ServiceSnapshot:

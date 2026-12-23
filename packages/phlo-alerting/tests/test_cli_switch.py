@@ -1,0 +1,109 @@
+"""``phlo alerts on`` and ``off`` change everything they say, or nothing."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import click
+import pytest
+from click.testing import CliRunner
+from phlo.alerts import AlertDeliveryError
+from phlo.config.project import clear_config_cache
+from phlo.config.project_secrets import read_project_secrets
+from phlo.yaml_reader import load_yaml
+
+import phlo_alerting.cli_switch as switch
+
+URL = "https://hooks.example.org/secret-part"
+
+
+@pytest.fixture
+def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    (tmp_path / ".phlo").mkdir()
+    (tmp_path / "phlo.yaml").write_text("# mine\nname: demo\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    clear_config_cache()
+    yield tmp_path
+    clear_config_cache()
+
+
+@pytest.fixture
+def applied(monkeypatch: pytest.MonkeyPatch) -> list[object]:
+    seen: list[object] = []
+
+    def apply(root: Path, config: dict, *, setting: str) -> list[str]:
+        assert setting == "alerts"
+        seen.append(config.get("alerts"))
+        return ["dagster"]
+
+    monkeypatch.setattr(switch, "apply_setting", apply)
+    return seen
+
+
+def _state(root: Path) -> tuple[str, str | None]:
+    return (root / "phlo.yaml").read_text(), read_project_secrets(root / ".phlo").get("ALERTS_URL")
+
+
+def _on(monkeypatch: pytest.MonkeyPatch, error: Exception | None = None):
+    def send(url: str, root: Path):
+        if error:
+            raise error
+        return switch_target(url)
+
+    monkeypatch.setattr(switch, "send_test", send)
+    return CliRunner().invoke(switch.alerts_on, ["--stdin"], input=f"{URL}\n")
+
+
+def switch_target(url: str):
+    from phlo.alerts import ResolvedDestination
+
+    return ResolvedDestination(url=url, destination_name="webhook", destination=None)
+
+
+def test_on_keeps_the_address_with_the_secrets_and_off_forgets_it(root, applied, monkeypatch):
+    before = _state(root)
+    result = _on(monkeypatch)
+    assert result.exit_code == 0, result.output
+    assert "secret-part" not in result.output
+    text, secret = _state(root)
+    assert secret == URL
+    assert "# mine" in text and load_yaml(text)["alerts"] == "${ALERTS_URL}"
+    assert applied == ["${ALERTS_URL}"]
+
+    assert CliRunner().invoke(switch.alerts_off, []).exit_code == 0
+    assert _state(root)[1] is None
+    assert load_yaml(_state(root)[0]) == load_yaml(before[0])
+    assert applied[-1] is None
+
+
+def test_a_test_that_does_not_arrive_changes_nothing(root, applied, monkeypatch):
+    before = _state(root)
+    result = _on(monkeypatch, AlertDeliveryError("HTTP 404"))
+    assert result.exit_code != 0
+    assert "nothing changed" in result.output
+    assert (_state(root), applied) == (before, [])
+
+
+def test_services_that_do_not_start_put_everything_back(root, applied, monkeypatch):
+    before = _state(root)
+
+    def apply(root, config, *, setting):
+        applied.append(config.get("alerts"))
+        if config.get("alerts"):
+            raise click.ClickException("dagster did not become healthy")
+        return []
+
+    monkeypatch.setattr(switch, "apply_setting", apply)
+    result = _on(monkeypatch)
+    assert result.exit_code != 0
+    assert _state(root) == before
+    assert applied == ["${ALERTS_URL}", None]
+
+
+def test_an_address_written_by_hand_stays(root, applied, monkeypatch):
+    file = root / "phlo.yaml"
+    file.write_text("name: demo\nalerts: https://example.org/mine\n")
+    clear_config_cache()
+    assert _on(monkeypatch).exit_code != 0
+    assert "example.org/mine" in file.read_text()
+    assert applied == []

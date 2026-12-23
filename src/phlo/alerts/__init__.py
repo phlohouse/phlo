@@ -25,28 +25,38 @@ What raises an alert:
 
 from phlo.alerts.core import (
     ALERT_KINDS,
+    ALERTS_REFERENCE,
+    ALERTS_SECRET,
     AlertDeliveryError,
     AlertEvent,
     AlertsConfigError,
     ResolvedDestination,
+    alerts_by_hand,
     alerts_enabled,
+    alerts_setting,
     approval_events,
     collect_source_events,
     notify,
     redact,
     resolve_destinations,
+    send_test,
 )
 
 __all__ = [
+    "ALERTS_REFERENCE",
+    "ALERTS_SECRET",
     "ALERT_KINDS",
     "AlertDeliveryError",
     "AlertEvent",
     "AlertsConfigError",
     "ResolvedDestination",
+    "alerts_by_hand",
     "alerts_enabled",
+    "alerts_setting",
     "approval_events",
     "collect_source_events",
     "notify",
     "redact",
     "resolve_destinations",
+    "send_test",
 ]

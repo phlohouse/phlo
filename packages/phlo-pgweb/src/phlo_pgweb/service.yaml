@@ -1,5 +1,5 @@
 name: pgweb
-description: Web-based PostgreSQL database browser
+description: Browse the PostgreSQL database
 category: admin
 default: true
 

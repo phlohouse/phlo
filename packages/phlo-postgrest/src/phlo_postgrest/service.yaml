@@ -1,5 +1,5 @@
 name: postgrest
-description: RESTful API automatically generated from PostgreSQL schema
+description: Offers the published tables to programs over HTTP
 category: api
 default: false
 profile: api

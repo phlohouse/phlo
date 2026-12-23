@@ -240,7 +240,7 @@ def test_stop_native_processes_clears_exited_entries(
     service_utils._stop_native_processes(project_root)
 
     assert signals[0][0] == 1234
-    assert not service_utils._native_state_path(project_root).exists()
+    assert not service_utils.native_state_path(project_root).exists()
 
 
 def test_regenerate_compose_writes_compose_and_env_files(

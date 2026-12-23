@@ -5,6 +5,8 @@ alerts through the Phlo CLI. It includes commands for testing alert
 configuration, listing destinations, and checking system status.
 
 Commands:
+    on: Say where alerts go, and turn them on.
+    off: Turn them off again.
     test: Send a test alert to verify configuration.
     list: Display configured alert destinations.
     status: Show overall alert system status and statistics.
@@ -33,14 +35,14 @@ from rich.console import Console
 from rich.table import Table
 
 from phlo_alerting import AlertSeverity
+from phlo_alerting.cli_switch import alerts_off, alerts_on
 from phlo_alerting.manager import get_alert_manager
 
 console = Console()
 
 _SETUP_HINT = (
-    "Turn alerts on with one line in phlo.yaml, for example `alerts: ${ALERTS_URL}` after "
-    "`phlo secrets set ALERTS_URL` (a Slack webhook, https:// webhook, smtp:// or "
-    "pagerduty:// URL), then run `phlo services init` and restart the services."
+    "Turn alerts on with `phlo alerts on`. It asks where they should go (a Slack webhook, "
+    "https:// webhook, smtp:// or pagerduty:// URL) and sends a test first."
 )
 
 
@@ -72,6 +74,10 @@ def alerts_group():
         $ phlo alerts list
 
     """
+
+
+alerts_group.add_command(alerts_on)
+alerts_group.add_command(alerts_off)
 
 
 @alerts_group.command(name="test")

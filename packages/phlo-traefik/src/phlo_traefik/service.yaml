@@ -1,5 +1,5 @@
 name: traefik
-description: Local reverse proxy for named service URLs
+description: Gives each web page of the lakehouse an address of its own
 category: networking
 default: false
 profile: proxy

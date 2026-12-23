@@ -1,5 +1,5 @@
 name: prometheus
-description: Metrics collection and monitoring
+description: Measures how the services are doing
 category: observability
 default: false
 profile: observability

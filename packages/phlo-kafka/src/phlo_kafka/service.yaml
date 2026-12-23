@@ -1,5 +1,5 @@
 name: kafka
-description: KRaft-mode Kafka broker for streaming ingestion into Iceberg
+description: Takes in streams of events
 category: ingestion
 default: false
 

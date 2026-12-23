@@ -42,6 +42,7 @@ from phlo.operations.csv_table import (
     SetAside,
     contract_path,
     contract_text,
+    files_late,
     folder_path,
     read_contract,
     read_csv_table,
@@ -133,6 +134,10 @@ class ScheduleChange(WireModel):
     schedule: str | None = Field(default=None, max_length=100)
 
 
+class ExpectationChange(WireModel):
+    within_hours: int | None = Field(ge=1, le=24 * 366)
+
+
 class BadRow(WireModel):
     file: str
     row: int = Field(ge=2)
@@ -178,6 +183,9 @@ class FileTable(WireModel):
     folder: str
     owner: str | None
     schedule: str | None
+    # A new file is due this often, and whether one is overdue now.
+    expect_within_hours: int | None
+    files_late: bool
     columns: list[FileTableColumn]
     left_out: list[str]
     files: list[LoadedFile]
@@ -372,6 +380,8 @@ def _view(request: Request, env: Environment, spec: CsvTable) -> FileTable:
         folder=spec.folder,
         owner=spec.owner,
         schedule=spec.schedule,
+        expect_within_hours=spec.expect_within_hours,
+        files_late=files_late(project_root(), spec, datetime.now(UTC)) is not None,
         columns=[_column(column, contents, may_read=may_read) for column in spec.columns],
         left_out=spec.left_out,
         files=[
@@ -685,6 +695,19 @@ async def v1_file_table_schedule(
             _save(before)
             raise
     _audited(request, "file_table.schedule", table, payload.model_dump(), {"saved": True})
+    return await asyncio.to_thread(_view, request, env, spec)
+
+
+@router.put("/file-tables/{table}/expectation", response_model=FileTable)
+async def v1_file_table_expectation(
+    request: Request, table: str, payload: ExpectationChange, env: Environment = Query()
+) -> FileTable:
+    """Say how often a new file is due. When none arrives in that time, alerts say so."""
+    _target(request, env)
+    async with _change(env, table):
+        spec = _changed(_spec(table), expect_within_hours=payload.within_hours)
+        _save(spec)
+    _audited(request, "file_table.expectation", table, payload.model_dump(), {"saved": True})
     return await asyncio.to_thread(_view, request, env, spec)
 
 

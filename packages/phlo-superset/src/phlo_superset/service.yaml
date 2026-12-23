@@ -1,5 +1,5 @@
 name: superset
-description: Apache Superset for business intelligence and data visualization
+description: Dashboards
 category: bi
 default: true
 

@@ -30,3 +30,13 @@ export const sentence = (words: string) =>
 /** "Shop": team names as headings. A user name such as dev_user stays as it is. */
 export const teamName = (team: string) =>
   /[^\p{L}\s-]/u.test(team) ? team : sentence(team)
+
+const megabyte = 1024 ** 2
+
+/** 35 MB, or with a limit, 1.2 of 4 GB. */
+export function memory(bytes: number, limit: number | null) {
+  const small = (limit ?? bytes) < 1024 * megabyte
+  const unit = small ? megabyte : 1024 * megabyte
+  const used = (bytes / unit).toFixed(small ? 0 : 1)
+  return `${used}${limit ? ` of ${Number((limit / unit).toFixed(1))}` : ''} ${small ? 'MB' : 'GB'}`
+}

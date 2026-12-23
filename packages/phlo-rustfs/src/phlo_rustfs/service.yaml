@@ -1,5 +1,5 @@
 name: rustfs
-description: S3-compatible object storage for data lake (RustFS)
+description: Stores the data files
 upgrade:
   retain_storage: true
   # RustFS keeps its on-disk format within a major version, so a minor or

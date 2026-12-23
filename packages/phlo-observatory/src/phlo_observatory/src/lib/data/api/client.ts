@@ -34,6 +34,7 @@ export const servicesSchema = z.object({
       reason: z.string().nullable().optional(),
       detail: z.string().nullable().optional(),
       health_origin: z.string().nullable().optional(),
+      about: z.string().nullable().optional(),
     }),
   ),
   next_cursor: z.string().nullable(),

@@ -164,6 +164,14 @@ export function TableHead<TRow>({
 
 const wide = 'px-[18px] text-[13px] font-normal text-muted-foreground'
 
+/** The narrowest a table gets before it scrolls sideways: its set widths, and room for some words in each other column. */
+const leastWidth = <TRow,>(columns: ReadonlyArray<Column<TRow>>) =>
+  columns.reduce(
+    (total, { width }) =>
+      total + (width?.endsWith('px') ? Number.parseInt(width, 10) : 150),
+    0,
+  )
+
 export function TableColumns<TRow>({
   columns,
 }: {
@@ -297,7 +305,8 @@ export function DataTable<TRow>({
   className,
 }: DataTableProps<TRow>) {
   const parts: ReadonlyArray<Group<TRow>> = groups ?? [{ key: 'rows', rows }]
-  const none = parts.every((part) => !part.rows.length)
+  // A closed group has no rows to show, and its title is how it opens.
+  const none = parts.every((part) => !part.title && !part.rows.length)
   const fixed = columns.some((column) => column.width)
   const frame = fills ? 'fills' : frameless ? 'none' : 'card'
   return (
@@ -315,9 +324,14 @@ export function DataTable<TRow>({
           aria-label={label}
           className={cn(
             'w-full border-separate border-spacing-0',
-            fixed && 'table-fixed',
-            stacks && 'max-lg:block',
+            fixed && 'min-w-(--least-width) table-fixed',
+            stacks && 'max-lg:block max-lg:min-w-0',
           )}
+          style={
+            {
+              '--least-width': `${leastWidth(columns)}px`,
+            } as React.CSSProperties
+          }
         >
           {fixed ? <TableColumns columns={columns} /> : null}
           <TableHead columns={columns} sticks={fills} stacks={stacks} />

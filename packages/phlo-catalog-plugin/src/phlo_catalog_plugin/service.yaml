@@ -1,5 +1,5 @@
 name: catalog
-description: Lightweight Rust data catalogue for Phlo lakehouses (phlo-catalog)
+description: The catalogue people look tables up in (phlo-catalog)
 category: metadata
 default: false
 

@@ -1,5 +1,5 @@
 name: dagster
-description: Data orchestration platform for workflows and pipelines
+description: Runs your pipelines on time
 category: orchestration
 default: true
 # Part of the stack only while Dagster is the active orchestrator.

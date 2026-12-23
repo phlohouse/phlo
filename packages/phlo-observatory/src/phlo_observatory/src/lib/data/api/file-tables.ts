@@ -34,6 +34,9 @@ const fileTableSchema = z.object({
   folder: z.string(),
   owner: z.string().nullable(),
   schedule: z.string().nullable(),
+  /** A new file is due this often, and whether one is overdue now. */
+  expect_within_hours: z.number().nullable(),
+  files_late: z.boolean(),
   columns: z.array(
     z.object({
       name: z.string(),
@@ -214,6 +217,16 @@ export const saveFileTableSchedule = createServerFn({ method: 'POST' })
         body: { schedule },
         timeoutMs: slow,
       },
+    ),
+  )
+
+export const saveFileTableExpectation = createServerFn({ method: 'POST' })
+  .validator(request.extend({ hours: z.number().int().positive().nullable() }))
+  .handler(({ data: { env, table, hours } }) =>
+    phloApi(
+      `api/v1/file-tables/${table}/expectation?${query({ env })}`,
+      fileTableSchema,
+      { env, method: 'PUT', body: { within_hours: hours }, timeoutMs: 30_000 },
     ),
   )
 

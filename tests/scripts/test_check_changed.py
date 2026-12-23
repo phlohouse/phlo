@@ -213,12 +213,12 @@ def test_missing_npm_packages_are_installed_before_the_frontend_checks(
 
 
 def test_the_commit_hooks_check_every_changed_file_that_is_left(monkeypatch, tmp_path) -> None:
-    for name in ("a file.py", "Dockerfile"):
+    for name in ("a file.py", "Dockerfile", "$table.tsx"):
         (tmp_path / name).write_text("")
     monkeypatch.setattr(check_changed.shutil, "which", lambda _name: "/usr/bin/docker")
-    changed = {"a file.py", "Dockerfile", "deleted.py"}
+    changed = {"a file.py", "Dockerfile", "$table.tsx", "deleted.py"}
     assert check_changed.hook_commands(changed, tmp_path) == [
-        ["make", "prek-files", "FILES=Dockerfile 'a file.py'"]
+        ["make", "prek-files", "FILES='$$table.tsx' Dockerfile 'a file.py'"]
     ]
     assert check_changed.hook_commands({"deleted.py"}, tmp_path) == []
     monkeypatch.setattr(check_changed.shutil, "which", lambda _name: None)

@@ -24,6 +24,8 @@ export function fileTable(changes: Partial<FileTable> = {}): FileTable {
     folder: 'inbox/orders',
     owner: 'sam',
     schedule: null,
+    expect_within_hours: null,
+    files_late: false,
     columns: [
       column('order_id', 'integer', 200, '1', '200'),
       column('customer', 'string', 60),

@@ -184,6 +184,10 @@ def start(names: Iterable[str] = (), *, detach: bool = True, timeout: float | No
     _start_native_processes(
         services, get_project_name(), uuid4().hex, True, True, lambda _names: None
     )
+    from phlo.cli.commands.helper import start_with_services
+
+    # Observatory asks it for what only this machine can do.
+    start_with_services(root, {service.name for service in services})
     if show:
         _show_observatory(root, timeout or _STARTUP_SECONDS)
     if not detach:
@@ -307,6 +311,9 @@ class ProcessStack:
     def recreate(self, services: Sequence[str]) -> None:
         """Restart ``services`` with the project's present settings."""
         from phlo.secret_rotation import RotationError
+
+        if not services:
+            return  # To stop and start, no name at all means every service.
 
         try:
             # Progress goes to standard error: standard output may be a JSON result.

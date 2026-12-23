@@ -1,5 +1,5 @@
 name: loki
-description: Log aggregation and querying
+description: Keeps logs and finds things in them
 category: observability
 default: false
 profile: observability

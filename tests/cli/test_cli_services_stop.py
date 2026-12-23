@@ -249,7 +249,7 @@ def test_services_stop_native_only_skips_container_backend(monkeypatch, tmp_path
     assert result.exit_code == 0, result.output
     assert "Stopped native services." in result.output
     assert service_utils._load_native_state(tmp_path) == {}
-    assert not service_utils._native_state_path(tmp_path).exists()
+    assert not service_utils.native_state_path(tmp_path).exists()
 
 
 def test_services_stop_native_only_succeeds_without_tracked_processes(

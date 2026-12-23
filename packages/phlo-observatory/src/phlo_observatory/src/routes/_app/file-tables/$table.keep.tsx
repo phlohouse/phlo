@@ -5,9 +5,17 @@ import {
   addTableFile,
   getFileTable,
   practiseFixing,
+  saveFileTableExpectation,
   saveFileTableSchedule,
 } from '@/lib/data/api/file-tables'
-import { scheduleWords, schedules, things } from '@/lib/file-tables'
+import { getAlerts, getHostJobs } from '@/lib/data/api/host'
+import {
+  scheduleWords,
+  schedules,
+  things,
+  waitWords,
+  waits,
+} from '@/lib/file-tables'
 import { clock, moment, useTimeZone } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { counted, sentence } from '@/lib/words'
@@ -22,6 +30,8 @@ import {
   errorWords,
 } from '@/components/file-tables/path'
 import { PickFile } from '@/components/file-tables/pick-file'
+import { FilesLate } from '@/components/file-tables/late'
+import { AlertsSetting } from '@/components/host/alerts'
 import { useLoad } from '@/components/file-tables/use-load'
 import { PageHeader } from '@/components/phlo/page'
 import { PageSkeleton } from '@/components/phlo/states'
@@ -36,10 +46,14 @@ import type { Env } from '@/lib/data/types'
 
 export const Route = createFileRoute('/_app/file-tables/$table/keep')({
   loaderDeps: ({ search }) => ({ env: search.env }),
-  loader: async ({ params: { table }, deps: { env } }) => ({
-    env,
-    page: await getFileTable({ data: { env, table } }),
-  }),
+  loader: async ({ params: { table }, deps: { env } }) => {
+    const [page, alerts, jobs] = await Promise.all([
+      getFileTable({ data: { env, table } }),
+      getAlerts({ data: { env } }),
+      getHostJobs({ data: { env } }),
+    ])
+    return { env, page, alerts, helperRuns: jobs?.helper.running ?? false }
+  },
   head: ({ params }) => ({
     meta: [{ title: `Keep ${params.table} up to date · phlo` }],
   }),
@@ -68,7 +82,7 @@ const ways: Array<{ value: Way; title: string; says: string }> = [
 ]
 
 function KeepPage() {
-  const { env, page } = Route.useLoaderData()
+  const { env, page, alerts, helperRuns } = Route.useLoaderData()
   const { file } = page
   const words = things(file.table)
   const [way, setWay] = React.useState<Way>('folder')
@@ -157,14 +171,71 @@ function KeepPage() {
           <Heading level={3}>If something goes wrong</Heading>
           <p className="m-0 max-w-[80ch] leading-normal text-text-2">
             {sentence(words.many)} that break a check never get in. You see it
-            on Home and beside Runs in the menu, with the row that did it. To
-            hear about it by email or in a chat, add{' '}
-            <code className="font-mono text-[12.5px]">alerts</code> to{' '}
-            <code className="font-mono text-[12.5px]">phlo.yaml</code>.
+            on Home and beside Runs in the menu, with the row that did it.
           </p>
+          <AlertsSetting env={env} alerts={alerts} helperRuns={helperRuns} />
+          <Expected env={env} file={file} alerted={alerts?.on ?? null} />
         </section>
       </WithNext>
     </>
+  )
+}
+
+/** How long without a new file is too long. */
+function Expected({
+  env,
+  file,
+  alerted,
+}: {
+  env: Env
+  file: FileTable
+  /** Whether alerts are on, or null for someone who may not know. */
+  alerted: boolean | null
+}) {
+  const router = useRouter()
+  const [busy, setBusy] = React.useState(false)
+  const [error, setError] = React.useState<string | null>(null)
+  const { many } = things(file.table)
+  const hours = file.expect_within_hours
+  const save = async (value: string) => {
+    setBusy(true)
+    setError(null)
+    try {
+      await saveFileTableExpectation({
+        data: { env, table: file.table, hours: Number(value) || null },
+      })
+      await router.invalidate()
+    } catch (reason) {
+      setError(errorWords(reason))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div className="flex max-w-sm flex-col gap-2 pt-2">
+      <Labelled label={`Say so when no new ${many} arrive for`}>
+        <Select
+          aria-label={`Say so when no new ${many} arrive for`}
+          value={String(hours ?? 0)}
+          disabled={busy}
+          onValueChange={(value) => void save(value)}
+          options={[
+            { value: '0', label: 'It does not matter' },
+            ...waits(hours).map((value) => ({
+              value: String(value),
+              label: waitWords(value),
+            })),
+          ]}
+        />
+      </Labelled>
+      {file.files_late ? <FilesLate file={file} /> : null}
+      {hours && alerted === false ? (
+        <Quiet>
+          You see it on this table’s pages. Turn alerts on to hear about it.
+        </Quiet>
+      ) : null}
+      <Notice tone="bad">{error}</Notice>
+    </div>
   )
 }
 

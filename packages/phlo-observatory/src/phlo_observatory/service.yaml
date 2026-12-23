@@ -1,5 +1,5 @@
 name: observatory
-description: Phlo Observatory - Data platform visibility and lineage UI
+description: The pages you are looking at
 category: orchestration
 default: false
 profile: api

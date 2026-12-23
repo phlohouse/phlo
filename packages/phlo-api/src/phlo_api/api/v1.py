@@ -21,8 +21,16 @@ from phlo.capabilities import (
     Principal,
     ResourceRef,
 )
-from phlo.config.project import get_default_environment, get_environment_targets, load_project_model
+from phlo.config.project import (
+    get_default_environment,
+    get_environment_targets,
+    get_project_name_from_config,
+    load_project_model,
+    runs_without_containers,
+)
+from phlo.hostjobs.usage import service_processes
 from phlo.infrastructure.service_states import State
+from phlo.infrastructure.utils import compose_project_name
 from phlo.plugins.discovery import ServiceDiscovery
 from phlo.runs import journal, recorder
 from phlo.security import enforce, is_regulated
@@ -358,6 +366,26 @@ def _recorded_service_snapshots(target: EnvironmentTarget) -> dict[str, ServiceS
     return snapshots
 
 
+def _process_snapshots(target: EnvironmentTarget) -> dict[str, ServiceSnapshot]:
+    """The services of a stack without containers: processes beside this one."""
+    root = project_root()
+    here = compose_project_name(get_project_name_from_config(root) or root.name)
+    if not runs_without_containers(root) or target.compose_project != here:
+        return {}
+    return {
+        name: ServiceSnapshot(
+            id=name,
+            status="healthy" if running else "unhealthy",
+            observed_at=datetime.now(UTC),
+            response_time_seconds=None,
+            runtime_state="running" if running else "stopped",
+            definition_state="configured",
+            reason="process_running" if running else "process_ended",
+        )
+        for name, running in service_processes(root).items()
+    }
+
+
 async def _service_snapshots(target: EnvironmentTarget) -> list[ServiceSnapshot]:
     try:
         definitions = ServiceDiscovery().discover()
@@ -382,6 +410,7 @@ async def _service_snapshots(target: EnvironmentTarget) -> list[ServiceSnapshot]
         for name, definition in definitions.items()
     }
     items.update(await run_sync(_recorded_service_snapshots, target))
+    items.update(await run_sync(_process_snapshots, target))
     if target.compose_project:
         containers = await run_sync(load_docker_containers)
         observations = await run_sync(
@@ -421,7 +450,12 @@ async def _service_snapshots(target: EnvironmentTarget) -> list[ServiceSnapshot]
             # Display the configured health host, never a URL path or credentials.
             origin = urlsplit(str(url))._replace(path="", query="", fragment="").geturl()
             items[name] = items[name].model_copy(update={"health_origin": origin})
-    return [items[name] for name in sorted(items)]
+    return [
+        items[name].model_copy(
+            update={"about": definitions[name].description or None if name in definitions else None}
+        )
+        for name in sorted(items)
+    ]
 
 
 def _canonical(request: Request, principal: AuthPrincipal) -> Principal:

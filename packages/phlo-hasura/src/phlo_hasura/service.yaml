@@ -1,5 +1,5 @@
 name: hasura
-description: GraphQL API engine with real-time subscriptions
+description: Offers the published tables to programs over GraphQL
 category: api
 default: false
 profile: api

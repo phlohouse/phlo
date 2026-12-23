@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -321,3 +322,52 @@ def test_project_code_services_join_the_alerts_proxy_network(tmp_path: Path) -> 
     assert {"default", "dagster-code", "alerts-docker"} <= set(services["dagster-code"]["networks"])
     assert "networks" not in services["postgres"]
     assert rendered["networks"]["alerts-docker"] == {"internal": True}
+
+
+def test_late_files_alert_once_until_a_new_one_arrives(tmp_path: Path) -> None:
+    from phlo.operations.csv_table import CsvTable, contract_path, contract_text
+
+    spec = CsvTable.model_validate(
+        {
+            "table": "orders",
+            "folder": "inbox/orders",
+            "columns": [{"name": "id", "from": "id", "type": "integer"}],
+            "expect_within_hours": 24,
+        }
+    )
+    contract = tmp_path / contract_path("orders")
+    contract.parent.mkdir(parents=True)
+    contract.write_text(contract_text(spec))
+    file = tmp_path / "inbox/orders/one.csv"
+    file.parent.mkdir(parents=True)
+    file.write_text("id\n1\n")
+    assert alerts.late_file_events(tmp_path, {})[0] == []
+
+    two_days_ago = file.stat().st_mtime - 2 * 86400
+    os.utime(file, (two_days_ago, two_days_ago))
+    [event], state = alerts.late_file_events(tmp_path, {})
+    assert (event.kind, event.subject) == ("check_failed", "orders")
+    assert alerts.late_file_events(tmp_path, state)[0] == []
+
+    # A table that cannot be read does not forget what was said about it.
+    text = contract.read_text()
+    contract.write_text("columns: 5\n")
+    events, state = alerts.late_file_events(tmp_path, state)
+    assert events == []
+    contract.write_text(text)
+    assert alerts.late_file_events(tmp_path, state)[0] == []
+
+    os.utime(file, (two_days_ago - 60, two_days_ago - 60))
+    assert len(alerts.late_file_events(tmp_path, state)[0]) == 1
+
+
+def test_a_test_reaches_an_address_the_project_does_not_hold(tmp_path: Path) -> None:
+    hook = _destination("hook", Recorder("hook"))
+    _destination("down", Recorder("down", fail=True))
+    root = _project(tmp_path, "")
+    assert alerts.send_test("hook://secret@there/x", root).destination_name == "hook"
+    assert [event.kind for _, event in hook.sent] == ["test"]
+    with pytest.raises(AlertDeliveryError):
+        alerts.send_test("down://x", root)
+    with pytest.raises(AlertsConfigError):
+        alerts.send_test("other://x", root)

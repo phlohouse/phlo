@@ -2,12 +2,15 @@
 
 import asyncio
 import json
+import os
+import subprocess
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import httpx
 import pytest
+from phlo.config.project import clear_config_cache
 from phlo.plugins import observatory_settings as storage
 from phlo_alerting import alert_sink, manager
 from phlo_alerting.manager import Alert, AlertDestination, AlertManager
@@ -611,7 +614,10 @@ def test_runtime_observations_are_bound_and_failed_replicas_stay_visible(monkeyp
     monkeypatch.setattr(
         v1.ServiceDiscovery,
         "discover",
-        lambda self: {"unused": object(), "disabled": SimpleNamespace(disabled=True)},
+        lambda self: {
+            "unused": SimpleNamespace(description=""),
+            "disabled": SimpleNamespace(disabled=True, description=""),
+        },
     )
     monkeypatch.setattr(nessie_events, "project_env_value", lambda name: None)
 
@@ -655,10 +661,10 @@ def test_environment_health_urls_probe_only_bound_enabled_services(monkeypatch):
         v1.ServiceDiscovery,
         "discover",
         lambda self: {
-            "external": object(),
-            "failed": object(),
-            "offline": object(),
-            "disabled": SimpleNamespace(disabled=True),
+            "external": SimpleNamespace(description=""),
+            "failed": SimpleNamespace(description=""),
+            "offline": SimpleNamespace(description=""),
+            "disabled": SimpleNamespace(disabled=True, description=""),
         },
     )
     monkeypatch.setattr(nessie_events, "project_env_value", lambda name: None)
@@ -741,7 +747,10 @@ def test_probe_deadline_marks_unobserved_services_unavailable(monkeypatch):
     monkeypatch.setattr(
         v1.ServiceDiscovery,
         "discover",
-        lambda self: {"fast": object(), "slow": object()},
+        lambda self: {
+            "fast": SimpleNamespace(description=""),
+            "slow": SimpleNamespace(description=""),
+        },
     )
     monkeypatch.setattr(nessie_events, "project_env_value", lambda name: None)
 
@@ -805,7 +814,7 @@ def test_bound_health_probe_tasks_are_cleaned_up_when_caller_is_cancelled(monkey
                     nessie_ref="main",
                     service_health_urls={"blocked": "https://health.example/blocked"},
                 ),
-                {"blocked": object()},
+                {"blocked": SimpleNamespace(description="")},
             )
         )
         await started.wait()
@@ -851,7 +860,10 @@ def test_bound_health_probe_failure_cleans_up_unfinished_sibling(monkeypatch):
                         "sibling": "https://health.example/sibling",
                     },
                 ),
-                {"failure": object(), "sibling": object()},
+                {
+                    "failure": SimpleNamespace(description=""),
+                    "sibling": SimpleNamespace(description=""),
+                },
             )
 
         assert sibling_finalized.is_set()
@@ -902,3 +914,31 @@ def test_what_the_recorder_saw_shows_services_the_api_cannot_ask_about(monkeypat
     stale = v1._recorded_service_snapshots(target)
     assert {item.status for item in stale.values()} == {"unknown"}
     assert {item.reason for item in stale.values()} == {"not_watched"}
+
+
+def test_the_services_of_a_stack_without_containers_are_its_processes(monkeypatch, tmp_path):
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    clear_config_cache()
+    file = tmp_path / "phlo.yaml"
+    file.write_text("name: shop\ninfrastructure:\n  container_backend: none\n")
+    state = tmp_path / ".phlo/native-processes.json"
+    state.parent.mkdir()
+    gone = subprocess.Popen(["true"])
+    gone.wait()
+    state.write_text(json.dumps({"web": {"pid": os.getpid()}, "worker": {"pid": gone.pid}}))
+    target = EnvironmentTarget(dagster_location="here", nessie_ref="main", compose_project="shop")
+    seen = v1._process_snapshots(target)
+    assert {name: (item.status, item.reason) for name, item in seen.items()} == {
+        "web": ("healthy", "process_running"),
+        "worker": ("unhealthy", "process_ended"),
+    }
+    other = target.model_copy(update={"compose_project": "elsewhere"})
+    assert v1._process_snapshots(other) == {}
+    file.write_text("name: My Shop\ninfrastructure:\n  container_backend: none\n")
+    clear_config_cache()
+    named = target.model_copy(update={"compose_project": "my-shop"})
+    assert set(v1._process_snapshots(named)) == {"web", "worker"}
+    file.write_text("name: shop\n")
+    clear_config_cache()
+    assert v1._process_snapshots(target) == {}
+    clear_config_cache()

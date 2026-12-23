@@ -12,6 +12,7 @@ from uuid import uuid4
 import click
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
+from phlo.cli.commands.helper import stop_with_services
 from phlo.cli.commands.services.common import (
     load_compose_service_names,
     parse_service_args,
@@ -108,6 +109,8 @@ def stop_cmd(
             {"--volumes": volumes, "--profile": profile, "--backend": backend_name}
         )
         stopped = processes.stop(parse_service_args(service))
+        if not parse_service_args(service):
+            stop_with_services(project_root)
         report(
             f"Stopped {', '.join(stopped)}." if stopped else "No services were running.",
             output_json=output_json,
@@ -282,6 +285,8 @@ def _stop_compose_services(
                 volumes_deleted=volumes,
             )
         else:
+            if not profile:
+                stop_with_services(Path.cwd())
             report(
                 f"{project_name} infrastructure stopped.",
                 output_json=output_json,

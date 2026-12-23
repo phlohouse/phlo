@@ -14,7 +14,7 @@ import math
 import re
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
@@ -90,6 +90,8 @@ class CsvTable(BaseModel):
     folder: str = Field(min_length=1, max_length=500)
     owner: str | None = None
     schedule: str | None = None
+    # A new file is due this often. Alerts say so when none arrives.
+    expect_within_hours: int | None = Field(default=None, ge=1, le=24 * 366)
     columns: list[CsvColumn] = Field(min_length=1, max_length=100)
     left_out: list[str] = Field(default_factory=list, max_length=100)
     set_aside: list[SetAside] = Field(default_factory=list, max_length=1000)
@@ -198,6 +200,27 @@ def _paths(root: Path, spec: CsvTable) -> list[Path]:
     if len(found) > MAX_FILES:
         raise ValueError(f"{spec.folder} holds more than {MAX_FILES:,} files.")
     return found
+
+
+@dataclass(frozen=True, slots=True)
+class FilesLate:
+    """No new file arrived in the time that someone expects one."""
+
+    # When the newest file was saved, or the table was described if it has none.
+    since: datetime
+    has_files: bool
+
+
+def files_late(root: Path, spec: CsvTable, now: datetime) -> FilesLate | None:
+    """Whether a new file is overdue. Reads no file, only when each was saved."""
+    if spec.expect_within_hours is None:
+        return None
+    saved = [path.stat().st_mtime for path in _paths(root, spec)]
+    newest = max(saved) if saved else (root / contract_path(spec.table)).stat().st_mtime
+    since = datetime.fromtimestamp(newest, UTC)
+    if now - since < timedelta(hours=spec.expect_within_hours):
+        return None
+    return FilesLate(since, bool(saved))
 
 
 def row_digest(values: Sequence[str]) -> str:

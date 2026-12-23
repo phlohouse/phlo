@@ -1,5 +1,5 @@
 name: alloy
-description: Grafana Alloy for log collection and shipping to Loki
+description: Collects logs and sends them to Loki
 category: observability
 default: false
 profile: observability

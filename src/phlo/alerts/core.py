@@ -6,8 +6,9 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.alerts import (
     ALERT_KINDS,
@@ -19,24 +20,37 @@ from phlo.capabilities.alerts import (
 from phlo.config.secret_references import redact
 from phlo.logging_context import get_logger
 
+if TYPE_CHECKING:
+    from phlo.config_schema import AlertsConfig
+
 logger = get_logger(__name__)
 
 __all__ = [
+    "ALERTS_REFERENCE",
+    "ALERTS_SECRET",
     "ALERT_KINDS",
     "AlertDeliveryError",
     "AlertEvent",
     "AlertsConfigError",
     "ResolvedDestination",
+    "alerts_by_hand",
     "alerts_enabled",
+    "alerts_setting",
     "approval_events",
     "collect_source_events",
     "notify",
     "redact",
     "resolve_destinations",
+    "send_test",
 ]
 
 # Recovery follows the kind it recovers from; a test always goes out.
 _FOLLOWS = {"service_recovered": "service_unhealthy"}
+
+
+# The project secret that `phlo alerts on` keeps the address in.
+ALERTS_SECRET = "ALERTS_URL"
+ALERTS_REFERENCE = f"${{{ALERTS_SECRET}}}"
 
 
 class AlertsConfigError(ValueError):
@@ -67,6 +81,21 @@ def _config(project_root: Path | None):
     from phlo.config.project import load_project_model
 
     return load_project_model(_project_root(project_root)).alerts
+
+
+def alerts_setting(project_root: Path):
+    """The ``alerts:`` setting as phlo.yaml has it now, for a process that outlives a change."""
+    from phlo.config_schema import AlertsConfig
+    from phlo.yaml_reader import load_yaml
+
+    config = load_yaml((project_root / "phlo.yaml").read_text(encoding="utf-8")) or {}
+    value = config.get("alerts") if isinstance(config, dict) else None
+    return None if value is None else AlertsConfig.model_validate(value)
+
+
+def alerts_by_hand(setting: AlertsConfig) -> bool:
+    """Whether someone wrote more than ``phlo alerts on`` writes, which it must not replace."""
+    return setting.model_dump() != type(setting).model_validate(ALERTS_REFERENCE).model_dump()
 
 
 def alerts_enabled(project_root: Path | None = None) -> bool:
@@ -122,33 +151,55 @@ def resolve_destinations(project_root: Path | None = None) -> list[ResolvedDesti
     config = _config(root)
     if config is None:
         raise AlertsConfigError("alerts: is not set in phlo.yaml, so alerting is off.")
+    lookup = _secret_lookup(root)
+    return [
+        _resolve(_expand(raw, lookup), f"alerts.to[{position}]")
+        for position, raw in enumerate(config.to, start=1)
+    ]
+
+
+def _resolve(url: str, where: str) -> ResolvedDestination:
+    """The installed destination that delivers to ``url``; ``where`` names it in errors."""
     _ensure_discovered()
     installed = _destinations()
-    lookup = _secret_lookup(root)
-    resolved: list[ResolvedDestination] = []
-    for position, raw in enumerate(config.to, start=1):
-        url = _expand(raw, lookup)
-        scores = [(provider.match(url), name, provider) for name, provider in installed]
-        scores = [item for item in scores if item[0] > 0]
-        if not scores:
-            available = ", ".join(sorted(name for name, _ in installed)) or "none installed"
-            raise AlertsConfigError(
-                f"alerts.to[{position}] ({redact(url)}): no installed alert destination "
-                f"recognises this URL (installed: {available})."
-            )
-        scores.sort(key=lambda item: (-item[0], item[1]))
-        if len(scores) > 1 and scores[0][0] == scores[1][0]:
-            raise AlertsConfigError(
-                f"alerts.to[{position}] ({redact(url)}): destinations {scores[0][1]} and "
-                f"{scores[1][1]} both claim this URL equally."
-            )
-        _, name, provider = scores[0]
-        try:
-            provider.check(url)
-        except ValueError as exc:
-            raise AlertsConfigError(f"alerts.to[{position}] ({redact(url)}): {exc}") from exc
-        resolved.append(ResolvedDestination(url=url, destination_name=name, destination=provider))
-    return resolved
+    scores = [(provider.match(url), name, provider) for name, provider in installed]
+    scores = [item for item in scores if item[0] > 0]
+    if not scores:
+        available = ", ".join(sorted(name for name, _ in installed)) or "none installed"
+        raise AlertsConfigError(
+            f"{where} ({redact(url)}): no installed alert destination "
+            f"recognises this URL (installed: {available})."
+        )
+    scores.sort(key=lambda item: (-item[0], item[1]))
+    if len(scores) > 1 and scores[0][0] == scores[1][0]:
+        raise AlertsConfigError(
+            f"{where} ({redact(url)}): destinations {scores[0][1]} and "
+            f"{scores[1][1]} both claim this URL equally."
+        )
+    _, name, provider = scores[0]
+    try:
+        provider.check(url)
+    except ValueError as exc:
+        raise AlertsConfigError(f"{where} ({redact(url)}): {exc}") from exc
+    return ResolvedDestination(url=url, destination_name=name, destination=provider)
+
+
+def send_test(url: str, project_root: Path | None = None) -> ResolvedDestination:
+    """Send a test to an address that ``alerts:`` does not hold yet."""
+    target = _resolve(url, "the address")
+    event = AlertEvent(
+        kind="test",
+        key="test",
+        title="phlo can reach you here",
+        message="This is a test. From now on phlo tells you here when something goes wrong.",
+        severity="info",
+        project=_project_name(_project_root(project_root)),
+    )
+    try:
+        target.destination.send(target.url, event)
+    except AlertDeliveryError as exc:
+        raise AlertDeliveryError(f"{target.label}: {exc}") from exc
+    return target
 
 
 def _wanted(event: AlertEvent, kinds: Iterable[str]) -> bool:
@@ -262,6 +313,52 @@ def approval_events(
     return events, {"waiting": waiting}
 
 
+def late_file_events(
+    project_root: Path, state: Mapping[str, Any]
+) -> tuple[list[AlertEvent], dict[str, Any]]:
+    """One event per table made from files that no new file arrived for in time."""
+    from phlo.operations.csv_table import FOLDER, files_late, read_contract
+
+    said = dict(state.get("late") or {})
+    late: dict[str, str] = {}
+    events: list[AlertEvent] = []
+    for path in sorted((project_root / FOLDER).glob("*.yml")):
+        try:
+            spec = read_contract(path)
+            overdue = files_late(project_root, spec, datetime.now(UTC))
+        except (OSError, ValueError):
+            # Loading such a table fails, and that raises an alert of its own.
+            logger.warning("late_files_unreadable", file=path.name, exc_info=True)
+            if path.stem in said:
+                late[path.stem] = said[path.stem]
+            continue
+        if overdue is None:
+            continue
+        since = overdue.since.isoformat(timespec="seconds")
+        late[spec.table] = since
+        if said.get(spec.table) == since:
+            continue
+        last = (
+            f"The last one is from {overdue.since:%d %b %Y, %H:%M} UTC."
+            if overdue.has_files
+            else "There is none yet."
+        )
+        events.append(
+            AlertEvent(
+                kind="check_failed",
+                key=f"late_files:{spec.table}:{since}",
+                title=f"No new {spec.table} arrived",
+                message=(
+                    f"A new file was due in {spec.folder} within "
+                    f"{spec.expect_within_hours} hours. {last}"
+                ),
+                severity="warning",
+                subject=spec.table,
+            )
+        )
+    return events, {"late": late}
+
+
 def collect_source_events(
     state: Mapping[str, Any], project_root: Path | None = None
 ) -> tuple[list[AlertEvent], dict[str, Any]]:
@@ -279,6 +376,9 @@ def collect_source_events(
     new_state: dict[str, Any] = {}
     if config is not None and "approval_waiting" in config.events:
         found, new_state["approvals"] = approval_events(root, state.get("approvals") or {})
+        events.extend(found)
+    if config is not None and "check_failed" in config.events:
+        found, new_state["late_files"] = late_file_events(root, state.get("late_files") or {})
         events.extend(found)
     _ensure_discovered()
     for spec in get_capability_registry().list("alert_source"):

@@ -1,0 +1,130 @@
+"""Administrators ask the host for what is on its list, and see how it went."""
+
+from collections import OrderedDict
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from phlo.hostjobs import store, usage
+from security_test_support import authenticated_client
+
+from phlo_api.api import operation_controls
+
+ASK = {"kind": "services.restart", "details": {"services": ["trino"]}}
+
+
+def _helper(root, seen_at=None, **state):
+    state = store.HelperState(
+        seen_at=seen_at or datetime.now(UTC), version="1.2.3", process=1, **state
+    )
+    store.write_private(root / store.RECORDS / "helper.json", state.model_dump_json())
+
+
+@pytest.fixture
+def root(monkeypatch, tmp_path):
+    monkeypatch.setattr(operation_controls, "_RATE_LIMITS", OrderedDict())
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    return tmp_path
+
+
+def test_a_request_waits_for_the_host_and_then_shows_its_answer(root):
+    client = authenticated_client("admin")
+    _helper(root)
+    asked = client.post("/api/v1/host-jobs", json=ASK)
+    assert asked.status_code == 202, asked.text
+    job = asked.json()
+    assert (job["state"], job["title"]) == ("waiting", "Restart services")
+
+    listed = client.get("/api/v1/host-jobs").json()
+    assert listed["helper"] == {"running": True, "version": "1.2.3"}
+    assert [item["id"] for item in listed["items"]] == [job["id"]]
+    assert '"operation":"host_jobs.services.restart"' in (
+        (root / ".phlo/audit/operations.jsonl").read_text().replace(" ", "")
+    )
+
+    [(name, _)] = store.requests(root)
+    answered = store.Job(**{key: value for key, value in job.items() if key != "title"})
+    answered.state, answered.said = "failed", "Trino did not start."
+    store.keep(root, answered)
+    store.discard(root, name)
+    (root / store.RECORDS / f"{job['id']}.log").write_text("Restarting\nTrino is slow\n")
+    one = client.get(f"/api/v1/host-jobs/{job['id']}?last=1").json()
+    assert (one["state"], one["said"]) == ("failed", "Trino did not start.")
+    assert one["lines"] == ["Trino is slow"]
+
+
+def test_nothing_is_kept_for_a_host_that_is_not_there(root):
+    client = authenticated_client("admin")
+    assert client.get("/api/v1/host-jobs").json()["helper"]["running"] is False
+    for state in ({}, {"seen_at": datetime.now(UTC) - timedelta(minutes=2)}, {"leaving": True}):
+        if state:
+            _helper(root, **state)
+        refused = client.post("/api/v1/host-jobs", json=ASK)
+        assert refused.status_code == 409
+        assert "phlo helper start" in refused.text
+    assert not list(store.requests(root))
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"kind": "shell", "details": {"command": "ls"}},
+        {"kind": "services.restart", "details": {"services": ["--volumes"]}},
+    ],
+)
+def test_only_what_is_on_the_list_can_be_asked_for(root, body):
+    _helper(root)
+    assert authenticated_client("admin").post("/api/v1/host-jobs", json=body).status_code == 422
+    assert not list(store.requests(root))
+
+
+def test_alerts_say_where_they_go_without_the_secret(root):
+    client = authenticated_client("admin")
+    file = root / "phlo.yaml"
+    file.write_text("name: demo\n")
+    off = {"on": False, "to": None, "by_hand": False}
+    assert client.get("/api/v1/alerts").json() == off
+    file.write_text("name: demo\nalerts: ${ALERTS_URL}\n")
+    now = datetime.now(UTC)
+    job = store.Job(
+        id="a" * 32, kind="alerts.on", details={"url": None}, asked_by="x", asked_at=now
+    )
+    job.state, job.result = "done", {"label": "slack (https://hooks.slack.com)"}
+    store.keep(root, job)
+    on = {"on": True, "to": "slack (https://hooks.slack.com)", "by_hand": False}
+    assert client.get("/api/v1/alerts").json() == on
+    file.write_text("name: demo\nalerts: https://example.org/hook\n")
+    assert client.get("/api/v1/alerts").json() == {"on": True, "to": None, "by_hand": True}
+    # The address of the page, with a filter that the page does not know.
+    file.write_text("name: demo\nalerts:\n  to: ${ALERTS_URL}\n  events: [run_failed]\n")
+    assert client.get("/api/v1/alerts").json() == {"on": True, "to": None, "by_hand": True}
+
+
+@pytest.mark.parametrize("who", ["viewer", "operator"])
+def test_only_an_administrator_asks_or_looks(root, who):
+    _helper(root)
+    client = authenticated_client(who)
+    assert client.post("/api/v1/host-jobs", json=ASK).status_code == 403
+    assert client.get("/api/v1/host-jobs").status_code == 403
+    assert client.get("/api/v1/alerts").status_code == 403
+    assert client.get(f"/api/v1/host-jobs/{'0' * 32}").status_code == 403
+
+
+@pytest.mark.parametrize("job_id", ["0" * 32, "helper", "..%2Fhelper"])
+def test_an_unknown_request_is_not_found(root, job_id):
+    _helper(root)
+    assert authenticated_client("admin").get(f"/api/v1/host-jobs/{job_id}").status_code == 404
+
+
+def test_the_services_are_read_once_someone_looks(root):
+    client = authenticated_client("viewer")
+    assert client.get("/api/v1/host-services").json() == {"seen_at": None, "items": []}
+    assert (root / usage._MARK).exists()
+    now = datetime.now(UTC)
+    service = usage.ServiceUsage(service="trino", running=True, since=now, memory_bytes=5)
+    seen = usage.Usage(seen_at=now, services=[service])
+    file = root / store.RECORDS / "services.json"
+    store.write_private(file, seen.model_dump_json())
+    assert client.get("/api/v1/host-services").json()["items"][0]["memory_bytes"] == 5
+    seen.seen_at = now - timedelta(hours=1)
+    store.write_private(file, seen.model_dump_json())
+    assert client.get("/api/v1/host-services").json()["items"] == []
