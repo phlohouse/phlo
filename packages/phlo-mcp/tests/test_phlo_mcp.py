@@ -11,7 +11,9 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
+import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -619,6 +621,11 @@ def test_create_server_registers_expected_tools() -> None:
         "get_materialization_history",
         "get_run_logs",
         "get_run_trace_spans",
+        "list_metrics",
+        "query_metrics",
+        "list_query_tables",
+        "describe_query_table",
+        "run_query",
         "get_trace_spans",
         "render_trace_spans_tree",
         "inspect_materialization",
@@ -1175,3 +1182,42 @@ def test_install_snippet_runs_the_server_through_uv_for_a_uv_project(tmp_path, m
     launch = cli_plugin._server_launch(subfolder)
     assert launch["command"] == "uv"
     assert launch["args"][:4] == expected
+
+
+def _query_client(monkeypatch, *states: dict[str, object]) -> tuple[PhloApiClient, list]:
+    """A client whose submitted query goes through ``states``; also returns its calls."""
+    calls: list[tuple[str, object, object]] = []
+    answers = iter(states)
+
+    def respond(url: str, params=None, json=None, headers=None, timeout=0):
+        calls.append((url.removeprefix("http://example.test/api/v1"), params, json))
+        return _FakeResponse({"id": "q1", "error": None, **next(answers)})
+
+    monkeypatch.setattr("phlo_mcp.api_client.httpx.post", respond)
+    monkeypatch.setattr("phlo_mcp.api_client.httpx.get", respond)
+    clock = SimpleNamespace(monotonic=time.monotonic, sleep=lambda _: None)
+    monkeypatch.setattr("phlo_mcp.api_client.time", clock)
+    return PhloApiClient(McpConfig(api_base_url="http://example.test", api_token="t")), calls
+
+
+def test_run_query_waits_for_the_rows(monkeypatch) -> None:
+    client, calls = _query_client(
+        monkeypatch, {"status": "queued"}, {"status": "running"}, {"status": "completed"}
+    )
+
+    assert client.run_query("prod", "select 1", row_limit=5)["status"] == "completed"
+    assert calls == [
+        ("/queries", {"env": "prod"}, {"sql": "select 1", "row_limit": 5}),
+        ("/queries/q1", {"env": "prod"}, None),
+        ("/queries/q1", {"env": "prod"}, None),
+    ]
+
+
+def test_run_query_reports_a_refusal_and_cancels_a_slow_query(monkeypatch) -> None:
+    client, _ = _query_client(monkeypatch, {"status": "failed", "error": "No such column."})
+    assert client.run_query("prod", "select nope")["error"]["message"] == "No such column."
+
+    client, calls = _query_client(monkeypatch, {"status": "running"}, {"status": "cancelling"})
+    slow = client.run_query("prod", "select slow", timeout=-1)
+    assert slow["error"]["code"] == "phlo.query.timeout"
+    assert calls[-1][0] == "/queries/q1/cancel"

@@ -1,5 +1,5 @@
 {
-  "command_count": 274,
+  "command_count": 275,
   "commands": [
     {
       "capabilities": {
@@ -10741,6 +10741,125 @@
           "nargs": 1,
           "options": [
             "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo query",
+      "description": "Run one read-only SQL query on the lakehouse and print the rows.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "sql",
+          "nargs": 1,
+          "options": [],
+          "required": false,
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "List the tables you can query instead.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "tables",
+          "nargs": 1,
+          "options": [
+            "--tables"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Environment to read (default: the project's).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "env",
+          "nargs": 1,
+          "options": [
+            "--env"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Query engine (default: the selected one).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "engine",
+          "nargs": 1,
+          "options": [
+            "--engine"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": 100,
+          "envvar": null,
+          "help": "Rows to return.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "limit",
+          "nargs": 1,
+          "options": [
+            "--limit"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "integer range"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured command result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Run in this process instead of the query engine client service.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "local",
+          "nargs": 1,
+          "options": [
+            "--local"
           ],
           "required": false,
           "secondary_options": [],

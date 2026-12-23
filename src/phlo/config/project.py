@@ -449,6 +449,30 @@ def get_default_environment(project_root: Path | None = None) -> str:
     return load_project_model(project_root).default_environment or next(iter(targets))
 
 
+# What `phlo init`'s local onboarding calls the one environment it declares.
+LOCAL_ENVIRONMENT = "sandbox"
+_LIVE_REF = "main"
+
+
+def _declares_environments(project_root: Path | None) -> bool:
+    return bool(
+        load_project_model(project_root).environments
+        or get_process_settings().get("PHLO_V1_ENVIRONMENTS")
+    )
+
+
+def get_default_environment_ref(project_root: Path | None = None) -> tuple[str, str]:
+    """The default environment's name and the ref it reads and publishes to.
+
+    A project that declares no environments, such as a stack without services,
+    has its one local lake and nothing else to mistake it for.
+    """
+    if not _declares_environments(project_root):
+        return LOCAL_ENVIRONMENT, _LIVE_REF
+    name = get_default_environment(project_root)
+    return name, get_environment_targets(project_root)[name].nessie_ref
+
+
 def get_configured_authorization_backend_name(project_root: Path | None = None) -> str | None:
     """Return the one runtime authorization backend selection.
 

@@ -240,10 +240,12 @@ This is a phlo lakehouse project. phlo is alpha software, so read the docs inste
 
 - Check the stack with `uv run phlo doctor` and `uv run phlo status`.
 - Preview a run with `uv run phlo materialize ASSET --dry-run` before launching it.
+- Look at the data with `uv run phlo query --tables` and `uv run phlo query "SELECT ..."`; it only reads.
+- Use the project's own metrics when it has any: `uv run phlo semantic list`.
 - Debug a run with `uv run phlo logs --run RUN_ID` or `uv run phlo why ASSET`.
 - Ask before deleting data, removing volumes or changing a production lakehouse.
 
-If the Phlo MCP server (`phlo-mcp`) is connected, prefer its tools for inspecting assets, runs and lineage.
+If the Phlo MCP server (`phlo-mcp`) is connected, prefer its tools for inspecting assets, runs, lineage, metrics and tables.
 """,
     )
 

@@ -1,4 +1,5 @@
-"""Engine-agnostic ingestion policies (``pii``, ``on_schema_change``, ``approve``, ``change_tracking``).
+"""Engine-agnostic ingestion policies (``pii``, ``on_schema_change``, ``approve``,
+``change_tracking``, ``rejected_rows``).
 
 Policies are arguments on an ingestion decorator and are implemented here, once.
 Each ingestion engine declares an :class:`~phlo.capabilities.IngestionSupport`; its
@@ -23,6 +24,7 @@ from phlo.ingest_policies.pii import (
     normalize_pii_policy,
     resolve_pii_key,
 )
+from phlo.ingest_policies.rejected_rows import RejectedRowsPolicy
 from phlo.ingest_policies.schema_change import (
     ON_SCHEMA_CHANGE_VALUES,
     OnSchemaChange,
@@ -38,6 +40,7 @@ __all__ = [
     "REDACTED",
     "IngestPolicies",
     "OnSchemaChange",
+    "RejectedRowsPolicy",
     "SchemaChangeError",
     "StorePolicy",
     "apply_arrow_policies",
@@ -58,6 +61,7 @@ class IngestPolicies:
     on_schema_change: str | None
     schema_policy: StorePolicy
     change_tracking: ChangeMergePolicy | None = None
+    rejected_rows: RejectedRowsPolicy | None = None
 
     @property
     def active(self) -> bool:
@@ -66,6 +70,7 @@ class IngestPolicies:
             self.pii is not None
             or self.on_schema_change is not None
             or self.change_tracking is not None
+            or self.rejected_rows is not None
         )
 
 
@@ -102,6 +107,7 @@ def resolve_ingest_policies(
     unique_key: str | list[str] | tuple[str, ...] | None = None,
     approve: bool = False,
     change_tracking: bool | Mapping[str, Any] | None = None,
+    rejected_rows: bool | Mapping[str, Any] | None = None,
 ) -> IngestPolicies:
     """Validate the requested policies against the engine's declared support.
 
@@ -119,6 +125,7 @@ def resolve_ingest_policies(
             ("approve", approve or None),
             # An empty mapping still asks for change detection; only False is "off".
             ("change_tracking", None if change_tracking is False else change_tracking),
+            ("rejected_rows", None if rejected_rows is False else rejected_rows),
         )
         if value is not None
     ]
@@ -139,11 +146,22 @@ def resolve_ingest_policies(
                 ),
             ],
         )
+    tracking = _change_tracking(change_tracking, unique_key)
+    rejected = RejectedRowsPolicy.from_argument(rejected_rows)
+    if rejected is not None and tracking is not None and tracking.soft_delete:
+        raise PhloConfigError(
+            message=(
+                "rejected_rows cannot be used with change_tracking soft_delete: a rejected row "
+                "would look like one the source no longer has, and be marked as deleted"
+            ),
+            suggestions=["Remove soft_delete or rejected_rows"],
+        )
     return IngestPolicies(
         pii=normalize_pii_policy(pii, schemas=schemas, unique_key=unique_key),
         on_schema_change=on_schema_change,
         schema_policy=resolve_store_schema_policy(on_schema_change, schema_policy),
-        change_tracking=_change_tracking(change_tracking, unique_key),
+        change_tracking=tracking,
+        rejected_rows=rejected,
     )
 
 

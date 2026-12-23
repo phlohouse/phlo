@@ -14,15 +14,15 @@ from __future__ import annotations
 
 import asyncio
 import json
-import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
 import click
 
+from phlo.cli.commands._query_client import run_in_query_client
 from phlo.cli.contract import PhloCommand, PhloGroup
-from phlo.cli.output import echo_forwarded_json, json_envelope
+from phlo.cli.output import json_envelope
 
 
 @click.group("semantic", cls=PhloGroup)
@@ -186,64 +186,6 @@ def compile_cmd(dialect: str | None, **kwargs: Any) -> None:
         click.echo(compiled.sql)
 
 
-def _query_client_service(phlo_dir: Path) -> str | None:
-    """Name the generated service that holds the query engine's client credentials.
-
-    Services declare ``client_of: [query_engine]`` in their manifest; the first
-    one the project renders runs the query, so no service name is hard-coded.
-    """
-    import yaml
-
-    from phlo.plugins.discovery.services import ServiceDiscovery
-    from phlo.yaml_reader import load_yaml
-
-    try:
-        compose = load_yaml((phlo_dir / "docker-compose.yml").read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError):
-        return None
-    rendered = set((compose or {}).get("services") or {})
-    clients = sorted(
-        name
-        for name, definition in ServiceDiscovery().discover().items()
-        if "query_engine" in definition.client_of and name in rendered
-    )
-    return clients[0] if clients else None
-
-
-def _run_in_service(argv: list[str]) -> int | None:
-    """Run ``phlo semantic query --local`` in the query engine's client service."""
-    from phlo.cli.commands.services.utils import ensure_phlo_dir
-    from phlo.cli.infrastructure.compose import compose_base_cmd, host_identity_exec_args
-    from phlo.cli.infrastructure.utils import get_project_name
-    from phlo.plugins.compose.secret_env import with_secret_env
-
-    try:
-        phlo_dir = ensure_phlo_dir()
-    except (SystemExit, click.ClickException):
-        return None
-    service = _query_client_service(phlo_dir)
-    if not service:
-        return None
-    command = [
-        *compose_base_cmd(phlo_dir=phlo_dir, project_name=get_project_name()),
-        "exec",
-        "-T",
-        *host_identity_exec_args(service),
-        service,
-        *with_secret_env(["phlo", "semantic", "query", "--local", *argv]),
-    ]
-    try:
-        if "--json" not in argv:
-            return subprocess.run(command, check=False).returncode
-        # Relay the child's result through this process, so its JSON document
-        # is this command's result rather than bytes written past it.
-        completed = subprocess.run(command, check=False, capture_output=True, text=True)
-    except FileNotFoundError:
-        return None
-    echo_forwarded_json(completed.stdout or "", completed.stderr or "")
-    return completed.returncode
-
-
 @semantic_group.command("query", cls=PhloCommand)
 @_query_options
 @click.option(
@@ -252,7 +194,7 @@ def _run_in_service(argv: list[str]) -> int | None:
 def query_cmd(local: bool, **kwargs: Any) -> None:
     """Run a semantic query on the selected query engine and print the rows."""
     if not local:
-        status = _run_in_service(_forwarded_args(kwargs))
+        status = run_in_query_client(["semantic", "query"], _forwarded_args(kwargs))
         if status is not None:
             sys.exit(status)
     from phlo.application.discovery import discover_capabilities

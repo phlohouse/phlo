@@ -67,6 +67,9 @@ if [ "$PHLO_DEV_MODE" = "true" ] && [ -f "$PHLO_DEV_ROOT/pyproject.toml" ]; then
         # shellcheck disable=SC2086
         install_editable /tmp/phlo-workspace-package-install.log $install_args
     fi
+    # A command run later with `exec` does not inherit this shell's PYTHONPATH and
+    # would run the image's phlo; phlo's own commands read it from here.
+    printf '%s' "$PYTHONPATH" >/tmp/phlo-dev-pythonpath
 fi
 
 # Generated stacks pair the API with a read-only preview Trino; make its TLS

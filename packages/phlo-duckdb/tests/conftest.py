@@ -34,5 +34,5 @@ def attachment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> EngineAttachm
     monkeypatch.setattr(engine, "get_settings", lambda: settings)
     monkeypatch.setattr(engine, "table_store_attachment", fake_attachment)
     monkeypatch.setattr(read_only, "table_store_attachment", fake_attachment)
-    monkeypatch.setattr(read_only, "get_default_environment", lambda: "dev")
+    monkeypatch.setattr(read_only, "get_default_environment_ref", lambda: ("dev", "main"))
     return fake_attachment(read_only=False)

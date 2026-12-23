@@ -63,7 +63,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pandas as pd
 import phlo.telemetry as phlo_observe
@@ -72,6 +72,8 @@ from phlo.capabilities.history import HistoryWriteError
 from phlo.capabilities.interfaces import TableStore
 from phlo.capabilities.runtime import DataInterval, RuntimeRouting, routing_from_context
 from phlo.capabilities.specs import CheckResult
+from phlo.config.env import resolve_project_root
+from phlo.config.project import load_project_config
 from phlo.exceptions import NonRetryableError, PhloConfigError
 from phlo.hooks import (
     HookCorrelation,
@@ -83,6 +85,14 @@ from phlo.hooks import (
     QualityResultEventEmitter,
     TelemetryEventContext,
     TelemetryEventEmitter,
+)
+from phlo.ingest_policies.rejected_rows import (
+    REJECTED_CHECK_NAME,
+    RejectedRows,
+    rejected_table_name,
+    require_rejected_rows_store,
+    require_rejected_table_protection,
+    store_rejected_rows,
 )
 from phlo.logging import log_event
 from phlo.operations.ingestion import BaseIngester, IngestionResult
@@ -115,6 +125,7 @@ from phlo_dlt.pandera_checks import (
     PanderaContractValidationError,
     evaluate_pandera_contract_parquet_files,
     pandera_contract_asset_check_result,
+    reject_failing_rows,
 )
 from phlo_dlt.pii import apply_pii_policy, resolve_pii_key
 from phlo_dlt.registry import TableConfig
@@ -650,6 +661,105 @@ class DltIngester(BaseIngester):
             )
         return results
 
+    def _reject_rows(self, parquet_paths: list[Path]) -> RejectedRows | None:
+        """Take rows that break the contract out of the staged files, when the asset keeps them."""
+        policy = self.table_config.rejected_rows
+        if policy is None:
+            return None
+        rejected = reject_failing_rows(
+            parquet_paths,
+            schema_class=cast(Any, self.table_config.validation_schema),
+            mode=self.validation_mode,
+            batch_size=self.validation_batch_size,
+        )
+        if rejected is None:
+            return None
+        policy.check(rejected, self.table_config.full_table_name)
+        log_event(
+            self.logger,
+            "warning",
+            "rows_rejected",
+            table_name=self.table_config.full_table_name,
+            rejected_table=rejected_table_name(self.table_config.full_table_name),
+            rejected=rejected.count,
+            total=rejected.total,
+            reasons=rejected.counts(),
+        )
+        return rejected
+
+    def _rejected_rows_checks(
+        self,
+        rejected: RejectedRows | None,
+        partition_key: str | None,
+        loaded: int | None,
+        event_context: IngestionEventContext,
+    ) -> tuple[CheckResult, ...]:
+        """A warning when rows were set aside; the load itself still succeeds."""
+        if self.table_config.rejected_rows is None:
+            return ()
+        checks = (
+            CheckResult(
+                passed=rejected is None,
+                check_name=REJECTED_CHECK_NAME,
+                metadata={
+                    "source": "rejected_rows",
+                    "partition_key": partition_key,
+                    "rejected_table": rejected_table_name(self.table_config.full_table_name),
+                    "failed_count": 0 if rejected is None else rejected.count,
+                    "total_count": loaded if rejected is None else rejected.total,
+                    "reasons": {} if rejected is None else rejected.counts(),
+                },
+                severity=None if rejected is None else "warn",
+                asset_key=self.table_config.ingestion_asset_key,
+            ),
+        )
+        _emit_check_evidence(event_context, checks)
+        return checks
+
+    def _require_policy_support(self) -> None:
+        """Refuse, before the source is read, a policy the table store or project cannot carry."""
+        change_tracking_policy(self.table_store, self.table_config, self.merge_strategy)
+        if self.table_config.rejected_rows is not None:
+            require_rejected_rows_store(self.table_store)
+            require_rejected_table_protection(
+                self.table_config.full_table_name, load_project_config(resolve_project_root())
+            )
+
+    def _write_staged(
+        self,
+        parquet_paths: list[Path],
+        rejected: RejectedRows | None,
+        partition_key: str | None,
+        run_id: str,
+        branch_name: str,
+    ) -> dict[str, int]:
+        """Write the rejected rows, then the good ones, to the same branch.
+
+        In that order a failure in between loses nothing: the retry writes both again.
+        """
+        if rejected is not None:
+            store_rejected_rows(
+                self.table_store,
+                rejected,
+                table_name=self.table_config.full_table_name,
+                data_path=parquet_paths[0].with_name(f"{parquet_paths[0].stem}_rejected.parquet"),
+                partition_key=partition_key,
+                run_id=run_id,
+                ref=branch_name,
+            )
+        metrics = merge_to_table_store(
+            log=self.logger,
+            table_store=self.table_store,
+            table_config=self.table_config,
+            parquet_paths=parquet_paths,
+            branch_name=branch_name,
+            merge_strategy=self.merge_strategy,
+            merge_config=self.merge_config,
+        )
+        if self.table_config.rejected_rows is not None:
+            metrics["rows_rejected"] = 0 if rejected is None else rejected.count
+        return metrics
+
     def _source_column_coverage(self, parquet_paths: list[Path]) -> list[str]:
         """Report advisory source columns omitted by the configured contract."""
         schema = self.table_config.validation_schema
@@ -867,7 +977,7 @@ class DltIngester(BaseIngester):
             pii_policy = self.table_config.pii
             pii_key = resolve_pii_key() if pii_policy else None
             # Refused before the source is read, not after staging it.
-            change_tracking_policy(self.table_store, self.table_config, self.merge_strategy)
+            self._require_policy_support()
             with phlo_observe.stage("extract", plan=list(_STAGE_PLAN)) as extract_stage:
                 dlt_source = self._create_source(partition_key, routing)
                 source_identity = normalize_source_identity(
@@ -931,6 +1041,8 @@ class DltIngester(BaseIngester):
                         run_id=run_id,
                         log=self.logger,
                     )
+
+            rejected = self._reject_rows(parquet_paths)
 
             # Inventory after Phlo metadata mutation, immediately before
             # validation/write, so evidence describes the loaded artifacts.
@@ -1014,6 +1126,9 @@ class DltIngester(BaseIngester):
                 check_results = self._validate_staged_contract(
                     parquet_paths, partition_key, event_context
                 )
+                check_results += self._rejected_rows_checks(
+                    rejected, partition_key, staged_record_count, event_context
+                )
             dropped_source_columns = self._source_column_coverage(parquet_paths)
 
             output_resource: dict[str, Any] = {
@@ -1049,14 +1164,8 @@ class DltIngester(BaseIngester):
                 # The table store reports its own write evidence for this run.
                 evidence_scope(project_id=project_id, run_id=run_id, attempt=attempt),
             ):
-                merge_metrics = merge_to_table_store(
-                    log=self.logger,
-                    table_store=self.table_store,
-                    table_config=self.table_config,
-                    parquet_paths=parquet_paths,
-                    branch_name=branch_name,
-                    merge_strategy=self.merge_strategy,
-                    merge_config=self.merge_config,
+                merge_metrics = self._write_staged(
+                    parquet_paths, rejected, partition_key, run_id, branch_name
                 )
             # Only now are the rows the source has moved past in a table.
             save_source_state(pipeline_name, self.table_config.full_table_name, staged.source_state)

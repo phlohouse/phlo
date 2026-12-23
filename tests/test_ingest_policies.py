@@ -12,6 +12,11 @@ from phlo.ingest_policies import (
     apply_arrow_schema_change,
     resolve_ingest_policies,
 )
+from phlo.ingest_policies.rejected_rows import (
+    RejectedRows,
+    rejected_rows_table,
+    require_rejected_table_protection,
+)
 from phlo.plugins.base import IngestionProviderPlugin
 
 KEY = b"k" * 32
@@ -118,3 +123,52 @@ def test_change_tracking_alone_is_an_active_policy():
         provider="x", support=IngestionSupport("staged"), unique_key="id", change_tracking=True
     )
     assert result.active
+
+
+@pytest.mark.parametrize("value", [None, False])
+def test_rejected_rows_is_off_by_default(value):
+    result = resolve_ingest_policies(
+        provider="x", support=IngestionSupport("none"), rejected_rows=value
+    )
+    assert result.rejected_rows is None and not result.active
+
+
+@pytest.mark.parametrize("value", ["yes", {"limit": 5}, {"max_percent": 0}, {"max_percent": True}])
+def test_rejected_rows_refuses_options_it_does_not_know(value):
+    with pytest.raises(PhloConfigError, match="rejected_rows"):
+        resolve_ingest_policies(
+            provider="x", support=IngestionSupport("staged"), rejected_rows=value
+        )
+
+
+def test_rejected_rows_cannot_be_combined_with_soft_delete():
+    with pytest.raises(PhloConfigError, match="marked as deleted"):
+        resolve_ingest_policies(
+            provider="x",
+            support=IngestionSupport("staged"),
+            unique_key="id",
+            change_tracking={"soft_delete": True},
+            rejected_rows=True,
+        )
+
+
+def test_rejected_rows_ids_follow_the_row_not_the_load():
+    rows = pa.table({"id": [1, 1], "_dlt_id": ["a", "b"]})
+    rejected = RejectedRows(rows=rows, reasons=[[("id", "bad")], [("id", "bad")]], total=4)
+    first = rejected_rows_table(rejected, partition_key="2026-01-01", run_id="one")
+    again = rejected_rows_table(rejected, partition_key="2026-01-01", run_id="two")
+    other_day = rejected_rows_table(rejected, partition_key="2026-01-02", run_id="one")
+
+    ids = first["rejection_id"].to_pylist()
+    assert len(set(ids)) == 2 and ids == again["rejection_id"].to_pylist()
+    assert not set(ids) & set(other_day["rejection_id"].to_pylist())
+    assert first["rejected_row"].to_pylist() == ['{"id": 1}'] * 2
+
+
+def test_rejected_rows_of_a_protected_table_need_a_policy_of_their_own():
+    masked = {"table": "raw.people", "users": ["analyst"], "column_masks": {"email": "'***'"}}
+    with pytest.raises(PhloConfigError, match="raw.people_rejected"):
+        require_rejected_table_protection("raw.people", {"access_policies": [masked]})
+    require_rejected_table_protection("raw.orders", {"access_policies": [masked]})
+    kept = {**masked, "table": "raw.people_rejected", "column_masks": {"rejected_row": "NULL"}}
+    require_rejected_table_protection("raw.people", {"access_policies": [masked, kept]})

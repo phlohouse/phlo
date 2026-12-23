@@ -38,6 +38,7 @@ ROOT_SECTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "Query and describe data",
         (
+            "query",
             "duckdb",
             "trino",
             "tables",

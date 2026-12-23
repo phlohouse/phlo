@@ -548,7 +548,7 @@ def test_upgrade_relaunch_relays_a_failed_child_error_document(monkeypatch, caps
 def test_semantic_query_relays_its_service_childs_json_result(monkeypatch, child_code) -> None:
     import subprocess
 
-    from phlo.cli.commands import semantic as semantic_cli
+    from phlo.cli.commands import _query_client as query_client
 
     success = (
         '{"data": {"rows": []}, "errors": [], "exit_code": 0, "next_steps": [], '
@@ -561,9 +561,9 @@ def test_semantic_query_relays_its_service_childs_json_result(monkeypatch, child
             return subprocess.CompletedProcess(command, 1, stdout="", stderr=_CHILD_ERROR + "\n")
         return subprocess.CompletedProcess(command, 0, stdout=success + "\n", stderr="")
 
-    monkeypatch.setattr(semantic_cli.subprocess, "run", run)
+    monkeypatch.setattr(query_client.subprocess, "run", run)
     monkeypatch.setattr("phlo.cli.commands.services.utils.ensure_phlo_dir", lambda: Path())
-    monkeypatch.setattr(semantic_cli, "_query_client_service", lambda _dir: "dagster")
+    monkeypatch.setattr(query_client, "query_client_service", lambda _dir: "dagster")
     monkeypatch.setattr(
         "phlo.cli.infrastructure.compose.compose_base_cmd", lambda **_: ["docker", "compose"]
     )
