@@ -1365,7 +1365,7 @@ def automated(api, monkeypatch, tmp_path):
             nodes = [
                 {
                     "assetKey": {"path": [name]},
-                    "jobNames": ["__ASSET_JOB", "daily"],
+                    "jobNames": ["__ASSET_JOB_1" if name == "hourly" else "__ASSET_JOB", "daily"],
                     "automationCondition": {"label": label} if label else None,
                     "repository": repository,
                 }
@@ -1390,14 +1390,30 @@ def automated(api, monkeypatch, tmp_path):
                 "sensorState": {"id": "other", "status": "RUNNING"},
             },
         ]
-        jobs = [{"name": name, "description": None} for name in ("__ASSET_JOB", "daily")]
+        jobs = [
+            {"name": name, "description": None}
+            for name in ("__ASSET_JOB", "__ASSET_JOB_1", "daily")
+        ]
         node = {**repository, "pipelines": jobs, "schedules": [], "sensors": sensors}
         return {
             "data": {"repositoriesOrError": {"__typename": "RepositoryConnection", "nodes": [node]}}
         }
 
     monkeypatch.setattr(v1_jobs, "graphql_request", graphql)
+    client.automated_assets = labels
     return client
+
+
+def test_an_automation_across_jobs_names_every_asset_a_pause_stops(automated):
+    automated.automated_assets["hourly"] = "on_cron(0 * * * *, UTC)"
+    items = automated.get("/api/v1/schedules?env=prod").json()["items"]
+    assert [
+        (item["job_id"], [asset["asset_id"] for asset in item["assets"]], item["other_assets"])
+        for item in items
+    ] == [
+        ("__ASSET_JOB", ["events", "orders"], ["hourly"]),
+        ("__ASSET_JOB_1", ["hourly"], ["events", "orders"]),
+    ]
 
 
 def test_assets_with_a_cron_are_listed_as_schedules(automated):
@@ -1412,6 +1428,7 @@ def test_assets_with_a_cron_are_listed_as_schedules(automated):
         ("events", "0 6 * * *", "Europe/London", "on_cron(0 6 * * *, Europe/London)"),
         ("orders", None, None, "eager"),
     ]
+    assert item["other_assets"] == []
     of_job = automated.get("/api/v1/jobs/__ASSET_JOB/schedules?env=prod").json()["items"]
     assert of_job == [item]
     assert automated.get("/api/v1/jobs/daily/schedules?env=prod").json()["items"] == []

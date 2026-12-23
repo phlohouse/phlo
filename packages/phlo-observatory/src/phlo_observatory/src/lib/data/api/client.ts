@@ -119,6 +119,10 @@ const apiErrorSchema = z.object({
 
 const maximumDetailLength = 600
 
+// SQL by its shape, in any case, so that prose such as "Select a table" is kept.
+const quotedStatement =
+  /\bselect\s+(?:distinct\s+)?(?:\*|["`\w.]+(?:\([^)]*\))?(?:\s*,|\s+(?:as|from)\b))|\binsert\s+into\b|\bdelete\s+from\b|\bupdate\s+\S+\s+set\b/i
+
 /** Make an API message safe to show, or return nothing when it explains nothing. */
 function safeDetail(message: string | undefined): string | undefined {
   const text = Array.from(message ?? '')
@@ -133,11 +137,13 @@ function safeDetail(message: string | undefined): string | undefined {
       '$1=[redacted]',
     )
     .replace(/:\/\/[^\s/@]+@/g, '://[redacted]@')
+    // A link's query can hold a signature that opens what it points to.
+    .replace(/(:\/\/[^\s?#]+)[?#]\S*/g, '$1')
     .trim()
   // A bare code such as access_denied says no more than the status does.
   if (!text.includes(' ')) return
   // A quoted statement is the server's own query, not an explanation.
-  if (/(?:^|[:("'`]\s*)(?:SELECT|INSERT|UPDATE|DELETE)\s/.test(text)) return
+  if (quotedStatement.test(text)) return
   return text.length > maximumDetailLength
     ? `${text.slice(0, maximumDetailLength - 1).trimEnd()}…`
     : text
@@ -206,6 +212,8 @@ async function apiErrorDetail(response: Response) {
   const result = apiErrorSchema.safeParse(payload)
   if (!result.success) return
   const { code, message } = result.data.error
+  // An unexpected failure describes the server's insides, not what to do about it.
+  if (code === 'internal_error') return { code, message: undefined }
   for (const [reason, explanation] of Object.entries(reclamationExplanations))
     if (new RegExp(`\\b${reason}\\b`).test(message))
       return { code: reason, message: explanation }

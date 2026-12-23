@@ -219,7 +219,8 @@ class Schedule(WireModel):
     """What starts a job by itself.
 
     A ``schedule`` starts the whole job on ``cron``. An ``automation`` starts each asset in
-    ``assets`` on that asset's own cron or condition.
+    ``assets`` on that asset's own cron or condition. Pausing it also stops
+    ``other_assets``, which the same automation starts through other jobs.
     """
 
     id: str
@@ -230,6 +231,7 @@ class Schedule(WireModel):
     cron: str | None = None
     timezone: str | None = None
     assets: list[ScheduledAsset] = Field(default_factory=list)
+    other_assets: list[str] = Field(default_factory=list)
 
 
 class SchedulePage(WireModel):
@@ -886,6 +888,7 @@ def _automations(repository: dict[str, Any], location: str) -> list[Schedule]:
             for job_id in node["jobNames"]:
                 if isinstance(job_id, str) and job_id.startswith(_IMPLICIT_ASSET_JOB):
                     jobs.setdefault(job_id, []).append(asset)
+        started = {asset.asset_id for assets in jobs.values() for asset in assets}
         items.extend(
             Schedule(
                 id=sensor["name"],
@@ -894,6 +897,7 @@ def _automations(repository: dict[str, Any], location: str) -> list[Schedule]:
                 resource_id=f"dagster-sensor:{location}:{repository['name']}:{sensor['name']}",
                 kind="automation",
                 assets=sorted(assets, key=lambda item: item.asset_id),
+                other_assets=sorted(started - {asset.asset_id for asset in assets}),
             )
             for job_id, assets in jobs.items()
         )

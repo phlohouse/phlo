@@ -327,15 +327,15 @@ def _recorded_service_snapshots(target: EnvironmentTarget) -> dict[str, ServiceS
     """What the project's recorder last saw of the services in this API's own stack.
 
     The API's container cannot ask the container runtime. The recorder can, and
-    keeps what it saw in the project. An environment bound to another stack has
-    no such record here.
+    keeps what it saw in the project. Only an environment bound to that stack has
+    such a record here: another one, or one that names no stack, is not known.
     """
     root = journal.journal_root(project_root())
     recorded = recorder.recorded_services(root) if root is not None else None
     if recorded is None:
         return {}
     project, seen, states = recorded
-    if target.compose_project and target.compose_project != project:
+    if target.compose_project != project:
         return {}
     current = (datetime.now(UTC) - seen).total_seconds() <= _RECORDED_SERVICES_MAX_AGE_SECONDS
     snapshots: dict[str, ServiceSnapshot] = {}
