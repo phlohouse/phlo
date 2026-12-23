@@ -242,15 +242,19 @@ def test_a_package_that_turns_out_to_need_containers_is_not_kept(
 
     def install(_names: list[str], packages: list[str] | None = None) -> bool:
         (project / "pyproject.toml").write_text("after")
+        (project / "uv.lock").write_text("new")
         services["boxed"] = boxed
+        present["boxed-package"] = "1"
         return True
 
-    monkeypatch.setattr(
-        "phlo.cli.commands.services.containerless.install_service_packages", install
-    )
+    present, removed = {"kept": "1"}, []
+    monkeypatch.setattr(containerless, "install_service_packages", install)
+    monkeypatch.setattr(containerless, "installed_packages", lambda: dict(present))
+    monkeypatch.setattr(containerless, "_uninstall", removed.extend)
     refused = _phlo("services", "add", "boxed")
     assert refused.exit_code != 0 and "only runs in a container" in refused.output
     assert (project / "pyproject.toml").read_text() == "before"
+    assert not (project / "uv.lock").exists() and removed == ["boxed-package"]
     assert "boxed" not in (project / "phlo.yaml").read_text()
 
 
@@ -273,3 +277,27 @@ def test_which_projects_run_without_containers(tmp_path: Path, text: str, expect
 def test_a_missing_package_extra_is_noticed() -> None:
     assert containerless._installed("click")
     assert not containerless._installed("no-such-package-anywhere")
+
+
+def test_a_changed_setting_is_seen_once_the_configuration_is_reloaded(tmp_path: Path) -> None:
+    """A move rewrites phlo.yaml and then asks again, in the same process."""
+    for backend in ("docker", "none", "docker"):
+        (tmp_path / "phlo.yaml").write_text(f"infrastructure: {{container_backend: {backend}}}")
+        clear_config_cache()
+        assert runs_without_containers(tmp_path) is (backend == "none")
+
+
+def test_a_service_needs_what_its_manifest_names_unless_dev_says_otherwise() -> None:
+    known = {
+        service.name: service
+        for service in (
+            _service("base", "PORT"),
+            _service("plain", "PORT", depends_on=["base"]),
+            _service("alone", "PORT", depends_on=["base"], dev={"depends_on": []}),
+        )
+    }
+    assert [item.name for item in processes.with_needs(["plain"], known, "dbos")] == [
+        "base",
+        "plain",
+    ]
+    assert [item.name for item in processes.with_needs(["alone"], known, "dbos")] == ["alone"]

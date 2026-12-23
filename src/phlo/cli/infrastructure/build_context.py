@@ -17,16 +17,25 @@ PROJECT_DATA = (
     "dbos",
     "duckdb",
     "ducklake",
+    "editors",
     "logs",
     "native-logs",
+    "notebook-git",
+    "notebook-models",
+    "notebook-outputs",
+    "notebook-runs",
+    "observatory",
     "postgres",
+    "query-preview",
     "run-evidence.sqlite*",
     "runs",
     "secrets",
     "state",
     "transform",
+    "tries",
     "uploads",
     "volumes",
+    "wap-queue",
 )
 
 
@@ -43,4 +52,7 @@ def keep_out_of_builds(phlo_dir: Path, owner: str, paths: Iterable[str]) -> None
     except OSError:
         current = ""
     pattern = re.compile(re.escape(begin) + r".*?" + re.escape(end) + r"\n?", re.S)
-    target.write_text(pattern.sub("", current) + block, encoding="utf-8")
+    kept = pattern.sub("", current)
+    if kept and not kept.endswith("\n"):
+        kept += "\n"
+    target.write_text(kept + block, encoding="utf-8")

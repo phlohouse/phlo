@@ -443,7 +443,7 @@ def test_advisor_warns_when_tls_is_on_but_certificates_are_missing(tmp_path, mon
 def test_generated_material_is_kept_out_of_image_build_contexts(tmp_path) -> None:
     phlo_dir = tmp_path / ".phlo"
     phlo_dir.mkdir()
-    (phlo_dir / ".dockerignore").write_text("mine/\n")
+    (phlo_dir / ".dockerignore").write_text("mine/")  # Without an end of line.
     ensure_certificates(phlo_dir / "certs", ["postgres", "trino"])
     ensure_certificates(phlo_dir / "certs", ["postgres", "trino", "minio"])
 

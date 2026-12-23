@@ -64,6 +64,12 @@ def _enabled(root: Path) -> list[str]:
     return sorted(load_enabled_service_names(root))
 
 
+def _needs(service: ServiceDefinition) -> list[str]:
+    """The services that must run before ``service`` when it is a process."""
+    needs = service.dev.get("depends_on")
+    return list(service.depends_on if needs is None else needs)
+
+
 def with_needs(
     names: Iterable[str], known: Mapping[str, ServiceDefinition], orchestrator: str
 ) -> list[ServiceDefinition]:
@@ -94,7 +100,7 @@ def with_needs(
                 ],
                 reason_code="containers_required",
             )
-        for needed in service.dev.get("depends_on") or ():
+        for needed in _needs(service):
             add(needed, name)
         ordered[name] = service
         if "orchestrator" in service.client_of:
@@ -160,11 +166,14 @@ def running_ports(root: Path) -> dict[str, dict]:
 
 
 def _load_native_env_overrides(project_root: Path) -> dict[str, str]:
-    """Load project env values for native service subprocesses."""
+    """Load project env values for native service subprocesses.
+
+    A variable exported in the shell wins over the project's files, as it does in Compose.
+    """
     env_values: dict[str, str] = {}
     for _, values in project_env_layers(project_root / ".phlo", strip_quotes=True):
         for key, value in values.items():
-            env_values[key.strip()] = value
+            env_values[key.strip()] = os.environ.get(key.strip(), value)
     return env_values
 
 
@@ -390,7 +399,7 @@ async def _launch_native_services(
     state = _load_native_state(project_root)
     values_of = native_service_values(project_root)
     for svc in native_to_start:
-        if missing := set(svc.dev.get("depends_on") or ()) & set(failed):
+        if missing := set(_needs(svc)) & set(failed):
             failed.append(svc.name)
             click.echo(
                 f"  Not starting {svc.name}: it needs {', '.join(sorted(missing))}", err=True

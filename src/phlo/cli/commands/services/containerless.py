@@ -8,6 +8,7 @@ the packages it names there. Only the services phlo.yaml enables run, and what t
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 from collections.abc import Iterable, Sequence
@@ -38,6 +39,7 @@ from phlo.cli.commands.services.utils import (
 )
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import confirm_action, user_error
+from phlo.installed_packages import installed_packages
 from phlo.logging import get_logger
 from phlo.plugins.compose.native import NativeProcessManager
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
@@ -55,7 +57,7 @@ def _install(names: Iterable[str]) -> list[str]:
     names = list(names)
     known = ServiceDiscovery().discover()
     if missing := [name for name in names if name not in known]:
-        before = _saved_requirements()
+        before, installed_before = _saved_requirements(), set(installed_packages())
         install_service_packages(missing)
         known = ServiceDiscovery().discover()
         try:
@@ -65,7 +67,11 @@ def _install(names: Iterable[str]) -> list[str]:
         except click.ClickException:
             # The project keeps no package it cannot use.
             for path, content in before.items():
-                path.write_bytes(content)
+                if content is None:
+                    path.unlink(missing_ok=True)
+                else:
+                    path.write_bytes(content)
+            _uninstall(sorted(set(installed_packages()) - installed_before))
             raise
     packages = [
         package
@@ -78,10 +84,25 @@ def _install(names: Iterable[str]) -> list[str]:
     return packages
 
 
-def _saved_requirements() -> dict[Path, bytes]:
-    """The files that say which packages the project has."""
+def _uninstall(packages: list[str]) -> None:
+    """Take packages out of this environment again; a failure leaves them unused, not broken."""
+    if not packages:
+        return
+    uv = shutil.which("uv")
+    command = (
+        [uv, "pip", "uninstall", "--python", sys.executable]
+        if uv
+        else [sys.executable, "-m", "pip", "uninstall", "--yes"]
+    )
+    done = subprocess.run([*command, *packages], capture_output=True, text=True, check=False)
+    if done.returncode:
+        logger.warning("service_package_uninstall_failed", packages=packages, error=done.stderr)
+
+
+def _saved_requirements() -> dict[Path, bytes | None]:
+    """The files that say which packages the project has, and None for one it has not."""
     paths = (Path.cwd() / "pyproject.toml", Path.cwd() / "uv.lock")
-    return {path: path.read_bytes() for path in paths if path.is_file()}
+    return {path: path.read_bytes() if path.is_file() else None for path in paths}
 
 
 def _installed(requirement: str) -> bool:

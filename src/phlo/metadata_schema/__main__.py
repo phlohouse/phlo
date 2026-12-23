@@ -8,7 +8,7 @@ needs writers stopped, so stores refuse to start until it runs).
 ``--apply --backup-confirmed`` applies every pending step, offline ones
 included, in one transaction. ``phlo upgrade apply`` runs both in a one-off
 container of the API image while writers are stopped and after a backup. The
-database is the one ``PHLO_RUN_EVIDENCE_DB_URL`` names; the DSN is never printed.
+database is the one ``PHLO_API_DB_URL`` names, else ``PHLO_RUN_EVIDENCE_DB_URL``; the DSN is never printed.
 """
 
 from __future__ import annotations
@@ -38,9 +38,9 @@ class _Failure(click.ClickException):
 def _connect():
     import psycopg2
 
-    dsn = get_process_settings().phlo_run_evidence_db_url
+    dsn = get_process_settings().api_database_url
     if not dsn:
-        raise _Failure("PHLO_RUN_EVIDENCE_DB_URL is required.")
+        raise _Failure("PHLO_API_DB_URL or PHLO_RUN_EVIDENCE_DB_URL is required.")
     return psycopg2.connect(dsn, connect_timeout=10)
 
 

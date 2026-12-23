@@ -1411,7 +1411,9 @@ def test_services_start_requires_full_dependency_match_for_setup_companions(
     assert "openmetadata-setup" not in docker_calls[0]
 
 
-def test_load_native_env_overrides_merges_env_files(tmp_path) -> None:
+def test_load_native_env_overrides_merges_env_files(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from phlo.cli.commands.services import processes as processes_module
 
     phlo_dir = tmp_path / ".phlo"
@@ -1424,6 +1426,9 @@ def test_load_native_env_overrides_merges_env_files(tmp_path) -> None:
     assert result["PHLO_API_PORT"] == "54001"
     assert result["OBSERVATORY_PORT"] == "3001"
     assert result["SECRET_TOKEN"] == "abc123"
+
+    monkeypatch.setenv("PHLO_API_PORT", "54002")  # The shell wins, as in Compose.
+    assert processes_module._load_native_env_overrides(tmp_path)["PHLO_API_PORT"] == "54002"
 
 
 def test_native_service_environment_reads_phlo_yaml(tmp_path) -> None:
