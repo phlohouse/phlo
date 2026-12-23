@@ -123,7 +123,8 @@ jobs:
           echo "9d588af1889c81152e0acb57e6408520e11f2104b88ad0cb543a2bc83541f40b  $settings" | shasum -a 256 -c -
           store='docker: {features: {buildkit: true, containerd-snapshotter: false}}'
           sed -i '' "s/^docker: {}$/$store/" "$settings"
-          colima start --vm-type vz --cpu 4 --memory 12 --disk 60
+          # The runner has 14 GB; a larger VM makes macOS swap and everything stalls.
+          colima start --vm-type vz --cpu 4 --memory 9 --disk 60
           docker info --format 'os={{.OperatingSystem}} arch={{.Architecture}} store={{.Driver}}'
           docker info --format '{{.Driver}}' | grep -qx overlay2
           docker compose version
@@ -158,6 +159,9 @@ jobs:
       - name: Show container state and logs
         if: failure()
         run: |
+          sysctl vm.swapusage vm.loadavg
+          colima ssh -- sh -c 'free -m; uptime' || true
+          docker stats --no-stream || true
           docker ps -a
           for name in $(docker ps -a --format '{{.Names}}'); do
             echo "::group::$name"

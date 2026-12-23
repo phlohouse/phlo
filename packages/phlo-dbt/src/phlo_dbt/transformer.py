@@ -200,6 +200,9 @@ def _latest_project_mtime(dbt_project_path: Path) -> float:
 
 _logger = get_logger(__name__)
 
+# A large project or a slow machine needs minutes; this only ends a parse that hangs.
+_PARSE_TIMEOUT_SECONDS = 600
+
 
 def resolve_dbt_executable() -> str:
     """Return the dbt CLI installed with this interpreter, else ``dbt`` on PATH.
@@ -277,7 +280,7 @@ def _parse_manifest(dbt_project_path: Path, profiles_path: Path, manifest_path: 
             cwd=str(dbt_project_path),
             capture_output=True,
             text=True,
-            timeout=60,
+            timeout=_PARSE_TIMEOUT_SECONDS,
             env={k: v for k, v in os.environ.items() if k != "DBT_PROJECT_DIR"},
         )
     except FileNotFoundError:
