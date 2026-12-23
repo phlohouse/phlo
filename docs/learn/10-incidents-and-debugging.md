@@ -58,6 +58,10 @@ uv run phlo materialize dlt_events --partition 2025-01-15
 uv run phlo trino query "select event_id, value from iceberg.raw.events where event_id like '%2025-01-15'"
 ```
 
+Observatory shows the same under **Runs**. Open a failed run to see what was wrong and what you can do. This one is from a small shop, where an order had a quantity of 0:
+
+![A failed run in Observatory. It says that 1 of 41 rows has a quantity that is not above zero, that the table is unchanged, and what to do if the data is wrong or if it is right. Below are the three steps: read the source, check the rows, write the table.](../images/observatory-failed-run.png)
+
 ## Your data, your code or a service?
 
 | The cause says | It is probably | Do this |

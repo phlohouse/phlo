@@ -55,7 +55,9 @@ You will not look at all this every day. One line in `phlo.yaml` sends a message
 
 ## All of it in a browser
 
-Observatory, at `http://localhost:3001`, shows the same information: tables, runs, checks and lineage.
+Observatory, at `http://localhost:3001`, shows the same information: tables, runs, checks and lineage. **Home** tells you first whether you need to do anything. This one is from a small shop, where one load has failed:
+
+![Observatory's Home page: one problem is holding up one of eight tables. One of 41 rows failed a check, so nothing was written. Below are the tables, the runs of the last 24 hours and the services.](../images/observatory-home.png)
 
 Larger teams often already have a system for logs and charts, such as Grafana. Phlo can send its data there: see [Add observability](../guides/add-observability.md). You do not need it to begin with.
 

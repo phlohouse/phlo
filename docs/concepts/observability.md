@@ -32,7 +32,13 @@ uv run phlo why last-failed
 uv run phlo logs --run last
 ```
 
-Observatory shows the same. **Home** says whether you need to do anything. **Runs** groups failures by cause, because twenty red tables are often one problem.
+Observatory shows the same. **Home** says whether you need to do anything. **Runs** groups failures by cause, because twenty red tables are often one problem. This is Home for a small shop, after one order arrived with a quantity of 0:
+
+![Observatory's Home page: one problem is holding up one of eight tables. One of 41 rows failed a check, so nothing was written. Below are the tables, the runs of the last 24 hours and the services.](../images/observatory-home.png)
+
+**See what happened** opens the run. It says what was wrong, whether your table changed, and what you can do:
+
+![A failed run in Observatory. It says that 1 of 41 rows has a quantity that is not above zero, that the table is unchanged, and what to do if the data is wrong or if it is right. Below are the three steps: read the source, check the rows, write the table.](../images/observatory-failed-run.png)
 
 ## Alerts that people read
 

@@ -40,7 +40,11 @@ def orders_product():
     """Orders from the web shop, one row per order."""
 ```
 
-Observatory then shows the owner and the promise on the table's page. This finds products without an owner:
+Observatory shows the owner on the table's page, next to whether the table is up to date and whether its checks pass:
+
+![A table's page in Observatory: its last load worked, all 3 checks pass, and Finance looks after it. Below are its rows.](../images/observatory-table.png)
+
+This finds products without an owner:
 
 ```bash
 uv run phlo governance check
