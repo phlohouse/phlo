@@ -93,6 +93,7 @@ def _client_config(endpoint: str) -> Any:
 
     ``init()`` lets confuse look up pynessie's defaults with ``pkgutil.get_loader``,
     which Python 3.14 removed, and pynessie pins that version of confuse.
+    phlo-nessie allows only the pynessie version these defaults are from.
     """
     import confuse
     from pynessie.conf.config_parser import _get_env_args
