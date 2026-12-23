@@ -15,6 +15,7 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
+from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from pyiceberg.schema import Schema
 from pyiceberg.types import NestedField, StringType
@@ -101,6 +102,52 @@ def test_merge_to_table_store_appends_all_files_in_one_write(tmp_path) -> None:
     assert metrics == {"rows_inserted": 1, "rows_deleted": 0}
     assert len(append_calls) == 1
     assert pq.read_table(append_calls[0]).column("name").to_pylist() == ["alpha", "beta"]
+
+
+def _replace(tmp_path, table_store):
+    paths = [tmp_path / "left.parquet", tmp_path / "right.parquet"]
+    for path, name in zip(paths, ("alpha", "beta"), strict=True):
+        pd.DataFrame([{"name": name}]).to_parquet(path)
+    return merge_to_table_store(
+        log=get_logger("test-replace"),
+        table_store=table_store,
+        table_config=TableConfig(
+            table_name="entries",
+            table_schema=Schema(
+                NestedField(field_id=1, name="name", field_type=StringType(), required=False)
+            ),
+            validation_schema=None,
+            unique_key="name",
+            group_name="raw",
+        ),
+        parquet_paths=paths,
+        branch_name="main",
+        merge_strategy="replace",
+    )
+
+
+def test_replace_writes_all_of_the_load_over_the_table_at_once(tmp_path) -> None:
+    written: list[list[str]] = []
+
+    class TableStoreStub:
+        def ensure_table(self, **_kwargs):
+            return None
+
+        def overwrite_parquet(self, *, table_name, data_path, override_ref=None):
+            written.append(pq.read_table(data_path).column("name").to_pylist())
+            return {"rows_inserted": 2, "rows_deleted": 5}
+
+    assert _replace(tmp_path, TableStoreStub()) == {"rows_inserted": 2, "rows_deleted": 5}
+    assert written == [["alpha", "beta"]]
+
+
+def test_replace_is_refused_by_a_store_that_cannot_overwrite(tmp_path) -> None:
+    class TableStoreStub:
+        def ensure_table(self, **_kwargs):
+            return None
+
+    with pytest.raises(PhloConfigError, match="replace"):
+        _replace(tmp_path, TableStoreStub())
 
 
 def test_merge_to_table_store_forwards_deduplication_options(tmp_path) -> None:

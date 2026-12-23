@@ -82,10 +82,10 @@ def validate_merge_config(
     merge_config: dict[str, Any] | None,
 ) -> None:
     """Reject unsupported write options without expanding provider defaults."""
-    if merge_strategy not in ("append", "merge", "history"):
+    if merge_strategy not in ("append", "merge", "replace", "history"):
         raise PhloConfigError(
             message=f"Invalid merge_strategy: {merge_strategy}",
-            suggestions=["Use merge_strategy='append', 'merge' or 'history'"],
+            suggestions=["Use merge_strategy='append', 'merge', 'replace' or 'history'"],
         )
 
     if merge_strategy == "history":
@@ -1050,7 +1050,15 @@ def _write_method(merge_strategy: str, *, history: bool, tracked: bool) -> str:
         return "history_parquet"
     if merge_strategy == "append":
         return "append_parquet"
+    if merge_strategy == "replace":
+        return "overwrite_parquet"
     return "change_merge_parquet" if tracked else "merge_parquet"
+
+
+def _can_replace(table_store: Any) -> bool:
+    """Whether the store implements the replacing write rather than inheriting its refusal."""
+    method = getattr(type(table_store), "overwrite_parquet", None)
+    return method is not None and method is not TableStore.overwrite_parquet
 
 
 def _table_schema_for_write(table_store: Any, table_config: TableConfig) -> Any:
@@ -1101,7 +1109,7 @@ def merge_to_table_store(
     merge_strategy: str = "merge",
     merge_config: dict[str, Any] | None = None,
 ) -> dict[str, int]:
-    """Write staged parquet via append, merge, or an atomic history batch.
+    """Write staged parquet via append, merge, replace, or an atomic history batch.
 
     Ensures the destination table exists (deriving its schema from
     table_config when necessary), coerces each parquet file to the table
@@ -1137,6 +1145,11 @@ def merge_to_table_store(
             getattr(table_store, "support", None), "supports_history", False
         ) or not isinstance(table_store, HistoryTableStore):
             raise PhloConfigError(message="Active table store does not support atomic history mode")
+    if merge_strategy == "replace" and not _can_replace(table_store):
+        raise PhloConfigError(
+            message="The active table store cannot replace every row of a table",
+            suggestions=["Use merge_strategy='merge', or another table store"],
+        )
     change_policy = change_tracking_policy(table_store, table_config, merge_strategy)
     policies = getattr(getattr(table_store, "support", None), "schema_policies", frozenset())
     policy_kwargs = schema_policy_kwargs(
@@ -1206,6 +1219,19 @@ def merge_to_table_store(
             merge_metrics["rows_inserted"] += file_metrics.get("rows_inserted", 0)
             merge_metrics["rows_deleted"] += file_metrics.get("rows_deleted", 0)
         log.info(f"Appended {merge_metrics['rows_inserted']} rows to {table_name}")
+    elif merge_strategy == "replace":
+        # The staged files were combined into one, so this is one commit: readers see
+        # every old row or every new one.
+        (parquet_path,) = coerced_parquet_paths
+        merge_metrics.update(
+            table_store.overwrite_parquet(
+                table_name=table_name,
+                data_path=str(parquet_path),
+                override_ref=branch_name,
+                **policy_kwargs,
+            )
+        )
+        log.info(f"Replaced {table_name} with {merge_metrics['rows_inserted']} rows")
     else:
         log.info(
             f"Merging data to destination table on branch {branch_name} (idempotent upsert)..."

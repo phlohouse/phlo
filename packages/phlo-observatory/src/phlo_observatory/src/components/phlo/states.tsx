@@ -1,7 +1,12 @@
 /** Provides shared empty, loading, not-found, and route-error states. */
 import * as React from 'react'
 import { Link, useRouter, useRouterState } from '@tanstack/react-router'
-import { CircleCheckIcon, SearchXIcon, TriangleAlertIcon } from 'lucide-react'
+import {
+  CircleCheckIcon,
+  HourglassIcon,
+  SearchXIcon,
+  TriangleAlertIcon,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/separator'
 import { cn } from '@/lib/utils'
@@ -42,6 +47,21 @@ export function EmptyState({
   )
 }
 
+/** Said when a page takes long, so that waiting does not look like a page that broke. */
+function SlowNote() {
+  const [slow, setSlow] = React.useState(false)
+  React.useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 5_000)
+    return () => clearTimeout(timer)
+  }, [])
+  return slow ? (
+    <p className="flex items-center gap-2.5 rounded-[10px] bg-info-soft px-4 py-3 text-[13px]">
+      <HourglassIcon className="size-4 shrink-0" aria-hidden />
+      This is slower than usual. You can carry on: the menu still works.
+    </p>
+  ) : null
+}
+
 /** Skeleton that keeps the page layout while data loads, so nothing jumps. */
 export function PageSkeleton() {
   return (
@@ -72,6 +92,7 @@ export function PageSkeleton() {
           />
         ))}
       </div>
+      <SlowNote />
     </div>
   )
 }

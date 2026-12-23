@@ -6,6 +6,7 @@ import dataclasses
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import duckdb
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
@@ -15,12 +16,14 @@ from phlo.capabilities.interfaces import (
     EngineAttachableTableStore,
     RetentionTableStore,
     SchemaPolicyTableStore,
+    TableRemovalStore,
     TableSchemaObserver,
     TableStateObserver,
 )
 from phlo.exceptions import PhloConfigError
 
 from phlo_ducklake import resource as resource_module
+from phlo_ducklake.connection import lake_attachment, quote_literal
 from phlo_ducklake.resource import DuckLakeResource
 
 NOW = datetime(2026, 12, 1, tzinfo=UTC)
@@ -355,3 +358,33 @@ def test_writes_are_recorded_with_their_rows_and_size(
     # The first file was replaced, so the table is what the merge wrote.
     assert merged["bytes_written"] == merged["table_bytes"] > 0
     assert int(merged["snapshot_id_after"]) > int(appended["snapshot_id_after"])
+
+
+def test_a_table_can_be_removed_and_made_again(store: DuckLakeResource) -> None:
+    assert isinstance(store, TableRemovalStore)
+    store.ensure_table(table_name="raw.events", schema=SCHEMA)
+    assert store.drop_table(table_name="raw.events") is True
+    assert store.observe_table_state(table_name="raw.events").state == "absent"
+    assert store.drop_table(table_name="raw.events") is False
+    store.ensure_table(table_name="raw.events", schema=SCHEMA)
+    assert store.observe_table_state(table_name="raw.events").state != "absent"
+
+
+def test_an_engine_locked_away_from_files_still_reads_the_lake(
+    store: DuckLakeResource, tmp_path: Path
+) -> None:
+    store.ensure_table(table_name="raw.events", schema=SCHEMA)
+    # More rows than the catalog keeps itself, so that they are in a file.
+    ids = list(range(5000))
+    path = _parquet(tmp_path, "many", id=ids, name=[str(i) for i in ids], ts=[NOW] * len(ids))
+    store.append_parquet(table_name="raw.events", data_path=path)
+
+    attachment = lake_attachment(store.settings, read_only=True)
+    with store.connect(read_only=True) as conn:
+        allowed = ", ".join(quote_literal(location) for location in attachment.locations)
+        conn.execute(f"SET allowed_directories = [{allowed}]")
+        conn.execute("SET enable_external_access = false")
+        table = f"{attachment.alias}.raw.events"
+        assert conn.execute(f"SELECT count(name) FROM {table}").fetchall() == [(5000,)]
+        with pytest.raises(duckdb.PermissionException):
+            conn.execute(f"SELECT * FROM {quote_literal(str(path))}")

@@ -530,7 +530,14 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_sources=(("env", "query"),),
     ),
     *_specs(
-        ("v1_csv_upload", "v1_csv_destination"),
+        (
+            "v1_csv_upload",
+            "v1_csv_destination",
+            "v1_sample_orders",
+            "v1_file_table_create",
+            "v1_file_table_file",
+            "v1_file_table_practice",
+        ),
         action=CanonicalAction.OBJECT_WRITE.value,
         resource_type="project",
         resource_keys=("env",),
@@ -539,6 +546,8 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
     *_specs(
         (
             "v1_csv_upload_list",
+            "v1_file_tables",
+            "v1_file_table",
             "v1_csv_upload_detail",
             "v1_csv_candidate",
             "v1_csv_candidate_preview",
@@ -552,7 +561,12 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_sources=(("env", "query"),),
     ),
     *_specs(
-        ("v1_csv_upload_archive", "v1_csv_upload_reclaim", "v1_csv_candidate_reconcile"),
+        (
+            "v1_csv_upload_archive",
+            "v1_csv_upload_reclaim",
+            "v1_csv_candidate_reconcile",
+            "v1_file_table_undo",
+        ),
         action=CanonicalAction.ASSET_MANAGE.value,
         resource_type="project",
         resource_keys=("env",),
@@ -561,6 +575,10 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
     *_specs(
         (
             "v1_csv_upload_review",
+            "v1_file_table_load",
+            "v1_file_table_checks",
+            "v1_file_table_schedule",
+            "v1_file_table_set_aside",
             "v1_csv_candidate_plan",
             "v1_csv_candidate_load",
             "v1_transform_model_execute",

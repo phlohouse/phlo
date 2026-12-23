@@ -12673,7 +12673,7 @@
     "entry_point_groups": 14,
     "entry_points": 66,
     "hook_event_types": 11,
-    "http_routes": 275,
+    "http_routes": 286,
     "python_api_names": 60
   },
   "entry_points": {
@@ -12884,6 +12884,16 @@
     "GET /api/v1/extensions",
     "GET /api/v1/extensions/{name}/assets/{asset_path}",
     "GET /api/v1/extensions/{name}/settings",
+    "GET /api/v1/file-tables",
+    "POST /api/v1/file-tables",
+    "DELETE /api/v1/file-tables/{table}",
+    "GET /api/v1/file-tables/{table}",
+    "PUT /api/v1/file-tables/{table}/checks",
+    "POST /api/v1/file-tables/{table}/files",
+    "POST /api/v1/file-tables/{table}/load",
+    "POST /api/v1/file-tables/{table}/practice",
+    "PUT /api/v1/file-tables/{table}/schedule",
+    "POST /api/v1/file-tables/{table}/set-aside",
     "GET /api/v1/incident-policies",
     "GET /api/v1/incidents",
     "POST /api/v1/incidents",
@@ -13061,6 +13071,7 @@
     "PUT /api/v1/uploads/csv/{upload_id}/columns",
     "POST /api/v1/uploads/csv/{upload_id}/destination",
     "POST /api/v1/uploads/csv/{upload_id}/reclaim",
+    "POST /api/v1/uploads/samples/orders",
     "GET /api/v1/wap/runs",
     "POST /api/v1/wap/runs/{logical_run_id}/approval",
     "GET /health"

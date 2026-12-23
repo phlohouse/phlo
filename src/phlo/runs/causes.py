@@ -26,7 +26,7 @@ from phlo.runs import normal
 from phlo.runs.tree import Cause, RunTree
 
 ReasonKind = Literal[
-    "unreachable", "refused", "stopped", "table", "column", "check", "code", "error"
+    "unreachable", "refused", "stopped", "table", "column", "check", "row", "code", "error"
 ]
 
 _TITLE_LENGTH = 120
@@ -82,6 +82,10 @@ _WHERE = re.compile(r"^[\w ]*Error in \w+ \S+ \((?P<file>[^()\s]+\.\w+)\)$")
 _CALLED = re.compile(
     r"^(?:\w+\.)*(?P<type>\w*(?:Error|Exception))\([^\n]*?\bmessage=(?P<q>[\"'])(?P<said>.*?)(?P=q)[,)]"
 )
+# What a load of files says when a row broke a rule (phlo.operations.csv_table).
+_ROW = re.compile(
+    r"^(?P<where>[^\n:]+): (?P<what>[^\n]+?)\.(?: There (?:is|are) [^\n]*)? Nothing was saved\.$"
+)
 _POSITION = re.compile(r"^line \d+(?::\d+)?: ")
 # What a check says around the part that matters.
 _AROUND_CHECK = re.compile(
@@ -96,7 +100,7 @@ class Reason:
     """What made a run fail, in a form that is the same for every run it failed.
 
     ``subject`` is the thing at fault when the error names one: a host, a
-    service, a column, or the file the code is in.
+    service, a column, a row of a file, or the file the code is in.
     """
 
     id: str
@@ -190,6 +194,7 @@ def reason_for(cause: Cause, assets: Iterable[str] = ()) -> Reason:
     ``assets`` are the tables the failure is about; their names are not part
     of the reason.
     """
+    assets = list(assets)
     message = cause.message or ""
     error_type = cause.error_type or ""
     if typed := _TYPED.match(message):
@@ -204,6 +209,12 @@ def reason_for(cause: Cause, assets: Iterable[str] = ()) -> Reason:
     title = _sentence(message) or error_type or "The run failed without an error"
     if error_type in {"OutOfMemory", "ContainerStopped"}:
         kind, key = "stopped", normal.reduce(message)[0]
+    elif error_type == "CsvTableError" and (row := _ROW.match(message.strip())):
+        # The file is where it goes wrong, and only its own table reads it.
+        kind, subject, title = "row", row["where"], _sentence(f"{row['what']} in {row['where']}")
+        # The rows of one file are put right together, the next file is another matter.
+        file = row["where"].partition(", row ")[0]
+        key = f"{','.join(sorted(assets))}:{file}:{template(row['what'], assets)}"
     elif _LOST.search(said):
         kind, subject = "unreachable", unreachable_host(message)
         title = f"{subject} did not answer" if subject else title

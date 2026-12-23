@@ -59,6 +59,12 @@ class LegacyDagsterOrchestratorOperationsProvider:
 
         return await backfill_asset(asset_key_path, BackfillAssetRequest(**dict(request)))
 
+    async def reload_definitions(self, location: str) -> None:
+        """Load the project's workflow files again."""
+        from phlo_api.observatory_api.dagster import reload_location
+
+        await reload_location(location)
+
     async def list_partitions(self, asset_key_path: str) -> Any:
         """List the partitions defined for an asset."""
         from phlo_api.observatory_api.dagster import list_partitions

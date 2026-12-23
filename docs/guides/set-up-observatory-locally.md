@@ -46,6 +46,30 @@ A table's page first says whether the table is up to date, whether it is right a
 
 **Map** shows the tables around one table. Use it before you change something, to see who depends on it.
 
+### Turn a file into a table
+
+You need a CSV file and nothing else. In a new project, **Home** offers it. Later, open **Data → Sources** and choose **Upload a CSV**.
+
+1. Pick the file. Phlo reads it and works out what each column holds. It asks about what it cannot tell, such as whether `03/12/2026` is in March or December.
+2. Load it. You get a table and can look at its rows.
+3. Choose what must always be true, for example that every order has a country. Phlo suggests checks from the rows it has.
+4. Choose when Phlo looks for new files. It reads all files in the folder each time, so a corrected file corrects the table.
+
+If a row breaks a check, the load stops and the table keeps the rows it had. The page shows the row. Correct the file, load the other rows without it, or drop the check.
+
+**Undo this load** takes the table away again. The files are kept in `inbox/taken-back`.
+
+Everything is in your project, so you can also work without the page:
+
+| Path | What it holds |
+| --- | --- |
+| `inbox/orders/` | The CSV files. Put new ones here. |
+| `workflows/files/orders.yml` | The columns, checks, owner and schedule. |
+
+New projects leave `inbox/` out of version control, because it holds data. Commit the description, and [back up](back-up-and-restore.md) the files.
+
+A file can have up to 10 MB. For more than that, or for data that comes from an API or a database, see [Ingest data](ingest-data.md).
+
 ### Add it to an older project
 
 If your project was made without Observatory, add both packages and let Phlo write the settings:

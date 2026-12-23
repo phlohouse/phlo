@@ -3,6 +3,7 @@ import {
   CircleXIcon,
   Columns3Icon,
   FileCodeIcon,
+  FileWarningIcon,
   LockKeyholeIcon,
   OctagonXIcon,
   Table2Icon,
@@ -21,6 +22,7 @@ const icons: Record<FailureReason['kind'], LucideIcon> = {
   table: Table2Icon,
   column: Columns3Icon,
   check: CircleXIcon,
+  row: FileWarningIcon,
   code: FileCodeIcon,
   error: CircleXIcon,
 }
@@ -78,6 +80,7 @@ const why: Record<FailureReason['kind'], string> = {
   table: 'read from that table and stopped without it.',
   column: 'need that column and stopped without it.',
   check: 'did not pass a check, so nothing was written.',
+  row: 'stopped before saving, because of a row in a file.',
   code: 'stopped on an error in the code.',
   error: 'stopped with this error.',
 }

@@ -17,6 +17,7 @@ import {
   getAssetPreview,
   getTableAccess,
 } from '@/lib/data/api/assets'
+import { getFileTables } from '@/lib/data/api/file-tables'
 import { getTableMap } from '@/lib/data/api/tables'
 import { hiddenHere, inSql } from '@/lib/table-facts'
 import { useRefresh } from '@/lib/use-refresh'
@@ -65,6 +66,13 @@ export const Route = createFileRoute('/_app/assets/$assetId')({
           ? later(getAssetPreview({ data: { id, env, limit: sampleSize } }))
           : null,
         checks: later(getAssetChecks({ data: { id, env } })),
+        // Only a table made from files has these.
+        files: later(
+          getFileTables({ data: { env } }).then(
+            ({ items }) =>
+              items.find((item) => item.asset_id === id)?.table ?? null,
+          ),
+        ),
         map: later(getTableMap({ data: { env, table: id, back: 3 } })),
         access: relation
           ? later(getTableAccess({ data: { env, relation } }))
@@ -135,7 +143,7 @@ function TablePage() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem
-                  disabled={!loads}
+                  disabled={!loads || !asset.load_modes.includes('backfill')}
                   onClick={() => open('backfill')}
                 >
                   <HistoryIcon className="size-4" /> Load older days
@@ -239,6 +247,7 @@ function TablePage() {
         assetId={asset.id}
         env={env}
         jobs={jobIds}
+        modes={asset.load_modes}
       />
       <BackfillDialog
         key={`backfill:${env}:${asset.id}`}

@@ -94,7 +94,8 @@ def test_local_data_needs_no_secret(tmp_path: Path) -> None:
     assert settings.object_store_secret() is None
     assert settings.remote_data() is False
     attachment = DuckLakeResource(settings).engine_attachment("duckdb")
-    assert attachment is not None and attachment.secrets == () and attachment.locations == ()
+    assert attachment is not None and attachment.secrets == ()
+    assert attachment.locations == (settings.data_path(),)
 
 
 def test_r2_data_path_gets_a_scoped_s3_secret(tmp_path: Path, no_ambient_keys: None) -> None:

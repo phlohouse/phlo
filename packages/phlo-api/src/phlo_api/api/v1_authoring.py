@@ -56,7 +56,7 @@ class SourceKindView(WireModel):
     package: str
     label: str
     description: str
-    flow: Literal["fields", "file-upload"]
+    flow: Literal["csv-table", "file-upload", "fields"]
     provider: str | None
     fields: list[SourceKindField]
 

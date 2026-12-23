@@ -11,7 +11,7 @@ import {
   SearchIcon,
   WorkflowIcon,
 } from 'lucide-react'
-import { getTables } from '@/lib/data/api/tables'
+import { getAllTables } from '@/lib/data/api/tables'
 import { getPipelineList } from '@/lib/data/api/pipelines'
 import { getIncidentList } from '@/lib/data/api/incidents'
 import { cn } from '@/lib/utils'
@@ -159,14 +159,14 @@ function CommandPalette({
     if (!open) return
     let stopped = false
     void Promise.all([
-      getTables({ data: { env, sort: 'used', limit: 1000 } }),
+      getAllTables({ data: { env, sort: 'used' } }),
       getPipelineList({ data: env }),
       getIncidentList({ data: env }),
     ])
       .then(([tables, pipelines, incidents]) => {
         if (stopped) return
         const commands: Array<Cmd> = [
-          ...tables.items.map((table): Cmd => ({
+          ...tables.map((table): Cmd => ({
             id: `table:${table.asset_id}`,
             group: 'Tables',
             label: table.asset_id,

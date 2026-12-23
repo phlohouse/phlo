@@ -374,12 +374,21 @@ const runWords = {
   cancelled: 'Cancelled',
 }
 
-/** The table's name in a query. */
+// Names that mean something else in SQL unless they are in quotes.
+const sqlWords = new Set(
+  `all and as asc between by case check column create cross current date default delete desc
+  distinct drop else end except exists false for foreign from full group having in inner insert
+  interval into is join key left like limit natural not null offset on or order outer primary
+  references right row rows select set table then time timestamp to true union unique update user
+  using values when where with`.split(/\s+/),
+)
+
+/** The name of a table or a column in a query. */
 export const inSql = (relation: string) =>
   relation
     .split('.')
     .map((part) =>
-      /^[a-z_][a-z0-9_]*$/.test(part)
+      /^[a-z_][a-z0-9_]*$/.test(part) && !sqlWords.has(part)
         ? part
         : `"${part.replaceAll('"', '""')}"`,
     )

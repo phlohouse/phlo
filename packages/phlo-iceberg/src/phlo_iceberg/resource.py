@@ -1565,6 +1565,20 @@ class IcebergResource:
             table_name=table_name, column=column, cutoff=cutoff, ref=override_ref or self.ref
         )
 
+    def drop_table(self, *, table_name: str, override_ref: str | None = None) -> bool:
+        """Remove the table from one ref; other refs and the catalog's history keep it."""
+        from pyiceberg.exceptions import NoSuchTableError
+
+        from phlo_iceberg.tables import delete_table
+
+        ref = override_ref or self.ref
+        try:
+            delete_table(table_name, ref=ref)
+        except NoSuchTableError:
+            return False
+        logger.info("iceberg_table_dropped", table_name=table_name, ref=ref)
+        return True
+
     def delete_rows_older_than(
         self,
         *,

@@ -174,8 +174,24 @@ export const readTableMap = (request: z.infer<typeof tableMapRequest>) =>
   })
 
 /** Every table there is, for choosing from. */
-export const readAllTables = async (env: string) =>
-  (await readTables({ env, sort: 'name', limit: 1000 })).items
+export async function readAllTables(
+  env: string,
+  sort: 'name' | 'used' = 'name',
+) {
+  const limit = 1000
+  const found: Array<ListedTable> = []
+  for (;;) {
+    const page = await readTables({ env, sort, limit, offset: found.length })
+    found.push(...page.items)
+    if (!page.items.length || found.length >= page.matched) return found
+  }
+}
+
+export const getAllTables = createServerFn({ method: 'GET' })
+  .validator(
+    z.object({ env: environmentSchema, sort: z.enum(['name', 'used']) }),
+  )
+  .handler(({ data }) => readAllTables(data.env, data.sort))
 
 export const getTables = createServerFn({ method: 'GET' })
   .validator(tablesFilter)

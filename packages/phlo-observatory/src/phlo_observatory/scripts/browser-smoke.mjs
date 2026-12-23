@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { startApiFixture } from './api-fixture.mjs'
+import { uploadId } from './file-table-fixture.mjs'
 
 const session = `smoke-${process.pid}`
 const artifactDir = resolve(
@@ -103,6 +104,32 @@ async function findTable() {
   await browser('wait', '--text', '5 of 7 up to date')
 }
 
+/** From a file to a table, and on to the row that stops the next load. */
+async function makeTable() {
+  const press = (name) =>
+    browser('find', 'role', 'button', 'click', '--name', name)
+  await browser('open', `${base}/file-tables/new?env=staging`)
+  await browser('wait', '--text', 'Make a table from a file')
+  await browser(
+    'open',
+    `${base}/file-tables/new?env=staging&upload=${uploadId}`,
+  )
+  await browser('wait', '--text', 'phlo read 200 orders and has 1 question')
+  await capture('01h-read-file')
+  await press('Yes, day first')
+  await press('Load 200 orders')
+  await browser('wait', '--text', 'Your table orders is ready')
+  await capture('01i-first-table')
+  await browser('open', `${base}/file-tables/orders/keep?env=staging`)
+  await press('Practise fixing one now')
+  await browser('wait', '--text', 'Your table orders is ready')
+  await browser('open', `${base}/file-tables/orders/fix?env=staging`)
+  await browser('wait', '--text', 'one has no country')
+  await capture('01j-fix-row')
+  await browser('open', `${base}/?env=staging`)
+  await browser('wait', '--text', '5 of 7 up to date')
+}
+
 try {
   let ready = false
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -129,6 +156,8 @@ try {
   await capture('01-startup')
   await followFailure()
   await findTable()
+  await makeTable()
+  const before = fixture.requests.length
   // Navigate through the real application link, not a direct route load.
   fixture.controls.delayMs = 1_500
   await browser(
@@ -176,9 +205,9 @@ try {
     0,
   )
   await capture('03-permission-error')
-  const mutations = fixture.requests.filter(
-    (req) => req.method === 'POST' && req.path === '/api/v1/queries',
-  )
+  const mutations = fixture.requests
+    .slice(before)
+    .filter((req) => req.method === 'POST' && req.path === '/api/v1/queries')
   assert.equal(mutations.length, 2)
   assert(
     mutations.every(

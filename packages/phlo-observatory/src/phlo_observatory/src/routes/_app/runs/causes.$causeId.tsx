@@ -20,6 +20,7 @@ import { Owner } from '@/components/activity/owner'
 import { PageTitle, Panel } from '@/components/activity/panel'
 import { RetryAll } from '@/components/activity/retry'
 import { TableLinks } from '@/components/activity/table-list'
+import { FixRowLink } from '@/components/file-tables/fix-link'
 import { PageHeader } from '@/components/phlo/page'
 import { EmptyState, PageSkeleton } from '@/components/phlo/states'
 import { Badge } from '@/components/ui/badge'
@@ -219,6 +220,17 @@ function WhatToDo({ env, reason }: { env: Env; reason: ReasonDetail }) {
             <p className="m-0 max-w-[80ch] text-[13px] leading-normal text-text-2">
               {fix.says}
             </p>
+            {fix.row ? (
+              <div className="pt-2">
+                <FixRowLink
+                  env={env}
+                  kind={reason.kind}
+                  asset={
+                    reason.tables.find((table) => !loadedAgain(table))?.asset_id
+                  }
+                />
+              </div>
+            ) : null}
           </div>
         ))}
       </div>

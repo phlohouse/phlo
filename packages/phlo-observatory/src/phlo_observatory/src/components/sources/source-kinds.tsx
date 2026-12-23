@@ -13,7 +13,8 @@ export function SourceKindPicker({
   onUpload,
 }: {
   kinds: KindsRead
-  onUpload: () => void
+  /** A file is chosen on a page of its own, one for each way to load it. */
+  onUpload: (flow: Exclude<SourceKind['flow'], 'fields'>) => void
 }) {
   const [selected, setSelected] = React.useState<SourceKind | null>(null)
   if (kinds.state === 'unavailable')
@@ -46,13 +47,15 @@ export function SourceKindPicker({
                 key={kind.id}
                 type="button"
                 onClick={() =>
-                  kind.flow === 'file-upload' ? onUpload() : setSelected(kind)
+                  kind.flow === 'fields'
+                    ? setSelected(kind)
+                    : onUpload(kind.flow)
                 }
                 aria-pressed={selected?.id === kind.id}
                 className="flex min-h-28 flex-col gap-2 rounded-xl border border-line p-3.5 text-left hover:border-border-strong"
               >
                 <span className="flex items-center gap-2 text-sm">
-                  {kind.flow === 'file-upload' ? (
+                  {kind.flow !== 'fields' ? (
                     <FileIcon className="size-4 text-muted-foreground" />
                   ) : (
                     <DatabaseIcon className="size-4 text-muted-foreground" />

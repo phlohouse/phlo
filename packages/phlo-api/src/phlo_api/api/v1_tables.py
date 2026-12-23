@@ -19,7 +19,7 @@ from phlo.logging import get_logger
 from phlo.plugins.observatory_settings import StorageCorruptionError
 from pydantic import AwareDatetime, Field, ValidationError, field_validator
 
-from phlo_api import engine_columns, lookup
+from phlo_api import activity, engine_columns, lookup
 from phlo_api.activity import (
     Layer,
     RunState,
@@ -389,6 +389,10 @@ async def v1_table_about(
         read_scene(request, env, target, _HISTORY_HOURS, allowed),
         _next_load(request, env, table, allowed),
     )
+    if table not in scene.tables:
+        # It may be newer than the list of tables that is kept between requests.
+        activity.forget_tables()
+        scene = await read_scene(request, env, target, _HISTORY_HOURS, allowed)
     if table not in scene.tables:
         raise NotFoundError("Table was not found.")
     uses = await lookup.uses(scene.tables, env, target)

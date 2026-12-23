@@ -14,7 +14,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from anyio.to_thread import run_sync
 from fastapi import Query, Request
@@ -39,7 +39,7 @@ logger = get_logger(__name__)
 Hours = Annotated[int, Query(ge=1, le=720)]
 RunState = Literal["worked", "failed", "running", "waiting", "cancelled"]
 ReasonKind = Literal[
-    "unreachable", "refused", "stopped", "table", "column", "check", "code", "error"
+    "unreachable", "refused", "stopped", "table", "column", "check", "row", "code", "error"
 ]
 TableState = Literal["failed", "held", "retrying", "recovered"]
 TableStanding = Literal["stopped", "late", "never_loaded", "up_to_date"]
@@ -250,6 +250,11 @@ _inventories: Kept[dict[str, Table]] = Kept(fresh=30, kept=300)
 _orchestrator_reasons: dict[tuple[str, str, str], Reason] = {}
 
 
+def forget_tables() -> None:
+    """Read the list of tables again on the next request: it has just changed."""
+    _inventories.forget()
+
+
 def forget() -> None:
     """Drop everything remembered between requests."""
     _histories.clear()
@@ -276,6 +281,15 @@ def history(target: EnvironmentTarget) -> RunHistory[Run]:
     return _histories[key]
 
 
+def _column_names(node: dict[str, Any], ref: str) -> tuple[str, ...]:
+    try:
+        return tuple(column.name for column in v1_assets.node_columns(node, ref)[0])
+    except BadGatewayError:
+        # One table with a schema nobody can read must not hide all the others.
+        logger.warning("table_columns_unreadable", asset=node.get("id"), exc_info=True)
+        return ()
+
+
 async def _read_inventory(
     request: Request, env: Environment, allowed: frozenset[str]
 ) -> dict[str, Table]:
@@ -283,7 +297,7 @@ async def _read_inventory(
     nodes = await v1_assets._asset_nodes(request, env, allowed_query=allowed)
     assets = [v1_assets._asset_view(node, target.nessie_ref) for node in nodes]
     columns = {
-        asset.id: v1_assets.node_columns(node, target.nessie_ref)[0]
+        asset.id: _column_names(node, target.nessie_ref)
         for asset, node in zip(assets, nodes, strict=True)
     }
     try:
@@ -312,7 +326,7 @@ async def _read_inventory(
             layer=asset.layer,
             relation=asset.relation,
             updated_at=asset.last_materialization_at or asset.freshness_observed_at,
-            columns=tuple(column.name for column in columns[asset.id]),
+            columns=columns[asset.id],
             reports=tuple(asset.reports),
         )
         for asset in sorted(assets, key=lambda asset: asset.id)

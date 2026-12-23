@@ -83,10 +83,17 @@ test('oversized server-function bodies are rejected with private no-store cachin
 
 test('normal multipart and JSON POSTs reach validation through the production framework', async () => {
   const chunks = await readdir('.output/server/_ssr')
-  const uploadChunk = chunks.find((name) => /^uploads-.*\.mjs$/.test(name))
-  assert.ok(uploadChunk, 'Expected the compiled CSV server-function module')
-  const source = await readFile(`.output/server/_ssr/${uploadChunk}`, 'utf8')
-  const id = source.match(/id: "([a-f0-9]+)",\s*name: "retainCsvUpload"/)?.[1]
+  const uploadChunks = chunks.filter((name) => /^uploads-.*\.mjs$/.test(name))
+  assert.ok(
+    uploadChunks.length,
+    'Expected the compiled CSV server-function module',
+  )
+  const sources = await Promise.all(
+    uploadChunks.map((name) => readFile(`.output/server/_ssr/${name}`, 'utf8')),
+  )
+  const id = sources
+    .join('\n')
+    .match(/id: "([a-f0-9]+)",\s*name: "retainCsvUpload"/)?.[1]
   assert.ok(id, 'Expected the real retainCsvUpload server-function ID')
   const form = new FormData()
   form.set('env', 'sandbox')

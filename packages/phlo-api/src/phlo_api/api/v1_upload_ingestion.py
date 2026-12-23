@@ -9,7 +9,6 @@ from contextlib import asynccontextmanager
 from typing import Any, Literal
 from urllib.parse import quote
 
-import httpx
 from fastapi import APIRouter, Query, Request
 from phlo.operations.csv_upload import csv_output_columns
 from phlo.workflow_authoring import create_workflow_with_provider
@@ -40,6 +39,7 @@ from phlo_api.errors import BackendUnavailableError, ConflictError, NotFoundErro
 from phlo_api.observatory_api.dagster import (
     _dagster_operations,
     graphql_request,
+    reload_location,
     resolve_dagster_url,
 )
 from phlo_api.observatory_api.observatory_durable_state import load_collection, mutate_collection
@@ -322,29 +322,6 @@ async def _new_relation(ref: str, table: str) -> None:
         raise ConflictError("Destination already exists. Choose a new bronze table.")
 
 
-async def _reload(location: str) -> None:
-    try:
-        value = await graphql_request(
-            resolve_dagster_url(),
-            "mutation Reload($name:String!){reloadRepositoryLocation(repositoryLocationName:$name){__typename ... on WorkspaceLocationEntry{loadStatus locationOrLoadError{__typename ... on RepositoryLocation{name}}}}}",
-            {"name": location},
-            timeout=60.0,
-        )
-    except httpx.HTTPError as exc:
-        raise BackendUnavailableError(
-            "CSV files and candidate registration were retained, but Dagster reload could not be acknowledged. "
-            "Preparation remains incomplete; inspect the retained candidate before repeating preparation."
-        ) from exc
-    entry = value.get("data", {}).get("reloadRepositoryLocation", {})
-    if (
-        entry.get("loadStatus") != "LOADED"
-        or entry.get("locationOrLoadError", {}).get("name") != location
-    ):
-        raise BackendUnavailableError(
-            "CSV files were retained but Dagster reload was not acknowledged. Retry preparation."
-        )
-
-
 @router.post("/uploads/csv/{upload_id}/destination", response_model=CandidateReceipt)
 async def v1_csv_destination(
     request: Request, upload_id: str, payload: DestinationRequest, env: Environment = Query()
@@ -450,7 +427,7 @@ async def v1_csv_destination(
             contribution_id=source["id"],
             values={"manifest": manifest},
         )
-        await _reload(target.dagster_location)
+        await reload_location(target.dagster_location)
         updated = receipt.model_copy(
             update={
                 "status": "prepared",

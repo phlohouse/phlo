@@ -63,6 +63,7 @@ const upload: CsvUpload = {
   rows: [{ result: 'ND' }],
   sample_limit: 25,
   loaded: false,
+  questions: [],
 }
 describe('retained CSV review', () => {
   it('can resume confirmed interrupted cleanup from inventory without a broken file-detail link', async () => {

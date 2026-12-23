@@ -40,6 +40,8 @@ const assetSchema = z.object({
   dependencies: z.array(z.array(z.string())),
   last_materialization_at: z.string().nullable(),
   last_run_id: z.string().nullable(),
+  /** What can be loaded of it: the newest, days chosen again, everything again. */
+  load_modes: z.array(z.enum(['latest', 'backfill', 'full'])),
   freshness_observed_at: z.string().nullable().optional(),
   freshness_source: z
     .enum(['dagster_materialization', 'iceberg_snapshot'])

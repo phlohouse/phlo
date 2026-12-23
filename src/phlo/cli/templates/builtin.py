@@ -216,6 +216,7 @@ build/
 .coverage
 htmlcov/
 .ruff_cache/
+inbox/
 """,
     )
     _write_text(project_dir / ".phlo" / ".gitignore", render_shared_gitignore([]))

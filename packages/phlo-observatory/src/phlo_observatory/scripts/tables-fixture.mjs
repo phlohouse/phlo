@@ -97,6 +97,7 @@ const assetOf = (name) => ({
   last_run_id: 'run-1',
   relation: `raw.${name}`,
   history_scoped: true,
+  load_modes: ['latest', 'backfill'],
   row_count: 1,
 })
 

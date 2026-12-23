@@ -170,6 +170,17 @@ compose:
           target: /app/workflows/uploads
           bind:
               create_host_path: false
+        # Tables made from CSV files: their folder, and the description of each table.
+        - type: bind
+          source: ../inbox
+          target: /app/inbox
+          bind:
+              create_host_path: false
+        - type: bind
+          source: ../workflows/files
+          target: /app/workflows/files
+          bind:
+              create_host_path: false
         # Sources page: reviewed source workflow files the installed ingestion
         # packages write (workflow, schema contract and test).
         - type: bind

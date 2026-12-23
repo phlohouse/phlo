@@ -148,6 +148,7 @@ ASSET_DETAIL_QUERY = """query V1AssetDetail($assetKey: AssetKeyInput!) {
     ... on AssetNode {
       id assetKey { path } description computeKind kinds groupName isMaterializable isObservable isPartitioned
       repository { name location { name } }
+      tags { key value }
       jobNames
       dependencyKeys { path }
       internalFreshnessPolicy { __typename ... on TimeWindowFreshnessPolicy { failWindowSeconds } }
@@ -353,6 +354,8 @@ class AssetView(WireModel):
     source_name: str | None = None
     schema_contract: str | None = None
     row_count: int | None = Field(default=None, ge=0)
+    # What can be loaded of it: only the newest, days chosen again, everything again.
+    load_modes: list[Literal["latest", "backfill", "full"]] = Field(default_factory=list)
     size_bytes: int | None = Field(default=None, ge=0)
     table_metadata_error: str | None = None
     materializations: list[AssetWriteCount] = Field(default_factory=list)
@@ -1116,7 +1119,15 @@ def _asset_view(node: dict[str, Any], ref: str) -> AssetView:
                 reports.extend(declared)
             except (KeyError, TypeError, ValueError) as exc:
                 raise BadGatewayError("Invalid declared report metadata.") from exc
+    load_modes: list[Literal["latest", "backfill", "full"]] = []
+    if materializable:
+        load_modes.append("latest")
+        if node.get("isPartitioned") is True:
+            load_modes.append("backfill")
+        if tag_list_declares(node.get("tags"), FULL_REFRESH_TAG, SUPPORTED):
+            load_modes.append("full")
     return AssetView(
+        load_modes=load_modes,
         id="/".join(key),
         key=key,
         description=node.get("description"),
@@ -1382,6 +1393,11 @@ def _check_definition_scope(
 # One page asks for several things about a table, and each starts from every definition,
 # which an orchestrator of hundreds of tables takes seconds to list.
 _nodes: Kept[list[dict[str, Any]]] = Kept(fresh=5, kept=60)
+
+
+def forget_assets() -> None:
+    """Read the definitions again on the next request: they have just changed."""
+    _nodes.forget()
 
 
 async def _asset_nodes(

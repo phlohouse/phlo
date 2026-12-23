@@ -49,6 +49,8 @@ export type OverviewExtras = {
   rows: Later<AssetPreview> | null
   checks: Later<AssetChecks>
   map: Later<TableMap>
+  /** The name its files go by, for a table made from files. */
+  files: Later<string | null>
   access: Later<TableAccess> | null
 }
 
@@ -210,6 +212,7 @@ export function OverviewTab({
             }
           </Ready>
         </section>
+        <Files env={env} files={extras.files} />
         <WhoCanSee asset={asset} extras={extras} env={env} />
         <section className="flex flex-col gap-2.5">
           <Eyebrow>Details</Eyebrow>
@@ -545,6 +548,44 @@ function CheckList({
           : 'See how they went'}
       </Link>
     </>
+  )
+}
+
+/** For a table made from files: what someone can do with them. */
+function Files({ env, files }: { env: Env; files: OverviewExtras['files'] }) {
+  return (
+    <React.Suspense fallback={null}>
+      <Await promise={files}>
+        {({ value: table }) =>
+          table ? (
+            <section className="flex flex-col gap-1.5 text-[13px]">
+              <Eyebrow>Its files</Eyebrow>
+              <Link
+                to="/file-tables/$table/keep"
+                params={{ table }}
+                search={{ env }}
+              >
+                Add a file, or say when to look for new ones
+              </Link>
+              <Link
+                to="/file-tables/$table/checks"
+                params={{ table }}
+                search={{ env }}
+              >
+                Change what must be true of each row
+              </Link>
+              <Link
+                to="/file-tables/$table"
+                params={{ table }}
+                search={{ env }}
+              >
+                See what was read, or take the table back
+              </Link>
+            </section>
+          ) : null
+        }
+      </Await>
+    </React.Suspense>
   )
 }
 
