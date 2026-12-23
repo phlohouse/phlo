@@ -28,6 +28,7 @@ from phlo.plugins.compose.image_build import (
 )
 from phlo.plugins.discovery._service_definition import ServiceDefinition
 from phlo.yaml_reader import load_yaml
+from phlo.yaml_writer import dump_yaml
 
 logger = get_logger(__name__)
 _OVERRIDES = TypeAdapter(dict[str, ServiceFileOverride])
@@ -103,7 +104,7 @@ def _render_override(
         content = (
             json.dumps(effective, indent=2) + "\n"
             if destination.endswith(".json")
-            else yaml.safe_dump(effective, sort_keys=False)
+            else dump_yaml(effective)
         )
     elif structured:
         _parse(content, destination)

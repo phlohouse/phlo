@@ -12,8 +12,6 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Literal
 
-import yaml
-
 from phlo.config.layout import env_defaults_path, env_secrets_path
 from phlo.config_schema import parse_service_override
 from phlo.logging import get_logger
@@ -46,6 +44,7 @@ from phlo.plugins.compose.service_files import prepare_service_files
 from phlo.plugins.compose.tls import TLS_SETUP_SERVICE
 from phlo.plugins.discovery.service_roles import RoleBinder
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
+from phlo.yaml_writer import dump_yaml
 
 logger = get_logger(__name__)
 
@@ -390,7 +389,7 @@ class ComposeGenerator:
 # Modify phlo.yaml (env:) for defaults; change secrets with `phlo secrets set`
 
 """
-        return header + yaml.dump(compose, default_flow_style=False, sort_keys=False)
+        return header + dump_yaml(compose)
 
     def _apply_production_profile(self, service_name: str, config: dict[str, Any]) -> None:
         """Apply the bounded production network and credential posture."""

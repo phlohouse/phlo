@@ -45,7 +45,7 @@ SLOW_FILES = {
     "packages/phlo-pandera/tests/test_cli_schema_generate_behaviour.py": 29,
     "tests/cli/test_cli_services_init.py": 33,
     "tests/cli/test_cli_services_start.py": 33,
-    "tests/cli/test_cli_services_upgrade.py": 99,
+    "tests/cli/test_cli_services_upgrade.py": 75,
     "tests/cli/test_service_file_overrides.py": 24,
     "tests/observability/test_observe_dagster_e2e.py": 14,
     "tests/operations/test_grouped_dbt.py": 35,
@@ -56,9 +56,7 @@ SLOW_FILES = {
     "tests/scripts/test_release_publish.py": 17,
     "tests/security/test_service_hardening.py": 13,
     "tests/tooling/test_generate_reference_docs.py": 34,
-    "tests/tooling/test_phlo_env_reads.py": 50,
     "tests/tooling/test_pr_validation.py": 14,
-    "tests/tooling/test_support_manifest.py": 129,
 }
 PLAN_DIGEST = "shard-plan.sha256"
 _TEST = re.compile(r"^\s*(?:async )?def test", re.MULTILINE)

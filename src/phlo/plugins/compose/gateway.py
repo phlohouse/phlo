@@ -17,9 +17,8 @@ import hashlib
 import re
 from typing import Any
 
-import yaml
-
 from phlo.plugins.discovery._service_definition import ServiceDefinition, ServicePort
+from phlo.yaml_writer import dump_yaml
 
 GATEWAY_SERVICE = "gateway"
 SIGN_IN_SERVICE = "oauth2-proxy"
@@ -178,7 +177,7 @@ def apply_sign_in_gateway(
         published.append(f"{bind_ip}:{binding}" if bind_ip else binding)
     gateway["command"] = command
     gateway["ports"] = published
-    document = yaml.safe_dump(routes_document(ports), sort_keys=True)
+    document = dump_yaml(routes_document(ports), sort_keys=True)
     compose.setdefault("configs", {})[ROUTES_CONFIG] = {"content": document}
     gateway["configs"] = [
         *(gateway.get("configs") or []),

@@ -27,6 +27,7 @@ from phlo.infrastructure.config import (
 )
 from phlo.logging import get_logger
 from phlo.yaml_reader import load_yaml
+from phlo.yaml_writer import dump_yaml
 
 console = Console()
 error_console = Console(stderr=True)
@@ -70,10 +71,8 @@ def show(output_json: bool = False):
         return
 
     config_dict = infra_config.model_dump(exclude_none=False)
-    yaml_output = yaml.dump(
+    yaml_output = dump_yaml(
         {"infrastructure": config_dict},
-        default_flow_style=False,
-        sort_keys=False,
     )
     syntax = Syntax(yaml_output, "yaml", theme="monokai", line_numbers=False)
     console.print("\n[bold]Effective Infrastructure Configuration:[/bold]\n")
