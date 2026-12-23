@@ -500,7 +500,8 @@ def test_services_start_timeout_preserves_last_observed_unhealthy_state(
         "Starting demo infrastructure...\n"
         "Error: services did not become ready within 60s: "
         "database (state=running, health=unhealthy). Containers were left running for "
-        "inspection; `phlo services logs <service>` shows why a service is not ready.\n"
+        "inspection; `phlo services logs <service>` shows why a service is not ready. "
+        "On a slow machine, allow longer with `phlo services start --ready-timeout 600`.\n"
         "\n"
         "Run: phlo services list\n"
     )

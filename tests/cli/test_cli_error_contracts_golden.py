@@ -56,6 +56,11 @@ def test_services_start_invalid_profile_error_contract(
     def _unexpected_call(*_args, **_kwargs) -> None:
         raise AssertionError("Docker path should not execute for invalid profile contract")
 
+    # A machine without a running Docker would add its warning to the output.
+    monkeypatch.setattr(
+        "phlo.infrastructure.container_backend.project_container_host_identity",
+        lambda **_kwargs: None,
+    )
     monkeypatch.setattr(start_module, "ensure_phlo_dir", lambda: phlo_dir)
     monkeypatch.setattr(common_module, "ServiceDiscovery", FakeDiscovery)
     monkeypatch.setattr(start_module, "run_command", _unexpected_call)
