@@ -569,6 +569,12 @@ def test_supported_python_versions_run_on_prs_or_nightly() -> None:
     assert "newer-python" in nightly["nightly-status"]["needs"]
 
 
+def test_provider_images_are_built_where_docker_keeps_them() -> None:
+    steps = workflow("ci.yml")["jobs"]["installed-provider-artifacts"]["steps"]
+    verify = next(step for step in steps if step.get("id") == "installed_provider_artifacts")
+    assert verify["env"]["BUILDX_BUILDER"] == "default"
+
+
 def test_only_main_writes_the_compiled_packages_and_python_can_check_them() -> None:
     action = yaml.safe_load((ROOT / ".github/actions/python-workspace/action.yml").read_text())
     steps = {step.get("name"): step for step in action["runs"]["steps"]}
