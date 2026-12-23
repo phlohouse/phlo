@@ -14,6 +14,8 @@ import select_ci
 
 _SCANS_THE_REPOSITORY = re.compile(r"\.r?glob\(")
 
+OBSERVATORY = "packages/phlo-observatory/src/phlo_observatory"
+
 
 def module_names(path: str) -> set[str]:
     """Return the ways a test names the module in a changed source file."""
@@ -120,8 +122,7 @@ def commands(selection: dict[str, object]) -> list[list[str]]:
     if selection["frontend"]:
         checks.append(["make", "lint-ts", "format-ts", "typecheck-ts"])
         checks.extend(
-            ["npm", "--prefix", "packages/phlo-observatory/src/phlo_observatory", "run", task]
-            for task in ("knip", "test", "build")
+            ["npm", "--prefix", OBSERVATORY, "run", task] for task in ("knip", "test", "build")
         )
     if selection["docs"]:
         checks.append(["python3", "scripts/check_markdown_links.py"])
@@ -136,6 +137,9 @@ def quick_commands(selection: dict[str, object], paths: set[str]) -> list[list[s
     checks: list[list[str]] = []
     if selection["python"]:
         checks.append(["make", "lint-python", "format-python", "typecheck-python"])
+    if selection["frontend"]:
+        checks.append(["make", "lint-ts", "format-ts", "typecheck-ts"])
+        checks.append(["npm", "--prefix", OBSERVATORY, "run", "test"])
     if selection["docs"]:
         checks.append(["python3", "scripts/check_markdown_links.py"])
         checks.append(["python3", "scripts/release_changes_transformer.py", "--check"])

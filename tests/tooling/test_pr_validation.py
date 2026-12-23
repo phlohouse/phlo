@@ -569,6 +569,19 @@ def test_supported_python_versions_run_on_prs_or_nightly() -> None:
     assert "newer-python" in nightly["nightly-status"]["needs"]
 
 
+def test_only_main_writes_the_compiled_packages_and_python_can_check_them() -> None:
+    action = yaml.safe_load((ROOT / ".github/actions/python-workspace/action.yml").read_text())
+    steps = {step.get("name"): step for step in action["runs"]["steps"]}
+    restore = steps["Restore compiled packages"]
+    compiled = steps["Compile packages"]
+    saved = steps["Save compiled packages"]
+    assert restore["with"]["path"] == saved["with"]["path"]
+    assert "github.ref == 'refs/heads/main'" in compiled["if"]
+    assert saved["if"] == compiled["if"]
+    # An older lock file's cache may be restored: only a hash catches changed source.
+    assert "--invalidation-mode checked-hash" in compiled["run"]
+
+
 def test_nightly_runs_every_isolated_package_group_through_ci(tmp_path) -> None:
     nightly = workflow("nightly.yml")["jobs"]
     step = nightly["package-selection"]["steps"][-1]

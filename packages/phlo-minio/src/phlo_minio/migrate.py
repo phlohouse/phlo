@@ -8,7 +8,6 @@ from subprocess import TimeoutExpired
 from typing import Any
 
 import click
-import yaml
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.commands.services.utils import ensure_compose_project, require_container_backend
 from phlo.cli.infrastructure.command import CommandError, run_command
@@ -18,6 +17,7 @@ from phlo.cli.infrastructure.utils import get_project_name
 from phlo.operations.generated_stack import REWRITES, rewrite_record
 from phlo.plugins.compose.secret_env import wrapped_entrypoint_target
 from phlo.yaml_reader import load_yaml
+from phlo.yaml_writer import dump_yaml
 
 from phlo_minio.authorization import get_minio_cli_adapter
 
@@ -137,7 +137,7 @@ def migrate_image(apply: bool) -> None:
         if not backup.exists():
             backup.touch(mode=0o600, exist_ok=False)
             backup.write_text(original, encoding="utf-8")
-        migrated = yaml.safe_dump(document, sort_keys=False)
+        migrated = dump_yaml(document)
         rewrites = phlo_dir / REWRITES
         recorded = rewrites.read_bytes() if rewrites.exists() else None
         path.write_text(migrated, encoding="utf-8")

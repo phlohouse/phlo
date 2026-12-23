@@ -20,9 +20,9 @@ import json
 from pathlib import Path
 from typing import Any
 
-import yaml
 from phlo.logging import get_logger
 from phlo.yaml_reader import load_yaml
+from phlo.yaml_writer import dump_yaml
 
 from phlo_hasura.client import HasuraClient, HasuraConflictError
 
@@ -277,7 +277,7 @@ class HasuraPermissionManager:
 
         elif format == "yaml":
             with output_path.open("w") as f:
-                yaml.dump(config, f, default_flow_style=False, sort_keys=False)
+                f.write(dump_yaml(config))
 
         else:
             raise ValueError(f"Unsupported format: {format}")
