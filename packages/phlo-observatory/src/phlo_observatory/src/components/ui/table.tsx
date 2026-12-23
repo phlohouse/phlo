@@ -305,7 +305,8 @@ export function DataTable<TRow>({
   className,
 }: DataTableProps<TRow>) {
   const parts: ReadonlyArray<Group<TRow>> = groups ?? [{ key: 'rows', rows }]
-  const none = parts.every((part) => !part.rows.length)
+  // A closed group has no rows to show, and its title is how it opens.
+  const none = parts.every((part) => !part.title && !part.rows.length)
   const fixed = columns.some((column) => column.width)
   const frame = fills ? 'fills' : frameless ? 'none' : 'card'
   return (

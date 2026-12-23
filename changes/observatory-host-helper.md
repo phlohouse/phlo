@@ -8,3 +8,4 @@
 
 ### Fixed
 - phlo-observatory: columns of a table keep a readable width in a window about 1100 pixels wide
+- phlo-observatory: the jobs list shows its groups again when all of them are closed
