@@ -203,8 +203,6 @@ def test_the_preview_asks_nessie_not_to_merge(monkeypatch):
     assert get.call_args.args == ("http://nessie:19120/api/v2/trees/%40head/diff/%40base",)
 
 
-# confuse, which pynessie configures itself with, still calls pkgutil.get_loader.
-@pytest.mark.filterwarnings("ignore:.*get_loader:DeprecationWarning")
 @pytest.mark.parametrize("scheme", ["http", "https"])
 def test_the_client_talks_to_the_projects_nessie(monkeypatch, scheme):
     """The address reaches the real pynessie client, not its localhost default."""
@@ -220,3 +218,18 @@ def test_the_client_talks_to_the_projects_nessie(monkeypatch, scheme):
 
     assert client._base_url == f"{scheme}://nessie.example:10003/api/v1"
     assert client._ssl_verify == verify
+
+
+def test_the_client_keeps_pynessies_own_settings(monkeypatch):
+    """Sign-in still comes from the NESSIE_ variables pynessie documents."""
+    pytest.importorskip("pynessie")
+    monkeypatch.setenv("NESSIE_AUTH_TYPE", "bearer")
+    monkeypatch.setenv("NESSIE_AUTH_TOKEN", "a-token")
+    monkeypatch.setenv("NESSIE_ENDPOINT", "http://elsewhere:1/api/v1")
+
+    config = cli_branch._client_config("http://nessie.example:10003/api/v1")
+
+    assert config["endpoint"].get() == "http://nessie.example:10003/api/v1"
+    assert config["auth"]["type"].get() == "bearer"
+    assert config["auth"]["token"].get() == "a-token"
+    assert config["auth"]["timeout"].get(int) == 10

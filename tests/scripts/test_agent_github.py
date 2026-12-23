@@ -405,7 +405,8 @@ def test_other_diff_errors_are_not_swallowed(monkeypatch) -> None:
         raise broken
 
     monkeypatch.setattr(agent, "api", github)
-    with pytest.raises(agent.urllib.error.HTTPError):
+    # Closed here: Python 3.14 otherwise warns about the error's body in a later test.
+    with broken, pytest.raises(agent.urllib.error.HTTPError):
         agent.pull_request_diff("o/r", 5, "token")
 
 
