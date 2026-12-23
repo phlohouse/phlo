@@ -114,8 +114,18 @@ jobs:
       - name: Start Colima
         run: |
           set -euo pipefail
+          # Colima's default image store compresses and unpacks every built image,
+          # which took 26 of the 46 minutes a lake needed to start here.
+          settings="$(colima template --print)"
+          mkdir -p "$(dirname "$settings")"
+          curl -fsSL --retry 5 --retry-all-errors -o "$settings" \
+            https://raw.githubusercontent.com/abiosoft/colima/v0.10.3/embedded/defaults/colima.yaml
+          echo "9d588af1889c81152e0acb57e6408520e11f2104b88ad0cb543a2bc83541f40b  $settings" | shasum -a 256 -c -
+          store='docker: {features: {buildkit: true, containerd-snapshotter: false}}'
+          sed -i '' "s/^docker: {}$/$store/" "$settings"
           colima start --cpu 4 --memory 12 --disk 60
-          docker info --format 'os={{.OperatingSystem}} arch={{.Architecture}}'
+          docker info --format 'os={{.OperatingSystem}} arch={{.Architecture}} store={{.Driver}}'
+          docker info --format '{{.Driver}}' | grep -qx overlay2
           docker compose version
           docker buildx version
 
