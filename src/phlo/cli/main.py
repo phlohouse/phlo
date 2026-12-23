@@ -105,6 +105,10 @@ _BUILTIN_COMMANDS = {
         "phlo.cli.commands.connections:connections_group",
         "Warehouses and other databases outside the stack that pipelines read and write.",
     ),
+    "change": (
+        "phlo.cli.commands.change:change_group",
+        "Put a change to a model, made in Observatory, live, or undo it.",
+    ),
     "dataset": ("phlo.cli.commands.dataset:dataset_group", "Dataset workflow commands."),
     "deploy": (
         "phlo.cli.commands.deploy:deploy_cmd",

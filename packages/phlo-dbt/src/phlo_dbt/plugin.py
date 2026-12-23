@@ -24,6 +24,7 @@ Example:
 from __future__ import annotations
 
 from collections.abc import Iterable
+from pathlib import Path
 
 from phlo.capabilities import (
     EvidenceProfileContributionSpec,
@@ -301,6 +302,17 @@ class DbtTransformationProvider(TransformationProviderPlugin):
         from phlo_dbt.views import build_views
 
         return build_views
+
+    def get_model_folders(self, project: Path) -> list[Path]:
+        """Return the model folders of every dbt project that is in use."""
+        from phlo_dbt.discovery import model_folders
+        from phlo_dbt.settings import get_settings
+
+        return [
+            folder
+            for dbt_project in get_settings(project).dbt_project_paths
+            for folder in model_folders(dbt_project)
+        ]
 
     def get_model_promotion(self):
         """Return how a notebook query becomes a dbt model (Observatory "promote")."""

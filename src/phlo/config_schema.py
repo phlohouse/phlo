@@ -1068,6 +1068,22 @@ class PromotionEnvironments(BaseModel):
     target_environment: EnvironmentId
 
 
+class ChangesConfig(BaseModel):
+    """How a change to a model, made in Observatory, goes live."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    review: Literal["optional", "required"] = Field(
+        default="optional",
+        description=(
+            "`required` lets a change go live only after someone else approved exactly that text."
+        ),
+    )
+    commit: bool = Field(
+        default=False,
+        description="Commit the changed files to the project's git repository when they go live.",
+    )
+
+
 class ProjectConfig(BaseModel):
     """One parse of core-owned phlo.yaml fields; extension blocks remain opaque."""
 
@@ -1088,6 +1104,8 @@ class ProjectConfig(BaseModel):
     # The process on this machine that restarts and changes services when Observatory
     # asks; false keeps it off, and those pages then show the command instead.
     helper: bool = Field(default=True, strict=True)
+    # How a change to a model goes live.
+    changes: ChangesConfig = Field(default_factory=ChangesConfig)
     # Opt-in alerting; absent means phlo sends no alerts.
     alerts: AlertsConfig | None = None
     # Opt-in external secret manager; absent keeps secrets in the project.

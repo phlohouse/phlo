@@ -26,6 +26,7 @@ from pathlib import Path
 
 from phlo.logging import get_logger, setup_logging
 from phlo.yaml_reader import load_yaml
+from yaml import YAMLError
 
 logger = get_logger(__name__)
 
@@ -106,6 +107,17 @@ def read_dbt_project_name(project_dir: str | Path) -> str:
     if isinstance(name, str) and name:
         return name
     return project_path.name
+
+
+def model_folders(project_dir: Path) -> list[Path]:
+    """The folders a dbt project keeps its models in (``model-paths``)."""
+    try:
+        payload = load_yaml((project_dir / "dbt_project.yml").read_text(encoding="utf-8"))
+    except (OSError, ValueError, YAMLError):
+        return []
+    named = payload.get("model-paths") if isinstance(payload, Mapping) else None
+    paths = named if isinstance(named, list) else ["models"]
+    return [project_dir / path for path in paths if isinstance(path, str)]
 
 
 def get_dbt_project_dir() -> Path:

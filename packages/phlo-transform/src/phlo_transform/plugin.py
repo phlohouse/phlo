@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
+from pathlib import Path
 
 from phlo.capabilities import (
     AssetSpec,
@@ -68,6 +69,14 @@ class TransformProvider(TransformationProviderPlugin):
         from phlo_transform.views import build_views
 
         return build_views
+
+    def get_model_folders(self, project: Path) -> list[Path]:
+        """Return the native workspace, which holds only models and what describes them."""
+        from phlo_transform.settings import get_settings
+        from phlo_transform.workspace import find_workspace
+
+        workspace = find_workspace(project, get_settings(project))
+        return [workspace] if workspace else []
 
     def get_cli_plugin(self) -> type:
         """Return the ``phlo transform`` command plugin."""

@@ -744,6 +744,18 @@ class PrivateRunOrchestrator(Protocol):
         ...
 
 
+@runtime_checkable
+class CodeReloadOrchestrator(Protocol):
+    """Optional orchestrator capability: load the project's files again when they changed.
+
+    An orchestrator that watches the files itself needs none of this.
+    """
+
+    def reload_command(self) -> Sequence[str]:
+        """The command that does it, for the service of ``exec_service_name``."""
+        ...
+
+
 class HeldProject(Protocol):
     """The project whose code a deploy is changing, as an orchestrator sees it."""
 

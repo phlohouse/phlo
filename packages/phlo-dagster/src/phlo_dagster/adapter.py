@@ -369,6 +369,10 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
         """Return the service container used for orchestrator-scoped CLI execution."""
         return "dagster"
 
+    def reload_command(self) -> list[str]:
+        """Have the code server load the project's files again (``CodeReloadOrchestrator``)."""
+        return ["python", "-m", "phlo_dagster.reload_code"]
+
     def list_loads(self) -> list[AssetLoad]:
         """The newest materialization of every asset and partition (``LoadHistory``)."""
         from phlo_dagster.load_history import list_loads
