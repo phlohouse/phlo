@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path, PurePosixPath
 
 from phlo.capabilities.model_promotion import TRANSFORMATION_PROVIDER_GROUP
+from phlo.changes.records import MAX_FILE_BYTES
 from phlo.exceptions import PhloConfigError
 from phlo.installed_packages import entry_points
 from phlo.logging import get_logger
@@ -45,9 +46,10 @@ def checked_path(root: Path, path: str) -> Path:
         raise _refused(path, f"A change can only write {', '.join(sorted(KINDS))} files")
     target = root / plain
     folders = model_folders(root)
-    # Resolved, so a link inside the folder cannot lead out of it.
+    # Not through a link: a try's copy keeps it, and would write where it leads.
+    linked = any((root / part).is_symlink() for part in (plain, *plain.parents[:-1]))
     parent = target.parent.resolve()
-    if target.is_symlink() or not any(parent.is_relative_to(folder) for folder in folders):
+    if linked or not any(parent.is_relative_to(folder) for folder in folders):
         shown = ", ".join(str(folder.relative_to(root.resolve())) for folder in folders)
         raise _refused(path, f"Models are in {shown}" if shown else "This project has no models")
     return target
@@ -58,7 +60,10 @@ def read(root: Path, path: str) -> str | None:
     target = checked_path(root, path)
     try:
         # As it is: a change must not turn one kind of line ending into another.
-        return target.read_bytes().decode("utf-8")
+        content = target.read_bytes()
+        if len(content) > MAX_FILE_BYTES:
+            raise _refused(path, f"It is larger than {MAX_FILE_BYTES // 1024} KB")
+        return content.decode("utf-8")
     except FileNotFoundError:
         return None
     except UnicodeDecodeError as exc:

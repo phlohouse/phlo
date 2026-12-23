@@ -15,9 +15,8 @@ from typing import Any, Protocol
 
 from phlo.capabilities.interfaces import QueryRows
 from phlo.helpers.sql import quote_identifier
-from phlo.security.access_policy import AccessPolicies, policy_for_table
+from phlo.security.access_policy import AccessPolicies
 
-MASKED = "(masked)"
 # Sums of floating point numbers depend on the order rows are read in, so two
 # correct builds of one model can differ in the last digits.
 _FLOAT_TOLERANCES = {
@@ -306,39 +305,26 @@ def sample_table(
 
     A table that is not live yet has only added ones.
 
-    A column the project's ``access_policies`` mask for anyone is shown as
-    masked, and a table with a row filter shows no rows: whoever runs a try is
-    nobody the policies know. A model can also copy what another table hides
-    into a column with another name, so rules on other tables hide all rows.
+    None at all when the project's ``access_policies`` hide anything: whoever
+    runs a try is nobody the policies know, and a model can copy what they hide,
+    in this table or another, into a column with another name.
     """
     schema, table = comparison.table.split(".", 1)
-    policy = policy_for_table(policies, schema, table)
     samples: dict[str, Any] = {"added": [], "removed": [], "changed": []}
-    if policy is not None and policy.row_filter is not None:
-        samples["note"] = "rows are hidden: this table has a row filter in access_policies"
-        return samples
-    if policies is not None and (
-        policies.allow_lists or any(item is not policy for item in policies.tables)
-    ):
-        samples["note"] = (
-            "rows are hidden: a model can copy what access_policies hides in another table"
-        )
+    if policies is not None and (policies.allow_lists or policies.tables):
+        samples["note"] = "rows are hidden: a model can copy what access_policies hides"
         return samples
     sides = _Sides(engine, (schema, table), before_catalog, after_catalog)
-    hidden = {name.lower() for name in policy.column_masks} if policy is not None else set()
     new = not sides.before
     names = [name for name, _ in sides.after] if new else [item.name for item in sides.common]
     if not names:
         return samples
 
-    def shown(index: int, value: Any) -> Any:
-        return MASKED if names[index].lower() in hidden else value
-
     new_values = [f"c{index}" for index in range(len(names))]
 
     def rows(sql: str) -> list[dict[str, Any]]:
         return [
-            {names[index]: shown(index, value) for index, value in enumerate(row)}
+            dict(zip(names, row, strict=False))
             for row in engine.query(f"{sql} LIMIT {int(limit)}").rows
         ]
 
@@ -372,12 +358,12 @@ def sample_table(
                 f"SELECT {columns} FROM {source} WHERE {absent}.present IS NULL ORDER BY {order}"
             )
     if comparison.changed:
-        samples["changed"] = _changed_rows(engine, sides, key, shown, limit)
+        samples["changed"] = _changed_rows(engine, sides, key, limit)
     return samples
 
 
 def _changed_rows(
-    engine: ComparingEngine, sides: _Sides, key: list[int], shown: Any, limit: int
+    engine: ComparingEngine, sides: _Sides, key: list[int], limit: int
 ) -> list[dict[str, Any]]:
     values = sides.values(key)
     columns = [f"n.c{index}" for index in key]
@@ -397,12 +383,11 @@ def _changed_rows(
         for offset, index in enumerate(values):
             flag, old, new = row[len(key) + 3 * offset : len(key) + 3 * offset + 3]
             if flag:
-                changes[sides.common[index].name] = [shown(index, old), shown(index, new)]
+                changes[sides.common[index].name] = [old, new]
         samples.append(
             {
                 "key": {
-                    sides.common[index].name: shown(index, value)
-                    for index, value in zip(key, row, strict=False)
+                    sides.common[index].name: value for index, value in zip(key, row, strict=False)
                 },
                 "changes": changes,
             }

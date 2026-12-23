@@ -171,20 +171,6 @@ def test_a_new_table_is_all_added(lake: Lake) -> None:
     assert comparison.note == "not in the live lake yet"
 
 
-def test_masked_columns_and_filtered_rows_are_not_shown(lake: Lake) -> None:
-    comparison = _compare(lake, ORDERS, ORDERS.replace("10.0", "11.0"), "id")
-    everyone = {"table": "raw.orders", "except_users": ["admin"]}
-    masked = {"access_policies": [{**everyone, "column_masks": {"amount": "NULL"}}]}
-    filtered = {"access_policies": [{**everyone, "row_filter": "country = 'GB'"}]}
-    assert _sample(lake, comparison)["changed"][0]["changes"] == {"amount": [10.0, 11.0]}
-    assert _sample(lake, comparison, masked)["changed"][0]["changes"] == {
-        "amount": ["(masked)", "(masked)"]
-    }
-    hidden = _sample(lake, comparison, filtered)
-    assert hidden["changed"] == []
-    assert "row filter" in hidden["note"]
-
-
 def test_a_table_that_is_not_live_yet_shows_its_first_rows(lake: Lake) -> None:
     lake.create_lake_copy("try", source=LIVE)
     lake.build("try", "orders", ORDERS)
@@ -201,13 +187,16 @@ def test_a_table_that_is_not_live_yet_shows_its_first_rows(lake: Lake) -> None:
     assert samples["removed"] == samples["changed"] == []
 
 
-def test_rules_on_another_table_hide_the_rows_of_a_try(lake: Lake) -> None:
+def test_a_try_shows_no_rows_when_the_project_hides_anything(lake: Lake) -> None:
     comparison = _compare(lake, ORDERS, ORDERS.replace("10.0", "11.0"), "id")
-    other = {"table": "raw.people", "except_users": ["admin"], "column_masks": {"email": "NULL"}}
+    assert _sample(lake, comparison)["changed"][0]["changes"] == {"amount": [10.0, 11.0]}
+    rule = {"except_users": ["admin"], "column_masks": {"email": "NULL"}}
     for policies in (
-        [other],
+        [{**rule, "table": "raw.people"}],
+        [{**rule, "table": "raw.orders", "column_masks": {"amount": "NULL"}}],
+        [{"table": "raw.orders", "except_users": ["admin"], "row_filter": "country = 'GB'"}],
         [{"users": ["ana"], "tables": ["raw.orders"]}],
     ):
         hidden = _sample(lake, comparison, {"access_policies": policies})
-        assert hidden["changed"] == []
-        assert "another table" in hidden["note"]
+        assert hidden["added"] == hidden["removed"] == hidden["changed"] == []
+        assert "rows are hidden" in hidden["note"]

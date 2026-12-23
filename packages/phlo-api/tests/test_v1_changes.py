@@ -105,6 +105,12 @@ def test_two_people_do_not_overwrite_each_other(root: Path) -> None:
     assert taken["contents"][0]["before"] == "select 9 as id\n"
     assert taken["contents"][0]["moved"] is False
 
+    # Too large to keep: refused, and the change stays as it was.
+    (root / FILE).write_text("-- " + "x" * records.MAX_FILE_BYTES)
+    large = client.put(url, json={"digest": taken["digest"], "take_live": True})
+    assert large.status_code in (409, 422), large.text
+    assert client.get(url).json()["contents"][0]["before"] == "select 9 as id\n"
+
 
 def test_someone_else_approves_exactly_what_they_saw(root: Path) -> None:
     author = authenticated_client("admin")

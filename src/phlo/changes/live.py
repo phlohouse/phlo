@@ -79,7 +79,12 @@ def undo(root: Path, outcome: Outcome, *, by: str) -> Outcome:
     outcome.undone = PutLive(
         by=by, at=records.now(), digest=outcome.live.digest, files=outcome.live.files
     )
-    records.keep(root, outcome)
+    try:
+        records.keep(root, outcome)
+    except OSError:
+        # The record still says live, so the files must too.
+        _write(root, outcome.live.files, back=False)
+        raise
     return outcome
 
 

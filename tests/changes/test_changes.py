@@ -80,7 +80,10 @@ def test_a_link_cannot_lead_a_change_out_of_the_models(root: Path) -> None:
     models = root / "workflows/transforms/dbt/models"
     (models / "out").symlink_to(root / "secret")
     (models / "file.sql").symlink_to(root / "secret/x.sql")
-    for path in ("out/x.sql", "file.sql"):
+    # A try's copy keeps this link too, and would write into the project through it.
+    (models / "more").mkdir()
+    (models / "inside").symlink_to(models / "more")
+    for path in ("out/x.sql", "file.sql", "inside/x.sql"):
         with pytest.raises(PhloConfigError):
             model_files.checked_path(root, f"workflows/transforms/dbt/models/{path}")
 
@@ -136,6 +139,25 @@ def test_live_and_back_again(root: Path) -> None:
     assert records.state_of(change, records.outcome(root, change.id)) == "undone"
     with pytest.raises(PhloConfigError, match="cannot be undone"):
         live.check_undo(root, records.outcome(root, change.id), change.id)
+
+
+def test_an_undo_nobody_can_write_down_leaves_the_change_live(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    change = a_change(root)
+    outcome = live.put_live(root, change, by="ann")
+
+    def full(*_: object) -> None:
+        raise OSError("No space left on device")
+
+    with monkeypatch.context() as broken:
+        broken.setattr(records, "keep", full)
+        with pytest.raises(OSError, match="No space"):
+            live.undo(root, live.check_undo(root, outcome, change.id), by="ann")
+    assert (root / MODEL).read_text() == AFTER
+    found = records.outcome(root, change.id)
+    live.undo(root, live.check_undo(root, found, change.id), by="ann")
+    assert (root / MODEL).read_text() == BEFORE
 
 
 def test_nothing_is_written_over_someone_elses_work(root: Path) -> None:

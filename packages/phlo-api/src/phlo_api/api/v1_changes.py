@@ -662,7 +662,10 @@ async def v1_change_edit(
             raise UnprocessableInputError(f"{', '.join(unknown)} is not in this change.")
         for file in change.files:
             if body.take_live:
-                file.before = model_files.read(root, file.path)
+                try:
+                    file.before = model_files.read(root, file.path)
+                except PhloConfigError as exc:
+                    raise ConflictError(_said(exc)) from exc
             file.content = (body.contents or {}).get(file.path, file.content)
         if body.note is not None:
             change.note = body.note.strip()

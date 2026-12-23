@@ -205,6 +205,8 @@ function Workspace({
     </TableTree>
   )
 
+  // What the answer on the page came from, not what was typed since.
+  const answered = tab.submittedSql ?? tab.sql
   return (
     <>
       {troubled ? <QueryPreviewStatus checks={checks} /> : null}
@@ -286,14 +288,16 @@ function Workspace({
         env={env}
         query={
           dialog === 'table'
-            ? { title: tab.name, sql: tab.sql, origin: 'the Query page' }
+            ? { title: tab.name, sql: answered, origin: 'the Query page' }
             : null
         }
         onClose={shut}
       />
       <AddToNotebook
         env={env}
-        query={dialog === 'notebook' ? { title: tab.name, sql: tab.sql } : null}
+        query={
+          dialog === 'notebook' ? { title: tab.name, sql: answered } : null
+        }
         onClose={shut}
       />
     </>

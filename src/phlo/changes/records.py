@@ -27,7 +27,8 @@ from phlo.hostjobs.store import write_private
 WRITTEN = Path(".phlo") / "state" / "changes"
 DONE = Path(".phlo") / "changes"
 MAX_FILE_BYTES = 256 * 1024
-_MAX_BYTES = 4 * 1024 * 1024
+# Twenty files, before and after, with room for what JSON writes in two characters.
+_MAX_BYTES = 24 * 1024 * 1024
 _ID = re.compile(r"^[a-z0-9_-]{1,100}-[0-9]{1,9}$")
 
 State = Literal["draft", "review", "approved", "sent_back", "live", "undone", "thrown_away"]

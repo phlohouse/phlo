@@ -85,7 +85,7 @@ uv run phlo try inspect orders_clean-1 --table country_totals --rows 20
 
 `inspect` always compares with the live tables as they were when the try started.
 
-Columns that `access_policies` mask are shown as `(masked)`, and a table with a row filter shows counts but no rows.
+If the project has `access_policies`, a try shows counts but no rows. A changed model could copy a hidden column under another name.
 A model can copy what a rule hides in another table, so rules on other tables, and lists of who may read what, hide the rows of every try. The counts stay.
 
 ## 4. Keep the change, or don't
