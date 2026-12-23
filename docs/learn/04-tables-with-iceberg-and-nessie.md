@@ -12,6 +12,8 @@ But a folder of files is not yet a table. Which files belong to it? What are the
 
 **Nessie** keeps the list of tables and where each one's index is. That list is called a catalog. **Trino** asks Nessie where the table is, then reads the files and answers your query.
 
+![A catalogue points at version 3 of raw.orders. Version 1 uses file A, version 2 uses files A and B, and version 3 uses files A, C and D.](../images/table-versions.svg)
+
 ## The table remembers
 
 Every run that changes the table makes a new version, and the old ones are still there:
@@ -31,6 +33,8 @@ The newest is at the top. The code under `Commit` names the version. You need it
 ## Try a change on a branch
 
 Say you want to delete some rows, but you are not sure. You could copy the table first. With Nessie there is a quicker way: a **branch**. If you know branches from git, this is the same idea for tables. A branch starts as a copy of everything, but takes no extra space, because it uses the same files until you change something.
+
+![The branches main and dev share file A. After two rows are deleted on dev, its table uses file C in place of file B, while main still has all six rows.](../images/branch-of-a-table.svg)
 
 Your project came with a branch called `dev`, made before there were any tables. Replace it with a new one, so that it has the table you see now:
 
@@ -86,6 +90,10 @@ Old versions take up space, so [maintenance](../guides/maintain-a-table.md) dele
 | `Catalog ... not found` | Put the catalog first: `iceberg.raw.events`. |
 | A table seems to be missing | You may be looking at another branch. `uv run phlo branch list` shows them. |
 | A merge is refused | The table changed on both branches. Make a new branch and do the change again. |
+
+## More about the idea
+
+[Files and table formats](../concepts/files-and-table-formats.md), [Transactions and concurrent writes](../concepts/transactions-and-concurrent-writes.md) and [Warehouses, lakes and lakehouses](../concepts/warehouses-lakes-and-lakehouses.md).
 
 ## Next
 

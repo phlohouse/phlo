@@ -154,6 +154,13 @@ env_vars:
     description: Password of Airflow's Trino identity (used once query_auth is on in phlo.yaml)
     secret: true
     rotate: restart
+  PHLO_PII_HASH_KEY:
+    description: >-
+      HMAC key for opt-in PII hashing at ingest (the `pii` argument of the ingestion
+      decorator). Generated per project and never given a default.
+    secret: true
+    rotate:
+      refuse: rows hashed with the old key would no longer join to new ones; set a new key with phlo secrets set and re-ingest the tables
   PHLO_VERSION:
     default: ""
     description: Phlo version to install (empty for latest)

@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="423" viewBox="0 0 440 332.2" role="img" font-family="Geist, Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>A failed load tried again: adding rows doubles them, updating by key does not</title>
+<rect x="0.75" y="0.75" width="438.5" height="330.7" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
+<rect x="20" y="20" width="400" height="52" rx="8" fill="#2f2411" stroke="#c08f3e" stroke-width="1.5"/>
+<text x="220" y="42.26" font-size="14" fill="#f3c983" text-anchor="middle" font-weight="600">First try writes orders 1 and 2, then fails</text>
+<text x="220" y="60.26" font-size="13" fill="#aeb2ba" text-anchor="middle">so you run it again, and it sends 1, 2 and 3</text>
+<path d="M110 72 L110 97" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="110.0,99.0 104.5,89.0 115.5,89.0" fill="#aeb2ba"/>
+<path d="M330 72 L330 97" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="330.0,99.0 324.5,89.0 335.5,89.0" fill="#aeb2ba"/>
+<text x="20" y="118" font-size="15" fill="#f7aaa3" text-anchor="start" font-weight="600">Add every row</text>
+<rect x="20" y="130" width="180" height="156" rx="6" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<rect x="21" y="209" width="178" height="24" rx="3" fill="#331b1b"/>
+<rect x="21" y="235" width="178" height="24" rx="3" fill="#331b1b"/>
+<text x="29" y="147.42" font-size="13" fill="#aeb2ba" text-anchor="start">order</text>
+<text x="109" y="147.42" font-size="13" fill="#aeb2ba" text-anchor="start">amount</text>
+<text x="29" y="173.42" font-size="13" fill="#eceef1" text-anchor="start">1</text>
+<text x="109" y="173.42" font-size="13" fill="#eceef1" text-anchor="start">20</text>
+<path d="M20 156 h180" stroke="#3a404c" stroke-width="1"/>
+<text x="29" y="199.42" font-size="13" fill="#eceef1" text-anchor="start">2</text>
+<text x="109" y="199.42" font-size="13" fill="#eceef1" text-anchor="start">35</text>
+<path d="M20 182 h180" stroke="#3a404c" stroke-width="1"/>
+<text x="29" y="225.42" font-size="13" fill="#f7aaa3" text-anchor="start">1</text>
+<text x="109" y="225.42" font-size="13" fill="#f7aaa3" text-anchor="start">20</text>
+<path d="M20 208 h180" stroke="#3a404c" stroke-width="1"/>
+<text x="29" y="251.42" font-size="13" fill="#f7aaa3" text-anchor="start">2</text>
+<text x="109" y="251.42" font-size="13" fill="#f7aaa3" text-anchor="start">35</text>
+<path d="M20 234 h180" stroke="#3a404c" stroke-width="1"/>
+<text x="29" y="277.42" font-size="13" fill="#eceef1" text-anchor="start">3</text>
+<text x="109" y="277.42" font-size="13" fill="#eceef1" text-anchor="start">15</text>
+<path d="M20 260 h180" stroke="#3a404c" stroke-width="1"/>
+<text x="20" y="308" font-size="14" fill="#f7aaa3" text-anchor="start" font-weight="600">Total 125. Wrong.</text>
+<text x="240" y="118" font-size="15" fill="#93dcb3" text-anchor="start" font-weight="600">Match on the key</text>
+<rect x="240" y="130" width="180" height="104" rx="6" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<rect x="241" y="157" width="178" height="24" rx="3" fill="#13291f"/>
+<rect x="241" y="183" width="178" height="24" rx="3" fill="#13291f"/>
+<text x="249" y="147.42" font-size="13" fill="#aeb2ba" text-anchor="start">order</text>
+<text x="329" y="147.42" font-size="13" fill="#aeb2ba" text-anchor="start">amount</text>
+<text x="249" y="173.42" font-size="13" fill="#93dcb3" text-anchor="start">1</text>
+<text x="329" y="173.42" font-size="13" fill="#93dcb3" text-anchor="start">20</text>
+<path d="M240 156 h180" stroke="#3a404c" stroke-width="1"/>
+<text x="249" y="199.42" font-size="13" fill="#93dcb3" text-anchor="start">2</text>
+<text x="329" y="199.42" font-size="13" fill="#93dcb3" text-anchor="start">35</text>
+<path d="M240 182 h180" stroke="#3a404c" stroke-width="1"/>
+<text x="249" y="225.42" font-size="13" fill="#eceef1" text-anchor="start">3</text>
+<text x="329" y="225.42" font-size="13" fill="#eceef1" text-anchor="start">15</text>
+<path d="M240 208 h180" stroke="#3a404c" stroke-width="1"/>
+<text x="240" y="256" font-size="14" fill="#93dcb3" text-anchor="start" font-weight="600">Total 70. Right,</text>
+<text x="240" y="275" font-size="13" fill="#aeb2ba" text-anchor="start">however often you try.</text>
+</svg>

@@ -6,6 +6,8 @@ At some point you need something Phlo does not have: a system it cannot read, a 
 
 Phlo is made of packages. Many are not in a new project because not everyone needs them. [Packages](../reference/packages.md) lists them all. To add one:
 
+![Your workflows stay the same. For each job, such as storing tables or running queries, one package does it by default and others can take its place.](../images/swap-a-part.svg)
+
 ```bash
 uv add phlo-clickhouse
 uv run phlo services init

@@ -1,0 +1,60 @@
+# Observability
+
+Monitoring tells you that something is wrong. Observability is being able to find out why, also when nobody thought of this problem before. For data you need both for two things: the programs that run, and the data they make.
+
+![Five steps from an alert to a repair: something is wrong, what is wrong with phlo status, why with phlo why last-failed, what it did with phlo logs --run last, and then phlo materialize to run it again.](../images/from-alert-to-cause.svg)
+
+## What to watch
+
+| Watch | Question | Example of trouble |
+| --- | --- | --- |
+| Runs | Did it work, and how long did it take? | A load that takes twice as long as last week |
+| Data | Is it fresh, and about the usual size? | A load that succeeds with 12 rows instead of 1,200 |
+| Services | Are the programs up? | The query engine was restarted for lack of memory |
+
+The middle one is what makes data different. All programs can be fine while the data is not.
+
+## How Phlo does it
+
+Every run records its stages, how long each took, how many rows it wrote, which checks ran, and the version of the code. You do not have to add anything.
+
+Phlo learns from earlier runs what is normal. `phlo logs` without anything else shows what is running now, and what is not as usual:
+
+```bash
+uv run phlo logs
+```
+
+To follow a problem from the alert to its cause:
+
+```bash
+uv run phlo status
+uv run phlo why last-failed
+uv run phlo logs --run last
+```
+
+Observatory shows the same. **Home** says whether you need to do anything. **Runs** groups failures by cause, because twenty red tables are often one problem. This is Home for a small shop, after one order arrived with a quantity of 0:
+
+![Observatory's Home page: one problem is holding up one of eight tables. One of 41 rows failed a check, so nothing was written. Below are the tables, the runs of the last 24 hours and the services.](../images/observatory-home.png)
+
+**See what happened** opens the run. It says what was wrong, whether your table changed, and what you can do:
+
+![A failed run in Observatory. It says that 1 of 41 rows has a quantity that is not above zero, that the table is unchanged, and what to do if the data is wrong or if it is right. Below are the three steps: read the source, check the rows, write the table.](../images/observatory-failed-run.png)
+
+## Alerts that people read
+
+- **Send a message only when someone should act.** Everything else belongs on a page that you look at.
+- **One message for one problem**, not one for each table it stopped.
+- **Say what to do next.** A name and an error are not enough at night.
+- **Watch from outside too.** If the server itself stops, it cannot send you a message.
+
+[Send alerts](../guides/send-alerts.md) shows how to send them to Slack, email or PagerDuty.
+
+## After it is fixed
+
+Ask one question: what would have shown this earlier? Often the answer is a [check](data-quality.md) you can add in five minutes.
+
+## Related
+
+- [Monitor and debug](../guides/monitor-and-debug.md)
+- [Incidents and debugging](../learn/10-incidents-and-debugging.md) walks through a real failure
+- [Add observability](../guides/add-observability.md) for dashboards and long-term logs

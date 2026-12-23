@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="494" viewBox="0 0 440 388" role="img" font-family="Geist, Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>How project, workflow, asset, table, Dataset, job and run fit together</title>
+<rect x="0.75" y="0.75" width="438.5" height="386.5" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
+<rect x="20" y="20" width="400" height="150" rx="8" fill="none" stroke="#4a5160" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="34" y="44" font-size="14" fill="#eceef1" text-anchor="start" font-weight="600">Project</text>
+<rect x="34" y="58" width="160" height="96" rx="8" fill="#241e39" stroke="#8a74cf" stroke-width="1.5"/>
+<text x="114" y="94.1" font-size="15" fill="#c9bbf7" text-anchor="middle" font-weight="600">Workflow</text>
+<text x="114" y="112.1" font-size="13" fill="#aeb2ba" text-anchor="middle">a Python file</text>
+<text x="114" y="129.1" font-size="13" fill="#aeb2ba" text-anchor="middle">that you write</text>
+<path d="M194 106 L243 106" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="245.0,106.0 235.0,111.5 235.0,100.5" fill="#aeb2ba"/>
+<text x="218" y="97" font-size="13" fill="#aeb2ba" text-anchor="middle">has</text>
+<rect x="246" y="58" width="160" height="96" rx="8" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
+<text x="326" y="94.1" font-size="15" fill="#a9cdf8" text-anchor="middle" font-weight="600">Asset</text>
+<text x="326" y="112.1" font-size="13" fill="#aeb2ba" text-anchor="middle">something Phlo</text>
+<text x="326" y="129.1" font-size="13" fill="#aeb2ba" text-anchor="middle">can build</text>
+<path d="M366 154 L366 213" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="366.0,215.0 360.5,205.0 371.5,205.0" fill="#aeb2ba"/>
+<text x="376" y="196" font-size="13" fill="#aeb2ba" text-anchor="start">writes</text>
+<rect x="300" y="216" width="120" height="54" rx="8" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
+<text x="360" y="239.6" font-size="15" fill="#93dcb3" text-anchor="middle" font-weight="600">Table</text>
+<text x="360" y="257.6" font-size="13" fill="#aeb2ba" text-anchor="middle">stored rows</text>
+<path d="M360 270 L360 311" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="360.0,313.0 354.5,303.0 365.5,303.0" fill="#aeb2ba"/>
+<text x="350" y="296" font-size="13" fill="#aeb2ba" text-anchor="end">offered to others as</text>
+<rect x="300" y="314" width="120" height="54" rx="8" fill="#13291f" stroke="#4fa97b" stroke-width="1.5"/>
+<text x="360" y="337.6" font-size="15" fill="#93dcb3" text-anchor="middle" font-weight="600">Dataset</text>
+<text x="360" y="355.6" font-size="13" fill="#aeb2ba" text-anchor="middle">has an owner</text>
+<path d="M93 216 L252 157" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="253.9,156.3 246.4,164.9 242.6,154.6" fill="#aeb2ba"/>
+<text x="120" y="194" font-size="13" fill="#aeb2ba" text-anchor="end">picks</text>
+<rect x="20" y="216" width="146" height="54" rx="8" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<text x="93" y="239.6" font-size="15" fill="#eceef1" text-anchor="middle" font-weight="600">Job</text>
+<text x="93" y="257.6" font-size="13" fill="#aeb2ba" text-anchor="middle">a set of assets</text>
+<path d="M93 270 L93 311" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="93.0,313.0 87.5,303.0 98.5,303.0" fill="#aeb2ba"/>
+<text x="103" y="296" font-size="13" fill="#aeb2ba" text-anchor="start">starts</text>
+<rect x="20" y="314" width="146" height="54" rx="8" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<text x="93" y="337.6" font-size="15" fill="#eceef1" text-anchor="middle" font-weight="600">Run</text>
+<text x="93" y="355.6" font-size="13" fill="#aeb2ba" text-anchor="middle">one time it ran</text>
+</svg>

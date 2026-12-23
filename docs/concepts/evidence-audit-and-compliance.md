@@ -16,6 +16,8 @@ For every run, Phlo stores which data it read and wrote, which checks ran, their
 
 Commands that change something are written to `.phlo/audit/operations.jsonl`, with who ran them. Each line is signed, and refers to the line before it. If someone changes or removes a line, Phlo can tell.
 
+![Three lines of an audit log. Each has a code, and each names the code of the line before it.](../images/records-you-can-prove.svg)
+
 ## Evidence packs
 
 An evidence pack is one ZIP file with the audit log, the approvals people signed, and a description of the system. It is signed with a key that you keep. Anyone who has that key can check that the file was not changed.

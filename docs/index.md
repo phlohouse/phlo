@@ -47,12 +47,17 @@ Each guide does one job. They assume that you have finished the first pipeline.
 
 These pages explain ideas. They have no steps to follow.
 
-- [How Phlo works](concepts/how-phlo-works.md): what you write, what Phlo makes, and how rows become a table.
-- [Assets, partitions, and schedules](concepts/assets-partitions-and-schedules.md): what Phlo builds, in which slices, and when.
-- [Write-audit-publish](concepts/write-audit-publish.md): how to check a run's data before anyone sees it.
-- [Plugins and capabilities](concepts/plugins-and-capabilities.md): how packages add tools to Phlo.
-- [Governance and datasets](concepts/governance-and-datasets.md): owners, promises about a table, and who approves it.
-- [Evidence, audit, and compliance](concepts/evidence-audit-and-compliance.md): what Phlo records, and how to prove what happened.
+Each page explains one idea of data engineering with a diagram, and then how Phlo does it.
+
+| About | Pages |
+| --- | --- |
+| The big picture | [How Phlo works](concepts/how-phlo-works.md), [the lifecycle](concepts/data-engineering-lifecycle.md), [warehouses, lakes and lakehouses](concepts/warehouses-lakes-and-lakehouses.md), [batch and streaming](concepts/batch-and-streaming.md), [plugins and capabilities](concepts/plugins-and-capabilities.md) |
+| Storing data | [Rows and columns](concepts/rows-and-columns.md), [files and table formats](concepts/files-and-table-formats.md), [partitioning and small files](concepts/partitioning-and-small-files.md), [transactions](concepts/transactions-and-concurrent-writes.md), [how a query runs](concepts/how-a-query-runs.md) |
+| Getting data in | [ETL and ELT](concepts/etl-and-elt.md), [full and incremental loads](concepts/full-and-incremental-loads.md), [late data](concepts/late-data.md), [retries without duplicates](concepts/retries-without-duplicates.md) |
+| Modelling | [Bronze, silver and gold](concepts/bronze-silver-and-gold.md), [star schemas](concepts/star-schemas.md), [slowly changing dimensions](concepts/slowly-changing-dimensions.md), [metrics](concepts/metrics-and-the-semantic-layer.md) |
+| Trusting data | [Data quality](concepts/data-quality.md), [write-audit-publish](concepts/write-audit-publish.md), [schema changes and contracts](concepts/schema-changes-and-contracts.md), [lineage](concepts/lineage.md), [freshness](concepts/freshness-and-service-levels.md) |
+| Running it | [Orchestration](concepts/orchestration.md), [assets, partitions, and schedules](concepts/assets-partitions-and-schedules.md), [environments and deployment](concepts/environments-and-deployment.md), [observability](concepts/observability.md), [backups](concepts/backups-and-recovery.md) |
+| Sharing and protecting | [Ways to serve data](concepts/ways-to-serve-data.md), [data products](concepts/data-products-and-ownership.md), [governance](concepts/governance-and-datasets.md), [privacy and access](concepts/privacy-and-access.md), [evidence and audit](concepts/evidence-audit-and-compliance.md) |
 
 ## Reference
 

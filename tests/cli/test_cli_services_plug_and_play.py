@@ -385,20 +385,18 @@ def test_openmetadata_password_meets_the_server_policy() -> None:
     assert password != generate_local_secret("OPENMETADATA_PASSWORD")
 
 
-def test_pii_hash_key_is_generated_per_project_and_declared_by_dagster() -> None:
+@pytest.mark.parametrize("orchestrator", ["dagster", "dbos", "airflow"])
+def test_pii_hash_key_is_generated_with_every_orchestrator(orchestrator: str) -> None:
     """The opt-in PII hashing key is a 256-bit generated secret, never a default."""
     key = generate_local_secret("PHLO_PII_HASH_KEY")
     assert len(key) == 64 and int(key, 16) >= 0
     assert key != generate_local_secret("PHLO_PII_HASH_KEY")
-    manifest = yaml.safe_load(
-        (
-            Path(__file__).parents[2] / "packages/phlo-dagster/src/phlo_dagster/service.yaml"
-        ).read_text()
-    )
+    package = Path(__file__).parents[2] / f"packages/phlo-{orchestrator}/src/phlo_{orchestrator}"
+    manifest = yaml.safe_load((package / "service.yaml").read_text())
     declared = manifest["env_vars"]["PHLO_PII_HASH_KEY"]
     assert declared["secret"] is True
     assert "default" not in declared
-    service = _service("dagster")
+    service = _service(orchestrator)
     service.env_vars = {"PHLO_PII_HASH_KEY": declared}
     assert "PHLO_PII_HASH_KEY" in missing_generated_secrets([service], {})
 

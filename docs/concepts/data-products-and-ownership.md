@@ -1,0 +1,63 @@
+# Data products and ownership
+
+In a small team everyone knows which table is which, and who to ask. With ten teams nobody does. The usual cure is to treat a table that others use as a product. It has an owner, a description and a promise.
+
+![The sales team offers the table orders. The offer names who looks after it, how fresh it is, which columns are kept and who may use it. Finance, marketing and a client rely on it.](../images/a-data-product.svg)
+
+## A table or a product
+
+Most tables are steps on the way to something else, and nobody outside your team should use them. A few are meant for others. For those, a person who has never met you should be able to find out:
+
+- what it is, and what one row means
+- who looks after it
+- how fresh and how complete it is
+- which columns will stay
+- whether they may use it, and how.
+
+## Who should own it
+
+The team that knows the data best. The sales team knows what a cancelled order is, and a central data team has to ask. So let the sales team own `orders`, and let a central team look after the tools that everyone uses. This idea is the heart of what is called *data mesh*.
+
+It only works when the owners have time for it. If nobody can be named, the table is not ready to be offered.
+
+## How Phlo does it
+
+Write the promise next to the code:
+
+```python
+import phlo
+from phlo.contracts import Consumer, SLA
+
+
+@phlo.contract(
+    table="dlt_orders",
+    owner="sales-data",
+    consumers=[Consumer(name="finance", usage="monthly report")],
+    sla=SLA(freshness_hours=24),
+)
+@phlo.publish(table="dlt_orders", audience=["finance"], owner="sales-data")
+def orders_product():
+    """Orders from the web shop, one row per order."""
+```
+
+Observatory shows the owner on the table's page, next to whether the table is up to date and whether its checks pass:
+
+![A table's page in Observatory: its last load worked, all 3 checks pass, and Finance looks after it. Below are its rows.](../images/observatory-table.png)
+
+This finds products without an owner:
+
+```bash
+uv run phlo governance check
+```
+
+[Govern a dataset](../guides/govern-a-dataset.md) goes through the steps, and [Governance and datasets](governance-and-datasets.md) explains the states that a dataset goes through.
+
+## Keep it small
+
+Start with the three tables that most people ask you about. Name an owner, write one sentence about what a row is, and set a freshness you can keep. That takes an hour, and it answers most of the questions you get.
+
+## Related
+
+- [Schema changes and contracts](schema-changes-and-contracts.md)
+- [Freshness and service levels](freshness-and-service-levels.md)
+- [Metrics and the semantic layer](metrics-and-the-semantic-layer.md)

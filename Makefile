@@ -11,6 +11,7 @@ CHECK_CMD := scripts/run-parallel \
 	"version drift" "python3 scripts/check_version_drift.py" \
 	"example locks" "$(MAKE) check-example-locks" \
 	"markdown links" "python3 scripts/check_markdown_links.py" \
+	"docs diagrams" "python3 -m scripts.docs_diagrams --check" \
 	"ADR index" "python3 scripts/check_adr_index.py" \
 	"release notes" "python3 scripts/release_changes_transformer.py --check" \
 	"reference docs" "uv run --locked python scripts/generate_reference_docs.py --check" \
@@ -190,10 +191,13 @@ docs-reference-check:
 	uv run --locked python scripts/check_compatibility_surface.py
 
 # The ADR table is rendered into the index for the site only, then restored.
+# pymdx leaves out images, but the pages import them from ../images.
 docs-generate:
 	python3 scripts/check_adr_index.py --write
 	uv run --locked pymdx generate src/phlo --docs docs --output $(PYMDX_DOCS_DIR); \
 		status=$$?; git checkout -- docs/architecture/decisions/index.md; exit $$status
+	rm -rf $(PYMDX_DOCS_DIR)/content/docs/images
+	cp -R docs/images $(PYMDX_DOCS_DIR)/content/docs/images
 
 docs-dev: docs-generate
 	uv run --locked pymdx dev $(PYMDX_DOCS_DIR) --port $(PYMDX_DOCS_PORT)

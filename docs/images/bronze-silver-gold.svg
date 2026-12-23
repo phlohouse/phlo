@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="550" viewBox="0 0 440 432" role="img" font-family="Geist, Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>The same orders as raw, cleaned and added up</title>
+<rect x="0.75" y="0.75" width="438.5" height="430.5" rx="14" fill="#0f1115" stroke="#2b3039" stroke-width="1.5"/>
+<text x="20" y="34" font-size="15" fill="#f3c983" text-anchor="start" font-weight="600">Bronze</text>
+<text x="420" y="34" font-size="13" fill="#aeb2ba" text-anchor="end">as it came</text>
+<rect x="20" y="44" width="400" height="130" rx="6" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<rect x="21" y="97" width="398" height="24" rx="3" fill="#331b1b"/>
+<rect x="21" y="149" width="398" height="24" rx="3" fill="#331b1b"/>
+<text x="29" y="61.42" font-size="13" fill="#aeb2ba" text-anchor="start">order</text>
+<text x="99" y="61.42" font-size="13" fill="#aeb2ba" text-anchor="start">cust_id</text>
+<text x="189" y="61.42" font-size="13" fill="#aeb2ba" text-anchor="start">amount</text>
+<text x="299" y="61.42" font-size="13" fill="#aeb2ba" text-anchor="start">status</text>
+<text x="29" y="87.42" font-size="13" fill="#eceef1" text-anchor="start">1</text>
+<text x="99" y="87.42" font-size="13" fill="#eceef1" text-anchor="start">C7</text>
+<text x="189" y="87.42" font-size="13" fill="#eceef1" text-anchor="start">&quot;20.00&quot;</text>
+<text x="299" y="87.42" font-size="13" fill="#eceef1" text-anchor="start">PAID</text>
+<path d="M20 70 h400" stroke="#3a404c" stroke-width="1"/>
+<text x="29" y="113.42" font-size="13" fill="#f7aaa3" text-anchor="start">1</text>
+<text x="99" y="113.42" font-size="13" fill="#f7aaa3" text-anchor="start">C7</text>
+<text x="189" y="113.42" font-size="13" fill="#f7aaa3" text-anchor="start">&quot;20.00&quot;</text>
+<text x="299" y="113.42" font-size="13" fill="#f7aaa3" text-anchor="start">PAID</text>
+<path d="M20 96 h400" stroke="#3a404c" stroke-width="1"/>
+<text x="29" y="139.42" font-size="13" fill="#eceef1" text-anchor="start">2</text>
+<text x="99" y="139.42" font-size="13" fill="#eceef1" text-anchor="start">c9</text>
+<text x="189" y="139.42" font-size="13" fill="#eceef1" text-anchor="start">&quot;35&quot;</text>
+<text x="299" y="139.42" font-size="13" fill="#eceef1" text-anchor="start">paid</text>
+<path d="M20 122 h400" stroke="#3a404c" stroke-width="1"/>
+<text x="29" y="165.42" font-size="13" fill="#f7aaa3" text-anchor="start">3</text>
+<text x="99" y="165.42" font-size="13" fill="#f7aaa3" text-anchor="start"></text>
+<text x="189" y="165.42" font-size="13" fill="#f7aaa3" text-anchor="start">&quot;-1&quot;</text>
+<text x="299" y="165.42" font-size="13" fill="#f7aaa3" text-anchor="start">test</text>
+<path d="M20 148 h400" stroke="#3a404c" stroke-width="1"/>
+<path d="M220 174 L220 197" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="220.0,199.0 214.5,189.0 225.5,189.0" fill="#aeb2ba"/>
+<text x="20" y="218" font-size="15" fill="#eceef1" text-anchor="start" font-weight="600">Silver</text>
+<text x="420" y="218" font-size="13" fill="#aeb2ba" text-anchor="end">one row per order, right types, one spelling</text>
+<rect x="20" y="228" width="400" height="78" rx="6" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<text x="29" y="245.42" font-size="13" fill="#aeb2ba" text-anchor="start">order_id</text>
+<text x="119" y="245.42" font-size="13" fill="#aeb2ba" text-anchor="start">customer_id</text>
+<text x="239" y="245.42" font-size="13" fill="#aeb2ba" text-anchor="start">amount</text>
+<text x="329" y="245.42" font-size="13" fill="#aeb2ba" text-anchor="start">status</text>
+<text x="29" y="271.42" font-size="13" fill="#eceef1" text-anchor="start">1</text>
+<text x="119" y="271.42" font-size="13" fill="#eceef1" text-anchor="start">C7</text>
+<text x="239" y="271.42" font-size="13" fill="#eceef1" text-anchor="start">20.00</text>
+<text x="329" y="271.42" font-size="13" fill="#eceef1" text-anchor="start">paid</text>
+<path d="M20 254 h400" stroke="#3a404c" stroke-width="1"/>
+<text x="29" y="297.42" font-size="13" fill="#eceef1" text-anchor="start">2</text>
+<text x="119" y="297.42" font-size="13" fill="#eceef1" text-anchor="start">C9</text>
+<text x="239" y="297.42" font-size="13" fill="#eceef1" text-anchor="start">35.00</text>
+<text x="329" y="297.42" font-size="13" fill="#eceef1" text-anchor="start">paid</text>
+<path d="M20 280 h400" stroke="#3a404c" stroke-width="1"/>
+<path d="M220 306 L220 329" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
+<polygon points="220.0,331.0 214.5,321.0 225.5,321.0" fill="#aeb2ba"/>
+<text x="20" y="350" font-size="15" fill="#93dcb3" text-anchor="start" font-weight="600">Gold</text>
+<text x="420" y="350" font-size="13" fill="#aeb2ba" text-anchor="end">what people ask for</text>
+<rect x="20" y="360" width="400" height="52" rx="6" fill="#1b1f26" stroke="#3a404c" stroke-width="1.5"/>
+<rect x="21" y="387" width="398" height="24" rx="3" fill="#13291f"/>
+<text x="29" y="377.42" font-size="13" fill="#aeb2ba" text-anchor="start">day</text>
+<text x="229" y="377.42" font-size="13" fill="#aeb2ba" text-anchor="start">orders</text>
+<text x="319" y="377.42" font-size="13" fill="#aeb2ba" text-anchor="start">revenue</text>
+<text x="29" y="403.42" font-size="13" fill="#93dcb3" text-anchor="start">15 January</text>
+<text x="229" y="403.42" font-size="13" fill="#93dcb3" text-anchor="start">2</text>
+<text x="319" y="403.42" font-size="13" fill="#93dcb3" text-anchor="start">55.00</text>
+<path d="M20 386 h400" stroke="#3a404c" stroke-width="1"/>
+</svg>

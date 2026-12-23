@@ -43,6 +43,8 @@ Add `--dry-run` to see the command without running it. With Dagster, you can use
 
 A partition is one slice of a table's data. In Phlo it is usually one day. When a day goes wrong, you load that day again and leave the rest alone.
 
+![A grid of three assets and five days. On 15 January dlt_events failed, so the two tables after it have a gap. One command runs that day again for all three.](../images/assets-and-partitions.svg)
+
 ```bash
 uv run phlo materialize dlt_events --partition 2025-01-15
 ```

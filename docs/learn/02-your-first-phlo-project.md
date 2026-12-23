@@ -30,6 +30,8 @@ Keep everything except `.phlo/secrets/` in git. Phlo has already told git to ign
 
 A database, a scheduler and a query program have to run somewhere. Phlo runs each in a container: a program packed together with all it needs, kept apart from the rest of your computer. Docker runs the containers. You do not install the programs yourself, and when you stop them nothing is left running.
 
+![Dagster runs the files you write. MinIO and Nessie keep the tables. Trino answers questions about them, and Observatory shows them.](../images/project-and-services.svg)
+
 See what is running:
 
 ```bash

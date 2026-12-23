@@ -53,6 +53,8 @@ Phlo adds the column `_phlo_partition_date` to each table that is loaded by day.
 
 ## Tidy up the files
 
+![Many small files stand for two thousand. Compaction turns them into three large ones with the same rows.](../images/compact-small-files.svg)
+
 Every run adds files. After a few months, a table can consist of thousands of small ones, and opening them takes longer than reading them. See how your tables look:
 
 ```bash
@@ -70,6 +72,10 @@ Change one thing. Load the same day again and compare the time. If it did not he
 On your own machine, Phlo costs nothing but disk space. In the cloud you pay for storage and for each hour a server runs, and some sources charge for each request. Old versions of a table take up space too. [Retain data](../guides/retain-data.md) shows how to delete what you no longer need.
 
 Your own time also counts. A load that takes ten minutes at night and never fails is fine as it is.
+
+## More about the idea
+
+[Partitioning and small files](../concepts/partitioning-and-small-files.md), [How a query runs](../concepts/how-a-query-runs.md) and [Rows and columns](../concepts/rows-and-columns.md).
 
 ## Next
 

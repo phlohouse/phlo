@@ -19,6 +19,8 @@ A few checks like these are better than a long list that nobody reads.
 
 **After the rows are stored.** A *rule* queries the table. Some things only show up here, such as an id that was already in the table.
 
+![Rows are checked before the write, for columns, types and allowed values. They are checked again after it, for doubles, gaps and freshness. A failure stops the run, sets bad rows aside or only warns.](../images/where-checks-run.svg)
+
 ## Stop, or warn?
 
 When a check fails, the run can stop, or it can finish and leave a warning. Ask what people should do with the data in that case:
@@ -81,6 +83,10 @@ Now add the row `3,gamma,-5` to `data/events.csv` and run the asset again. This 
 | A check does not appear in Dagster | Restart `dagster-code` after you add it. |
 | A check fails on data that is fine | The rule is too strict. Change the rule, not the data. |
 | Bad rows got into the table | The rule runs after the write. Put it in the schema too, or use [write-audit-publish](../concepts/write-audit-publish.md). |
+
+## More about the idea
+
+[Data quality](../concepts/data-quality.md) and [Write, audit, and publish](../concepts/write-audit-publish.md).
 
 ## Next
 
