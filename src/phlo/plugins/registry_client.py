@@ -14,6 +14,7 @@ import httpx
 
 from phlo.config.settings import get_settings
 from phlo.logging import get_logger
+from phlo.plugins.discovery.tool_card import ToolCard
 from phlo.plugins.registry_models import RegistryDocument, RegistryPayloadError, parse_registry
 
 logger = get_logger(__name__)
@@ -37,6 +38,8 @@ class RegistryPlugin:
     tags: list[str]
     verified: bool
     core: bool
+    # How the service presents itself as a tool, for a package that is not installed.
+    tool: ToolCard | None = None
 
 
 @dataclass
@@ -68,6 +71,7 @@ def _normalize_registry(registry: RegistryDocument) -> list[RegistryPlugin]:
             tags=list(info.tags),
             verified=info.verified,
             core=info.core,
+            tool=info.tool,
         )
         for name, info in registry.plugins.items()
     ]

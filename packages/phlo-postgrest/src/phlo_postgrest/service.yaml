@@ -4,6 +4,12 @@ category: api
 default: false
 profile: api
 
+tool:
+  title: PostgREST
+  does: Let other programs read the published tables over HTTP.
+  group: share
+  keeps: The published tables stay in PostgreSQL.
+
 image: postgrest/postgrest:v14.15@sha256:2f8e7b656f09db697a8875177694b417b35cb76c21370de07fc54e711e902326
 
 depends_on:

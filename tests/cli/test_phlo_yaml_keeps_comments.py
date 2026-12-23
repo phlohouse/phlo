@@ -13,6 +13,7 @@ import pytest
 import yaml
 from click.testing import CliRunner
 
+from phlo.config.layout import SHARED_LAYOUT_MARKER
 from phlo.config.yaml_blocks import render_changes
 
 _FILE = """\
@@ -97,9 +98,8 @@ def test_services_add_and_remove_keep_phlo_yaml_comments(
 
     (tmp_path / "phlo.yaml").write_text(_FILE, encoding="utf-8")
     (tmp_path / ".phlo").mkdir()
+    (tmp_path / ".phlo" / ".gitignore").write_text(SHARED_LAYOUT_MARKER)
     monkeypatch.chdir(tmp_path)
-    for module in (add_module, remove_module):
-        monkeypatch.setattr(module, "_regenerate_compose", lambda *_a, **_k: None)
 
     runner = CliRunner()
     added = runner.invoke(add_module.add_cmd, ["pgweb", "--no-start"])

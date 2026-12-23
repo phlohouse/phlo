@@ -19,6 +19,7 @@ def tool(): pass
 @tool.command("work", cls=PhloCommand)
 @click.option("--json", "output_json", is_flag=True)
 def work(output_json):
+    click.echo("starting")
     click.echo("halfway", err=True)
     click.echo('{"data": {"asked": "%s"}, "warnings": [], "errors": []}' % os.environ.get("NAME"))
 
@@ -44,6 +45,6 @@ def test_what_a_run_says_is_in_its_result_unless_someone_follows_it() -> None:
     followed = _run(**{JSON_LINES_ENV: "1"})
     answer = json.loads(followed.stdout)
     assert answer["warnings"] == []
-    assert "halfway" in followed.stderr
+    assert "starting" in followed.stderr and "halfway" in followed.stderr
     # The runs it starts answer as they always do.
     assert answer["data"]["asked"] == "None"

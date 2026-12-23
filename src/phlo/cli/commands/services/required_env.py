@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from pathlib import Path
 
 import click
@@ -40,7 +41,15 @@ def missing_required_env_vars(
         return {}
 
     env = _load_environment(phlo_dir, _load_project_config(project_root))
-    baked = _compose_provided_values(phlo_dir)
+    return unset_required(services, env, _compose_provided_values(phlo_dir))
+
+
+def unset_required(
+    services: list[ServiceDefinition],
+    env: Mapping[str, str],
+    baked: Mapping[str, set[str]],
+) -> dict[str, list[str]]:
+    """Return, per service, the required values that neither ``env`` nor its Compose file has."""
     missing: dict[str, list[str]] = {}
     for service in services:
         for env_name, spec in sorted((service.env_vars or {}).items()):
@@ -62,6 +71,11 @@ def _compose_provided_values(phlo_dir: Path) -> dict[str, set[str]]:
         document = load_yaml((phlo_dir / "docker-compose.yml").read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError):
         return {}
+    return provided_values(document)
+
+
+def provided_values(document: object) -> dict[str, set[str]]:
+    """Return, per service of a Compose document, the settings it already supplies."""
     services = document.get("services") if isinstance(document, dict) else None
     provided: dict[str, set[str]] = {}
     for name, config in (services or {}).items():

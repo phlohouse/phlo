@@ -13,7 +13,7 @@ import pytest
 import yaml
 from click.testing import CliRunner
 
-from phlo.cli.infrastructure.selection import select_services_to_install
+from phlo.config.layout import SHARED_LAYOUT_MARKER
 from phlo.plugins.discovery import ServiceDefinition
 from tests.support import FakeDiscovery, _service
 
@@ -26,7 +26,6 @@ def test_services_add_clears_disabled_after_remove_and_reenables_install_selecti
     postgres = _service("postgres", default=True)
     prometheus = _service("prometheus")
     services = {postgres.name: postgres, prometheus.name: prometheus}
-    selected_names: list[str] = []
 
     class AddRemoveFakeDiscovery(FakeDiscovery):
         def discover(self) -> dict[str, ServiceDefinition]:
@@ -35,17 +34,9 @@ def test_services_add_clears_disabled_after_remove_and_reenables_install_selecti
         def get_default_services(self, disabled_services=None) -> list[ServiceDefinition]:
             return [postgres]
 
-    def fake_regenerate_compose(discovery, config: dict, _phlo_dir) -> None:
-        selected = select_services_to_install(
-            all_services=discovery.discover(),
-            default_services=discovery.get_default_services(),
-            enabled_names=config.get("services", {}).get("enabled", []),
-            disabled_names=config.get("services", {}).get("disabled", []),
-        )
-        selected_names[:] = [service.name for service in selected]
-
     monkeypatch.chdir(tmp_path)
     (tmp_path / ".phlo").mkdir()
+    (tmp_path / ".phlo" / ".gitignore").write_text(SHARED_LAYOUT_MARKER)
     config_file = tmp_path / "phlo.yaml"
     config_file.write_text(
         yaml.dump(
@@ -64,8 +55,6 @@ def test_services_add_clears_disabled_after_remove_and_reenables_install_selecti
 
     monkeypatch.setattr(add_module, "ServiceDiscovery", AddRemoveFakeDiscovery)
     monkeypatch.setattr(remove_module, "ServiceDiscovery", AddRemoveFakeDiscovery)
-    monkeypatch.setattr(remove_module, "_regenerate_compose", lambda *_args, **_kwargs: None)
-    monkeypatch.setattr(add_module, "_regenerate_compose", fake_regenerate_compose)
 
     runner = CliRunner()
     remove_result = runner.invoke(
@@ -83,7 +72,8 @@ def test_services_add_clears_disabled_after_remove_and_reenables_install_selecti
     after_add = yaml.safe_load(config_file.read_text())
     assert after_add["services"]["enabled"] == ["prometheus"]
     assert after_add["services"]["disabled"] == []
-    assert "prometheus" in selected_names
+    compose = yaml.safe_load((tmp_path / ".phlo" / "docker-compose.yml").read_text())
+    assert "prometheus" in compose["services"]
 
 
 def test_services_add_normalizes_enabled_disabled_lists(
@@ -118,7 +108,6 @@ def test_services_add_normalizes_enabled_disabled_lists(
     from phlo.cli.commands.services import add as add_module
 
     monkeypatch.setattr(add_module, "ServiceDiscovery", NormalizeFakeDiscovery)
-    monkeypatch.setattr(add_module, "_regenerate_compose", lambda *_args, **_kwargs: None)
 
     runner = CliRunner()
     add_result = runner.invoke(add_module.add_cmd, ["prometheus", "--no-start"])
@@ -190,7 +179,6 @@ def test_services_add_installs_the_package_of_a_registry_service(
     (tmp_path / ".phlo").mkdir()
     (tmp_path / "phlo.yaml").write_text("services:\n  enabled: []\n")
     monkeypatch.setattr(add_module, "ServiceDiscovery", InstallingFakeDiscovery)
-    monkeypatch.setattr(add_module, "_regenerate_compose", lambda *_args, **_kwargs: None)
     monkeypatch.setattr("phlo.plugins.registry_client.get_plugin", lambda name: entry)
     monkeypatch.setattr("phlo.plugins.project_install.install_packages", fake_install)
 
@@ -297,12 +285,25 @@ def test_services_add_restarts_dagster_after_installing_a_package(
     from phlo.plugins.registry_client import RegistryPlugin
 
     kafka = _service("kafka")
+    loads_packages = {
+        name: ServiceDefinition(
+            name=name,
+            description=name,
+            default=True,
+            image="x",
+            host_identity={"home": "/opt/dagster"},
+        )
+        for name in ("dagster", "dagster-code")
+    }
     services: dict[str, ServiceDefinition] = {}
     commands: list[list[str]] = []
 
     class InstallingFakeDiscovery(FakeDiscovery):
         def discover(self) -> dict[str, ServiceDefinition]:
-            return dict(services)
+            return {**loads_packages, **services}
+
+        def get_default_services(self, disabled_services=None) -> list[ServiceDefinition]:
+            return list(loads_packages.values())
 
     def fake_install(packages: list[str]) -> str:
         services["kafka"] = kafka
@@ -326,15 +327,8 @@ def test_services_add_restarts_dagster_after_installing_a_package(
     )
     monkeypatch.chdir(tmp_path)
     (tmp_path / ".phlo").mkdir()
-    (tmp_path / ".phlo" / "docker-compose.yml").write_text(
-        "services:\n"
-        "  dagster-code: {labels: {phlo.host-identity-home: /opt/dagster}}\n"
-        "  dagster: {labels: {phlo.host-identity-home: /opt/dagster}}\n"
-        "  kafka: {}\n"
-    )
     (tmp_path / "phlo.yaml").write_text("services:\n  enabled: []\n")
     monkeypatch.setattr(add_module, "ServiceDiscovery", InstallingFakeDiscovery)
-    monkeypatch.setattr(add_module, "_regenerate_compose", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(add_module, "compose_base_cmd", lambda **_kwargs: ["compose"])
     monkeypatch.setattr(add_module, "run_compose", fake_compose)
     monkeypatch.setattr(add_module, "get_project_name", lambda: "lake")
@@ -346,10 +340,10 @@ def test_services_add_restarts_dagster_after_installing_a_package(
     result = CliRunner().invoke(add_module.add_cmd, ["kafka"])
 
     assert result.exit_code == 0, result.output
+    # Only the new service: with a new password, Compose would make all the others again.
     assert commands == [
-        ["compose", "up", "-d", "kafka"],
-        ["compose", "ps", "--services", "--status", "running"],
-        ["compose", "restart", "dagster-code", "dagster"],
+        ["compose", "up", "--quiet-pull", "-d", "--no-deps", "kafka"],
+        ["compose", "restart", "dagster", "dagster-code"],
     ]
 
 
@@ -391,20 +385,17 @@ def test_services_add_holds_back_a_service_whose_required_settings_are_unset(
     monkeypatch.delenv("OAUTH2_PROXY_OIDC_ISSUER_URL", raising=False)
     monkeypatch.delenv("OAUTH2_PROXY_CLIENT_SECRET", raising=False)
     monkeypatch.setattr(add_module, "ServiceDiscovery", AuthFakeDiscovery)
-    monkeypatch.setattr(add_module, "_regenerate_compose", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(add_module, "compose_base_cmd", lambda **_kwargs: ["compose"])
     monkeypatch.setattr(add_module, "run_compose", fake_compose)
     monkeypatch.setattr(add_module, "get_project_name", lambda: "lake")
+    monkeypatch.setattr(add_module, "_wait_for_services_ready", lambda **_kwargs: set())
 
     result = CliRunner().invoke(
         add_module.add_cmd, ["--service", "oauth2-proxy", "--service", "pgweb"]
     )
 
     assert result.exit_code == 0, result.output
-    assert commands == [
-        ["compose", "up", "-d", "pgweb"],
-        ["compose", "ps", "--services", "--status", "running"],
-    ]
+    assert commands == [["compose", "up", "--quiet-pull", "-d", "--no-deps", "pgweb"]]
     assert "oauth2-proxy was added but not started until it is configured" in result.output
     assert (
         "OAUTH2_PROXY_OIDC_ISSUER_URL in .phlo/overrides/.env (or phlo.yaml env:)" in result.output
@@ -454,31 +445,6 @@ def test_adding_an_external_service_says_how_phlo_yaml_selects_it(capsys) -> Non
     assert "trino" not in out
 
 
-def test_adding_a_service_applies_its_settings_to_running_services(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path,
-) -> None:
-    """Adding the observer points Dagster at it, so running Dagster is recreated."""
-    from phlo.cli.commands.services import add as add_module
-
-    commands: list[list[str]] = []
-
-    def fake_compose(cmd, **_kwargs):
-        commands.append(list(cmd))
-        stdout = "dagster\ndagster-daemon\nphlo-observer\n" if "ps" in cmd else ""
-        return subprocess.CompletedProcess(cmd, 0, stdout, "")
-
-    monkeypatch.setattr(add_module, "compose_base_cmd", lambda **_kwargs: ["compose"])
-    monkeypatch.setattr(add_module, "run_compose", fake_compose)
-
-    add_module._refresh_running_services(
-        phlo_dir=tmp_path, project_name="lake", started=["phlo-observer"]
-    )
-
-    # Compose recreates only the services whose configuration changed.
-    assert commands[-1] == ["compose", "up", "-d", "--no-deps", "dagster", "dagster-daemon"]
-
-
 def test_services_remove_names_dependents_and_needs_yes_without_a_terminal(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path,
@@ -500,11 +466,9 @@ def test_services_remove_names_dependents_and_needs_yes_without_a_terminal(
 
     from phlo.cli.commands.services import remove as remove_module
 
-    regenerated: list[dict] = []
+    regenerated: list[tuple] = []
     monkeypatch.setattr(remove_module, "ServiceDiscovery", Discovery)
-    monkeypatch.setattr(
-        remove_module, "_regenerate_compose", lambda _d, config, _p: regenerated.append(config)
-    )
+    monkeypatch.setattr(remove_module, "write_stack", lambda *given: regenerated.append(given))
 
     refused = CliRunner().invoke(remove_module.remove_cmd, ["prometheus", "--keep-running"])
 
@@ -536,13 +500,7 @@ def test_services_remove_json_reports_a_failed_stop(
     from phlo.cli.commands.services import remove as remove_module
 
     monkeypatch.setattr(remove_module, "ServiceDiscovery", Discovery)
-    monkeypatch.setattr(remove_module, "_regenerate_compose", lambda *_args: None)
-    monkeypatch.setattr(remove_module, "compose_base_cmd", lambda **_kwargs: ["compose"])
-    monkeypatch.setattr(
-        remove_module,
-        "run_command",
-        lambda cmd, **_kwargs: subprocess.CompletedProcess(cmd, 1, "", ""),
-    )
+    monkeypatch.setattr(remove_module, "remove_containers", lambda *_args: False)
     monkeypatch.setattr(remove_module, "get_project_name", lambda: "lake")
 
     result = CliRunner().invoke(remove_module.remove_cmd, ["prometheus", "--yes", "--json"])
@@ -586,7 +544,7 @@ def test_added_services_run_their_post_start_hooks_once_ready(
     assert hooks == [("post_start", ["postgrest"])]
 
 
-def test_a_new_service_that_never_gets_ready_is_reported_not_set_up(
+def test_a_new_service_that_is_only_slow_is_reported_and_kept(
     monkeypatch: pytest.MonkeyPatch, tmp_path, capsys
 ) -> None:
     from phlo.cli.commands.services import add as add_module
@@ -594,17 +552,19 @@ def test_a_new_service_that_never_gets_ready_is_reported_not_set_up(
     (tmp_path / "docker-compose.yml").write_text(yaml.dump({"services": {"hasura": {}}}))
 
     def never_ready(**_kwargs) -> list[str]:
-        raise click.ClickException("hasura is unhealthy")
+        raise click.ClickException("hasura is not ready")
 
     def no_hooks(*_args, **_kwargs) -> None:
         raise AssertionError("hooks must not run against a service that is not ready")
 
     monkeypatch.setattr(add_module, "select_project_container_backend", lambda: None)
     monkeypatch.setattr(add_module, "_wait_for_services_ready", never_ready)
+    monkeypatch.setattr(add_module, "broken_among", lambda *_args: [])
+    monkeypatch.setattr(add_module, "_READY_SECONDS", 0)
     monkeypatch.setattr(add_module, "_run_service_hooks", no_hooks)
 
     add_module._run_post_start_hooks(phlo_dir=tmp_path, project_name="shop", started=["hasura"])
 
     captured = capsys.readouterr()
-    assert "hasura is unhealthy" in captured.err
+    assert "hasura did not answer" in captured.err
     assert "phlo services start" in captured.err

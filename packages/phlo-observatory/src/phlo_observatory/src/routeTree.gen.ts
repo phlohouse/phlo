@@ -46,6 +46,8 @@ import { Route as AppRunsRunIdRouteImport } from './routes/_app/runs/$runId'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
 import { Route as AppSettingsAuditLogRouteImport } from './routes/_app/settings/audit-log'
 import { Route as AppSettingsMembersRouteImport } from './routes/_app/settings/members'
+import { Route as AppToolsIndexRouteImport } from './routes/_app/tools/index'
+import { Route as AppToolsNameRouteImport } from './routes/_app/tools/$name'
 import { Route as AppFileTablesTableIndexRouteImport } from './routes/_app/file-tables/$table.index'
 import { Route as AppFileTablesTableAskRouteImport } from './routes/_app/file-tables/$table.ask'
 import { Route as AppFileTablesTableChecksRouteImport } from './routes/_app/file-tables/$table.checks'
@@ -238,6 +240,16 @@ const AppSettingsMembersRoute = AppSettingsMembersRouteImport.update({
   path: '/settings/members',
   getParentRoute: () => AppRoute,
 } as any)
+const AppToolsIndexRoute = AppToolsIndexRouteImport.update({
+  id: '/tools/',
+  path: '/tools/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppToolsNameRoute = AppToolsNameRouteImport.update({
+  id: '/tools/$name',
+  path: '/tools/$name',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppFileTablesTableIndexRoute = AppFileTablesTableIndexRouteImport.update({
   id: '/file-tables/$table/',
   path: '/file-tables/$table/',
@@ -300,6 +312,7 @@ export interface FileRoutesByFullPath {
   '/runs/$runId': typeof AppRunsRunIdRoute
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/settings/members': typeof AppSettingsMembersRoute
+  '/tools/$name': typeof AppToolsNameRoute
   '/assets/': typeof AppAssetsIndexRoute
   '/changes/': typeof AppChangesIndexRoute
   '/data-products/': typeof AppDataProductsIndexRoute
@@ -307,6 +320,7 @@ export interface FileRoutesByFullPath {
   '/pipelines/': typeof AppPipelinesIndexRoute
   '/runs/': typeof AppRunsIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
+  '/tools/': typeof AppToolsIndexRoute
   '/file-tables/$table/ask': typeof AppFileTablesTableAskRoute
   '/file-tables/$table/checks': typeof AppFileTablesTableChecksRoute
   '/file-tables/$table/fix': typeof AppFileTablesTableFixRoute
@@ -344,6 +358,7 @@ export interface FileRoutesByTo {
   '/runs/$runId': typeof AppRunsRunIdRoute
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/settings/members': typeof AppSettingsMembersRoute
+  '/tools/$name': typeof AppToolsNameRoute
   '/assets': typeof AppAssetsIndexRoute
   '/changes': typeof AppChangesIndexRoute
   '/data-products': typeof AppDataProductsIndexRoute
@@ -351,6 +366,7 @@ export interface FileRoutesByTo {
   '/pipelines': typeof AppPipelinesIndexRoute
   '/runs': typeof AppRunsIndexRoute
   '/settings': typeof AppSettingsIndexRoute
+  '/tools': typeof AppToolsIndexRoute
   '/file-tables/$table/ask': typeof AppFileTablesTableAskRoute
   '/file-tables/$table/checks': typeof AppFileTablesTableChecksRoute
   '/file-tables/$table/fix': typeof AppFileTablesTableFixRoute
@@ -390,6 +406,7 @@ export interface FileRoutesById {
   '/_app/runs/$runId': typeof AppRunsRunIdRoute
   '/_app/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/_app/settings/members': typeof AppSettingsMembersRoute
+  '/_app/tools/$name': typeof AppToolsNameRoute
   '/_app/assets/': typeof AppAssetsIndexRoute
   '/_app/changes/': typeof AppChangesIndexRoute
   '/_app/data-products/': typeof AppDataProductsIndexRoute
@@ -397,6 +414,7 @@ export interface FileRoutesById {
   '/_app/pipelines/': typeof AppPipelinesIndexRoute
   '/_app/runs/': typeof AppRunsIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
+  '/_app/tools/': typeof AppToolsIndexRoute
   '/_app/file-tables/$table/ask': typeof AppFileTablesTableAskRoute
   '/_app/file-tables/$table/checks': typeof AppFileTablesTableChecksRoute
   '/_app/file-tables/$table/fix': typeof AppFileTablesTableFixRoute
@@ -436,6 +454,7 @@ export interface FileRouteTypes {
     | '/runs/$runId'
     | '/settings/audit-log'
     | '/settings/members'
+    | '/tools/$name'
     | '/assets/'
     | '/changes/'
     | '/data-products/'
@@ -443,6 +462,7 @@ export interface FileRouteTypes {
     | '/pipelines/'
     | '/runs/'
     | '/settings/'
+    | '/tools/'
     | '/file-tables/$table/ask'
     | '/file-tables/$table/checks'
     | '/file-tables/$table/fix'
@@ -480,6 +500,7 @@ export interface FileRouteTypes {
     | '/runs/$runId'
     | '/settings/audit-log'
     | '/settings/members'
+    | '/tools/$name'
     | '/assets'
     | '/changes'
     | '/data-products'
@@ -487,6 +508,7 @@ export interface FileRouteTypes {
     | '/pipelines'
     | '/runs'
     | '/settings'
+    | '/tools'
     | '/file-tables/$table/ask'
     | '/file-tables/$table/checks'
     | '/file-tables/$table/fix'
@@ -525,6 +547,7 @@ export interface FileRouteTypes {
     | '/_app/runs/$runId'
     | '/_app/settings/audit-log'
     | '/_app/settings/members'
+    | '/_app/tools/$name'
     | '/_app/assets/'
     | '/_app/changes/'
     | '/_app/data-products/'
@@ -532,6 +555,7 @@ export interface FileRouteTypes {
     | '/_app/pipelines/'
     | '/_app/runs/'
     | '/_app/settings/'
+    | '/_app/tools/'
     | '/_app/file-tables/$table/ask'
     | '/_app/file-tables/$table/checks'
     | '/_app/file-tables/$table/fix'
@@ -806,6 +830,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsMembersRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/tools/': {
+      id: '/_app/tools/'
+      path: '/tools'
+      fullPath: '/tools/'
+      preLoaderRoute: typeof AppToolsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/tools/$name': {
+      id: '/_app/tools/$name'
+      path: '/tools/$name'
+      fullPath: '/tools/$name'
+      preLoaderRoute: typeof AppToolsNameRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/file-tables/$table/': {
       id: '/_app/file-tables/$table/'
       path: '/file-tables/$table'
@@ -880,6 +918,7 @@ interface AppRouteChildren {
   AppRunsRunIdRoute: typeof AppRunsRunIdRoute
   AppSettingsAuditLogRoute: typeof AppSettingsAuditLogRoute
   AppSettingsMembersRoute: typeof AppSettingsMembersRoute
+  AppToolsNameRoute: typeof AppToolsNameRoute
   AppAssetsIndexRoute: typeof AppAssetsIndexRoute
   AppChangesIndexRoute: typeof AppChangesIndexRoute
   AppDataProductsIndexRoute: typeof AppDataProductsIndexRoute
@@ -887,6 +926,7 @@ interface AppRouteChildren {
   AppPipelinesIndexRoute: typeof AppPipelinesIndexRoute
   AppRunsIndexRoute: typeof AppRunsIndexRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
+  AppToolsIndexRoute: typeof AppToolsIndexRoute
   AppFileTablesTableAskRoute: typeof AppFileTablesTableAskRoute
   AppFileTablesTableChecksRoute: typeof AppFileTablesTableChecksRoute
   AppFileTablesTableFixRoute: typeof AppFileTablesTableFixRoute
@@ -924,6 +964,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppRunsRunIdRoute: AppRunsRunIdRoute,
   AppSettingsAuditLogRoute: AppSettingsAuditLogRoute,
   AppSettingsMembersRoute: AppSettingsMembersRoute,
+  AppToolsNameRoute: AppToolsNameRoute,
   AppAssetsIndexRoute: AppAssetsIndexRoute,
   AppChangesIndexRoute: AppChangesIndexRoute,
   AppDataProductsIndexRoute: AppDataProductsIndexRoute,
@@ -931,6 +972,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPipelinesIndexRoute: AppPipelinesIndexRoute,
   AppRunsIndexRoute: AppRunsIndexRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,
+  AppToolsIndexRoute: AppToolsIndexRoute,
   AppFileTablesTableAskRoute: AppFileTablesTableAskRoute,
   AppFileTablesTableChecksRoute: AppFileTablesTableChecksRoute,
   AppFileTablesTableFixRoute: AppFileTablesTableFixRoute,

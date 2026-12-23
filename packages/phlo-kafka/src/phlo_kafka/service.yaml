@@ -3,6 +3,12 @@ description: Takes in streams of events
 category: ingestion
 default: false
 
+tool:
+  title: Kafka
+  does: Take in events as they happen, such as orders or sensor readings.
+  group: bring_in
+  keeps: The events it holds are kept, and are back when you add it again.
+
 image: apache/kafka:4.2.1@sha256:9916d60eca5d599550e2c320230808fda342124ba550bb4ac4ea8591803262a0
 
 compose:

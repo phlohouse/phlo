@@ -1,0 +1,129 @@
+"""The tools a lakehouse can have are listed in plain words, with how each one stands."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from click.testing import CliRunner
+
+from phlo.cli.commands.services import tools as tools_module
+from phlo.plugins.discovery.services import ServiceDiscovery
+from phlo.plugins.discovery.tool_card import ToolCard
+from phlo.plugins.registry_client import list_registry_plugins
+
+
+@pytest.fixture
+def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    (tmp_path / ".phlo").mkdir()
+    (tmp_path / "phlo.yaml").write_text("name: shop\nservices:\n  enabled: [grafana, kafka]\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(tools_module, "running_services", lambda *_args: ["grafana", "loki"])
+    monkeypatch.setattr(tools_module, "broken_among", lambda *_args: ["loki"])
+    return tmp_path
+
+
+def _listed() -> dict[str, dict]:
+    result = CliRunner().invoke(tools_module.tools_cmd, ["--json"])
+    assert result.exit_code == 0, result.output
+    return {tool["name"]: tool for tool in json.loads(result.stdout)["data"]["tools"]}
+
+
+def test_each_tool_says_how_it_stands(project: Path) -> None:
+    tools = _listed()
+    states = {
+        name: tuple(tools[name][key] for key in ("added", "running", "failing"))
+        for name in ("grafana", "kafka", "loki", "hasura")
+    }
+    assert states == {
+        "grafana": (True, True, False),
+        "kafka": (True, False, False),
+        "loki": (True, True, True),
+        "hasura": (False, False, False),
+    }
+    assert tools["grafana"]["port"] and tools["grafana"]["page"] is None
+    # Named as people type it, not by its service.
+    assert (tools["notebooks"]["service"], tools["notebooks"]["page"]) == (
+        "phlo-notebook-kernels",
+        "/notebooks",
+    )
+    assert not any(tool["needs_containers"] for tool in tools.values())
+    # What a lakehouse cannot do without is no tool.
+    assert not {"postgres", "minio", "trino", "dagster"} & tools.keys()
+
+
+def test_a_tool_whose_package_is_not_installed_is_listed_too(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    without = {
+        name: service for name, service in ServiceDiscovery().discover().items() if name != "hasura"
+    }
+    monkeypatch.setattr(ServiceDiscovery, "discover", lambda _self: without)
+    hasura = _listed()["hasura"]
+    assert hasura["installed"] is False and hasura["title"] == "Hasura"
+
+
+def test_the_list_in_words(project: Path) -> None:
+    said = CliRunner().invoke(tools_module.tools_cmd, []).output
+    assert "Look at data" in said and "phlo services add <name> --check" in said
+    assert any("loki" in line and "failing" in line for line in said.splitlines())
+
+
+def test_a_lakehouse_without_containers_says_which_tools_it_cannot_run(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (project / "phlo.yaml").write_text("infrastructure: {container_backend: none}\n")
+    monkeypatch.setattr(tools_module, "_native_running", lambda _root: [])
+    assert all(tool["needs_containers"] for tool in _listed().values())
+
+
+def test_the_registry_describes_tools_as_their_packages_do() -> None:
+    """A tool that is not installed is described by the registry alone."""
+    installed = {
+        name: service.tool
+        for name, service in ServiceDiscovery().discover().items()
+        if service.tool is not None
+    }
+    published = {plugin.name: plugin.tool for plugin in list_registry_plugins()}
+    # The notebooks come with the API, which every lakehouse with these pages has.
+    assert installed.keys() - published.keys() == {"phlo-notebook-kernels"}
+    assert {name: published[name] for name in installed.keys() & published.keys()} == {
+        name: card for name, card in installed.items() if name in published
+    }
+
+
+def test_no_tool_runs_without_containers_yet() -> None:
+    """The registry does not say which can, so the page takes it that none does."""
+    assert [
+        service.name
+        for service in ServiceDiscovery().discover().values()
+        if service.tool is not None and service.dev.get("command")
+    ] == []
+
+
+_GOOD = {"title": "Charts", "does": "Draw charts.", "group": "look"}
+
+
+def test_a_tool_card_is_read_from_its_manifest() -> None:
+    assert ToolCard.parse("charts", None) is None
+    assert ToolCard.parse("charts", {**_GOOD, "opens": "8088"}) == ToolCard(
+        title="Charts", does="Draw charts.", group="look", opens="8088"
+    )
+
+
+@pytest.mark.parametrize(
+    "block",
+    [
+        "Charts",
+        {**_GOOD, "tittle": "Charts"},
+        {**_GOOD, "does": " "},
+        {**_GOOD, "opens": 8088},
+        {**_GOOD, "opens": "https://example.com"},
+        {**_GOOD, "group": "other"},
+        {"title": "Charts", "group": "look"},
+    ],
+)
+def test_a_tool_card_with_a_mistake_names_its_service(block: object) -> None:
+    with pytest.raises(ValueError, match="^charts: "):
+        ToolCard.parse("charts", block)

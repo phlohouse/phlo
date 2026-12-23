@@ -3,6 +3,13 @@ description: Dashboards
 category: bi
 default: true
 
+tool:
+  title: Superset
+  does: Make charts from your tables and put them together as dashboards.
+  group: look
+  keeps: Your dashboards are kept, and are back when you add it again.
+  opens: "8088"
+
 image: apache/superset:6.1.0@sha256:fb3464528ec7076f91195f0ff7835755aa023e281f1bb78a84782ce7a36b3705
 
 depends_on:
@@ -42,7 +49,7 @@ compose:
     trino==0.340.0 tzlocal==5.4.5 lz4==4.4.5 orjson==3.11.8 &&
     touch /app/superset_home/drivers/.pins-trino-0.340.0-tzlocal-5.4.5-lz4-4.4.5-orjson-3.11.8)) &&
     superset db upgrade &&
-    superset fab create-admin --username $${SUPERSET_ADMIN_USER} --firstname Admin --lastname User --email $${SUPERSET_ADMIN_EMAIL} --password $${SUPERSET_ADMIN_PASSWORD} || true &&
+    (superset fab create-admin --username $${SUPERSET_ADMIN_USER} --firstname Admin --lastname User --email $${SUPERSET_ADMIN_EMAIL} --password $${SUPERSET_ADMIN_PASSWORD} || true) &&
     superset init &&
     superset run -h 0.0.0.0 -p 8088 --with-threads
     "

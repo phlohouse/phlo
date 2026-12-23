@@ -7,11 +7,12 @@ user-facing text only; internal diagnostics go to structured logs instead.
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import json
 import os
 import sys
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -74,6 +75,26 @@ def json_result(build: Callable[..., Any]) -> Callable[[Callable[..., Any]], Cal
         return wrapper
 
     return decorate
+
+
+@contextlib.contextmanager
+def progress_on_stderr(output_json: bool) -> Generator[None]:
+    """For ``--json``, send what is printed meanwhile to stderr, tools it runs included.
+
+    Standard output then has only the result, and a page can follow the work as it goes.
+    """
+    if not output_json:
+        yield
+        return
+    sys.stdout.flush()
+    kept = os.dup(1)
+    os.dup2(2, 1)
+    try:
+        with contextlib.redirect_stdout(sys.stderr):
+            yield
+    finally:
+        os.dup2(kept, 1)
+        os.close(kept)
 
 
 def report(text: str, *, output_json: bool, **data: Any) -> None:

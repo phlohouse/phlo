@@ -1,6 +1,10 @@
 """Registry payload validation shared by CLI and Observatory readers."""
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+
+from phlo.plugins.discovery.tool_card import ToolCard
 
 
 class RegistryPayloadError(ValueError):
@@ -22,6 +26,12 @@ class RegistryServiceEntry(BaseModel):
     tags: list[str] = Field(default_factory=list)
     verified: bool = False
     core: bool = False
+    tool: ToolCard | None = None
+
+    @field_validator("tool", mode="before")
+    @classmethod
+    def _read_tool(cls, value: Any) -> ToolCard | None:
+        return ToolCard.parse("registry", value)
 
 
 class RegistryDocument(BaseModel):

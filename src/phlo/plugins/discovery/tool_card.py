@@ -1,0 +1,52 @@
+"""How a service presents itself as a tool someone can add to a lakehouse.
+
+A service is a tool only when its ``service.yaml`` has a ``tool:`` block. The parts a
+lakehouse cannot do without, and helpers such as setup jobs, have none, so no page or
+command offers to add or remove them on their own.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Literal, get_args
+
+ToolGroup = Literal["look", "bring_in", "find", "share", "run"]
+"""What someone wants when they look for a tool: to look at data, bring it in, find it,
+share it with programs, or run the lakehouse itself."""
+
+_KEYS = {"title", "does", "group", "keeps", "add_as", "opens"}
+
+
+@dataclass(frozen=True, slots=True)
+class ToolCard:
+    """What people read before they add or remove a tool."""
+
+    title: str
+    # One sentence, for someone who does not know the product by name.
+    does: str
+    group: ToolGroup
+    # What is still there after the tool is removed.
+    keeps: str | None = None
+    # What to type after ``phlo services add``, when that is not the service's own name.
+    add_as: str | None = None
+    # Where people use it: the container port of its web page, or a page of Observatory
+    # such as "/notebooks". Without one, it works in the background.
+    opens: str | None = None
+
+    @classmethod
+    def parse(cls, owner: str, value: Any) -> ToolCard | None:
+        """Read a ``tool:`` block, or None for a service without one."""
+        if value is None:
+            return None
+        if not isinstance(value, dict) or set(value) - _KEYS:
+            raise ValueError(f"{owner}: tool takes only {', '.join(sorted(_KEYS))}")
+        if any(not isinstance(text, str) or not text.strip() for text in value.values()):
+            raise ValueError(f"{owner}: every part of tool is a text")
+        if missing := {"title", "does", "group"} - set(value):
+            raise ValueError(f"{owner}: tool lacks {', '.join(sorted(missing))}")
+        if value["group"] not in get_args(ToolGroup):
+            raise ValueError(f"{owner}: tool.group is one of {', '.join(get_args(ToolGroup))}")
+        opens = value.get("opens", "/")
+        if not opens.startswith("/") and not opens.isdigit():
+            raise ValueError(f"{owner}: tool.opens is a port or a page such as /notebooks")
+        return cls(**value)

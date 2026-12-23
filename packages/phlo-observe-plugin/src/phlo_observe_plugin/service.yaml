@@ -4,6 +4,12 @@ category: observability
 default: false
 profile: observability
 
+tool:
+  title: phlo-observe
+  does: Keep what happened in each run, step by step.
+  group: run
+  keeps: What it recorded is kept, and is back when you add it again.
+
 image: ghcr.io/phlohouse/phlo-observe/phlo-observer:0.2.3@sha256:14f0dbd17a78228232e38552ea089908c52e121cb7c31eb081be6eb29b1653d5
 
 depends_on:

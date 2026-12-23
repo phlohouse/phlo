@@ -42,7 +42,55 @@ const upgraded = () => ({
   can_go_back: true,
 })
 
+const tool = (name, title, does, more = {}) => ({
+  name,
+  service: name,
+  title,
+  does,
+  group: 'look',
+  keeps: null,
+  added: false,
+  running: false,
+  failing: false,
+  installed: true,
+  needs_containers: false,
+  support: 'supported_core',
+  port: null,
+  page: null,
+  ...more,
+})
+
+const change = (more) => ({
+  starts: [],
+  prepares: [],
+  stops: [],
+  restarts: [],
+  packages: [],
+  passwords: [],
+  needs: [],
+  taken_ports: [],
+  settings: {
+    before: 'services:\n  enabled: []\n',
+    after: 'services:\n  enabled: [superset]\n',
+  },
+  complete: true,
+  ...more,
+})
+const service = (name) => ({ name, description: `What ${name} does` })
+
 export function hostAnswers() {
+  const superset = tool('superset', 'Superset', 'Make charts from tables.', {
+    keeps: 'Your dashboards are kept.',
+    port: 8088,
+  })
+  const tools = [
+    superset,
+    tool('kafka', 'Kafka', 'Take in events as they happen.', {
+      group: 'bring_in',
+      support: 'preview',
+      installed: false,
+    }),
+  ]
   const backups = {
     not_possible: null,
     backups: [],
@@ -60,7 +108,23 @@ export function hostAnswers() {
     plan: null,
     upgrades: [],
   }
+  const looks = {
+    'backups.look': () => backups,
+    'upgrades.look': () => upgrades,
+    'tools.look': () => ({ tools }),
+    'tools.add.look': () =>
+      change({
+        starts: [service('superset')],
+        packages: ['phlo-superset'],
+        passwords: ['SUPERSET_SECRET_KEY'],
+        restarts: [service('dagster')],
+      }),
+    'tools.remove.look': () => change({ stops: [service('superset')] }),
+  }
   const does = {
+    'tools.add': () => Object.assign(superset, { added: true, running: true }),
+    'tools.remove': () =>
+      Object.assign(superset, { added: false, running: false }),
     'backups.create': () =>
       backups.backups.unshift({
         backup_id: `backup-${backups.backups.length + 1}`,
@@ -89,14 +153,14 @@ export function hostAnswers() {
   return (method, url, body) => {
     const about = url.pathname.replace('/api/v1', '')
     const helper = { running: true, version: upgrades.release }
-    const look = /^\/host-looks\/(backups|upgrades)\.look$/.exec(about)
-    if (look)
+    const look = about.replace('/host-looks/', '')
+    if (Object.hasOwn(looks, look))
       return {
         helper,
         seen_at: now(),
         looking: false,
         said: null,
-        result: look[1] === 'backups' ? backups : upgrades,
+        result: looks[look](),
       }
     if (about === '/host-jobs' && method === 'POST') {
       const { kind, details } = JSON.parse(body)

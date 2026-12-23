@@ -138,10 +138,23 @@ def test_a_look_waits_for_the_host_and_then_has_its_answer(root):
     [(name, asked)] = store.requests(root)
     job = store.Job(**asked.model_dump())
     job.state, job.finished_at, job.result = "done", datetime.now(UTC), {"backups": []}
+    job.version = "1.2.3"
     store.keep(root, job)
     store.discard(root, name)
     then = client.get("/api/v1/host-looks/backups.look").json()
     assert (then["looking"], then["result"]) == (False, {"backups": []})
+
+
+def test_a_look_can_be_at_one_thing(root):
+    client = authenticated_client("admin")
+    _helper(root)
+    look = "/api/v1/host-looks/tools.add.look"
+    assert client.get(look, params={"name": "superset"}).status_code == 200
+    [(_, asked)] = store.requests(root)
+    assert asked.details == {"name": "superset"}
+    assert client.get(look).status_code == 422
+    assert client.get(look, params={"name": "--yes"}).status_code == 422
+    assert client.get("/api/v1/host-looks/tools.look", params={"name": "a"}).status_code == 422
 
 
 def test_only_administrators_look_and_only_at_what_is_listed(root):

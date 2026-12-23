@@ -14,7 +14,6 @@ import pytest
 import yaml
 from click.testing import CliRunner
 
-from phlo.cli.infrastructure.selection import select_services_to_install
 from tests.support import FakeDiscovery, _service
 
 
@@ -59,15 +58,6 @@ def test_services_state_transition_remove_add_list_start_flow(
     }
     fake_discovery = FakeDiscovery(services, default_names=(postgres.name,))
 
-    def _fake_regenerate_compose(discovery, config: dict, phlo_dir: Path) -> None:
-        selected = select_services_to_install(
-            all_services=discovery.discover(),
-            default_services=discovery.get_default_services(),
-            enabled_names=config.get("services", {}).get("enabled", []),
-            disabled_names=config.get("services", {}).get("disabled", []),
-        )
-        _write_compose_file(phlo_dir, [service.name for service in selected])
-
     monkeypatch.chdir(tmp_path)
     phlo_dir = tmp_path / ".phlo"
     phlo_dir.mkdir()
@@ -85,9 +75,6 @@ def test_services_state_transition_remove_add_list_start_flow(
     monkeypatch.setattr(remove_module, "ServiceDiscovery", lambda: fake_discovery)
     monkeypatch.setattr(list_module, "ServiceDiscovery", lambda: fake_discovery)
     monkeypatch.setattr(start_module, "ServiceDiscovery", lambda: fake_discovery)
-
-    monkeypatch.setattr(add_module, "_regenerate_compose", _fake_regenerate_compose)
-    monkeypatch.setattr(remove_module, "_regenerate_compose", _fake_regenerate_compose)
 
     monkeypatch.setattr(list_module, "get_project_name", lambda: "demo-project")
     monkeypatch.setattr(list_module, "_get_running_containers", lambda *_args: {})

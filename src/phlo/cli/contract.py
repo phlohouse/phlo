@@ -607,6 +607,10 @@ class _InvocationBoundary(click.Command):
                         stream.flush()
                 content = _read_captured(out).strip()
                 chatter = _read_captured(err)
+                if said_live is not None:
+                    # Said for whoever follows the work, so it is no warning.
+                    content, before = _split_trailing_json(content)
+                    os.write(said_live, "".join(f"{line}\n" for line in before).encode())
         finally:
             _JSON_RUN.reset(token)
             if said_live is not None:

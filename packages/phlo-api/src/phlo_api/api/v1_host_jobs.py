@@ -108,7 +108,7 @@ def job_wire(job: store.Job) -> dict[str, Any]:
         title = kind_of(job.kind).title
     except UnknownHostJob:
         title = job.kind
-    return {**job.model_dump(), "title": title}
+    return {**job.model_dump(exclude={"version"}), "title": title}
 
 
 @router.get("/host-services", response_model=HostServices)
@@ -167,8 +167,12 @@ def _helper(state: store.HelperState | None) -> dict[str, Any]:
 
 
 @router.get("/host-looks/{kind}", response_model=HostLook)
-async def v1_host_look(request: Request, kind: str) -> dict[str, Any]:
+async def v1_host_look(
+    request: Request, kind: str, name: str | None = Query(default=None, max_length=128)
+) -> dict[str, Any]:
     """What the host saw when it last looked, such as which backups there are.
+
+    ``name`` says at which one, for a look at a single thing such as a tool.
 
     It looks only while someone asks here, so the first answer can be empty.
     """
@@ -177,7 +181,11 @@ async def v1_host_look(request: Request, kind: str) -> dict[str, Any]:
         raise NotFoundError("The lakehouse's computer does not look at that.")
     root = project_root()
     state = await asyncio.to_thread(store.helper_state, root)
-    answer, looking = await asyncio.to_thread(store.look, root, kind, {}, auth["subject"])
+    details = {} if name is None else {"name": name}
+    try:
+        answer, looking = await asyncio.to_thread(store.look, root, kind, details, auth["subject"])
+    except UnknownHostJob as exc:
+        raise UnprocessableInputError(str(exc)) from exc
     return {
         "helper": _helper(state),
         "seen_at": answer.finished_at if answer else None,

@@ -194,7 +194,9 @@ def _is_ready(entries: list[ServiceStatus], *, is_job: bool, has_healthcheck: bo
         ready = [entry.state == "exited" and entry.exit_code == 0 for entry in entries]
     else:
         ready = [
-            entry.state == "running" and (not has_healthcheck or entry.health == "healthy")
+            entry.state == "running"
+            # An image can have a check of its own, which Compose does not declare.
+            and (entry.health == "healthy" or not (has_healthcheck or entry.health))
             for entry in entries
         ]
     return bool(ready) and all(ready)

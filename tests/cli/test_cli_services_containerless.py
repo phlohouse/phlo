@@ -21,7 +21,7 @@ import yaml
 from click.testing import CliRunner, Result
 from phlo_testing.live import free_port
 
-from phlo.cli.commands.services import containerless, processes
+from phlo.cli.commands.services import containerless, processes, project_before
 from phlo.cli.main import cli
 from phlo.config.project import clear_config_cache, runs_without_containers
 from phlo.config.project_secrets import read_project_secrets
@@ -274,8 +274,8 @@ def test_a_package_that_turns_out_to_need_containers_is_not_kept(
 
     present, removed = {"kept": "1"}, []
     monkeypatch.setattr(containerless, "install_service_packages", install)
-    monkeypatch.setattr(containerless, "installed_packages", lambda: dict(present))
-    monkeypatch.setattr(containerless, "_uninstall", removed.extend)
+    monkeypatch.setattr(project_before, "installed_packages", lambda: dict(present))
+    monkeypatch.setattr(project_before, "uninstall", removed.extend)
     refused = _phlo("services", "add", "boxed")
     assert refused.exit_code != 0 and "only runs in a container" in refused.output
     assert (project / "pyproject.toml").read_text() == "before"

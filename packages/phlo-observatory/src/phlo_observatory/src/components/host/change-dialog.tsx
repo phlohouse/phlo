@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Fold } from '@/components/ui/fold'
 import { Heading } from '@/components/ui/heading'
 import { Notice, Said } from '@/components/ui/notice'
 import { isOver } from '@/lib/data/api/host'
@@ -174,7 +175,7 @@ function Lines({ lines }: { lines: Array<string> }) {
       onScroll={({ currentTarget: at }) => {
         follows.current = at.scrollHeight - at.scrollTop - at.clientHeight < 24
       }}
-      className="m-0 max-h-64 overflow-auto rounded-lg bg-sunken px-3 py-2 font-mono text-[12px] leading-relaxed whitespace-pre-wrap"
+      className="m-0 max-h-64 shrink-0 overflow-auto rounded-lg bg-sunken px-3 py-2 font-mono text-[12px] leading-relaxed whitespace-pre-wrap"
     >
       {lines.join('\n')}
     </pre>
@@ -188,6 +189,18 @@ function DoneWithWarnings({ job }: { job: HostJobWithLines | null }) {
       {sentence(job.said)}
     </Notice>
   ) : null
+}
+
+/** In sight while it works or went wrong, and folded once it is done. */
+function WhatItSays({ job }: { job: HostJobWithLines | null }) {
+  if (!job?.lines.length) return null
+  return job.state === 'done' ? (
+    <Fold title="What it said">
+      <Lines lines={job.lines} />
+    </Fold>
+  ) : (
+    <Lines lines={job.lines} />
+  )
 }
 
 /** How something the lakehouse's computer does is going, with what it says. */
@@ -223,7 +236,7 @@ export function HostProgress({
         </Notice>
       )}
       <DoneWithWarnings job={job} />
-      {job?.lines.length ? <Lines lines={job.lines} /> : null}
+      <WhatItSays job={job} />
     </>
   )
 }

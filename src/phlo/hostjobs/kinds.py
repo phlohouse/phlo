@@ -30,6 +30,12 @@ class Services(_Details):
     services: list[_NAME] = Field(min_length=1, max_length=50)
 
 
+class ATool(_Details):
+    """A tool someone may add or remove: the name of a service or of a group of them."""
+
+    name: _NAME
+
+
 class AlertAddress(_Details):
     """Where alerts go. It holds a password or is one, so it is a secret."""
 
@@ -259,6 +265,46 @@ KINDS: dict[str, HostJobKind] = {
             title="Keep backups here only",
             details=Nothing,
             command=lambda _details: Command(["backup", "remote", "off", "--json"]),
+        ),
+        HostJobKind(
+            name="tools.look",
+            title="Look at the tools",
+            details=Nothing,
+            command=lambda _details: Command(["services", "tools", "--json"]),
+            alone=False,
+            looks=True,
+        ),
+        HostJobKind(
+            name="tools.add.look",
+            title="Look at what adding a tool changes",
+            details=ATool,
+            command=lambda details: Command(["services", "add", details.name, "--check", "--json"]),
+            alone=False,
+            looks=True,
+        ),
+        HostJobKind(
+            name="tools.remove.look",
+            title="Look at what removing a tool changes",
+            details=ATool,
+            command=lambda details: Command(
+                ["services", "remove", details.name, "--check", "--json"]
+            ),
+            alone=False,
+            looks=True,
+        ),
+        HostJobKind(
+            name="tools.add",
+            title="Add a tool",
+            details=ATool,
+            command=lambda details: Command(["services", "add", details.name, "--json"]),
+        ),
+        HostJobKind(
+            name="tools.remove",
+            title="Remove a tool",
+            details=ATool,
+            command=lambda details: Command(
+                ["services", "remove", details.name, "--yes", "--json"]
+            ),
         ),
         HostJobKind(
             name="upgrades.look",

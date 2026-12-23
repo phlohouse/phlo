@@ -50,7 +50,14 @@
       "author": "Phlo Team",
       "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-clickstack",
       "tags": ["observability", "logs", "traces"],
-      "verified": true
+      "verified": true,
+      "tool": {
+        "title": "ClickStack",
+        "does": "Search the logs, traces and measurements of every service in one place.",
+        "group": "run",
+        "keeps": "What it collected is kept, and is back when you add it again.",
+        "opens": "8080"
+      }
     },
     "oauth2-proxy": {
       "type": "service",
@@ -68,7 +75,12 @@
       "author": "Phlo Team",
       "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-traefik",
       "tags": ["proxy", "tls"],
-      "verified": true
+      "verified": true,
+      "tool": {
+        "title": "Traefik",
+        "does": "Give each web page of the lakehouse an address of its own.",
+        "group": "run"
+      }
     },
     "phlo-observer": {
       "type": "service",
@@ -77,7 +89,13 @@
       "author": "Phlo Team",
       "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-observe-plugin",
       "tags": ["observability"],
-      "verified": true
+      "verified": true,
+      "tool": {
+        "title": "phlo-observe",
+        "does": "Keep what happened in each run, step by step.",
+        "group": "run",
+        "keeps": "What it recorded is kept, and is back when you add it again."
+      }
     },
     "otel": {
       "type": "hooks",
@@ -95,7 +113,13 @@
       "author": "Phlo Team",
       "homepage": "https://github.com/iamgp/phlo/tree/main/packages/phlo-kafka",
       "tags": ["ingestion", "kafka", "streaming"],
-      "verified": false
+      "verified": false,
+      "tool": {
+        "title": "Kafka",
+        "does": "Take in events as they happen, such as orders or sensor readings.",
+        "group": "bring_in",
+        "keeps": "The events it holds are kept, and are back when you add it again."
+      }
     },
     "polaris": {
       "type": "service",
@@ -303,7 +327,30 @@
       "author": "Phlo Team",
       "homepage": "https://github.com/iamgp/phlo/tree/main/packages/phlo-pgweb",
       "tags": ["admin", "postgres", "ui"],
-      "verified": true
+      "verified": true,
+      "tool": {
+        "title": "pgweb",
+        "does": "Look inside the PostgreSQL database from the browser.",
+        "group": "run",
+        "keeps": "The database itself does not change.",
+        "opens": "8081"
+      }
+    },
+    "catalog": {
+      "type": "service",
+      "package": "phlo-catalog-plugin",
+      "description": "The catalogue people look tables up in (phlo-catalog)",
+      "author": "Phlo Team",
+      "homepage": "https://github.com/iamgp/phlo/tree/main/packages/phlo-catalog-plugin",
+      "tags": ["catalog", "metadata"],
+      "verified": true,
+      "tool": {
+        "title": "phlo-catalog",
+        "does": "Look tables up, and read what they mean and who owns them.",
+        "group": "find",
+        "keeps": "What people wrote in it is kept, and is back when you add it again.",
+        "opens": "8085"
+      }
     },
     "superset": {
       "type": "service",
@@ -312,7 +359,14 @@
       "author": "Phlo Team",
       "homepage": "https://github.com/iamgp/phlo/tree/main/packages/phlo-superset",
       "tags": ["bi", "superset", "visualization"],
-      "verified": true
+      "verified": true,
+      "tool": {
+        "title": "Superset",
+        "does": "Make charts from your tables and put them together as dashboards.",
+        "group": "look",
+        "keeps": "Your dashboards are kept, and are back when you add it again.",
+        "opens": "8088"
+      }
     },
     "hasura": {
       "type": "service",
@@ -321,7 +375,14 @@
       "author": "Phlo Team",
       "homepage": "https://github.com/iamgp/phlo/tree/main/packages/phlo-hasura",
       "tags": ["api", "graphql"],
-      "verified": true
+      "verified": true,
+      "tool": {
+        "title": "Hasura",
+        "does": "Let other programs read the published tables over GraphQL.",
+        "group": "share",
+        "keeps": "The published tables stay in PostgreSQL.",
+        "opens": "8080"
+      }
     },
     "phlo-api": {
       "type": "service",
@@ -339,7 +400,13 @@
       "author": "Phlo Team",
       "homepage": "https://github.com/iamgp/phlo/tree/main/packages/phlo-postgrest",
       "tags": ["api", "rest"],
-      "verified": true
+      "verified": true,
+      "tool": {
+        "title": "PostgREST",
+        "does": "Let other programs read the published tables over HTTP.",
+        "group": "share",
+        "keeps": "The published tables stay in PostgreSQL."
+      }
     },
     "loki": {
       "type": "service",
@@ -348,7 +415,13 @@
       "author": "Phlo Team",
       "homepage": "https://github.com/iamgp/phlo/tree/main/packages/phlo-loki",
       "tags": ["observability", "logs"],
-      "verified": true
+      "verified": true,
+      "tool": {
+        "title": "Loki",
+        "does": "Keep the logs of every service, and find things in them.",
+        "group": "run",
+        "keeps": "The logs it holds are kept, and are back when you add it again."
+      }
     },
     "grafana": {
       "type": "service",
@@ -357,7 +430,14 @@
       "author": "Phlo Team",
       "homepage": "https://github.com/iamgp/phlo/tree/main/packages/phlo-grafana",
       "tags": ["observability", "metrics", "dashboards"],
-      "verified": true
+      "verified": true,
+      "tool": {
+        "title": "Grafana",
+        "does": "See how the lakehouse itself is doing, as charts.",
+        "group": "run",
+        "keeps": "Its dashboards are kept, and are back when you add it again.",
+        "opens": "3000"
+      }
     },
     "prometheus": {
       "type": "service",
@@ -366,7 +446,14 @@
       "author": "Phlo Team",
       "homepage": "https://github.com/iamgp/phlo/tree/main/packages/phlo-prometheus",
       "tags": ["observability", "metrics"],
-      "verified": true
+      "verified": true,
+      "tool": {
+        "title": "Prometheus",
+        "does": "Measure the memory, speed and errors of every service.",
+        "group": "run",
+        "keeps": "What it measured is kept, and is back when you add it again.",
+        "opens": "9090"
+      }
     },
     "alloy": {
       "type": "service",
@@ -375,7 +462,12 @@
       "author": "Phlo Team",
       "homepage": "https://github.com/iamgp/phlo/tree/main/packages/phlo-alloy",
       "tags": ["observability", "logs", "agent"],
-      "verified": true
+      "verified": true,
+      "tool": {
+        "title": "Alloy",
+        "does": "Collect the logs of every service and send them to Loki.",
+        "group": "run"
+      }
     },
     "observatory": {
       "type": "service",
@@ -429,7 +521,14 @@
       "author": "Phlo Team",
       "homepage": "https://github.com/iamgp/phlo/tree/main/packages/phlo-openmetadata",
       "tags": ["metadata", "lineage", "quality", "hooks"],
-      "verified": true
+      "verified": true,
+      "tool": {
+        "title": "OpenMetadata",
+        "does": "Look tables up in a large catalogue with glossaries and ownership. It needs a lot of memory.",
+        "group": "find",
+        "keeps": "What people wrote in it is kept, and is back when you add it again.",
+        "opens": "8585"
+      }
     },
     "alerting": {
       "type": "hooks",
@@ -457,7 +556,13 @@
       "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-clickhouse",
       "tags": ["data", "query", "storage", "clickhouse"],
       "verified": true,
-      "core": false
+      "core": false,
+      "tool": {
+        "title": "ClickHouse",
+        "does": "Answer questions about very large tables in a moment.",
+        "group": "look",
+        "keeps": "What it stores is kept, and is back when you add it again."
+      }
     },
     "clickhouse-setup": {
       "type": "service",
