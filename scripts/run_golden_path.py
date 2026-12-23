@@ -263,6 +263,7 @@ class GoldenPathRun:
             start_args.extend(["--service", svc])
         if self.ready_timeout:
             start_args.extend(["--ready-timeout", str(self.ready_timeout)])
+            timeout += self.ready_timeout
         self.phlo(start_args, timeout=timeout)
 
     def install_plugin(self, plugin: str) -> bool:

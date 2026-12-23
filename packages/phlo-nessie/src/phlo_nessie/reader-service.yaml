@@ -80,7 +80,8 @@ compose:
     interval: 10s
     timeout: 5s
     retries: 10
-    start_period: 120s
+    # Java starts slowly in a small container VM; ready sooner counts at once.
+    start_period: 600s
 
 secret_env:
   user: "10000:10001"

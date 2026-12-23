@@ -65,8 +65,9 @@ compose:
     interval: 30s
     timeout: 5s
     retries: 3
-    # The first start installs the project and migrates Airflow's database.
-    start_period: 180s
+    # The first start installs the project and migrates Airflow's database,
+    # which takes minutes in a slow VM.
+    start_period: 600s
   environment:
     # Dropped unless a data_catalog service (phlo-catalog) is enabled.
     PHLO_CATALOG_URL: "{{data_catalog.url}}"

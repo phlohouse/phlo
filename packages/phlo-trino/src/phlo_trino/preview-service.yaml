@@ -90,7 +90,8 @@ compose:
     interval: 10s
     timeout: 5s
     retries: 10
-    start_period: 90s
+    # Java starts slowly in a small container VM; ready sooner counts at once.
+    start_period: 600s
     start_interval: 2s
 
 configs:
