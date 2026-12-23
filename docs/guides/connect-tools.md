@@ -1,12 +1,10 @@
 # Connect BI tools, SQL clients and engines
 
-This guide connects tools that run outside the stack (Power BI, Tableau, Looker, Metabase, DBeaver, JDBC and Python clients, DuckDB, PyIceberg, Spark, Databricks and Snowflake) to a phlo lakehouse. `phlo connect` prints the values to type and the steps for each tool, and the Observatory **Connect** page shows the same.
+`phlo connect` tells you what to type into Power BI, Tableau, Looker, Metabase, DBeaver, Spark, Databricks, Snowflake and other tools so that they can read your tables. Observatory shows the same on its **Connect** page.
 
 ## Before you start
 
-- The stack is running (`phlo services start`).
-- You run the commands in the project folder.
-- For read-only sign-in on the SQL endpoint, query sign-in is on: `phlo services init --query-auth` (it turns on TLS too).
+The services must be running (`uv run phlo services start`). Run the commands in your project's folder.
 
 ## 1. See what can connect
 
@@ -14,7 +12,7 @@ This guide connects tools that run outside the stack (Power BI, Tableau, Looker,
 uv run phlo connect
 ```
 
-The list shows each endpoint (the Trino SQL endpoint, the Iceberg REST catalogue, the object store, or a DuckLake catalogue), who can sign in and whether they can change data, and the tools that can use them. A tool that cannot connect says why.
+This lists every tool, and says why if one cannot connect to your project.
 
 ## 2. Get the steps for a tool
 
@@ -23,33 +21,37 @@ uv run phlo connect powerbi
 uv run phlo connect duckdb --show-secrets
 ```
 
-Recipes name each password or key (for example `<TRINO_READER_PASSWORD>`) and never print it. `--show-secrets` fills them in from the project's secrets, on this machine only. Observatory never shows secret values.
+The steps show a placeholder for each password, such as `<TRINO_READER_PASSWORD>`. Add `--show-secrets` to fill in the real ones.
 
-BI tools and SQL clients go through Trino. Engines read Iceberg tables directly: they ask the catalogue where a table's files are and read them from the object store.
+Tools for charts and SQL, such as Power BI and DBeaver, send their queries to Trino. Tools that process data themselves, such as Spark and Snowflake, read the table files directly. Steps 3 and 4 make each kind read-only.
 
-## 3. Give BI tools a read-only identity
+## 3. Stop SQL tools from changing data
 
-Without query sign-in, Trino checks no password and every tool can change every table. With it on, tools sign in as `admin` until you add a read-only identity:
+To begin with, Trino asks for no password, and any tool can change or delete tables. Turn on passwords, then add an account that can only read:
 
 ```bash
+uv run phlo services init --query-auth
+uv run phlo services restart
 uv run phlo connect --reader on
 ```
 
-This records `connect: {reader: true}` in `phlo.yaml`, generates `TRINO_READER_PASSWORD`, and recreates Trino so tools can sign in as `phlo-reader`, which can run `SELECT` and nothing else. `phlo connect --reader off` removes it. `phlo secrets rotate TRINO_READER_PASSWORD` changes the password.
+Run `phlo connect` for your tool again. It now shows the account `phlo-reader`. To remove the account, use `--reader off`. To change its password, run `uv run phlo secrets rotate TRINO_READER_PASSWORD`.
 
-## 4. Give engines a read-only catalogue
+## 4. Let Spark, PyIceberg and similar tools read the files
 
-Iceberg clients such as Spark and PyIceberg read table files at the object store address the catalogue gives them, and the stack's own catalogue gives its internal one (`minio:9000`), which no machine outside the stack can reach. Turn on the read-only catalogue:
+These tools ask the catalog where a table's files are. Phlo's own catalog answers with an address that works only inside its containers. Turn on a second, read-only catalog that answers with an address your tools can use:
 
 ```bash
 uv run phlo connect --catalog on
 ```
 
-This records `connect: {catalog: true}` and starts `nessie-reader`: a second Nessie server on the same catalogue (port 10013 by default), whose rules allow only reads, and which gives tools the address the object store publishes on the host. Engine recipes use it as soon as it runs. `phlo connect --catalog off` removes it.
+This starts a service called `nessie-reader` on port 10013. Run `phlo connect` for your tool again to see the new steps. To remove it, use `--catalog off`.
 
-Tools still read table files with the object store's own keys, which can change files directly. Treat those keys like an administrator password.
+The tools also need the keys to the file storage, and those keys can change and delete files. Treat them like an administrator's password.
 
-When the tables are in your own bucket (see [Keep tables in your bucket](keep-tables-in-your-bucket.md)), tools read it at the bucket's own address with the project's own credential, and the stack's own catalogue works for them too, because the bucket has no separate internal address:
+### If your tables are in your own bucket
+
+You do not need the second catalog. The tools read [your bucket](keep-tables-in-your-bucket.md) at its normal address. It is safest to create a separate key for them that can only list and read. What each kind of storage needs:
 
 | Store | Tools sign in with | DuckDB reads files through | Spark and Databricks use |
 | --- | --- | --- | --- |
@@ -57,13 +59,14 @@ When the tables are in your own bucket (see [Keep tables in your bucket](keep-ta
 | Cloud Storage (`provider: gcs`) | the service account key `GCS_SERVICE_ACCOUNT_KEY`, saved as a file (`GOOGLE_APPLICATION_CREDENTIALS`) | Python's `gcsfs` | `iceberg-gcp-bundle`, `GCSFileIO` |
 | Azure (`provider: azure`) | the account key `AZURE_STORAGE_ACCOUNT_KEY` | Python's `adlfs` | `iceberg-azure-bundle`, `ADLSFileIO` |
 
-DuckDB's own Cloud Storage support takes only HMAC keys and its Azure support reads `abfss://` only through the Data Lake API, so for those stores the DuckDB recipe is a few lines of Python that register the same filesystem phlo itself uses. Better than the project's credential: create an identity that may only list and read under the location and give tools that instead. Snowflake reaches an AWS bucket through an IAM role it assumes, a Cloud Storage bucket through a service account it creates, and an Azure container through an app you consent to; the Snowflake recipe shows the steps.
+For Google and Azure, `phlo connect duckdb` prints a few lines of Python instead of SQL. Snowflake needs its own permission on the bucket, and `phlo connect snowflake` shows how to give it.
 
-## 5. Reach the stack from another machine
+## 5. Connect from another machine
 
-Ports are published on `127.0.0.1`. For tools on other machines or in the cloud (Databricks, Snowflake, the Power BI service):
+By default only your own machine can connect. For a tool on another machine or in the cloud:
 
-1. Set the host name tools use in `phlo.yaml`:
+1. Turn on passwords (step 3), and set up a firewall that lets only those tools in.
+2. In `phlo.yaml`, set the name that other machines use to reach this one:
 
    ```yaml
    connect:
@@ -72,16 +75,14 @@ Ports are published on `127.0.0.1`. For tools on other machines or in the cloud 
      NESSIE_READER_S3_ENDPOINT: https://lake.example.com:10001/
    ```
 
-2. Run `phlo services init --publish-all-interfaces --force`, behind TLS and a firewall that lets the tools' addresses through.
+3. Run `uv run phlo services init --publish-all-interfaces --force`, then `uv run phlo services start`.
 
-## Trust the stack's certificates
+## If a tool does not trust the certificate
 
-With TLS on, each recipe says how its tool trusts the stack's certificate authority (`.phlo/certs/ca.crt`): a trust store path for JDBC tools, `SET ca_cert_file` for DuckDB, `ssl.cabundle` and `AWS_CA_BUNDLE` for PyIceberg, or the operating system's store for Power BI.
+Turning on passwords also encrypts the connection, with a certificate that Phlo made itself. Your tool has to be told to trust it. The steps from `phlo connect` say how, and the file to trust is `.phlo/certs/ca.crt`.
 
-## What was checked
+## Which tools are tested
 
-These recipes were run against a live stack: the Python `trino` client, the Trino JDBC driver, Metabase, DuckDB, PyIceberg and Spark 3.5 with Iceberg 1.10, with and without TLS and sign-in. The DuckDB, PyIceberg and Spark recipes were also run against tables in an Azure container (the Azurite emulator under Azure's own host names) and a Cloud Storage bucket (fake-gcs-server). Power BI, Tableau, Looker, Databricks and Snowflake follow their vendors' documentation for Trino and Iceberg REST catalogues and need accounts or Windows to try.
+The steps for Python, JDBC, Metabase, DuckDB, PyIceberg and Spark 3.5 have been run against a real Phlo project. The steps for Power BI, Tableau, Looker, Databricks and Snowflake follow each vendor's documentation and have not been tried.
 
-## Write your own
-
-A package adds an endpoint with `get_connect_endpoints()` and a tool with `get_connect_clients()` on its resource provider. See [Plugin API](../reference/plugin-api.md) and [ADR 0118](../architecture/decisions/0118-connect-tools-outside-the-stack.md).
+To add a tool of your own to the list, see [Plugin API](../reference/plugin-api.md) and [ADR 0118](../architecture/decisions/0118-connect-tools-outside-the-stack.md).

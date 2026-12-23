@@ -497,7 +497,7 @@ The observability profile writes the local observer endpoint and enables concise
 | `PHLO_OBSERVE_PRETTY` | `true` | Print canonical events as a concise run narrative. |
 | `PHLO_OBSERVE_PRETTY_VERBOSE` | `false` | Include secondary events, diagnostic fields, and the full framework log stream in pretty output. |
 
-`PHLO_LOG_FORMAT` configures the structlog console renderer. It does not enable canonical pretty output. See [Add observability](../guides/add-observability.md) for the setup commands and a `phlo.yaml` example.
+`PHLO_LOG_FORMAT` configures the structlog console renderer. It does not enable canonical pretty output. See [Add observability](../guides/add-observability.md) for the setup commands.
 
 ### Default-stack settings
 

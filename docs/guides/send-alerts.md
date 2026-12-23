@@ -1,54 +1,53 @@
 # Send alerts
 
-Phlo sends no alerts until you ask. One line in `phlo.yaml` turns alerting on, and from then on the stack tells you when:
+Get a message in Slack, by email or in another system when something goes wrong. You add one line to `phlo.yaml`. After that you hear when:
 
 - a run fails,
 - a quality check fails,
-- a run is held waiting for someone to approve it (`approve=`),
+- a run waits for someone to approve it (see [write-audit-publish](../concepts/write-audit-publish.md)),
 - `phlo backup create` fails,
 - a service turns unhealthy, and again when it recovers.
 
 ## Before you start
 
-- A project with the stack running (`phlo services start`).
-- `phlo-alerting`, which every stack includes.
-- Somewhere to send alerts: a Slack incoming webhook, any HTTPS webhook, an SMTP server or a PagerDuty routing key.
+- A project with its services running: `uv run phlo services start`.
+- The address to send to. For Slack, make one at [Slack's page for incoming webhooks](https://api.slack.com/messaging/webhooks): it is a web address that posts to one channel. Email, PagerDuty and other systems work too.
 
-## 1. Keep the destination in a secret
+## 1. Store the address
 
-Destination URLs usually carry a credential, so keep the URL in the project's secrets rather than in `phlo.yaml`:
+Anyone who has the address can post to it, so keep it with your project's secrets and not in `phlo.yaml`:
 
 ```bash
 uv run phlo secrets set ALERTS_URL
 ```
 
-Paste the URL at the prompt. Any form below works:
+Paste the address when it asks. These forms work:
 
 | URL | Goes to |
 | --- | --- |
 | `https://hooks.slack.com/services/...` | Slack, as a message with severity colour. |
 | `pagerduty://<routing key>` | PagerDuty Events API v2. A recovered service resolves the incident its alert opened. |
-| `smtp://user:password@mail.example.com:587?to=ops@example.com` | Email over STARTTLS. Use `smtps://` for implicit TLS (usually port 465). Separate several recipients with commas; add `&from=` to set the sender. A relay without TLS needs `&starttls=false`, which is your choice to make. |
+| `smtp://user:password@mail.example.com:587?to=ops@example.com` | Email. Separate several receivers with commas, and add `&from=` to set the sender. The connection is encrypted with STARTTLS. Use `smtps://` if your server uses port 465, or add `&starttls=false` if it has no encryption. |
 | any other `https://` or `http://` URL | A generic webhook. It receives the event as JSON (`"schema": "phlo.alert.v1"`, with `kind`, `title`, `message`, `severity`, `subject`, `run_id`, `project`, `occurred_at`). |
 
-Percent-encode `@`, `:` and `/` inside an SMTP user or password (`%40`, `%3A`, `%2F`).
+In an email user name or password, write `@` as `%40`, `:` as `%3A` and `/` as `%2F`.
 
 ## 2. Turn alerts on
 
-Add the key to `phlo.yaml`:
+Add this line to `phlo.yaml`. It uses the address you stored:
 
 ```yaml
 alerts: ${ALERTS_URL}
 ```
 
-Then regenerate and restart the services so the stack picks it up:
+Apply it:
 
 ```bash
 uv run phlo services init
 uv run phlo services restart
 ```
 
-`phlo services init` adds `alerts-docker`, a small read-only proxy that lets the alert watcher see container health. It sits on an internal network that only Dagster and the Phlo API join, and passes only the container list (names, labels and states), never a container's environment, logs or any change. Without the `alerts` key it is not part of the stack.
+You will see a new service called `alerts-docker`. It lets Phlo see which containers are healthy. It can only read their names and states, not their settings or logs, and it cannot change anything.
 
 ## 3. Check it works
 
@@ -56,11 +55,11 @@ uv run phlo services restart
 uv run phlo alerts test
 ```
 
-This sends a test alert to every destination and fails if any of them did not accept it. `phlo alerts status` lists the destinations without sending anything.
+A test message should arrive. The command fails if it was not accepted. To see where alerts go without sending one, use `uv run phlo alerts status`.
 
 ## Send to several places, or fewer events
 
-`alerts` also takes a list, or a `to` and `events` mapping:
+List the addresses under `to`, and the events you want under `events`:
 
 ```yaml
 alerts:
@@ -70,24 +69,27 @@ alerts:
   events: [run_failed, check_failed, backup_failed, service_unhealthy]
 ```
 
-The events are `run_failed`, `check_failed`, `approval_waiting`, `backup_failed` and `service_unhealthy`. Leave `events` out to get all of them.
+All the events are `run_failed`, `check_failed`, `approval_waiting`, `backup_failed` and `service_unhealthy`. Without `events` you get all of them.
 
-## How it works
+## What to expect
 
-- **Runs, checks and approvals.** Dagster's daemon runs a `phlo_alerts` sensor every minute while `alerts` is set. It reads failed runs and failed asset checks from Dagster's event log, runs waiting for approval from the WAP evidence, and every installed alert source. It does not replay history: turning alerts on starts from now.
-- **Services.** The `service_health` alert source in `phlo-alerting` reads container health through `alerts-docker`. Docker's own health checks decide what is healthy; a service that restarts, dies or exits with a non-zero code also counts. If the proxy cannot be reached, you get one "Service health cannot be checked" alert instead of silence.
-- **Backups.** `phlo backup create` sends `backup_failed` itself when the backup or its upload fails. A problem sending the alert is printed and never hides the backup error.
-- **Delivery.** Every destination is tried. If one fails, the sensor tick fails and is retried a minute later, so an alert can arrive twice but is not lost.
+- **Failed runs, checks and approvals** arrive within about a minute. Dagster looks for them once a minute. Things that failed before you turned alerts on are not sent.
+- **An unhealthy service** is reported once, and once more when it is healthy again. If Phlo cannot find out how the services are, it tells you that too.
+- **A failed backup** is reported by the backup command itself.
+- **The same alert can arrive twice.** If one of your destinations does not answer, Phlo tries again a minute later, at all of them.
+- **If Dagster is down, no alerts are sent**, because Dagster sends them. On a server, let something outside it check that it is up: see [Run in production](run-in-production.md#6-hear-about-problems).
 
-## Things to know
+## If something goes wrong
 
-- A `${NAME}` that is not set, or a URL no installed destination recognises, is an error: phlo never drops alerts silently. The error shows only the scheme and host, never the full URL.
-- The watcher runs in the Dagster daemon. If Dagster itself is down there is nobody to send the alert; watch the deployment from outside as well (see [Run in production](run-in-production.md#6-monitor-the-deployment)).
-- The older `PHLO_ALERT_*` environment variables still configure `phlo-alerting`'s alert sink for integrations that use it. New projects only need the `alerts` key.
+| You see | Do this |
+| --- | --- |
+| An error that `${ALERTS_URL}` is not set | Run `uv run phlo secrets set ALERTS_URL`. |
+| An error that no destination recognises the address | Compare it with the table in step 1. The error shows only the start of the address, to keep the password out of your logs. |
+| The test works, but a failed run sends nothing | Run `uv run phlo services init` and `uv run phlo services restart`. |
 
-## Add a destination or an alert source
+## Send alerts somewhere else
 
-Destinations and sources are capabilities, so a plugin can add more without changing phlo. A resource provider returns `AlertDestinationSpec`s from `get_alert_destinations()` (an object with `match(url)`, `check(url)` and `send(url, event)`) or `AlertSourceSpec`s from `get_alert_sources()` (an object with `collect(state)`). See [Capabilities and plugins](../reference/capabilities-and-plugins.md).
+A plugin can add another destination, or another reason to send an alert. In a resource provider, return `AlertDestinationSpec` objects from `get_alert_destinations()`, or `AlertSourceSpec` objects from `get_alert_sources()`. See [Capabilities and plugins](../reference/capabilities-and-plugins.md).
 
 ## Related
 

@@ -1,11 +1,11 @@
 # Load records by when they changed
 
-Some sources can answer "which records changed between these two times?". Loading that way keeps each run small, picks up records that arrive late, and lets you load any past period again. You name the timestamp column, and phlo works out the start and end of each run.
+Some sources can answer "which records changed between these two times?". If yours can, each run only has to fetch what changed, and records that arrive late are still picked up. You name the timestamp column, and Phlo works out the start and end time of each run.
 
 ## Before you start
 
 - You have a project with a running stack, such as the one from [Build your first pipeline](../getting-started/first-pipeline.md).
-- The source has a timestamp that includes a time zone, and a unique key that never changes. Rows are merged on that key.
+- Each record in the source has a timestamp that includes a time zone, and an id that never changes. Phlo uses the id to update a row instead of adding it twice.
 
 ## 1. Add a source to practise on
 
@@ -120,17 +120,17 @@ uv run phlo backfill dlt_orders --start-date 2025-01-01 --end-date 2025-01-14
 
 ## Load an exact interval, without the lookback
 
-Set the run tag `phlo/interval_mode=replay` when you launch the run in Dagster. Backfills started from the Dagster UI do this for you. Running an old partition from the command line keeps the lookback, which is harmless: it reads a little more and merges the same rows.
+You rarely need this. The lookback only makes a run read a few rows it already has. To switch it off for one run, set the tag `phlo/interval_mode=replay` when you start the run in Dagster. Backfills started from the Dagster UI do this for you.
 
 ## What to know
 
-- **It needs the merge strategy**, which is the default. `append` and `history` are refused.
+- **It only works with the default way of writing rows**, which updates a row that has the same id. `merge_strategy="append"` and `"history"` are refused.
 - **Return one dlt resource**, not a list or a source with several resources.
 - **Days follow a time zone.** The default is Europe/London, so a day in spring can have 23 hours and one in autumn 25. The interval you receive is always in UTC.
 - **A failed run is safe to repeat.** No position is stored between runs, so nothing can be skipped: the interval comes from the partition each time.
 - **The interval does not decide how the table is stored.** Use `partition_spec` for that. See [Control how rows are written](control-how-rows-are-written.md).
 
-An asset without time partitions has no interval, and the run fails before it calls your function.
+With `partitioned=False` there is no day to take the interval from, so the run fails before it calls your function.
 
 ## Related
 

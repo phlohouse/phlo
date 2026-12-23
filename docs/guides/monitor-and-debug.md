@@ -1,12 +1,12 @@
 # Monitor and debug
 
-Find out what is wrong with a project: which run failed, what it was doing, and whether your code, your data or a service caused it.
+When something fails, start here:
 
-In a hurry? `phlo why last-failed` names the cause of the most recent failure and the command to run next.
+```bash
+uv run phlo why last-failed
+```
 
-## Before you start
-
-- You have a project whose stack has been started, and a terminal open in its folder.
+It names the cause of the most recent failure and what to run next. The rest of this guide is for when that is not enough. It shows how to find which run failed, what it was doing, and whether your code, your data or a service caused it.
 
 ## 1. Check project and service health
 
@@ -50,9 +50,7 @@ QUIET  minio · postgres · trino: nothing unusual in 3,112 lines
 | `down`, `restarted`, `unhealthy` | What a service's container did. |
 | `silent` | A run stopped reporting in the middle of a stage and gave no result. |
 
-Nothing here is a list of patterns. Normal for a run is what earlier good runs of the same step did; normal for a service is what it wrote before. That takes history: a number is called changed after three good runs, and a service's lines are judged after it has been watched for an hour (for the first day, only lines that read as warnings or errors are called new). Services still being learned are listed under `LEARNING`.
-
-Not reported: a container that ran and exited cleanly, and a service you stopped or restarted with `phlo services stop` or `phlo services restart`.
+Phlo learns what is normal from earlier runs, so a new project shows less here. It needs three good runs before it can call a number `changed`, and about an hour before it can judge a service. Until then, the service is listed under `LEARNING`.
 
 | Option | Effect |
 | --- | --- |
@@ -91,13 +89,13 @@ Cause  ConnectionError: vendor API refused the connection: HTTP 503
 
 `phlo materialize` prints the same lines while the run is going, and the tree when it fails.
 
-Your own output is part of the run. Inside an asset, `phlo.log("fetched page", page=3)`, your module's `logging` calls from INFO up, and `print` all appear under the stage that wrote them. Add `--verbose` for phlo's bookkeeping events and library logs, `--level` to choose the lowest level of your own lines, and `--json` for the tree as data.
+To add lines of your own, call `print` or `phlo.log("fetched page", page=3)` in your code. They appear under the stage that wrote them.
 
-The run journal lives in `.phlo/runs` and is kept for 14 days (`PHLO_RUN_JOURNAL_DAYS`). It needs no extra service. Set `PHLO_RUN_JOURNAL=false` in `.phlo/.env.local` to turn it off.
+Runs are kept for 14 days in `.phlo/runs`. To keep them longer, set `PHLO_RUN_JOURNAL_DAYS` under `env:` in `phlo.yaml`.
 
 ### Read the debug detail of a failed run
 
-You do not need to run a failed step again with debug logging switched on. While a step runs, phlo holds its debug-level log lines (phlo's own and your project's) in memory. A step that succeeds throws them away; a step that fails writes them to the run. The tree says so on its last line:
+When a step fails, Phlo keeps extra detail about it, so you do not have to run it again to see more. The last line of the run tells you how to read it:
 
 ```text
 6 lines of debug detail were kept because the run failed: phlo logs --run f545206d --verbose
@@ -114,7 +112,7 @@ dlt_nightly_events  failed  1.5s
 ├─ extract  1,200 rows  ok  423ms
 ```
 
-Each line sits under the stage it was written in, with its original time. `--level debug` shows them without the rest of `--verbose`. Successful runs stay as short as before, and nothing extra is printed to the console or written to log files. Third-party libraries keep their own log level. The newest 2,000 lines per step are held. Set `PHLO_RUN_KEEP_DEBUG=false` in `.phlo/.env.local` to turn this off.
+
 
 ### Ask why
 
@@ -142,7 +140,7 @@ dlt_events has failed since 2026-12-10 02:00 (1 attempt in the last run, 1 run).
             phlo materialize dlt_events      try again
 ```
 
-**Cause** is what the run recorded. **Probably** is a guess and is labelled as one: the numbers furthest from what earlier good runs had, and warnings that had not been seen before. With no earlier good run there is nothing to compare, and `phlo why` says so and makes no guess.
+**Cause** is the error itself. **Probably** is a guess, from what was different compared with earlier good runs. If there are no good runs yet, there is no guess.
 
 ### Compare with the last good run
 
@@ -160,7 +158,7 @@ numbers are judged against the last 3 good runs
   missing   dlt_events > write
 ```
 
-The run is compared with the last successful run of the same steps. A number is listed as changed only when it is well outside the range of up to ten earlier good runs. `new` holds work and messages that no earlier good run had; `missing` holds work the last good run did and this one did not. Both commands take `--json`.
+`changed` lists numbers that are well outside their usual range, `new` lists messages no good run had, and `missing` lists steps that did not happen this time.
 
 ### See how recent runs went
 
@@ -175,7 +173,7 @@ uv run phlo metrics asset dlt_events
 
 ### See what the services did during the run
 
-A run's own events cannot say that its container was killed for memory, or that the catalogue went away halfway through. `phlo logs --run` adds what the containers did while the run was going:
+Sometimes a run fails because a service stopped. `phlo logs --run` also shows what the services did during the run:
 
 ```text
 run 01dee0d7  failed  after 3m 33s  partition 2026-12-10  started 02:00:41
@@ -199,9 +197,7 @@ Cause  ConnectionError: ... Connection refused
        the same error on all 4 attempts
 ```
 
-A service is listed when its container exited, was killed, ran out of memory, restarted or turned unhealthy, when it was already down as the run began, or when it wrote lines that read as warnings or errors in the run's time window. `phlo why` puts a service that went down under **Probably**, and under **Not** when it was just as down in the last good run, or when the error is not about it: data that breaks a contract is never blamed on a service that happened to restart meanwhile.
-
-When the container the run itself was in runs out of memory, the run cannot report anything. The services can, and that becomes the cause:
+If the run used more memory than it may, it is stopped before it can say anything itself. Then you see this:
 
 ```text
 run 4598ec1b  failed  partition 2026-12-10  started 02:53:16
@@ -215,14 +211,15 @@ Cause  OutOfMemory: the dagster container, which was running this run, ran out o
        last heard from the run: "building the vendor payload in memory"
 ```
 
-Raise the limit with `services.<name>.memory` in `phlo.yaml` (see [the configuration reference](../reference/configuration.md)), or make the step hold less in memory at once.
-
-Container runtimes forget their events within minutes, so while services are up a small background process on the host records them to `.phlo/runs`. `phlo services start`, `phlo materialize`, `phlo logs --run` and `phlo why` start it when it is not running, and it stops by itself once the project has no containers. A run says "nothing to report" only when it was watched from start to end; otherwise it says what is not known. To turn the recorder off:
+Allow it more memory in `phlo.yaml`, or change your code to handle less data at once:
 
 ```yaml
-infrastructure:
-  record_service_events: false
+services:
+  dagster:
+    memory: 6g
 ```
+
+Then run `uv run phlo services init` and `uv run phlo services start`.
 
 Dagster at `http://localhost:10006` shows the same runs with its own step logs and asset checks.
 

@@ -10,7 +10,7 @@ and phlo-delta; builds its object inventory on phlo.capabilities.inventory.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -1262,6 +1262,54 @@ class CatalogLiveMetadata(Protocol):
         That is each reference head, and every state any reference had at or
         after ``since``. Raise rather than return a partial answer.
         """
+        ...
+
+
+@dataclass(frozen=True)
+class TableVersion:
+    """One version of a table, as a versioned catalog's commit recorded it."""
+
+    commit: str
+    committed_at: datetime | None
+    snapshot_id: int
+    metadata_location: str
+
+
+@runtime_checkable
+class CatalogTableVersions(Protocol):
+    """A versioned catalog's own history of a table.
+
+    Such a catalog may serve table metadata with the current snapshot only, so
+    the earlier versions are known to the catalog and not to the table.
+    """
+
+    def table_versions(self, table_name: str, *, ref: str) -> Iterator[TableVersion]:
+        """Yield the versions ``ref`` committed of ``table_name``, newest first."""
+        ...
+
+    def restore_table_version(
+        self,
+        table_name: str,
+        *,
+        ref: str,
+        snapshot_id: int,
+        expected_metadata_location: str,
+    ) -> None:
+        """Commit an earlier version of ``table_name`` as the current one on ``ref``.
+
+        Raises ``ValueError`` when ``ref`` never committed ``snapshot_id`` and
+        :class:`StaleTableRevision` when the table is not at
+        ``expected_metadata_location`` any more.
+        """
+        ...
+
+
+@runtime_checkable
+class TableHistoryStore(Protocol):
+    """Optional table-store capability to list snapshots its table metadata may not hold."""
+
+    def table_snapshots(self, *, table_name: str, ref: str, limit: int) -> list[Any]:
+        """Return up to ``limit`` snapshots of the table on ``ref``, newest first."""
         ...
 
 

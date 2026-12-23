@@ -1,4 +1,4 @@
-"""Every ``phlo`` command the documentation shows must exist, with those flags.
+"""Every ``phlo`` command the documentation shows must exist, with those flags and choices.
 
 The documentation is what people and coding agents type from, so a renamed or
 removed command has to change its page in the same pull request.
@@ -69,13 +69,21 @@ def _problem(command: str, contract: dict[str, dict]) -> str | None:
     if any(item["nargs"] == -1 for item in arguments):
         return None  # passed through to another program
     flags = set(ROOT_FLAGS)
+    choices: dict[str, list[str]] = {}
     for item in entry["parameters"]:
         flags.update(item.get("options", []), item.get("secondary_options", []))
-    for token in rest:
+        if accepted := item.get("choices"):
+            choices.update(dict.fromkeys(item.get("options", []), accepted))
+    for position, token in enumerate(rest):
         if token in {"--", "|", "||", "&&", ";", ">"}:
             break
-        if token.startswith("--") and token.split("=")[0] not in flags:
+        flag, assigned, value = token.partition("=")
+        if token.startswith("--") and flag not in flags:
             return f"`{path}` has no option `{token}`"
+        if flag in choices:
+            value = value if assigned else next(iter(rest[position + 1 :]), "")
+            if re.fullmatch("[a-z][a-z_-]*", value) and value not in choices[flag]:
+                return f"`{path} {flag}` does not take `{value}`"
     return None
 
 

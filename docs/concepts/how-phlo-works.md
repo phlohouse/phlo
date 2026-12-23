@@ -1,86 +1,72 @@
 # How Phlo works
 
-Phlo turns workflow code into discoverable data assets and governance metadata. This page explains how a project moves from source files to a materialised table.
+You write short Python functions and SQL files that say what data you want. Phlo loads the data, checks it, stores it in tables, and keeps a record of what happened. This page follows one table from your code to a query.
 
-## What a Phlo project contains
+## What is in a project
 
-A project has a `phlo.yaml` file, workflow modules, schemas, tests, and data contracts. The default template places workflow code under `workflows/`.
+| Part | What it is for |
+| --- | --- |
+| `workflows/` | Your code: what to load, how to check it, and how to turn it into other tables. |
+| `phlo.yaml` | Settings for the project and its services. |
+| `pyproject.toml` | The Python packages the project uses. |
+| `.phlo/` | Files that Phlo generates. You do not edit them. |
 
-Workflow modules declare assets with provider decorators. A DLT decorator registers an ingestion asset. A quality decorator registers checks. Flow decorators register provider-neutral metadata.
+## What each service does
 
-## How discovery works
+`phlo services start` runs these on your machine in containers. A container is a program packed together with everything it needs, so you do not install each one yourself.
 
-The CLI loads the configured workflow path and imports Python modules. Installed plugins contribute asset providers, query engines, catalogs, and service definitions through Python entry points.
+| Service | Job |
+| --- | --- |
+| Dagster | Runs your code, by hand or on a schedule, and shows what happened. |
+| MinIO | Stores the files that tables are made of. |
+| Nessie | Keeps the list of tables, and which files belong to each. This list is called the catalog. |
+| Trino | Answers SQL queries. |
+| PostgreSQL | Stores the records of the other services. |
+| Observatory | Phlo's web page, where you look at tables, runs and checks. |
 
-Discovery creates `AssetSpec` and related capability specifications. These specifications describe names, groups, dependencies, checks, and run behaviour. The core package does not require one orchestrator for every declaration.
+This is the default set. You can [choose others](../guides/choose-your-stack.md), and your code stays the same.
 
-## How execution works
+## From code to table
 
-Provider adapters translate specifications into runtime definitions. The default stack uses Dagster for orchestration, DLT for ingestion, Iceberg for tables, Nessie for catalog metadata, MinIO for object storage, and Trino for queries.
+Say your project has this function:
 
-Every asset runs as a Dagster run. `phlo materialize` and `phlo backfill` launch runs in the Dagster container, the Dagster UI launches them from the asset graph, and schedules declared with `cron` launch them on a timer. Provider command groups such as `phlo dbt` and `phlo sling` call the provider directly. They are debugging tools. Runs made through them leave no Dagster run record, lineage, or asset-check results.
+```python
+@phlo.ingest.dlt(
+    table_name="events",
+    unique_key="event_id",
+    validation_schema=EventsSchema,
+    group="csv",
+)
+def csv_events(partition_date: str): ...
+```
 
-The adapter invokes the source function, writes data, evaluates checks, and records the result in the provider's runtime system. A failed blocking check prevents a successful publication.
+1. **Phlo reads your code.** It finds the function in `workflows/` because of the line that starts with `@phlo`. It now knows of an *asset* called `dlt_events`. An asset is something Phlo can build, usually one table. Nothing has run yet.
+2. **You start a run**, with `phlo materialize dlt_events --partition 2025-01-15`, a click in Dagster or a schedule. *Materialise* means build. A *partition* is one slice of the data, here one day.
+3. **Your function fetches the rows** for that day.
+4. **Phlo checks them** against `EventsSchema`. If they do not fit, the run stops and the table is not changed.
+5. **Phlo writes them** to the table `raw.events`. Rows with an `event_id` that is already there are updated, not added twice.
+6. **Phlo records the run**: how long each step took, how many rows it wrote, which checks passed.
 
-## How data moves
+You can then query the table:
 
-An ingestion asset reads from a source and writes a table in the configured namespace. A transformation reads existing relations and writes a derived table. A published asset identifies a table intended for consumers.
+```bash
+uv run phlo trino query "select * from iceberg.raw.events"
+```
 
-Relations can be resolved with `ref` and `source`. These return a `LogicalRelation` that renders a known physical relation when discovery has resolved one.
+A dbt model that reads `raw.events` is an asset too. Dagster knows that it depends on `dlt_events`, so it can build both in the right order.
 
-## Where configuration applies
+## Which commands to use
 
-`phlo.yaml` describes infrastructure and service overrides. Settings classes read package environment variables. New projects keep defaults in `.phlo/overrides/.env` and credentials in `.phlo/secrets/.env`, or encrypted in `.phlo/secrets.sops.env` after `phlo secrets encrypt`; the CLI also reads the legacy `.phlo/.env` and `.phlo/.env.local` files.
+Use `phlo materialize` to build things. It goes through Dagster, so the run is recorded.
 
-Capability selection can come from project defaults, workflow tags, or asset-level overrides. A provider is required only when a declaration or adapter needs that capability.
+Commands such as `phlo dbt run` and `phlo sling run` skip Dagster. They are useful when you debug a query, but they leave no record.
 
-## What remains provider-specific
+## Settings and passwords
 
-The asset model is shared, but execution details remain with providers. DLT controls source and load behaviour. Dagster controls orchestration. Iceberg and Nessie control table and catalog operations.
-
-This separation lets a project describe data once while choosing compatible runtime components for local development or deployment.
+Put settings in `phlo.yaml`. Phlo generates the passwords for its services and keeps them in `.phlo/secrets/`. Add your own, such as an API key, with `phlo secrets set`. See [Manage secrets](../guides/manage-secrets.md).
 
 ## Where to read next
 
 - [Assets, partitions, and schedules](assets-partitions-and-schedules.md)
-- [Governance and datasets](governance-and-datasets.md)
-- [Evidence, audit, and compliance](evidence-audit-and-compliance.md)
-- [Domain glossary](glossary.md)
-
-## How discovery preserves intent
-
-Discovery reads declarations before execution begins. It records the declared table, group, schedule, dependencies, quality checks, ownership, and capability choices without running the asset function.
-
-The resulting specification is the boundary between project code and runtime adapters. It gives an adapter enough information to build an executable definition while preserving the project author's intent.
-
-Discovery also makes validation earlier. Missing packages, invalid configuration, duplicate asset keys, and unsupported provider choices can be reported before a data source is contacted.
-
-## How dependencies become a graph
-
-Dependencies are expressed with asset keys and relation references. The registry resolves those keys and builds a graph that an orchestrator can schedule.
-
-A dependency can point to an asset in the same project or to a source relation provided by a capability. The reference retains logical names until the selected catalog and query engine resolve physical details.
-
-The graph provides ordering without requiring every workflow function to call another function directly. This keeps orchestration concerns out of transformation and ingestion code.
-
-## How metadata follows a table
-
-An asset key identifies a logical product across discovery, execution, catalog operations, checks, and publication. Run metadata can attach source details, partition values, quality results, and ownership to that key.
-
-Catalog metadata records the table location and table version. Governance metadata records the declared owner, audience, consumers, PII status, lifecycle, and service-level expectations.
-
-The shared key is what lets the CLI, orchestrator, catalog, and governance layers refer to the same data product without duplicating provider-specific names.
-
-## How local and deployed runs differ
-
-Local runs use the same declarations with a local service stack and project environment. The configured backend determines how the CLI starts services, resolves credentials, and invokes providers.
-
-Deployed runs can use managed services or different provider packages. The asset and metadata model remains stable while service discovery, credentials, network addresses, and execution placement change.
-
-This boundary keeps development commands useful without making local container names part of the workflow contract.
-
-## What remains provider-specific
-
-Source credentials, retry behaviour, table commits, query syntax, service health, and orchestration retries remain provider concerns. Phlo carries their outcomes as shared metadata and errors.
-
-That boundary allows a project to change one provider without rewriting the declarations that describe its data products.
+- [Write, audit, and publish](write-audit-publish.md), to check data before anyone sees it
+- [Plugins and capabilities](plugins-and-capabilities.md), if you want to swap or add parts

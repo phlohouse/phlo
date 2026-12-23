@@ -1,20 +1,37 @@
 # Adopt an existing history table
 
-Use the `phlo_iceberg.history_adoption` Python API to validate an existing append-only Iceberg table before native history ingestion. Ordinary history writes continue to reject unmarked nonempty tables. This procedure never rewrites identities, removes duplicates, or repairs conflicting payloads.
+A history table keeps every version of a thing that changes, such as each price a product has had. Phlo writes one when you set `merge_strategy="history"`: see [Control how rows are written](control-how-rows-are-written.md).
 
-## Check the old-to-native contract
+This guide is for a table that you already have. If another program filled it, Phlo refuses to add history to it, because it does not know which columns say *what* a row is about and *which version* it is. Here you tell it, Phlo checks that the rows agree, and then marks the table. That is called adopting it.
 
-Before adoption, compare the legacy writer with the [native history contract](../reference/python-api.md#immutable-history-mode).
+Adopting never changes, removes or repairs a row. If you do not have such a table, you do not need this guide.
 
-- Select the existing entity and immutable version columns. Versions are scoped to their entity, not globally unique or ordered by arrival time.
-- Select either explicit payload columns or a supplied payload hash column. Exclude arrival metadata. Native value comparison treats null as equal to null and floating-point NaN as equal to NaN, including nested values. It does not normalise Unicode, JSON text, timestamps, case, or whitespace beyond the stored Iceberg types.
-- For a supplied hash, retain the legacy algorithm, encoding, canonicalisation, null handling, and collision policy in your migration record. The validator checks nonempty string or binary values and equality for each identity pair. It cannot infer the algorithm or prove that a stored hash describes the raw payload. Native ingestion trusts that hash too. If provenance is unavailable, compare explicit payload columns or rebuild from a trusted source rather than claiming digest compatibility.
-- Check the report's full schema and policy definition, including Iceberg field IDs and types. Future batches must satisfy the target schema and supply every identity and comparison column.
-- Review identical duplicate versions. Adoption retains every physical row, including its original metadata. A later identical replay skips the version without removing old duplicates. Different payloads for the same pair block adoption.
+## Before you start
 
-## Validate without changing the table
+- The table is an Iceberg table, and rows were only ever added to it.
+- Your project has `phlo-iceberg`. The default stack includes it.
+- You can stop the programs that write to the table for a while.
+- Practise on a [branch](manage-catalog-branches-and-migrations.md), not on `main`. The examples use one called `migration`.
 
-Run this example from your configured Phlo project environment with `phlo-iceberg` installed. Replace the table, columns, and branch with your migration target.
+## 1. Choose the columns
+
+You need three kinds:
+
+| Column | What it says | Example |
+| --- | --- | --- |
+| Entity | What the row is about | `product_id` |
+| Version | Which version of it. It has to be unique only within one entity. | `revision` |
+| Payload | The values that belong to that version | `price`, `currency` |
+
+Leave out columns about the loading itself, such as the time a row arrived.
+
+Instead of payload columns you can name one column with a hash: a short code that the old program worked out from the values. Phlo then compares the codes and trusts that they are right. If you do not know how they were made, use the payload columns.
+
+Phlo compares values exactly as stored. `Blue` and `blue` differ, and so do two JSON texts with the same content and different spaces. Two empty values count as equal.
+
+## 2. Check the table
+
+This reads the table and changes nothing. Save it as `check_history.py` in your project's folder, with your own table, branch and columns:
 
 ```python
 import json
@@ -29,17 +46,36 @@ Path("history-validation.json").write_text(json.dumps(report, indent=2), encodin
 print(report["compatible"], report["rows_scanned"], report["issues"])
 ```
 
-Expect `compatible=True` only when all selected schema and row checks pass. An empty unmarked table is compatible if its schema is valid. Missing columns, nonscalar identity types, invalid identity or hash values, incomplete policy markers, and conflicting immutable payloads produce an incompatible report. Read or catalogue failures raise an exception, never a successful partial report.
+Run it:
 
-The report contains the table UUID, catalogue ref, metadata location, pinned snapshot ID, schema, canonical policy properties, scanned row count, distinct valid identity count, identical duplicate count, and every issue. Row issues contain one-based scan ordinals and a reason naming the invalid column or the first row with a different payload. These ordinals identify rows within that scan, not stable file row IDs. Keep the report with its pinned snapshot and retain that snapshot while investigating. Schema errors prevent a row scan.
+```bash
+uv run python check_history.py
+```
 
-Validation reads every Arrow batch of the pinned snapshot, projects only selected fields, and stores the identity and payload comparison index in a private temporary SQLite database. It does not load the entire table into memory or stop after the first page. Allow local temporary disk space proportional to distinct versions and selected payload size. The current Arrow batch and the diagnostic list remain in memory; a table with many invalid rows can produce a large report. Scratch files are removed on normal completion or exception. After process termination, remove leftover `phlo-history-*` directories from the process's temporary directory only after confirming that no validator is using them. Scratch files contain selected source values and require the same access controls as the table.
+It prints `True` if you can go on. If it prints `False`, the list after it says why:
 
-## Adopt the reviewed revision
+| Reason | What to do |
+| --- | --- |
+| A column is missing, or has a type that cannot be a key | Correct the names in the script. |
+| An entity, version or hash is empty | [Make a corrected copy](#if-the-table-cannot-be-adopted). |
+| Two rows have the same entity and version but different values | [Make a corrected copy](#if-the-table-cannot-be-adopted). |
 
-Before this step, stop legacy writers, schema changes, rollbacks, policy edits, and maintenance on the target ref. Arrange a recoverable catalogue backup and retain the source snapshot and metadata. Do not modify a protected `main` ref directly. Use a branch and the normal governed merge process where main protection applies.
+Two rows that are exactly the same are fine. Both stay in the table.
 
-After reviewing the report and the legacy comparison contract, run the explicit operation. Reuse `policy` and `report` from the previous example. Use a unique operation ID and record it before the call.
+An error instead of `True` or `False` means that the table could not be read. That is not a result, so try again.
+
+Keep `history-validation.json`. The next step needs it.
+
+> The check writes temporary files with values from your table, and removes them when it ends. If you had to kill it, delete the folders named `phlo-history-*` in your temporary folder.
+
+## 3. Adopt the table
+
+First:
+
+1. Stop everything that writes to the table or changes it, including maintenance. This is important: Phlo cannot notice every change that another program makes at the same moment.
+2. [Make a backup](back-up-and-restore.md).
+
+Add this to the end of the script. Choose an `operation_id` that you have not used before, and write it down. You need it if the connection drops.
 
 ```python
 from phlo_iceberg.history_adoption import adopt_history_table
@@ -56,40 +92,51 @@ receipt = adopt_history_table(
 Path("history-adoption.json").write_text(json.dumps(receipt, indent=2), encoding="utf-8")
 ```
 
-Adoption reloads the reviewed revision and repeats the complete validation. A report is not permission to stamp metadata. A changed metadata location requires another dry run and review. The transaction asserts the table UUID, current schema ID, and original snapshot head, including an absent head for an empty table. A definite commit conflict fails without retrying against unreviewed data.
+Run it again. Phlo repeats the whole check, then marks the table in one step. If the table has changed since the check, it stops without marking it.
 
-The transaction publishes `phlo.history.policy`, its SHA-256 fingerprint, and a JSON audit receipt in `phlo.history.adoption`. It also creates a data-preserving append snapshot whose summary carries `phlo.history.adoption.id`. That snapshot reuses the existing data manifests and adds no data files. Advancing the snapshot head makes competing adoption transactions contend even when they choose different policies. Adoption does not support rebinding an existing native policy.
+The receipt says who did it, why and when. Keep it. It is also stored in the table.
 
-The receipt records the operator, reason, operation ID, validation timestamp, table UUID, source metadata location, before and after snapshot IDs, policy fingerprint, and validation counts. Optional `evidence_context={"project_id": ..., "run_id": ...}` emits normal mutation evidence. The catalogue receipt persists atomically even without a run context or if evidence transport fails. Keep the full dry-run report separately.
+You can adopt a table only once. You cannot choose other columns later.
 
-Property-only edits by noncooperating external clients cannot be guarded by the snapshot assertion. Quiescing those clients is mandatory. Ordinary append, overwrite, merge, and independent refs do not become history-safe after adoption.
+## 4. Test it
 
-## Verify before switching writers
+Do this before you let anything write to the table again:
 
-1. Read the table again and compare all original rows, schema field IDs, and data file inventory with the retained source snapshot. Only the adoption snapshot and properties should change.
-2. Replay a known version through `IcebergResource.history_parquet` with the adopted `HistoryPolicy`. Expect `rows_inserted=0` and `rows_skipped` equal to the incoming row count, with no new snapshot or metadata revision.
-3. On an isolated validation branch, append a new version and verify that exactly one row appears. Submit a different payload for an existing pair and verify `HistoryConflictError` with no table change.
-4. Switch only cooperating native history writers to the adopted table. Keep the backup and migration records until your recovery window ends.
+1. **Compare the rows** with what was there before. Nothing should be different.
+2. **Load a version that is already there.** Phlo should skip it and add no rows.
+3. On another branch, **load a new version**. Exactly one row should be added.
+4. On that branch, **load a version that is there, with other values**. Phlo should refuse with `HistoryConflictError`.
 
-## Recover an interrupted adoption
+Then merge the branch, and let Phlo write to the table with `merge_strategy="history"`. Do not start the old program again. It does not know the rules. Keep the backup until you are sure.
 
-Keep writers stopped until the outcome is known. Do not remove policy properties or rerun under a different operation ID to bypass a failure.
+## If it was interrupted
 
-- If validation fails or the process stops before commit, the table remains unmarked. Rerun the dry run and inspect the unchanged source revision before adopting again.
-- For `CommitFailedException` or a changed-revision error, review the competing update and run validation against the new revision. No automatic retry occurs.
-- For a lost commit response, `HistoryCommitUnknownError` carries empty mutation counts and `reconciliation`. `adoption_record_matches` compares the exact attempted receipt and `policy_matches` checks its fingerprint. An unavailable readback is not proof that the commit failed.
-- Reload the catalogue and inspect `phlo.history.adoption`, both policy properties, and the snapshot carrying the operation ID. If they match, repeating the same operation ID, policy, and original `expected_metadata_location` returns the durable receipt without another commit. If the operation did not land and the source revision is unchanged, the same explicit call revalidates and adopts it. A different receipt or policy requires investigation, not overwriting.
+Do not start the other programs yet, and do not try again with a new `operation_id`.
 
-A hard process termination cannot return reconciliation. Use the recorded operation ID for the same readback procedure. An uncommitted attempt can leave orphan manifest-list metadata; use the normal retention-safe orphan cleanup after establishing the commit outcome. Rolling back a snapshot alone does not remove policy properties or the audit record. Do not use rollback as an adoption undo operation.
+| What happened | What to do |
+| --- | --- |
+| The check failed, or the script stopped before the end | The table is not marked. Start again at step 2. |
+| `CommitFailedException`, or a message that the table changed | Another program wrote to it. Find out which, stop it, and start again at step 2. |
+| `HistoryCommitUnknownError`, or the script was killed | It may or may not have worked. Call `adopt_history_table` again with the **same** operation id, columns and `expected_metadata_location`, which you find in `history-validation.json`. |
 
-## Copy or rebuild an incompatible table
+In the last case, if the table was already marked, you get the same receipt and nothing happens twice. If it was not, Phlo checks and marks it now. If you get an error about another receipt or other columns, stop and find out who adopted the table.
 
-Do not stamp policy metadata on an incompatible table. Keep the original unchanged and use a new table on an isolated migration ref.
+Going back to an older snapshot does not undo an adoption. The mark stays. To undo it, [restore the backup](back-up-and-restore.md).
 
-1. Export the pinned source snapshot and its schema. Save the incompatible report and catalogue backup.
-2. Resolve each reported schema or row defect against the authoritative source. For conflicting versions, determine the correct immutable payload from source evidence. If the original pair cannot represent both events faithfully, define a separately reviewed domain migration, not an adoption-time identity rewrite. Preserve unresolved and superseded source records in the migration evidence.
-3. Create a new empty Iceberg table with the reviewed schema using `IcebergResource.ensure_table`. Stage the corrected source records as Parquet. Do not silently cast identities, deduplicate source rows, or discard conflicts to make validation pass.
-4. Validate the complete staged history under the chosen policy before publishing chunks. If the staged data is too large for one native history batch, copy all records with ordinary append into the isolated, unmarked destination and run `validate_history_adoption` over that entire table. Native history ingestion materialises each incoming batch in memory; keep each staging batch bounded.
-5. Compare the copied row multiset, identities, payloads, and file readability against the reviewed corrected export. Account for every original row, including retained duplicates and any explicitly adjudicated corrections. Keep the source snapshot and correction evidence. A matching row count alone does not prove a correct copy.
-6. Adopt only after the complete destination report is compatible. Follow the replay, new-version, conflict, and interrupted-operation checks above on the destination.
-7. Cut consumers and native writers over through your normal reviewed catalogue or deployment procedure. Keep the old table read-only for recovery. This API does not perform cutover, delete the source, or authorise production changes.
+## If the table cannot be adopted
+
+Leave it as it is, and make a corrected copy:
+
+1. Keep the old table and the report.
+2. For each problem in the report, find out what is right, from the place where the data came from. Do not simply delete one of two rows that disagree. Write down what you decide, and why.
+3. Create a new, empty table on a branch, with `IcebergResource.ensure_table`.
+4. Copy the corrected rows into it. Load them in parts if there are many, because Phlo keeps each part in memory.
+5. Compare the two tables row by row. You should be able to explain every difference. The same number of rows is not enough.
+6. Check and adopt the new table: steps 2 to 4 of this guide.
+7. Point the people and programs that read the old table to the new one. Keep the old one until you are sure.
+
+## Related
+
+- [Control how rows are written](control-how-rows-are-written.md)
+- [The exact rules for history tables](../reference/python-api.md#immutable-history-mode)
+- [Manage catalog branches](manage-catalog-branches-and-migrations.md)

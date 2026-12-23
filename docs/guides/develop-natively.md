@@ -1,58 +1,42 @@
-# Develop with native Dagster mode
+# Run Dagster on your own machine
 
-Use `phlo dev` when you want Dagster to run on the host instead of inside the Compose Dagster container. Storage, catalog, query, and other service dependencies still need their configured services.
+Phlo normally runs Dagster in a container. When you are changing code a lot, `phlo dev` can run it directly on your machine instead, so you do not have to restart a container after each change. The other services still run in containers.
 
 ## Before you start
 
-Run the command from a Phlo project that has `pyproject.toml` and a workflows directory. Install the project dependencies in the project environment, including `phlo-dagster`.
+You need a Phlo project in which `phlo services start` works.
 
-## 1. Start the host Dagster server
-
-Start the development server with the host, port, and workflows path you need.
-
-```bash
-uv run phlo dev --host 127.0.0.1 --port 10006 --workflows-path workflows
-```
-
-The command starts the Dagster development server for your workflows. Its options are `--host`, `--port`, and `--workflows-path`.
-
-## 2. Start native service processes when supported
-
-Native mode starts only services whose manifest has a `dev.command`. The current service manifests provide native commands for `phlo-api`, Observatory and SeaweedFS (`phlo services start --native --service seaweedfs`). Use `phlo services start --native` when you want those service processes on the host.
-
-```bash
-uv run phlo services start --native
-```
-
-Runs and loaded partitions are kept in `.phlo/state/dagster/`, so they are still there after a restart. Set `DAGSTER_HOME` to keep them somewhere else. The Compose Dagster keeps its own history in PostgreSQL and does not see these runs.
-
-## 3. Keep service dependencies available
-
-Start the storage, catalog, query, and object-store services that your workflows require. `phlo dev` changes where Dagster runs, but it does not replace PostgreSQL, MinIO, Nessie, Trino, or other services without a native `dev.command`.
+## 1. Start the other services
 
 ```bash
 uv run phlo services start
 ```
 
-Use `phlo services status` to check the generated service state before launching a run.
-
-## 4. Run assets through Dagster
-
-Use the normal Dagster-backed commands after the host server is ready.
+This also starts Dagster in its container, on port 10006. Stop that one, so that yours can use the port:
 
 ```bash
-uv run phlo materialize <asset-name> --partition <YYYY-MM-DD>
+uv run phlo services stop --service dagster
 ```
 
-Provider command groups remain inspection and debugging paths. They do not create the Dagster run record, lineage, or asset-check results produced by the Dagster-backed path.
+## 2. Start Dagster
 
-## Common failures
+Run this from your project's folder and leave it running:
 
-If `pyproject.toml` is not found, run `phlo dev` from the project root. If the Dagster command fails, the CLI exits and reports the failure instead of leaving a native server running.
+```bash
+uv run phlo dev --port 10006
+```
 
-## Verify
+Open `http://localhost:10006`. You should see your assets. If your code is not in `workflows/`, add `--workflows-path` with its folder.
 
-Open `http://localhost:10006` or the host and port you selected. Confirm that the discovered assets appear in the Dagster asset graph before launching a materialisation.
+## 3. Load something
+
+Select an asset in Dagster and choose **Materialize**.
+
+## Good to know
+
+- Runs you start this way are kept in `.phlo/state/dagster/`. The Dagster in the container has its own history and does not show them. To keep them in another folder, set `DAGSTER_HOME`.
+- You can also run the API, Observatory and SeaweedFS without containers: `uv run phlo services start --native`. Other services, such as Trino and Postgres, always need containers.
+- If the command says that `pyproject.toml` is not found, you are not in your project's folder.
 
 ## Related
 

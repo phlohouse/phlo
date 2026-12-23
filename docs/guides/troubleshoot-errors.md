@@ -1,6 +1,14 @@
 # Troubleshoot Phlo errors
 
-Find the `PHLO-` code in the first error, then follow its diagnostic path. Preserve the full exception chain and provider logs before retrying.
+When Phlo fails, the message starts with a code such as `PHLO-004`. Find the code below and follow the steps. If there are several errors, start with the first: the others are often caused by it.
+
+To see the error of the last run that failed, with the cause:
+
+```bash
+uv run phlo why last-failed
+```
+
+The [error reference](../reference/errors.md) explains every code.
 
 ## PHLO-001
 

@@ -11,7 +11,12 @@ from __future__ import annotations
 from typing import Any
 
 from phlo.application.discovery import discover_capabilities
-from phlo.capabilities import TableRevisionStore, list_capabilities, resolve_capability
+from phlo.capabilities import (
+    TableHistoryStore,
+    TableRevisionStore,
+    list_capabilities,
+    resolve_capability,
+)
 
 from phlo_api.errors import BackendUnavailableError
 
@@ -41,3 +46,11 @@ def table_catalog(ref: str) -> Any:
 def load_table(identifier: str | tuple[str, ...], ref: str) -> Any:
     """Load one table on ``ref`` through the installed table store."""
     return table_catalog(ref).load_table(identifier)
+
+
+def list_snapshots(table: Any, table_name: str, ref: str, limit: int) -> list[Any]:
+    """Return a loaded table's snapshots on ``ref``, newest first."""
+    store = table_revision_store()
+    if isinstance(store, TableHistoryStore):
+        return store.table_snapshots(table_name=table_name, ref=ref, limit=limit)
+    return sorted(table.snapshots(), key=lambda s: s.timestamp_ms, reverse=True)[:limit]

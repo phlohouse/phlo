@@ -1,15 +1,14 @@
 # Connect your first API
 
-This tutorial loads one day of New York City's public 311 service requests into a table: about 10,000 rows from an open API that needs no account. You scaffold the workflow, match it to the API, run it twice to see that a retry is safe, and then swap in your own API.
+This tutorial loads one day of New York City's public 311 service requests into a table: about 10,000 rows from an open API that needs no account. Phlo generates the code, you adjust it to the API, and you run it twice to see that a second run adds no duplicates. At the end you swap in your own API.
 
 ## Before you start
 
-- Finish [Build your first pipeline](../getting-started/first-pipeline.md). Run every command here from that project's root, with the stack started.
-- `phlo-dlt` and `phlo-pandera` must be installed. Both come with `phlo[defaults]`.
+- Finish [Build your first pipeline](../getting-started/first-pipeline.md). Run every command here from that project's directory, with its services started (`uv run phlo services start`).
 
 ## 1. Look at the API first
 
-A partitioned ingestion asset needs three things from an API: a stable identifier for each record, a way to ask for one day, and a rule for fetching further pages. Request two records to find them:
+To load an API one day at a time, you need to know three things: which field identifies a record, how to ask for one day, and how to get the next page of results. Request two records to find out:
 
 ```bash
 curl -G "https://data.cityofnewyork.us/resource/erm2-nwe9.json" \
@@ -23,9 +22,11 @@ curl -G "https://data.cityofnewyork.us/resource/erm2-nwe9.json" \
  {"unique_key":"63773750","created_date":"2025-01-15T23:59:45.000","complaint_type":"Noise - Residential","borough":"BROOKLYN"}]
 ```
 
-The identifier is `unique_key`, `$where` selects a day, and `$limit` with `$offset` pages through the results.
+Here, the field `unique_key` identifies a record, `$where` selects a day, and `$limit` with `$offset` fetches one page after another.
 
-## 2. Generate the workflow
+## 2. Generate the code
+
+Tell Phlo what to call the table, which field identifies a record, how often to run, and which columns to expect:
 
 ```bash
 uv run phlo workflow create \
@@ -50,7 +51,7 @@ tests/test_nyc_service_requests.py          a test of the schema
 
 ## 3. Match the asset to the API
 
-The scaffold cannot know this API's path, parameter names, or paging rule. Open `workflows/ingestion/nyc/service_requests.py` and replace the function body:
+The generated code cannot know this API's path, parameter names or paging rule. Open `workflows/ingestion/nyc/service_requests.py` and replace the function body:
 
 ```python
 def service_requests(partition_date: str):
@@ -82,12 +83,14 @@ def service_requests(partition_date: str):
     )
 ```
 
-Leave the decorator above the function as it was generated. Two details matter:
+Leave the `@phlo.ingest.dlt(...)` block above the function as it is. Two details matter:
 
 - `$select` asks only for the columns in the schema. Phlo refuses a batch with columns the schema does not declare, so a change at the source cannot slip into the table unnoticed.
-- `$order` keeps the pages stable. Without it, an offset can skip or repeat rows.
+- `$order` keeps the rows in the same order from page to page. Without it, some rows can be skipped or read twice.
 
 ## 4. Check it before you run it
+
+These two commands test the schema and check the code for mistakes. Neither calls the API:
 
 ```bash
 uv run pytest tests/test_nyc_service_requests.py -q
@@ -104,7 +107,7 @@ Next: phlo materialize dlt_service_requests
 
 ## 5. Load one day
 
-Restart the code server so that Dagster sees the new module, then materialise the partition:
+Dagster, which runs your loads, reads new files when its `dagster-code` service restarts. Restart it, then load 15 January:
 
 ```bash
 uv run phlo services restart --service dagster-code
@@ -132,9 +135,9 @@ uv run phlo trino --catalog iceberg --execute \
 
 The city corrects old records from time to time, so your counts can differ slightly.
 
-## 6. Prove that a retry is safe
+## 6. Check that running it again is safe
 
-Run the same partition again:
+Load the same day a second time:
 
 ```bash
 uv run phlo materialize dlt_service_requests --partition 2025-01-15
@@ -144,7 +147,7 @@ The commit line now reads `+10,110 -10,110 rows`: each row replaced itself, beca
 
 ## Use your own API
 
-Repeat the steps with your API, starting from step 1. Three things usually differ.
+Repeat the steps with your API, starting from step 1. Most APIs differ from this one in one of three ways.
 
 **The API needs a token.** Store it in the project's secrets, then start the services again so that Dagster receives it. The first command asks for the value without showing it:
 
@@ -166,9 +169,9 @@ client = {
 
 Never put a token in `phlo.yaml`, a workflow, or a test. [Manage secrets](manage-secrets.md) covers rotation and encryption.
 
-**The records sit inside an envelope.** For a response such as `{"data": [...], "next": "..."}`, add `"data_selector": "data"` to the endpoint and choose the paginator that follows its links. dlt documents [every paginator and selector](https://dlthub.com/docs/dlt-ecosystem/verified-sources/rest_api/basic).
+**The records are inside another object.** For a response such as `{"data": [...], "next": "..."}`, add `"data_selector": "data"` to the endpoint, and choose the paginator that follows its links. dlt documents [every paginator and selector](https://dlthub.com/docs/dlt-ecosystem/verified-sources/rest_api/basic).
 
-**The API has no date filter.** Set `partitioned=False` on the decorator, drop the `partition_date` argument, and load the full set each run. [Control how rows are written](control-how-rows-are-written.md) explains how to write only what changed.
+**The API cannot filter by date.** Add `partitioned=False` to the `@phlo.ingest.dlt(...)` block, remove the `partition_date` argument, and load everything on each run. [Control how rows are written](control-how-rows-are-written.md) explains how to write only what changed.
 
 ## If it fails
 

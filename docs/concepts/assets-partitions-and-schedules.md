@@ -1,62 +1,106 @@
 # Assets, partitions, and schedules
 
-Assets are the units Dagster runs, partitions let you process a known slice of data, and schedules and sensors remove manual repetition. After reading this page, you can choose an asset, select its partitions, and understand which Dagster feature starts the run.
+This page explains the words you meet as soon as you run something, and the commands that go with them.
 
-## Assets and asset keys
+## Assets
 
-An asset is an `AssetSpec` discovered from an installed provider. The specification carries an asset key, group, dependencies, checks, partition information, and provider metadata before the asset function runs.
+An asset is something Phlo can build. It is usually one table. You define assets in `workflows/`: each function with a `@phlo.ingest` line above it is one, and so is each dbt model.
 
-DLT assets use keys such as `dlt_<table>`. dbt assets use the translated dbt model key, and the `DBT_NAMESPACED_ASSET_KEYS` setting controls whether project namespaces are included.
+The name of an asset is not the name of its table:
 
-## Dependencies and the asset graph
+| You write | The asset is called | It writes |
+| --- | --- | --- |
+| `@phlo.ingest.dlt(table_name="events")` | `dlt_events` | `raw.events` |
+| A dbt model `event_summary.sql` | `event_summary` | `raw.event_summary` |
 
-Use `depends_on` in provider-neutral flow declarations when an asset depends on another asset. Use `ref` and `source` when a transformation refers to a logical relation.
+`phlo status` lists all of them. To build one is to *materialise* it:
 
-dbt dependencies come from the manifest `depends_on.nodes` values. A dbt source can carry `phlo_asset_key` metadata, which Phlo uses when it creates lineage edges.
+```bash
+uv run phlo materialize dlt_events
+```
+
+## What depends on what
+
+If a dbt model reads the table that `dlt_events` writes, the model depends on `dlt_events`. The asset that is read is *upstream*, and the one that reads is *downstream*. Dagster draws this as a graph and builds upstream assets first.
+
+- In dbt, you say it with `source()` and `ref()`. See [Transform with dbt](../guides/transform-with-dbt.md).
+- In Python, you say it with `depends_on`.
+
+A plus sign selects these too:
+
+| Command | Builds |
+| --- | --- |
+| `phlo materialize dlt_events` | Only `dlt_events` |
+| `phlo materialize --select "dlt_events+"` | And everything downstream |
+| `phlo materialize --select "+event_summary"` | `event_summary` and everything upstream |
+| `phlo materialize --select "dlt_orders,dlt_customers"` | Both |
+| `phlo materialize --select "tag:provider=dlt"` | Everything loaded with dlt |
+| `phlo materialize --select "*"` | Everything |
+
+Add `--dry-run` to see the command without running it. With Dagster, you can use all of its [selection syntax](https://docs.dagster.io/guides/build/assets/asset-selection-syntax).
 
 ## Partitions
 
-Partitioned assets use a daily `PartitionSpec` in the provider asset specification. dbt and DLT assets can expose daily partitions.
-
-dbt models and snapshots are daily partitioned. dbt seeds are not: a seed holds static reference data, so it is one table that a partitioned run loads at most once, and daily models depend on it as usual. phlo reloads a seed only when its CSV file, its config or its relation changed since its last successful load for that dbt target, and its tests still run when the load is skipped. A full refresh of the seed (from the Observatory asset page or the assets API) always reloads it. The record of past loads lives in `target/.phlo/seed-loads.json` in the dbt project; deleting it makes the next run reload every seed.
-
-`phlo materialize` defaults an omitted partition to the latest complete day of the default daily partitioning (today's partition only exists once the day ends). Pass another completed date with `--partition`, or pass `--no-default-partition` when you explicitly do not want the default.
-
-To build several partitions in one call, pass them in the order you want them built: `--partition 2026-08-04,2026-08-05` or `--partition-range 2026-08-04..2026-08-09` (daily, both ends included). Each partition is its own Dagster run, run one after another in a single process, so the definitions load once. The command stops at the first failed partition; `--keep-going` carries on and still exits non-zero if any partition failed. The output and `--json` report each partition as `success`, `failure` or `not_run`, with its run ID. With WAP enabled, materialize one partition per call or use `phlo backfill`.
-
-## How a run happens
-
-`phlo materialize` launches a Dagster asset run in the configured container backend. The Dagster UI can launch the same asset from the asset graph, and a provider decorator's `cron` value becomes a Dagster schedule through the definitions builder.
-
-The `--no-contract-refresh` option skips the automatic schema contract refresh before materialisation. When WAP is enabled in `phlo.yaml`, `phlo materialize` accepts an asset name or `--select` and launches the whole selection as one Dagster run on one `pipeline-run-*` branch, so the refresh is audited and published as one commit (see [Write-audit-publish](write-audit-publish.md#launch-a-selection)).
-
-## Selecting several assets
-
-The `--select` value is forwarded to Dagster's [asset selection syntax](https://docs.dagster.io/guides/build/assets/asset-selection-syntax). Dagster accepts `*`, `tag:<tag>`, an asset key, and graph clauses: a `+` before or after an asset key adds every asset upstream or downstream of it.
+A partition is one slice of a table's data. In Phlo it is usually one day. When a day goes wrong, you load that day again and leave the rest alone.
 
 ```bash
-uv run phlo materialize --select "tag:provider=dlt"
-uv run phlo materialize --select "dlt_orders"
-uv run phlo materialize --select "*"
-uv run phlo materialize --select "+event_summary"
+uv run phlo materialize dlt_events --partition 2025-01-15
 ```
 
-`+event_summary` selects `event_summary` and everything upstream of it, however many layers away. `++event_summary` stops after two layers. Comma-separated terms combine, as in `--select "dlt_orders,dlt_customers"`. The `--dry-run` option prints the Dagster command without launching a run. With WAP, the selection is resolved to asset keys before the branch is created. Unpartitioned assets can sit in the same selection as partitioned ones and are rebuilt whole in the same run; the partitioned assets must share one partitioning.
+Without `--partition`, Phlo uses yesterday (in UTC). Today is not over, so its data would be incomplete. That is why asking for today is refused.
+
+For several days, give a list or a range. They run one after another:
+
+```bash
+uv run phlo materialize dlt_events --partition 2025-01-15,2025-01-16
+uv run phlo materialize dlt_events --partition-range 2025-01-15..2025-01-20
+```
+
+Phlo stops at the first day that fails. Add `--keep-going` to try the rest anyway.
+
+Some data has no days, such as a list of countries. Use `partitioned=False` for it, and leave out `--partition`. See [Data intervals](../guides/data-intervals.md) to load records by when they changed.
+
+dbt models are loaded by day too. dbt seeds, which are small CSV files kept with the project, are not. Phlo loads a seed again only when the file has changed.
 
 ## Backfills
 
-`phlo backfill` runs a partitioned asset across `--start-date` and `--end-date`, an explicit comma-separated `--partitions` list, or a saved run resumed with `--resume`. It launches one Dagster materialisation per partition and accepts `--parallel`, `--delay`, `--dry-run`, and `--json`.
+A backfill loads many past days, for example when you add a new source or fix a mistake. Each day is a run of its own:
 
-`phlo backfill --select "group:orders" --start-date ... --end-date ...` backfills a selection: each partition is one run of every selected asset, and unpartitioned assets in the selection are rebuilt in each partition's run. WAP backfills serialise partitions through promotion because each branch is based on the current catalog snapshot, and each partition's whole selection publishes as one commit. `phlo backfill --resume` continues after an interrupted run.
+```bash
+uv run phlo backfill dlt_events --start-date 2025-01-01 --end-date 2025-01-31
+```
 
-## Schedules and sensors
+- `--parallel 4` loads four days at once. Make sure the source can take it.
+- `--delay` waits between days.
+- `--resume` carries on where an interrupted backfill stopped.
+- `--select "group:orders"` loads several assets for each day.
 
-A provider decorator such as the DLT decorator can pass `cron` into the discovered asset specification. Phlo turns that value into a Dagster automation condition, or with WAP enabled into a WAP schedule that launches each tick as one audited run. Observatory lists the assets and their crons on the job page, where the automatic runs can be paused and resumed. The dormant `phlo.schedule` decorator was removed in 0.19.0.
+## Schedules
 
-The WAP sensors promote an audited branch and clean up stale branches in Nessie, which supports refs and promotion. Their intervals are controlled by `PHLO_WAP_PROMOTION_INTERVAL_SECONDS` and `PHLO_WAP_CLEANUP_INTERVAL_SECONDS`.
+To run an asset at set times, add `cron` to it:
 
-The maintenance sensor evaluates table maintenance policy and triggers expiry or optimisation work. The failure alert sensor scans failed runs and sends configured alerts.
+```python
+@phlo.ingest.dlt(
+    table_name="events",
+    unique_key="event_id",
+    validation_schema=EventsSchema,
+    group="csv",
+    cron="0 6 * * *",
+)
+```
 
-## Where to look next
+This runs every day at 06:00 UTC. The five fields are minute, hour, day of the month, month and day of the week. [crontab.guru](https://crontab.guru) explains any combination.
 
-Read [Write-audit-publish](write-audit-publish.md) for branch isolation, [Ingest data](../guides/ingest-data.md) for asset authoring, and [CLI](../reference/cli.md) for command options.
+Restart Dagster's code after you change it: `uv run phlo services restart --service dagster-code`. The computer and the services must be running at that time.
+
+To pause the scheduled runs, or start them again, open the job's page in Observatory. It lists the assets and their times.
+
+## Sensors
+
+A sensor starts something when a condition is met instead of at a set time. Phlo uses them for you: to load a file when it changes (`watch=`), to send alerts, and to publish data once its checks pass. They appear in Dagster under **Automation**.
+
+## Related
+
+- [Ingest data](../guides/ingest-data.md) to write an asset
+- [Write, audit, and publish](write-audit-publish.md) to check data before anyone sees it
+- [CLI](../reference/cli.md) for every option of these commands

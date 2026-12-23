@@ -1,31 +1,39 @@
 # Evidence, audit, and compliance
 
-Run evidence, operational audit events, and compliance evidence packs answer different questions about a pipeline. After reading this page, you can choose the right record, storage boundary, and verification command for an operational or compliance investigation.
+Sooner or later somebody asks what happened to the data. Phlo keeps three kinds of record that answer different questions.
 
-## Three records
+| Question | Record | Where to look |
+| --- | --- | --- |
+| What did this run do? | Run records | `phlo logs --run`, or the run's page in Observatory |
+| Who changed something, and when? | The audit log | `phlo audit query --since 7d` |
+| Can you prove that to someone outside? | An evidence pack | `phlo compliance export-evidence` |
 
-Run evidence records a pipeline run, its events, and its report. The store can be SQLite for local use or PostgreSQL for durable reports. The supported durable report boundary is described in [Durable run-report support boundary](../reference/packages.md#durable-run-report-support-boundary).
+## Run records
 
-The operational audit log uses `CanonicalAuditEvent` and writes JSONL records to `.phlo/audit/operations.jsonl`. Inspect it with `phlo audit query` or `phlo audit tail`, using `--operation`, `--since`, `--limit`, or `--json` as needed.
+For every run, Phlo stores which data it read and wrote, which checks ran, their results, and the version of the code. On your own machine they are in a file. On a server they belong in PostgreSQL, so that they are not lost.
 
-Phlo signs each audit record with HMAC-SHA256 and chains it to the previous record, so a removed or altered record is detectable. `phlo compliance export-evidence` creates a ZIP containing audit records, signatures, and manifest data. `phlo compliance verify-evidence` checks the external HMAC over the canonical checksums.
+## The audit log
 
-Break-glass review and activity monitoring are available to API and plugin integrations. There is no CLI command for them.
+Commands that change something are written to `.phlo/audit/operations.jsonl`, with who ran them. Each line is signed, and refers to the line before it. If someone changes or removes a line, Phlo can tell.
+
+## Evidence packs
+
+An evidence pack is one ZIP file with the audit log, the approvals people signed, and a description of the system. It is signed with a key that you keep. Anyone who has that key can check that the file was not changed.
+
+[Collect and verify evidence](../guides/collect-evidence.md) shows how to make one.
 
 ## Regulated mode
 
-Set `PHLO_REGULATED` or `regulated: true` in `phlo.yaml` to enable regulated mode. The `PHLO_REGULATED_MODE` alias and the `regulated_mode` key were removed in 0.19.0.
+Some organisations must follow rules about electronic records. For them, `phlo.yaml` has a stricter mode:
 
-Production readiness checks provide the preflight result used by the production guidance. `phlo doctor` diagnoses local setup and service health, while `phlo support status` checks the bundled support contract.
+```yaml
+regulated: true
+```
 
-## Where evidence appears
+Phlo then insists on settings that are otherwise optional, such as signing the audit log. `uv run phlo doctor --security` lists what is still missing. This helps you meet such rules, but it does not make your organisation compliant by itself.
 
-Dagster run records are the primary execution record. The Observatory service and API expose durable per-run reports. MCP provides read-only resources and tools for project and runtime inspection through `phlo mcp`.
+## Related
 
-## Retention and storage
-
-Run evidence storage selection and report support depend on the configured provider and the support boundary in [Package reference](../reference/packages.md#durable-run-report-support-boundary). Compliance exports are files written to the path supplied to `--output`, and the HMAC key comes from `PHLO_EVIDENCE_HMAC_KEY` or `PHLO_AUDIT_HMAC_KEY`.
-
-## Where to look next
-
-Use [Collect evidence](../guides/collect-evidence.md) for an operator workflow and [Auth and access](../reference/auth-and-access.md) for identities, scopes, and audit controls.
+- [Collect and verify evidence](../guides/collect-evidence.md)
+- [Auth and access](../reference/auth-and-access.md)
+- [How long run records are supported](../reference/packages.md#durable-run-report-support-boundary)

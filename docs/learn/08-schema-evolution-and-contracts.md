@@ -1,38 +1,25 @@
 # Schema evolution and contracts
 
-A schema is a promise about the shape and meaning of data that a consumer can read. This post explains additive and breaking changes, how Phlo snapshots and checks contracts, and how a branch-first rollout gives you a place to test a change before it reaches consumers.
+Your table has columns that other people use in queries and charts. Then you need to change one. This page is about doing that without a surprise for them.
 
-## The problem from first principles
+## Safe and breaking changes
 
-A producer can change a table without intending to break anyone. Renaming a column, changing a type, removing a value, or making a field nullable can look local in the producer's code. A consumer sees a different contract and may fail much later.
+| Change | Effect on someone's query |
+| --- | --- |
+| Add a column | Usually none. It ignores the new one. |
+| Remove or rename a column | It fails. |
+| Change a type | It may fail, or give a different answer without any error. |
+| Change what a value means, such as euros to cents | It still runs, and the answer is wrong. |
 
-An additive change usually gives consumers more information without invalidating their existing query. A new nullable column is often additive. A breaking change removes an existing field, changes its meaning, or changes its type in a way the consumer cannot read. The classification depends on what consumers rely on, not only on the syntax of the migration.
+Phlo can find the first three for you. It cannot see the last, so tell people yourself.
 
-Contracts make that expectation visible. A snapshot records the schema that was accepted at one point. A check compares the current table with the previous snapshot. A migration plan describes the deliberate change when compatibility is not automatic.
+## A contract is a promise
 
-Compatibility has more than one audience. A query may continue to parse after a column changes type while its calculations become wrong. An additive column may be safe for one consumer and invalid for another consumer that checks an exact projection. Classify the change with known consumers, then use the technical snapshot as evidence rather than as the whole decision.
-
-## How Phlo approaches it
-
-Phlo keeps schema snapshots in the project's PostgreSQL. `phlo contracts snapshot` stores one for a table, and `phlo contracts check` compares the newest snapshot with the one before it.
-
-`phlo migrate schema` handles planned changes between quality schemas and storage tables. Its command group includes `diff`, `plan`, `apply`, `history`, contract export, and migration scaffolding. The exact operation depends on whether you are inspecting a difference, preparing a plan, or applying a change.
-
-The migration workflow keeps inspection separate from mutation. `diff` shows pending changes. `plan` creates the intended migration. `apply` changes the storage table. `history` shows earlier schema versions. The scaffold commands create YAML instructions that you can review before applying them.
-
-The safest rollout is staged. First describe the intended consumer contract. Then compare the current table with its snapshot. Next prepare a branch and run the quality and governance checks there. Finally review the migration plan and merge or apply the change with the people who own the affected consumers.
-
-Keep the old contract available during a compatibility window when consumers cannot move at once. An additive field can be introduced before a consumer starts reading it. A renamed field may need a new name and a deprecation period rather than an in-place rename. The contract process gives that choice a record.
-
-Make the compatibility decision visible to the people who own the consumer.
-
-Nessie branches provide an isolated rollout surface. You can create a branch, materialise or inspect a candidate state, compare it with `main`, and merge only after the contract, quality, and governance checks are ready. `phlo governance check` reports whether the project's declarations meet its readiness rules.
-
-The normal asset execution path remains Dagster. A contract check is part of the evidence around a Dagster run. A migration command is a deliberate state change and should be planned before it is applied.
+A *contract* is a saved copy of the columns and types that people can count on. When you change something, Phlo compares the new version with the saved one and says whether the change is safe.
 
 ## Try it
 
-Ask whether the table still matches the schema in your code. In the tutorial project, nothing has changed yet:
+A schema is the list of a table's columns and their types. Compare the one in your code with the table. Nothing has changed yet, so they match:
 
 ```bash
 uv run phlo migrate schema diff raw.events
@@ -42,7 +29,7 @@ uv run phlo migrate schema diff raw.events
 No schema changes detected for raw.events
 ```
 
-Record what consumers can rely on today. The first command writes the contract to a file that you can commit, and the second stores it:
+Now save what the table looks like today. This is the contract. The first command writes it to a file that you can keep in git, and the second stores it so that Phlo can compare it later:
 
 ```bash
 uv run phlo migrate schema export-contract raw.events --output contracts/events.json
@@ -63,7 +50,7 @@ Requires approval: Yes
   value   narrow_type   int64   float64   breaking
 ```
 
-A `float64` cannot hold every `int64` exactly, so a consumer that joins or groups on `value` could see different results. This is the moment to ask those consumers, while the change is still only in your editor.
+Why breaking? A `float64` (a number with decimals) cannot hold every large whole number exactly, so someone who compares or groups by `value` could get other results. You have not changed the table yet, so now is the time to ask the people who use it.
 
 Store the new version and compare it with the one before:
 
@@ -73,25 +60,25 @@ uv run phlo contracts snapshot --table raw.events --schema-file contracts/events
 uv run phlo contracts check --table raw.events --fail-on breaking
 ```
 
-The check exits with status 1, which is what lets a CI job stop a breaking change from being merged. Change the field back to `int` before you go on.
+The check fails. Run it in CI, the checks that run on each pull request, and nobody can merge such a change by accident. Change the field back to `int` before you go on.
 
-## Mental model to keep
+## How to make a breaking change
 
-- A schema describes both shape and consumer expectations.
-- Additive does not always mean safe if a consumer rejects unknown fields.
-- A snapshot is evidence of an accepted schema state.
-- A branch isolates a candidate data state from the consumer reference.
-- A migration is a deliberate change, not a repair for an unexplained failure.
-- Governance readiness adds ownership and consumer context to the technical contract.
+Do it in steps, so that nobody has to change at the same moment as you:
 
-## Where this goes wrong
+1. Add the new column next to the old one, and fill both.
+2. Tell the people who use the table. Give them a date.
+3. When nobody uses the old column any more, remove it.
 
-- **A type change is treated as additive.** Contract comparison exposes the difference before consumers discover it in production.
-- **A snapshot is refreshed without reviewing the change.** The new state can hide the evidence that a breaking change occurred.
-- **A branch is merged before checks finish.** Use branch diff and governance readiness as gates before promotion.
-- **A migration is applied to the wrong target.** Review the plan, target, and confirmation requirements immediately before applying it.
-- **A source change passes schema checks but changes meaning.** Add a consumer-facing contract review because structural compatibility does not prove semantic compatibility.
+[Evolve a schema](../guides/evolve-a-schema.md) shows the commands for adding, renaming and removing columns.
+
+## If something goes wrong
+
+| You see | Do this |
+| --- | --- |
+| A run fails because a column does not match | The schema in your code and the table differ. `uv run phlo migrate schema diff raw.events` shows how. |
+| The source sends a column you do not know | [Decide what happens](../guides/control-how-rows-are-written.md#decide-what-happens-when-the-source-schema-changes) with `on_schema_change`. |
 
 ## Next
 
-Continue with [Observability](09-observability.md) to learn how to see contract failures, run evidence, and alerts. For procedures, read [Evolve a schema](../guides/evolve-a-schema.md), [Governance and datasets](../concepts/governance-and-datasets.md), and [CLI](../reference/cli.md).
+[Observability](09-observability.md) shows how to see what is going on.

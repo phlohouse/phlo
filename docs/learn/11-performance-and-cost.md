@@ -1,92 +1,76 @@
 # Performance and cost
 
-Performance work is most useful when it improves a result that is already correct and observable. This post gives you an order for optimisation, explains the main Phlo levers, and shows how to compare changes without inventing throughput or cost promises.
+When a load is slow, it is tempting to start changing settings. Measure first. Most of the time goes into one step, and changing the others makes no difference.
 
-## The problem from first principles
+Make sure the data is right before you make it fast. Do not remove a check to save time.
 
-Fast but incorrect data has negative value. Cheap but invisible data is difficult to trust. A performance change that removes checks or evidence can make the system appear better while making failures harder to detect.
-
-Use this priority order:
-
-1. Make the result correct.
-2. Make the result observable.
-3. Make the work fast.
-4. Make the work cheap.
-
-The order is not a claim that cost never matters. It is a way to avoid optimising the wrong thing. Measure the current run, identify the largest contributor, change one lever, and compare the result with the same workload.
-
-The measurement boundary should match the change. A partition change needs a like-for-like partition range. A query change needs the same relation and result requirement. A parallelism change needs the same source and service limits. Dagster run duration tells you about orchestration and asset work, while a Trino query plan tells you about a particular query.
-
-## How Phlo approaches it
-
-Partitions are the first design lever. A partition should bound the source query, table write, and recovery unit. A daily partition makes a missed date easy to identify. An unpartitioned reference asset avoids pretending that a time window exists when it does not.
-
-Backfill parallelism is the second lever. `phlo backfill --parallel` can process several partitions concurrently, but the source, object store, catalogue, and WAP promotion path still have limits. The command defaults to one concurrent partition, and WAP runs serialise through promotion. `--delay` adds rate limiting between parallel executions.
-
-Merge strategy affects write work. `merge_strategy="merge"` protects entity identity through a unique key. `merge_strategy="append"` avoids merge work for immutable event streams. Choose based on the source semantics, not only on benchmark speed.
-
-Iceberg maintenance can compact files or expire snapshots. The plan-first operations command creates a read-only plan for `compact` or `snapshot_expiry`. Review the plan and safety limits before applying the operation. Trino query hygiene also matters. Read only the columns you need and filter on partition fields so the engine can prune work.
-
-Dagster run durations, asset status, and metrics provide the comparison surface. Avoid publishing a fixed timing or throughput number because the result depends on source size, partition design, services, and storage.
-
-Cost also includes operator time and recovery time. A design that saves a small amount of storage but makes failures opaque can cost more during an incident. A larger table with clear partitions and checks can be cheaper to operate than a smaller table that requires manual reconstruction.
-
-An optimisation is complete only when the new behaviour is documented. Record which partition or query changed, which Dagster run provides the comparison, and which checks still pass. Future operators then have a baseline and can tell whether a later slowdown comes from data growth, a service change, or an accidental regression.
-
-The same discipline applies to maintenance. A compaction plan is useful when it explains why files have become fragmented and what table it affects. Snapshot expiry is useful when retention is understood. Keep the plan with the operational change so a later incident can distinguish an intentional maintenance result from a failed write.
-
-## Try it
-
-Record the current asset run and inspect its duration in Dagster. Then inspect the asset and service state:
+## Find the slow part
 
 ```bash
-uv run phlo status --assets
-uv run phlo status --services
+uv run phlo logs --run last
 ```
 
-Preview the work for a backfill:
+Look at the time next to each stage:
+
+| Slow stage | What helps |
+| --- | --- |
+| `extract` | You ask the source for too much, or it is slow. Fetch only the day you need. |
+| `validate` | A check of your own does too much work. |
+| `write` | Many small files, or a very large table. |
+| A dbt model | The query. Read less data in it. |
+
+Then see whether it was always like this:
 
 ```bash
-uv run phlo backfill dlt_events --start-date 2025-01-01 --end-date 2025-01-14 --parallel 4 --dry-run
+uv run phlo metrics asset dlt_events
 ```
 
-Create a read-only maintenance plan for a table:
+## Load less
+
+The best way to be fast is to do less. If you fetch everything every night, fetch only what is new. See [Load records by when they changed](../guides/data-intervals.md).
+
+## Load several days at once
+
+A backfill loads one day after another. It can do more at the same time:
 
 ```bash
-uv run phlo operations maintenance plan --operation compact --table raw.events
+uv run phlo backfill dlt_events --start-date 2025-01-01 --end-date 2025-01-14 --parallel 4
 ```
 
-The plan records the table and operation without mutating it. Review the plan before applying any maintenance action. Maintenance changes table state and should be performed during an approved window with a recovery path.
+Raise the number slowly. If the source starts to answer with errors, you are asking too much. `--delay` waits between days.
 
-Query only the columns needed for a comparison:
+## Read less in a query
 
-```bash
-uv run phlo trino --catalog iceberg
-```
+Trino is quick because it skips what you do not ask for. So name the columns you need instead of `*`, and give a date:
 
 ```sql
-SELECT event_id, value FROM raw.events WHERE _phlo_partition_date = '2025-01-15';
+SELECT event_id, value
+FROM iceberg.raw.events
+WHERE _phlo_partition_date = '2025-01-15';
 ```
 
-Run the same partition after one change and compare the Dagster duration, row count, check result, and query behaviour. If the result is not correct, revert the change before pursuing speed.
+Phlo adds the column `_phlo_partition_date` to each table that is loaded by day.
 
-## Mental model to keep
+## Tidy up the files
 
-- Correctness is the first performance requirement.
-- A partition bounds both work and recovery.
-- Parallelism moves pressure to the source and storage.
-- Merge and append represent different data semantics.
-- Maintenance changes storage state and needs a plan.
-- Compare like with like and record what changed.
+Every run adds files. After a few months, a table can consist of thousands of small ones, and opening them takes longer than reading them. See how your tables look:
 
-## Where this goes wrong
+```bash
+uv run phlo operations maintenance inventory
+```
 
-- **Parallelism hides a source limit.** Lower `--parallel` or add `--delay` when source errors or throttling increase.
-- **Append is used for mutable entities.** Duplicate keys reveal that the source needs merge semantics.
-- **A query scans the whole table.** Filter by the partition column and select only required columns.
-- **Maintenance is applied without a plan.** The plan command reveals the intended operation and safety limits before mutation.
-- **A benchmark uses a different workload.** Compare the same asset, partition range, checks, and service state.
+If a table has many files and few megabytes, *compact* it: rewrite many small files into a few large ones. [Maintain a table](../guides/maintain-a-table.md) shows how. The data stays the same.
+
+## Measure again
+
+Change one thing. Load the same day again and compare the time. If it did not help, undo it.
+
+## What it costs
+
+On your own machine, Phlo costs nothing but disk space. In the cloud you pay for storage and for each hour a server runs, and some sources charge for each request. Old versions of a table take up space too. [Retain data](../guides/retain-data.md) shows how to delete what you no longer need.
+
+Your own time also counts. A load that takes ten minutes at night and never fails is fine as it is.
 
 ## Next
 
-Continue with [Extending Phlo](12-extending-phlo.md) to see how capability boundaries let you add a provider without rewriting the core. Use [Maintain a table](../guides/maintain-a-table.md) to compact small files and [Assets, partitions, and schedules](../concepts/assets-partitions-and-schedules.md) for partition design.
+[Extending Phlo](12-extending-phlo.md) is about adding what is missing.

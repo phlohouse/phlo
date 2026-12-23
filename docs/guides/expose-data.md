@@ -1,6 +1,6 @@
 # Expose data
 
-People and programs read phlo's tables in one of four ways. Pick by who is asking, then follow that section. They do not depend on each other.
+There are four ways to let people and programs read your tables. Find the one you need in this table and follow only that section.
 
 | Who reads | Use | Runs by default |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ REST and GraphQL read copies in Postgres, which answers many small lookups faste
 
 ## Before you start
 
-- The stack is running and holds a table to share. The examples use `raw.events` and a dbt model `event_summary`.
+- The services are running and there is a table to share. The examples use `raw.events` and a dbt model `event_summary`.
 - Decide who may read the data. In a plain project, nothing here asks for a sign-in; see [who can read what](#who-can-read-what).
 
 ## Connect a BI tool or SQL client
@@ -39,7 +39,7 @@ Metabase, through Trino SQL
 
 ## Publish tables to Postgres
 
-REST and GraphQL serve what is in the `marts` schema of the stack's Postgres. A small asset copies tables there. Save this as `workflows/marts.py`:
+REST and GraphQL serve what is in the `marts` schema of the stack's Postgres. A small piece of code copies tables there. Save this as `workflows/marts.py`:
 
 ```python
 import dagster as dg
@@ -65,7 +65,7 @@ uv run phlo services restart --service dagster-code
 uv run phlo materialize publish_marts
 ```
 
-Each run replaces the copy. If the table has an [access policy](../reference/configuration.md#column-masks-and-row-filters-access_policies), the copy holds masked columns and only the rows that pass the filter, because Postgres readers are people Trino never sees.
+Each run replaces the copy. If you [hide columns or rows](secure-the-stack.md#limit-who-sees-which-data) of the table from some people, they are left out of the copy, because everyone who reads the copy sees all of it.
 
 ## Serve tables over REST
 
@@ -132,7 +132,7 @@ An environment that does not exist answers `403 access_denied`, not `404`. Outsi
 
 All ports listen on this machine only unless you change that.
 
-| Surface | Without sign-in, a caller can |
+| Way in | Without sign-in, anyone who reaches it can |
 | --- | --- |
 | Trino | Read and change every table. |
 | PostgREST, Hasura | Read published tables. Not write, and not see any other schema. |

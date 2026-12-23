@@ -4,7 +4,7 @@ An export asset writes a set of files, such as a CSV and a summary, and publishe
 
 ## Before you start
 
-- You have a project with a running stack and a table to export. The example uses `raw.events`.
+You need a project with its services running, and a table to export. The example uses `raw.events`.
 
 ## 1. Write the export
 
@@ -79,7 +79,7 @@ for artifact in manifest.artifacts:
     text = Path(artifact.uri).read_text(encoding="utf-8")
 ```
 
-Resolve the manifest once and read every file from it. If you look up the current run again for each file, another run can publish in between and you read two halves of different sets.
+Call `resolve_export_manifest` once and read every file from the result. If you look up the current run again for each file, another run can publish in between and you read two halves of different sets.
 
 `artifact.uri` is the path where the export ran. In the default stack that is inside the container, under `/app`. From your own machine, read `manifest.json` in the run's folder instead, or [deliver the files](deliver-exports.md) to where they are needed.
 

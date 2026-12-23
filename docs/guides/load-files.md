@@ -1,15 +1,20 @@
 # Load files: documents, spreadsheets, emails and logs
 
-Point phlo at a folder, a bucket, an SFTP site or a mailbox and it keeps two tables up to date: a catalogue of every file, and the text and rows extracted from each one. Every extracted row names the exact file version it came from, and the source runs again by itself when a file is added, changed or deleted.
+Phlo can read the files in a folder, a bucket, an SFTP site or a mailbox. It writes two tables: one lists every file, and the other holds the text and rows found inside them. When a file is added, changed or deleted, Phlo updates both tables by itself.
 
 This guide adds a files source to a project, queries the result, and shows how to add a parser for a format phlo does not read.
 
 ## Before you start
 
-- A project and its stack (`phlo init`, `phlo services start`).
-- The `phlo-files` package: `uv add phlo-files` in the project, then `phlo services restart` so the pipeline containers install it. It is opt-in; nothing changes until a workflow declares a source.
+- You need a project with its services running. [Build your first pipeline](../getting-started/first-pipeline.md) creates one.
+- Add the `phlo-files` package to the project, then restart the services so that they install it too:
 
-## 1. Declare a source
+  ```bash
+  uv add phlo-files
+  uv run phlo services restart
+  ```
+
+## 1. Tell Phlo where the files are
 
 Create `workflows/ingestion/documents.py`:
 
@@ -22,20 +27,20 @@ def documents():
     """Documents dropped into the inbox folder."""
 ```
 
-Or open **Sources → Add a source → Files** in Observatory: the tile appears once phlo-files is installed, and its form writes the same module.
+You can also fill in a form that writes this file for you: in Observatory, open **Sources → Add a source → Files**.
 
-A relative `location` is a folder inside the project, so `inbox/` works with no mount or setting. Create it, copy some files in, and run the source once:
+`location="inbox"` means a folder named `inbox` in your project. Create it, copy some files in, and load them:
 
 ```bash
 mkdir -p inbox && cp ~/Downloads/*.pdf ~/Downloads/*.xlsx inbox/
 uv run phlo materialize --select "files_documents+"
 ```
 
-From now on the change sensor checks the folder every minute and runs both assets when something changed. Nobody needs to start a run.
+From now on Phlo checks the folder every minute and loads whatever changed. You do not need to run the command again.
 
 ## 2. Query the tables
 
-The source writes two tables in the `raw` namespace:
+Both tables are in the `raw` schema:
 
 | Table | One row per | Key columns |
 | --- | --- | --- |
@@ -58,11 +63,11 @@ join raw.documents_files f on c.file_id = f.file_id and c.file_version = f.versi
 where c.section = 'sheet:Orders';
 ```
 
-Content rows are kept per file version. Joining on `file_version = version`, as above, gives the current content; older versions stay until [retention](retain-data.md) removes them.
+When a file changes, the rows from its earlier version stay in the content table. To get only the current content, join on `file_version = version`, as both queries do. To delete old versions, set a [retention period](retain-data.md).
 
 ## 3. Read from somewhere else
 
-Credentials are always `${NAME}` references to project secrets, set with `phlo secrets set NAME`. Phlo reads them when the run starts and assumes nothing when they are missing.
+Store each password or key as a project secret with `uv run phlo secrets set NAME`, then refer to it as `${NAME}`. A run fails if a secret it needs is missing.
 
 ```python
 # SFTP
@@ -99,13 +104,13 @@ def reports(): ...
 | Location | Credentials |
 | --- | --- |
 | folder path | none |
-| `s3://` | `access_key_id`, `secret_access_key`, `session_token`, `region`, `endpoint_url`, `profile`; omitted, the standard AWS credential chain applies |
+| `s3://` | `access_key_id`, `secret_access_key`, `session_token`, `region`, `endpoint_url`, `profile`. Without any, the AWS client looks for credentials in its usual places |
 | `gs://` (`uv add 'phlo-files[gs]'`) | the service account's fields, or `service_account_json` |
 | `az://` (`uv add 'phlo-files[az]'`) | `account_name` with `account_key` or `sas_token` |
 | `sftp://user@host[:port]/path` | `password`, or `key_filename` and `key_passphrase` |
 | `imaps://user@host/mailbox`, `imap://...` | `password` |
 
-Mailboxes are opened read-only: phlo never marks a message read, moves or deletes it. `imap://` upgrades the connection with STARTTLS and refuses a server that cannot; pass `options={"tls": "none"}` to allow an unencrypted connection on a trusted network.
+Phlo never marks a message as read, moves it or deletes it. It always encrypts the connection to a mailbox, and refuses a server that cannot do that. On a network you trust, `options={"tls": "none"}` with an `imap://` address allows an unencrypted connection.
 
 ## 4. Choose what is read
 
@@ -125,9 +130,9 @@ def documents(file, metadata):
     return {"customer": file.path.split("/")[0]}
 ```
 
-`pii`, `retention` and `approve` work as on every ingestion decorator. A column policy applies to the table that has the column, so `pii={"text": "redact"}` redacts extracted text and `retention={"column": "extracted_at", "keep": "400d"}` ages out old content.
+You can also hide personal data with `pii`, delete old rows with `retention`, and require sign-off with `approve`. For example, `pii={"text": "redact"}` hides the extracted text, and `retention={"column": "extracted_at", "keep": "400d"}` deletes content after 400 days.
 
-## 5. Formats
+## 5. Which formats Phlo reads
 
 | Parser | Files | Metadata | Content |
 | --- | --- | --- | --- |
@@ -146,7 +151,7 @@ def documents(file, metadata):
 
 ## 6. Add a parser for another format
 
-A parser is a small class in its own package. phlo-files finds it through the `phlo.file_parsers` entry point, so neither phlo nor phlo-files changes:
+A parser is a small Python class in a package of your own:
 
 ```python
 from phlo_files import FileInfo, Parsed, Part
@@ -172,17 +177,21 @@ class PlateReaderParser:
         )
 ```
 
+Register it in that package's `pyproject.toml`, then add the package to your project with `uv add`. Phlo finds it from there:
+
 ```toml
 [project.entry-points."phlo.file_parsers"]
 acme = "phlo_acme_files:PlateReaderParser"
 ```
 
-Make `parts` a generator: the catalogue only needs `metadata`, so the expensive work then runs once, when content is extracted. Change `version` when the parser's output changes and run a full refresh to parse existing files again.
+Make `parts` a generator, as here. Phlo asks for `metadata` first and for `parts` later, so slow work in the generator runs only once. When you change what the parser returns, change `version` too, then run a full refresh to read existing files again.
 
 ## How changes are detected
 
-Each source keeps a small state file per table in `.phlo/state/files/`. A file with the same size and modified time is not read; one whose bytes hash to the same version is not parsed again. The state moves only after a table write succeeded, so a failed run is retried in full. If the state is lost, or a [WAP](govern-a-dataset.md) candidate was rejected after a run, run a full refresh: it reads every file again and the merge leaves the tables correct.
+Phlo remembers each file's size, modified time and content in `.phlo/state/files/`, and skips a file that has not changed. It updates this record only after the tables were written, so the next run after a failure tries the same files again.
 
-In a project with WAP enabled, the change sensor launches each change as a WAP run of the catalogue and content tables together, published as one commit (see [Write-audit-publish](../concepts/write-audit-publish.md#scheduled-and-watched-runs)).
+Run a full refresh, which reads every file again without creating duplicates, in two cases: the record is lost, or your project uses [write-audit-publish](../concepts/write-audit-publish.md) and a run was not published.
+
+With write-audit-publish, both tables are published together. See [scheduled and watched runs](../reference/write-audit-publish.md#scheduled-and-watched-runs).
 
 See [ADR 0110](../architecture/decisions/0110-files-as-a-first-class-source.md) for the design.

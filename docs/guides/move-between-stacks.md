@@ -1,86 +1,102 @@
 # Move between stacks
 
-One command moves a project between a puddle, a pond and a lake, in either direction. Your tables, the record of which days are loaded and your views go along, so nothing has to be read from your sources again. The [stacks](choose-your-stack.md#pick-a-stack) guide says what each is for.
+One command moves a project between a puddle, a pond and a lake, in any direction. Your tables, your views and the record of which days are loaded move with it, so you do not have to load anything again. [Choose your stack](choose-your-stack.md#pick-a-stack) says what each one is for.
+
+The examples move a project to a lake. Use `puddle` or `pond` in the same place to move to one of those.
 
 ## Before you start
 
-- The project is installed with uv and has a `uv.lock`.
-- Docker runs, unless both stacks do without it.
-- There is room on disk for a copy of your tables as Parquet files while the move runs.
+- The project folder has a `uv.lock` file. If not, run `uv sync`.
+- Docker is running. You need it unless neither stack uses it.
+- There is enough free disk space for a second copy of your tables.
+- `phlo dev` and `phlo worker` are stopped, if you run either yourself.
 
-Check your SQL first. This changes nothing:
+## 1. Check your SQL
+
+This changes nothing:
 
 ```bash
 uv run phlo migrate stack lake --check
 ```
 
-Between a puddle and a pond there is nothing to find: both use DuckDB. To or from a lake, the command lists SQL that the other engine refuses or reads differently, such as `::` casts, `SELECT * EXCLUDE` and DuckDB-only functions, with the form to write where there is one. It covers your models and the masks and filters in `access_policies`. These stop the move; `--ignore-sql` moves anyway. SQL whose result depends on the types of your columns is listed to look at, and doesn't stop it.
+A lake runs SQL on Trino, and the smaller stacks run it on DuckDB. The two differ in places. The command lists the SQL that will not work on the other one and, where it can, what to write instead. Fix those lines, then run the check again.
 
-`uv run phlo duckdb portability workflows/transforms/dbt/models` also flags dbt's incremental models with a `unique_key` but no `incremental_strategy`: dbt-duckdb replaces matching rows there while dbt-trino appends them, so set `incremental_strategy='merge'`, which both run.
+It also lists SQL that may give a different result, depending on your column types. Read those lines. They do not stop the move.
 
-A lake's tables have no `change_tracking`, and the move stops when an ingestion asset uses it. Remove it from the asset first. Soft-deleted rows then stay in the table as ordinary rows, and the `_current` view that hid them is not created.
+A move between a puddle and a pond finds nothing here, because both use DuckDB.
 
-## Move
+Two more things to look for before you move to a lake:
 
-Stop `phlo dev` or `phlo worker` if one runs on your machine, then:
+- **`change_tracking`**: a lake does not support this argument, so remove it from your loads. Rows that were marked as deleted then show up as ordinary rows.
+- **dbt incremental models with a `unique_key`**: set `incremental_strategy='merge'` on them. Without it, DuckDB replaces matching rows but Trino adds them a second time. This command finds them:
+
+  ```bash
+  uv run phlo duckdb portability workflows/transforms/dbt/models
+  ```
+
+## 2. Move
 
 ```bash
-uv run phlo migrate stack pond
+uv run phlo migrate stack lake
 ```
 
-The command:
+Building the new stack's Docker images takes most of the time. The command copies every table, reads it back, and compares it with the original. Then it starts the new stack. It does not run your loads.
 
-1. stops the services, starts only the stores, and exports every table and the record of loaded days to files in the project;
-2. changes `pyproject.toml` and `phlo.yaml` to the new stack, installs its packages and checks that it can do what your assets ask for;
-3. builds the images the new stack needs, which takes most of the time;
-4. loads the tables, reads each one back and compares the row counts and, for each column, the empty values, the lowest, the highest and the total;
-5. tells the orchestrator which days are loaded, without running anything, creates your views, and starts the new stack.
+If a step fails, the project is put back as it was. The old tables are only read, never changed.
 
-Your orchestrator and your SQL engine stay as they are: a project on DBOS and phlo-transform still is after the move. A lake runs DBOS in one `dbos-worker` service.
+## 3. Look at the result
 
-If a step fails, your files, packages and services are put back as they were. The old tables are only read, never changed.
+```bash
+uv run phlo status
+```
 
-## What moves
+Your assets should show the same days as before. Query a table or two as well.
 
-| Item | After the move |
+What runs your loads (DBOS, Dagster or Airflow) and what builds your models (Phlo Transform or dbt) do not change.
+
+| Moves with the project | Stays behind |
 | --- | --- |
-| Tables | Current rows, column types, NOT NULL columns and partitioning |
-| Views | Created again; one that fails is named, and the move goes on |
-| Snapshot history and time travel | Stays with the old tables |
-| Loaded partitions and run evidence | Moved, each at the time it really loaded |
-| Files source state and dlt cursors | Kept: they live in `.phlo/state/`, so incremental sources continue where they stopped |
-| Generated secrets, the PII hash key included | Kept, so hashed values still match |
-| Runs in `phlo logs` | Kept: they are files in `.phlo/runs/` |
-| The orchestrator's own list of runs | Stays behind when it kept them on your machine and now runs in Docker, or the other way round |
-| Observatory | A puddle has none, so its settings in `phlo.yaml` wait for the next stack that does |
-
-A project that uses a table store, query engine or catalogue of its own choice is refused, because the command cannot tell what it runs on. [Move those by hand](#move-by-hand).
+| Tables, with their column types and partitions | Older versions of the tables |
+| Views. If one cannot be made, the command names it | The orchestrator's own list of runs, if it moves in or out of Docker |
+| Which days are loaded, and when | |
+| Where each load stopped, so the next one continues from there | |
+| Secrets | |
+| Runs in `phlo logs` | |
 
 ## Go back
+
+As long as you have not loaded anything on the new stack, this returns to the old one:
 
 ```bash
 uv run phlo migrate stack --undo
 ```
 
-This returns to the old tables as you left them. It is refused once the new stack has loaded something, because those rows are not in the old tables. Move back with them instead, which overwrites the old tables:
+After a new load, it refuses, because the old tables do not have those rows. Move back with the rows instead. This overwrites the old tables. The example goes back to a puddle:
 
 ```bash
 uv run phlo migrate stack puddle --replace
 ```
 
-Once you are happy with the new stack, remove what the old one kept: the `.phlo/ducklake` folder of a puddle, or the storage volumes of the services you no longer run.
+When you are happy with the new stack, you can delete the old data: the `.phlo/ducklake` folder of a puddle, or the Docker volumes of services you no longer run.
+
+## If the command refuses
+
+| It says | What to do |
+| --- | --- |
+| Some SQL does not work on the other stack | Fix the lines it lists, or add `--ignore-sql` to move anyway and fix them later |
+| It cannot tell what the project runs on | You chose your own table store, query engine or catalogue. Move by hand, as below |
 
 ## Move by hand
 
-Use these steps when uv does not install your project, or to copy only some tables between two kinds of store, such as DuckLake and Iceberg.
+Use these steps when the command cannot move your project, when uv does not install it, or to copy only some tables. They go from DuckLake to Iceberg.
 
-1. Install the new providers next to the old ones, so the old tables can still be read:
+1. Install the new packages next to the old ones, so that Phlo can still read the old tables:
 
    ```bash
    uv add "phlo[lake,puddle]"
    ```
 
-2. In `phlo.yaml`, select the new providers:
+2. In `phlo.yaml`, choose the new ones:
 
    ```yaml
    capabilities:
@@ -90,40 +106,36 @@ Use these steps when uv does not install your project, or to copy only some tabl
        query_engine: trino
    ```
 
-3. Save which days are loaded and the run evidence, while the old record can still be read:
+3. Save the record of which days are loaded. Leave out `--local` if your loads run in Docker:
 
    ```bash
    uv run phlo migrate history save --local
    ```
 
-   `--local` is for an orchestrator on this machine. Leave it out when it runs in the project's Docker stack.
-
-4. Regenerate and start the services:
+4. Start the new services:
 
    ```bash
    uv run phlo services init --force
    uv run phlo services start
    ```
 
-5. Copy the tables. Run it in the orchestrator's container, which reaches the stores by their service names and sees the project's `.phlo/ducklake` folder. With Dagster:
+5. Copy the tables. The first command only shows what would be copied. Run both in the container that runs your loads, which is `dagster-code` on Dagster:
 
    ```bash
    uv run phlo services exec dagster-code -- phlo migrate tables --from ducklake --dry-run
    uv run phlo services exec dagster-code -- phlo migrate tables --from ducklake
    ```
 
-   Each table is exported, imported in one commit and its row count checked on both sides. A table that already has rows is refused unless you pass `--replace`; `--table raw.events` copies one table. A failed table is reported, the rest still run, and the command exits non-zero.
+   To copy one table, add `--table raw.events`. A table that already has rows is skipped with an error unless you add `--replace`. If one table fails, the others are still copied.
 
-6. Give the saved history to the new stack, so that it shows those days as loaded:
+6. Tell the new stack which days are loaded:
 
    ```bash
    uv run phlo migrate history load
    ```
 
-   Nothing runs. Each load keeps the time it really happened, so freshness checks don't take old data for new, and loading the history twice adds nothing.
+   Do this before you load anything. Otherwise every day looks missing, and loading a day again with `merge_strategy="append"` adds its rows a second time.
 
-7. Rebuild the views. They are not copied, and an incremental model that reads one fails until it exists, so materialise your view models first.
+7. Build your views, which are not copied. Do this first, because other models may read them.
 
-8. Materialise as usual. Ingestion merges into the copied tables, and models carry on from the copied state.
-
-Load the history before you backfill. Without it the new orchestrator shows every day as missing. Loading a day again is harmless with `merge_strategy="merge"`, but with `"append"` it adds the rows a second time.
+8. Load and build as usual.

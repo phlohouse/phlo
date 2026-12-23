@@ -69,3 +69,18 @@ def test_iceberg_store_implements_the_contract() -> None:
     from phlo_iceberg.resource import IcebergResource
 
     assert isinstance(IcebergResource(), TableRevisionStore)
+
+
+def test_snapshots_come_from_the_store_when_it_keeps_them_elsewhere(table_stores) -> None:
+    table = SimpleNamespace(snapshots=lambda: [SimpleNamespace(timestamp_ms=t) for t in (1, 3, 2)])
+    table_stores(TableStoreSpec(name="lake", provider=_Store()))
+    own = table_revisions.list_snapshots(table, "raw.events", "dev", 2)
+    assert [snapshot.timestamp_ms for snapshot in own] == [3, 2]
+
+    class HistoryStore(_Store):
+        def table_snapshots(self, *, table_name, ref, limit):
+            return [table_name, ref, limit]
+
+    get_capability_registry().clear("table_store")
+    table_stores(TableStoreSpec(name="lake", provider=HistoryStore()))
+    assert table_revisions.list_snapshots(table, "raw.events", "dev", 2) == ["raw.events", "dev", 2]

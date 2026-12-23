@@ -2023,7 +2023,7 @@
         {
           "default": "main",
           "envvar": null,
-          "help": "Create branch from reference (default: main)",
+          "help": "Branch or tag to start from, or BRANCH@COMMIT for how it was at a commit",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -15042,7 +15042,7 @@
         "json": true
       },
       "command": "phlo tables history",
-      "description": "Show table snapshot history.",
+      "description": "Show the versions of a table, newest first.",
       "kind": "command",
       "package": "phlo-nessie",
       "parameters": [
@@ -15059,7 +15059,7 @@
         {
           "default": 10,
           "envvar": null,
-          "help": "Number of snapshots to show",
+          "help": "Number of versions to show",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -15070,7 +15070,7 @@
           ],
           "required": false,
           "secondary_options": [],
-          "type": "integer"
+          "type": "integer range"
         },
         {
           "default": "main",
