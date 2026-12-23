@@ -71,9 +71,11 @@ read the cache of `main` but not of another branch, and it deletes the oldest
 caches when storage is full. A PR that wrote its own spent longer uploading it
 than building, and pushed out the one that every PR can use.
 
-The slow live-stack lanes start only when `pr / required` has finished, so they
-don't take runners from the checks a merge waits for. **Optional checks**
-(`optional-checks.yml`) starts them, and Release Rehearsal waits the same way.
+The slow live-stack lanes start only when `pr / required` has passed and no other
+pull request or merge queue entry is running its required checks, so they don't
+take runners from the checks a merge waits for. After an hour they start anyway.
+**Optional checks** (`optional-checks.yml`) starts them, and Release Rehearsal
+waits the same way.
 If `pr / required` fails, they don't start, because the fix brings a new run; if a
 re-run of `pr / required` passes instead, re-run the failed wait job as well.
 They can finish after an auto-merged PR has merged. If your change

@@ -188,9 +188,9 @@ def repair_host_overrides(phlo_dir: Path, identity: tuple[int, int] | None) -> l
     Returns the services it added. A project without generated host overrides
     (not the shared layout, or a production stack) is left alone.
     """
-    import yaml
 
     from phlo.yaml_reader import load_yaml
+    from phlo.yaml_writer import dump_yaml
 
     host_path = phlo_dir / HOST_OVERRIDES
     base_path = phlo_dir / "docker-compose.yml"
@@ -202,9 +202,7 @@ def repair_host_overrides(phlo_dir: Path, identity: tuple[int, int] | None) -> l
     if not missing:
         return []
     merged = merge_host_overrides(host, {"services": missing})
-    host_path.write_text(
-        HOST_OVERRIDES_HEADER + yaml.safe_dump(merged, sort_keys=False), encoding="utf-8"
-    )
+    host_path.write_text(HOST_OVERRIDES_HEADER + dump_yaml(merged), encoding="utf-8")
     return sorted(missing)
 
 
@@ -300,10 +298,10 @@ def write_compose_layers(
     the one rendered now (``phlo.yaml`` or phlo changed since it was written), so
     the caller can say how to apply the change instead of claiming it wrote it.
     """
-    import yaml
 
     from phlo.config.layout import SHARED_LAYOUT_MARKER
     from phlo.yaml_reader import load_yaml
+    from phlo.yaml_writer import dump_yaml
 
     marker = output_dir / ".gitignore"
     base = output_dir / "docker-compose.yml"
@@ -326,17 +324,14 @@ def write_compose_layers(
     kept_stale = False
     if not preserve_shared or not base.exists():
         base.write_text(
-            "# Phlo shared Compose configuration\n# Dev mode: false\n"
-            + yaml.safe_dump(shared, sort_keys=False),
+            "# Phlo shared Compose configuration\n# Dev mode: false\n" + dump_yaml(shared),
             encoding="utf-8",
         )
     else:
         kept_stale = _kept_base_differs(base, shared)
     host_path.parent.mkdir(parents=True, exist_ok=True)
     if changes:
-        host_path.write_text(
-            HOST_OVERRIDES_HEADER + yaml.safe_dump(changes, sort_keys=False), encoding="utf-8"
-        )
+        host_path.write_text(HOST_OVERRIDES_HEADER + dump_yaml(changes), encoding="utf-8")
     else:
         host_path.unlink(missing_ok=True)
     return kept_stale

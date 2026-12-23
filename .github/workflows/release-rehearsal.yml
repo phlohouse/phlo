@@ -25,6 +25,7 @@ jobs:
     timeout-minutes: 65
     permissions:
       contents: read
+      actions: read
       checks: read
     outputs:
       run: ${{ steps.select.outputs.run }}

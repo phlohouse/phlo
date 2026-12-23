@@ -17,6 +17,10 @@ For JavaScript work, `make setup-js` installs the Observatory dependencies. Afte
 `make check-changed BASE=origin/main` selects native checks from committed,
 staged, unstaged and untracked changes, including reverse package dependencies.
 Preview its commands with `python3 scripts/check_changed.py --dry-run`.
+Run `make check-quick BASE=origin/main` before each push: it lints, checks types,
+and runs the changed tests, the tests that name a changed module or script, and the
+tests that scan the repository. It takes a few minutes instead of the full suite's
+quarter of an hour, and finds most of what would fail in CI.
 Use a focused `uv run --locked pytest <test-path>` during the edit loop;
 selected checks are not a substitute for required CI or release acceptance.
 

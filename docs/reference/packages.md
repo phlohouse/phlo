@@ -228,19 +228,19 @@ Provides Alloy telemetry collector service metadata. Install with `uv add phlo-a
 
 ## phlo-clickhouse
 
-Provides ClickHouse integration and the `clickhouse` CLI group. Install with `uv add phlo-clickhouse`. Support tier: preview. Settings class: `ClickHouseSettings`. Services: `clickhouse`, `clickhouse-setup`.
+Provides ClickHouse integration and the `clickhouse` CLI group. Install with `uv add phlo-clickhouse`. Support tier: supported optional. Settings class: `ClickHouseSettings`. Services: `clickhouse`, `clickhouse-setup`.
 
 **Enable:** Run `phlo services add --service clickhouse`. **Settings:** Set `CLICKHOUSE_HTTP_PORT`, `CLICKHOUSE_NATIVE_PORT`, and `CLICKHOUSE_METRICS_PORT` through `ClickHouseSettings`. **Runs through Dagster as:** ClickHouse assets launched by Dagster. The `phlo clickhouse` group is for direct inspection.
 
 ## phlo-clickstack
 
-Provides ClickStack observability service metadata and CLI integration. Install with `uv add phlo-clickstack`. Support tier: preview.
+Provides ClickStack observability service metadata and CLI integration. Install with `uv add phlo-clickstack`. Support tier: supported optional.
 
 **Enable:** Add the observability profile. **Settings:** Set `CLICKSTACK_PORT`, `CLICKSTACK_HTTP_PORT`, or `CLICKSTACK_NATIVE_PORT` as needed. ClickStack receives observability data and is not an asset provider.
 
 ## phlo-delta
 
-Provides Delta Lake integration. Install with `uv add phlo-delta`. Support tier: preview. Settings class: `DeltaSettings`.
+Provides Delta Lake integration. Install with `uv add phlo-delta`. Support tier: supported optional. Settings class: `DeltaSettings`.
 
 **Enable:** Install the package and configure its provider capability. **Settings:** Use `DeltaSettings` values from the package settings module. **Runs through Dagster as:** Delta assets declared by a provider workflow.
 
@@ -276,7 +276,7 @@ Provides Loki log-storage service metadata. Install with `uv add phlo-loki`. Sup
 
 ## phlo-mcp
 
-Provides the MCP server, tools, prompts, and package documentation resources. Install with `uv add phlo-mcp`. Support tier: preview.
+Provides the MCP server, tools, prompts, and package documentation resources. Install with `uv add phlo-mcp`. Support tier: supported optional.
 
 **Enable:** Enable the MCP service through its service definition. **Settings:** Configure the endpoint and client authentication in the service settings. MCP exposes read-only project and runtime resources and does not run assets.
 
@@ -306,7 +306,7 @@ Provides Prometheus metrics service metadata. Install with `uv add phlo-promethe
 
 ## phlo-rustfs
 
-Provides RustFS object-storage integration and service metadata. Install with `uv add phlo-rustfs`. Support tier: preview. Settings class: `RustfsSettings`. Services: `rustfs`, `rustfs-setup`.
+Provides RustFS object-storage integration and service metadata. Install with `uv add phlo-rustfs`. Support tier: supported optional. Settings class: `RustfsSettings`. Services: `rustfs`, `rustfs-setup`.
 
 **Enable:** Run `phlo services add --service rustfs`. **Settings:** Set `RUSTFS_API_PORT`, default `9000`, and `RUSTFS_CONSOLE_PORT`, default `9001`, through `RustfsSettings`. **Runs through Dagster as:** Object storage used by provider assets.
 
@@ -336,7 +336,7 @@ Keeps tables and staged files in an Azure storage container outside the stack, i
 
 ## phlo-superset
 
-Provides Superset BI service metadata and integration. Install with `uv add phlo-superset`. Support tier: preview. Settings class: `SupersetSettings`.
+Provides Superset BI service metadata and integration. Install with `uv add phlo-superset`. Support tier: supported optional. Settings class: `SupersetSettings`.
 
 **Enable:** Run `phlo services add --service superset`. **Settings:** Set `SUPERSET_PORT`, default `8088` in the service manifest. Superset queries published data and is not an asset provider.
 

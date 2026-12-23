@@ -88,6 +88,7 @@ from phlo.plugins.compose.generator import ComposeGenerator
 from phlo.plugins.compose.service_files import prepare_service_files
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.yaml_reader import load_yaml
+from phlo.yaml_writer import dump_yaml
 
 logger = get_logger(__name__)
 
@@ -1067,7 +1068,7 @@ def _render_project_config(config_file: Path, original: dict, config: dict) -> s
         from phlo.config.yaml_blocks import render_changes
 
         return render_changes(text, config)
-    added = yaml.safe_dump({key: config[key] for key in changed}, sort_keys=False)
+    added = dump_yaml({key: config[key] for key in changed})
     return f"{text.rstrip()}\n\n# Local sign-in (development only)\n{added}"
 
 
@@ -1313,13 +1314,13 @@ def _configure_observatory_dev(
     )
     files = {
         config_file: _render_project_config(config_file, original, config),
-        authorization / "roles.yaml": yaml.safe_dump(
+        authorization / "roles.yaml": dump_yaml(
             {
                 "roles": {"admin": {}},
                 "subjects": {"users": {NO_AUTH_USER if no_auth else local_subject(): ["admin"]}},
             }
         ),
-        authorization / "policies.yaml": yaml.safe_dump({"policies": policies}),
+        authorization / "policies.yaml": dump_yaml({"policies": policies}, sort_keys=True),
     }
     if write:
         authorization.mkdir(parents=True, exist_ok=True)

@@ -126,6 +126,41 @@ def test_package_commands_follow_selected_groups_and_full_diff() -> None:
     assert ["make", "lint-ts", "format-ts", "typecheck-ts"] in full
 
 
+def test_quick_run_takes_the_nearest_tests_and_leaves_the_rest_to_ci(tmp_path) -> None:
+    files = {
+        "tests/test_direct.py": "from phlo.cli.output import echo\n",
+        "tests/test_from_parent.py": "from phlo.cli import (\n    contract,\n    output,\n)\n",
+        "tests/test_patches.py": "patch('phlo.cli.output.echo')\n",
+        "tests/test_script.py": "import some_tool\n",
+        "tests/test_guard.py": "for path in ROOT.rglob('*.py'): ...\n",
+        "tests/test_changed.py": "",
+        "tests/test_other.py": "from phlo.cli import outputs, contract\n",
+        "packages/phlo-x/tests/test_manifest.py": "open('service.yaml')\n",
+        "packages/phlo-x/tests/test_scan.py": "root.glob('*')\n",
+    }
+    for name, source in files.items():
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(source)
+    paths = {
+        "src/phlo/cli/output.py",
+        "scripts/some_tool.py",
+        "packages/phlo-x/src/phlo_x/service.yaml",
+        "tests/test_changed.py",
+    }
+    assert check_changed.nearest_tests(paths, tmp_path) == [
+        "packages/phlo-x/tests/test_manifest.py",
+        "tests/test_changed.py",
+        "tests/test_direct.py",
+        "tests/test_from_parent.py",
+        "tests/test_guard.py",
+        "tests/test_patches.py",
+        "tests/test_script.py",
+    ]
+    # Without a change that a test names, the repository scans still run.
+    assert check_changed.nearest_tests(set(), tmp_path) == ["tests/test_guard.py"]
+
+
 def test_dry_run_does_not_execute_and_failures_stop(monkeypatch) -> None:
     monkeypatch.setattr(select_ci, "git_paths", lambda *args, **kw: {"README.md"})
     calls = []

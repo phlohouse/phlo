@@ -75,6 +75,7 @@ from phlo.plugins.compose.service_files import prepare_service_files
 from phlo.plugins.discovery._service_definition import ServiceUpgradePolicy
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.yaml_reader import load_yaml
+from phlo.yaml_writer import dump_yaml
 
 logger = get_logger(__name__)
 
@@ -173,7 +174,7 @@ def _replace_development_identity(root: Path, config: dict) -> dict[str, tuple[b
             ).encode(),
             0o600,
         ),
-        ".phlo/authorization/roles.yaml": (yaml.safe_dump(roles).encode(), 0o600),
+        ".phlo/authorization/roles.yaml": (dump_yaml(roles, sort_keys=True).encode(), 0o600),
         policies: (checked_path(root, policies).read_bytes(), 0o600),
     }
 
@@ -320,7 +321,7 @@ def _candidate(
     if shared and not production:
         rendered, host = split_host_compose(rendered)
         host_overrides = _host_overrides(root, host, files)
-    files[".phlo/docker-compose.yml"] = (yaml.safe_dump(rendered, sort_keys=False).encode(), 0o600)
+    files[".phlo/docker-compose.yml"] = (dump_yaml(rendered).encode(), 0o600)
     check_access_policies(config)
     prepared = prepare_service_files(services, state, user_overrides=overrides)
     for name, (source, content) in prepared.files.items():
@@ -413,13 +414,13 @@ def _host_overrides(root: Path, host: dict, files: dict[str, tuple[bytes, int]])
     path = checked_path(root, name)
     if not path.is_file():
         if host["services"]:
-            files[name] = (yaml.safe_dump(host).encode(), 0o600)
+            files[name] = (dump_yaml(host, sort_keys=True).encode(), 0o600)
         return set()
     current = load_yaml(path.read_text(encoding="utf-8")) or {}
     merged = merge_host_overrides(current, host)
     content = path.read_bytes()
     if merged != current:
-        content = (HOST_OVERRIDES_HEADER + yaml.safe_dump(merged, sort_keys=False)).encode()
+        content = (HOST_OVERRIDES_HEADER + dump_yaml(merged)).encode()
     files[name] = (content, path.stat().st_mode & 0o777)
     return {name}
 

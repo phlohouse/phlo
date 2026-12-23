@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import ast
 import json
+import re
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -22,6 +23,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 ALLOWLIST = Path(__file__).with_name("phlo_env_reads_allowlist.json")
 DYNAMIC_ALLOWLIST = Path(__file__).with_name("phlo_env_dynamic_reads_allowlist.json")
+
+
+_ENVIRONMENT_READER = re.compile(r"\b(?:environ|getenv)\b")
 
 
 def _source_roots() -> list[Path]:
@@ -125,14 +129,22 @@ def _reads(tree: ast.AST) -> Iterator[str]:
             yield name
 
 
+def _files_that_can_read_the_environment() -> Iterator[tuple[str, ast.AST]]:
+    """Parse only files that name an environment reader; parsing all takes ten seconds."""
+    for root in _source_roots():
+        for path in sorted(root.rglob("*.py")):
+            source = path.read_text(encoding="utf-8")
+            if _ENVIRONMENT_READER.search(source):
+                yield path.relative_to(ROOT).as_posix(), ast.parse(source)
+
+
 def find_direct_reads() -> dict[str, list[str]]:
     """Map each production source file to the PHLO_* names it reads directly."""
     found: dict[str, list[str]] = {}
-    for root in _source_roots():
-        for path in sorted(root.rglob("*.py")):
-            names = sorted(set(_reads(ast.parse(path.read_text(encoding="utf-8")))))
-            if names:
-                found[path.relative_to(ROOT).as_posix()] = names
+    for path, tree in _files_that_can_read_the_environment():
+        names = sorted(set(_reads(tree)))
+        if names:
+            found[path] = names
     return found
 
 
@@ -157,11 +169,10 @@ def _dynamic_reads(tree: ast.AST) -> Iterator[str]:
 def find_dynamic_reads() -> dict[str, list[str]]:
     """Pin unresolved expressions, not line numbers or runtime secret values."""
     found = {}
-    for root in _source_roots():
-        for path in sorted(root.rglob("*.py")):
-            keys = sorted(set(_dynamic_reads(ast.parse(path.read_text(encoding="utf-8")))))
-            if keys:
-                found[path.relative_to(ROOT).as_posix()] = keys
+    for path, tree in _files_that_can_read_the_environment():
+        keys = sorted(set(_dynamic_reads(tree)))
+        if keys:
+            found[path] = keys
     return found
 
 

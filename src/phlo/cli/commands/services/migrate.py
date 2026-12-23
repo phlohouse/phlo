@@ -19,6 +19,7 @@ from phlo.plugins.compose.artifacts import (
 )
 from phlo.plugins.discovery.services import ServiceDiscovery
 from phlo.yaml_reader import load_yaml
+from phlo.yaml_writer import dump_yaml
 
 _SHARED_FILES = "phlo-runtime"
 
@@ -88,7 +89,7 @@ def _rewrite_compose(content: str, *, shared: bool = True) -> str:
             config["env_file"] = (
                 [rewrite(item) for item in value] if isinstance(value, list) else rewrite(value)
             )
-    return "# Phlo shared layout v1\n" + yaml.safe_dump(compose, sort_keys=False)
+    return "# Phlo shared layout v1\n" + dump_yaml(compose)
 
 
 @click.command("migrate")
@@ -120,7 +121,7 @@ def migrate_cmd(dry_run: bool, includes: tuple[str, ...], output_json: bool = Fa
     validate_development_compose_layers(state)
     rewritten = _rewrite_compose(base.read_text())
     compose, host_compose = split_host_compose(load_yaml(rewritten))
-    rewritten = "# Phlo shared layout v1\n" + yaml.safe_dump(compose, sort_keys=False)
+    rewritten = "# Phlo shared layout v1\n" + dump_yaml(compose)
     moves = _migration_moves(state, project)
     shared = _migration_shared_files(state, project, compose, moves, includes)
     writes = _migration_writes(state, project, rewritten, host_compose, moves, shared)
@@ -248,7 +249,7 @@ def _migration_writes(
     if host_compose.get("services"):
         host_path = state / "overrides/compose.host.yaml"
         _regular_path(host_path, project)
-        host_bytes = yaml.safe_dump(host_compose, sort_keys=False).encode()
+        host_bytes = dump_yaml(host_compose).encode()
         if host_path.exists() and host_path.read_bytes() != host_bytes:
             raise click.ClickException(
                 "Conflicting overrides/compose.host.yaml; reconcile before migrating."

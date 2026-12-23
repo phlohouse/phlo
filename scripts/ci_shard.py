@@ -17,30 +17,46 @@ import pytest
 # Seconds spent in the slowest files on a CI runner, measured on 2026-12-22. They
 # only balance the jobs: a file that is missing or out of date still runs once.
 SLOW_FILES = {
-    "packages/phlo-api/tests/test_asset_operations.py": 43,
-    "packages/phlo-api/tests/test_v1_upload_ingestion.py": 41,
-    "packages/phlo-dagster/tests/test_adapter_assets.py": 48,
-    "packages/phlo-dbos/tests/test_cli.py": 147,
-    "packages/phlo-dbos/tests/test_commands.py": 67,
-    "packages/phlo-dbt/tests/test_asset_full_refresh.py": 49,
+    "packages/phlo-api/tests/test_asset_operations.py": 39,
+    "packages/phlo-api/tests/test_v1_action_availability.py": 15,
+    "packages/phlo-api/tests/test_v1_metrics.py": 19,
+    "packages/phlo-api/tests/test_v1_notebooks_api.py": 29,
+    "packages/phlo-api/tests/test_v1_upload_ingestion.py": 23,
+    "packages/phlo-dagster/tests/test_run_end.py": 12,
+    "packages/phlo-dagster/tests/test_runtime_image_contract.py": 13,
+    "packages/phlo-dagster/tests/test_tagged_materialize.py": 21,
+    "packages/phlo-dbos/tests/test_cli.py": 164,
+    "packages/phlo-dbos/tests/test_commands.py": 69,
+    "packages/phlo-dbos/tests/test_engine.py": 21,
+    "packages/phlo-dbos/tests/test_wap.py": 17,
+    "packages/phlo-dbt/tests/test_adopt.py": 16,
+    "packages/phlo-dbt/tests/test_asset_full_refresh.py": 41,
     "packages/phlo-dbt/tests/test_private_runs.py": 31,
-    "packages/phlo-dbt/tests/test_seeds.py": 51,
-    "packages/phlo-ducklake/tests/test_build_history.py": 30,
-    "packages/phlo-files/tests/test_decorator.py": 44,
-    "packages/phlo-files/tests/test_source.py": 37,
-    "tests/cli/test_cli_services_add.py": 25,
-    "tests/cli/test_cli_services_init.py": 35,
+    "packages/phlo-dbt/tests/test_seeds.py": 56,
+    "packages/phlo-dlt/tests/test_partitioned_sql_arrow.py": 12,
+    "packages/phlo-dlt/tests/test_schema_change.py": 13,
+    "packages/phlo-ducklake/tests/test_build_history.py": 23,
+    "packages/phlo-ducklake/tests/test_change_merge.py": 14,
+    "packages/phlo-ducklake/tests/test_resource.py": 26,
+    "packages/phlo-files/tests/test_decorator.py": 39,
+    "packages/phlo-files/tests/test_parsers.py": 19,
+    "packages/phlo-files/tests/test_source.py": 54,
+    "packages/phlo-iceberg/tests/test_history.py": 22,
+    "packages/phlo-pandera/tests/test_cli_schema_generate_behaviour.py": 29,
+    "tests/cli/test_cli_services_init.py": 33,
     "tests/cli/test_cli_services_start.py": 33,
-    "tests/cli/test_cli_services_upgrade.py": 110,
-    "tests/cli/test_service_file_overrides.py": 20,
-    "tests/observability/test_observe_dagster_e2e.py": 35,
-    "tests/operations/test_grouped_dbt.py": 84,
-    "tests/scripts/test_ci_evidence.py": 36,
-    "tests/security/test_advisor.py": 33,
-    "tests/security/test_query_auth.py": 33,
-    "tests/tooling/test_ci_test_partition.py": 15,
-    "tests/tooling/test_generate_reference_docs.py": 58,
-    "tests/tooling/test_support_manifest.py": 74,
+    "tests/cli/test_cli_services_upgrade.py": 75,
+    "tests/cli/test_service_file_overrides.py": 24,
+    "tests/observability/test_observe_dagster_e2e.py": 14,
+    "tests/operations/test_grouped_dbt.py": 35,
+    "tests/operations/test_table_migration.py": 16,
+    "tests/plugins/test_deprecation_release.py": 24,
+    "tests/scripts/test_ci_evidence.py": 24,
+    "tests/scripts/test_container_security.py": 28,
+    "tests/scripts/test_release_publish.py": 17,
+    "tests/security/test_service_hardening.py": 13,
+    "tests/tooling/test_generate_reference_docs.py": 34,
+    "tests/tooling/test_pr_validation.py": 14,
 }
 PLAN_DIGEST = "shard-plan.sha256"
 _TEST = re.compile(r"^\s*(?:async )?def test", re.MULTILINE)
@@ -63,7 +79,7 @@ def balanced_shards(weights: dict[str, float], count: int) -> dict[str, int]:
 
 def file_weight(name: str, source: str) -> float:
     """Estimate a file's seconds: what was measured, else its import and tests."""
-    return SLOW_FILES.get(name, 1 + 0.1 * len(_TEST.findall(source)))
+    return SLOW_FILES.get(name, 1 + 0.05 * len(_TEST.findall(source)))
 
 
 def plan_files(config: pytest.Config) -> dict[Path, int]:

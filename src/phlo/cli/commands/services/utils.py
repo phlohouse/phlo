@@ -1434,8 +1434,9 @@ def _append_policies(current: str, data: dict, added: list[dict]) -> str:
     import yaml
 
     from phlo.yaml_reader import load_yaml
+    from phlo.yaml_writer import dump_yaml
 
-    entries = yaml.safe_dump(added, sort_keys=False)
+    entries = dump_yaml(added)
     match = re.search(
         r"^policies:[ \t]*\n(?:[ \t]*(?:#.*)?\n)*([ \t]*)- ", current, flags=re.MULTILINE
     )
@@ -1448,7 +1449,7 @@ def _append_policies(current: str, data: dict, added: list[dict]) -> str:
                 return text
         except yaml.YAMLError:
             pass
-    return yaml.safe_dump(data, sort_keys=False)
+    return dump_yaml(data)
 
 
 _DEV_MOUNT_SUFFIX = "/../..:/opt/phlo-dev:rw"

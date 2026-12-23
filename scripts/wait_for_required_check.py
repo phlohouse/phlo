@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Wait until a pull request's required check has passed.
+"""Wait until a pull request's required check has passed and no other one needs a runner.
 
 Optional lanes run this first, so that they do not take runners from the checks
-a merge waits for. A failed required check fails this step too, and the lanes do
+a merge waits for: the pull request's own, its entry in the merge queue, and those
+of other pull requests. A failed required check fails this step too, and the lanes do
 not start: the fix brings a new run. After ``--timeout`` minutes they start anyway.
 """
 
@@ -13,32 +14,43 @@ import json
 import os
 import subprocess
 import time
+from typing import Any
 
 REQUIRED = "pr / required"
+# The workflow that reports it, for pull requests and for the merge queue.
+REQUIRED_WORKFLOW = "pr.yml"
+# A pull request that has just passed takes up to half a minute to enter the queue.
+QUIET_SECONDS = 60
+
+
+def _github(path: str, **fields: str) -> dict[str, Any] | None:
+    """Return GitHub's answer, or None when it did not give one."""
+    command = ["gh", "api", "-X", "GET", f"repos/{os.environ['GITHUB_REPOSITORY']}/{path}"]
+    for name, value in fields.items():
+        command += ["-f", f"{name}={value}"]
+    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    if result.returncode:
+        print(f"GitHub did not answer; trying again. {result.stderr.strip()}", flush=True)
+        return None
+    return json.loads(result.stdout)
 
 
 def required_check_conclusion(sha: str) -> str | None:
     """Return the result of this commit's newest required check once it has completed."""
-    result = subprocess.run(
-        [
-            "gh",
-            "api",
-            "-X",
-            "GET",
-            f"repos/{os.environ['GITHUB_REPOSITORY']}/commits/{sha}/check-runs",
-            "-f",
-            f"check_name={REQUIRED}",
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if result.returncode:
-        print(f"GitHub did not answer; trying again. {result.stderr.strip()}", flush=True)
+    answer = _github(f"commits/{sha}/check-runs", check_name=REQUIRED)
+    if answer is None:
         return None
-    runs = json.loads(result.stdout)["check_runs"]
-    newest = max(runs, key=lambda run: run["id"], default={"status": None})
+    newest = max(answer["check_runs"], key=lambda run: run["id"], default={"status": None})
     return newest["conclusion"] if newest["status"] == "completed" else None
+
+
+def required_checks_are_running() -> bool:
+    """Whether any pull request or merge queue entry still waits for its required checks."""
+    for status in ("in_progress", "queued"):
+        answer = _github(f"actions/workflows/{REQUIRED_WORKFLOW}/runs", status=status, per_page="1")
+        if answer is None or answer["total_count"]:
+            return True
+    return False
 
 
 def main() -> int:
@@ -59,7 +71,18 @@ def main() -> int:
             "A new push starts them; after a re-run that passes, re-run this job."
         )
         return 1
-    print(f"{REQUIRED} has passed")
+    print(f"{REQUIRED} has passed", flush=True)
+    quiet_since = time.monotonic()
+    while time.monotonic() - quiet_since < QUIET_SECONDS:
+        if time.monotonic() >= deadline:
+            print(
+                "::warning::Required checks are still running; starting the optional lanes anyway"
+            )
+            return 0
+        time.sleep(args.interval)
+        if required_checks_are_running():
+            quiet_since = time.monotonic()
+    print("No required checks are running")
     return 0
 
 

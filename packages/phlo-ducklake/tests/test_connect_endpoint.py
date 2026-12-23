@@ -172,7 +172,7 @@ def test_a_catalogue_and_keys_kept_as_project_secrets_are_described(tmp_path: Pa
     context = ConnectContext(
         project_root=tmp_path,
         config=DUCKLAKE,
-        env={"DUCKLAKE_DATA_PATH": "s3://bucket/lake/", "DUCKLAKE_METADATA_SCHEMA": "ducklake"},
+        env={"DUCKLAKE_CATALOG": "sqlite:old.sqlite", "DUCKLAKE_DATA_PATH": "s3://bucket/lake/"},
     )
     endpoint = DuckLakeConnectEndpoint().describe(context)
     assert endpoint is not None

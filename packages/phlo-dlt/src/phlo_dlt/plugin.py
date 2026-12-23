@@ -45,6 +45,7 @@ Example:
 from __future__ import annotations
 
 import os
+import sys
 from collections.abc import Callable, Iterable, Mapping
 from contextlib import contextmanager
 from pathlib import Path
@@ -191,9 +192,10 @@ class DltAssetProvider(AssetProviderPlugin):
 
     def get_assets(self) -> Iterable[AssetSpec]:
         """Return all assets registered through the ``@phlo_ingestion`` decorator."""
-        from phlo_dlt.decorator import get_ingestion_assets
-
-        return get_ingestion_assets()
+        # Loading the decorator loads dlt, which takes seconds. A project that has
+        # not loaded it has registered nothing with it.
+        decorator = sys.modules.get("phlo_dlt.decorator")
+        return decorator.get_ingestion_assets() if decorator else []
 
     def get_checks(self) -> Iterable[AssetCheckSpec]:
         """Return no checks; asset checks attach to individual assets, not providers."""
@@ -206,9 +208,8 @@ class DltAssetProvider(AssetProviderPlugin):
         Called during plugin reload or testing scenarios.
 
         """
-        from phlo_dlt.decorator import clear_ingestion_assets
-
-        clear_ingestion_assets()
+        if decorator := sys.modules.get("phlo_dlt.decorator"):
+            decorator.clear_ingestion_assets()
 
 
 class DLTIngestionProvider(IngestionProviderPlugin):

@@ -16,6 +16,7 @@ import re
 import sys
 import tomllib
 from collections.abc import Callable
+from functools import cache, lru_cache
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -140,8 +141,7 @@ def provider_core_compatibility_errors(repo_root: Path) -> list[str]:
     expected = provider_core_requirement(repo_root)
     errors: list[str] = []
     for path in sorted((repo_root / "packages").glob("*/pyproject.toml")):
-        with path.open("rb") as handle:
-            project = tomllib.load(handle)["project"]
+        project = _load_toml(path)["project"]
         requirements = [
             requirement
             for requirement in project.get("dependencies", [])
@@ -237,23 +237,39 @@ def _schema_errors(
 def _package_inventory() -> dict[str, Path]:
     packages = {"phlo": ROOT / "pyproject.toml"}
     for path in sorted((ROOT / "packages").glob("*/pyproject.toml")):
-        with path.open("rb") as handle:
-            packages[tomllib.load(handle)["project"]["name"]] = path
+        packages[_load_toml(path)["project"]["name"]] = path
     return packages
 
 
 def _package_owner_for_path(path: Path, packages: dict[str, Path]) -> str | None:
     """Return the most specific package whose root contains a discovered path."""
+    owners = _package_owners(tuple(packages.items()))
     resolved_path = path.resolve()
-    candidates: list[tuple[int, str]] = []
-    for package_name, pyproject_path in packages.items():
-        package_root = pyproject_path.parent.resolve()
-        try:
-            resolved_path.relative_to(package_root)
-        except ValueError:
-            continue
-        candidates.append((len(package_root.parts), _normalise_package_name(package_name)))
-    return max(candidates)[1] if candidates else None
+    for root in (resolved_path, *resolved_path.parents):
+        if root in owners:
+            return owners[root]
+    return None
+
+
+@lru_cache(maxsize=8)
+def _package_owners(packages: tuple[tuple[str, Path], ...]) -> dict[Path, str]:
+    """Map each package's root to its name; every service of every check asks for it."""
+    owners: dict[Path, str] = {}
+    for package_name, pyproject_path in packages:
+        root = pyproject_path.parent.resolve()
+        owners[root] = max(owners.get(root, ""), _normalise_package_name(package_name))
+    return owners
+
+
+def _load_toml(path: Path) -> dict[str, Any]:
+    """Read a TOML file once for as long as it does not change."""
+    status = path.stat()
+    return _parse_toml(path, status.st_mtime_ns, status.st_size)
+
+
+@cache
+def _parse_toml(path: Path, _modified: int, _size: int) -> dict[str, Any]:
+    return tomllib.loads(path.read_text(encoding="utf-8"))
 
 
 def _is_companion_service_yaml(filename: str) -> bool:
@@ -283,8 +299,7 @@ def _service_image_reference(path: Path) -> str | None:
 
 
 def _registered_service_plugins(pyproject_path: Path) -> dict[str, str]:
-    with pyproject_path.open("rb") as handle:
-        project = tomllib.load(handle)["project"]
+    project = _load_toml(pyproject_path)["project"]
     return project.get("entry-points", {}).get("phlo.plugins.services", {})
 
 
@@ -746,8 +761,7 @@ def _release_set_package_errors(ctx: _ManifestContext) -> list[str]:
         path = ctx.package_inventory.get(package)
         if path is None:
             continue
-        with path.open("rb") as handle:
-            declared_version = tomllib.load(handle)["project"]["version"]
+        declared_version = _load_toml(path)["project"]["version"]
         if version != declared_version:
             errors.append(
                 f"release_set package {package!r} version {version!r} does not match {path.relative_to(ctx.repo_root)}"
@@ -865,8 +879,7 @@ def _lockstep_errors(ctx: _ManifestContext) -> list[str]:
     for entry in ctx.manifest["release_set"]["packages"]:
         path = ctx.package_inventory.get(entry["name"])
         if path is not None:
-            with path.open("rb") as handle:
-                projects[entry["name"]] = tomllib.load(handle)["project"]
+            projects[entry["name"]] = _load_toml(path)["project"]
     return lockstep_errors(ctx.manifest["current_release"]["version"], projects)
 
 
@@ -1156,8 +1169,7 @@ def _load_root_project(repo_root: Path) -> dict[str, Any]:
 def _package_inventory_at(repo_root: Path) -> dict[str, Path]:
     packages = {"phlo": repo_root / "pyproject.toml"}
     for path in sorted((repo_root / "packages").glob("*/pyproject.toml")):
-        with path.open("rb") as handle:
-            packages[tomllib.load(handle)["project"]["name"]] = path
+        packages[_load_toml(path)["project"]["name"]] = path
     return packages
 
 

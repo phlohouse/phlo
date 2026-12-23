@@ -60,7 +60,7 @@ Phlo stops at the first day that fails. Add `--keep-going` to try the rest anywa
 
 Some data has no days, such as a list of countries. Use `partitioned=False` for it, and leave out `--partition`. See [Data intervals](../guides/data-intervals.md) to load records by when they changed.
 
-dbt models are loaded by day too. dbt seeds, which are small CSV files kept with the project, are not. Phlo loads a seed again only when the file has changed.
+dbt models are loaded by day too. dbt seeds, which are small CSV files kept with the project, are not. Phlo loads a seed again when its file or its dbt settings have changed. With [write-audit-publish](write-audit-publish.md), seeds load every time.
 
 ## Backfills
 

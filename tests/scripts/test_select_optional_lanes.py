@@ -167,17 +167,31 @@ UNFINISHED_RERUN = (
 )
 
 
+IDLE = [0]
+
+
 @pytest.mark.parametrize(
-    "answers,polls,code,message",
+    "checks,running,seconds,code,message",
     [
-        (["[]", RUNNING, PASSED], 3, 0, "has passed"),
-        ([RUNNING, FAILED_THEN_RERUN], 2, 1, "::error::"),
-        ([UNFINISHED_RERUN, None], 9, 0, "::warning::"),
+        (["[]", RUNNING, PASSED], IDLE, 90, 0, "No required checks are running"),
+        # The merge queue's run, or another pull request's, appears and then finishes.
+        ([PASSED], [0, 1, 1, 0], 105, 0, "No required checks are running"),
+        ([PASSED], [1], 120, 0, "::warning::"),
+        ([PASSED], [None], 120, 0, "::warning::"),
+        ([RUNNING, FAILED_THEN_RERUN], IDLE, 15, 1, "::error::"),
+        ([UNFINISHED_RERUN, None], IDLE, 120, 0, "::warning::"),
     ],
-    ids=["passed", "newest-failed", "unfinished-then-unreachable"],
+    ids=[
+        "passed",
+        "merge-queue-first",
+        "always-busy",
+        "runs-unreachable",
+        "newest-failed",
+        "unfinished-then-unreachable",
+    ],
 )
-def test_optional_lanes_start_once_the_newest_required_check_has_passed(
-    monkeypatch, capsys, answers, polls, code, message
+def test_optional_lanes_start_once_no_required_check_needs_a_runner(
+    monkeypatch, capsys, checks, running, seconds, code, message
 ) -> None:
     spec = importlib.util.spec_from_file_location(
         "wait_for_required_check", ROOT / "scripts/wait_for_required_check.py"
@@ -185,15 +199,18 @@ def test_optional_lanes_start_once_the_newest_required_check_has_passed(
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    calls = []
     clock = [0.0]
+    left = {"check-runs": list(checks), "in_progress": list(running)}
 
     def run(command, **_kwargs):
-        answer = answers[min(len(calls), len(answers) - 1)]
-        calls.append(command)
-        failed = answer is None
-        body = "" if failed else f'{{"check_runs": {answer}}}'
-        return subprocess.CompletedProcess(command, int(failed), body, "502" if failed else "")
+        if "status=queued" in command:
+            return subprocess.CompletedProcess(command, 0, '{"total_count": 0}', "")
+        kind = "check-runs" if command[4].endswith("check-runs") else "in_progress"
+        answer = left[kind].pop(0) if len(left[kind]) > 1 else left[kind][0]
+        if answer is None:
+            return subprocess.CompletedProcess(command, 1, "", "502")
+        name = "check_runs" if kind == "check-runs" else "total_count"
+        return subprocess.CompletedProcess(command, 0, f'{{"{name}": {answer}}}', "")
 
     def sleep(seconds: float) -> None:
         clock[0] += seconds
@@ -203,5 +220,13 @@ def test_optional_lanes_start_once_the_newest_required_check_has_passed(
     monkeypatch.setattr(module, "time", SimpleNamespace(monotonic=lambda: clock[0], sleep=sleep))
     monkeypatch.setattr(sys, "argv", ["wait", "a" * 40, "--timeout", "2", "--interval", "15"])
     assert module.main() == code
-    assert len(calls) == polls
+    assert clock[0] == seconds
     assert message in capsys.readouterr().out
+
+
+def test_waiting_jobs_may_read_checks_and_runs() -> None:
+    """Without either permission GitHub refuses, and every wait would last its full hour."""
+    for name, job in (("optional-checks.yml", "wait"), ("release-rehearsal.yml", "select")):
+        permissions = yaml.safe_load((WORKFLOWS / name).read_text())["jobs"][job]["permissions"]
+        assert permissions["checks"] == permissions["actions"] == "read"
+    assert (WORKFLOWS / "pr.yml").exists()

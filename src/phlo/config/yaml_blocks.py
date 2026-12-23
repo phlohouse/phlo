@@ -16,6 +16,7 @@ from typing import Any
 import yaml
 
 from phlo.yaml_reader import load_yaml
+from phlo.yaml_writer import dump_yaml
 
 _MISSING = object()
 _KEY = re.compile(r"""^(?P<indent>[ ]*)(?P<key>"[^"]*"|'[^']*'|[^\s#'"][^:#]*?)[ ]*:(?:[ ]|$)""")
@@ -28,9 +29,7 @@ def replace_top_level_block(text: str, key: str, value: dict[str, Any] | None) -
     """
     lines = text.splitlines()
     start = next((i for i, line in enumerate(lines) if line.startswith(f"{key}:")), None)
-    rendered = (
-        yaml.safe_dump({key: value}, sort_keys=False).rstrip("\n").splitlines() if value else []
-    )
+    rendered = dump_yaml({key: value}).rstrip("\n").splitlines() if value else []
     if start is None:
         if not rendered:
             return text
@@ -80,11 +79,11 @@ class _CannotEdit(Exception):
 
 
 def _dump(value: Mapping[str, Any]) -> str:
-    return yaml.safe_dump(dict(value), sort_keys=False)
+    return dump_yaml(dict(value))
 
 
 def _render(key: str, value: Any, indent: int) -> list[str]:
-    rendered = yaml.safe_dump({key: value}, sort_keys=False).rstrip("\n").splitlines()
+    rendered = dump_yaml({key: value}).rstrip("\n").splitlines()
     return [" " * indent + line for line in rendered]
 
 
