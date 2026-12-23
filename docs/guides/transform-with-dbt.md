@@ -1,12 +1,12 @@
 # Transform with dbt
 
-A dbt model is a SQL query that dbt saves as a table or view. This guide adds one that cleans up the `events` table from [Build your first pipeline](../getting-started/first-pipeline.md), then runs it and reads the result.
+A dbt model is a SQL query that dbt saves as a table or view. This guide adds a first model to a project, runs it and reads the result.
 
 In Phlo you run models with `phlo materialize`, not with dbt's own commands. Each model appears in Dagster next to the table it reads, and dbt tests run as checks after it.
 
 ## Before you start
 
-You need the `my-lakehouse` project from [Build your first pipeline](../getting-started/first-pipeline.md), with its services running and `dlt_events` loaded at least once.
+You need a project with its services running, and a table to read from. The example reads `raw.events`, which the load `dlt_events` writes. It has the columns `event_id`, `name` and `value`. Put your own names in their place. A puddle or a pond builds its models with [Phlo Transform](transform-with-phlo-transform.md), unless you create the project with `phlo init --transform dbt`. On a puddle or a pond, [two commands differ](index.md#about-the-examples).
 
 To bring in a dbt project you already run on a warehouse, see [Adopt a dbt project](adopt-a-dbt-project.md).
 
@@ -139,7 +139,6 @@ The commands `phlo dbt run` and `phlo dbt test` also exist. Use them only to deb
 
 ## 7. Read the result
 
-
 ```bash
 uv run phlo tables list
 uv run phlo trino query "select event_id, name, value from iceberg.raw.event_summary limit 10"
@@ -166,7 +165,7 @@ Each model then waits for the tables it reads, and is not built if one of them f
 
 - [Try a model change before it goes live](try-a-model-change.md) to see which rows and columns an edit changes.
 - [Adopt a dbt project](adopt-a-dbt-project.md) to move an existing dbt project in.
-- [Ingest data](ingest-data.md) for the raw table used by this model.
+- [Write a load in Python](ingest-data.md) for the raw table used by this model.
 - [Add quality checks](add-quality-checks.md) for checks on ingestion assets.
 - [Choose your stack](choose-your-stack.md) for query-engine and transformation packages.
 - [Packages](../reference/packages.md) for `phlo-dbt` support details.

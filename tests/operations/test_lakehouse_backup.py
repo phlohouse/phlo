@@ -62,11 +62,12 @@ class FakeStack:
         self.calls.append(("start", names))
         self._running = sorted({*self._running, *names})
 
+    #: Down once started again. Before that, everything that runs answers.
     unready: tuple[str, ...] = ()
 
     def wait_healthy(self, services, timeout: float) -> list[str]:
         self.calls.append(("wait", tuple(services)))
-        return [name for name in services if name in self.unready]
+        return [name for name in services if timeout and name in self.unready]
 
     def up(self, services, *, wait: bool = True) -> None:
         names = tuple(services)
@@ -216,6 +217,7 @@ def test_create_quiesces_writers_then_starts_exactly_them_again(tmp_path, fake_p
     stack, result = _backup(tmp_path, ["dagster", "minio", "postgres"])
 
     assert [c for c in stack.calls if c[0] != "run"] == [
+        ("wait", ("dagster", "minio")),
         ("stop", ("dagster", "minio")),
         ("start", ("dagster", "minio")),
         ("wait", ("dagster", "minio")),
@@ -513,9 +515,11 @@ def test_restore_stops_everything_restores_and_recreates_what_ran(tmp_path, fake
     )
 
     assert stack.calls == [
+        ("wait", ("dagster", "minio", "postgres")),
         ("stop", ("dagster", "minio", "postgres")),
         ("up", ("postgres",)),
         ("up", ("dagster", "minio", "postgres")),
+        ("wait", ("dagster", "minio", "postgres")),
     ]
     assert stack.reloads == 1
     assert fake_parts["restored"] == ["volumes", "postgres"]

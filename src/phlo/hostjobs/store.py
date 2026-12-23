@@ -19,13 +19,14 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from phlo.hostjobs.kinds import checked, shown, written
+from phlo.hostjobs.kinds import KINDS, checked, shown, written
 from phlo.hostjobs.shared_folder import held_folder, read_file
 
 REQUESTS = Path(".phlo") / "state" / "host-jobs"
 RECORDS = Path(".phlo") / "host-jobs"
 LEAVE = "leave"
 _ALIVE_WITHIN = timedelta(seconds=15)
+_LOOK_AGAIN_AFTER = timedelta(seconds=60)
 _MAX_REQUEST_BYTES = 256 * 1024
 _ID = r"^[0-9a-f]{32}$"
 
@@ -125,8 +126,46 @@ def find(root: Path, job_id: str) -> Job | None:
     return _record(root / RECORDS / f"{job_id}.json") or waiting
 
 
+def looks(kind: str) -> bool:
+    """Whether a kind only reads, for a page that is open."""
+    return kind in KINDS and KINDS[kind].looks
+
+
+def look(root: Path, kind: str, details: dict[str, Any], asked_by: str) -> tuple[Job | None, bool]:
+    """The newest answer to a look, and whether the host is looking again.
+
+    Asks for another look when the answer is a minute old, or when something
+    changed the lakehouse after it.
+    """
+    wanted = shown(checked(kind, details)[1])
+    jobs = everything(root)
+    same = [job for job in jobs if job.kind == kind and job.details == wanted]
+    answer = next((job for job in same if job.state in OVER), None)
+    if any(job.state not in OVER for job in same):
+        return answer, True
+    state = helper_state(root)
+    if state is None or not state.is_there:
+        return answer, False
+    changed = max(
+        (job.finished_at for job in jobs if job.finished_at and not looks(job.kind)), default=None
+    )
+    if (
+        answer is not None
+        and datetime.now(UTC) - answer.asked_at < _LOOK_AGAIN_AFTER
+        and (changed is None or answer.asked_at > changed)
+    ):
+        return answer, False
+    ask(root, kind, details, asked_by)
+    return answer, True
+
+
 def recent(root: Path, limit: int = 50) -> list[Job]:
-    """The newest jobs first."""
+    """The newest jobs first, without the looks of open pages."""
+    return [job for job in everything(root) if not looks(job.kind)][:limit]
+
+
+def everything(root: Path, limit: int = 300) -> list[Job]:
+    """The newest jobs first, looks included."""
     found = {path.stem: _waiting(path) for path in (root / REQUESTS).glob("[0-9a-f]*.json")}
     paths = sorted((root / RECORDS).glob("[0-9a-f]*.json"), key=_modified, reverse=True)
     found.update({path.stem: _record(path) for path in paths[:limit]})
@@ -219,6 +258,15 @@ def was_asked_to_leave(root: Path, process: int) -> bool:
     with contextlib.suppress(OSError):
         return (root / RECORDS / LEAVE).read_text("utf-8") == str(process)
     return False
+
+
+def forget_older_looks(root: Path, job: Job) -> None:
+    """Keep only the newest answer to the same look."""
+    for old in everything(root):
+        same = (old.kind, old.details) == (job.kind, job.details)
+        if same and old.id != job.id and old.state in OVER:
+            for path in (root / RECORDS).glob(f"{old.id}.*"):
+                path.unlink(missing_ok=True)
 
 
 def keep(root: Path, job: Job) -> None:

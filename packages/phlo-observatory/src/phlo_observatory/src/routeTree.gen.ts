@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as HealthzRouteImport } from './routes/healthz'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppBackupsRouteImport } from './routes/_app/backups'
 import { Route as AppBranchesRouteImport } from './routes/_app/branches'
 import { Route as AppConnectRouteImport } from './routes/_app/connect'
 import { Route as AppDatasetsRouteImport } from './routes/_app/datasets'
@@ -26,6 +27,7 @@ import { Route as AppServicesRouteImport } from './routes/_app/services'
 import { Route as AppSourcesRouteImport } from './routes/_app/sources'
 import { Route as AppStagingRouteImport } from './routes/_app/staging'
 import { Route as AppStatesRouteImport } from './routes/_app/states'
+import { Route as AppUpgradesRouteImport } from './routes/_app/upgrades'
 import { Route as AppAssetsIndexRouteImport } from './routes/_app/assets/index'
 import { Route as AppAssetsAssetIdRouteImport } from './routes/_app/assets/$assetId'
 import { Route as AppChangesIndexRouteImport } from './routes/_app/changes/index'
@@ -63,6 +65,11 @@ const HealthzRoute = HealthzRouteImport.update({
 const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBackupsRoute = AppBackupsRouteImport.update({
+  id: '/backups',
+  path: '/backups',
   getParentRoute: () => AppRoute,
 } as any)
 const AppBranchesRoute = AppBranchesRouteImport.update({
@@ -133,6 +140,11 @@ const AppStagingRoute = AppStagingRouteImport.update({
 const AppStatesRoute = AppStatesRouteImport.update({
   id: '/states',
   path: '/states',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppUpgradesRoute = AppUpgradesRouteImport.update({
+  id: '/upgrades',
+  path: '/upgrades',
   getParentRoute: () => AppRoute,
 } as any)
 const AppAssetsIndexRoute = AppAssetsIndexRouteImport.update({
@@ -261,6 +273,7 @@ const AppRunsCausesCauseIdRoute = AppRunsCausesCauseIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/healthz': typeof HealthzRoute
+  '/backups': typeof AppBackupsRoute
   '/branches': typeof AppBranchesRoute
   '/connect': typeof AppConnectRoute
   '/datasets': typeof AppDatasetsRoute
@@ -275,6 +288,7 @@ export interface FileRoutesByFullPath {
   '/sources': typeof AppSourcesRoute
   '/staging': typeof AppStagingRoute
   '/states': typeof AppStatesRoute
+  '/upgrades': typeof AppUpgradesRoute
   '/assets/$assetId': typeof AppAssetsAssetIdRoute
   '/changes/$changeId': typeof AppChangesChangeIdRoute
   '/data-products/$productId': typeof AppDataProductsProductIdRoute
@@ -302,6 +316,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/healthz': typeof HealthzRoute
+  '/backups': typeof AppBackupsRoute
   '/branches': typeof AppBranchesRoute
   '/connect': typeof AppConnectRoute
   '/datasets': typeof AppDatasetsRoute
@@ -316,6 +331,7 @@ export interface FileRoutesByTo {
   '/sources': typeof AppSourcesRoute
   '/staging': typeof AppStagingRoute
   '/states': typeof AppStatesRoute
+  '/upgrades': typeof AppUpgradesRoute
   '/': typeof AppIndexRoute
   '/assets/$assetId': typeof AppAssetsAssetIdRoute
   '/changes/$changeId': typeof AppChangesChangeIdRoute
@@ -346,6 +362,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/healthz': typeof HealthzRoute
+  '/_app/backups': typeof AppBackupsRoute
   '/_app/branches': typeof AppBranchesRoute
   '/_app/connect': typeof AppConnectRoute
   '/_app/datasets': typeof AppDatasetsRoute
@@ -360,6 +377,7 @@ export interface FileRoutesById {
   '/_app/sources': typeof AppSourcesRoute
   '/_app/staging': typeof AppStagingRoute
   '/_app/states': typeof AppStatesRoute
+  '/_app/upgrades': typeof AppUpgradesRoute
   '/_app/': typeof AppIndexRoute
   '/_app/assets/$assetId': typeof AppAssetsAssetIdRoute
   '/_app/changes/$changeId': typeof AppChangesChangeIdRoute
@@ -391,6 +409,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/healthz'
+    | '/backups'
     | '/branches'
     | '/connect'
     | '/datasets'
@@ -405,6 +424,7 @@ export interface FileRouteTypes {
     | '/sources'
     | '/staging'
     | '/states'
+    | '/upgrades'
     | '/assets/$assetId'
     | '/changes/$changeId'
     | '/data-products/$productId'
@@ -432,6 +452,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/healthz'
+    | '/backups'
     | '/branches'
     | '/connect'
     | '/datasets'
@@ -446,6 +467,7 @@ export interface FileRouteTypes {
     | '/sources'
     | '/staging'
     | '/states'
+    | '/upgrades'
     | '/'
     | '/assets/$assetId'
     | '/changes/$changeId'
@@ -475,6 +497,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_app'
     | '/healthz'
+    | '/_app/backups'
     | '/_app/branches'
     | '/_app/connect'
     | '/_app/datasets'
@@ -489,6 +512,7 @@ export interface FileRouteTypes {
     | '/_app/sources'
     | '/_app/staging'
     | '/_app/states'
+    | '/_app/upgrades'
     | '/_app/'
     | '/_app/assets/$assetId'
     | '/_app/changes/$changeId'
@@ -542,6 +566,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/backups': {
+      id: '/_app/backups'
+      path: '/backups'
+      fullPath: '/backups'
+      preLoaderRoute: typeof AppBackupsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/branches': {
@@ -640,6 +671,13 @@ declare module '@tanstack/react-router' {
       path: '/states'
       fullPath: '/states'
       preLoaderRoute: typeof AppStatesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/upgrades': {
+      id: '/_app/upgrades'
+      path: '/upgrades'
+      fullPath: '/upgrades'
+      preLoaderRoute: typeof AppUpgradesRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/assets/': {
@@ -814,6 +852,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppBackupsRoute: typeof AppBackupsRoute
   AppBranchesRoute: typeof AppBranchesRoute
   AppConnectRoute: typeof AppConnectRoute
   AppDatasetsRoute: typeof AppDatasetsRoute
@@ -828,6 +867,7 @@ interface AppRouteChildren {
   AppSourcesRoute: typeof AppSourcesRoute
   AppStagingRoute: typeof AppStagingRoute
   AppStatesRoute: typeof AppStatesRoute
+  AppUpgradesRoute: typeof AppUpgradesRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAssetsAssetIdRoute: typeof AppAssetsAssetIdRoute
   AppChangesChangeIdRoute: typeof AppChangesChangeIdRoute
@@ -856,6 +896,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppBackupsRoute: AppBackupsRoute,
   AppBranchesRoute: AppBranchesRoute,
   AppConnectRoute: AppConnectRoute,
   AppDatasetsRoute: AppDatasetsRoute,
@@ -870,6 +911,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSourcesRoute: AppSourcesRoute,
   AppStagingRoute: AppStagingRoute,
   AppStatesRoute: AppStatesRoute,
+  AppUpgradesRoute: AppUpgradesRoute,
   AppIndexRoute: AppIndexRoute,
   AppAssetsAssetIdRoute: AppAssetsAssetIdRoute,
   AppChangesChangeIdRoute: AppChangesChangeIdRoute,

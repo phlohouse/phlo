@@ -1,6 +1,6 @@
 # Add quality checks
 
-Phlo can check new rows before it writes them, and check the table afterwards. This guide adds both to the `dlt_events` asset from [Build your first pipeline](../getting-started/first-pipeline.md), then makes each one fail so that you know what failure looks like.
+Phlo can check new rows before it writes them, and check the table afterwards. This guide adds both to a load you already have, then makes one fail so that you know what it looks like.
 
 | You want to | Use | Runs |
 | --- | --- | --- |
@@ -9,9 +9,13 @@ Phlo can check new rows before it writes them, and check the table afterwards. T
 | Check the stored table | `@phlo.quality.rules` | After the write |
 | Check a dbt model | A dbt test. See [Transform with dbt](transform-with-dbt.md#4-add-a-dbt-test) | After the model is built |
 
+## Before you start
+
+You need a project with at least one load in it. The examples check the table `raw.events`, which the load `dlt_events` writes. It has the columns `event_id`, `id`, `name` and `value`. Put your own names in their place. On a puddle or a pond, [two commands differ](index.md#about-the-examples).
+
 ## 1. Constrain the columns
 
-Open `workflows/schemas/csv.py` and add constraints to the fields:
+Open the file with your table's schema, here `workflows/schemas/csv.py`, and add constraints to the fields:
 
 ```python
 from __future__ import annotations
@@ -32,7 +36,7 @@ class EventsSchema(pa.DataFrameModel):
 
 ## 2. Check the batch as a whole
 
-A rule that needs several rows, or your own logic, is a function. It receives the batch as a pandas DataFrame and returns `None` to pass or a message to fail. In `workflows/ingestion/csv/events.py`:
+A rule that needs several rows, or your own logic, is a function. It receives the batch as a pandas DataFrame and returns `None` to pass or a message to fail. Add it to the file with the load, here `workflows/ingestion/csv/events.py`, and name it in the decorator:
 
 ```python
 def total_is_plausible(frame: pd.DataFrame) -> str | None:
@@ -109,13 +113,7 @@ uv run phlo logs --run RUN_ID
 
 ## 5. Watch one fail
 
-Add a bad row to `data/events.csv`:
-
-```text
-3,gamma,-5
-```
-
-Run the partition again. The run stops before the write, so the table keeps its good rows:
+A check that has never failed may not check anything, so break a rule on purpose. The easiest way is to make the rule wrong for a moment. Change `ge=0` to `ge=1000` and run the same day again. The run stops before the write, so the table keeps its good rows:
 
 ```text
 dlt_events  failed
@@ -126,7 +124,7 @@ Cause  PanderaContractValidationError: ... (not retried: the same input fails th
        did not run: write
 ```
 
-Remove the row before you continue. In Dagster at `http://localhost:10006`, the **Checks** pane of `dlt_events` keeps the history of every check.
+Change the rule back before you continue. In Dagster at `http://localhost:10006`, the **Checks** pane of `dlt_events` keeps the history of every check.
 
 ## Choose whether a failure stops the run
 
@@ -141,6 +139,6 @@ Checks on the stored table run after the rows are written, so a failure stops la
 
 ## Related
 
-- [Ingest data](ingest-data.md) for the asset these checks belong to.
+- [Write a load in Python](ingest-data.md) for the asset these checks belong to.
 - [Quality checks](../reference/quality-checks.md) for every check class and parameter.
 - [Send alerts](send-alerts.md) to hear about a failed check.

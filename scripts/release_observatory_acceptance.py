@@ -49,6 +49,8 @@ ROUTES = {
     "runs": "All runs",
     "logs": "Logs",
     "services": "Services",
+    "upgrades": "Upgrades",
+    "backups": "Backups",
     "pipelines": "Jobs and schedules",
     "query": "Query",
     "models": "Models",

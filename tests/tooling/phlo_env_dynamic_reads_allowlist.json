@@ -5,6 +5,9 @@
   "src/phlo/cli/commands/services/processes.py": [
     "key.strip()"
   ],
+  "src/phlo/cli/contract.py": [
+    "JSON_LINES_ENV"
+  ],
   "src/phlo/config/secret_references.py": [
     "name"
   ],

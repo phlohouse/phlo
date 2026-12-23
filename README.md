@@ -70,7 +70,7 @@ While the stack is running, Observatory is at <http://localhost:3001> and Dagste
 
 `phlo services init` generates a random password for every service into `.phlo/secrets/.env`, which Git ignores; read one with `phlo secrets get NAME`. To commit them with the project, encrypt them with SOPS and age: `phlo secrets encrypt` (see [Manage secrets](docs/guides/manage-secrets.md)). There are no default credentials. In development, Observatory has no sign-in: every request on loopback acts as the local `dev_user`, with rights to materialize, run jobs, use branches and upload data. `phlo services init --auth` puts every web UI and the API behind sign-in instead, with a bundled identity provider and a generated account; for a shared deployment, point sign-in at your own identity provider. See [Secure the stack](docs/guides/secure-the-stack.md). Behind a TLS-inspecting proxy, put its CA certificate in `.phlo/certs/` as a `.crt` file and the service images trust it.
 
-The [first pipeline tutorial](docs/getting-started/first-pipeline.md) walks through the same steps, including breaking the schema on purpose to watch a run get blocked. `phlo init --list-templates` shows the other starters: `minimal` (the default), `api-ingestion`, `basic` and `dbt-medallion` (dbt), `sling-replication`, and `observability-demo`.
+[Try Phlo in ten minutes](docs/getting-started/first-pipeline.md) walks through the same steps, including breaking the schema on purpose to watch a run get blocked. `phlo init --list-templates` shows the other starters: `minimal` (the default), `api-ingestion`, `basic` and `dbt-medallion` (dbt), `sling-replication`, and `observability-demo`.
 
 ## What you get
 
@@ -152,7 +152,7 @@ Phlo is not validated for GxP or other regulated use. Regulated mode and evidenc
 
 ## Documentation
 
-- [Install](docs/getting-started/install.md) and [build your first pipeline](docs/getting-started/first-pipeline.md)
+- [Install](docs/getting-started/install.md) and [try Phlo in ten minutes](docs/getting-started/first-pipeline.md)
 - [How Phlo works](docs/concepts/how-phlo-works.md) and [write-audit-publish](docs/concepts/write-audit-publish.md)
 - Guides: [ingest data](docs/guides/ingest-data.md), [add quality checks](docs/guides/add-quality-checks.md), [transform with dbt](docs/guides/transform-with-dbt.md), [choose your stack](docs/guides/choose-your-stack.md), [secure the stack](docs/guides/secure-the-stack.md), [back up and restore](docs/guides/back-up-and-restore.md), [upgrade Phlo](docs/guides/upgrade-phlo.md)
 - [Example lakehouses](examples/lakehouses) covering seventeen source and architecture patterns

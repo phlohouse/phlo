@@ -1,6 +1,8 @@
-# Build your first pipeline
+# Try Phlo in ten minutes
 
-In this tutorial you load a CSV file into a table and query it. You create a project, start the services it needs, run the load for one day, and read the rows back. It takes about ten minutes, most of it waiting for containers to start.
+You load a CSV file into a table and query it. You create a project, start the services it needs, run the load for one day, and read the rows back. It takes about ten minutes, most of it waiting for containers to start.
+
+This page is for people who have built data pipelines before. If you have not, take [the course](../learn/index.md) instead: it explains more, and does not need Docker.
 
 Before you start, [check that Phlo runs](install.md) and that Docker is running.
 
@@ -14,7 +16,7 @@ cd my-lakehouse
 uv sync
 ```
 
-The project now has its own copy of Phlo. Run every command from here on in the project directory, starting with `uv run`. These are the files you will use in this tutorial:
+The project now has its own copy of Phlo. Run every command from here on in the project directory, starting with `uv run`. These are the files you will use here:
 
 ```text
 my-lakehouse/
@@ -172,7 +174,7 @@ Run the same partition again. The run should fail validation and name the `value
 
 ## Where to go next
 
-- [Ingest data](../guides/ingest-data.md) shows how to pull from a REST API or replicate a database instead of reading a CSV.
-- [Add quality checks](../guides/add-quality-checks.md) shows how to block a bad partition before it is published.
-- [How Phlo works](../concepts/how-phlo-works.md) explains what happened between `phlo materialize` and the table in the catalog.
-- [Learn Phlo by building a lakehouse for a shop](../learn/index.md) is a course that builds a complete project, from the first load to a daily run.
+- **Load your own data** into this project: [from an API](../guides/connect-your-first-api.md), [from files](../guides/load-files.md), or [from something else](../guides/ingest-data.md).
+- **Do another job** in it: the [how-to guides](../guides/index.md) are sorted by what you want to do.
+- **Learn the whole job**, from the first table to a server: [the course](../learn/index.md).
+- **Find out what just happened**: [How Phlo works](../concepts/how-phlo-works.md).

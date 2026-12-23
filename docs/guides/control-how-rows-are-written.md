@@ -1,6 +1,6 @@
 # Control how rows are written
 
-When Phlo loads a row it has seen before, it updates it. Other rows are added. If the columns do not match the schema, the run fails. That suits most sources. This guide shows which argument of `@phlo.ingest.dlt` to set when it does not suit yours. Read [Ingest data](ingest-data.md) first if you do not have an asset yet.
+When Phlo loads a row it has seen before, it updates it. Other rows are added. If the columns do not match the schema, the run fails. That suits most sources. This guide shows which argument of `@phlo.ingest.dlt` to set when it does not suit yours. Read [Write a load in Python](ingest-data.md) first if you do not have an asset yet.
 
 | Your source | What to set |
 | --- | --- |
@@ -305,6 +305,6 @@ A new key gives new codes, so older rows no longer join to newer ones, and you w
 
 ## Related
 
-- [Ingest data](ingest-data.md) for the asset itself, schedules, and backfills.
+- [Write a load in Python](ingest-data.md) for the asset itself, schedules, and backfills.
 - [Evolve a schema](evolve-a-schema.md) to change a table on purpose.
 - [Python API](../reference/python-api.md#phloingestdlt) for every argument and its default.

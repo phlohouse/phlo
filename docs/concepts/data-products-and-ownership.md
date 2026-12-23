@@ -16,7 +16,7 @@ Most tables are steps on the way to something else, and nobody outside your team
 
 ## An example from the shop
 
-Finance asks the shop in the [Learn course](../learn/index.md) for the sales. There are two tables it could give them:
+Finance asks the shop in the [course](../learn/index.md) for the sales. There are two tables it could give them:
 
 | | `gold.fct_sales` | `gold.daily_sales` |
 | --- | --- | --- |

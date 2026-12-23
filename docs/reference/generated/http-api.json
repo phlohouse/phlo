@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 290,
+  "endpoint_count": 291,
   "endpoints": [
     {
       "deprecated": false,
@@ -1232,6 +1232,16 @@
       "operation_id": "v1_host_job_api_v1_host_jobs__job_id__get",
       "path": "/api/v1/host-jobs/{job_id}",
       "summary": "V1 Host Job",
+      "tags": [
+        "v1 host jobs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_host_look_api_v1_host_looks__kind__get",
+      "path": "/api/v1/host-looks/{kind}",
+      "summary": "V1 Host Look",
       "tags": [
         "v1 host jobs"
       ]

@@ -188,6 +188,41 @@ def _format_service_statuses(
     return ", ".join(rendered)
 
 
+def _is_ready(entries: list[ServiceStatus], *, is_job: bool, has_healthcheck: bool) -> bool:
+    """Whether every container of a service meets its declared readiness."""
+    if is_job:
+        ready = [entry.state == "exited" and entry.exit_code == 0 for entry in entries]
+    else:
+        ready = [
+            entry.state == "running" and (not has_healthcheck or entry.health == "healthy")
+            for entry in entries
+        ]
+    return bool(ready) and all(ready)
+
+
+def _not_ready_in_time(
+    project_name: str,
+    timeout_seconds: float,
+    waiting: list[str],
+    statuses: list[ServiceStatus],
+) -> click.ClickException:
+    """Name the services that are not ready, and only those."""
+    rendered = _format_service_statuses(waiting, statuses)
+    logger.error(
+        "services_start_readiness_timeout",
+        project_name=project_name,
+        timeout_seconds=timeout_seconds,
+        services=rendered,
+    )
+    return user_error(
+        f"services did not become ready within {timeout_seconds:g}s: {rendered}. "
+        "Containers were left running for inspection; "
+        "`phlo services logs <service>` shows why a service is not ready.",
+        run="phlo services list",
+        reason_code="services_not_ready",
+    )
+
+
 def _wait_for_services_ready(
     *,
     backend: ContainerBackend,
@@ -216,25 +251,13 @@ def _wait_for_services_ready(
         return sorted(service_names)
     deadline = _readiness_monotonic() + timeout_seconds
     latest: list[ServiceStatus] = []
+    waiting = service_names
     has_observation = False
     while True:
         # Do not replace the last observed state with a no-budget inspection
         # after polling has already reached the readiness deadline.
         if has_observation and _readiness_monotonic() >= deadline:
-            rendered = _format_service_statuses(service_names, latest)
-            logger.error(
-                "services_start_readiness_timeout",
-                project_name=project_name,
-                timeout_seconds=timeout_seconds,
-                services=rendered,
-            )
-            raise user_error(
-                f"services did not become ready within {timeout_seconds:g}s: {rendered}. "
-                "Containers were left running for inspection; "
-                "`phlo services logs <service>` shows why a service is not ready.",
-                run="phlo services list",
-                reason_code="services_not_ready",
-            )
+            raise _not_ready_in_time(project_name, timeout_seconds, waiting, latest)
         observed = _project_service_statuses(backend, project_name, deadline=deadline)
         if observed is None or (not observed and latest and _readiness_monotonic() >= deadline):
             # The inspection ran out of time: it says nothing about the
@@ -246,42 +269,19 @@ def _wait_for_services_ready(
         by_service: dict[str, list[ServiceStatus]] = {}
         for status in latest:
             by_service.setdefault(status.service, []).append(status)
-        ready = True
-        for service in service_names:
-            entries = by_service.get(service, [])
-            if not entries:
-                ready = False
-                break
-            if service in completed_successfully_services:
-                if any(entry.state != "exited" or entry.exit_code != 0 for entry in entries):
-                    ready = False
-                    break
-                continue
-            if any(entry.state != "running" for entry in entries):
-                ready = False
-                break
-            if service in healthcheck_services and any(
-                entry.health != "healthy" for entry in entries
-            ):
-                ready = False
-                break
-        if ready:
+        waiting = [
+            service
+            for service in service_names
+            if not _is_ready(
+                by_service.get(service, []),
+                is_job=service in completed_successfully_services,
+                has_healthcheck=service in healthcheck_services,
+            )
+        ]
+        if not waiting:
             return sorted(service_names)
         if _readiness_monotonic() >= deadline:
-            rendered = _format_service_statuses(service_names, latest)
-            logger.error(
-                "services_start_readiness_timeout",
-                project_name=project_name,
-                timeout_seconds=timeout_seconds,
-                services=rendered,
-            )
-            raise user_error(
-                f"services did not become ready within {timeout_seconds:g}s: {rendered}. "
-                "Containers were left running for inspection; "
-                "`phlo services logs <service>` shows why a service is not ready.",
-                run="phlo services list",
-                reason_code="services_not_ready",
-            )
+            raise _not_ready_in_time(project_name, timeout_seconds, waiting, latest)
         _readiness_sleep(poll_seconds)
 
 

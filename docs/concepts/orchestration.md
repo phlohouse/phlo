@@ -17,7 +17,7 @@ An orchestrator knows what depends on what. It starts the model when the load ha
 
 ## An example from the shop
 
-On the night of 17 March, two things go wrong at the shop from the [Learn course](../learn/index.md): an item has a quantity of -1, and the payment company's file is missing. In the morning, `phlo status` shows:
+On the night of 17 March, two things go wrong at the shop from the [course](../learn/index.md): an item has a quantity of -1, and the payment company's file is missing. In the morning, `phlo status` shows:
 
 ```text
 ASSET            STATE

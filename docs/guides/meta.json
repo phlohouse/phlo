@@ -1,6 +1,7 @@
 {
-  "title": "Guides",
+  "title": "How-to guides",
   "pages": [
+    "index",
     "connect-your-first-api",
     "ingest-data",
     "control-how-rows-are-written",

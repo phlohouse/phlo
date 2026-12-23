@@ -1,6 +1,6 @@
 # Install Phlo
 
-This page gets your machine ready and checks that Phlo runs. When you finish, [build your first pipeline](first-pipeline.md).
+This page gets your machine ready and checks that Phlo runs. When you finish, [try Phlo in ten minutes](first-pipeline.md). [The course](../learn/index.md) does not need this page: its first chapter installs what it uses.
 
 ## Before you start
 
@@ -10,7 +10,7 @@ You need:
 - Docker with Compose v2. On macOS, both Docker Desktop and Colima work. You can also [use Podman](#use-podman-instead-of-docker).
 - 8 GB of RAM and 20 GB of free disk space.
 
-Phlo runs on Linux and macOS, on Intel and ARM machines. Its automated tests run on Linux. On Windows, run it inside WSL 2 and keep your project in the Linux filesystem, for example `~/projects`. Containers are slow and unreliable with files under `/mnt/c`.
+Phlo runs on Linux and macOS, on Intel and ARM machines. Its automated tests run on Linux for every change and on macOS once a day. On Windows, run it inside WSL 2 and keep your project in the Linux filesystem, for example `~/projects`. Containers are slow and unreliable with files under `/mnt/c`.
 
 ## Check that Phlo runs
 
@@ -51,7 +51,7 @@ For a project with fewer packages than the default, replace `phlo[defaults]` in 
 
 ## Use the newest version, before it is released
 
-These docs describe the newest version of Phlo. Some of it is not in a release yet, such as the puddle and pond stacks, running without Docker, and the [Learn course](../learn/index.md). If Phlo does not know a command from these docs, this is the likely reason.
+These docs describe the newest version of Phlo. Some of it is not in a release yet, such as the puddle and pond stacks, running without Docker, and [the course](../learn/index.md). If Phlo does not know a command from these docs, this is the likely reason.
 
 To use the newest version, let uv take Phlo from GitHub. Put the extras you need between the brackets, here the ones for a puddle:
 

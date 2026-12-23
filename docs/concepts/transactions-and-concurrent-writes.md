@@ -16,7 +16,7 @@ A change that happens completely or not at all is called *atomic*. A query that 
 
 ## An example from the shop
 
-The shop in the [Learn course](../learn/index.md) loads 44 items for 17 March, and one of them has a quantity of -1. How many of the 44 are in the table after that load?
+The shop in the [course](../learn/index.md) loads 44 items for 17 March, and one of them has a quantity of -1. How many of the 44 are in the table after that load?
 
 None. The 43 good ones are not there either, and `phlo why` says so in its last line:
 

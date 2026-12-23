@@ -42,6 +42,7 @@ class FakeS3:
         self.puts: list[dict[str, Any]] = []
         self.lock_config: Any = None
         self.encrypted = True
+        self.read_only = False
 
     def bucket_exists(self, name: str) -> bool:
         return name in self.buckets
@@ -60,6 +61,11 @@ class FakeS3:
     def fput_object(self, bucket: str, key: str, path: str, sse=None, retention=None) -> None:
         self.buckets[bucket]["objects"][key] = Path(path).read_bytes()
         self.puts.append({"key": key, "sse": sse, "retention": retention})
+
+    def put_object(self, bucket: str, key: str, data: Any, length: int) -> None:
+        if self.read_only:
+            raise _s3_error("AccessDenied")
+        self.buckets[bucket]["objects"][key] = data.read()
 
     def stat_object(self, bucket: str, key: str) -> Any:
         meta = {"x-amz-server-side-encryption": "AES256"} if self.encrypted else {}
@@ -252,3 +258,12 @@ def test_delete_removes_manifest_first_and_reports_a_locked_set(tmp_path: Path) 
     assert client.buckets["b"]["objects"] == {}
     with pytest.raises(RemoteError):
         store.delete("not-an-id")
+
+
+def test_a_bucket_is_tried_by_writing_to_it_and_nothing_stays() -> None:
+    s3 = FakeS3(bucket_exists=True)
+    assert RemoteStore(_config(), {}, client=s3).try_out() is False
+    assert s3.buckets["b"]["objects"] == {}
+    s3.read_only = True
+    with pytest.raises(RemoteError, match="cannot write to bucket 'b'"):
+        RemoteStore(_config(), {}, client=s3).try_out()

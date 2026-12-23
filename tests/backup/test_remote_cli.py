@@ -42,7 +42,12 @@ def project(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
         "create_backup",
         lambda *a, **k: SimpleNamespace(backup_id=BACKUP_ID, path=set_dir, manifest={}),
     )
+    monkeypatch.setattr(engine, "verify_backup", _whole)
     return set_dir
+
+
+def _whole(path: Path) -> engine.VerifyResult:
+    return engine.VerifyResult(path.name, path, True)
 
 
 def _store(monkeypatch: pytest.MonkeyPatch, store: FakeStore | None) -> None:
@@ -94,3 +99,78 @@ def test_remote_commands_need_configuration(project: Path, monkeypatch) -> None:
     monkeypatch.setattr(remote, "require_store", refuse)
     result = CliRunner().invoke(backup_group, ["list", "--remote"])
     assert result.exit_code != 0 and "no remote destination" in result.output
+
+
+KEYS = "the-access-key\nthe-secret-key\n"
+
+
+@pytest.fixture()
+def bucket(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
+    """A project, and a bucket that says what it was tried with."""
+    import phlo.backup.remote as remote
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "phlo.yaml").write_text("name: demo  # ours\n", encoding="utf-8")
+    seen = SimpleNamespace(env=None, works=True, can_lock=True)
+
+    def try_out(store) -> bool:
+        if not seen.works:
+            raise RemoteError("the key is wrong")
+        return seen.can_lock and store.config.object_lock is not None
+
+    def start(store, config, env, *, progress) -> None:
+        seen.env = {name: env.get(name) for name in (remote.ACCESS_KEY_VAR, remote.SECRET_KEY_VAR)}
+        store.config, store.warnings = config, []
+
+    monkeypatch.setattr(remote.RemoteStore, "__init__", start)
+    monkeypatch.setattr(remote.RemoteStore, "try_out", try_out)
+    return seen
+
+
+ON = ["remote", "on", "--endpoint", "https://s3.example.com", "--bucket", "mine", "--stdin"]
+
+
+def test_a_bucket_that_works_is_kept_with_its_keys_out_of_services(bucket, tmp_path) -> None:
+    from phlo.config.project import load_backup_config
+    from phlo.config.project_secrets import read_project_secrets, service_secrets
+
+    result = CliRunner().invoke(backup_group, [*ON, "--lock-days", "30"], input=KEYS)
+    assert result.exit_code == 0, result.output
+    assert "secret-key" not in result.output
+    remote = load_backup_config(tmp_path).remote
+    assert remote is not None and (remote.bucket, remote.object_lock.days) == ("mine", 30)
+    text = (tmp_path / "phlo.yaml").read_text(encoding="utf-8")
+    assert "# ours" in text and "key" not in text
+    kept = read_project_secrets(tmp_path / ".phlo")
+    assert kept == {
+        "BACKUP_REMOTE_ACCESS_KEY": "the-access-key",
+        "BACKUP_REMOTE_SECRET_KEY": "the-secret-key",
+    }
+    assert service_secrets(kept) == {}
+    assert bucket.env == kept
+
+    off = CliRunner().invoke(backup_group, ["remote", "off"])
+    assert off.exit_code == 0, off.output
+    assert read_project_secrets(tmp_path / ".phlo") == {}
+    assert "backup" not in (tmp_path / "phlo.yaml").read_text(encoding="utf-8")
+
+
+def test_a_bucket_that_does_not_work_changes_nothing(bucket, tmp_path) -> None:
+    from phlo.config.project_secrets import read_project_secrets
+
+    bucket.works = False
+    result = CliRunner().invoke(backup_group, ON, input=KEYS)
+    assert result.exit_code == 1
+    assert "nothing changed: the key is wrong" in result.output
+    assert read_project_secrets(tmp_path / ".phlo") == {}
+    assert (tmp_path / "phlo.yaml").read_text(encoding="utf-8") == "name: demo  # ours\n"
+
+
+def test_a_bucket_without_a_lock_is_not_kept_as_a_locked_one(bucket, tmp_path) -> None:
+    from phlo.config.project import load_backup_config
+
+    bucket.can_lock = False
+    result = CliRunner().invoke(backup_group, [*ON, "--lock-days", "30"], input=KEYS)
+    assert result.exit_code == 1 and "has no lock, so nothing changed" in result.output
+    assert load_backup_config(tmp_path).remote is None
+    assert CliRunner().invoke(backup_group, ON, input=KEYS).exit_code == 0

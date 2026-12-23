@@ -6,7 +6,7 @@ Ask three people for last month's revenue and you may get three numbers. One cou
 
 ## An example from the shop
 
-What did the shop in the [Learn course](../learn/index.md) earn in March? Its sales table gives two answers:
+What did the shop in the [course](../learn/index.md) earn in March? Its sales table gives two answers:
 
 ```sql
 select sum(amount) as sold,

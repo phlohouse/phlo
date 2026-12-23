@@ -31,6 +31,7 @@ from phlo.changes.records import DONE as CHANGES_DONE
 from phlo.config import age_keys, project_secrets, sops_dotenv
 from phlo.config.layout import project_env_paths
 from phlo.config.project_secrets import ENCRYPTED_SECRETS_FILE
+from phlo.hostjobs.store import REQUESTS as HOST_REQUESTS
 
 ARCHIVE_NAME = "files.tar.gz"
 _BASELINE = Path(".phlo/upgrade-baseline.json")
@@ -46,8 +47,12 @@ _PERSONAL_COMPOSE = (Path(".phlo/overrides/compose.yaml"), Path(".phlo/compose.l
 _TOOL_DIRS = frozenset({".cache", ".local"})
 
 
-def _not_cache(member: tarfile.TarInfo) -> tarfile.TarInfo | None:
-    return None if _TOOL_DIRS.intersection(Path(member.name).parts) else member
+def _state(member: tarfile.TarInfo) -> tarfile.TarInfo | None:
+    path = Path(member.name)
+    # A request that waited for the host then must not run when the backup comes back.
+    if HOST_REQUESTS in path.parents or _TOOL_DIRS.intersection(path.parts):
+        return None
+    return member
 
 
 def _generated_files(project_dir: Path) -> set[Path]:
@@ -139,7 +144,7 @@ def backup(stack: ComposeStack, destination: Path) -> dict[str, Any]:
                 recorded.append({"path": relative.as_posix(), "kind": "absent"})
                 continue
             kind = "dir" if absolute.is_dir() else "file"
-            tar.add(absolute, arcname=relative.as_posix(), recursive=True, filter=_not_cache)
+            tar.add(absolute, arcname=relative.as_posix(), recursive=True, filter=_state)
             recorded.append({"path": relative.as_posix(), "kind": kind})
     evidence: dict[str, Any] = {"file": ARCHIVE_NAME, "paths": recorded}
     held = project_secrets.secrets_revision(stack.phlo_dir)

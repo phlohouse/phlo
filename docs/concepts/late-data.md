@@ -6,7 +6,7 @@ Every event has two times: when it happened and when it reached you. They are of
 
 ## An example from the shop
 
-On Monday 17 March, a customer of the shop in the [Learn course](../learn/index.md) orders a kettle for 42.00 on a phone without a signal. The phone sends the order on Wednesday:
+On Monday 17 March, a customer of the shop in the [course](../learn/index.md) orders a kettle for 42.00 on a phone without a signal. The phone sends the order on Wednesday:
 
 ```text
 order_id    7799

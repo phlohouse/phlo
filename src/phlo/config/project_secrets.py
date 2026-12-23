@@ -567,13 +567,15 @@ def update_project_secrets(
 # `phlo secrets rotate` keeps each old value under this prefix until it finishes,
 # so an interrupted rotation can be undone. Services never receive them.
 ROTATION_PREVIOUS_PREFIX = "PHLO_ROTATION_PREVIOUS__"
+# Backups run on the host. A service that could reach their bucket could delete
+# the copies that are there for the day a service is broken into.
+BACKUP_KEYS_PREFIX = "BACKUP_REMOTE_"
+_KEPT_FROM_SERVICES = (ROTATION_PREVIOUS_PREFIX, BACKUP_KEYS_PREFIX)
 
 
 def service_secrets(values: Mapping[str, str]) -> dict[str, str]:
-    """The secrets services receive: ``values`` without a rotation's old values."""
-    return {
-        key: value for key, value in values.items() if not key.startswith(ROTATION_PREVIOUS_PREFIX)
-    }
+    """The secrets services receive: without a rotation's old values and the host's own."""
+    return {key: value for key, value in values.items() if not key.startswith(_KEPT_FROM_SERVICES)}
 
 
 def encrypt_project_secrets(phlo_dir: Path, recipients: Sequence[str] = ()) -> Path:

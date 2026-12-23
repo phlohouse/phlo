@@ -27,7 +27,7 @@ Phlo never changes the type of an existing column by itself. If a number suddenl
 
 ### An example from the shop
 
-The shop in the [Learn course](../learn/index.md) starts to record whether an order came from its website or its app, and tells nobody. That night the load stops:
+The shop in the [course](../learn/index.md) starts to record whether an order came from its website or its app, and tells nobody. That night the load stops:
 
 ```text
 Unexpected columns for raw.orders:

@@ -25,6 +25,7 @@ from typing import IO, Any
 
 from phlo.hostjobs import store
 from phlo.hostjobs.kinds import HostJobKind, checked, shown
+from phlo.hostjobs.lines import JSON_LINES_ENV
 from phlo.hostjobs.usage import Watch
 from phlo.logging import get_logger
 from phlo.process_lock import hold_lock, lock_file, lock_is_free
@@ -103,7 +104,7 @@ class Helper:
 
     def _close_left_open(self) -> None:
         """A job without a process was cut off, by a crash or a reboot."""
-        for job in store.recent(self.root, _KEPT_JOBS):
+        for job in store.everything(self.root, _KEPT_JOBS):
             if job.state == "running":
                 job.state, job.finished_at = "interrupted", datetime.now(UTC)
                 job.said = "The computer or phlo stopped before this was finished."
@@ -153,7 +154,7 @@ class Helper:
             process = subprocess.Popen(
                 [sys.executable, "-m", "phlo", *command.arguments],
                 cwd=self.root,
-                env={**os.environ, JOB_ENV: job.id, "NO_COLOR": "1"},
+                env={**os.environ, JOB_ENV: job.id, JSON_LINES_ENV: "1", "NO_COLOR": "1"},
                 stdin=subprocess.PIPE,
                 stdout=output,
                 stderr=log,
@@ -182,6 +183,8 @@ class Helper:
                 errors = answer.get("errors") or store.lines(self.root, job.id, 3)
                 job.said = "\n".join(map(str, errors)) or f"It ended with exit code {code}."
             store.keep(self.root, job)
+            if running.kind.looks:
+                store.forget_older_looks(self.root, job)
             running.answer.unlink(missing_ok=True)
             logger.info("host_job_finished", job=job.id, kind=job.kind, state=job.state)
 

@@ -14,7 +14,7 @@ A finished table is worth nothing until somebody uses it. People and programs wa
 
 ## An example from the shop
 
-Three people want the sales of the shop in the [Learn course](../learn/index.md), and each gets them in another way:
+Three people want the sales of the shop in the [course](../learn/index.md), and each gets them in another way:
 
 | Who | What they said | What they get |
 | --- | --- | --- |

@@ -2,13 +2,14 @@
 import { Link, createFileRoute, getRouteApi } from '@tanstack/react-router'
 import { z } from 'zod'
 import { getActivityLogs } from '@/lib/data/api/activity'
-import { getHostJobs, getHostServices, isOver } from '@/lib/data/api/host'
+import { getHostJobs, getHostServices } from '@/lib/data/api/host'
 import { memoryShare, servicesNow } from '@/lib/services'
 import { useTimeZone } from '@/lib/time'
 import { useRead } from '@/lib/use-read'
 import { useRefresh } from '@/lib/use-refresh'
 import { memory, number } from '@/lib/words'
 import { LogLines } from '@/components/activity/run-lines'
+import { GoingOn } from '@/components/host/going-on'
 import { useRestart } from '@/components/host/restart'
 import {
   ChangeFacts,
@@ -22,12 +23,11 @@ import {
   PanelUnavailable,
 } from '@/components/phlo/states'
 import { StateMark } from '@/components/ui/marks'
-import { Notice, Said } from '@/components/ui/notice'
+import { Said } from '@/components/ui/notice'
 import { Ready } from '@/components/ui/ready'
 import { ListPad, ListStrip, Split, usePicked } from '@/components/ui/split'
 import { DataTable, RowButton } from '@/components/ui/table'
 import type { Column } from '@/components/ui/table'
-import type { HostJob } from '@/lib/data/api/host'
 import type { ServiceNow } from '@/lib/services'
 import type { Env } from '@/lib/data/types'
 
@@ -81,7 +81,6 @@ function ServicesPage() {
     )
   const working = listed.filter(({ mark }) => mark === 'ok').length
   const jobs = host?.items ?? []
-  const doing = jobs.find((job) => !isOver(job))
   return (
     <>
       <PageHeader
@@ -96,7 +95,7 @@ function ServicesPage() {
         picked={pick !== undefined}
         list={
           <>
-            {doing && !going ? <Going job={doing} /> : null}
+            {going ? null : <GoingOn jobs={jobs} strip />}
             <DataTable
               label="Services"
               frameless
@@ -148,16 +147,6 @@ function ServicesPage() {
       />
       {dialog}
     </>
-  )
-}
-
-function Going({ job }: { job: HostJob }) {
-  const { services } = job.details
-  return (
-    <Notice strip>
-      {job.title}: {job.state === 'waiting' ? 'waiting' : 'going on'} now
-      {Array.isArray(services) ? ` (${services.join(', ')})` : ''}.
-    </Notice>
   )
 }
 

@@ -8,46 +8,18 @@ It puts together tools that already exist, such as dlt for loading, Iceberg for 
 
 ## Start here
 
-1. [Install Phlo](getting-started/install.md). You need Python and Docker.
-2. [Build your first pipeline](getting-started/first-pipeline.md). In about ten minutes you have a project with one table in it.
-
-Then choose:
-
-- **You have not worked with data pipelines before.** Follow the course [Learn Phlo by building a lakehouse for a shop](learn/index.md). You build one complete project and meet each idea when you need it. It starts from an empty folder and does not need Docker, so you can skip the two steps above.
-- **You have, and want to load your own data.** Follow [Connect your first API](guides/connect-your-first-api.md) or [Load files](guides/load-files.md).
-- **You work with a coding agent.** [Use Phlo with coding agents](getting-started/coding-agents.md) shows how to give it these docs and let it use your project.
-
-## Guides
-
-Each guide does one job. They assume that you have finished the first pipeline.
-
-| I want to | Guide |
+| If you | Start with |
 | --- | --- |
-| Load from an API | [Connect your first API](guides/connect-your-first-api.md) |
-| Load from files or a database | [Ingest data](guides/ingest-data.md) |
-| Stop bad rows | [Add quality checks](guides/add-quality-checks.md) |
-| Build new tables with SQL | [Transform with dbt](guides/transform-with-dbt.md) |
-| Change a table's columns | [Evolve a schema](guides/evolve-a-schema.md) |
-| Test my project | [Test a project](guides/test-a-project.md) |
-| Use other tools than the default ones | [Choose your stack](guides/choose-your-stack.md) |
-| Let other programs read my tables | [Expose data](guides/expose-data.md) |
-| Write tables to files and send them to someone | [Export and send files](guides/export-files.md) |
-| Find out why something failed | [Monitor and debug](guides/monitor-and-debug.md) |
-| Look up a `PHLO-` error | [Troubleshoot Phlo errors](guides/troubleshoot-errors.md) |
-| Repair a failed run | [Recover a failed run](guides/recover-a-failed-run.md) |
-| Get a message when something fails | [Send alerts](guides/send-alerts.md) |
-| Make a backup | [Back up and restore](guides/back-up-and-restore.md) |
-| Add sign-in and protect data | [Secure the stack](guides/secure-the-stack.md) |
-| Run Phlo on a server | [Run in production](guides/run-in-production.md) |
-| Move to a newer version | [Upgrade Phlo](guides/upgrade-phlo.md) |
-| Look at complete examples | [Example lakehouses](guides/choose-your-stack.md#complete-projects) |
-| Add something to Phlo | [Write a plugin](guides/write-a-plugin.md) |
+| have not built data pipelines before | [The course](learn/index.md). It starts from an empty folder and does not need Docker. |
+| have built them before | [Install Phlo](getting-started/install.md), then [try it in ten minutes](getting-started/first-pipeline.md). You need Docker. |
+| know Phlo, and have a job to do | [The how-to guides](guides/index.md), sorted by what you want to do |
+| let a coding agent write the code | [Use Phlo with coding agents](getting-started/coding-agents.md) |
 
-## How Phlo works
+[Where to start](getting-started/index.md) says what each part of these docs is for.
 
-These pages explain ideas. They have no steps to follow.
+## Concepts
 
-Each page explains one idea of data engineering with a diagram, and then how Phlo does it.
+Each page explains one idea of data engineering with a diagram, and then how Phlo does it. There are no steps to follow.
 
 | About | Pages |
 | --- | --- |

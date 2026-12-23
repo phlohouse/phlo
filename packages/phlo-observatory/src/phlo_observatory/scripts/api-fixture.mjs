@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { fileTableAnswers } from './file-table-fixture.mjs'
+import { hostAnswers } from './host-fixture.mjs'
 import { modelAnswers } from './models-fixture.mjs'
 import { tableAnswer } from './tables-fixture.mjs'
 
@@ -719,6 +720,7 @@ export function startApiFixture({
   }
   const fileTableAnswer = fileTableAnswers()
   const modelAnswer = modelAnswers()
+  const hostAnswer = hostAnswers()
   const controls = { delayMs: 0, overrides: new Map() }
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://fixture')
@@ -1034,10 +1036,6 @@ export function startApiFixture({
         dagster_location: 'fixture-location',
         nessie_ref: ref,
       },
-      '/api/v1/host-jobs': {
-        helper: { running: true, version: '0.20.0' },
-        items: [],
-      },
       '/api/v1/host-services': {
         seen_at: '2026-10-19T11:00:00Z',
         items: [
@@ -1156,6 +1154,7 @@ export function startApiFixture({
       responses[url.pathname] ??
       fileTableAnswer(req.method, url, env) ??
       modelAnswer(req.method, url, env, body) ??
+      hostAnswer(req.method, url, body) ??
       tableAnswer(url, env, ref)
     if (!response) {
       res

@@ -39,7 +39,7 @@ You can change two of these parts when you create the project, on any stack:
 - `--orchestrator dagster`, `airflow` or `dbos` chooses what runs your loads and schedules.
 - `--transform dbt` or `phlo-transform` chooses what builds your SQL models.
 
-[Run a puddle or a pond](run-a-puddle-or-pond.md) has the steps for the two smaller stacks. [Your first pipeline](../getting-started/first-pipeline.md) uses a lake.
+[Run a puddle or a pond](run-a-puddle-or-pond.md) has the steps for the two smaller stacks. [Try Phlo in ten minutes](../getting-started/first-pipeline.md) uses a lake.
 
 ## Start from an example
 
@@ -50,7 +50,7 @@ uvx --from "phlo[defaults]" phlo init --list-templates
 uvx --from "phlo[defaults]" phlo init demo --template csv-batch
 ```
 
-The template `online-shop` is the project of the [Learn course](../learn/index.md).
+The template `online-shop` is the project of the [course](../learn/index.md).
 
 ### Complete projects
 
