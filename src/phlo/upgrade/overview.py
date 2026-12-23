@@ -152,6 +152,7 @@ def _how_it_went(root: Path, item: dict[str, Any]) -> dict[str, Any]:
         "started_at": journal.steps[0]["at"] if journal.steps else None,
         "finished_at": journal.steps[-1]["at"] if journal.steps else None,
         "error": journal.error,
+        "not_started": journal.not_started,
         "tables_checked": len(journal.table_counts) if journal.table_counts else None,
         "can_go_back": item["state"] in _CAN_GO_BACK,
     }

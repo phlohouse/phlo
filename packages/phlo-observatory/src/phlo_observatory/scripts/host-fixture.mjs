@@ -37,6 +37,7 @@ const upgraded = () => ({
   started_at: now(),
   finished_at: now(),
   error: null,
+  not_started: [],
   tables_checked: 7,
   can_go_back: true,
 })

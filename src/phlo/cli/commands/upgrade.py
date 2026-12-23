@@ -280,7 +280,7 @@ def rollback_cmd(token: str, confirm: str, output_json: bool = False) -> None:
     if output_json:
         _emit(journal.to_dict(), "rolled_back")
         return
-    click.echo(f"\nRolled back to phlo {plan.from_version}.")
+    click.echo(f"\nRolled back to phlo {plan.from_version}. {journal.left_down()}".rstrip())
 
 
 @upgrade_group.command("status", cls=PhloCommand)

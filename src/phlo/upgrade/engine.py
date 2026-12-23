@@ -301,6 +301,9 @@ class UpgradePlan:
         return body
 
 
+_ROLLBACK_SAID = "\nrollback: "
+
+
 @dataclass
 class UpgradeJournal:
     """Durable record of what apply and rollback did, for resuming and reporting."""
@@ -312,6 +315,8 @@ class UpgradeJournal:
     running_services: list[str] = field(default_factory=list)
     # Those that did not answer before, so the upgrade is not judged by them.
     broken_before: list[str] = field(default_factory=list)
+    # Those that did not start again after going back, although everything else is back.
+    not_started: list[str] = field(default_factory=list)
     profiles: list[str] = field(default_factory=list)
     table_counts: dict[str, int] | None = None
     migrations: list[dict[str, Any]] = field(default_factory=list)
@@ -322,10 +327,22 @@ class UpgradeJournal:
     reloads: dict[str, dict[str, Any]] = field(default_factory=dict)
     error: str | None = None
 
+    @property
+    def reason(self) -> str:
+        """Why the upgrade itself did not work, without what a rollback said."""
+        return f"\n{self.error or ''}".split(_ROLLBACK_SAID)[0].strip()
+
+    def left_down(self) -> str:
+        """A sentence about services that did not start after going back, or nothing."""
+        if not self.not_started:
+            return ""
+        return f"Everything is back, but {', '.join(self.not_started)} did not start."
+
     def to_dict(self) -> dict[str, Any]:
         body = asdict(self)
-        if not self.broken_before:
-            del body["broken_before"]
+        for name in ("broken_before", "not_started"):
+            if not body[name]:
+                del body[name]
         return body
 
 
@@ -934,7 +951,7 @@ def _apply_upgrade(
             _rollback(run)
         except Exception as rollback_exc:
             run.journal.state = "rollback_failed"
-            run.journal.error = f"{exc}\nrollback: {rollback_exc}"
+            run.journal.error = f"{exc}{_ROLLBACK_SAID}{rollback_exc}"
             run.save()
             lock.rmdir()
             raise UpgradeError(
@@ -946,7 +963,7 @@ def _apply_upgrade(
         lock.rmdir()
         raise UpgradeError(
             f"upgrade to phlo {plan.to_version} failed and was rolled back to "
-            f"phlo {plan.from_version}:\n{exc}"
+            f"phlo {plan.from_version}:\n{exc}\n{run.journal.left_down()}".rstrip()
         ) from exc
     run.journal.state = "applied"
     run.journal.error = None
@@ -1447,7 +1464,7 @@ def _rollback_upgrade(ctx: UpgradeContext, token: str, *, confirm: str) -> Upgra
         _rollback(run)
     except Exception as exc:
         journal.state = "rollback_failed"
-        journal.error = str(exc)
+        journal.error = f"{journal.reason}{_ROLLBACK_SAID}{exc}".strip()
         run.save()
         raise _as_upgrade_error(exc, "the backup and file snapshot are intact") from exc
     finally:
@@ -1472,12 +1489,32 @@ def _rollback(run: _Run) -> None:
         ctx.backups.restore(ctx.root, journal.backup_id, options=options)
     if journal.running_services:
         run.step("rollback-start", f"Starting the phlo {plan.from_version} stack")
-        _start(ctx, journal.profiles, journal.running_services, journal.broken_before)
-        _verify(ctx, journal)
+        _start_again(run)
     else:
         ctx.stack.stop_all()
     journal.state = "rolled_back"
+    journal.error = journal.reason or None
     run.save()
+
+
+def _start_again(run: _Run) -> None:
+    """Start the stack that was put back.
+
+    Its files and data are in place by now, so a service that does not start is
+    named and does not make going back a failure, unless nothing starts.
+    """
+    ctx, journal = run.ctx, run.journal
+    assert ctx.stack is not None
+    expected = [name for name in journal.running_services if name not in journal.broken_before]
+    try:
+        _start(ctx, journal.profiles, journal.running_services, journal.broken_before)
+    except UpgradeError as exc:
+        journal.not_started = sorted(ctx.stack.wait_healthy(expected, HEALTH_TIMEOUT_SECONDS))
+        if set(journal.not_started) == set(expected):
+            raise
+        ctx.report(str(exc))
+    if not journal.not_started:
+        _verify(ctx, journal)
 
 
 # --------------------------------------------------------------------------- defaults

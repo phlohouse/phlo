@@ -81,6 +81,19 @@ const states: Record<Upgrade['state'], { words: string; tone: Tone }> = {
   rollback_failed: { words: 'Failed, and could not be undone', tone: 'bad' },
 }
 
+function details(upgrade: Upgrade): Array<string> {
+  const { error, not_started: down, state, tables_checked: tables } = upgrade
+  return [
+    ...(error ? [error] : []),
+    ...(down.length
+      ? [`Everything is back, but ${listed(down.map(sentence))} did not start.`]
+      : []),
+    ...(state === 'applied' && !error && tables
+      ? [`${counted(tables, 'table')} checked, with the same rows as before.`]
+      : []),
+  ]
+}
+
 export function outcome(upgrade: Upgrade): {
   words: string
   tone: Tone
@@ -95,11 +108,7 @@ export function outcome(upgrade: Upgrade): {
           tone: 'warn' as const,
         }
       : {}),
-    more:
-      upgrade.error ??
-      (upgrade.state === 'applied' && upgrade.tables_checked
-        ? `${counted(upgrade.tables_checked, 'table')} checked, with the same rows as before.`
-        : null),
+    more: details(upgrade).join('\n') || null,
   }
 }
 

@@ -44,6 +44,7 @@ const upgrade: Upgrade = {
   started_at: now,
   finished_at: now,
   error: null,
+  not_started: [],
   tables_checked: 642,
   can_go_back: true,
 }
@@ -106,5 +107,8 @@ it('says how an upgrade went', () => {
     more: 'trino did not start',
   })
   expect(outcome({ ...upgrade, state: 'rolled_back' }).words).toBe('Undone')
+  expect(
+    outcome({ ...upgrade, state: 'rolled_back', not_started: ['trino'] }).more,
+  ).toBe('Everything is back, but Trino did not start.')
   expect(done([{ ...upgrade, state: 'planned' }, upgrade])).toEqual([upgrade])
 })

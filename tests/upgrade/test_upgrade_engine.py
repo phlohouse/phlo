@@ -1338,6 +1338,35 @@ def test_a_service_that_was_down_before_may_stay_down(ctx, project, stack, world
     assert rollback_upgrade(ctx, plan.token, confirm=plan.token).state == "rolled_back"
 
 
+def test_going_back_names_a_service_that_stays_down(ctx, project, stack, world) -> None:
+    """The files and the data are back, so going back did work."""
+    ctx.get_migrations = list
+    plan = plan_upgrade(ctx)
+    apply_upgrade(ctx, plan.token)
+    stack.unhealthy = ["trino"]
+    world.fail["services start"] = NOT_READY
+
+    journal = rollback_upgrade(ctx, plan.token, confirm=plan.token)
+
+    assert (journal.state, journal.error) == ("rolled_back", None)
+    assert journal.left_down() == "Everything is back, but trino did not start."
+    assert load_journal(project, plan.token).not_started == ["trino"]
+
+
+def test_going_back_fails_when_nothing_starts(ctx, project, stack, world) -> None:
+    ctx.get_migrations = list
+    plan = plan_upgrade(ctx)
+    apply_upgrade(ctx, plan.token)
+    stack.unhealthy = ["dagster", "postgres", "trino"]
+    world.fail["services start"] = NOT_READY
+    with pytest.raises(UpgradeError):
+        rollback_upgrade(ctx, plan.token, confirm=plan.token)
+    assert load_journal(project, plan.token).error.startswith("rollback: ")
+
+    stack.unhealthy = []
+    assert rollback_upgrade(ctx, plan.token, confirm=plan.token).error is None
+
+
 def test_a_failed_start_says_which_service_and_its_last_words(ctx, project, stack, world) -> None:
     ctx.get_migrations = list
     plan = plan_upgrade(ctx)

@@ -49,6 +49,8 @@ const upgradeSchema = z.object({
   started_at: z.string().nullable(),
   finished_at: z.string().nullable(),
   error: z.string().nullable(),
+  // Services that stayed down after going back, though everything else is back.
+  not_started: z.array(z.string()),
   tables_checked: z.number().nullable(),
   can_go_back: z.boolean(),
 })
