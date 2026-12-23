@@ -10,10 +10,6 @@ name: Platform support
 on:
   workflow_call:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - .github/workflows/platform-support.yml
-      - scripts/check_image_platforms.py
 
 permissions:
   contents: read

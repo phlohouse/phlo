@@ -2856,6 +2856,7 @@ async def _materialization_runs(
 ) -> list[dict[str, Any]]:
     """Read the owning job's partition configuration without caller overrides."""
     import yaml
+    from phlo.yaml_reader import load_yaml
 
     runs: list[dict[str, Any]] = []
     for key in keys:
@@ -2878,7 +2879,7 @@ async def _materialization_runs(
             ):
                 raise BackendUnavailableError("Dagster partition run configuration is unavailable.")
             try:
-                config = yaml.safe_load(value["yaml"]) or {}
+                config = load_yaml(value["yaml"]) or {}
             except yaml.YAMLError as exc:
                 raise BadGatewayError(
                     "Dagster returned invalid partition run configuration."

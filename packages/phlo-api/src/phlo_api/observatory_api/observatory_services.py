@@ -26,6 +26,7 @@ import yaml
 from phlo.config.env import load_project_env
 from phlo.infrastructure.config import get_project_name_from_config
 from phlo.plugins.registry_models import RegistryPayloadError, RegistryServiceEntry, parse_registry
+from phlo.yaml_reader import load_yaml
 
 from phlo_api.observatory_api.observatory_metadata import safe_metadata
 from phlo_api.observatory_api.observatory_models import (
@@ -566,7 +567,7 @@ def configured_compose_services(project_root: Path) -> set[str]:
     if not compose_file.exists():
         return set()
     try:
-        payload = yaml.safe_load(compose_file.read_text()) or {}
+        payload = load_yaml(compose_file.read_text()) or {}
     except (OSError, yaml.YAMLError):
         return set()
     if not isinstance(payload, Mapping):
@@ -794,7 +795,7 @@ def service_links_from_compose(
     """Extract port links for a service from the generated compose file."""
     compose_file = project_root / ".phlo" / "docker-compose.yml"
     try:
-        payload = yaml.safe_load(compose_file.read_text()) or {}
+        payload = load_yaml(compose_file.read_text()) or {}
     except (OSError, yaml.YAMLError):
         return []
     services = payload.get("services") if isinstance(payload, Mapping) else {}

@@ -40,6 +40,7 @@ from phlo.config.tls import ca_file, tls_enabled
 from phlo.config.yaml_blocks import render_changes
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
+from phlo.yaml_reader import load_yaml
 
 from phlo_dbt.discovery import read_dbt_project_name
 from phlo_dbt.settings import get_settings as get_dbt_settings
@@ -396,7 +397,7 @@ def resolve_dbt_profile_name(project_dir: Path) -> str:
     if not project_file.exists():
         return DEFAULT_DBT_PROFILE_NAME
     try:
-        payload = yaml.safe_load(project_file.read_text(encoding="utf-8")) or {}
+        payload = load_yaml(project_file.read_text(encoding="utf-8")) or {}
     except Exception:
         return DEFAULT_DBT_PROFILE_NAME
     profile_name = payload.get("profile")
@@ -458,7 +459,7 @@ def _read_existing_profile(profile_path: Path) -> tuple[dict[str, Any], bool] | 
         return None
     generated = text.startswith(_MARKER_PREFIX)
     try:
-        existing = yaml.safe_load(text) or {}
+        existing = load_yaml(text) or {}
     except yaml.YAMLError as exc:
         if generated:
             return {}, True
@@ -606,7 +607,7 @@ def run_dbt_profile(
         shutil.copyfile(shared, own)
     config = resolve_dbt_runtime_config(runtime, target=target, project_dir=project_dir)
     write_dbt_profile(config, directory)
-    written = yaml.safe_load(own.read_text(encoding="utf-8")) or {}
+    written = load_yaml(own.read_text(encoding="utf-8")) or {}
     expected = config.to_profile_payload()[config.profile_name]["outputs"][config.target_name]
     outputs = (written.get(config.profile_name) or {}).get("outputs") or {}
     if outputs.get(config.target_name) != expected:

@@ -8,10 +8,10 @@ never silently leaves a package's state behind.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from importlib.metadata import entry_points
 from pathlib import Path
 from typing import Any
 
+from phlo.installed_packages import entry_points
 from phlo.plugins.base.project_state import (
     PROJECT_STATE_ENTRY_POINT_GROUP,
     STATE_LABEL,

@@ -32,6 +32,7 @@ import yaml
 from phlo.cli.python_support import NEWEST_SUPPORTED, OLDEST_SUPPORTED, supported_range
 from phlo.config.layout import env_defaults_path, env_secrets_path
 from phlo.config.process import get_process_settings
+from phlo.yaml_reader import load_yaml
 
 if TYPE_CHECKING:
     from phlo.cli.commands.services.ports import PortMapping
@@ -143,7 +144,7 @@ def _configured_container_backend() -> str:
         return "docker"
 
     try:
-        loaded = yaml.safe_load(project_file.read_text()) or {}
+        loaded = load_yaml(project_file.read_text()) or {}
     except (OSError, yaml.YAMLError):
         return "docker"
     if not isinstance(loaded, dict):
@@ -422,7 +423,7 @@ def check_project(*, verbose: bool = False) -> list[DiagnosticResult]:
         ]
 
     try:
-        loaded = yaml.safe_load(project_file.read_text()) or {}
+        loaded = load_yaml(project_file.read_text()) or {}
         status = DiagnosticStatus.OK if isinstance(loaded, dict) else DiagnosticStatus.FAIL
         results.append(
             DiagnosticResult(
@@ -494,7 +495,7 @@ def _check_generated_stack(phlo_dir: Path, verbose: bool) -> list[DiagnosticResu
         )
     else:
         try:
-            compose_config = yaml.safe_load(compose_file.read_text()) or {}
+            compose_config = load_yaml(compose_file.read_text()) or {}
             compose_ok = isinstance(compose_config, dict)
             results.append(
                 DiagnosticResult(
@@ -759,7 +760,7 @@ def _collect_port_mappings() -> list[PortMapping]:
     if not phlo_dir.exists():
         return []
     config_file = Path.cwd() / "phlo.yaml"
-    config = yaml.safe_load(config_file.read_text()) if config_file.exists() else {}
+    config = load_yaml(config_file.read_text()) if config_file.exists() else {}
     config = config if isinstance(config, dict) else {}
     env = ports_module._load_environment(phlo_dir, config)
     services = _get_service_discovery_class()().discover()
@@ -852,7 +853,7 @@ def check_live_services(*, verbose: bool = False) -> list[DiagnosticResult]:
             )
         ]
     try:
-        compose = yaml.safe_load(compose_file.read_text(encoding="utf-8")) or {}
+        compose = load_yaml(compose_file.read_text(encoding="utf-8")) or {}
     except (OSError, yaml.YAMLError) as exc:
         return [
             DiagnosticResult(

@@ -20,6 +20,7 @@ from phlo.rbac.models import CANONICAL_ACTIONS, CanonicalRBAC, ResourceType
 from phlo.rbac.registry import COMPILER_REGISTRY
 from phlo.security.gating import validate_service_selection
 from phlo.security.mode import is_regulated
+from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 
@@ -313,7 +314,7 @@ def _check_internal_backend_boundary() -> ValidationResult:
         )
 
     try:
-        document = yaml.safe_load(compose_path.read_text()) or {}
+        document = load_yaml(compose_path.read_text()) or {}
     except (OSError, UnicodeError, yaml.YAMLError) as exc:
         return ValidationResult(
             name="internal_backend_boundary",

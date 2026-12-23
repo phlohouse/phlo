@@ -12,6 +12,7 @@ from pathlib import Path
 import yaml
 
 from phlo.logging_context import get_logger
+from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 
@@ -44,7 +45,7 @@ def get_project_config() -> dict:
     if config_path.exists():
         try:
             with config_path.open() as f:
-                config = yaml.safe_load(f) or {}
+                config = load_yaml(f) or {}
                 if isinstance(config, Mapping):
                     return dict(config)
                 logger.warning("project_config_invalid_type", path=str(config_path))

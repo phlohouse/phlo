@@ -42,6 +42,7 @@ from phlo.config.process import get_process_settings
 from phlo.logging import bind_context, clear_context, get_logger
 from phlo.plugins.observatory_settings import StorageUnavailableError
 from phlo.security.validation import require_regulated_validation
+from phlo.yaml_reader import load_yaml
 
 from phlo_api.api.operation_controls import initialize_operation_controls
 from phlo_api.errors import BackendUnavailableError, PhloApiError, error_envelope
@@ -358,7 +359,7 @@ def load_phlo_config() -> dict[str, Any]:
 
     try:
         with config_path.open() as f:
-            config = yaml.safe_load(f) or {}
+            config = load_yaml(f) or {}
     except (OSError, yaml.YAMLError) as exc:
         logger.error("phlo_config_load_failed", config_path=str(config_path), error=str(exc))
         raise HTTPException(status_code=500, detail="Failed to read phlo.yaml") from exc

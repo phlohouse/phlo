@@ -195,9 +195,10 @@ def _query_client_service(phlo_dir: Path) -> str | None:
     import yaml
 
     from phlo.plugins.discovery.services import ServiceDiscovery
+    from phlo.yaml_reader import load_yaml
 
     try:
-        compose = yaml.safe_load((phlo_dir / "docker-compose.yml").read_text(encoding="utf-8"))
+        compose = load_yaml((phlo_dir / "docker-compose.yml").read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError):
         return None
     rendered = set((compose or {}).get("services") or {})

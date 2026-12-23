@@ -277,7 +277,7 @@ def test_same_image_with_different_build_inputs_keeps_separate_families(differen
 
 @pytest.mark.parametrize(
     ("prebuilt", "expected"),
-    [([], ["dagster", "store"]), (["store=checkout:1"], ["dagster"])],
+    [([], ["dagster", "store"]), (["store=checkout:1=source"], ["dagster"])],
 )
 def test_build_shard_also_builds_the_images_its_health_checks_start(
     tmp_path, monkeypatch, prebuilt, expected
@@ -306,7 +306,10 @@ def test_build_shard_also_builds_the_images_its_health_checks_start(
         return subprocess.CompletedProcess(command, int(command[-1] == "store"), "", "")
 
     monkeypatch.setattr(HARNESS.subprocess, "run", run_container)
-    names = HARNESS.tag_prebuilt_images(compose, prebuilt)
+    for directory in (tmp_path / "source", tmp_path / ".phlo/store"):
+        directory.mkdir(parents=True)
+        (directory / "Dockerfile").write_text("FROM scratch\n")
+    names = HARNESS.tag_prebuilt_images(compose, prebuilt, consumer=tmp_path, repo_root=tmp_path)
     assert built == (["example/store:1"] if prebuilt else [])
     built.clear()
     results = HARNESS.build_shard(
@@ -604,10 +607,64 @@ def test_compose_builder_runs_in_isolated_installed_interpreter(tmp_path, monkey
     assert (consumer / ".phlo/prepared").is_file()
 
 
-@pytest.mark.parametrize("entry", ["store", "store=", "missing=checkout:1"])
-def test_a_prebuilt_image_must_name_a_rendered_service(entry):
-    with pytest.raises(ValueError, match="SERVICE=IMAGE"):
-        HARNESS.tag_prebuilt_images({"services": {"store": {"image": "example/store:1"}}}, [entry])
+@pytest.mark.parametrize(
+    "entry", ["store", "store=", "store=checkout:1", "missing=checkout:1=source"]
+)
+def test_a_prebuilt_image_must_name_a_rendered_service(tmp_path, entry):
+    compose = {"services": {"store": {"image": "example/store:1"}}}
+    with pytest.raises(ValueError, match="SERVICE=IMAGE=CONTEXT"):
+        HARNESS.tag_prebuilt_images(compose, [entry], consumer=tmp_path, repo_root=tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("installed", "options", "reused"),
+    [
+        ({"Dockerfile": "FROM scratch\n"}, {}, True),
+        ({"Dockerfile": "FROM other\n"}, {}, False),
+        ({"Dockerfile": "FROM scratch\n", "added.sh": ""}, {}, False),
+        ({}, {}, False),
+        ({"Dockerfile": "FROM scratch\n"}, {"args": {"VERSION": "2"}}, False),
+    ],
+    ids=["identical", "changed", "extra-file", "missing", "own-options"],
+)
+def test_a_service_is_built_unless_its_installed_build_files_match_the_prebuilt_image(
+    tmp_path, monkeypatch, installed, options, reused
+):
+    import subprocess
+
+    source, context = tmp_path / "source", tmp_path / ".phlo/store"
+    for directory, files in ((source, {"Dockerfile": "FROM scratch\n"}), (context, installed)):
+        directory.mkdir(parents=True)
+        for name, content in files.items():
+            (directory / name).write_text(content)
+    build = {"context": "./store", "dockerfile": "Dockerfile", **options}
+    compose = {"services": {"store": {"image": "example/store:1", "build": build}}}
+    commands = []
+
+    def run(command, **_kwargs):
+        commands.append(command)
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(HARNESS.subprocess, "run", run)
+    monkeypatch.setattr(HARNESS, "installed_compose_command", lambda **_k: ["compose"])
+    names = HARNESS.tag_prebuilt_images(
+        compose, ["store=checkout:1=source"], consumer=tmp_path, repo_root=tmp_path
+    )
+    results = HARNESS.build_shard(
+        compose,
+        prebuilt=names,
+        consumer=tmp_path,
+        environment=tmp_path,
+        shard_index=0,
+        shard_count=1,
+        env={},
+    )
+    assert commands == (
+        [["docker", "tag", "checkout:1", "example/store:1"]]
+        if reused
+        else [["compose", "build", "store"]]
+    )
+    assert [(entry["service"], entry["status"]) for entry in results] == [("store", "passed")]
 
 
 @pytest.mark.parametrize("built", [False, True])

@@ -1,0 +1,98 @@
+name: Optional checks
+
+# Runs the slow live-stack lanes a pull request's changes can break. They are
+# not part of `pr / required`. GitHub runs 20 jobs at a time for the whole
+# organisation, in the order they were asked for, so these start only when the
+# pull request's required checks have finished and no longer need a runner.
+# scripts/select_optional_lanes.py lists the changes that start each lane;
+# Nightly runs all of them on main.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: optional-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  select:
+    name: optional / select
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      lanes: ${{ steps.select.outputs.lanes }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          # The checked-out merge commit and its first parent (the current base).
+          fetch-depth: 2
+      - name: Select the lanes to run
+        id: select
+        run: |
+          set -euo pipefail
+          lanes="$(python3 scripts/select_optional_lanes.py lanes --base 'HEAD^1')"
+          echo "lanes=$lanes" | tee -a "$GITHUB_OUTPUT"
+
+  # One job waits for all lanes, so waiting takes one runner.
+  wait:
+    name: optional / wait for the required checks
+    needs: select
+    if: needs.select.outputs.lanes != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    permissions:
+      contents: read
+      checks: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Wait for the required checks to finish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/wait_for_required_check.py "$HEAD_SHA"
+
+  crash-recovery:
+    needs: [select, wait]
+    if: contains(fromJSON(needs.select.outputs.lanes), 'crash-recovery')
+    uses: ./.github/workflows/crash-recovery.yml
+
+  ducklake-stack:
+    needs: [select, wait]
+    if: contains(fromJSON(needs.select.outputs.lanes), 'ducklake-stack')
+    uses: ./.github/workflows/ducklake-stack.yml
+
+  live-packages:
+    needs: [select, wait]
+    if: contains(fromJSON(needs.select.outputs.lanes), 'live-packages')
+    uses: ./.github/workflows/live-packages.yml
+
+  lived-in-project:
+    needs: [select, wait]
+    if: contains(fromJSON(needs.select.outputs.lanes), 'lived-in-project')
+    uses: ./.github/workflows/lived-in-project.yml
+
+  platform-support:
+    needs: [select, wait]
+    if: contains(fromJSON(needs.select.outputs.lanes), 'platform-support')
+    uses: ./.github/workflows/platform-support.yml
+
+  scale-benchmark:
+    needs: [select, wait]
+    if: contains(fromJSON(needs.select.outputs.lanes), 'scale-benchmark')
+    uses: ./.github/workflows/scale-benchmark.yml
+
+  transform-stack:
+    needs: [select, wait]
+    if: contains(fromJSON(needs.select.outputs.lanes), 'transform-stack')
+    uses: ./.github/workflows/transform-stack.yml
+
+  wap-matrix:
+    needs: [select, wait]
+    if: contains(fromJSON(needs.select.outputs.lanes), 'wap-matrix')
+    uses: ./.github/workflows/wap-matrix.yml

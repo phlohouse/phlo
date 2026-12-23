@@ -33,6 +33,7 @@ from phlo.cli.infrastructure.utils import get_project_name
 from phlo.infrastructure import find_service_container
 from phlo.logging import get_logger
 from phlo.plugins.compose.secret_env import with_secret_env
+from phlo.yaml_reader import load_yaml
 
 from phlo_dbt.exec_env import exec_command
 from phlo_dbt.settings import get_settings
@@ -99,7 +100,7 @@ def declares_packages(project_dir: Path) -> bool:
         if not path.exists():
             continue
         try:
-            document = yaml.safe_load(path.read_text(encoding="utf-8"))
+            document = load_yaml(path.read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError, yaml.YAMLError):
             return True
         if document is None:

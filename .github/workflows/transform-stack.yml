@@ -14,17 +14,6 @@ name: phlo-transform stack
 on:
   workflow_call:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - packages/phlo-transform/**
-      - packages/phlo-dagster/src/phlo_dagster/Dockerfile
-      - packages/phlo-api/src/phlo_api/Dockerfile
-      - src/phlo/plugins/compose/image_build.py
-      - src/phlo/plugins/base/image_build.py
-      - scripts/golden_path_transform.py
-      - src/phlo/backup/**
-      - src/phlo/run_evidence/**
-      - .github/workflows/transform-stack.yml
 
 permissions:
   contents: read

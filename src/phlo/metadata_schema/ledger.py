@@ -36,9 +36,10 @@ import hashlib
 import threading
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
-from importlib.metadata import entry_points
 from pathlib import Path
 from typing import Any
+
+from phlo.installed_packages import entry_points
 
 ENTRY_POINT_GROUP = "phlo.metadata_schema"
 LEDGER = "phlo.metadata_schema_migrations"

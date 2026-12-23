@@ -23,13 +23,13 @@ from pathlib import Path
 from typing import Any
 
 import click
-import yaml
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand
 from phlo.cli.output import json_envelope
 from phlo.connect.model import ConnectEndpoint, fill_secrets
 from phlo.connect.plan import ClientEntry, ConnectPlan, connect_plan
+from phlo.yaml_reader import load_yaml
 
 _CATEGORY_TITLES = {"bi": "BI tools", "sql": "SQL clients", "engine": "Engines"}
 _SIGN_IN = {
@@ -186,7 +186,7 @@ def _set_switch(setting: str, state: str, output_json: bool, restart: bool) -> N
     config_file = Path.cwd() / "phlo.yaml"
     if not config_file.is_file():
         _fail("No phlo.yaml here: run phlo connect in a phlo project.", output_json, "no_project")
-    config = yaml.safe_load(config_file.read_text(encoding="utf-8")) or {}
+    config = load_yaml(config_file.read_text(encoding="utf-8")) or {}
     enable = state == "on"
     if setting == "reader" and enable and not project_query_auth_enabled(config):
         _fail(

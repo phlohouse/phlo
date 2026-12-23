@@ -47,9 +47,10 @@ jobs:
           enable-cache: false
       # The queue entry is the PR squashed onto the queue base. When the PR's own
       # run already passed every other configured job on these exact bytes, the
-      # queue runs only the isolated package tests, which PRs leave to it, and the
-      # cheap security and container lanes. Anything unproven (main moved, a
-      # fork, a partial or stale run) gets the full queue run.
+      # queue runs only the cheap security and container lanes, and the isolated
+      # package tests unless the PR ran those too (most PRs leave them to it).
+      # Anything unproven (main moved, a fork, a partial or stale run) gets the
+      # full queue run.
       - name: Reuse a PR run that tested this exact tree
         id: reuse
         if: github.event_name == 'merge_group'
@@ -65,6 +66,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           REUSED: ${{ steps.reuse.outputs.reused || 'false' }}
+          PACKAGE_TESTS_REUSED: ${{ steps.reuse.outputs.package_tests || 'false' }}
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" = pull_request ]; then
@@ -79,8 +81,9 @@ jobs:
               --argjson run_id "$GITHUB_RUN_ID" '{tree: $tree, head: $head, run_id: $run_id}' \
               > "$RUNNER_TEMP/validated-tree.json"
           elif [ "$REUSED" = true ]; then
-            selection="$(python3 scripts/select_ci.py --base HEAD --head HEAD | jq -c '
-              {groups, python: false, frontend: false, integration: false, docs: false, mutation: false,
+            selection="$(python3 scripts/select_ci.py --base HEAD --head HEAD |
+              jq -c --arg package_tests "$PACKAGE_TESTS_REUSED" '
+              {groups: (if $package_tests == "true" then [] else .groups end), python: false, frontend: false, integration: false, docs: false, mutation: false,
                reasons: {reused: "the PR run passed every other configured job on this exact tree"}}')"
           else
             selection="$(python3 scripts/select_ci.py --base HEAD --head HEAD)"

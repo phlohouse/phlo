@@ -12,13 +12,6 @@ name: Live packages
 on:
   workflow_call:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - .github/workflows/live-packages.yml
-      - packages/phlo-testing/src/phlo_testing/live.py
-      - packages/phlo-testing/src/phlo_testing/warehouse_emulators/**
-      - packages/*/tests/test_live_*.py
-      - scripts/select_optional_lanes.py
 
 permissions:
   contents: read

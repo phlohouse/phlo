@@ -39,6 +39,7 @@ from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import echo_json, json_option
 from phlo.config.yaml_blocks import render_changes
 from phlo.logging import get_logger
+from phlo.yaml_reader import load_yaml
 
 from phlo_dbt.authorization import get_dbt_adapter
 from phlo_dbt.settings import get_settings
@@ -77,7 +78,7 @@ def _load_yaml(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {}
     with path.open() as f:
-        data = yaml.safe_load(f) or {}
+        data = load_yaml(f) or {}
     if not isinstance(data, dict):
         raise ValueError(f"Expected YAML mapping at root in {path}")
     return data

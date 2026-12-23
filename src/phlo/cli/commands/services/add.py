@@ -40,6 +40,7 @@ from phlo.config.yaml_blocks import render_changes
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDiscovery
 from phlo.runs.recorder import Asked
+from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 
@@ -49,7 +50,7 @@ def _load_project_config(config_file: Path) -> dict:
     if config_file.exists():
         try:
             with config_file.open() as handle:
-                config = yaml.safe_load(handle) or {}
+                config = load_yaml(handle) or {}
         except yaml.YAMLError as exc:
             raise user_error(
                 "invalid phlo.yaml",
@@ -409,7 +410,7 @@ def _restart_project_runtimes(*, phlo_dir: Path, project_name: str) -> None:
     """Restart the services that load project packages, so they pick up new ones."""
     compose_file = phlo_dir / "docker-compose.yml"
     try:
-        rendered = yaml.safe_load(compose_file.read_text(encoding="utf-8")) or {}
+        rendered = load_yaml(compose_file.read_text(encoding="utf-8")) or {}
     except (OSError, yaml.YAMLError):
         rendered = {}
     # Services that install the mounted project's dependencies when they start

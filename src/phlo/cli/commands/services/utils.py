@@ -897,7 +897,7 @@ def installed_query_engines() -> tuple[str, ...]:
     example DuckDB next to Trino) reaches the API image without being selected.
     A plugin that fails to load is left out; discovery reports it elsewhere.
     """
-    from importlib.metadata import entry_points
+    from phlo.installed_packages import entry_points
 
     published = published_api_extras()
     names: set[str] = set()
@@ -915,7 +915,7 @@ def installed_query_engines() -> tuple[str, ...]:
 
 def installed_authoring_providers() -> tuple[str, ...]:
     """Return the installed ingestion and transformation providers phlo-api has an extra for."""
-    from importlib.metadata import entry_points
+    from phlo.installed_packages import entry_points
 
     published = published_api_extras()
     return tuple(
@@ -1378,7 +1378,7 @@ def dev_access_policies(
 
     ``current`` stands in for the file's content when a caller is about to write it.
     """
-    import yaml
+    from phlo.yaml_reader import load_yaml
 
     names = {service.name for service in services}
     grants = [grant for grant in _DEV_GRANTS if grant[0] in names]
@@ -1387,7 +1387,7 @@ def dev_access_policies(
         if not path.is_file() or path.is_symlink():
             return None
         current = path.read_text(encoding="utf-8")
-    data = yaml.safe_load(current) or {}
+    data = load_yaml(current) or {}
     policies = data.get("policies") if isinstance(data, dict) else None
     if not isinstance(policies, list):
         return None
@@ -1433,6 +1433,8 @@ def _append_policies(current: str, data: dict, added: list[dict]) -> str:
     """
     import yaml
 
+    from phlo.yaml_reader import load_yaml
+
     entries = yaml.safe_dump(added, sort_keys=False)
     match = re.search(
         r"^policies:[ \t]*\n(?:[ \t]*(?:#.*)?\n)*([ \t]*)- ", current, flags=re.MULTILINE
@@ -1442,7 +1444,7 @@ def _append_policies(current: str, data: dict, added: list[dict]) -> str:
         appended = "".join(f"{indent}{line}" if line else line for line in entries.splitlines(True))
         text = f"{current.rstrip()}\n{appended}"
         try:
-            if yaml.safe_load(text) == data:
+            if load_yaml(text) == data:
                 return text
         except yaml.YAMLError:
             pass
@@ -1454,12 +1456,12 @@ _DEV_MOUNT_SUFFIX = "/../..:/opt/phlo-dev:rw"
 
 def _existing_dev_source(phlo_dir: Path) -> str | None:
     """Return the phlo source a dev-mode stack mounts, so regenerating keeps it."""
-    import yaml
+    from phlo.yaml_reader import load_yaml
 
     host = phlo_dir / "overrides" / "compose.host.yaml"
     if not host.is_file():
         return None
-    data = yaml.safe_load(host.read_text(encoding="utf-8")) or {}
+    data = load_yaml(host.read_text(encoding="utf-8")) or {}
     for service in (data.get("services") or {}).values():
         for volume in (service or {}).get("volumes") or []:
             if isinstance(volume, str) and volume.endswith(_DEV_MOUNT_SUFFIX):

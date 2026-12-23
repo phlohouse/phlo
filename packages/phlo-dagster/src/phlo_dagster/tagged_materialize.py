@@ -42,6 +42,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from phlo.yaml_reader import load_yaml
 
 from phlo_dagster import startup_gc
 from phlo_dagster.selection import selection_terms
@@ -85,7 +86,7 @@ def _split(argv: Sequence[str]) -> tuple[dict[str, str], dict[str, str], list[st
 def _workspace_server(location: str | None, workspace: Path) -> dict[str, Any]:
     """Return the workspace's gRPC server entry for ``location``."""
     try:
-        document = yaml.safe_load(workspace.read_text(encoding="utf-8")) or {}
+        document = load_yaml(workspace.read_text(encoding="utf-8")) or {}
     except (OSError, yaml.YAMLError) as exc:
         raise SystemExit(f"cannot read the Dagster workspace {workspace}: {exc}") from exc
     servers = [

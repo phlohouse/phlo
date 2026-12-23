@@ -19,6 +19,7 @@ from phlo.cli.infrastructure.compose import compose_base_cmd, host_identity_exec
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.logging import get_logger
 from phlo.plugins.compose.secret_env import declares_secret_env, with_secret_env
+from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 
@@ -26,7 +27,7 @@ logger = get_logger(__name__)
 def _compose_service(compose_file: Path, service_name: str) -> dict:
     """Return the service's rendered Compose definition, or an empty one."""
     try:
-        config = yaml.safe_load(compose_file.read_text()) or {}
+        config = load_yaml(compose_file.read_text()) or {}
     except (OSError, yaml.YAMLError):
         return {}
     service = (config.get("services") or {}).get(service_name)

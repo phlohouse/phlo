@@ -24,8 +24,8 @@ import os
 from collections.abc import Mapping
 from pathlib import Path
 
-import yaml
 from phlo.logging import get_logger, setup_logging
+from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 
@@ -99,7 +99,7 @@ def read_dbt_project_name(project_dir: str | Path) -> str:
     if not project_file.exists():
         return project_path.name
     try:
-        payload = yaml.safe_load(project_file.read_text(encoding="utf-8")) or {}
+        payload = load_yaml(project_file.read_text(encoding="utf-8")) or {}
     except Exception:  # noqa: BLE001 - a malformed project file falls back to the dir name
         return project_path.name
     name = payload.get("name") if isinstance(payload, Mapping) else None

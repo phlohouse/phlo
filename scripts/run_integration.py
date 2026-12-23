@@ -10,7 +10,9 @@ import argparse
 import os
 import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Lock
 
 import httpx
 from testcontainers.core.container import DockerContainer
@@ -103,11 +105,11 @@ def run_suites(env: dict[str, str], suites: dict[str, list[str]]) -> int:
     """Attempt every selected contract and fail if any required suite fails."""
     if not suites:
         raise ValueError("At least one required suite must be selected")
-    results = Path("test-results/integration")
-    results.mkdir(parents=True, exist_ok=True)
-    failed = False
-    for name, args in suites.items():
-        print(f"::group::required contract / {name}", flush=True)
+    reports = Path("test-results/integration")
+    reports.mkdir(parents=True, exist_ok=True)
+    printing = Lock()
+
+    def run(name: str) -> subprocess.CompletedProcess[str]:
         result = subprocess.run(
             [
                 "uv",
@@ -124,15 +126,25 @@ def run_suites(env: dict[str, str], suites: dict[str, list[str]]) -> int:
                 "--tb=short",
                 "--durations=20",
                 "--durations-min=1",
-                f"--junitxml={results / name}.xml",
-                *args,
+                f"--junitxml={reports / name}.xml",
+                *suites[name],
             ],
             env=env,
             check=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
         )
-        failed |= result.returncode != 0
-        print("::endgroup::", flush=True)
-    return int(failed)
+        with printing:
+            print(f"::group::required contract / {name}\n{result.stdout}\n::endgroup::", flush=True)
+        return result
+
+    # One suite mostly waits for Dagster's daemon for three minutes, as long as all
+    # others together. Each suite is its own process with its own services.
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        slowest_first = sorted(suites, key=lambda name: name != "dagster-lifecycle")
+        results = list(pool.map(run, slowest_first))
+    return int(any(result.returncode for result in results))
 
 
 def run_with_services(env: dict[str, str], suites: dict[str, list[str]]) -> int:

@@ -19,6 +19,7 @@ from phlo.migrations.specs import (
     MigrationSourceError,
     MigrationSpec,
 )
+from phlo.yaml_reader import load_yaml
 
 
 class MigrationSpecError(ValueError):
@@ -31,7 +32,7 @@ def load_migration_spec(path: Path) -> MigrationSpec:
         raise MigrationSpecError(f"Migration spec file not found: {path}")
 
     try:
-        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+        raw = load_yaml(path.read_text(encoding="utf-8"))
     except yaml.YAMLError as exc:
         raise MigrationSpecError(f"Could not parse migration spec YAML: {path}: {exc}") from exc
     if not isinstance(raw, dict):
