@@ -1,10 +1,5 @@
 /** Moving to another stack, and going back to the one before. */
-import { Panel } from '@/components/activity/panel'
-import { Bullets, HostChangeDialog } from '@/components/host/change-dialog'
-import { Heading } from '@/components/ui/heading'
-import { Notice } from '@/components/ui/notice'
-import { DataTable } from '@/components/ui/table'
-import { differences } from '@/lib/moves'
+import { HostChangeDialog } from '@/components/host/change-dialog'
 import { counted } from '@/lib/words'
 import type { HostChange } from '@/components/host/change-dialog'
 import type { Stack, StackMove } from '@/lib/data/api/moves'
@@ -74,57 +69,3 @@ const back = ({ source, target }: StackMove): HostChange => ({
   doing: 'Going back',
   done: `This lakehouse is a ${source} again.`,
 })
-
-/** What is not the same there, and the SQL that has to change for it. */
-export function MoveDetails({ now, after }: { now: Stack; after: Stack }) {
-  const { problems, to_look_at: doubts, name } = after
-  return (
-    <>
-      <section className="flex min-w-0 flex-col gap-2.5">
-        <Heading level={2}>What would be different</Heading>
-        <DataTable
-          label="What would be different"
-          rows={differences(now, after)}
-          rowKey={({ what }) => what}
-          columns={[
-            {
-              key: 'what',
-              head: <span className="sr-only">Part</span>,
-              heads: true,
-              cell: ({ what }) => what,
-            },
-            { key: 'now', head: 'Now', cell: (row) => row.now },
-            {
-              key: 'after',
-              head: 'After',
-              cell: (row) => row.after,
-              className: (row) =>
-                row.now === row.after && 'text-muted-foreground',
-            },
-          ]}
-        />
-      </section>
-      {problems.length ? (
-        <Notice tone="warn" className="flex flex-col gap-2">
-          <span>
-            {counted(problems.length, 'piece')} of SQL{' '}
-            {problems.length === 1 ? 'does' : 'do'} not work on a {name}. Change{' '}
-            {problems.length === 1 ? 'it' : 'them'} first, or right after the
-            move.
-          </span>
-          <Bullets points={problems} />
-        </Notice>
-      ) : null}
-      {doubts.length ? (
-        <Panel className="flex flex-col gap-3 p-5">
-          <Heading level={2}>SQL to read again</Heading>
-          <p className="m-0 text-[13px] text-text-2">
-            It works on a {name}, but can give another answer, depending on the
-            types of the columns.
-          </p>
-          <Bullets points={doubts} />
-        </Panel>
-      ) : null}
-    </>
-  )
-}

@@ -47,7 +47,8 @@ const movesSchema = lookSchema(
     moves: z.array(moveSchema),
   }),
 )
-export type MovesLook = z.infer<typeof movesSchema>
+type MovesLook = z.infer<typeof movesSchema>
+export type Moves = NonNullable<MovesLook['result']>
 
 /** Null for someone who may not see them. */
 export const getMoves = createServerFn({ method: 'GET' })

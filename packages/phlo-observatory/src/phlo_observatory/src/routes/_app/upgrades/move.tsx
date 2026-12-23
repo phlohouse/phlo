@@ -1,31 +1,40 @@
 /** Moves the lakehouse to a smaller or larger stack, with all its tables. */
 import * as React from 'react'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
-import { PageTitle } from '@/components/activity/panel'
-import { Bullets, FromATerminal } from '@/components/host/change-dialog'
-import { GoingOn } from '@/components/host/going-on'
-import { HowItWent } from '@/components/host/how-it-went'
-import { NotSeen, SeenBefore } from '@/components/host/not-seen'
-import { MoveDetails, MoveDialog } from '@/components/host/stack-move'
+import { z } from 'zod'
+import { ListTop } from '@/components/host/list-top'
+import { NotSeen } from '@/components/host/not-seen'
+import { MoveDialog } from '@/components/host/stack-move'
+import { MovePane, StackPane } from '@/components/host/stack-pane'
 import { PageBody, PageHeader } from '@/components/phlo/page'
 import { EmptyState, PageSkeleton } from '@/components/phlo/states'
-import { Button } from '@/components/ui/button'
-import { Heading } from '@/components/ui/heading'
-import { Notice, Said } from '@/components/ui/notice'
-import { SidePanel, SideSection } from '@/components/ui/side'
-import { DataTable } from '@/components/ui/table'
-import { Segmented } from '@/components/ui/toggle-group'
+import { StateMark } from '@/components/ui/marks'
+import { Notice } from '@/components/ui/notice'
+import {
+  BackToList,
+  ListPad,
+  ListStrip,
+  PickLine,
+  PickLines,
+  Split,
+  usePicked,
+} from '@/components/ui/split'
 import { getHostJobs } from '@/lib/data/api/host'
 import { getMoves } from '@/lib/data/api/moves'
-import { obstacle, outcome } from '@/lib/moves'
+import { markOf } from '@/lib/marks'
+import { outcome } from '@/lib/moves'
 import { moment, useTimeZone } from '@/lib/time'
+import { usePick } from '@/lib/use-pick'
 import { useRefresh } from '@/lib/use-refresh'
 import { sentence } from '@/lib/words'
 import type { MoveAsk } from '@/components/host/stack-move'
-import type { Column } from '@/components/ui/table'
-import type { MovesLook, Stack, StackMove } from '@/lib/data/api/moves'
+import type { Moves } from '@/lib/data/api/moves'
 
 export const Route = createFileRoute('/_app/upgrades/move')({
+  validateSearch: z.object({
+    /** The stack or the past move beside the list. */
+    pick: z.string().optional().catch(undefined),
+  }),
   loaderDeps: ({ search }) => ({ env: search.env }),
   loader: async ({ deps: { env } }) => {
     const [look, host] = await Promise.all([
@@ -39,66 +48,51 @@ export const Route = createFileRoute('/_app/upgrades/move')({
   component: MovePage,
 })
 
-/** The stack of now and the one that is picked: the next larger one to begin with. */
-function usePicked(look: MovesLook | null) {
-  const [name, pick] = React.useState<string | null>(null)
-  const stacks = look?.result?.stacks ?? []
-  const at = stacks.findIndex((stack) => stack.name === look?.result?.stack)
-  const here = stacks.at(at)
-  if (at < 0 || !here || look?.result?.not_possible) return null
-  const others = stacks.filter((stack) => stack !== here)
-  const picked =
-    others.find((stack) => stack.name === name) ??
-    stacks[at + 1] ??
-    stacks[at - 1]
-  return picked ? { here, others, picked, pick } : null
-}
-
-type Picked = NonNullable<ReturnType<typeof usePicked>>
-
 function MovePage() {
   const { look, host, now } = Route.useLoaderData()
   const { env } = Route.useSearch()
   const router = useRouter()
   const zone = useTimeZone()
   const [ask, setAsk] = React.useState<MoveAsk | null>(null)
-  const picked = usePicked(look)
   const again = () => void router.invalidate()
+  const helperRuns = look?.helper.running ?? false
   useRefresh(look?.looking ? 2 : 30, look !== null && !ask)
   return (
     <>
       <PageHeader
-        crumbs={[
-          { label: 'Lakehouse', to: '/services' },
-          { label: 'Upgrades', to: '/upgrades' },
-        ]}
+        crumbs={[{ label: 'Upgrades', to: '/upgrades' }]}
         title="Move to another stack"
+        meta={
+          look?.result?.stack
+            ? `This lakehouse is a ${look.result.stack}`
+            : undefined
+        }
       />
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
-        <PageBody className="lg:px-8 lg:py-7">
-          {ask ? null : <GoingOn jobs={host?.items} />}
-          <Body
-            look={look}
-            picked={picked}
-            zone={zone}
-            now={now}
-            onAsk={setAsk}
-          />
+      {look?.result ? (
+        <Found
+          found={look.result}
+          above={<ListTop look={look} host={host} busy={ask !== null} />}
+          zone={zone}
+          now={now}
+          helperRuns={helperRuns}
+          onAsk={setAsk}
+        />
+      ) : (
+        <PageBody>
+          {look ? (
+            <NotSeen what="the stacks" look={look} />
+          ) : (
+            <EmptyState title="Only admins move the lakehouse">
+              A move stops everything while the tables are copied.
+            </EmptyState>
+          )}
         </PageBody>
-        {picked ? (
-          <Start
-            here={picked.here}
-            to={picked.picked}
-            helperRuns={look?.helper.running ?? false}
-            onStart={() => setAsk({ what: 'go', to: picked.picked })}
-          />
-        ) : null}
-      </div>
+      )}
       {ask ? (
         <MoveDialog
           env={env}
           ask={ask}
-          helperRuns={look?.helper.running ?? false}
+          helperRuns={helperRuns}
           onClose={() => {
             setAsk(null)
             again()
@@ -110,173 +104,115 @@ function MovePage() {
   )
 }
 
-function Body({
-  look,
-  picked,
+/** The next larger stack is what most people come for. */
+function first({ stacks, stack }: Moves) {
+  const at = stacks.findIndex(({ name }) => name === stack)
+  return (stacks.at(at + 1) ?? stacks.at(at - 1))?.name
+}
+
+function Found({
+  found,
+  above,
   zone,
   now,
+  helperRuns,
   onAsk,
 }: {
-  look: MovesLook | null
-  picked: Picked | null
+  found: Moves
+  above: React.ReactNode
   zone: string
   now: string
+  helperRuns: boolean
   onAsk: (ask: MoveAsk) => void
 }) {
-  if (!look)
-    return (
-      <EmptyState title="Only admins move the lakehouse">
-        A move stops everything while the tables are copied.
-      </EmptyState>
-    )
-  if (!look.result) return <NotSeen what="the stacks" look={look} />
-  const { moves, not_possible: why, stack } = look.result
-  const why_not = picked ? obstacle(picked.picked) : null
+  const { pick } = Route.useSearch()
+  const { open, back } = usePick(pick)
+  const { stacks, moves, stack: current, not_possible: why } = found
+  const ids = [...stacks.map(({ name }) => name), ...moves.map(({ id }) => id)]
+  const picking = usePicked(ids, (id) => id, pick ?? first(found), open)
+  const stack = stacks.find(({ name }) => name === picking.id)
+  const move = moves.find(({ id }) => id === picking.id)
+  const steps = {
+    previous: picking.previous,
+    next: picking.next,
+    onBack: back,
+  }
   return (
-    <>
-      <PageTitle
-        title={
-          stack
-            ? `This lakehouse is a ${stack}`
-            : 'phlo cannot tell which stack this is'
-        }
-      >
-        {why ??
-          'Grow or shrink without starting again. Your tables, what is loaded and your pipelines come with you.'}
-      </PageTitle>
-      <SeenBefore look={look} zone={zone} />
-      {picked ? (
+    <Split
+      picked={pick !== undefined}
+      list={
         <>
-          <Segmented
-            aria-label="Move to"
-            className="self-start"
-            value={picked.picked.name}
-            onValueChange={picked.pick}
-            options={picked.others.map(({ name }) => ({
-              value: name,
-              label: `To a ${name}`,
-            }))}
-          />
-          {why_not ? <Notice tone="bad">{why_not}</Notice> : null}
-          <MoveDetails now={picked.here} after={picked.picked} />
+          {above}
+          {why ? (
+            <Notice tone="warn" strip>
+              {why}
+            </Notice>
+          ) : null}
+          <ListStrip title="Stacks, from small to large" />
+          <PickLines label="Stacks">
+            {stacks.map(({ name, who }) => (
+              <PickLine
+                key={name}
+                mark={<StateMark tone={name === current ? 'ok' : 'none'} />}
+                title={sentence(name)}
+                when={name === current ? 'You are here' : undefined}
+                picked={name === picking.id}
+                onPick={() => open(name)}
+              >
+                {who}
+              </PickLine>
+            ))}
+          </PickLines>
+          {moves.length ? (
+            <>
+              <ListStrip title="Moves before" />
+              <PickLines label="Moves before">
+                {moves.map((one) => {
+                  const { words, tone } = outcome(one)
+                  return (
+                    <PickLine
+                      key={one.id}
+                      mark={<StateMark tone={markOf(tone)} />}
+                      title={`${sentence(one.source)} to ${one.target}`}
+                      when={moment(one.started_at, zone, now)}
+                      picked={one.id === picking.id}
+                      onPick={() => open(one.id)}
+                    >
+                      {words}
+                    </PickLine>
+                  )
+                })}
+              </PickLines>
+            </>
+          ) : null}
         </>
-      ) : null}
-      {moves.length ? (
-        <section className="flex min-w-0 flex-col gap-2.5">
-          <Heading level={2}>Moves before</Heading>
-          <DataTable
-            label="Moves before"
-            rows={moves}
-            rowKey={({ id }) => id}
-            columns={columns(zone, now, onAsk)}
-            stacks
+      }
+      detail={
+        stack ? (
+          <StackPane
+            here={stacks.find(({ name }) => name === current)}
+            stack={stack}
+            helperRuns={helperRuns && !why}
+            onMove={() => onAsk({ what: 'go', to: stack })}
+            {...steps}
           />
-        </section>
-      ) : null}
-    </>
-  )
-}
-
-function columns(
-  zone: string,
-  now: string,
-  onAsk: (ask: MoveAsk) => void,
-): Array<Column<StackMove>> {
-  return [
-    {
-      key: 'move',
-      head: 'Move',
-      heads: true,
-      width: '160px',
-      cell: ({ source, target }) => `${sentence(source)} to ${target}`,
-    },
-    {
-      key: 'when',
-      head: 'When',
-      width: '130px',
-      cell: ({ started_at: at }) => moment(at, zone, now),
-    },
-    {
-      key: 'how',
-      head: 'How it went',
-      phone: 'line',
-      wrap: true,
-      cell: (move) => <HowItWent outcome={outcome(move)} />,
-    },
-    {
-      key: 'back',
-      head: <span className="sr-only">Go back</span>,
-      width: '190px',
-      cell: (move) =>
-        move.can_undo ? (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => onAsk({ what: 'back', move })}
-          >
-            Go back to the {move.source}
-          </Button>
-        ) : null,
-    },
-  ]
-}
-
-function Start({
-  here,
-  to,
-  helperRuns,
-  onStart,
-}: {
-  here: Stack
-  to: Stack
-  helperRuns: boolean
-  onStart: () => void
-}) {
-  return (
-    <SidePanel aria-label="Start the move" from="xl">
-      <SideSection title="Nothing has changed yet">
-        <p className="m-0 text-text-2">
-          Everything is offline while it runs. Each table is compared with the
-          original afterwards.
-        </p>
-        <Button
-          disabled={!helperRuns || obstacle(to) !== null}
-          onClick={onStart}
-        >
-          {`Move to a ${to.name}`}
-        </Button>
-        <Said>Only admins can do this. It is recorded in the audit log.</Said>
-      </SideSection>
-      <SideSection title="What comes with you">
-        <Bullets
-          points={[
-            'Every table and every row',
-            'Views',
-            'Which days are loaded, so that nothing loads twice',
-            'Passwords and run logs',
-          ]}
-        />
-      </SideSection>
-      <SideSection title="What stays behind">
-        <Bullets
-          points={[
-            'Older versions of each table. The old stack keeps them until you delete it.',
-            ...(here.containers === to.containers
-              ? []
-              : ['Incidents, query history and the settings of these pages']),
-          ]}
-        />
-      </SideSection>
-      <SideSection title="If you change your mind">
-        <p className="m-0 text-text-2">
-          Go straight back, as long as nothing new has loaded. After that, move
-          back and bring the new rows with you.
-        </p>
-      </SideSection>
-      <FromATerminal
-        command={`phlo migrate stack ${to.name}`}
-        helperRuns={helperRuns}
-      />
-    </SidePanel>
+        ) : move ? (
+          <MovePane
+            move={move}
+            zone={zone}
+            now={now}
+            onBackTo={() => onAsk({ what: 'back', move })}
+            {...steps}
+          />
+        ) : (
+          <ListPad>
+            <BackToList onBack={back} />
+            <EmptyState title="Nothing to show">
+              Pick a stack in the list.
+            </EmptyState>
+          </ListPad>
+        )
+      }
+    />
   )
 }

@@ -2,6 +2,12 @@
 const now = () => new Date().toISOString()
 const token = 'a'.repeat(16)
 
+const people = {
+  puddle: 'One person on one machine',
+  pond: 'A small team sharing one machine',
+  lake: 'Many people and tools at once',
+}
+
 const plan = () => ({
   token,
   created_at: now(),
@@ -110,7 +116,7 @@ export function hostAnswers() {
   }
   const stack = (name, more) => ({
     name,
-    who: `For a ${name}`,
+    who: people[name],
     tables: 'DuckLake',
     files: 'SeaweedFS',
     answers: 'DuckDB',

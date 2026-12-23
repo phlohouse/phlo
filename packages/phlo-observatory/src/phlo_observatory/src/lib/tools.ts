@@ -21,6 +21,9 @@ export const grouped = (tools: Array<Tool>) =>
     }))
     .filter(({ rows }) => rows.length)
 
+export const groupTitle = ({ group }: Tool) =>
+  groups.find(({ key }) => key === group)?.title ?? group
+
 export function state(tool: Tool): { words: string; tone: Tone } {
   if (tool.failing) return { words: 'Failing', tone: 'bad' }
   if (tool.running) return { words: 'Running', tone: 'ok' }

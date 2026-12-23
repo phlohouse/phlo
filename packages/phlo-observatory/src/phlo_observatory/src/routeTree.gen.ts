@@ -27,6 +27,7 @@ import { Route as AppServicesRouteImport } from './routes/_app/services'
 import { Route as AppSourcesRouteImport } from './routes/_app/sources'
 import { Route as AppStagingRouteImport } from './routes/_app/staging'
 import { Route as AppStatesRouteImport } from './routes/_app/states'
+import { Route as AppToolsRouteImport } from './routes/_app/tools'
 import { Route as AppAssetsIndexRouteImport } from './routes/_app/assets/index'
 import { Route as AppAssetsAssetIdRouteImport } from './routes/_app/assets/$assetId'
 import { Route as AppChangesIndexRouteImport } from './routes/_app/changes/index'
@@ -45,8 +46,6 @@ import { Route as AppRunsRunIdRouteImport } from './routes/_app/runs/$runId'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
 import { Route as AppSettingsAuditLogRouteImport } from './routes/_app/settings/audit-log'
 import { Route as AppSettingsMembersRouteImport } from './routes/_app/settings/members'
-import { Route as AppToolsIndexRouteImport } from './routes/_app/tools/index'
-import { Route as AppToolsNameRouteImport } from './routes/_app/tools/$name'
 import { Route as AppUpgradesIndexRouteImport } from './routes/_app/upgrades/index'
 import { Route as AppUpgradesMoveRouteImport } from './routes/_app/upgrades/move'
 import { Route as AppFileTablesTableIndexRouteImport } from './routes/_app/file-tables/$table.index'
@@ -145,6 +144,11 @@ const AppStatesRoute = AppStatesRouteImport.update({
   path: '/states',
   getParentRoute: () => AppRoute,
 } as any)
+const AppToolsRoute = AppToolsRouteImport.update({
+  id: '/tools',
+  path: '/tools',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAssetsIndexRoute = AppAssetsIndexRouteImport.update({
   id: '/assets/',
   path: '/assets/',
@@ -236,16 +240,6 @@ const AppSettingsMembersRoute = AppSettingsMembersRouteImport.update({
   path: '/settings/members',
   getParentRoute: () => AppRoute,
 } as any)
-const AppToolsIndexRoute = AppToolsIndexRouteImport.update({
-  id: '/tools/',
-  path: '/tools/',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppToolsNameRoute = AppToolsNameRouteImport.update({
-  id: '/tools/$name',
-  path: '/tools/$name',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppUpgradesIndexRoute = AppUpgradesIndexRouteImport.update({
   id: '/upgrades/',
   path: '/upgrades/',
@@ -306,6 +300,7 @@ export interface FileRoutesByFullPath {
   '/sources': typeof AppSourcesRoute
   '/staging': typeof AppStagingRoute
   '/states': typeof AppStatesRoute
+  '/tools': typeof AppToolsRoute
   '/assets/$assetId': typeof AppAssetsAssetIdRoute
   '/changes/$changeId': typeof AppChangesChangeIdRoute
   '/data-products/$productId': typeof AppDataProductsProductIdRoute
@@ -317,7 +312,6 @@ export interface FileRoutesByFullPath {
   '/runs/$runId': typeof AppRunsRunIdRoute
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/settings/members': typeof AppSettingsMembersRoute
-  '/tools/$name': typeof AppToolsNameRoute
   '/upgrades/move': typeof AppUpgradesMoveRoute
   '/assets/': typeof AppAssetsIndexRoute
   '/changes/': typeof AppChangesIndexRoute
@@ -326,7 +320,6 @@ export interface FileRoutesByFullPath {
   '/pipelines/': typeof AppPipelinesIndexRoute
   '/runs/': typeof AppRunsIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
-  '/tools/': typeof AppToolsIndexRoute
   '/upgrades/': typeof AppUpgradesIndexRoute
   '/file-tables/$table/ask': typeof AppFileTablesTableAskRoute
   '/file-tables/$table/checks': typeof AppFileTablesTableChecksRoute
@@ -352,6 +345,7 @@ export interface FileRoutesByTo {
   '/sources': typeof AppSourcesRoute
   '/staging': typeof AppStagingRoute
   '/states': typeof AppStatesRoute
+  '/tools': typeof AppToolsRoute
   '/': typeof AppIndexRoute
   '/assets/$assetId': typeof AppAssetsAssetIdRoute
   '/changes/$changeId': typeof AppChangesChangeIdRoute
@@ -364,7 +358,6 @@ export interface FileRoutesByTo {
   '/runs/$runId': typeof AppRunsRunIdRoute
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/settings/members': typeof AppSettingsMembersRoute
-  '/tools/$name': typeof AppToolsNameRoute
   '/upgrades/move': typeof AppUpgradesMoveRoute
   '/assets': typeof AppAssetsIndexRoute
   '/changes': typeof AppChangesIndexRoute
@@ -373,7 +366,6 @@ export interface FileRoutesByTo {
   '/pipelines': typeof AppPipelinesIndexRoute
   '/runs': typeof AppRunsIndexRoute
   '/settings': typeof AppSettingsIndexRoute
-  '/tools': typeof AppToolsIndexRoute
   '/upgrades': typeof AppUpgradesIndexRoute
   '/file-tables/$table/ask': typeof AppFileTablesTableAskRoute
   '/file-tables/$table/checks': typeof AppFileTablesTableChecksRoute
@@ -401,6 +393,7 @@ export interface FileRoutesById {
   '/_app/sources': typeof AppSourcesRoute
   '/_app/staging': typeof AppStagingRoute
   '/_app/states': typeof AppStatesRoute
+  '/_app/tools': typeof AppToolsRoute
   '/_app/': typeof AppIndexRoute
   '/_app/assets/$assetId': typeof AppAssetsAssetIdRoute
   '/_app/changes/$changeId': typeof AppChangesChangeIdRoute
@@ -413,7 +406,6 @@ export interface FileRoutesById {
   '/_app/runs/$runId': typeof AppRunsRunIdRoute
   '/_app/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/_app/settings/members': typeof AppSettingsMembersRoute
-  '/_app/tools/$name': typeof AppToolsNameRoute
   '/_app/upgrades/move': typeof AppUpgradesMoveRoute
   '/_app/assets/': typeof AppAssetsIndexRoute
   '/_app/changes/': typeof AppChangesIndexRoute
@@ -422,7 +414,6 @@ export interface FileRoutesById {
   '/_app/pipelines/': typeof AppPipelinesIndexRoute
   '/_app/runs/': typeof AppRunsIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
-  '/_app/tools/': typeof AppToolsIndexRoute
   '/_app/upgrades/': typeof AppUpgradesIndexRoute
   '/_app/file-tables/$table/ask': typeof AppFileTablesTableAskRoute
   '/_app/file-tables/$table/checks': typeof AppFileTablesTableChecksRoute
@@ -451,6 +442,7 @@ export interface FileRouteTypes {
     | '/sources'
     | '/staging'
     | '/states'
+    | '/tools'
     | '/assets/$assetId'
     | '/changes/$changeId'
     | '/data-products/$productId'
@@ -462,7 +454,6 @@ export interface FileRouteTypes {
     | '/runs/$runId'
     | '/settings/audit-log'
     | '/settings/members'
-    | '/tools/$name'
     | '/upgrades/move'
     | '/assets/'
     | '/changes/'
@@ -471,7 +462,6 @@ export interface FileRouteTypes {
     | '/pipelines/'
     | '/runs/'
     | '/settings/'
-    | '/tools/'
     | '/upgrades/'
     | '/file-tables/$table/ask'
     | '/file-tables/$table/checks'
@@ -497,6 +487,7 @@ export interface FileRouteTypes {
     | '/sources'
     | '/staging'
     | '/states'
+    | '/tools'
     | '/'
     | '/assets/$assetId'
     | '/changes/$changeId'
@@ -509,7 +500,6 @@ export interface FileRouteTypes {
     | '/runs/$runId'
     | '/settings/audit-log'
     | '/settings/members'
-    | '/tools/$name'
     | '/upgrades/move'
     | '/assets'
     | '/changes'
@@ -518,7 +508,6 @@ export interface FileRouteTypes {
     | '/pipelines'
     | '/runs'
     | '/settings'
-    | '/tools'
     | '/upgrades'
     | '/file-tables/$table/ask'
     | '/file-tables/$table/checks'
@@ -545,6 +534,7 @@ export interface FileRouteTypes {
     | '/_app/sources'
     | '/_app/staging'
     | '/_app/states'
+    | '/_app/tools'
     | '/_app/'
     | '/_app/assets/$assetId'
     | '/_app/changes/$changeId'
@@ -557,7 +547,6 @@ export interface FileRouteTypes {
     | '/_app/runs/$runId'
     | '/_app/settings/audit-log'
     | '/_app/settings/members'
-    | '/_app/tools/$name'
     | '/_app/upgrades/move'
     | '/_app/assets/'
     | '/_app/changes/'
@@ -566,7 +555,6 @@ export interface FileRouteTypes {
     | '/_app/pipelines/'
     | '/_app/runs/'
     | '/_app/settings/'
-    | '/_app/tools/'
     | '/_app/upgrades/'
     | '/_app/file-tables/$table/ask'
     | '/_app/file-tables/$table/checks'
@@ -709,6 +697,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStatesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/tools': {
+      id: '/_app/tools'
+      path: '/tools'
+      fullPath: '/tools'
+      preLoaderRoute: typeof AppToolsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/assets/': {
       id: '/_app/assets/'
       path: '/assets'
@@ -835,20 +830,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsMembersRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/tools/': {
-      id: '/_app/tools/'
-      path: '/tools'
-      fullPath: '/tools/'
-      preLoaderRoute: typeof AppToolsIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/tools/$name': {
-      id: '/_app/tools/$name'
-      path: '/tools/$name'
-      fullPath: '/tools/$name'
-      preLoaderRoute: typeof AppToolsNameRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/upgrades/': {
       id: '/_app/upgrades/'
       path: '/upgrades'
@@ -924,6 +905,7 @@ interface AppRouteChildren {
   AppSourcesRoute: typeof AppSourcesRoute
   AppStagingRoute: typeof AppStagingRoute
   AppStatesRoute: typeof AppStatesRoute
+  AppToolsRoute: typeof AppToolsRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAssetsAssetIdRoute: typeof AppAssetsAssetIdRoute
   AppChangesChangeIdRoute: typeof AppChangesChangeIdRoute
@@ -936,7 +918,6 @@ interface AppRouteChildren {
   AppRunsRunIdRoute: typeof AppRunsRunIdRoute
   AppSettingsAuditLogRoute: typeof AppSettingsAuditLogRoute
   AppSettingsMembersRoute: typeof AppSettingsMembersRoute
-  AppToolsNameRoute: typeof AppToolsNameRoute
   AppUpgradesMoveRoute: typeof AppUpgradesMoveRoute
   AppAssetsIndexRoute: typeof AppAssetsIndexRoute
   AppChangesIndexRoute: typeof AppChangesIndexRoute
@@ -945,7 +926,6 @@ interface AppRouteChildren {
   AppPipelinesIndexRoute: typeof AppPipelinesIndexRoute
   AppRunsIndexRoute: typeof AppRunsIndexRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
-  AppToolsIndexRoute: typeof AppToolsIndexRoute
   AppUpgradesIndexRoute: typeof AppUpgradesIndexRoute
   AppFileTablesTableAskRoute: typeof AppFileTablesTableAskRoute
   AppFileTablesTableChecksRoute: typeof AppFileTablesTableChecksRoute
@@ -971,6 +951,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSourcesRoute: AppSourcesRoute,
   AppStagingRoute: AppStagingRoute,
   AppStatesRoute: AppStatesRoute,
+  AppToolsRoute: AppToolsRoute,
   AppIndexRoute: AppIndexRoute,
   AppAssetsAssetIdRoute: AppAssetsAssetIdRoute,
   AppChangesChangeIdRoute: AppChangesChangeIdRoute,
@@ -983,7 +964,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppRunsRunIdRoute: AppRunsRunIdRoute,
   AppSettingsAuditLogRoute: AppSettingsAuditLogRoute,
   AppSettingsMembersRoute: AppSettingsMembersRoute,
-  AppToolsNameRoute: AppToolsNameRoute,
   AppUpgradesMoveRoute: AppUpgradesMoveRoute,
   AppAssetsIndexRoute: AppAssetsIndexRoute,
   AppChangesIndexRoute: AppChangesIndexRoute,
@@ -992,7 +972,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppPipelinesIndexRoute: AppPipelinesIndexRoute,
   AppRunsIndexRoute: AppRunsIndexRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,
-  AppToolsIndexRoute: AppToolsIndexRoute,
   AppUpgradesIndexRoute: AppUpgradesIndexRoute,
   AppFileTablesTableAskRoute: AppFileTablesTableAskRoute,
   AppFileTablesTableChecksRoute: AppFileTablesTableChecksRoute,

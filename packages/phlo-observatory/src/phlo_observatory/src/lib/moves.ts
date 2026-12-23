@@ -7,22 +7,24 @@ export type Difference = { what: string; now: string; after: string }
 
 const yes = (value: boolean) => (value ? 'Yes' : 'No')
 
+/** What a stack is made of, a name and a value each. */
+export const facts = (stack: Stack): Array<[string, string]> => [
+  ['Tables', stack.tables],
+  ['Files', stack.files],
+  ['Answers SQL', stack.answers],
+  ['New data can wait for approval', yes(stack.branches)],
+  ['Runs in containers', yes(stack.containers)],
+]
+
 /** Each part of the two stacks, also those that stay the same. */
-export const differences = (now: Stack, after: Stack): Array<Difference> =>
-  [
-    { what: 'For', of: ({ who }: Stack) => who },
-    { what: 'Tables', of: ({ tables }: Stack) => tables },
-    { what: 'Files', of: ({ files }: Stack) => files },
-    { what: 'Answers SQL', of: ({ answers }: Stack) => answers },
-    {
-      what: 'New data can wait for approval',
-      of: ({ branches }: Stack) => yes(branches),
-    },
-    {
-      what: 'Runs in containers',
-      of: ({ containers }: Stack) => yes(containers),
-    },
-  ].map(({ what, of }) => ({ what, now: of(now), after: of(after) }))
+export function differences(now: Stack, after: Stack): Array<Difference> {
+  const then = facts(after)
+  return facts(now).map(([what, value], index) => ({
+    what,
+    now: value,
+    after: then[index][1],
+  }))
+}
 
 /** Why the project cannot move there now, or null. */
 export const obstacle = ({ refuses, containers_run: run, name }: Stack) =>

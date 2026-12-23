@@ -3,6 +3,7 @@
 - phlo: `phlo migrate stacks` shows which stack a project is on and what moving to each of the others takes
 
 ### Changed
+- phlo-observatory: Tools, Backups and Upgrades show their list and the picked entry side by side, and the address keeps what you picked
 - phlo: moving a stack that runs Observatory to a puddle keeps Observatory
 - phlo: a move builds all of the new stack's own images before it copies tables, so a build that fails no longer costs a copy
 

@@ -34,7 +34,7 @@ const move: StackMove = {
 
 it('sets the two stacks side by side, also where they are the same', () => {
   const rows = differences(pond, lake)
-  expect(rows).toHaveLength(6)
+  expect(rows).toHaveLength(5)
   expect(rows).toContainEqual({
     what: 'Answers SQL',
     now: 'DuckDB',

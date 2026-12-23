@@ -1,29 +1,52 @@
 /** How far back this lakehouse can go, and going back. */
 import * as React from 'react'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { z } from 'zod'
 import { CommandLine } from '@/components/activity/command-line'
-import { PageTitle, Panel } from '@/components/activity/panel'
+import { PageTitle } from '@/components/activity/panel'
 import { BackupDialog } from '@/components/host/backup-changes'
-import { GoingOn } from '@/components/host/going-on'
-import { NotSeen, SeenBefore } from '@/components/host/not-seen'
+import { BackupPane } from '@/components/host/backup-pane'
+import { ListTop } from '@/components/host/list-top'
+import { NotSeen } from '@/components/host/not-seen'
 import { PageBody, PageHeader } from '@/components/phlo/page'
 import { EmptyState, PageSkeleton } from '@/components/phlo/states'
-import { Dot } from '@/components/phlo/status'
 import { Button } from '@/components/ui/button'
-import { Heading } from '@/components/ui/heading'
+import { StateMark } from '@/components/ui/marks'
 import { Said } from '@/components/ui/notice'
-import { DataTable } from '@/components/ui/table'
-import { dailyAt, headline, kept, trouble, why } from '@/lib/backups'
+import {
+  BackToList,
+  Block,
+  ListPad,
+  ListStrip,
+  PickLine,
+  PickLines,
+  Split,
+  usePicked,
+} from '@/components/ui/split'
+import {
+  dailyAt,
+  headline,
+  kept,
+  standing,
+  taken,
+  trouble,
+  why,
+} from '@/lib/backups'
 import { getBackups } from '@/lib/data/api/backups'
 import { getHostJobs } from '@/lib/data/api/host'
-import { moment, useTimeZone } from '@/lib/time'
+import { markOf } from '@/lib/marks'
+import { useTimeZone } from '@/lib/time'
+import { usePick } from '@/lib/use-pick'
 import { useRefresh } from '@/lib/use-refresh'
 import { counted, memory } from '@/lib/words'
 import type { BackupAsk } from '@/components/host/backup-changes'
-import type { Column } from '@/components/ui/table'
-import type { Backup, Backups, BackupsLook } from '@/lib/data/api/backups'
+import type { Backups, BackupsLook } from '@/lib/data/api/backups'
 
 export const Route = createFileRoute('/_app/backups')({
+  validateSearch: z.object({
+    /** The backup beside the list. */
+    pick: z.string().optional().catch(undefined),
+  }),
   loaderDeps: ({ search }) => ({ env: search.env }),
   loader: async ({ deps: { env } }) => {
     const [look, host] = await Promise.all([
@@ -37,6 +60,12 @@ export const Route = createFileRoute('/_app/backups')({
   component: BackupsPage,
 })
 
+type Shown = {
+  zone: string
+  now: string
+  onAsk: (ask: BackupAsk) => void
+}
+
 function BackupsPage() {
   const { look, host, now } = Route.useLoaderData()
   const { env } = Route.useSearch()
@@ -48,21 +77,20 @@ function BackupsPage() {
   useRefresh(look?.looking ? 2 : 30, look !== null && ask === null)
   return (
     <>
-      <PageHeader
-        crumbs={[{ label: 'Lakehouse', to: '/services' }]}
-        title="Backups"
-        actions={
-          canMake ? (
-            <Button onClick={() => setAsk({ what: 'create' })}>
-              Back up now
-            </Button>
-          ) : null
-        }
-      />
-      <PageBody className="lg:px-8 lg:py-7">
-        {ask ? null : <GoingOn jobs={host?.items} />}
-        <Body look={look} zone={zone} now={now} onAsk={setAsk} />
-      </PageBody>
+      <Header found={canMake ? found : null} onAsk={setAsk} />
+      {look && canMake ? (
+        <Found
+          found={found}
+          above={<ListTop look={look} host={host} busy={ask !== null} />}
+          zone={zone}
+          now={now}
+          onAsk={setAsk}
+        />
+      ) : (
+        <PageBody>
+          <Nothing look={look} />
+        </PageBody>
+      )}
       {ask && found ? (
         <BackupDialog
           env={env}
@@ -81,30 +109,36 @@ function BackupsPage() {
   )
 }
 
-function Body({
-  look,
-  ...rest
+function Header({
+  found,
+  onAsk,
 }: {
-  look: BackupsLook | null
-  zone: string
-  now: string
+  /** None when phlo cannot back this lakehouse up. */
+  found: Backups | null
   onAsk: (ask: BackupAsk) => void
 }) {
+  const count = found?.backups.length
+  return (
+    <PageHeader
+      title="Backups"
+      meta={count ? counted(count, 'backup') : undefined}
+      actions={
+        found ? (
+          <Button onClick={() => onAsk({ what: 'create' })}>Back up now</Button>
+        ) : null
+      }
+    />
+  )
+}
+
+function Nothing({ look }: { look: BackupsLook | null }) {
   if (!look)
     return (
       <EmptyState title="Only admins see the backups">
         A backup holds every table and every password of this lakehouse.
       </EmptyState>
     )
-  const { result } = look
-  if (!result) return <NotSeen what="the backups" look={look} />
-  if (result.not_possible) return <ByHand />
-  return (
-    <>
-      <SeenBefore look={look} zone={rest.zone} />
-      <Found found={result} {...rest} />
-    </>
-  )
+  return look.result ? <ByHand /> : <NotSeen what="the backups" look={look} />
 }
 
 /** A puddle: its data is ordinary files. */
@@ -116,188 +150,112 @@ function ByHand() {
         ordinary files in the project’s folder. Stop phlo first, so that no file
         changes while you copy it, then start it again.
       </PageTitle>
-      <Panel className="flex max-w-xl flex-col gap-2 p-5">
+      <div className="flex max-w-xl flex-col gap-2">
         <CommandLine command="phlo services stop" />
         <CommandLine command="cp -a . ../my-lakehouse-backup" />
         <CommandLine command="phlo services start" />
-      </Panel>
-    </>
-  )
-}
-
-const shownFirst = 10
-
-function Found({
-  found,
-  zone,
-  now,
-  onAsk,
-}: {
-  found: Backups
-  zone: string
-  now: string
-  onAsk: (ask: BackupAsk) => void
-}) {
-  const [all, setAll] = React.useState(false)
-  const { title, more } = headline(found, zone, now)
-  const { backups } = found
-  const older = backups.length - shownFirst
-  return (
-    <>
-      <PageTitle title={title}>{more}</PageTitle>
-      <DataTable
-        label="Backups"
-        rows={all ? backups : backups.slice(0, shownFirst)}
-        rowKey={(backup) => backup.backup_id}
-        columns={columns(zone, now, onAsk)}
-        stacks
-        empty="No backups yet."
-        footer={
-          older > 0 && !all ? (
-            <Button variant="ghost" size="sm" onClick={() => setAll(true)}>
-              Show {counted(older, 'older one')}
-            </Button>
-          ) : null
-        }
-      />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Timed found={found} zone={zone} now={now} onAsk={onAsk} />
-        <Copies found={found} onAsk={onAsk} />
       </div>
     </>
   )
 }
 
-function columns(
-  zone: string,
-  now: string,
-  onAsk: (ask: BackupAsk) => void,
-): Array<Column<Backup>> {
-  return [
-    {
-      key: 'taken',
-      head: 'Taken',
-      heads: true,
-      width: '18%',
-      cell: (backup) =>
-        backup.created_at
-          ? moment(backup.created_at, zone, now)
-          : backup.backup_id,
-      title: (backup) => backup.backup_id,
-    },
-    {
-      key: 'why',
-      head: 'Why',
-      phone: 'line',
-      wrap: true,
-      cell: (backup) =>
-        backup.readable ? why(backup.reason) : 'It cannot be read',
-    },
-    {
-      key: 'size',
-      head: 'Size',
-      kind: 'number',
-      width: '110px',
-      cell: (backup) =>
-        backup.size_bytes ? memory(backup.size_bytes, null) : '',
-    },
-    {
-      key: 'phlo',
-      head: 'phlo',
-      kind: 'code',
-      width: '110px',
-      phone: 'hide',
-      cell: (backup) => backup.phlo_version ?? '',
-    },
-    {
-      key: 'checked',
-      head: 'Checked',
-      width: '22%',
-      wrap: true,
-      cell: (backup) => <Checked backup={backup} zone={zone} now={now} />,
-    },
-    {
-      key: 'act',
-      head: <span className="sr-only">Check and go back</span>,
-      width: '180px',
-      cell: (backup) =>
-        backup.readable ? (
-          <span className="flex items-center justify-end gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => onAsk({ what: 'check', backup })}
-            >
-              Check
-            </Button>
-            {backup.checked?.ok === false ? null : (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onAsk({ what: 'restore', backup })}
-              >
-                Go back
-              </Button>
-            )}
-          </span>
-        ) : null,
-    },
-  ]
-}
+const shownFirst = 30
 
-function Checked({
-  backup: { checked },
-  zone,
-  now,
-}: {
-  backup: Backup
-  zone: string
-  now: string
-}) {
+function Found({
+  found,
+  above,
+  ...shown
+}: Shown & { found: Backups; above: React.ReactNode }) {
+  const { pick } = Route.useSearch()
+  const { open, back } = usePick(pick)
+  const [all, setAll] = React.useState(false)
+  const { zone, now, onAsk } = shown
+  const { title, more } = headline(found, zone, now)
+  const { backups } = found
+  const older = backups.length - shownFirst
+  const picking = usePicked(backups, (one) => one.backup_id, pick, open)
   return (
-    <span className="flex items-baseline gap-2">
-      <Dot tone={checked ? (checked.ok ? 'ok' : 'bad') : 'neutral'} />
-      <span className="min-w-0">
-        {checked
-          ? checked.ok
-            ? `Whole, ${moment(checked.at, zone, now)}`
-            : 'Damaged'
-          : 'Not yet'}
-        {checked && !checked.ok ? (
-          <span className="block text-[12.5px] text-muted-foreground">
-            {checked.problems[0]}
-          </span>
-        ) : null}
-      </span>
-    </span>
+    <Split
+      picked={pick !== undefined}
+      list={
+        <>
+          {above}
+          <ListPad>
+            <p className="m-0 text-[13px] font-medium">{title}</p>
+            <Said>{more}</Said>
+          </ListPad>
+          {backups.length ? <ListStrip title="Newest first" /> : null}
+          <PickLines label="Backups">
+            {(all ? backups : backups.slice(0, shownFirst)).map((backup) => (
+              <PickLine
+                key={backup.backup_id}
+                mark={
+                  <StateMark tone={markOf(standing(backup, zone, now).tone)} />
+                }
+                title={taken(backup, zone, now)}
+                when={
+                  backup.size_bytes
+                    ? memory(backup.size_bytes, null)
+                    : undefined
+                }
+                picked={backup.backup_id === picking.id}
+                onPick={() => open(backup.backup_id)}
+              >
+                {backup.readable ? why(backup.reason) : 'It cannot be read'}
+              </PickLine>
+            ))}
+          </PickLines>
+          {older > 0 && !all ? (
+            <ListPad>
+              <Button variant="ghost" size="sm" onClick={() => setAll(true)}>
+                Show {counted(older, 'older one')}
+              </Button>
+            </ListPad>
+          ) : null}
+          <ListStrip title="From now on" />
+          <Timed found={found} {...shown} />
+          <Copies found={found} onAsk={onAsk} />
+        </>
+      }
+      detail={
+        picking.row ? (
+          <BackupPane
+            key={picking.row.backup_id}
+            backup={picking.row}
+            previous={picking.previous}
+            next={picking.next}
+            onBack={back}
+            {...shown}
+          />
+        ) : pick ? (
+          <ListPad>
+            <BackToList onBack={back} />
+            <EmptyState title="Nothing to show">
+              This backup is not there any more.
+            </EmptyState>
+          </ListPad>
+        ) : undefined
+      }
+    />
   )
 }
 
-function Timed({
-  found,
-  zone,
-  now,
-  onAsk,
-}: {
-  found: Backups
-  zone: string
-  now: string
-  onAsk: (ask: BackupAsk) => void
-}) {
+function Timed({ found, zone, now, onAsk }: Shown & { found: Backups }) {
   const { schedule } = found
   const at = dailyAt(schedule.schedule)
   const wrong = trouble(schedule, zone, now)
   return (
-    <Panel className="flex flex-col items-start gap-2.5 p-5">
-      <Heading level={2}>
-        {schedule.state === 'off'
+    <Block
+      title={
+        schedule.state === 'off'
           ? 'No backups by themselves'
           : at
             ? `Every day at ${at}`
-            : `On the schedule ${schedule.schedule}`}
-      </Heading>
+            : `On the schedule ${schedule.schedule}`
+      }
+    >
       {wrong ? <Said tone="bad">{wrong}</Said> : null}
-      <p className="m-0 text-[13px] text-text-2">
+      <p className="m-0 mb-2 text-text-2">
         {schedule.state === 'off'
           ? 'Have phlo make one every day, and you only lose a day when something goes wrong.'
           : `${kept(found)} The computer has to be on at that time.`}
@@ -312,7 +270,7 @@ function Timed({
           </Button>
         )}
       </div>
-    </Panel>
+    </Block>
   )
 }
 
@@ -324,11 +282,12 @@ function Copies({
   onAsk: (ask: BackupAsk) => void
 }) {
   return (
-    <Panel className="flex flex-col items-start gap-2.5 p-5">
-      <Heading level={2}>
-        {remote ? `A copy goes to ${remote.bucket}` : 'Only on this computer'}
-      </Heading>
-      <p className="m-0 text-[13px] text-text-2">
+    <Block
+      title={
+        remote ? `A copy goes to ${remote.bucket}` : 'Only on this computer'
+      }
+    >
+      <p className="m-0 mb-2 text-text-2">
         {remote
           ? `At ${remote.endpoint}. ${
               remote.locked_days
@@ -347,6 +306,6 @@ function Copies({
           </Button>
         ) : null}
       </div>
-    </Panel>
+    </Block>
   )
 }
