@@ -312,7 +312,7 @@ SELECTED = {
     ("ci.yml", "installed-provider-artifacts"): "fromJSON(inputs.selection).python",
     ("ci.yml", "python-coverage-workspace"): "fromJSON(inputs.selection).python",
     ("ci.yml", "python-coverage-postgres"): "fromJSON(inputs.selection).python",
-    ("ci.yml", "python-coverage"): "always() && fromJSON(inputs.selection).python",
+    ("ci.yml", "python-coverage"): "${{ !cancelled() && fromJSON(inputs.selection).python }}",
     ("ci.yml", "frontend"): "fromJSON(inputs.selection).frontend",
 }
 
