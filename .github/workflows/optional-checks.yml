@@ -3,7 +3,8 @@ name: Optional checks
 # Runs the slow live-stack lanes a pull request's changes can break. They are
 # not part of `pr / required`. GitHub runs 20 jobs at a time for the whole
 # organisation, in the order they were asked for, so these start only when the
-# pull request's required checks have finished and no longer need a runner.
+# pull request's required checks have passed and no other pull request or merge
+# queue entry needs a runner for its own.
 # scripts/select_optional_lanes.py lists the changes that start each lane;
 # Nightly runs all of them on main.
 
@@ -46,6 +47,7 @@ jobs:
     timeout-minutes: 65
     permissions:
       contents: read
+      actions: read
       checks: read
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
