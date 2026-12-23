@@ -186,7 +186,17 @@ try {
   )
   assert.match(
     (await browser('get', 'text', 'table[aria-label="Query results"]')).text,
-    /answer bigint\s+1\s+7/i,
+    /answer\s+1\s+7/i,
+  )
+  // The type is said when someone points at the heading.
+  assert.match(
+    (
+      await browser(
+        'eval',
+        `document.querySelector('table[aria-label="Query results"] th:last-child').title`,
+      )
+    ).result,
+    /bigint/,
   )
   await capture('02-query')
   await browser('click', '.cm-content')
@@ -311,7 +321,7 @@ try {
   assert.match((await browser('get', 'text', 'main')).text, /schema_missing/)
   await browser(
     'eval',
-    `Array.from(document.querySelectorAll('h3')).find((element) => element.textContent === 'orchestration').scrollIntoView({block:'center'})`,
+    `Array.from(document.querySelectorAll('[role=status]')).find((element) => element.textContent.startsWith('orchestration')).scrollIntoView({block:'center'})`,
   )
   await capture('06-missing-location-readiness')
 

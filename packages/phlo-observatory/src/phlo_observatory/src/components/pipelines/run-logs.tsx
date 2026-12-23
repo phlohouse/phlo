@@ -27,7 +27,7 @@ type CapturedLog = NonNullable<RunEvents['captured_logs']>[number]
 type SortKey =
   'time-newest' | 'time-oldest' | 'level' | 'event' | 'step' | 'message'
 
-const sortings: Array<{ value: SortKey; label: string }> = [
+const sortOrders: Array<{ value: SortKey; label: string }> = [
   { value: 'time-newest', label: 'Newest first' },
   { value: 'time-oldest', label: 'Oldest first' },
   { value: 'level', label: 'Level' },
@@ -653,7 +653,7 @@ export function RunLogsPanel({
             className="min-w-0 flex-1"
             value={sort}
             onValueChange={setSort}
-            options={sortings}
+            options={sortOrders}
           />
         </Labelled>
       </div>
