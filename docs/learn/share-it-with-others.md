@@ -235,7 +235,7 @@ You do not have to keep this change. The finished example in the repository has 
 | Connect Power BI, Tableau or Metabase to the tables | A lake, which has a SQL server for them. See [Connect tools](../guides/connect-tools.md) |
 | Let somebody approve the new numbers before others see them | A lake. See [Write, audit, publish](../concepts/write-audit-publish.md) |
 
-`phlo migrate stack` moves this project there, with its tables. The models, the contract, the metrics and the export come along unchanged.
+`phlo migrate stack` moves this project there, with its tables. The models, the contract and the metrics come along unchanged. On a lake, the export asks `trino` for its rows in place of `duckdb`.
 
 ## What you have built
 

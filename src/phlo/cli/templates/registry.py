@@ -21,7 +21,7 @@ class TemplateDiscoveryError(RuntimeError):
 
 def _builtin_templates() -> tuple[ProjectTemplate, ...]:
     from phlo.cli.templates.builtin import MinimalTemplate
-    from phlo.cli.templates.online_shop import OnlineShopTemplate
+    from phlo.cli.templates.online_shop.template import OnlineShopTemplate
 
     return (MinimalTemplate(), OnlineShopTemplate())
 
