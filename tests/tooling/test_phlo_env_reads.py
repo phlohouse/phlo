@@ -125,14 +125,22 @@ def _reads(tree: ast.AST) -> Iterator[str]:
             yield name
 
 
+def _files_that_can_read_the_environment() -> Iterator[tuple[str, ast.AST]]:
+    """Parse only files that name an environment reader; parsing all takes ten seconds."""
+    for root in _source_roots():
+        for path in sorted(root.rglob("*.py")):
+            source = path.read_text(encoding="utf-8")
+            if "environ" in source or "getenv" in source:
+                yield path.relative_to(ROOT).as_posix(), ast.parse(source)
+
+
 def find_direct_reads() -> dict[str, list[str]]:
     """Map each production source file to the PHLO_* names it reads directly."""
     found: dict[str, list[str]] = {}
-    for root in _source_roots():
-        for path in sorted(root.rglob("*.py")):
-            names = sorted(set(_reads(ast.parse(path.read_text(encoding="utf-8")))))
-            if names:
-                found[path.relative_to(ROOT).as_posix()] = names
+    for path, tree in _files_that_can_read_the_environment():
+        names = sorted(set(_reads(tree)))
+        if names:
+            found[path] = names
     return found
 
 
@@ -157,11 +165,10 @@ def _dynamic_reads(tree: ast.AST) -> Iterator[str]:
 def find_dynamic_reads() -> dict[str, list[str]]:
     """Pin unresolved expressions, not line numbers or runtime secret values."""
     found = {}
-    for root in _source_roots():
-        for path in sorted(root.rglob("*.py")):
-            keys = sorted(set(_dynamic_reads(ast.parse(path.read_text(encoding="utf-8")))))
-            if keys:
-                found[path.relative_to(ROOT).as_posix()] = keys
+    for path, tree in _files_that_can_read_the_environment():
+        keys = sorted(set(_dynamic_reads(tree)))
+        if keys:
+            found[path] = keys
     return found
 
 
