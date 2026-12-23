@@ -14,6 +14,7 @@ import yaml
 from phlo.cli.commands.services import init as init_module
 from phlo.cli.commands.services import start as start_module
 from phlo.cli.commands.services import utils as utils_module
+from phlo.cli.commands.services.ports import _is_host_port_available
 from phlo.cli.commands.services.preflight import prepare_observatory_start
 from phlo.cli.commands.services.upgrade import _bake_derived_defaults
 from phlo.cli.commands.services.utils import (
@@ -279,11 +280,11 @@ def test_port_check_ignores_hosts_without_ipv6(monkeypatch: pytest.MonkeyPatch) 
             raise OSError(errno.EAFNOSUPPORT, "Address family not supported by protocol")
         return real_socket(family, *args, **kwargs)
 
-    monkeypatch.setattr(start_module.socket, "socket", fake_socket)
+    monkeypatch.setattr(socket, "socket", fake_socket)
     with real_socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
-    assert start_module._is_host_port_available(port) is True
+    assert _is_host_port_available(port) is True
 
 
 def test_init_sets_up_local_observatory_only_in_development(
