@@ -1,0 +1,96 @@
+/** Checks what Home says about a lakehouse with hundreds of tables. */
+import { describe, expect, it } from 'vitest'
+import { fixesFor } from './fixes'
+import { activity, reason } from './activity.fixture'
+import { homeRest, homeTitle, homeView } from './home'
+import { moment, span } from './time'
+import { listed } from './words'
+
+const quiet = {
+  reasons: [],
+  tables: {
+    ...activity().tables,
+    stopped: 0,
+    late: 0,
+    never_loaded: 0,
+    teams: activity().tables.teams.map((row) => ({
+      ...row,
+      stopped: 0,
+      late: 0,
+      never_loaded: 0,
+    })),
+  },
+}
+
+describe('home', () => {
+  it('counts each reason once, however many tables it stopped', () => {
+    const view = homeView(activity(), null)
+    expect(homeTitle(view, 0)).toBe(
+      '2 problems are holding up 44 of 640 tables',
+    )
+    expect(homeRest(view)).toBe(
+      'Of the others, 580 are up to date, 6 are late and 10 have never been loaded.',
+    )
+    expect(view.problems.map((problem) => problem.reason.id)).toEqual([
+      'shop-db',
+      'clicks',
+    ])
+  })
+
+  it('shows a team only what stopped its own tables', () => {
+    const view = homeView(activity(), ['finance'])
+    expect(view.problems.map(({ stopped }) => stopped)).toEqual([8])
+    expect(homeTitle(view, 0)).toBe('1 problem is holding up 8 of 200 tables')
+  })
+
+  it('does not say all is well while a service is down', () => {
+    const view = homeView(activity(quiet), null)
+    expect(homeTitle(view, 0)).toBe('Everything is working')
+    expect(homeTitle(view, 1)).toBe('Tables are fine, but 1 service is down')
+  })
+})
+
+describe('what to do about a reason', () => {
+  it('always offers to run it again, once', () => {
+    for (const kind of [
+      'unreachable',
+      'refused',
+      'stopped',
+      'column',
+      'check',
+      'code',
+      'error',
+    ] as const) {
+      const fixes = fixesFor(reason({ kind, file: 'workflows/orders.py' }))
+      expect(fixes.filter((fix) => fix.run)).toHaveLength(1)
+    }
+  })
+
+  it('points at the line when phlo knows it', () => {
+    const fixes = fixesFor(
+      reason({ kind: 'code', file: 'workflows/orders.py', line: 12 }),
+    )
+    expect(fixes[0]?.says).toContain('workflows/orders.py line 12')
+  })
+})
+
+describe('words for times and names', () => {
+  it('leaves out the day for what happened today', () => {
+    const now = '2026-12-22T20:30:00Z'
+    expect(moment('2026-12-22T20:10:00Z', 'UTC', now)).toBe('20:10')
+    expect(moment('2026-12-21T20:10:00Z', 'UTC', now)).toBe('21 Dec, 20:10')
+    expect(moment('2026-12-22T20:10:00Z', 'Asia/Tokyo', now)).toBe('05:10')
+  })
+  it('keeps lengths short', () => {
+    expect([0.42, 38, 660, 7500].map(span)).toEqual([
+      '0.4 s',
+      '38 s',
+      '11 min',
+      '2 h 5 min',
+    ])
+  })
+  it('names a few and counts the rest', () => {
+    expect(listed(['a', 'b', 'c'])).toBe('a, b and c')
+    expect(listed(['a', 'b', 'c'], 38)).toBe('a, b and 36 others')
+  })
+})

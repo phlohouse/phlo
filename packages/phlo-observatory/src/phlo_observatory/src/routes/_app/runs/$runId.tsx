@@ -72,15 +72,26 @@ function summary(story: RunStory, zone: string) {
   const usual = story.usual_seconds
   if (run.state === 'worked')
     return `Finished at ${clock(now, zone)}${took === null ? '' : ` after ${span(took)}`}${usual === null ? '' : `. It usually takes ${span(usual)}`}.`
-  if (run.state === 'running')
-    return usual === null
-      ? 'This page keeps itself up to date.'
-      : `It usually takes ${span(usual)}. This page keeps itself up to date.`
+  if (run.state === 'running') return runningSummary(story)
   if (run.state === 'waiting')
     return 'Other runs are ahead of it. It starts by itself.'
   if (run.state === 'cancelled')
     return `Someone stopped it at ${clock(now, zone)}.`
   return failedSummary(story)
+}
+
+function runningSummary({ run, tables, usual_seconds: usual }: RunStory) {
+  const loaded = tables.filter((table) => table.state === 'worked').length
+  const failed = tables.filter((table) => table.state === 'failed').length
+  return [
+    run.table_count > 1 && loaded + failed
+      ? `${number(loaded)} of ${counted(run.table_count, 'table')} loaded so far${failed ? `, and ${number(failed)} failed` : ''}.`
+      : '',
+    usual === null ? '' : `It usually takes ${span(usual)}.`,
+    'This page keeps itself up to date.',
+  ]
+    .filter(Boolean)
+    .join(' ')
 }
 
 function failedSummary({ run, tables, reason }: RunStory) {

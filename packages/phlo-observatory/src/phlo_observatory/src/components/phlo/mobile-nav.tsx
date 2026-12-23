@@ -110,13 +110,18 @@ export function MobileTabBar({
             <span className="relative">
               <area.Icon className="size-5" strokeWidth={1.7} />
               {badge && badge.count > 0 ? (
-                <span className="absolute -top-1.5 -right-2.5 min-w-4 rounded-full bg-bad px-1 text-center text-[10px] leading-4 text-white">
-                  <span aria-hidden>{badge.count}</span>
-                  <span className="sr-only">{badge.says}</span>
+                <span
+                  aria-hidden
+                  className="absolute -top-1.5 -right-2.5 min-w-4 rounded-full bg-bad px-1 text-center text-[10px] leading-4 text-white"
+                >
+                  {badge.count}
                 </span>
               ) : null}
             </span>
             {area.label}
+            {badge && badge.count > 0 ? (
+              <span className="sr-only">, {badge.says}</span>
+            ) : null}
           </NavPageLink>
         )
       })}

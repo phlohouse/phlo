@@ -5,7 +5,7 @@ import { getActivityLogs } from '@/lib/data/api/activity'
 import { clock, clockSeconds, day, moment, useTimeZone } from '@/lib/time'
 import { useRefresh } from '@/lib/use-refresh'
 import { cn } from '@/lib/utils'
-import { counted, number, tableName, teamName } from '@/lib/words'
+import { counted, listed, number, tableName, teamName } from '@/lib/words'
 import { PageTitle } from '@/components/activity/panel'
 import { SearchBox } from '@/components/activity/search-box'
 import { PageHeader } from '@/components/phlo/page'
@@ -184,7 +184,7 @@ function LogsPage() {
             ? 'phlo keeps one example of each kind of line a service writes. The whole log of a run is on its page.'
             : 'phlo learns what each run and service usually writes, and hides the ordinary lines. Choose Everything to see them.'}
           {logs.learning.length
-            ? ` It has watched ${logs.learning.join(', ')} for less than an hour, so it does not know ${logs.learning.length === 1 ? 'its' : 'their'} ordinary lines yet.`
+            ? ` It has watched ${listed(logs.learning)} for less than an hour, so it does not know ${logs.learning.length === 1 ? 'its' : 'their'} ordinary lines yet.`
             : ''}
         </Note>
       </div>
@@ -249,7 +249,7 @@ function Histogram({ logs, zone }: { logs: ActivityLogs; zone: string }) {
 
 const kindSays: Record<string, { label: string; tone: 'bad' | 'warn' }> = {
   failed: { label: 'Failed', tone: 'bad' },
-  down: { label: 'Down', tone: 'bad' },
+  down: { label: 'Went down', tone: 'bad' },
   unhealthy: { label: 'Not healthy', tone: 'bad' },
   stopped: { label: 'Stopped', tone: 'bad' },
   restarted: { label: 'Restarted', tone: 'warn' },

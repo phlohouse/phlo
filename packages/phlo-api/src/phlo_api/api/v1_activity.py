@@ -17,6 +17,7 @@ from collections import Counter, defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from hashlib import sha256
 from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -383,7 +384,8 @@ async def _retry(
     request: Request, run_id: str, key: str, env: Environment, auth: dict[str, Any]
 ) -> RetriedRun:
     action = v1_jobs.RunActionRequest(
-        idempotency_key=f"{key}:{run_id}"[:256],
+        # Some orchestrators' run ids are longer than a key may be.
+        idempotency_key=f"{key}:{sha256(run_id.encode()).hexdigest()[:32]}",
         expected_status="FAILURE",
         dry_run=False,
         confirmed=True,

@@ -198,7 +198,7 @@ export function RetryAll(asked: Asked) {
   const remaining = worked ? others : ids
   const context = { run_id: first }
   const showRest =
-    rest.step !== 'started' && (worked ? others.length > 0 : ids.length > 1)
+    rest.step !== 'started' && remaining.length > (worked ? 0 : 1)
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex flex-wrap items-center gap-2.5">
@@ -223,7 +223,7 @@ export function RetryAll(asked: Asked) {
           >
             {rest.step === 'starting'
               ? `Starting ${number(rest.done)} of ${number(rest.total)}…`
-              : `Run ${worked ? 'the other' : 'all'} ${number(remaining.length)}`}
+              : restLabel(remaining.length, worked)}
           </ActionButton>
         ) : null}
       </div>
@@ -257,7 +257,7 @@ function Progress({
           <Link
             to="/runs/$runId"
             params={{ runId: trial.runId }}
-            search={{ env: env }}
+            search={{ env }}
           >
             Open the run
           </Link>
@@ -279,6 +279,9 @@ const trialSays = {
   worked: (name: string) => `${name} loaded.`,
   failed: (name: string) => `${name} failed again.`,
 }
+
+const restLabel = (runs: number, worked: boolean) =>
+  `Run ${worked ? 'the other' : 'all'} ${number(runs)}`
 
 function tryLabel(runs: number, trial: Trial) {
   if (runs === 1) return 'Run it again'

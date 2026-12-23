@@ -785,25 +785,107 @@ export function startApiFixture({
     }
     const page = { env, items: [], next_cursor: null }
     const ref = env === 'staging' ? 'candidate' : 'main'
-    const overview = {
-      env,
-      asset_count: env === 'staging' ? 7 : 3,
-      materialized_asset_count: 0,
-      latest_materialization_at: null,
-      incident_counts: {},
-      freshness_counts: {
-        fresh: 0,
-        stale: 0,
-        unknown: env === 'staging' ? 7 : 3,
-      },
-      run_status_counts: {},
-      run_history_truncated: false,
-      quality_checks: {
-        status: 'unknown',
-        counts: null,
-        reason: 'No checks observed',
-      },
+    // One source is down and stopped two of the tables.
+    const tables = env === 'staging' ? 7 : 3
+    const since = new Date(Date.now() - 86_400_000).toISOString()
+    const failedAt = new Date(Date.now() - 1_200_000).toISOString()
+    const reason = {
+      id: 'warehouse-down',
+      kind: 'unreachable',
+      title: 'warehouse did not answer',
+      detail: 'ConnectionError: warehouse:5432 did not answer',
+      subject: 'warehouse',
+      error_type: 'ConnectionError',
+      file: null,
+      line: null,
+      stage: 'extract',
     }
+    const failure = {
+      ...reason,
+      first_failed_at: failedAt,
+      last_failed_at: failedAt,
+      latest_run_id: 'run-orders',
+      run_count: 2,
+      stopped_count: 2,
+      recovered_count: 0,
+      retrying_count: 0,
+      teams: [{ team: 'warehouse', count: 2 }],
+      affected: ['bronze/orders', 'bronze/refunds'],
+    }
+    const activity = {
+      env,
+      observed_at: new Date().toISOString(),
+      since,
+      buckets_since: since,
+      bucket_seconds: 3600,
+      complete: true,
+      runs: { worked: 5, failed: 2, running: 0, waiting: 0, cancelled: 0 },
+      tables: {
+        total: tables,
+        stopped: 2,
+        late: 0,
+        never_loaded: 0,
+        without_owner: 0,
+        teams: [
+          {
+            team: 'warehouse',
+            tables,
+            stopped: 2,
+            late: 0,
+            never_loaded: 0,
+          },
+        ],
+      },
+      reasons: [failure],
+      teams: [
+        {
+          team: 'warehouse',
+          runs: 7,
+          buckets: Array.from({ length: 24 }, (_, hour) => ({
+            runs: hour === 23 ? 7 : 0,
+            failed: hour === 23 ? 2 : 0,
+          })),
+        },
+      ],
+      running: [],
+    }
+    const failedRun = {
+      run_id: 'run-orders',
+      job_id: '__ASSET_JOB',
+      state: 'failed',
+      created_at: failedAt,
+      started_at: failedAt,
+      ended_at: failedAt,
+      duration_seconds: 31,
+      tables: ['bronze/orders'],
+      table_count: 1,
+      teams: ['warehouse'],
+      partition: null,
+      reason_id: reason.id,
+      reason: reason.title,
+    }
+    const lineCount = 1200
+    const failedLine = 900
+    const lines = Array.from({ length: lineCount }, (_, index) => ({
+      number: index + 1,
+      at: failedAt,
+      level: index + 1 === failedLine ? 'error' : 'info',
+      source: 'bronze/orders',
+      stage: 'extract',
+      text:
+        index + 1 === failedLine
+          ? 'warehouse did not answer after 30 s'
+          : `read page ${index + 1}`,
+      detail: null,
+    })).filter(
+      (line) =>
+        line.number < Number(url.searchParams.get('before') ?? Infinity) &&
+        line.number > Number(url.searchParams.get('after') ?? 0) &&
+        (url.searchParams.get('level') !== 'problems' ||
+          line.level === 'error') &&
+        line.text.includes(url.searchParams.get('q') ?? ''),
+    )
+    const lineLimit = Number(url.searchParams.get('limit') ?? 200)
     const responses = {
       '/api/v1/action-availability': {
         env,
@@ -874,7 +956,77 @@ export function startApiFixture({
           ],
         },
       },
-      '/api/v1/overview': overview,
+      '/api/v1/run-activity': activity,
+      '/api/v1/run-activity/upcoming': {
+        env,
+        until: new Date(Date.now() + 3_600_000).toISOString(),
+        count: 0,
+        next_at: null,
+        next: [],
+        paused: 0,
+      },
+      '/api/v1/run-activity/runs': {
+        env,
+        total: 1,
+        items: [failedRun],
+        next_cursor: null,
+      },
+      '/api/v1/run-activity/reasons/warehouse-down': {
+        env,
+        ...failure,
+        tables: ['bronze/orders', 'bronze/refunds'].map((asset_id) => ({
+          asset_id,
+          team: 'warehouse',
+          state: 'failed',
+          run_id: 'run-orders',
+          failed_at: failedAt,
+          last_worked_at: null,
+        })),
+        retry_run_ids: ['run-orders'],
+        downstream_count: 0,
+      },
+      '/api/v1/runs/run-orders/story': {
+        env,
+        run: failedRun,
+        status: 'FAILURE',
+        launched_by: null,
+        tags: {},
+        tables: [
+          {
+            asset_id: 'bronze/orders',
+            team: 'warehouse',
+            state: 'failed',
+            duration_seconds: 31,
+            attempts: 1,
+            stages: [
+              { name: 'extract', state: 'failed', duration_seconds: 30 },
+              { name: 'write', state: 'not_run', duration_seconds: null },
+            ],
+            reason: reason.title,
+          },
+        ],
+        reason: { ...reason, attempts: 1 },
+        probably: [],
+        effect: [],
+        failing_since: failedAt,
+        last_worked_at: null,
+        usual_seconds: null,
+        recorded: true,
+      },
+      '/api/v1/runs/run-orders/lines': {
+        env,
+        run_id: 'run-orders',
+        finished: true,
+        total: lineCount,
+        errors: 1,
+        warnings: 0,
+        matching: lines.length,
+        first_error: failedLine,
+        items: url.searchParams.has('before')
+          ? lines.slice(-lineLimit)
+          : lines.slice(0, lineLimit),
+      },
+      '/api/v1/maintenance-windows': { env, status: 'configured', items: [] },
       '/api/v1/loads': {
         ...page,
         observed_at: '2026-10-19T11:00:00Z',

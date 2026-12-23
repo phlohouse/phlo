@@ -40,6 +40,7 @@ const failureReasonSchema = z.object({
   run_count: count,
   stopped_count: count,
   recovered_count: count,
+  retrying_count: count,
   teams: z.array(teamCountSchema),
   affected: z.array(z.string()),
 })

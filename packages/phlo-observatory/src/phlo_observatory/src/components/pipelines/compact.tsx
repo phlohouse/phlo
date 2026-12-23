@@ -333,16 +333,25 @@ function RunSummary({
         </dd>
         <dt className="text-muted-foreground">Target</dt>
         <dd className="m-0 break-words font-mono text-xs">
-          {(run?.selected_assets.length
-            ? run.selected_assets
-            : job.selected_assets
-          )
-            .map((path) => path.join('.'))
-            .join(', ') || 'Not declared'}
+          {targetOf(
+            run?.selected_assets.length
+              ? run.selected_assets
+              : job.selected_assets,
+          )}
         </dd>
       </dl>
     </>
   )
+}
+
+const namedTargets = 6
+
+/** The tables, or the first few when a run loads hundreds. */
+function targetOf(assets: Array<Array<string>>) {
+  if (!assets.length) return 'Not declared'
+  const names = assets.slice(0, namedTargets).map((path) => path.join('.'))
+  const rest = assets.length - names.length
+  return `${names.join(', ')}${rest ? ` and ${rest} more` : ''}`
 }
 
 function StepDiagnostics({

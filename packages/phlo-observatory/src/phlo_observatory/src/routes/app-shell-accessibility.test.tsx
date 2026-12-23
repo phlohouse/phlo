@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { ThemeProvider } from '@/lib/theme'
+import { activity } from '@/lib/activity.fixture'
 import { Route } from './_app'
 import type * as React from 'react'
 
@@ -18,10 +19,7 @@ vi.mock('@tanstack/react-router', () => ({
     useLoaderData: () => ({
       env: 'prod',
       panelErrors: [],
-      overview: {
-        env: 'prod',
-        incident_counts: { open: 0, acknowledged: 0 },
-      },
+      activity: activity(),
       services: [],
       me: {
         principal_type: 'user',
@@ -33,16 +31,29 @@ vi.mock('@tanstack/react-router', () => ({
       incidents: [],
     }),
   }),
-  Link: ({ to, children }: { to?: string; children: React.ReactNode }) => (
-    <a href={to ?? '/'}>{children}</a>
+  Link: ({
+    to,
+    children,
+    'aria-label': label,
+  }: {
+    to?: string
+    children: React.ReactNode
+    'aria-label'?: string
+  }) => (
+    <a href={to ?? '/'} aria-label={label}>
+      {children}
+    </a>
   ),
   Outlet: () => <h1>Current route content</h1>,
   useNavigate: () => () => undefined,
   useRouterState: ({
     select,
   }: {
-    select: (state: { matches: Array<never> }) => unknown
-  }) => select({ matches: [] }),
+    select: (state: {
+      matches: Array<never>
+      location: { pathname: string }
+    }) => unknown
+  }) => select({ matches: [], location: { pathname: '/runs' } }),
 }))
 
 afterEach(cleanup)
@@ -67,12 +78,13 @@ describe('the AppLayout shell', () => {
     ).toBeTruthy()
     for (const name of ['Primary navigation', 'Mobile navigation']) {
       const navigation = within(screen.getByRole('navigation', { name }))
+      for (const area of ['Home', 'Data', 'Build', 'Lakehouse'])
+        expect(navigation.getByRole('link', { name: area })).toBeTruthy()
       expect(
         navigation
-          .getByRole('link', { name: 'Pipelines' })
+          .getByRole('link', { name: /^Runs.*2 problems/ })
           .getAttribute('href'),
-      ).toBe('/pipelines')
-      expect(navigation.queryByRole('link', { name: 'Jobs' })).toBeNull()
+      ).toBe('/runs')
     }
     const main = screen.getByRole('main')
     expect(main.id).toBe('main-content')
@@ -82,6 +94,6 @@ describe('the AppLayout shell', () => {
     await user.keyboard('{Enter}')
     expect(window.location.hash).toBe('#main-content')
     const results = await axe(document.body)
-    expect(results.violations).toHaveLength(0)
+    expect(results.violations).toEqual([])
   })
 })

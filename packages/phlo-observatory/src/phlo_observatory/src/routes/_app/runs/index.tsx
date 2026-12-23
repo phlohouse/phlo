@@ -11,7 +11,7 @@ import {
 import { clock, day, moment, span, useTimeZone } from '@/lib/time'
 import { rangeOptions, rangeWords } from '@/lib/range'
 import { useRefresh } from '@/lib/use-refresh'
-import { counted, number, tableName, teamName } from '@/lib/words'
+import { are, counted, number, tableName, teamName } from '@/lib/words'
 import { FactPanel, PageTitle, Panel } from '@/components/activity/panel'
 import { ReasonTile } from '@/components/activity/reason'
 import { RunList, runName, stateLabel } from '@/components/activity/run-list'
@@ -286,7 +286,9 @@ function ReasonRow({
         <div className="text-[12.5px] text-muted-foreground">
           {fixed
             ? `Loading again since. It first failed at ${since}.`
-            : `${reason.run_count > 1 ? 'Since' : 'At'} ${since}. ${whereItFailed(reason)}`}
+            : reason.retrying_count === reason.stopped_count
+              ? `${counted(reason.stopped_count, 'table')} ${are(reason.stopped_count)} being loaded again now.`
+              : `${reason.run_count > 1 ? 'Since' : 'At'} ${since}. ${whereItFailed(reason)}`}
         </div>
       </div>
       <span className="text-[13px] tabular-nums">

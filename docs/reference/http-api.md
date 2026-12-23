@@ -12,7 +12,7 @@ The 67 `/api/observatory` routes were removed in `0.20.0` ([ADR 0053](../archite
 
 The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`, `/api/loki` and the rest) were also removed in `0.20.0`; each is served under `/api/v1` under the v1 contract. [Unversioned route replacements](#unversioned-route-replacements) lists each one. The [stability policy](stability-policy.md) states the rules.
 
-## Endpoints (259)
+## Endpoints (268)
 
 | Method | Path | Summary | Tags |
 | --- | --- | --- | --- |
@@ -213,11 +213,20 @@ The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`
 | `GET` | `/api/v1/query/engines` | V1 Query Engines | `v1 query workspace` |
 | `GET` | `/api/v1/query/refs` | V1 Query Refs | `v1 query workspace` |
 | `GET` | `/api/v1/readiness` | V1 Readiness | `v1 readiness` |
+| `GET` | `/api/v1/run-activity` | V1 Activity | `v1 activity` |
+| `GET` | `/api/v1/run-activity/logs` | V1 Activity Logs | `v1 activity` |
+| `GET` | `/api/v1/run-activity/reasons/{reason_id}` | V1 Activity Reason | `v1 activity` |
+| `POST` | `/api/v1/run-activity/reasons/{reason_id}/retry` | V1 Activity Retry | `v1 activity` |
+| `GET` | `/api/v1/run-activity/runs` | V1 Activity Runs | `v1 activity` |
+| `GET` | `/api/v1/run-activity/tables` | V1 Activity Tables | `v1 activity` |
+| `GET` | `/api/v1/run-activity/upcoming` | V1 Activity Upcoming | `v1 activity` |
 | `GET` | `/api/v1/runs` | V1 Runs | `v1 jobs and runs` |
 | `GET` | `/api/v1/runs/{run_id}` | V1 Run | `v1 jobs and runs` |
 | `POST` | `/api/v1/runs/{run_id}/cancel` | V1 Run Cancel | `v1 jobs and runs` |
+| `GET` | `/api/v1/runs/{run_id}/lines` | V1 Run Lines | `v1 activity` |
 | `GET` | `/api/v1/runs/{run_id}/logs` | V1 Run Logs | `v1 jobs and runs` |
 | `POST` | `/api/v1/runs/{run_id}/retry` | V1 Run Retry | `v1 jobs and runs` |
+| `GET` | `/api/v1/runs/{run_id}/story` | V1 Run Story | `v1 activity` |
 | `GET` | `/api/v1/runs/{run_id}/timeline` | V1 Run Timeline | `v1 jobs and runs` |
 | `GET` | `/api/v1/schedules` | V1 Schedules | `v1 jobs and runs` |
 | `POST` | `/api/v1/schedules/{schedule_id}/{action}` | V1 Schedule Action | `v1 jobs and runs` |

@@ -8,33 +8,6 @@ export const environmentSearchSchema = z.object({
   env: z.union([environmentSchema, z.literal('')]).default(''),
 })
 
-export const overviewSchema = z.object({
-  env: environmentSchema,
-  asset_count: z.number().int().nonnegative(),
-  materialized_asset_count: z.number().int().nonnegative(),
-  latest_materialization_at: z.string().nullable(),
-  incident_counts: z.record(z.string(), z.number().int().nonnegative()),
-  freshness_counts: z.object({
-    fresh: z.number().int().nonnegative(),
-    stale: z.number().int().nonnegative(),
-    unknown: z.number().int().nonnegative(),
-  }),
-  run_status_counts: z.record(z.string(), z.number().int().nonnegative()),
-  run_history_truncated: z.boolean(),
-  quality_checks: z.object({
-    status: z.enum(['available', 'unknown']),
-    counts: z
-      .object({
-        passing: z.number().int().nonnegative(),
-        total: z.number().int().nonnegative(),
-        unevaluated: z.number().int().nonnegative(),
-      })
-      .nullable(),
-    failing_assets: z.array(z.string()).nullable().optional(),
-    reason: z.string().nullable(),
-  }),
-})
-
 export const servicesSchema = z.object({
   env: environmentSchema,
   dagster_location: z.string().nullable().optional(),
@@ -66,7 +39,6 @@ export const servicesSchema = z.object({
   next_cursor: z.string().nullable(),
 })
 
-export type ObservatoryOverview = z.infer<typeof overviewSchema>
 export type ObservatoryServiceList = z.infer<typeof servicesSchema>
 
 const unlistedReasons = new Set([

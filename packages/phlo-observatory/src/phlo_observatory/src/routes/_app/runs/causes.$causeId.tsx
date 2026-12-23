@@ -74,9 +74,13 @@ function CausePage() {
         crumbs={[{ label: 'Runs', to: '/runs' }]}
         title={reason.title}
         actions={
-          <Badge variant={reason.stopped_count ? 'bad' : 'ok'}>
-            {reason.stopped_count ? 'Failing' : 'Fixed'}
-          </Badge>
+          !reason.stopped_count ? (
+            <Badge variant="ok">Fixed</Badge>
+          ) : reason.retrying_count === reason.stopped_count ? (
+            <Badge variant="info">Loading again</Badge>
+          ) : (
+            <Badge variant="bad">Failing</Badge>
+          )
         }
       />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto xl:flex-row xl:overflow-hidden">
@@ -168,6 +172,13 @@ function Gone({ env }: { env: Env }) {
 }
 
 function WhatToDo({ env, reason }: { env: Env; reason: ReasonDetail }) {
+  if (!reason.retry_run_ids.length)
+    return (
+      <Panel role="status" className="p-4 text-[13px] lg:p-5">
+        {reason.stopped_count === 1 ? 'It is' : 'All of them are'} being loaded
+        again now. This page keeps itself up to date.
+      </Panel>
+    )
   const fixes = fixesFor(reason)
   const tableOf = new Map(
     reason.tables.map((table) => [table.run_id, tableName(table.asset_id)]),
@@ -184,19 +195,13 @@ function WhatToDo({ env, reason }: { env: Env; reason: ReasonDetail }) {
           </div>
         ))}
       </div>
-      {reason.retry_run_ids.length ? (
-        <RetryAll
-          key={reason.id}
-          env={env}
-          reasonId={reason.id}
-          runIds={reason.retry_run_ids}
-          tableOf={(id) => tableOf.get(id) ?? id.slice(0, 8)}
-        />
-      ) : (
-        <p role="status" className="m-0 text-[13px] text-text-2">
-          All of them are being loaded again now.
-        </p>
-      )}
+      <RetryAll
+        key={reason.id}
+        env={env}
+        reasonId={reason.id}
+        runIds={reason.retry_run_ids}
+        tableOf={(id) => tableOf.get(id) ?? id.slice(0, 8)}
+      />
     </Panel>
   )
 }

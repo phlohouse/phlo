@@ -89,16 +89,12 @@ function browser(...args) {
 }
 
 function check(env, count) {
-  browser('wait', '--text', `Overview · ${env}`)
+  browser('wait', '--text', `of ${count} up to date`)
   assert.equal(
     browser('eval', 'document.querySelector("h1").textContent').result,
-    `Overview · ${env}`,
+    'Home',
   )
-  const counts = browser('get', 'text', '[aria-label="Live counts"]').text
-  assert.match(
-    counts,
-    new RegExp(`^ASSETS\\s+${count}\\s+MATERIALIZED ASSETS`, 'i'),
-  )
+  assert.match(browser('get', 'url').url, new RegExp(`env=${env}`))
   const statuses = browser('get', 'text', 'nav[aria-label="Primary"]').text
   assert.match(statuses, /unknown/)
   assert.doesNotMatch(statuses, /\bslow\b/)
@@ -165,12 +161,12 @@ try {
     links.length > 0 && links.every((search) => search === '?env=staging'),
     'Navigation must preserve staging.',
   )
-  browser('find', 'role', 'button', 'click', '--name', 'Quick actions ⌘K')
+  browser('find', 'role', 'button', 'click', '--name', 'Search or do ⌘K')
   browser('wait', '[role="dialog"]')
   const commands = browser('get', 'text', '[role="dialog"]').text
   assert.match(commands, /Navigation/)
   assert.doesNotMatch(commands, /bioreactor|Re-run|Pause|#214/)
-  browser('find', 'role', 'option', 'click', '--name', 'Overview')
+  browser('find', 'role', 'option', 'click', '--name', 'Home')
   browser('wait', '--fn', '!document.querySelector("[role=dialog]")')
   check('staging', stagingCount)
   for (const [env, asset, rows, ref] of [

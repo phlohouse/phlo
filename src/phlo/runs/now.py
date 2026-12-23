@@ -561,6 +561,7 @@ _UP_STATES = frozenset({"healthy", "starting", "unhealthy"})
 _OFF_STATES = frozenset({"stopped", "completed"})
 # A service that went down this often in one window is not coming back by itself.
 _KEEPS_STOPPING = 5
+_STILL_STOPPING = timedelta(minutes=10)
 
 
 def _expected(event: services.ServiceEvent, on_request: list[tuple[str, str, list[str]]]) -> bool:
@@ -638,11 +639,12 @@ def _services(root: Path, view: View, start: datetime, now: datetime) -> set[str
     # A client without a runtime to talk to sees no containers at all.
     if project is None or (not up and not report.events and runs_in_container()):
         recorded = _recorded_activity(root, start, now)
-        if recorded is None:
+        if recorded is not None:
+            report, up = recorded
+        elif project is None:
             if runs_in_container():
                 view.note = "no container runtime here, so the services were not looked at"
             return hosts
-        report, up = recorded
     if not up and not report.events:
         if runs_in_container():
             view.note = "the services are not running"
@@ -681,17 +683,21 @@ def _service_events(
         back = report.came_back(event) or (
             event.service in up and (not up[event.service] or up[event.service] > event.at)
         )
-        times = sum(
-            other.service == event.service and other.action in {"died", "out_of_memory"}
+        falls = [
+            other
             for other in report.events
-        )
-        if times >= _KEEPS_STOPPING:
-            text = f"keeps stopping, {times} times now: {services.describe(event)}"
-            event = next(
-                other for other in reversed(report.events) if other.service == event.service
-            )
-        else:
-            text = services.describe(event) + (" and came back" if back else " and is still down")
+            if other.service == event.service and other.action in {"died", "out_of_memory"}
+        ]
+        ending = " and came back" if back else " and is still down"
+        text = services.describe(event) + ending
+        if len(falls) >= _KEEPS_STOPPING:
+            event = falls[-1]
+            fell = normal.parse_time(event.at)
+            what = services.describe(event)
+            if fell is not None and now - fell < _STILL_STOPPING:
+                text = f"keeps stopping, {len(falls)} times now: {what}"
+            else:
+                text = f"{what}, {len(falls)} times,{ending}"
         view.unusual.append(Unusual(at=event.at, kind="down", subject=event.service, text=text))
         troubled.add(event.service)
     for event in report.events:

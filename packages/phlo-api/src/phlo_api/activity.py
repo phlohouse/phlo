@@ -18,6 +18,7 @@ from typing import Annotated, Literal
 
 from anyio.to_thread import run_sync
 from fastapi import Query, Request
+from phlo.logging import get_logger
 from phlo.runs import journal, normal
 from phlo.runs.causes import Reason, reason_for
 from phlo.runs.index import RunRecord
@@ -31,6 +32,8 @@ from phlo_api.errors import BackendUnavailableError, BadGatewayError, NotFoundEr
 from phlo_api.kept import Kept
 from phlo_api.run_history import RunHistory, records_since
 from phlo_api.v1_contract import Environment, EnvironmentTarget, WireModel
+
+logger = get_logger(__name__)
 
 Hours = Annotated[int, Query(ge=1, le=720)]
 RunState = Literal["worked", "failed", "running", "waiting", "cancelled"]
@@ -93,6 +96,8 @@ class FailureReason(WireModel):
     # Tables that still have not loaded since, and those that have.
     stopped_count: int = Field(ge=0)
     recovered_count: int = Field(ge=0)
+    # Those of the stopped tables that are being loaded again.
+    retrying_count: int = Field(ge=0)
     teams: list[TeamCount]
     # A few of the tables, for naming them when there are few.
     affected: list[str]
@@ -221,7 +226,13 @@ async def _read_inventory(
     request: Request, env: Environment, allowed: frozenset[str]
 ) -> dict[str, Table]:
     assets = await v1_assets._assets(request, env, allowed_query=allowed)
-    policies, defaults = await run_sync(v1_assets._freshness_policy_inputs, request, env)
+    try:
+        policies, defaults = await run_sync(v1_assets._freshness_policy_inputs, request, env)
+    except BackendUnavailableError:
+        # How often each table should load is declared with it. Limits changed in Observatory are
+        # in a database that may be down, and what failed must be readable then most of all.
+        logger.warning("freshness_limits_unavailable", exc_info=True)
+        policies, defaults = {}, None
     moment = datetime.now(UTC)
     feeds: dict[str, list[str]] = defaultdict(list)
     for asset in assets:
@@ -453,6 +464,7 @@ def failure_reasons(scene: Scene) -> list[tuple[FailureReason, dict[str, Stop]]]
                     run_count=len(failed),
                     stopped_count=len(standing),
                     recovered_count=len(stopped) - len(standing),
+                    retrying_count=sum(stopped[asset].state == "retrying" for asset in standing),
                     teams=team_counts(scene.team(asset) for asset in set(affected)),
                     affected=sorted(set(affected))[:LISTED_TABLES],
                 ),

@@ -39,7 +39,10 @@ function LineRow({
       id={`line-${line.number}`}
       data-target={target || undefined}
       className={cn(
-        'grid grid-cols-[48px_minmax(0,1fr)] gap-x-4 px-4 py-[3px] [contain-intrinsic-size:auto_24px] [content-visibility:auto] md:grid-cols-[52px_96px_minmax(64px,140px)_minmax(0,1fr)] lg:px-7',
+        'grid grid-cols-[48px_minmax(0,1fr)] gap-x-4 px-4 py-[3px] [contain-intrinsic-size:auto_24px] [content-visibility:auto] lg:px-7',
+        many
+          ? 'md:grid-cols-[52px_96px_minmax(64px,220px)_minmax(0,1fr)]'
+          : 'md:grid-cols-[52px_96px_minmax(64px,100px)_minmax(0,1fr)]',
         bad && 'bg-bad-wash text-bad-ink',
         line.level === 'warning' && 'bg-warn-wash text-warn-ink',
         line.level === 'debug' && 'text-muted-foreground',

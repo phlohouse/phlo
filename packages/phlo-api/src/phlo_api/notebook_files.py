@@ -21,6 +21,8 @@ from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal, cast
 
+from croniter import croniter
+
 NOTEBOOK_DIR = "notebooks"
 MAX_NOTEBOOK_BYTES = 2 * 1024 * 1024
 MAX_NOTEBOOKS = 500

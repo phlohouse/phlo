@@ -8,7 +8,7 @@ import {
   UnplugIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { counted, listed, tableName, teamName } from '@/lib/words'
+import { are, counted, listed, tableName, teamName } from '@/lib/words'
 import type { LucideIcon } from 'lucide-react'
 import type { FailureReason } from '@/lib/data/api/activity'
 
@@ -82,6 +82,8 @@ const why: Record<FailureReason['kind'], string> = {
 export function reasonStory(reason: FailureReason, stopped: number) {
   if (stopped === 0)
     return `Everything it stopped has loaded since: ${counted(reason.recovered_count, 'table')}.`
+  if (reason.retrying_count === reason.stopped_count)
+    return `${stoppedTables(reason, stopped)} ${are(stopped)} being loaded again now.`
   const still =
     stopped === 1
       ? 'It still shows what it last loaded.'
