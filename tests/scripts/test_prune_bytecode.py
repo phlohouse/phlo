@@ -17,6 +17,13 @@ def test_only_bytecode_without_its_source_goes(tmp_path) -> None:
         cached.write_bytes(b"")
         if name.startswith("kept") and name != "kept/removed":
             (tmp_path / f"{name}.py").write_text("")
+    # pytest writes the plugins it rewrites under a name of its own.
+    rewritten = next((tmp_path / "kept/__pycache__").glob("__init__*"))
+    rewritten.with_name(rewritten.stem + "-pytest-9.2.0.pyc").write_bytes(b"")
     assert module.prune(tmp_path) == 3
     assert not (tmp_path / "gone").exists()
-    assert sorted(path.name.split(".")[0] for path in tmp_path.rglob("*.pyc")) == ["__init__", "a"]
+    assert sorted(path.name.split(".")[0] for path in tmp_path.rglob("*.pyc")) == [
+        "__init__",
+        "__init__",
+        "a",
+    ]

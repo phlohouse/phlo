@@ -9,17 +9,18 @@ optional package is installed would get the wrong answer.
 from __future__ import annotations
 
 import sys
-from importlib.util import source_from_cache
 from pathlib import Path
+
+
+def source(bytecode: Path) -> Path:
+    """Return the file ``bytecode`` was made from; pytest adds its own suffix to some."""
+    name = bytecode.name.split(f".{sys.implementation.cache_tag}")[0]
+    return bytecode.parent.with_name(f"{name}.py")
 
 
 def prune(root: Path) -> int:
     """Delete orphaned bytecode under ``root`` and return how many files went."""
-    orphans = [
-        path
-        for path in root.rglob("__pycache__/*.pyc")
-        if not Path(source_from_cache(str(path))).exists()
-    ]
+    orphans = [path for path in root.rglob("__pycache__/*.pyc") if not source(path).exists()]
     for path in orphans:
         path.unlink()
         folder = path.parent
