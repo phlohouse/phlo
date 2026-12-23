@@ -17,7 +17,12 @@ from phlo.capabilities.support_status import load_support_manifest
 from phlo.cli.commands.services.change_plan import chosen
 from phlo.cli.commands.services.ports import _load_environment, _requested_host_ports
 from phlo.cli.commands.services.running import broken_among, running_services
-from phlo.cli.commands.services.utils import PHLO_CONFIG_FILE, _load_native_state, get_phlo_dir
+from phlo.cli.commands.services.utils import (
+    PHLO_CONFIG_FILE,
+    _get_service_overrides,
+    _load_native_state,
+    get_phlo_dir,
+)
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import echo_json, json_option, missing_phlo_project_error
 from phlo.config.project import runs_without_containers
@@ -72,13 +77,15 @@ def _package_of(source: Path) -> str:
     return (source if source.is_dir() else source.parent).name.replace("_", "-")
 
 
-def _port(service: ServiceDefinition, card: ToolCard, env: dict[str, str]) -> int | None:
-    """The port of this computer that shows the tool's web page."""
+def _port(
+    service: ServiceDefinition, card: ToolCard, own: dict[str, Any], env: dict[str, str]
+) -> int | None:
+    """The port of this computer that shows the tool's web page. ``own`` is from phlo.yaml."""
     if not card.opens or not card.opens.isdigit():
         return None
     page = [
         entry
-        for entry in service.compose.get("ports") or []
+        for entry in own.get("ports") or service.compose.get("ports") or []
         if str(entry).rsplit("/", 1)[0].endswith(f":{card.opens}")
     ]
     _, ports = _requested_host_ports({service.name: {"ports": page}}, {}, env)
@@ -107,6 +114,7 @@ def tools_of(root: Path) -> list[Tool]:
         }
     )
     env = _load_environment(phlo_dir, config)
+    overrides = _get_service_overrides(config)
 
     cards = {name: plugin.tool for name, plugin in published.items() if plugin.tool}
     cards |= {name: service.tool for name, service in services.items() if service.tool}
@@ -127,7 +135,9 @@ def tools_of(root: Path) -> list[Tool]:
             needs_containers=not containers
             and not (name in services and services[name].dev.get("command")),
             support=support.get(name),
-            port=_port(services[name], card, env) if name in services else None,
+            port=_port(services[name], card, overrides.get(name, {}), env)
+            if name in services
+            else None,
             page=card.opens if card.opens and card.opens.startswith("/") else None,
         )
         for name, card in sorted(cards.items(), key=lambda item: item[1].title.lower())

@@ -1,0 +1,108 @@
+/** One backup: whether it is whole, and what going back to it means. */
+import { Bullets } from '@/components/host/change-dialog'
+import { Button } from '@/components/ui/button'
+import { FactStrip, Facts } from '@/components/ui/facts'
+import { StateMark } from '@/components/ui/marks'
+import { Notice } from '@/components/ui/notice'
+import { Block, BlockPair, PickHeader } from '@/components/ui/split'
+import { standing, taken, why } from '@/lib/backups'
+import { markOf } from '@/lib/marks'
+import { memory } from '@/lib/words'
+import type { Steps } from '@/components/activity/cause'
+import type { BackupAsk } from '@/components/host/backup-changes'
+import type { Backup } from '@/lib/data/api/backups'
+
+export function BackupPane({
+  backup,
+  zone,
+  now,
+  onAsk,
+  ...steps
+}: Steps & {
+  backup: Backup
+  zone: string
+  now: string
+  onAsk: (ask: BackupAsk) => void
+}) {
+  const { words, tone } = standing(backup, zone, now)
+  const when = taken(backup, zone, now)
+  const { readable, checked } = backup
+  const usable = readable && checked?.ok !== false
+  return (
+    <>
+      <PickHeader
+        mark={<StateMark tone={markOf(tone)} />}
+        title={when}
+        {...steps}
+        actions={
+          readable ? (
+            <>
+              <Button
+                variant="outline"
+                onClick={() => onAsk({ what: 'check', backup })}
+              >
+                Check
+              </Button>
+              {usable ? (
+                <Button onClick={() => onAsk({ what: 'restore', backup })}>
+                  Go back
+                </Button>
+              ) : null}
+            </>
+          ) : null
+        }
+      >
+        {why(backup.reason)}
+      </PickHeader>
+      {usable ? null : (
+        <Notice tone="bad" strip>
+          {checked?.problems[0] ?? 'Its files cannot be read.'} You cannot go
+          back to it.
+        </Notice>
+      )}
+      <FactStrip
+        items={[
+          ['Checked', words],
+          [
+            'Size',
+            backup.size_bytes ? memory(backup.size_bytes, null) : 'Not known',
+          ],
+          ['Made by', `phlo ${backup.phlo_version ?? ''}`],
+          ['Made', when],
+        ]}
+      />
+      {usable ? (
+        <BlockPair>
+          <Block title="If you go back">
+            <Bullets
+              points={[
+                'Tables, run history, settings and passwords become what they were then.',
+                'You lose what was loaded or changed since.',
+                'Everything stops while it goes on, these pages too.',
+              ]}
+            />
+          </Block>
+          <Block title="What stays the same">
+            <Bullets
+              points={[
+                'Files you keep in git, such as models and pipelines.',
+                'The backups you have.',
+              ]}
+            />
+          </Block>
+        </BlockPair>
+      ) : null}
+      <Block title="From a terminal">
+        <Facts
+          items={[
+            ['Name', <code key="name">{backup.backup_id}</code>],
+            [
+              'Check',
+              <code key="check">phlo backup verify {backup.backup_id}</code>,
+            ],
+          ]}
+        />
+      </Block>
+    </>
+  )
+}

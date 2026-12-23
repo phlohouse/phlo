@@ -3,8 +3,21 @@ import { clock, day, moment } from './time'
 import { counted, number } from './words'
 import type { ColumnBar, Mark, MarkTone, Tick } from '@/components/ui/marks'
 import type { Activity, RunState } from './data/api/activity'
+import type { Tone } from './data/types'
 import type { HostServices } from './data/api/host'
 import type { ListedTable } from './data/api/tables'
+
+const tones: Record<Tone, MarkTone> = {
+  ok: 'ok',
+  bad: 'bad',
+  warn: 'warn',
+  info: 'now',
+  branch: 'none',
+  neutral: 'none',
+}
+
+/** The mark for how something stands or went. */
+export const markOf = (tone: Tone) => tones[tone]
 
 const loadTones: Record<RunState, MarkTone> = {
   worked: 'ok',

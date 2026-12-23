@@ -95,6 +95,16 @@ class ABucket(_Details):
     secret_key: SecretStr = Field(min_length=1, max_length=1000)
 
 
+class AMove(_Details):
+    """A move to another stack, and what someone accepted before it."""
+
+    to: _NAME
+    # The stack still has the tables of before, and they are replaced.
+    replace: bool = False
+    # Some SQL reads differently there, and is fixed afterwards.
+    ignore_sql: bool = False
+
+
 class ARelease(_Details):
     """A phlo release to upgrade to, or none for the newest."""
 
@@ -150,6 +160,14 @@ def _bucket(details: ABucket) -> Command:
         ["backup", "remote", "on", *chosen, "--stdin", "--json"],
         secret_input="\n".join(key.get_secret_value() for key in keys),
     )
+
+
+def _move(details: AMove) -> Command:
+    accepted = [
+        *(["--replace"] if details.replace else []),
+        *(["--ignore-sql"] if details.ignore_sql else []),
+    ]
+    return Command(["migrate", "stack", details.to, *accepted, "--yes", "--json"])
 
 
 KINDS: dict[str, HostJobKind] = {
@@ -305,6 +323,26 @@ KINDS: dict[str, HostJobKind] = {
             command=lambda details: Command(
                 ["services", "remove", details.name, "--yes", "--json"]
             ),
+        ),
+        HostJobKind(
+            name="moves.look",
+            title="Look at the stacks",
+            details=Nothing,
+            command=lambda _details: Command(["migrate", "stacks", "--json"]),
+            alone=False,
+            looks=True,
+        ),
+        HostJobKind(
+            name="moves.go",
+            title="Move to another stack",
+            details=AMove,
+            command=_move,
+        ),
+        HostJobKind(
+            name="moves.undo",
+            title="Go back to the stack before",
+            details=Nothing,
+            command=lambda _details: Command(["migrate", "stack", "--undo", "--yes", "--json"]),
         ),
         HostJobKind(
             name="upgrades.look",

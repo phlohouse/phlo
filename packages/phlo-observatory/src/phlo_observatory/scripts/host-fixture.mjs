@@ -2,6 +2,12 @@
 const now = () => new Date().toISOString()
 const token = 'a'.repeat(16)
 
+const people = {
+  puddle: 'One person on one machine',
+  pond: 'A small team sharing one machine',
+  lake: 'Many people and tools at once',
+}
+
 const plan = () => ({
   token,
   created_at: now(),
@@ -108,7 +114,33 @@ export function hostAnswers() {
     plan: null,
     upgrades: [],
   }
+  const stack = (name, more) => ({
+    name,
+    who: people[name],
+    tables: 'DuckLake',
+    files: 'SeaweedFS',
+    answers: 'DuckDB',
+    branches: false,
+    containers: true,
+    containers_run: true,
+    refuses: null,
+    problems: [],
+    to_look_at: [],
+    has_old_tables: false,
+    ...more,
+  })
+  const moves = {
+    stack: 'pond',
+    not_possible: null,
+    stacks: [
+      stack('puddle', { containers: false, containers_run: null }),
+      stack('pond'),
+      stack('lake', { tables: 'Iceberg', answers: 'Trino', branches: true }),
+    ],
+    moves: [],
+  }
   const looks = {
+    'moves.look': () => moves,
     'backups.look': () => backups,
     'upgrades.look': () => upgrades,
     'tools.look': () => ({ tools }),
@@ -122,6 +154,22 @@ export function hostAnswers() {
     'tools.remove.look': () => change({ stops: [service('superset')] }),
   }
   const does = {
+    'moves.go': ({ to }) => {
+      moves.moves.unshift({
+        id: String(moves.moves.length + 1),
+        source: moves.stack,
+        target: to,
+        state: 'completed',
+        started_at: now(),
+        finished_at: now(),
+        error: null,
+        tables: 7,
+        rows: 48_000,
+        views_not_made: [],
+        can_undo: true,
+      })
+      moves.stack = to
+    },
     'tools.add': () => Object.assign(superset, { added: true, running: true }),
     'tools.remove': () =>
       Object.assign(superset, { added: false, running: false }),

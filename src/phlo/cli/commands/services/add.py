@@ -265,7 +265,7 @@ def check_add(
     phlo_dir, config = _require_project()
     asked = _read_request(service_name, profiles, services)
     if unknown := _unknown(asked.services):
-        return check_uninstalled(unknown, asked.services, phlo_dir)
+        return check_uninstalled(unknown, asked.names(), phlo_dir)
     names = asked.names()
     if not names:
         raise click.ClickException("Nothing to add.")
@@ -338,7 +338,7 @@ def _add_services(
         "installed_packages": installed_packages,
         "started": False,
     }
-    before.keep_generated(phlo_dir, stack.files)
+    before.keep_generated(phlo_dir, stack)
     # Only the changed keys' lines are rewritten, so phlo.yaml keeps its comments.
     if change.settings:
         (Path.cwd() / PHLO_CONFIG_FILE).write_text(change.settings["after"], encoding="utf-8")

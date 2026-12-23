@@ -45,6 +45,14 @@ class ProjectStack:
     services: tuple[str, ...] = ()
     # Settings under env: in phlo.yaml.
     env: dict[str, str] = field(default_factory=dict)
+    # In the words of someone who chooses one: who it is for, how tables are kept,
+    # where, and what answers questions.
+    who: str = ""
+    tables: str = ""
+    files: str = ""
+    answers: str = ""
+    # New data can wait on a branch until someone approves it.
+    branches: bool = False
 
     def capabilities_block(self) -> str:
         lines = ["capabilities:", "  defaults:"]
@@ -62,6 +70,10 @@ STACKS: dict[str, ProjectStack] = {
         orchestrator="dbos",
         transform="phlo-transform",
         capabilities=_DUCKLAKE,
+        who="One person on one machine",
+        tables="DuckLake",
+        files="A folder in the project",
+        answers="DuckDB",
     ),
     "pond": ProjectStack(
         name="pond",
@@ -73,6 +85,10 @@ STACKS: dict[str, ProjectStack] = {
         services=("seaweedfs",),
         # The stack's own PostgreSQL holds the lake's catalogue.
         env={"DUCKLAKE_CATALOG": "postgres"},
+        who="A small team sharing one machine",
+        tables="DuckLake",
+        files="SeaweedFS",
+        answers="DuckDB",
     ),
     "lake": ProjectStack(
         name="lake",
@@ -81,6 +97,11 @@ STACKS: dict[str, ProjectStack] = {
         orchestrator="dagster",
         transform="dbt",
         capabilities={"table_store": "iceberg", "catalog": "nessie", "query_engine": "trino"},
+        who="Many people and tools at once",
+        tables="Iceberg",
+        files="MinIO",
+        answers="Trino",
+        branches=True,
     ),
 }
 DEFAULT_STACK = "lake"

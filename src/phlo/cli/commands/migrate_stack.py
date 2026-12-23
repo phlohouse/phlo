@@ -29,11 +29,8 @@ from phlo.operations.stack_move import (
 )
 
 
-def _stacks(root: Path, target_name: str) -> tuple[ProjectStack, ProjectStack]:
-    known = ", ".join(STACKS)
-    target = STACKS.get(target_name)
-    if target is None:
-        raise StackMoveError(message=f"No stack named {target_name!r}. Known stacks: {known}")
+def project_stack(root: Path) -> ProjectStack:
+    """The stack a project is on."""
     pyproject = root / "pyproject.toml"
     if not pyproject.is_file() or not (root / "phlo.yaml").is_file():
         raise StackMoveError(message=f"{root} is not a phlo project")
@@ -44,12 +41,22 @@ def _stacks(root: Path, target_name: str) -> tuple[ProjectStack, ProjectStack]:
             message="Cannot tell which stack this project is on",
             suggestions=[f"pyproject.toml has to install exactly one of {extras}"],
         )
+    return source
+
+
+def _stacks(root: Path, target_name: str) -> tuple[ProjectStack, ProjectStack]:
+    target = STACKS.get(target_name)
+    if target is None:
+        known = ", ".join(STACKS)
+        raise StackMoveError(message=f"No stack named {target_name!r}. Known stacks: {known}")
+    source = project_stack(root)
     if source is target:
         raise StackMoveError(message=f"This project is already on the {target.name} stack")
     return source, target
 
 
-def _edit(root: Path, source: ProjectStack, target: ProjectStack) -> StackEdit:
+def stack_edit(root: Path, source: ProjectStack, target: ProjectStack) -> StackEdit:
+    """What a move writes in the project's files."""
     from phlo.orchestrators.selection import get_active_orchestrator
 
     pyproject = (root / "pyproject.toml").read_text(encoding="utf-8")
@@ -95,7 +102,7 @@ def run_move(
     """Check, ask, move and report."""
     root = resolve_project_root()
     source, target = _stacks(root, target_name)
-    edit = _edit(root, source, target)
+    edit = stack_edit(root, source, target)
     found = sql_problems(root, read=source.dialect, write=target.dialect)
     problems = [problem.text for problem in found if problem.certain]
     doubts = [problem.text for problem in found if not problem.certain]
@@ -131,11 +138,13 @@ def run_move(
     _report_move(record, output_json=output_json)
 
 
+def has_old_tables(done: list[MoveRecord], target: ProjectStack) -> bool:
+    """Whether the project moved away from ``target``, which kept its tables."""
+    return any(move.source == target.name and move.status == "completed" for move in done)
+
+
 def _require_replace(root: Path, target: ProjectStack, *, replace: bool) -> None:
-    was_there = any(
-        move.source == target.name and move.status == "completed" for move in moves(root)
-    )
-    if was_there and not replace:
+    if has_old_tables(moves(root), target) and not replace:
         raise StackMoveError(
             message=f"This project moved away from {target.name}, which still has its old tables",
             suggestions=["Pass --replace to overwrite them with the current ones"],

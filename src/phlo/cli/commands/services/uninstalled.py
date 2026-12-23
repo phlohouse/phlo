@@ -16,9 +16,12 @@ import click
 from pydantic import TypeAdapter
 
 from phlo.cli.commands.services.change_plan import Part, ServiceChange
+from phlo.cli.commands.services.running import rendered_services, running_services
+from phlo.cli.infrastructure.utils import get_project_name
 from phlo.installed_packages import installed_packages
 from phlo.logging import get_logger
 from phlo.plugins.compose.artifacts import host_identity_home
+from phlo.plugins.discovery.services import ServiceDiscovery
 from phlo.plugins.registry_client import get_plugin
 
 logger = get_logger(__name__)
@@ -49,20 +52,26 @@ def check_uninstalled(unknown: list[str], asked: list[str], phlo_dir: Path) -> S
         raise click.ClickException(str(exc)) from exc
     change = _check_with(pinned, asked, phlo_dir.parent)
     if change is None:
-        starts = [Part(name, entry.description) for name in unknown if (entry := get_plugin(name))]
-        return ServiceChange(starts=starts, packages=packages, complete=False)
+        return ServiceChange(starts=_starting(asked, phlo_dir), packages=packages, complete=False)
     change.packages = packages
     known = {part.name for part in [*change.starts, *change.restarts]}
     change.restarts += [part for part in _load_packages(phlo_dir) if part.name not in known]
     return change
 
 
+def _starting(asked: list[str], phlo_dir: Path) -> list[Part]:
+    """Those asked for that do not run yet, as far as the registry and this project know them."""
+    running = running_services(phlo_dir, get_project_name())
+    known = ServiceDiscovery().discover()
+    return [
+        Part(name, entry.description)
+        for name in asked
+        if name not in running and (entry := known.get(name) or get_plugin(name))
+    ]
+
+
 def _load_packages(phlo_dir: Path) -> list[Part]:
     """The running services that start again to load a new package."""
-    from phlo.cli.commands.services.running import rendered_services, running_services
-    from phlo.cli.infrastructure.utils import get_project_name
-    from phlo.plugins.discovery.services import ServiceDiscovery
-
     running = running_services(phlo_dir, get_project_name())
     known = ServiceDiscovery().discover()
     return [

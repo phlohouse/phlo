@@ -715,6 +715,23 @@ def migrate_stack_cmd(
         raise click.ClickException("\n".join([str(exc), *exc.suggestions])) from exc
 
 
+@migrate_group.command("stacks")
+@click.option("--json", "output_json", is_flag=True, help="Emit machine-readable results.")
+def migrate_stacks_cmd(output_json: bool) -> None:
+    """Show which stack this project is on, and what moving to the others means.
+
+    Changes nothing. `phlo migrate stack` moves the project.
+    """
+    from phlo.cli.commands.stack_overview import describe, overview
+    from phlo.config.env import resolve_project_root
+
+    found = overview(resolve_project_root())
+    if output_json:
+        echo_json(found)
+    else:
+        describe(found)
+
+
 @migrate_group.command("stack-check", hidden=True)
 @click.option("--json", "output_json", is_flag=True, help="Emit machine-readable results.")
 def migrate_stack_check_cmd(output_json: bool) -> None:

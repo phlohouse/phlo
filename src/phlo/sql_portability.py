@@ -609,6 +609,7 @@ def _statement_issues(
             reparsed = sqlglot.parse_one(_render(tree, read), read=write)
         if isinstance(reparsed, exp.Command) and not isinstance(tree, exp.Command):
             raise ParseError("only read as an opaque command")
+        _drop_added_quotes(reparsed, tree)
         # Reported by _syntax_issues; the read dialect may also drop a precision given.
         _keep_microseconds(reparsed, write)
         as_written = _render(reparsed, write)
@@ -643,6 +644,14 @@ def _statement_issues(
             )
         )
     return issues
+
+
+def _drop_added_quotes(rendered: exp.Expr, written: exp.Expr) -> None:
+    """Take away quotes that only the read dialect needs, such as DuckDB's around ``default``."""
+    names = {name.name: False for name in written.find_all(exp.Identifier) if not name.quoted}
+    names |= {name.name: True for name in written.find_all(exp.Identifier) if name.quoted}
+    for name in rendered.find_all(exp.Identifier):
+        name.set("quoted", names.get(name.name, name.quoted))
 
 
 def _divides_whole_numbers(tree: exp.Expr, read: str, write: str) -> bool:

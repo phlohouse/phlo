@@ -30,7 +30,6 @@
       "required": [
         "type",
         "package",
-        "version",
         "description",
         "author",
         "tags",
@@ -100,7 +99,8 @@
               "enum": ["look", "bring_in", "find", "share", "run"]
             },
             "keeps": { "type": "string", "minLength": 1 },
-            "add_as": { "type": "string", "minLength": 1 }
+            "add_as": { "type": "string", "minLength": 1 },
+            "opens": { "type": "string", "pattern": "^(/.*|[0-9]+)$" }
           }
         },
         "core": {

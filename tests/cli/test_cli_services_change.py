@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from subprocess import CompletedProcess
+from subprocess import CompletedProcess, TimeoutExpired
 from types import SimpleNamespace
 
 import click
@@ -41,6 +41,7 @@ SERVICES = {
             env_vars={"CHARTS_PASSWORD": {"secret": True, "generate": True}},
             compose={"ports": ["18088:80"]},
         ),
+        _service("vault", tls={"certificate": True}),
         _service("reports", tool=_CARD, depends_on=["charts"]),
         _service("sign-in", tool=_CARD, env_vars={"SIGN_IN_ISSUER": {"description": "Who"}}),
     )
@@ -94,6 +95,53 @@ def test_a_check_says_what_adding_changes_and_changes_nothing(project: Path) -> 
     assert "charts" in change["settings"]["after"]
     assert change["settings"]["after"].startswith("# Ours\n")
     assert _files(project) == before
+
+
+def test_a_check_of_a_locked_project_with_tls_writes_no_build_inputs_or_certificates(
+    project: Path,
+) -> None:
+    (project / "phlo.yaml").write_text(
+        "name: shop\ntls: {enabled: true}\nservices:\n  enabled: []\n"
+    )
+    (project / "pyproject.toml").write_text("[project]\nname = 'shop'\n")
+    (project / "uv.lock").write_text("version = 1\n")
+    before = _files(project)
+    assert _names(_check(add_module.add_cmd, "vault")["starts"]) == ["vault"]
+    assert _files(project) == before
+
+
+def test_adding_writes_the_build_inputs_and_certificates_and_undoing_takes_them_away(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (project / "phlo.yaml").write_text(
+        "name: shop\ntls: {enabled: true}\nservices:\n  enabled: []\n"
+    )
+    (project / "pyproject.toml").write_text("[project]\nname = 'shop'\n")
+    (project / "uv.lock").write_text("version = 1\n")
+    before = _files(project)
+    written: set[str] = set()
+
+    def not_started(*_args: object, **_kwargs: object) -> None:
+        written.update(_files(project))
+        raise add_module.NotStarted("no disk")
+
+    monkeypatch.setattr(add_module, "_start_services", not_started)
+    monkeypatch.setattr(running, "run_compose", lambda cmd, **_: CompletedProcess(cmd, 0, "", ""))
+
+    assert CliRunner().invoke(add_module.add_cmd, ["vault"]).exit_code == 1
+    assert {".phlo/uv.lock", ".phlo/certs/vault/server.key", ".phlo/certs/ca.key"} <= written
+    assert _files(project) == before
+
+
+def test_containers_nobody_could_look_at_in_time_are_not_called_broken(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def too_slow(*_args: object, **_kwargs: object) -> list[object]:
+        raise TimeoutExpired("docker", 30)
+
+    backend = SimpleNamespace(name="docker", project_service_statuses=too_slow)
+    monkeypatch.setattr(running, "select_project_container_backend", lambda: backend)
+    assert running.broken_among("shop", ["charts"]) == []
 
 
 def test_a_check_in_words_names_what_changes(project: Path) -> None:

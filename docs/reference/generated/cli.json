@@ -1,5 +1,5 @@
 {
-  "command_count": 294,
+  "command_count": 295,
   "commands": [
     {
       "capabilities": {
@@ -9875,6 +9875,35 @@
           "secondary_options": [],
           "type": "boolean"
         },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit machine-readable results.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo migrate stacks",
+      "description": "Show which stack this project is on, and what moving to the others means.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
         {
           "default": false,
           "envvar": null,

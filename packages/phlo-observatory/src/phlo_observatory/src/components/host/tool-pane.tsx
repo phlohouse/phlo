@@ -1,0 +1,190 @@
+/** One tool: how it stands, what adding or removing it changes, and the button that does it. */
+import * as React from 'react'
+import { useRouter } from '@tanstack/react-router'
+import { ByAdmins } from '@/components/host/ask-block'
+import { HostProgress } from '@/components/host/change-dialog'
+import { NotSeen } from '@/components/host/not-seen'
+import { OpenTool, ToolDown, useAddress } from '@/components/host/open-tool'
+import { ToolChanges } from '@/components/host/tool-change'
+import { Button } from '@/components/ui/button'
+import { FactStrip } from '@/components/ui/facts'
+import { StateMark } from '@/components/ui/marks'
+import { Notice } from '@/components/ui/notice'
+import { ListPad, PickHeader } from '@/components/ui/split'
+import { markOf } from '@/lib/marks'
+import { caution, groupTitle, obstacle, state } from '@/lib/tools'
+import { useHostJob } from '@/lib/use-host-job'
+import type { Steps } from '@/components/activity/cause'
+import type { Tool, ToolChangeLook } from '@/lib/data/api/tools'
+import type { Env } from '@/lib/data/types'
+
+type Asked = ReturnType<typeof useHostJob>
+
+export function ToolPane({
+  env,
+  tool,
+  change,
+  helperRuns,
+  onBusy,
+  ...steps
+}: Steps & {
+  env: Env
+  tool: Tool
+  change: ToolChangeLook | null
+  helperRuns: boolean
+  /** The page keeps still while a change goes on. */
+  onBusy: (busy: boolean) => void
+}) {
+  const router = useRouter()
+  const work = useHostJob(env, () => void router.invalidate())
+  React.useEffect(() => {
+    onBusy(work.busy)
+    return () => onBusy(false)
+  }, [onBusy, work.busy])
+  const less = caution(tool)
+  return (
+    <>
+      <PickHeader
+        mark={<StateMark tone={markOf(state(tool).tone)} />}
+        title={tool.title}
+        {...steps}
+        actions={
+          <>
+            {tool.needs_containers || work.busy ? null : (
+              <AddOrRemove
+                tool={tool}
+                change={change}
+                work={work}
+                helperRuns={helperRuns}
+              />
+            )}
+            <OpenTool tool={tool} env={env} />
+          </>
+        }
+      >
+        {tool.does}
+        {less ? ` ${less.label}: ${less.words}` : ''}
+      </PickHeader>
+      <Facts tool={tool} />
+      <ToolDown tool={tool} env={env} />
+      <Work tool={tool} work={work} />
+      {work.busy ? null : (
+        <Change tool={tool} change={change} helperRuns={helperRuns} />
+      )}
+    </>
+  )
+}
+
+function Facts({ tool }: { tool: Tool }) {
+  const address = useAddress(tool)
+  return (
+    <FactStrip
+      items={[
+        ['Here', state(tool).words],
+        ['For', groupTitle(tool)],
+        ['Service', tool.service],
+        [
+          'Where it opens',
+          tool.page
+            ? 'In these pages'
+            : tool.port
+              ? (tool.running && address) || `Port ${tool.port}`
+              : 'It works in the background',
+        ],
+      ]}
+    />
+  )
+}
+
+function AddOrRemove({
+  tool,
+  change,
+  work,
+  helperRuns,
+}: {
+  tool: Tool
+  change: ToolChangeLook | null
+  work: Asked
+  helperRuns: boolean
+}) {
+  const result = change?.result
+  return (
+    <Button
+      variant={tool.added ? 'outline' : 'default'}
+      disabled={!helperRuns || !result || obstacle(result) !== null}
+      onClick={() =>
+        void work.ask({
+          kind: tool.added ? 'tools.remove' : 'tools.add',
+          details: { name: tool.name },
+        })
+      }
+    >
+      {`${tool.added ? 'Remove' : 'Add'} ${tool.title}`}
+    </Button>
+  )
+}
+
+/** How the adding or removing goes that was started here. */
+function Work({
+  tool: { title },
+  work: { job, busy, away, error },
+}: {
+  tool: Tool
+  work: Asked
+}) {
+  const adds = React.useRef(true)
+  if (job) adds.current = job.kind === 'tools.add'
+  if (error)
+    return (
+      <Notice tone="bad" strip>
+        {error}
+      </Notice>
+    )
+  return busy || job ? (
+    <ListPad className="border-b border-line">
+      <HostProgress
+        job={job}
+        away={away}
+        doing={adds.current ? `Adding ${title}` : `Removing ${title}`}
+        done={adds.current ? `${title} is in.` : `${title} is out.`}
+      />
+    </ListPad>
+  ) : null
+}
+
+function Change({
+  tool,
+  change,
+  helperRuns,
+}: {
+  tool: Tool
+  change: ToolChangeLook | null
+  helperRuns: boolean
+}) {
+  if (tool.needs_containers)
+    return (
+      <Notice strip>
+        {tool.title} runs in a container, and this lakehouse runs without them.
+        Move it to a pond or a lake to use it.
+      </Notice>
+    )
+  if (!change) return null
+  if (!change.result)
+    return (
+      <ListPad>
+        <NotSeen
+          what={`what ${tool.added ? 'removing' : 'adding'} ${tool.title} changes`}
+          look={change}
+        />
+      </ListPad>
+    )
+  return (
+    <>
+      <ToolChanges tool={tool} change={change.result} />
+      <ByAdmins
+        command={`phlo services ${tool.added ? 'remove' : 'add'} ${tool.name}`}
+        helperRuns={helperRuns}
+      />
+    </>
+  )
+}

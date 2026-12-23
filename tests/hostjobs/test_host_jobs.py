@@ -151,6 +151,22 @@ def test_a_tool_is_named_and_only_looked_at_with_a_check(kind: str, words: list[
         entry.details(name="--yes")
 
 
+@pytest.mark.parametrize(
+    ("details", "words"),
+    [
+        ({"to": "pond"}, ["pond"]),
+        (
+            {"to": "lake", "replace": True, "ignore_sql": True},
+            ["lake", "--replace", "--ignore-sql"],
+        ),
+    ],
+)
+def test_a_move_passes_on_what_was_accepted(details: dict, words: list[str]) -> None:
+    entry = kinds.KINDS["moves.go"]
+    command = entry.command(entry.details(**details)).arguments
+    assert command == ["migrate", "stack", *words, "--yes", "--json"]
+
+
 def test_an_answer_among_the_lines_is_taken_out_of_them(root: Path) -> None:
     asked = store.ask(root, "say", {"services": ["refused"]}, "dana")
     _work(root)

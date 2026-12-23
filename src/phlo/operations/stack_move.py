@@ -34,7 +34,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
 
-from phlo.config.project import clear_config_cache, runs_without_containers
+from phlo.config.project import (
+    clear_config_cache,
+    get_enabled_disabled_service_names,
+    runs_without_containers,
+)
 from phlo.operations.run_history import history_dir
 from phlo.yaml_reader import load_yaml
 
@@ -55,6 +59,7 @@ _FILES = (
     ".phlo/authorization/policies.yaml",
     _SERVICE_ENV,
 )
+_PAGES = "observatory"
 COPY_RESULT = "copy.json"
 EXPORT_FOLDER = "tables"
 
@@ -111,6 +116,11 @@ class MoveRecord:
     had_services: bool = False
     # The old stack's orchestrator ran on this machine and kept its own record.
     local: bool = False
+    # Observatory ran on the old stack, so it has to be there on the new one too.
+    pages: bool = False
+    finished_at: str | None = None
+    # Why it failed.
+    error: str | None = None
     result: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -153,14 +163,16 @@ class StackMove:
 
     def move(self, record: MoveRecord, edit: StackEdit, *, replace: bool, local: bool) -> None:
         """Move the project; raises StackMoveError after putting everything back."""
-        record.was_running = bool(self.commands.running())
+        running = self.commands.running()
+        record.was_running, record.pages = bool(running), _PAGES in running
         record.had_services = self._has_services()
         self._keep_files(record)
         self._save(record)
         try:
             self._forward(record, edit, replace=replace, local=local)
         except BaseException as exc:
-            record.status = "failed"
+            record.status, record.finished_at = "failed", _now()
+            record.error = str(exc) or type(exc).__name__
             record.copied = sorted({*record.copied, *self._copied(record)})
             self._save(record)
             self.progress("That failed. Putting the project back as it was")
@@ -168,7 +180,7 @@ class StackMove:
             if not isinstance(exc, Exception):
                 raise
             raise StackMoveError(
-                message=f"The project did not move, and is as it was: {str(exc) or type(exc).__name__}",
+                message=f"The project did not move, and is as it was: {record.error}",
                 suggestions=[
                     f"The copied tables stay in {record.target}; the next try replaces them"
                 ]
@@ -177,7 +189,7 @@ class StackMove:
             ) from exc
         finally:
             shutil.rmtree(self._folder(record) / EXPORT_FOLDER, ignore_errors=True)
-        record.status = "completed"
+        record.status, record.finished_at = "completed", _now()
         self._save(record)
 
     def _forward(self, record: MoveRecord, edit: StackEdit, *, replace: bool, local: bool) -> None:
@@ -209,6 +221,10 @@ class StackMove:
         self._save(record)
         if service is None:
             if record.was_running and self.commands.without_containers():
+                if record.pages:
+                    # Such a stack has these pages only when someone adds them.
+                    self.progress("Adding Observatory")
+                    self.commands.phlo("services", "add", _PAGES, "--no-start")
                 self.progress("Starting the services that run without containers")
                 self.commands.phlo(*_START)
             return
@@ -421,10 +437,14 @@ class ProjectCommands:
 
     def build(self) -> None:
         """Build the images made from the project's packages; published ones are pulled."""
+        config = load_yaml((self.root / "phlo.yaml").read_text(encoding="utf-8")) or {}
+        started, _off = get_enabled_disabled_service_names(config)
         own = [
             name
             for name, service in self._composed().items()
-            if service.get("build") and not service.get("image") and not service.get("profiles")
+            if service.get("build")
+            and not service.get("image")
+            and (not service.get("profiles") or name in started)
         ]
         if own:
             done = self._stack.build(own)

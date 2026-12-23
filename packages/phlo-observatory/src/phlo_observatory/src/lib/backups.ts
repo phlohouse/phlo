@@ -1,5 +1,6 @@
 /** Says in words how far back a lakehouse can go, and when it is backed up. */
 import { moment } from './time'
+import type { Tone } from './data/types'
 import type { Backup, Backups } from './data/api/backups'
 
 /** The sets someone can go back to, newest first. */
@@ -81,4 +82,21 @@ export function trouble(
     return `The last backup failed${at ? `, ${moment(at, zone, now)}` : ''}. ${schedule.last_run?.error ?? ''}`.trim()
   }
   return null
+}
+
+/** When it was made. The name of its folder says it when the backup itself cannot. */
+export const taken = (backup: Backup, zone: string, now: string) =>
+  backup.created_at ? moment(backup.created_at, zone, now) : backup.backup_id
+
+/** Whether someone can count on it. */
+export function standing(
+  { readable, checked }: Backup,
+  zone: string,
+  now: string,
+): { words: string; tone: Tone } {
+  if (!readable) return { words: 'It cannot be read', tone: 'bad' }
+  if (!checked) return { words: 'Not yet', tone: 'neutral' }
+  return checked.ok
+    ? { words: `Whole, ${moment(checked.at, zone, now)}`, tone: 'ok' }
+    : { words: 'Damaged', tone: 'bad' }
 }

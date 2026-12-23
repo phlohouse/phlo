@@ -167,7 +167,7 @@ async function changeModel() {
   await browser('wait', '--text', 'holding up 2 of 7 tables')
 }
 
-/** Backs the lakehouse up, plans it for every day, upgrades it, and adds a tool. */
+/** Backs the lakehouse up, plans it for every day, upgrades it, moves it, and adds a tool. */
 async function lookAfter() {
   const press = (name) =>
     browser('find', 'role', 'button', 'click', '--name', name, '--exact')
@@ -205,15 +205,24 @@ async function lookAfter() {
   await press('Close')
   await browser('wait', '--text', '7 tables checked')
   await capture('01r-upgraded')
+  await browser('open', `${base}/upgrades/move?env=staging`)
+  await browser('wait', '--text', 'This lakehouse is a pond')
+  await capture('01v-move')
+  await press('Move to a lake')
+  await confirm('Move now')
+  await browser('wait', '--text', 'This lakehouse is a lake now')
+  await press('Close')
+  await browser('wait', '--text', 'Moves before')
+  await capture('01w-moved')
   await browser('open', `${base}/tools?env=staging`)
-  await browser('wait', '--text', '2 tools to choose from')
+  await browser('wait', '--text', '2 more to choose from')
   await capture('01s-tools')
-  await browser('open', `${base}/tools/superset?env=staging`)
-  await browser('wait', '--text', 'The project gets the package phlo-superset')
+  await browser('open', `${base}/tools?env=staging&pick=superset`)
+  await browser('wait', '--text', 'phlo-superset')
   await capture('01t-add-a-tool')
   await press('Add Superset')
   await browser('wait', '--text', 'Superset is in.')
-  await browser('wait', '--text', 'It is running')
+  await browser('wait', '--text', '1 added, 1 more to choose from')
   await capture('01u-tool-added')
   const asked = fixture.requests
     .filter(
@@ -225,6 +234,7 @@ async function lookAfter() {
     'backups.schedule.on',
     'upgrades.plan',
     'upgrades.apply',
+    'moves.go',
     'tools.add',
   ])
   await browser('open', `${base}/?env=staging`)

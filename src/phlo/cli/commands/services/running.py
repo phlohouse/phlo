@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 import time
 from collections.abc import Sequence
 from pathlib import Path
@@ -12,7 +13,10 @@ import click
 from phlo.cli.commands.services.common import load_compose_services, run_compose
 from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.container_backend import select_project_container_backend
+from phlo.logging import get_logger
 from phlo.runs.recorder import Asked
+
+logger = get_logger(__name__)
 
 _LOOK_SECONDS = 30
 # Some stop a few times before what they need is ready.
@@ -89,15 +93,22 @@ def remove_new_volumes(project_name: str, before: set[str] | None) -> None:
 def broken_among(project_name: str, services: Sequence[str]) -> list[str]:
     """Those that stopped with an error, keep stopping, or say they are not healthy.
 
-    A service that is only slow to start is not one of them.
+    A service that is only slow to start is not one of them. When the containers cannot be
+    looked at in time, nobody knows, so none is named.
     """
     backend = select_project_container_backend()
     read = getattr(backend, "project_service_statuses", None)
     if not callable(read):
         return []
+    try:
+        statuses = read(project_name, deadline=time.monotonic() + _LOOK_SECONDS)
+        containers = backend.list_project_containers(project_name)
+    except (subprocess.SubprocessError, OSError):
+        logger.warning("service_containers_not_inspected", project=project_name, exc_info=True)
+        return []
     down = {
         status.service
-        for status in read(project_name, deadline=time.monotonic() + _LOOK_SECONDS)
+        for status in statuses
         if status.state == "dead"
         or (status.state == "exited" and status.exit_code)
         or status.health == "unhealthy"
@@ -105,7 +116,7 @@ def broken_among(project_name: str, services: Sequence[str]) -> list[str]:
     # One that keeps stopping is up for some seconds each time, so its state says little.
     down |= {
         container.service
-        for container in backend.list_project_containers(project_name)
+        for container in containers
         if container.service in services
         and _times_restarted(backend.name, container.name) >= _RESTARTS_TOO_MANY
     }

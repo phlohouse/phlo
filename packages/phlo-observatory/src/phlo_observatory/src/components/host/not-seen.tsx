@@ -44,7 +44,7 @@ export function SeenBefore({
   zone: string
 }) {
   return helper.running || !at ? null : (
-    <Notice tone="warn">
+    <Notice tone="warn" strip>
       This is from {dayAndClock(at, zone)}. phlo’s helper on the lakehouse’s
       computer is not running, so it may be different now.
     </Notice>
