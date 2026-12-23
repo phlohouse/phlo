@@ -3,7 +3,7 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ConnectView, accessBadge, initialTool } from './connect-view'
+import { ConnectView, accessOf, initialTool } from './connect-view'
 import type { ConnectPlan } from '@/lib/data/api/connect'
 
 afterEach(() => {
@@ -80,12 +80,12 @@ describe('ConnectView', () => {
   })
 
   it('labels read-only access as safe and write access as a warning', () => {
-    expect(accessBadge(trino)).toEqual({
-      label: 'Read-only as phlo-reader',
-      variant: 'ok',
+    expect(accessOf(trino)).toEqual({
+      says: 'Only read as phlo-reader',
+      tone: 'ok',
     })
     expect(
-      accessBadge({
+      accessOf({
         ...trino,
         credential: {
           sign_in: 'none',
@@ -94,10 +94,10 @@ describe('ConnectView', () => {
           secret: null,
         },
       }),
-    ).toEqual({ label: 'No sign-in · can change data', variant: 'warn' })
+    ).toEqual({ says: 'Read and change data (no sign-in)', tone: 'warn' })
     // A read-only catalogue needs no sign-in to be read-only.
     expect(
-      accessBadge({
+      accessOf({
         ...trino,
         credential: {
           sign_in: 'none',
@@ -106,7 +106,7 @@ describe('ConnectView', () => {
           secret: null,
         },
       }),
-    ).toEqual({ label: 'Read-only', variant: 'ok' })
+    ).toEqual({ says: 'Only read', tone: 'ok' })
   })
 
   it('shows values, steps and how to get the password', () => {
@@ -115,7 +115,7 @@ describe('ConnectView', () => {
     expect(screen.getByText('localhost:10005')).toBeTruthy()
     expect(screen.getByText('Choose Get Data > Starburst.')).toBeTruthy()
     expect(screen.getByText('phlo connect powerbi --show-secrets')).toBeTruthy()
-    expect(screen.getByText('Read-only as phlo-reader')).toBeTruthy()
+    expect(screen.getByText('Only read as phlo-reader')).toBeTruthy()
   })
 
   it('explains why a tool cannot connect, and selects tools', async () => {
@@ -128,30 +128,8 @@ describe('ConnectView', () => {
     rerender(<ConnectView plan={plan} selected="duckdb" onSelect={onSelect} />)
     expect(
       screen.getByText(
-        'DuckDB cannot connect to this stack: this stack has no Iceberg REST catalogue.',
+        'DuckDB can’t connect to this stack: this stack has no Iceberg REST catalogue.',
       ),
     ).toBeTruthy()
-  })
-
-  it('scrolls to the picked tool on a narrow screen, not on a wide one', async () => {
-    const scroll = vi.fn()
-    Element.prototype.scrollIntoView = scroll
-    const media = (wide: boolean) =>
-      vi.fn().mockReturnValue({
-        matches: wide,
-      }) as unknown as typeof window.matchMedia
-    const onSelect = vi.fn()
-    window.matchMedia = media(true)
-    const { rerender } = render(
-      <ConnectView plan={plan} selected="powerbi" onSelect={onSelect} />,
-    )
-    await userEvent.click(screen.getByRole('button', { name: /DuckDB/ }))
-    rerender(<ConnectView plan={plan} selected="duckdb" onSelect={onSelect} />)
-    expect(scroll).not.toHaveBeenCalled()
-    window.matchMedia = media(false)
-    await userEvent.click(screen.getByRole('button', { name: /Power BI/ }))
-    expect(scroll).not.toHaveBeenCalled()
-    rerender(<ConnectView plan={plan} selected="powerbi" onSelect={onSelect} />)
-    expect(scroll).toHaveBeenCalledTimes(1)
   })
 })

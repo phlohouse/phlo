@@ -145,11 +145,10 @@ async def _csv_observations(request: Request, env: Environment) -> list[LoadObse
                     ref_hash=receipt.candidate_hash,
                     snapshot_id=receipt.snapshot_id,
                     detail=(
-                        "Recorded private receipt; exact run and candidate snapshot were verified before Loaded. "
-                        "Open the upload to recheck current evidence. Main is separate."
+                        "The file was loaded into a copy of the table, and phlo checked its run and its rows. "
+                        "The table itself changes when someone merges the copy."
                         if receipt.loaded
-                        else "Recorded candidate state; this is not evidence that rows were loaded. "
-                        "Open the upload to refresh the exact run."
+                        else "The file has not been loaded yet, as far as phlo knows. Open the file to check its run again."
                     ),
                     **common,
                 )
@@ -166,8 +165,8 @@ async def _csv_observations(request: Request, env: Environment) -> list[LoadObse
                     run_id=attempt.run_id,
                     job_id=None,
                     ref_hash=attempt.launch_ref_hash,
-                    detail="Retained prior attempt. Failure does not establish zero staged rows or a loaded table; "
-                    "partial candidate evidence is preserved. Timestamp and loaded row count are unavailable in this receipt.",
+                    detail="An earlier try to load this file. phlo did not keep when it was or how many rows it "
+                    "loaded, and some of its rows may be in the copy of the table.",
                     **common,
                 )
             )
@@ -204,9 +203,8 @@ def _ingestion_observation(asset: assets.AssetView, run: jobs.Run, ref: str) -> 
         job_id=run.job_id,
         ref=ref,
         ref_hash=run.tags.get("phlo/ref_hash"),
-        detail="Scoped ingestion run observation, not a per-file receipt. File identity, bytes, held/rejected rows "
-        "and source-load package IDs are unavailable unless separately recorded. Run status may cover other assets; "
-        "a failed run alone does not establish this asset's loaded or rejected rows.",
+        detail="A run that loads this table. phlo does not know which file or extract it read. The run may have "
+        "loaded other tables too, so a failed run does not say how many rows this table got.",
     )
 
 
@@ -318,10 +316,10 @@ async def v1_loads(
             else None
         ),
         limitations=[
-            "Private CSV observations precede ingestion runs. Runs follow provider creation order, then asset ID; this is not a global load-time ordering.",
-            "Each request scans up to 100 provider runs and returns at most 300 observations. Continue even after an empty page when a next cursor is present. Asset write-count history covers the last seven days.",
-            "CSV receipts are creator-private recorded state; timestamps absent from the receipt remain unavailable.",
-            "Ingestion observations are asset/run evidence, not invented file/extract or DLT package records. Counts are not summed across these different grains.",
-            "This is a live inventory, not a frozen snapshot. Refresh to include observations added before the current cursor.",
+            "Files that you uploaded come first, then runs from newest to oldest. The list is not in order of load time.",
+            "phlo reads up to 100 runs at a time, so a part of the list can be empty while more follows. Row counts go back seven days.",
+            "Only you see the files that you uploaded.",
+            "A file and a run are counted in different ways, so their rows are not added together.",
+            "Loads that happen while you read are not added. Refresh to see them.",
         ],
     )

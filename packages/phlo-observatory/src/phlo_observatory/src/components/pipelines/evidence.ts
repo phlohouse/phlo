@@ -1,50 +1,74 @@
 /** Finds observed overlap, without claiming a shared root cause. */
+import { NOT_SAID } from './bits'
+import { newestFirst, stateOf } from './jobs'
 import type { ApiRun, getPipelineList } from '@/lib/data/api/pipelines'
-import type { z } from 'zod'
-import type { pipelineSearchSchema } from './bits'
+import type { PipelineSearch, jobStates } from './bits'
+import type { JobRow } from './jobs'
 
 type PipelineData = Awaited<ReturnType<typeof getPipelineList>>
 type Job = PipelineData['jobs'][number]
-type Search = z.infer<typeof pipelineSearchSchema>
 type Identity = { subject: string; email: string | null }
 
-export function observedRunState(latest?: ApiRun) {
-  if (!latest) return 'unknown'
-  if (latest.status === 'FAILURE') return 'failed'
-  if (latest.status === 'SUCCESS') return 'succeeded'
-  return 'other'
+/** How the last run of a job went. */
+export function lastState(latest?: ApiRun): (typeof jobStates)[number] {
+  if (!latest) return 'never'
+  const state = stateOf(latest)
+  return state === 'failed' || state === 'worked' ? state : 'other'
 }
 
-export function ownsJob(job: Job, identity: Identity) {
+function ownsJob(job: Job, identity: Identity) {
   return job.owners.some(
     (owner) => owner === identity.email || owner === identity.subject,
   )
 }
 
-export function pipelineMatches(
-  job: Job,
-  latest: ApiRun | undefined,
-  search: Search,
-  identity: Identity,
+/** The runs by a key, each in the order they came. */
+export function groupedBy<TKey>(
+  runs: Array<ApiRun>,
+  keyOf: (run: ApiRun) => TKey,
 ) {
-  return (
-    job.id.toLowerCase().includes(search.q.trim().toLowerCase()) &&
-    search.states.includes(observedRunState(latest)) &&
-    (!search.sources.length || search.sources.includes(job.source ?? '')) &&
-    (!search.owners.length ||
-      job.owners.some((owner) => search.owners.includes(owner)) ||
-      (!job.owners.length && search.owners.includes(''))) &&
-    (!search.saved.includes('mine') || ownsJob(job, identity)) &&
-    (!search.saved.includes('release') || job.feeds_batch_release)
-  )
+  const groups = new Map<TKey, Array<ApiRun>>()
+  for (const run of runs) {
+    const group = groups.get(keyOf(run))
+    if (group) group.push(run)
+    else groups.set(keyOf(run), [run])
+  }
+  return groups
 }
 
-export function pipelineGroupName(job: Job, by: Search['by']) {
-  return by === 'domain'
-    ? (job.domain ?? 'Unknown domain')
-    : by === 'owner'
-      ? job.owners.join(' · ') || 'Unknown owner'
-      : (job.source ?? 'Unknown source')
+/** Every job with its runs. Those that failed last time come first. */
+export function jobRows(jobs: Array<Job>, runs: Array<ApiRun>): Array<JobRow> {
+  const byJob = groupedBy(newestFirst(runs), (run) => run.job_id)
+  const failed = ({ runs: [latest] }: JobRow) =>
+    lastState(latest) === 'failed' ? 0 : 1
+  return jobs
+    .map((job) => ({ job, runs: byJob.get(job.id) ?? [] }))
+    .sort(
+      (a, b) => failed(a) - failed(b) || a.job.id.localeCompare(b.job.id, 'en'),
+    )
+}
+
+export function countStates(rows: Array<JobRow>) {
+  const counts = { failed: 0, worked: 0, other: 0, never: 0 }
+  for (const { runs } of rows) counts[lastState(runs[0])] += 1
+  return counts
+}
+
+export function pipelineMatches(
+  { job, runs }: JobRow,
+  { q = '', last, owner, source, saved }: PipelineSearch,
+  identity: Identity,
+) {
+  const named = (chosen: string | undefined, names: Array<string>) =>
+    !chosen || (chosen === NOT_SAID ? !names.length : names.includes(chosen))
+  return (
+    job.id.toLowerCase().includes(q.trim().toLowerCase()) &&
+    (!last || lastState(runs[0]) === last) &&
+    named(owner, job.owners) &&
+    named(source, job.source ? [job.source] : []) &&
+    (saved !== 'mine' || ownsJob(job, identity)) &&
+    (saved !== 'release' || job.feeds_batch_release)
+  )
 }
 
 export function overlappingMaintenance(

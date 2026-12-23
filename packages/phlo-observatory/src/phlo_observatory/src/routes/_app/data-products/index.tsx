@@ -1,52 +1,131 @@
-/** Lists actual draft product declarations, never table aliases or simulated shares. */
+/** Sets of tables that belong together, each with an owner and what it is for. */
 import * as React from 'react'
-import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
+import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { PlusIcon } from 'lucide-react'
 import { z } from 'zod'
-import { SidePanel } from '@/components/ui/side'
-import { Heading } from '@/components/ui/heading'
-import { CheckLine } from '@/components/ui/checkbox'
 import { getDataProducts } from '@/lib/data/api/data-products'
+import { day, useTimeZone } from '@/lib/time'
+import { counted, number } from '@/lib/words'
+import { SearchBox } from '@/components/activity/search-box'
 import { NewProduct } from '@/components/data-products/new-product'
-import { PageHeader } from '@/components/phlo/page'
+import { ProductView } from '@/components/data-products/product'
 import { ActionButton } from '@/components/phlo/action-button'
-import { Badge } from '@/components/ui/badge'
-import { SearchInput } from '@/components/ui/input'
+import { PageHeader } from '@/components/phlo/page'
+import { PageSkeleton } from '@/components/phlo/states'
+import { CheckLine } from '@/components/ui/checkbox'
+import { Split, usePicked } from '@/components/ui/split'
+import { DataTable, RowButton } from '@/components/ui/table'
+import type { DataProduct } from '@/lib/data/api/data-products'
+import type { Column } from '@/components/ui/table'
 
 export const Route = createFileRoute('/_app/data-products/')({
-  validateSearch: z.object({ archived: z.boolean().default(false) }),
+  validateSearch: z.object({
+    archived: z.boolean().default(false),
+    /** The product beside the list. */
+    pick: z.string().optional().catch(undefined),
+  }),
   loaderDeps: ({ search }) => ({
     env: search.env,
     include_archived: search.archived,
   }),
   loader: ({ deps }) => getDataProducts({ data: deps }),
   head: () => ({ meta: [{ title: 'Data products · phlo' }] }),
+  pendingComponent: PageSkeleton,
   component: ProductsPage,
 })
+
+const wordsOf = (item: DataProduct) =>
+  [
+    item.name,
+    item.purpose,
+    item.owner,
+    ...item.classifications,
+    ...item.member_dataset_ids,
+  ]
+    .join(' ')
+    .toLowerCase()
+
+const columns = (
+  zone: string,
+  picked: string | undefined,
+  onPick: (id: string) => void,
+): Array<Column<DataProduct>> => [
+  {
+    key: 'name',
+    head: 'Data product',
+    title: ({ name }) => name,
+    className: 'max-lg:flex-1',
+    cell: (item) => (
+      <RowButton
+        onClick={() => onPick(item.product_id)}
+        aria-current={item.product_id === picked ? 'true' : undefined}
+        className="font-medium"
+      >
+        {item.name}
+      </RowButton>
+    ),
+  },
+  {
+    key: 'state',
+    head: 'State',
+    width: '84px',
+    className: 'text-muted-foreground',
+    cell: ({ status }) => (status === 'archived' ? 'Archived' : 'Draft'),
+  },
+  {
+    key: 'tables',
+    head: 'Tables',
+    width: '64px',
+    kind: 'number',
+    phone: 'hide',
+    className: 'text-muted-foreground',
+    cell: ({ member_dataset_ids: ids }) => number(ids.length),
+  },
+  {
+    key: 'owner',
+    head: 'Owner',
+    width: '24%',
+    phone: 'hide',
+    className: 'text-muted-foreground',
+    title: ({ owner }) => owner,
+    cell: ({ owner }) => owner,
+  },
+  {
+    key: 'changed',
+    head: 'Changed',
+    width: '84px',
+    className: 'text-muted-foreground',
+    cell: ({ updated_at }) => day(updated_at, zone),
+  },
+]
+
 function ProductsPage() {
-  const data = Route.useLoaderData()
+  const { env, items, tables } = Route.useLoaderData()
+  const { archived, pick } = Route.useSearch()
   const navigate = Route.useNavigate()
-  const { archived } = Route.useSearch()
   const router = useRouter()
+  const zone = useTimeZone()
   const [creating, setCreating] = React.useState(false)
   const [query, setQuery] = React.useState('')
-  const filtered = data.items.filter((item) =>
-    [
-      item.name,
-      item.purpose,
-      item.owner,
-      ...item.classifications,
-      ...item.member_dataset_ids,
-    ]
-      .join(' ')
-      .toLowerCase()
-      .includes(query.toLowerCase()),
+  const shown = items.filter((item) =>
+    wordsOf(item).includes(query.toLowerCase()),
   )
+  const set = (next: { archived?: boolean; pick?: string }, replace = true) =>
+    void navigate({
+      search: (previous) => ({ ...previous, ...next }),
+      replace,
+      resetScroll: false,
+    })
+  const open = (id: string) => {
+    setCreating(false)
+    set({ pick: id }, pick !== undefined)
+  }
+  const picking = usePicked(shown, (item) => item.product_id, pick, open)
   return (
     <>
       <PageHeader
         title="Data products"
-        meta="Curated sets of Datasets with an owner and purpose"
+        meta={counted(items.length, 'product')}
         actions={
           <ActionButton
             operation="v1_data_product_create"
@@ -57,108 +136,72 @@ function ProductsPage() {
           </ActionButton>
         }
       />
-      <div className="flex shrink-0 flex-wrap items-center gap-4 border-b border-line px-5 py-3 text-[13px]">
-        <span className="rounded-md bg-soft px-3 py-1.5">
-          All · {data.items.length}
-        </span>
-        <span className="text-muted-foreground">
-          Draft declarations · {data.env}
-        </span>
-        <CheckLine
-          checked={archived}
-          onCheckedChange={(on) =>
-            void navigate({
-              search: (previous) => ({
-                ...previous,
-                archived: on,
-              }),
-            })
-          }
-        >
-          Include archived definitions
-        </CheckLine>
-      </div>
-      <div className="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="space-y-4 p-5">
-          {creating ? (
+      <Split
+        side="detail"
+        picked={creating || (pick !== undefined && picking.row !== undefined)}
+        list={
+          <>
+            <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line px-3 py-1.5">
+              <SearchBox
+                value={query}
+                placeholder="Find a product, table or owner"
+                onChange={(words) => {
+                  setQuery(words)
+                  set({ pick: undefined })
+                }}
+                className="w-full min-w-40 sm:flex-1"
+              />
+              <CheckLine
+                checked={archived}
+                onCheckedChange={(on) => set({ archived: on, pick: undefined })}
+              >
+                Show archived ones too
+              </CheckLine>
+            </div>
+            <DataTable
+              label="Data products"
+              frameless
+              stacks
+              rows={shown}
+              rowKey={(item) => item.product_id}
+              isSelected={(item) => !creating && item.product_id === picking.id}
+              columns={columns(zone, picking.id, open)}
+              empty={
+                items.length
+                  ? 'No data product matches.'
+                  : 'There are no data products yet. A data product names the tables that belong together, who looks after them and what they are for.'
+              }
+            />
+          </>
+        }
+        detail={
+          creating ? (
             <NewProduct
-              env={data.env}
-              tables={data.tables}
+              env={env}
+              tables={tables}
               onCancel={() => setCreating(false)}
               onCreated={(product) => {
                 void router.invalidate()
-                void navigate({
-                  to: '/data-products/$productId',
-                  params: { productId: product.product_id },
-                  search: { env: data.env },
-                })
+                open(product.product_id)
               }}
             />
-          ) : null}
-          <SearchInput
-            aria-label="Find a product, Dataset or owner"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Find a product, Dataset or owner"
-          />
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {filtered.map((product) => (
-              <Link
-                key={product.product_id}
-                to="/data-products/$productId"
-                params={{ productId: product.product_id }}
-                search={{ env: data.env }}
-                className="flex min-h-40 flex-col gap-2.5 rounded-xl border border-line bg-card p-4 text-foreground hover:border-border-strong"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <Badge variant="outline">
-                    {product.status === 'archived' ? 'Archived' : 'Draft'}
-                  </Badge>
-                  <Badge variant="branch">
-                    {product.classifications.join(', ')}
-                  </Badge>
-                </div>
-                <Heading level={2}>{product.name}</Heading>
-                <p className="line-clamp-3 text-[13px] leading-relaxed text-muted-foreground">
-                  {product.purpose}
-                </p>
-                <div className="mt-auto flex flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground">
-                  <span>
-                    {product.member_dataset_ids.length} Datasets · v
-                    {product.version}
-                  </span>
-                  <span>{product.owner}</span>
-                </div>
-              </Link>
-            ))}
-          </div>
-          {!filtered.length ? (
-            <p className="rounded-xl border border-line p-6 text-[13px] text-muted-foreground">
-              {data.items.length
-                ? 'No products match this search.'
-                : 'No data products declared in this environment. Create a draft collection from the actual asset inventory.'}
-            </p>
-          ) : null}
-        </div>
-        <SidePanel>
-          <Heading level={2}>Access requests</Heading>
-          <p className="text-muted-foreground">
-            Client sharing and access requests are not available for draft
-            product declarations. No access is granted by adding a Dataset.
-          </p>
-          <Heading level={3} className="border-t border-line pt-4">
-            Canonical governance
-          </Heading>
-          <p className="text-muted-foreground">
-            Each member keeps its own Dataset identity, policy verdict and
-            publication state. Open a product to inspect missing declarations
-            and blockers.
-          </p>
-          <Link to="/datasets" search={{ env: data.env }}>
-            Inspect governed Datasets
-          </Link>
-        </SidePanel>
-      </div>
+          ) : picking.row ? (
+            <ProductView
+              key={picking.row.product_id}
+              product={picking.row}
+              tables={tables}
+              previous={picking.previous}
+              next={picking.next}
+              onBack={() => set({ pick: undefined })}
+              onChanged={() => void router.invalidate()}
+              onDeleted={() => {
+                set({ pick: undefined })
+                void router.invalidate()
+              }}
+            />
+          ) : undefined
+        }
+      />
     </>
   )
 }

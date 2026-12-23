@@ -134,7 +134,7 @@ describe('observed schema choices', () => {
       screen.queryByRole('textbox', { name: 'Observed source hash' }),
     ).toBeNull()
     const submit = screen.getByRole<HTMLButtonElement>('button', {
-      name: 'Record schema decision',
+      name: 'Keep the decision',
     })
     expect(submit.disabled).toBe(true)
     fireEvent.click(screen.getAllByRole('radio')[1])
@@ -208,7 +208,7 @@ describe('observed schema choices', () => {
         )
         expect(screen.queryByRole('radio')).toBeNull()
         expect(
-          screen.queryByRole('button', { name: 'Record schema decision' }),
+          screen.queryByRole('button', { name: 'Keep the decision' }),
         ).toBeNull()
         expect(screen.queryByText('Decision needed')).toBeNull()
         expect(screen.getByText('Recorded for these revisions')).toBeTruthy()
@@ -223,7 +223,7 @@ describe('observed schema choices', () => {
         ).toBeNull()
         expect(
           screen.getByRole<HTMLButtonElement>('button', {
-            name: 'Record schema decision',
+            name: 'Keep the decision',
           }).disabled,
         ).toBe(true)
       }

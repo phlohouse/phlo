@@ -5,7 +5,7 @@ import { createElement } from 'react'
 import { HealthBar } from '@/components/phlo/status'
 import { numericColumns } from '@/components/query/result-views'
 import { assetLayer } from '@/lib/data/api/assets'
-import { observedRunState } from '@/routes/_app/pipelines/index'
+import { lastState } from '@/components/pipelines/evidence'
 import type { ApiRun } from '@/lib/data/api/pipelines'
 
 describe('observations', () => {
@@ -29,10 +29,10 @@ describe('observations', () => {
   })
 
   it('separates successful and active observations from missing job history', () => {
-    expect(observedRunState(run(observedAt, 'SUCCESS'))).toBe('succeeded')
-    expect(observedRunState(run(observedAt, 'FAILURE'))).toBe('failed')
-    expect(observedRunState(run(observedAt, 'STARTED'))).toBe('other')
-    expect(observedRunState()).toBe('unknown')
+    expect(lastState(run(observedAt, 'SUCCESS'))).toBe('worked')
+    expect(lastState(run(observedAt, 'FAILURE'))).toBe('failed')
+    expect(lastState(run(observedAt, 'STARTED'))).toBe('other')
+    expect(lastState()).toBe('never')
   })
 
   it('uses explicit group metadata without inventing layers for other groups', () => {

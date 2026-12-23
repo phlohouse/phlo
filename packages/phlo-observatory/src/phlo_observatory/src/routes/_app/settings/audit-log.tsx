@@ -1,34 +1,27 @@
-/** Defines the searchable audit-log route with verification and export controls. */
+/** What people and services did, in a log that shows when someone has changed it. */
 import * as React from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import {
-  ChevronDownIcon,
-  DownloadIcon,
-  PlusIcon,
-  ShieldAlertIcon,
-  ShieldCheckIcon,
-  XIcon,
-} from 'lucide-react'
+import { DownloadIcon, ShieldAlertIcon, ShieldCheckIcon } from 'lucide-react'
 import { z } from 'zod'
 import { getAuditLog } from '@/lib/data/api/admin'
 import { auditLogCsv, signatureEvidence } from '@/lib/audit-log'
+import { dayAndClock, useTimeZone } from '@/lib/time'
+import { counted, number } from '@/lib/words'
 import { PageHeader } from '@/components/phlo/page'
+import { PageSkeleton } from '@/components/phlo/states'
 import { AuditDetail } from '@/components/settings/audit-detail'
-import { SettingsFrame } from '@/components/settings/frame'
 import { Badge } from '@/components/ui/badge'
-import { Button, buttonVariants } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/menu'
-import { DataTable, RowButton } from '@/components/ui/table'
-import { SidePanel } from '@/components/ui/side'
-import { Said } from '@/components/ui/notice'
-import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
+import { CheckLine } from '@/components/ui/checkbox'
 import { Labelled } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Said } from '@/components/ui/notice'
+import { Select } from '@/components/ui/select'
+import { ListPad, Split, usePicked } from '@/components/ui/split'
+import { DataTable, RowButton } from '@/components/ui/table'
+import { Segmented } from '@/components/ui/toggle-group'
 import type { AuditRecord } from '@/lib/data/api/admin'
+import type { Column } from '@/components/ui/table'
 
 export const Route = createFileRoute('/_app/settings/audit-log')({
   validateSearch: z.object({
@@ -39,6 +32,8 @@ export const Route = createFileRoute('/_app/settings/audit-log')({
     action: z.string().optional(),
     signed: z.boolean().default(false),
     after: z.number().int().nonnegative().optional(),
+    /** The event beside the list. */
+    pick: z.number().int().optional().catch(undefined),
   }),
   loaderDeps: ({ search }) => ({
     range: search.range,
@@ -76,449 +71,316 @@ export const Route = createFileRoute('/_app/settings/audit-log')({
     })
   },
   head: () => ({ meta: [{ title: 'Audit log · phlo' }] }),
+  pendingComponent: PageSkeleton,
   component: AuditLogPage,
 })
 
-function AuditLogPage() {
-  const data = Route.useLoaderData()
-  const [selectedSequence, setSelectedSequence] = React.useState<number | null>(
-    data.items[0]?.sequence_number ?? null,
-  )
-  const navigate = Route.useNavigate()
-  const rows = data.items
-  const selected =
-    rows.find((record) => record.sequence_number === selectedSequence) ??
-    rows[0]
+type AuditSearch = Partial<ReturnType<typeof Route.useSearch>>
+type Page = Awaited<ReturnType<typeof getAuditLog>>
 
-  function downloadExport() {
-    const body = auditLogCsv(rows, data.signatures)
-    const url = URL.createObjectURL(new Blob([body], { type: 'text/csv' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'phlo-audit-log.csv'
-    link.click()
-    URL.revokeObjectURL(url)
-  }
-
-  return (
-    <SettingsFrame
-      header={
-        <PageHeader
-          crumbs={[{ label: 'Lakehouse', to: '/services' }]}
-          title="Audit log"
-          actions={
-            <>
-              <VerificationStatus verification={data.verification} />
-              <Button
-                variant="outline"
-                className="h-10 lg:h-8"
-                onClick={downloadExport}
-              >
-                <DownloadIcon /> Export
-              </Button>
-            </>
-          }
-        />
-      }
-    >
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto xl:flex-row xl:overflow-hidden">
-        <section
-          aria-label="Events"
-          className="flex min-w-0 flex-1 flex-col xl:overflow-y-auto"
-        >
-          <AuditLogFilters data={data} />
-          <div className="p-4 lg:px-5">
-            <DataTable
-              label="Events"
-              stacks
-              rows={rows}
-              rowKey={(record) => record.sequence_number}
-              isSelected={(record) =>
-                record.sequence_number === selected?.sequence_number
-              }
-              empty="No events match these filters."
-              columns={[
-                {
-                  key: 'when',
-                  head: 'When',
-                  width: '150px',
-                  className: 'tabular-nums text-muted-foreground',
-                  title: (record) => record.sealed_at,
-                  cell: (record) => {
-                    const date = new Date(record.sealed_at)
-                    return `${formatDay(date)}, ${formatTime(date, record.sealed_at)}`
-                  },
-                },
-                {
-                  key: 'who',
-                  head: 'Who',
-                  width: '170px',
-                  title: (record) =>
-                    `${record.event.actor_subject} (${record.event.actor_type ?? 'unknown'})`,
-                  cell: (record) => record.event.actor_subject,
-                },
-                {
-                  key: 'what',
-                  head: 'What',
-                  phone: 'line',
-                  title: (record) => record.event.action,
-                  cell: (record) => (
-                    <RowButton
-                      aria-pressed={
-                        record.sequence_number === selected?.sequence_number
-                      }
-                      onClick={() =>
-                        setSelectedSequence(record.sequence_number)
-                      }
-                    >
-                      {record.event.action}
-                    </RowButton>
-                  ),
-                },
-                {
-                  key: 'on',
-                  head: 'On',
-                  kind: 'code',
-                  phone: 'line',
-                  className: 'text-muted-foreground',
-                  title: (record) => record.event.resource_id ?? undefined,
-                  cell: (record) =>
-                    `${record.event.resource_type ?? 'resource'} · ${record.event.resource_id ?? '—'}`,
-                },
-                {
-                  key: 'signature',
-                  head: 'Signature',
-                  width: '104px',
-                  cell: (record) => (
-                    <SignatureBadge
-                      record={record}
-                      label={signatureEvidence(record, data.signatures).label}
-                    />
-                  ),
-                },
-              ]}
-              footer={
-                data.next_after !== null || data.scan_truncated ? (
-                  <>
-                    <span>
-                      Export includes the {rows.length} displayed records.
-                      {data.scan_truncated
-                        ? ' Search scan reached its 5,000-record budget.'
-                        : ''}
-                    </span>
-                    {data.next_after !== null ? (
-                      <Button
-                        variant="outline"
-                        onClick={() =>
-                          void navigate({
-                            search: (previous) => ({
-                              ...previous,
-                              after: data.next_after ?? undefined,
-                            }),
-                          })
-                        }
-                      >
-                        Next page
-                      </Button>
-                    ) : null}
-                  </>
-                ) : null
-              }
-            />
-          </div>
-        </section>
-        <SidePanel from="xl" aria-label="Selected event" aria-live="polite">
-          {selected ? (
-            <AuditDetail
-              record={selected}
-              signature={signatureEvidence(selected, data.signatures).signature}
-            />
-          ) : (
-            <p className="m-0 text-[13.5px] text-muted-foreground">
-              Select an event to inspect it.
-            </p>
-          )}
-        </SidePanel>
-      </div>
-    </SettingsFrame>
-  )
+function save(page: Page) {
+  const body = auditLogCsv(page.items, page.signatures)
+  const url = URL.createObjectURL(new Blob([body], { type: 'text/csv' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'phlo-audit-log.csv'
+  link.click()
+  URL.revokeObjectURL(url)
 }
 
-function AuditLogFilters({
-  data,
-}: {
-  data: {
-    items: Array<AuditRecord>
-    verification: { total_records: number }
-  }
-}) {
+const columns = (
+  zone: string,
+  signatures: Page['signatures'],
+  picked: string | undefined,
+  onPick: (id: string) => void,
+): Array<Column<AuditRecord>> => [
+  {
+    key: 'when',
+    head: 'When',
+    width: '112px',
+    className: 'text-muted-foreground tabular-nums',
+    title: (record) => record.sealed_at,
+    cell: (record) => dayAndClock(record.sealed_at, zone),
+  },
+  {
+    key: 'who',
+    head: 'Who',
+    width: '22%',
+    title: ({ event }) => event.actor_subject,
+    cell: ({ event }) => event.actor_subject,
+  },
+  {
+    key: 'what',
+    head: 'What',
+    phone: 'line',
+    title: ({ event }) => event.action,
+    cell: (record) => (
+      <RowButton
+        onClick={() => onPick(String(record.sequence_number))}
+        aria-current={
+          String(record.sequence_number) === picked ? 'true' : undefined
+        }
+        className="font-mono text-[12.5px]"
+      >
+        {record.event.action}
+      </RowButton>
+    ),
+  },
+  {
+    key: 'on',
+    head: 'On',
+    width: '26%',
+    kind: 'code',
+    phone: 'line',
+    className: 'text-muted-foreground',
+    title: ({ event }) => event.resource_id ?? undefined,
+    cell: ({ event }) => event.resource_id ?? event.resource_type,
+  },
+  {
+    key: 'signature',
+    head: 'Signed',
+    width: '88px',
+    cell: (record) => {
+      const { label } = signatureEvidence(record, signatures)
+      if (label)
+        return (
+          <Badge variant={label === 'Linked' ? 'neutral' : 'ok'}>{label}</Badge>
+        )
+      return record.event.decision === 'deny' ? (
+        <Badge variant="bad">Refused</Badge>
+      ) : null
+    },
+  },
+]
+
+function AuditLogPage() {
+  const page = Route.useLoaderData()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
-  const [customDates, setCustomDates] = React.useState(false)
-  const [dateError, setDateError] = React.useState('')
+  const zone = useTimeZone()
+  const { items, signatures, verification, next_after: next } = page
+  const { pick, range } = search
+  const set = (change: AuditSearch, replace = true) =>
+    void navigate({
+      search: (previous) => ({ ...previous, ...change }),
+      replace,
+      resetScroll: false,
+    })
+  const narrow = (change: AuditSearch) =>
+    set({ after: undefined, pick: undefined, ...change })
+  const open = (id: string) => set({ pick: Number(id) }, pick !== undefined)
+  const picking = usePicked(
+    items,
+    (record) => String(record.sequence_number),
+    pick === undefined ? undefined : String(pick),
+    open,
+  )
   return (
     <>
-      <div className="flex shrink-0 items-center gap-2 border-b border-line py-3 pl-4 lg:px-5">
-        <div
-          role="group"
-          aria-label="Filter events"
-          className="flex min-w-0 flex-1 gap-2 overflow-x-auto pr-4 [scrollbar-width:none] lg:pr-0"
-        >
-          <Button
-            variant="chip"
-            aria-pressed={search.range === 'week'}
-            onClick={() =>
-              void navigate({
-                search: (previous) => ({
-                  ...previous,
-                  range: previous.range === 'week' ? 'all' : 'week',
-                  after: undefined,
-                }),
-              })
-            }
-          >
-            Last 7 days
-          </Button>
-          <Button
-            variant="chip"
-            aria-expanded={customDates}
-            aria-pressed={search.range === 'custom'}
-            onClick={() => setCustomDates((value) => !value)}
-          >
-            {search.range === 'custom'
-              ? `${search.from ?? 'Start'} – ${search.to ?? 'Today'}`
-              : 'Date range'}
-          </Button>
-          <FilterChip
-            label="Actor"
-            value={search.actor ?? ''}
+      <PageHeader
+        crumbs={[{ label: 'Lakehouse', to: '/services' }]}
+        title="Audit log"
+        views={
+          <Segmented
+            aria-label="How far back to look"
+            value={range}
+            onValueChange={(chosen) => narrow({ range: chosen })}
             options={[
-              ...new Set(
-                data.items.map((record) => record.event.actor_subject),
-              ),
+              { value: 'week', label: '7 days' },
+              { value: 'all', label: 'All' },
+              { value: 'custom', label: 'Between two days' },
             ]}
-            onChange={(value) =>
-              void navigate({
-                search: (previous) => ({
-                  ...previous,
-                  actor: value || undefined,
-                  after: undefined,
-                }),
-              })
-            }
           />
-          <FilterChip
-            label="Action"
-            value={search.action ?? ''}
-            options={[
-              ...new Set(data.items.map((record) => record.event.action)),
-            ]}
-            onChange={(value) =>
-              void navigate({
-                search: (previous) => ({
-                  ...previous,
-                  action: value || undefined,
-                  after: undefined,
-                }),
-              })
-            }
-          />
-          <Button
-            variant="chip"
-            aria-pressed={search.signed}
-            onClick={() =>
-              void navigate({
-                search: (previous) => ({
-                  ...previous,
-                  signed: !previous.signed,
-                  after: undefined,
-                }),
-              })
-            }
-          >
-            Signed only
-          </Button>
-        </div>
-        <span
-          className="ml-auto hidden shrink-0 text-[13px] text-muted-foreground sm:inline"
-          aria-live="polite"
-        >
-          {data.items.length} shown ·{' '}
-          {data.verification.total_records.toLocaleString('en-GB')} total
-        </span>
-      </div>
-      {customDates ? (
-        <form
-          className="flex flex-wrap items-end gap-3 border-b border-line px-4 py-3"
-          onSubmit={(event) => {
-            event.preventDefault()
-            const fields = new FormData(event.currentTarget)
-            const from = String(fields.get('from') ?? '')
-            const to = String(fields.get('to') ?? '')
-            if (from && to && from > to) {
-              setDateError('From must not be later than Through.')
-              return
-            }
-            setDateError('')
-            void navigate({
-              search: (previous) => ({
-                ...previous,
-                range: 'custom',
-                from: from || undefined,
-                to: to || undefined,
-                after: undefined,
-              }),
-            })
-            setCustomDates(false)
-          }}
-        >
-          <Labelled label="From (UTC)">
-            <Input
-              name="from"
-              type="date"
-              defaultValue={search.from}
-              required
+        }
+        meta={counted(verification.total_records, 'event')}
+        actions={
+          <>
+            <Unchanged verification={verification} />
+            <Button
+              variant="outline"
+              title="Save the events in this list as a CSV file"
+              onClick={() => save(page)}
+            >
+              <DownloadIcon /> Save as CSV
+            </Button>
+          </>
+        }
+      />
+      <Split
+        side="detail"
+        picked={pick !== undefined && picking.row !== undefined}
+        list={
+          <>
+            {range === 'custom' ? (
+              <Between search={search} onPick={narrow} />
+            ) : null}
+            <Filters items={items} search={search} onPick={narrow} />
+            <DataTable
+              label="Events"
+              frameless
+              stacks
+              rows={items}
+              rowKey={(record) => record.sequence_number}
+              isSelected={(record) => record === picking.row}
+              columns={columns(zone, signatures, picking.id, open)}
+              empty="No event matches."
             />
-          </Labelled>
-          <Labelled label="Through (UTC)">
-            <Input name="to" type="date" defaultValue={search.to} required />
-          </Labelled>
-          <Button type="submit" variant="outline">
-            Apply dates
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => {
-              void navigate({
-                search: (previous) => ({
-                  ...previous,
-                  range: 'all',
-                  from: undefined,
-                  to: undefined,
-                  after: undefined,
-                }),
-              })
-              setCustomDates(false)
-            }}
-          >
-            Clear dates
-          </Button>
-          {dateError ? (
-            <Said tone="bad" className="w-full">
-              {dateError}
-            </Said>
-          ) : null}
-        </form>
-      ) : null}
+            {next !== null || search.after !== undefined ? (
+              <ListPad className="flex items-center gap-1.5">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={search.after === undefined}
+                  onClick={() => narrow({})}
+                >
+                  Back to the first
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={next === null}
+                  onClick={() => narrow({ after: next ?? undefined })}
+                >
+                  Next
+                </Button>
+              </ListPad>
+            ) : null}
+            {page.scan_truncated ? (
+              <Said className="px-3 py-2">
+                phlo looked through 5,000 events for these. Choose fewer days to
+                look through all of them.
+              </Said>
+            ) : null}
+          </>
+        }
+        detail={
+          picking.row ? (
+            <AuditDetail
+              key={picking.row.sequence_number}
+              record={picking.row}
+              signature={signatureEvidence(picking.row, signatures).signature}
+              zone={zone}
+              previous={picking.previous}
+              next={picking.next}
+              onBack={() => set({ pick: undefined })}
+            />
+          ) : undefined
+        }
+      />
     </>
   )
 }
 
-function VerificationStatus({
-  verification,
+const values = (found: Array<string>, chosen: string | undefined) =>
+  [...new Set(chosen ? [chosen, ...found] : found)]
+    .sort()
+    .map((value) => ({ value, label: value }))
+
+function Filters({
+  items,
+  search,
+  onPick,
 }: {
-  verification: {
-    valid: boolean
-    total_records: number
-    first_invalid_sequence: number | null
-    error_message: string | null
-  }
+  items: Array<AuditRecord>
+  search: AuditSearch
+  onPick: (next: AuditSearch) => void
 }) {
-  return verification.valid ? (
-    <span className="flex items-center gap-1.5 text-[13px] text-ok-text">
-      <ShieldCheckIcon className="size-3.5" aria-hidden /> Hash chain verified
-      now
+  return (
+    <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line px-3 py-1.5">
+      <Select
+        aria-label="Who"
+        className="w-[190px]"
+        value={search.actor ?? ''}
+        onValueChange={(actor) => onPick({ actor: actor || undefined })}
+        options={[
+          { value: '', label: 'Everyone' },
+          ...values(
+            items.map(({ event }) => event.actor_subject),
+            search.actor,
+          ),
+        ]}
+      />
+      <Select
+        aria-label="What"
+        className="w-[220px]"
+        value={search.action ?? ''}
+        onValueChange={(action) => onPick({ action: action || undefined })}
+        options={[
+          { value: '', label: 'Everything they did' },
+          ...values(
+            items.map(({ event }) => event.action),
+            search.action,
+          ),
+        ]}
+      />
+      <CheckLine
+        checked={search.signed ?? false}
+        onCheckedChange={(signed) => onPick({ signed })}
+      >
+        Only what was signed
+      </CheckLine>
+    </div>
+  )
+}
+
+function Between({
+  search,
+  onPick,
+}: {
+  search: AuditSearch
+  onPick: (next: AuditSearch) => void
+}) {
+  const [error, setError] = React.useState('')
+  return (
+    <form
+      className="flex shrink-0 flex-wrap items-end gap-2 border-b border-line px-3 py-2"
+      onSubmit={(event) => {
+        event.preventDefault()
+        const fields = new FormData(event.currentTarget)
+        const from = String(fields.get('from') ?? '')
+        const to = String(fields.get('to') ?? '')
+        const backwards = Boolean(from && to && from > to)
+        setError(
+          backwards ? 'The first day has to be before the last one.' : '',
+        )
+        if (!backwards) onPick({ from: from || undefined, to: to || undefined })
+      }}
+    >
+      <Labelled label="First day (UTC)">
+        <Input name="from" type="date" defaultValue={search.from} required />
+      </Labelled>
+      <Labelled label="Last day (UTC)">
+        <Input name="to" type="date" defaultValue={search.to} required />
+      </Labelled>
+      <Button type="submit" variant="outline">
+        Show
+      </Button>
+      {error ? (
+        <Said tone="bad" className="w-full">
+          {error}
+        </Said>
+      ) : null}
+    </form>
+  )
+}
+
+/** Each event holds the hash of the one before, so a change to an old one shows. */
+function Unchanged({ verification }: { verification: Page['verification'] }) {
+  const { valid, first_invalid_sequence: at, error_message: why } = verification
+  return valid ? (
+    <span
+      className="hidden items-center gap-1.5 text-[13px] text-ok-text sm:flex"
+      title="phlo checked every event just now"
+    >
+      <ShieldCheckIcon className="size-3.5" aria-hidden /> Nobody has changed it
     </span>
   ) : (
     <span className="flex items-center gap-1.5 text-[13px] text-bad-ink">
-      <ShieldAlertIcon className="size-3.5" aria-hidden /> Verification failed
-      at #{verification.first_invalid_sequence ?? 'unknown'}
-      {verification.error_message ? `: ${verification.error_message}` : ''}
+      <ShieldAlertIcon className="size-3.5" aria-hidden />
+      {at === null
+        ? 'phlo could not check it'
+        : `Changed from event ${number(at)} on`}
+      {why ? `. ${why}` : ''}
     </span>
   )
-}
-
-function SignatureBadge({
-  record,
-  label,
-}: {
-  record: AuditRecord
-  label: string
-}) {
-  if (label)
-    return (
-      <Badge variant={label === 'Linked' ? 'neutral' : 'ok'}>{label}</Badge>
-    )
-  return record.event.decision === 'deny' ? (
-    <Badge variant="bad">Refused</Badge>
-  ) : null
-}
-
-function FilterChip({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string
-  value: string
-  options: Array<string>
-  onChange: (value: string) => void
-}) {
-  if (value)
-    return (
-      <span
-        className={buttonVariants({
-          variant: 'chip',
-          className:
-            'cursor-default gap-1 border-foreground bg-foreground pr-1 text-background hover:bg-foreground',
-        })}
-      >
-        {label}: {value}
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          aria-label={`Clear ${label.toLowerCase()} filter`}
-          onClick={() => onChange('')}
-        >
-          <XIcon className="size-3" />
-        </Button>
-      </span>
-    )
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger className={buttonVariants({ variant: 'chip' })}>
-        <PlusIcon className="size-3" aria-hidden /> {label}
-        <ChevronDownIcon className="size-3 text-muted-foreground" aria-hidden />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent>
-        {options.map((option) => (
-          <DropdownMenuItem key={option} onClick={() => onChange(option)}>
-            {option}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
-function formatTime(date: Date, fallback: string) {
-  return Number.isNaN(date.valueOf())
-    ? fallback
-    : date.toLocaleTimeString('en-GB', {
-        hour: '2-digit',
-        minute: '2-digit',
-        timeZone: 'UTC',
-      })
-}
-function formatDay(date: Date) {
-  return Number.isNaN(date.valueOf())
-    ? 'Unknown date'
-    : date.toLocaleDateString('en-GB', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        timeZone: 'UTC',
-      })
 }

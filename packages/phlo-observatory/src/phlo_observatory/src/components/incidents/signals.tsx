@@ -1,16 +1,13 @@
-/** Shows recorded incident measurements beside the live investigation. */
+/** What was measured when phlo noticed an incident, first on the page about it. */
 import { Link } from '@tanstack/react-router'
-import { ExternalLinkIcon, GitBranchIcon } from 'lucide-react'
-import { Stat } from '@/components/phlo/kpi'
-import { Badge } from '@/components/ui/badge'
-import { Heading } from '@/components/ui/heading'
-import { Facts } from '@/components/ui/facts'
+import { dayAndClock, span } from '@/lib/time'
+import { counted, number, sentence } from '@/lib/words'
+import { FactStrip, Facts } from '@/components/ui/facts'
+import { ColumnBars } from '@/components/ui/marks'
+import { Said } from '@/components/ui/notice'
+import { Block } from '@/components/ui/split'
 import { AuditRows, incidentFailureSql } from './audit-rows'
-import {
-  evidenceObject,
-  incidentDuration,
-  incidentEvidenceNumber,
-} from './evidence'
+import { evidenceObject, incidentEvidenceNumber } from './evidence'
 import type { getIncidentDetail } from '@/lib/data/api/incidents'
 
 type Detail = Awaited<ReturnType<typeof getIncidentDetail>>
@@ -18,332 +15,279 @@ type Detail = Awaited<ReturnType<typeof getIncidentDetail>>
 type SignalProps = Pick<Detail, 'incident' | 'runs' | 'investigation'> & {
   env: string
   evidence: Record<string, unknown>
+  zone: string
 }
+
+const NOT_KNOWN = 'Not known'
+const text = (value: unknown) =>
+  typeof value === 'string' && value ? value : undefined
 
 export function IncidentSignals(props: SignalProps) {
   const kind = props.incident.kind.toLowerCase()
-  if (/audit|check|quality/.test(kind)) return <AuditSignals {...props} />
-  if (/performance|slow|duration/.test(kind))
-    return <PerformanceSignals {...props} />
+  if (/audit|check|quality/.test(kind)) return <CheckSignals {...props} />
+  if (/performance|slow|duration/.test(kind)) return <SlowSignals {...props} />
   if (/merge/.test(kind)) return <MergeSignals {...props} />
-  if (/freshness/.test(kind)) return <FreshnessSignals {...props} />
+  if (/freshness/.test(kind)) return <LateSignals {...props} />
   return null
 }
 
-function AuditSignals({ env, evidence, investigation, incident }: SignalProps) {
+/** The question to start from: all of the table, or only the rows that fail when phlo knows which. */
+function questions(
+  investigation: Detail['investigation'],
+  check: unknown,
+): { all?: string; failing?: string } {
+  const asset = 'asset' in investigation ? investigation.asset : undefined
+  if (!asset?.relation) return {}
+  const name = asset.relation
+    .split('.')
+    .map((part) => `"${part.replaceAll('"', '""')}"`)
+    .join('.')
+  return {
+    all: `SELECT *\nFROM ${name}\nLIMIT 100`,
+    failing: incidentFailureSql(asset.relation, asset.columns ?? [], check),
+  }
+}
+
+function CheckSignals({
+  env,
+  evidence,
+  investigation,
+  incident,
+  zone,
+}: SignalProps) {
   const failing = incidentEvidenceNumber(evidence, 'failing_rows')
   const checked = incidentEvidenceNumber(evidence, 'rows_checked')
-  const relation =
-    'asset' in investigation ? investigation.asset.relation : undefined
-  const sql = relation
-    ? `SELECT *\nFROM ${relation
-        .split('.')
-        .map((part) => `"${part.replaceAll('"', '""')}"`)
-        .join('.')}\nLIMIT 100`
-    : undefined
-  const failureSql =
-    relation && 'asset' in investigation
-      ? incidentFailureSql(
-          relation,
-          investigation.asset.columns ?? [],
-          evidence.check,
-        )
-      : undefined
+  const { all, failing: sql } = questions(investigation, evidence.check)
   return (
-    <section aria-label="Recorded audit failure" className="space-y-4">
-      <div className="grid grid-cols-2 gap-3">
-        <Stat
-          label="Rows failing"
-          value={
+    <>
+      <FactStrip
+        items={[
+          ['The check', text(evidence.check) ?? NOT_KNOWN],
+          [
+            'Rows that failed',
             failing === undefined
-              ? 'Not recorded'
+              ? NOT_KNOWN
               : checked === undefined
-                ? failing
-                : `${failing} of ${checked}`
-          }
-          tone={failing ? 'bad' : undefined}
-          sub="At incident detection"
+                ? number(failing)
+                : `${number(failing)} of ${number(checked)}`,
+          ],
+          [
+            'It went',
+            sentence(text(evidence.status)?.toLowerCase() ?? NOT_KNOWN),
+          ],
+        ]}
+      />
+      {sql ? (
+        <AuditRows
+          key={`${env}:${incident.id}`}
+          env={env}
+          sql={sql}
+          zone={zone}
         />
-        <Stat
-          label="Audit"
-          value={
-            typeof evidence.check === 'string' ? evidence.check : 'Not recorded'
-          }
-          sub={
-            typeof evidence.status === 'string' ? evidence.status : undefined
-          }
-        />
-      </div>
-      {failureSql ? (
-        <AuditRows key={`${env}:${incident.id}`} env={env} sql={failureSql} />
       ) : (
-        <div className="rounded-lg border border-line p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Heading level={3}>Contributing rows</Heading>
-            <Link
-              to="/query"
-              search={{ env, sql }}
-              className="inline-flex items-center gap-1.5 text-[13px]"
-            >
-              <ExternalLinkIcon className="size-3.5" /> Open in Query
+        <Block
+          title="The rows that fail"
+          aside={
+            <Link to="/query" search={{ env, sql: all }}>
+              Look in the table
             </Link>
-          </div>
-          <p className="mb-0 text-[13px] leading-relaxed text-muted-foreground">
-            The incident records audit counts, but no failing-row sample or
-            plate attribution. Query the current table to investigate. Current
-            rows may differ from the rows at detection.
-          </p>
-        </div>
+          }
+        >
+          <Said>
+            The check counted them, but did not say which rows they are. The
+            table can have changed since then.
+          </Said>
+        </Block>
       )}
-    </section>
+    </>
   )
 }
 
-function PerformanceSignals({ env, evidence, runs }: SignalProps) {
-  const elapsed = incidentEvidenceNumber(evidence, 'elapsed_seconds')
-  const threshold = incidentEvidenceNumber(
-    evidence,
-    'fixture_threshold_seconds',
-  )
-  const observed = runs.items
-    .filter((run) => run.duration_seconds !== null)
-    .sort(
-      (a, b) =>
-        Date.parse(a.started_at ?? a.created_at) -
-        Date.parse(b.started_at ?? b.created_at),
+const MOST = 24
+
+function SlowSignals({ env, evidence, runs, incident, zone }: SignalProps) {
+  const took = incidentEvidenceNumber(evidence, 'elapsed_seconds')
+  const most = incidentEvidenceNumber(evidence, 'fixture_threshold_seconds')
+  const measured = runs.items
+    .flatMap((run) =>
+      run.duration_seconds === null
+        ? []
+        : [
+            {
+              seconds: run.duration_seconds,
+              at: run.started_at ?? run.created_at,
+            },
+          ],
     )
-    .slice(-24)
-  const max = Math.max(
-    ...observed.map((run) => run.duration_seconds ?? 0),
-    threshold ?? 0,
-    1,
-  )
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+    .slice(-MOST)
   return (
-    <section aria-label="Load performance" className="space-y-5">
-      <div className="grid grid-cols-2 gap-3">
-        <Stat
-          label="Recorded duration"
-          value={
-            elapsed === undefined ? 'Not recorded' : incidentDuration(elapsed)
-          }
-          tone="warn"
-          sub="Including orchestration"
-        />
-        <Stat
-          label="Detection threshold"
-          value={
-            threshold === undefined
-              ? 'Not recorded'
-              : incidentDuration(threshold)
-          }
-          sub={
-            typeof evidence.fixture === 'string'
-              ? evidence.fixture
-              : 'At incident detection'
-          }
-        />
-      </div>
-      <div className="rounded-lg border border-line p-4">
-        <Heading level={3}>
-          Run duration{' '}
-          <span className="font-normal text-muted-foreground">
-            · last {observed.length} observed runs
-          </span>
-        </Heading>
-        {observed.length ? (
-          <div
-            className="mt-5 flex h-40 items-end gap-2 border-b border-line pb-1"
-            role="list"
-            aria-label="Measured run durations"
-          >
-            {observed.map((run) => (
-              <Link
-                key={run.run_id}
-                role="listitem"
-                to="/pipelines/$jobName"
-                params={{ jobName: run.job_id }}
-                search={{ env, run: run.run_id }}
-                title={`${run.job_id} · ${incidentDuration(run.duration_seconds ?? 0)} · ${run.run_id}`}
-                className="group flex h-full min-w-0 flex-1 flex-col justify-end gap-1"
-              >
-                <span className="truncate text-center text-[10px] text-muted-foreground">
-                  {incidentDuration(run.duration_seconds ?? 0)}
-                </span>
-                <span
-                  className={
-                    threshold !== undefined &&
-                    (run.duration_seconds ?? 0) > threshold
-                      ? 'min-h-1 rounded-t bg-warn transition-opacity group-hover:opacity-70'
-                      : 'min-h-1 rounded-t bg-primary transition-opacity group-hover:opacity-70'
-                  }
-                  style={{
-                    height: `${Math.max(2, ((run.duration_seconds ?? 0) / max) * 80)}%`,
-                  }}
-                />
-              </Link>
-            ))}
+    <>
+      <FactStrip
+        items={[
+          ['It took', took === undefined ? NOT_KNOWN : span(took)],
+          ['It may take', most === undefined ? NOT_KNOWN : span(most)],
+          ['Runs since', runsSince(runs.items, incident.created_at)],
+        ]}
+      />
+      <Block
+        title="How long its runs take"
+        aside={
+          <Link to="/pipelines/timeline" search={{ env }}>
+            See them next to other runs
+          </Link>
+        }
+      >
+        {measured.length ? (
+          <div style={{ maxWidth: 32 * measured.length }}>
+            <ColumnBars
+              label={`How long the last ${counted(measured.length, 'run')} took`}
+              tone="quiet"
+              className="h-16"
+              bars={measured.map(({ seconds, at }) => ({
+                value: seconds,
+                bad: most !== undefined && seconds > most ? seconds : 0,
+                says: `${dayAndClock(at, zone)}: ${span(seconds)}`,
+              }))}
+            />
           </div>
         ) : (
-          <p className="text-[13px] text-muted-foreground">
-            No measured runs returned.
-          </p>
+          <Said>phlo has not timed a run of it yet.</Said>
         )}
-        <p className="mb-0 text-xs text-muted-foreground">
-          Measured durations in this environment. A historical baseline and step
-          timing breakdown were not recorded.
-        </p>
-      </div>
-      <Link
-        to="/pipelines/timeline"
-        search={{ env }}
-        className="inline-flex items-center gap-2 text-[13px]"
-      >
-        <ExternalLinkIcon className="size-4" /> Open run timeline
-      </Link>
-    </section>
+      </Block>
+    </>
   )
 }
 
+const runsSince = (items: Detail['runs']['items'], since: string) =>
+  number(
+    items.filter((run) => Date.parse(run.created_at) > Date.parse(since))
+      .length,
+  )
+
 function MergeSignals({ env, evidence, incident }: SignalProps) {
-  const response = evidenceObject(evidence.response)
-  const source =
-    typeof evidence.source === 'string'
-      ? evidence.source
-      : typeof evidence.source_ref === 'string'
-        ? evidence.source_ref
-        : undefined
-  const target =
-    typeof evidence.target === 'string'
-      ? evidence.target
-      : typeof evidence.target_ref === 'string'
-        ? evidence.target_ref
-        : undefined
+  const from = text(evidence.source) ?? text(evidence.source_ref)
+  const to = text(evidence.target) ?? text(evidence.target_ref)
+  const branch = (name: string | undefined, commit: unknown) => (
+    <>
+      <span className="font-mono text-[12.5px]">{name ?? NOT_KNOWN}</span>
+      {text(commit) ? (
+        <span className="ml-2 font-mono text-[12px] text-muted-foreground">
+          {text(commit)?.slice(0, 12)}
+        </span>
+      ) : null}
+    </>
+  )
   return (
-    <section aria-label="Merge conflict evidence" className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Heading level={3}>Branch merge blocked</Heading>
-        {typeof evidence.status_code === 'number' ? (
-          <Badge variant="bad">HTTP {evidence.status_code}</Badge>
-        ) : null}
-      </div>
-      <div className="overflow-hidden rounded-lg border border-line">
-        <div className="grid grid-cols-2 border-b border-line bg-raised px-4 py-2 text-xs text-muted-foreground">
-          <span>Target branch</span>
-          <span>Source branch</span>
-        </div>
-        <div className="grid grid-cols-2 gap-3 px-4 py-3 text-[13px]">
-          <div className="min-w-0">
-            <p className="m-0 break-all font-mono">
-              {target ?? 'Not recorded'}
-            </p>
-            <p
-              className="mb-0 truncate font-mono text-xs text-muted-foreground"
-              title={String(evidence.target_hash ?? '')}
-            >
-              {String(evidence.target_hash ?? 'Hash not recorded')}
-            </p>
-          </div>
-          <div className="min-w-0">
-            <p className="m-0 break-all font-mono">
-              {source ?? 'Not recorded'}
-            </p>
-            <p
-              className="mb-0 truncate font-mono text-xs text-muted-foreground"
-              title={String(evidence.source_hash ?? '')}
-            >
-              {String(evidence.source_hash ?? 'Hash not recorded')}
-            </p>
-          </div>
-        </div>
-      </div>
+    <Block
+      title="A branch that could not be merged"
+      aside={
+        <Link to="/branches" search={{ env, branch: from }}>
+          Open the branch
+        </Link>
+      }
+    >
       <Facts
-        keyWidth={95}
+        keyWidth={96}
         items={[
+          ['Branch', branch(from, evidence.source_hash)],
+          ['Into', branch(to, evidence.target_hash)],
           [
             'Table',
-            <span className="break-all font-mono text-xs">
+            <span key="table" className="font-mono text-[12.5px]">
               {incident.asset_id}
             </span>,
           ],
           [
-            'Catalog result',
-            typeof response.message === 'string'
-              ? response.message
-              : 'No conflict explanation recorded',
+            'Why not',
+            text(evidenceObject(evidence.response).message) ??
+              'The catalog did not say',
           ],
         ]}
       />
-      <p className="rounded-lg border border-line bg-raised p-4 text-[13px] leading-relaxed text-muted-foreground">
-        The recorded merge result identifies the conflicting table. Compare the
-        branch revisions before choosing a resolution. Per-column differences
-        and merge approval remain in Branches.
-      </p>
-      <Link
-        to="/branches"
-        search={{ env, branch: source }}
-        className="inline-flex items-center gap-2 text-[13px]"
-      >
-        <GitBranchIcon className="size-4" /> Compare and resolve branch
-      </Link>
-    </section>
+    </Block>
   )
 }
 
-function FreshnessSignals({ env, incident, investigation, runs }: SignalProps) {
-  if (!('asset' in investigation)) return null
-  const asset = investigation.asset
+/** How often a table should be updated, when that was agreed. */
+function everySeconds(
+  evidence: SignalProps['evidence'],
+  investigation: Detail['investigation'],
+) {
+  const { freshness_sla_seconds: then } = evidence
+  if (typeof then === 'number') return then
+  return 'asset' in investigation
+    ? (investigation.asset.freshness_sla_seconds ?? undefined)
+    : undefined
+}
+
+const freshness: Record<string, string> = {
+  fresh: 'Up to date',
+  stale: 'Late',
+}
+
+function LateSignals({
+  env,
+  evidence,
+  investigation,
+  runs,
+  zone,
+}: SignalProps) {
+  const asset = 'asset' in investigation ? investigation.asset : undefined
+  const every = everySeconds(evidence, investigation)
   const failed = runs.items.filter((run) => run.status === 'FAILURE')
+  const worked = text(evidence.successful_run_id)
   return (
-    <section aria-label="Freshness impact" className="space-y-4">
-      <div className="grid grid-cols-2 gap-3">
-        <Stat
-          label="Table freshness"
-          value={asset.freshness_status ?? 'Unknown'}
-          sub="Current materialization status"
-          tone={asset.freshness_status === 'stale' ? 'bad' : undefined}
-        />
-        <Stat
-          label="Downstream"
-          value={asset.downstream?.length ?? 'Not recorded'}
-          sub="Observed dependent assets"
-        />
-      </div>
-      <div className="rounded-lg border border-line p-4">
-        <Heading level={3}>What happened</Heading>
-        <p className="text-[13px] leading-relaxed text-text-3">
-          {incident.description}
-        </p>
-        <p className="mb-0 text-xs leading-relaxed text-muted-foreground">
-          Source-reading age and table materialization freshness are separate
-          measurements. A new materialization can still contain old source
-          readings. No historical freshness time series was recorded.
-        </p>
-      </div>
-      {failed.length ? (
-        <div className="space-y-2">
-          <Heading level={3}>Failed ingestion runs</Heading>
-          {failed.map((run) => (
+    <>
+      <FactStrip
+        items={[
+          ['Is now', freshness[asset?.freshness_status ?? ''] ?? NOT_KNOWN],
+          [
+            'Updated last',
+            asset?.last_materialization_at
+              ? dayAndClock(asset.last_materialization_at, zone)
+              : NOT_KNOWN,
+          ],
+          ['Should be every', every === undefined ? 'Not set' : span(every)],
+        ]}
+      />
+      <Block title="Why it was late">
+        {failed.length ? (
+          <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+            {failed.slice(0, 6).map((run) => (
+              <li key={run.run_id}>
+                <Link
+                  to="/runs/$runId"
+                  params={{ runId: run.run_id }}
+                  search={{ env }}
+                >
+                  A run failed on{' '}
+                  {dayAndClock(run.started_at ?? run.created_at, zone)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <Said>
+            None of its runs failed that phlo knows of. A run that works can
+            still bring old data in, when the place it comes from is late.
+          </Said>
+        )}
+        {worked ? (
+          <Said className="mt-1">
+            The{' '}
             <Link
-              key={run.run_id}
-              to="/pipelines/$jobName"
-              params={{ jobName: run.job_id }}
-              search={{ env, run: run.run_id }}
-              className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-line px-3 py-2 text-[13px]"
+              to="/runs/$runId"
+              params={{ runId: worked }}
+              search={{ env }}
+              title={worked}
             >
-              <span className="min-w-0 truncate font-mono">{run.job_id}</span>
-              <Badge variant="bad">Failed</Badge>
-            </Link>
-          ))}
-        </div>
-      ) : null}
-      <Link
-        to="/assets/$assetId"
-        params={{ assetId: incident.asset_id }}
-        search={{ env, tab: 'lineage' }}
-        className="inline-flex items-center gap-2 text-[13px]"
-      >
-        <ExternalLinkIcon className="size-4" /> Inspect downstream impact
-      </Link>
-    </section>
+              last run that worked
+            </Link>{' '}
+            before it was noticed.
+          </Said>
+        ) : null}
+      </Block>
+    </>
   )
 }

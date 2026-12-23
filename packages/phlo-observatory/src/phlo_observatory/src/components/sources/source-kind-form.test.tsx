@@ -59,7 +59,7 @@ function review() {
     ['Columns (optional)', 'id:str, result:float?'],
   ])
     fireEvent.change(screen.getByLabelText(label), { target: { value } })
-  fireEvent.click(screen.getByRole('button', { name: 'Review workflow files' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
 }
 describe('installed source kind form', () => {
   it('renders the declared fields, hides secrets in review and writes only after confirmation', async () => {
@@ -72,19 +72,21 @@ describe('installed source kind form', () => {
       next_steps: ['Review generated source'],
       validations: [],
     })
-    render(<SourceKindForm kind={kind} onClose={() => {}} />)
+    render(<SourceKindForm kind={kind} />)
     expect(screen.getByLabelText<HTMLInputElement>('Unique key').value).toBe(
       'id',
     )
     review()
     expect(createSourceWorkflow).not.toHaveBeenCalled()
-    expect(screen.getByText('Review project changes')).toBeTruthy()
+    expect(
+      screen.getByText('Check it before phlo writes the files'),
+    ).toBeTruthy()
     expect(screen.queryByText('shh')).toBeNull()
     expect(screen.getByText('Set')).toBeTruthy()
     await userEvent.click(
-      screen.getByRole('button', { name: 'Create workflow files' }),
+      screen.getByRole('button', { name: 'Write the files' }),
     )
-    expect(await screen.findByText('Workflow files created')).toBeTruthy()
+    expect(await screen.findByText('The files are written')).toBeTruthy()
     expect(createSourceWorkflow).toHaveBeenCalledWith({
       data: {
         contribution_id: 'example.replication',
@@ -101,31 +103,31 @@ describe('installed source kind form', () => {
     })
   })
   it('rejects unsafe target names before review', () => {
-    render(<SourceKindForm kind={kind} onClose={() => {}} />)
+    render(<SourceKindForm kind={kind} />)
     fireEvent.change(screen.getByLabelText('Domain'), {
       target: { value: '../outside' },
     })
     fireEvent.change(screen.getByLabelText('Table name'), {
       target: { value: 'samples' },
     })
-    fireEvent.submit(
-      screen.getByRole('button', { name: 'Review workflow files' }),
-    )
+    fireEvent.submit(screen.getByRole('button', { name: 'Continue' }))
     expect(screen.getByRole('alert').textContent).toContain('domain')
-    expect(screen.queryByText('Review project changes')).toBeNull()
+    expect(
+      screen.queryByText('Check it before phlo writes the files'),
+    ).toBeNull()
   })
   it('shows authorization failures without claiming files were created', async () => {
     vi.mocked(createSourceWorkflow).mockRejectedValue(
       new Error('Your account does not have permission for this action.'),
     )
-    render(<SourceKindForm kind={kind} onClose={() => {}} />)
+    render(<SourceKindForm kind={kind} />)
     review()
     await userEvent.click(
-      screen.getByRole('button', { name: 'Create workflow files' }),
+      screen.getByRole('button', { name: 'Write the files' }),
     )
     expect((await screen.findByRole('alert')).textContent).toContain(
       'does not have permission',
     )
-    expect(screen.queryByText('Workflow files created')).toBeNull()
+    expect(screen.queryByText('The files are written')).toBeNull()
   })
 })

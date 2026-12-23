@@ -5,11 +5,12 @@ import { runSemanticQuery } from '@/lib/data/api/semantic'
 import { ResultsGrid } from '@/components/query/result-views'
 import { ActionButton } from '@/components/phlo/action-button'
 import { useActionPermission } from '@/components/phlo/action-availability'
-import { Badge } from '@/components/ui/badge'
+import { Line, Lines, ListStrip } from '@/components/ui/split'
+import { counted } from '@/lib/words'
 import { cn } from '@/lib/utils'
 import { SideList } from '@/components/ui/side'
 import { Said } from '@/components/ui/notice'
-import { CheckLine, Checkbox } from '@/components/ui/checkbox'
+import { CheckLine } from '@/components/ui/checkbox'
 import { Select } from '@/components/ui/select'
 import { Input, Textarea } from '@/components/ui/input'
 import { Labelled } from '@/components/ui/field'
@@ -100,7 +101,7 @@ export function SemanticLayerView({
       )
     } catch (caught) {
       setResult(undefined)
-      setError(caught instanceof Error ? caught.message : 'The query failed.')
+      setError(caught instanceof Error ? caught.message : 'That did not work.')
     } finally {
       setBusy(false)
     }
@@ -118,70 +119,69 @@ export function SemanticLayerView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-auto lg:flex-row lg:overflow-hidden">
-      <SideList aria-label="Semantic metrics" className="lg:w-[300px]">
-        <div className="mb-2 px-2 text-xs text-muted-foreground">
-          Metrics · {catalog.metrics.length}
-        </div>
-        {catalog.metrics.map((metric) => (
-          <label
-            key={metric.name}
-            className={cn(
-              'mb-1 grid cursor-pointer gap-1 rounded-lg p-2.5 hover:bg-raised',
-              metrics.includes(metric.name) && 'bg-soft',
-            )}
-          >
-            <span className="flex items-center gap-2">
-              <Checkbox
-                checked={metrics.includes(metric.name)}
-                onCheckedChange={() => toggle(metrics, setMetrics, metric.name)}
-              />
-              <span className="min-w-0 flex-1 truncate font-mono text-[13px]">
+      <SideList aria-label="Metrics" className="flex flex-col p-0 lg:w-[320px]">
+        <ListStrip title="Metrics">{catalog.metrics.length}</ListStrip>
+        {catalog.metrics.map((metric) => {
+          const on = metrics.includes(metric.name)
+          return (
+            <CheckLine
+              key={metric.name}
+              checked={on}
+              onCheckedChange={() => toggle(metrics, setMetrics, metric.name)}
+              className={cn(
+                'gap-2 border-b border-line-soft px-3 py-1.5 text-[13px] hover:bg-soft',
+                on && 'bg-primary-soft hover:bg-primary-soft',
+              )}
+            >
+              <span className="block font-mono text-[12.5px]">
                 {metric.name}
               </span>
-              <Badge variant="neutral">{metric.type}</Badge>
-            </span>
-            {metric.label || metric.description ? (
-              <span className="line-clamp-2 pl-6 text-xs text-muted-foreground">
-                {metric.label ?? metric.description}
+              <span className="line-clamp-2 text-[12.5px] text-muted-foreground">
+                {metric.label ??
+                  metric.description ??
+                  `From ${metric.models.join(', ')}`}
               </span>
-            ) : null}
-            <span className="truncate pl-6 font-mono text-[11px] text-muted-foreground">
-              {metric.models.join(', ')}
-            </span>
-          </label>
-        ))}
-        <div className="mb-2 mt-5 border-t border-line px-2 pt-3 text-xs text-muted-foreground">
-          Semantic models · {catalog.models.length}
-        </div>
-        {catalog.models.map((model) => (
-          <div key={model.name} className="mb-2 px-2 text-xs">
-            <div className="font-mono text-[13px]">{model.name}</div>
-            <div className="truncate font-mono text-[11px] text-muted-foreground">
-              {model.table} · {model.measures.length} measures ·{' '}
-              {model.dimensions.length} dimensions
-            </div>
-          </div>
-        ))}
-        <p className="m-2 mt-5 border-t border-line pt-3 text-xs text-muted-foreground">
-          Defined in {catalog.files.join(', ')}. The phlo API, the Query page,
-          notebooks and published BI datasets compute these metrics the same
-          way.
-        </p>
+            </CheckLine>
+          )
+        })}
+        <ListStrip title="Where they come from">
+          {catalog.models.length}
+        </ListStrip>
+        <Lines label="Where they come from" lined>
+          {catalog.models.map((model) => (
+            <Line
+              key={model.name}
+              aside={
+                model.measures.length
+                  ? counted(model.measures.length, 'sum')
+                  : 'Only to split by'
+              }
+            >
+              <span className="font-mono text-[12.5px]" title={model.table}>
+                {model.table}
+              </span>
+            </Line>
+          ))}
+        </Lines>
+        <Said className="px-3 py-2">
+          They are written in {catalog.files.join(', ')}. The Query page,
+          notebooks and BI tools count them the same way.
+        </Said>
       </SideList>
       <section
-        aria-label="Explore metrics"
-        className="flex min-w-0 shrink-0 flex-col gap-4 p-5 lg:min-h-0 lg:flex-1 lg:shrink lg:overflow-auto"
+        aria-label="Run them"
+        className="flex min-w-0 shrink-0 flex-col gap-2.5 px-3 py-2 lg:min-h-0 lg:flex-1 lg:shrink lg:overflow-auto"
       >
         <fieldset className="m-0 border-0 p-0">
-          <legend className="mb-2 text-xs text-muted-foreground">
-            Group by · dimensions every selected metric can use
+          <legend className="mb-1 p-0 text-[12.5px] text-muted-foreground">
+            Split them by
           </legend>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {usable.map((name) => (
               <span
                 key={name}
                 className={cn(
-                  'flex items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-[13px]',
+                  'flex items-center gap-2 rounded-md border border-line px-2 py-0.5 text-[13px]',
                   groups.includes(name) && 'border-primary bg-soft',
                 )}
               >
@@ -204,7 +204,7 @@ export function SemanticLayerView({
                     options={[
                       ...GRAINS.map((grain) => ({
                         value: grain,
-                        label: grain || 'as stored',
+                        label: grain || 'as it is',
                       })),
                     ]}
                   />
@@ -213,13 +213,13 @@ export function SemanticLayerView({
             ))}
             {!usable.length ? (
               <span className="text-[13px] text-muted-foreground">
-                The selected metrics share no dimension.
+                Nothing splits all of these metrics.
               </span>
             ) : null}
           </div>
         </fieldset>
-        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_200px_110px]">
-          <Labelled label="Filters (one per line, on dimensions)">
+        <div className="grid gap-2.5 md:grid-cols-[minmax(0,1fr)_200px_110px]">
+          <Labelled label="Only where (one on each line)">
             <Textarea
               value={filters}
               onChange={(event) => setFilters(event.target.value)}
@@ -234,10 +234,10 @@ export function SemanticLayerView({
               value={orderBy}
               onValueChange={(picked) => setOrder(picked)}
               options={[
-                { value: '', label: 'Dimensions' },
+                { value: '', label: 'What you split by' },
                 ...outputs.flatMap((name) => [
-                  { value: name, label: `${name} ascending` },
-                  { value: `-${name}`, label: `${name} descending` },
+                  { value: name, label: `${name}, low to high` },
+                  { value: `-${name}`, label: `${name}, high to low` },
                 ]),
               ]}
             />
@@ -278,7 +278,7 @@ export function SemanticLayerView({
               />
             }
           >
-            Open as semantic SQL
+            Open in Query
           </ActionButton>
           {!permission.allowed ? (
             <span className="text-xs text-muted-foreground">
@@ -290,11 +290,9 @@ export function SemanticLayerView({
         {result ? (
           <>
             <div className="flex max-h-[480px] min-h-[160px] flex-col overflow-hidden rounded-lg border border-line">
-              <Said tone="ok" className="border-b border-line px-3 py-2">
-                {result.rows.length} rows on {result.engine}
-                {result.has_more
-                  ? ' · more rows available, raise the row limit'
-                  : ''}
+              <Said tone="ok" className="border-b border-line px-2.5 py-1">
+                {counted(result.rows.length, 'row')} from {result.engine}
+                {result.has_more ? ', and there are more' : ''}
               </Said>
               <ResultsGrid
                 result={{
@@ -307,14 +305,8 @@ export function SemanticLayerView({
                 }}
               />
             </div>
-            <Fold
-              title={
-                <>
-                  SQL run on {result.engine} ({result.dialect})
-                </>
-              }
-            >
-              <pre className="max-h-72 overflow-auto rounded-lg bg-background p-3 font-mono text-xs whitespace-pre-wrap">
+            <Fold title="The SQL it ran">
+              <pre className="max-h-72 overflow-auto rounded-md bg-sunken p-2 font-mono text-xs whitespace-pre-wrap">
                 {result.sql}
               </pre>
             </Fold>

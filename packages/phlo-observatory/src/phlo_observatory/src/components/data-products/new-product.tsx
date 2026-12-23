@@ -1,4 +1,4 @@
-/** Review a draft collection against the actual selected-environment asset inventory. */
+/** Says which tables belong together. It is looked over once before it is saved. */
 import * as React from 'react'
 import {
   createDataProduct,
@@ -7,7 +7,8 @@ import {
 } from '@/lib/data/api/data-products'
 import { Input, Textarea } from '@/components/ui/input'
 import { ActionButton } from '@/components/phlo/action-button'
-import { Heading } from '@/components/ui/heading'
+import { Facts } from '@/components/ui/facts'
+import { Block } from '@/components/ui/split'
 import { Said } from '@/components/ui/notice'
 import { CheckLine } from '@/components/ui/checkbox'
 import { Labelled } from '@/components/ui/field'
@@ -66,51 +67,53 @@ export function NewProduct({
       setError(
         cause instanceof Error
           ? cause.message
-          : 'Could not save the draft. Reload before retrying.',
+          : 'It could not be saved. Refresh the page and try again.',
       )
     } finally {
       setBusy(false)
     }
   }
   return (
-    <section
-      className="rounded-xl border border-line bg-card p-5"
-      aria-labelledby="new-product-title"
+    <Block
+      title={
+        reviewing
+          ? 'Check it before you save it'
+          : product
+            ? `Change ${product.name}`
+            : 'New data product'
+      }
     >
-      <Heading level={2} id="new-product-title" className="mb-3">
-        {product ? 'Edit draft product' : 'New data product'}
-      </Heading>
-      <p className="mb-4 text-[13px] text-muted-foreground">
-        Declare a curated set of real tables with an owner and purpose. It
-        remains a draft and grants no access.
-      </p>
+      <Said className="mb-2.5">
+        A data product says which tables belong together, who looks after them
+        and what they are for. It gives nobody access to them.
+      </Said>
       {reviewing && review ? (
         <div className="space-y-3 text-[13px]">
-          <Heading level={3}>Review draft collection</Heading>
-          <p>
-            {review.name} · {review.owner}
-          </p>
-          <p>{review.purpose}</p>
-          <p>Classification: {review.classifications.join(', ')}</p>
-          <ul className="list-disc pl-5">
-            {review.member_dataset_ids.map((id) => (
-              <li key={id} className="font-mono text-xs">
-                {id}
-              </li>
-            ))}
-          </ul>
-          <p className="text-muted-foreground">
-            Member governance, readiness and publication stay under canonical
-            Dataset authority. This {product ? 'updates' : 'creates'} only the
-            collection declaration.
-          </p>
+          <Facts
+            items={[
+              ['Name', review.name],
+              ['What it is for', review.purpose],
+              ['Owner', review.owner],
+              ['Data class', review.classifications.join(', ')],
+              [
+                'Tables',
+                <ul key="tables" className="m-0 list-none p-0">
+                  {review.member_dataset_ids.map((id) => (
+                    <li key={id} className="font-mono text-[12.5px]">
+                      {id}
+                    </li>
+                  ))}
+                </ul>,
+              ],
+            ]}
+          />
           <div className="flex gap-2">
             <ActionButton
               variant="outline"
               disabled={busy}
               onClick={() => setReviewing(false)}
             >
-              Edit
+              Go back
             </ActionButton>
             <ActionButton
               operation={
@@ -119,11 +122,7 @@ export function NewProduct({
               disabled={busy}
               onClick={() => void save()}
             >
-              {busy
-                ? 'Saving draft…'
-                : product
-                  ? 'Save draft product'
-                  : 'Create draft product'}
+              {busy ? 'Saving…' : 'Save'}
             </ActionButton>
           </div>
         </div>
@@ -160,13 +159,13 @@ export function NewProduct({
           {[
             {
               name: 'name',
-              label: 'Product name',
+              label: 'Name',
               placeholder: 'Product quality data',
               value: values.name,
             },
             {
               name: 'product_id',
-              label: 'Product ID',
+              label: 'Short name for addresses',
               placeholder: 'batch-record-cgt04',
               value: values.product_id,
             },
@@ -178,7 +177,7 @@ export function NewProduct({
             },
             {
               name: 'classification',
-              label: 'Classification',
+              label: 'Data class',
               placeholder: 'Internal',
               value: values.classifications.join(', '),
             },
@@ -193,7 +192,7 @@ export function NewProduct({
               />
             </Labelled>
           ))}
-          <Labelled label="Purpose and scope" className="sm:col-span-2">
+          <Labelled label="What it is for" className="sm:col-span-2">
             <Textarea
               name="purpose"
               defaultValue={values.purpose}
@@ -201,8 +200,8 @@ export function NewProduct({
               className="min-h-20"
             />
           </Labelled>
-          <fieldset className="space-y-2 rounded-lg border border-line p-3 sm:col-span-2">
-            <legend className="px-1 text-[13px]">Included Datasets</legend>
+          <fieldset className="m-0 flex flex-col gap-1 border-0 p-0 sm:col-span-2">
+            <legend className="pb-1 text-[13px]">Its tables</legend>
             {relations.length ? (
               relations.map((relation) => (
                 <CheckLine
@@ -222,7 +221,7 @@ export function NewProduct({
           </fieldset>
           <div className="flex gap-2 sm:col-span-2">
             <ActionButton type="submit" disabled={!relations.length}>
-              Review draft
+              Continue
             </ActionButton>
             <ActionButton variant="outline" type="button" onClick={onCancel}>
               Cancel
@@ -235,6 +234,6 @@ export function NewProduct({
           {error}
         </Said>
       ) : null}
-    </section>
+    </Block>
   )
 }

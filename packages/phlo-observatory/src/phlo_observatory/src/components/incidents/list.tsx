@@ -1,259 +1,269 @@
-/** Filters and renders grouped incident records. */
+/** Lists what went wrong, and shows one of them beside the list. */
 import { Link } from '@tanstack/react-router'
-import { CheckIcon, PlusIcon, XIcon } from 'lucide-react'
-import { Heading } from '@/components/ui/heading'
 import { shortIncidentId } from '@/lib/incident-id'
-import { cn } from '@/lib/utils'
-import { Badge } from '@/components/ui/badge'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/menu'
-import { DataTable, rowLinkClass } from '@/components/ui/table'
-import { Button } from '@/components/ui/button'
+import { ago, dayAndClock } from '@/lib/time'
+import { sentence, tableName } from '@/lib/words'
+import { SearchBox } from '@/components/activity/search-box'
+import { IncidentActions } from '@/components/incidents/header-actions'
+import { buttonVariants } from '@/components/ui/button'
+import { FactStrip } from '@/components/ui/facts'
+import { StateMark } from '@/components/ui/marks'
+import { Said } from '@/components/ui/notice'
 import { Select } from '@/components/ui/select'
-import { Labelled } from '@/components/ui/field'
+import { Block, PickHeader } from '@/components/ui/split'
+import { DataTable, RowButton } from '@/components/ui/table'
+import type { Steps } from '@/components/activity/cause'
+import type { MarkTone } from '@/components/ui/marks'
 import type { Column } from '@/components/ui/table'
 import type { IncidentRecord } from '@/lib/data/api/incidents'
 
-export type FilterKey = 'kind' | 'owner' | 'status' | 'severity' | 'layer'
-export type Filters = Partial<Record<FilterKey, string>>
+export const NOBODY = 'Nobody yet'
+
+/** What the list can be narrowed by, and what each incident says for it. */
+const parts = {
+  severity: { every: 'Any severity', of: (item) => [item.severity] },
+  layer: { every: 'Every layer', of: (item) => item.layers },
+  kind: { every: 'Every kind', of: (item) => [item.kind] },
+  owner: { every: 'Every owner', of: (item) => [item.owner ?? NOBODY] },
+} satisfies Record<
+  string,
+  { every: string; of: (item: IncidentRecord) => Array<string> }
+>
+type Part = keyof typeof parts
+const partNames: Array<Part> = ['severity', 'layer', 'kind', 'owner']
+export type Filters = { q?: string } & Partial<Record<Part, string>>
+
+export const incidentWords = (value: string) =>
+  sentence(value.replaceAll('_', ' '))
+
 export const applyFilters = (items: Array<IncidentRecord>, filters: Filters) =>
-  items.filter((item) =>
-    (Object.keys(filters) as Array<FilterKey>).every(
-      (key) =>
-        !filters[key] ||
-        (key === 'layer'
-          ? item.layers.includes(filters[key])
-          : (item[key] ?? 'Unassigned') === filters[key]),
-    ),
+  items.filter(
+    (item) =>
+      [item.title, item.id, item.asset_id, ...item.asset_ids]
+        .join(' ')
+        .toLowerCase()
+        .includes((filters.q ?? '').toLowerCase()) &&
+      partNames.every((part) => {
+        const chosen = filters[part]
+        return !chosen || parts[part].of(item).includes(chosen)
+      }),
   )
 
-export function FilterChip({
-  label,
-  value,
-  options,
-  onChange,
+export function IncidentFilters({
+  incidents,
+  filters,
+  onPick,
 }: {
-  label: string
-  value?: string
-  options: Array<string>
-  onChange: (value?: string) => void
+  incidents: Array<IncidentRecord>
+  filters: Filters
+  onPick: (next: Filters) => void
 }) {
-  const active = value !== undefined
   return (
-    <span
-      className={cn(
-        'inline-flex h-10 items-center rounded-full border text-[13px] sm:h-[30px]',
-        active
-          ? 'border-foreground bg-foreground text-background'
-          : 'border-dashed border-skip-line bg-card text-text-2',
-      )}
-    >
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          className={cn(
-            'inline-flex h-full cursor-pointer items-center gap-1.5 rounded-full px-3 outline-none',
-            active && 'pr-1.5',
-          )}
-        >
-          {active ? (
-            <>
-              {label} <span className="opacity-75">·</span> {cap(value)}
-            </>
-          ) : (
-            <>
-              <PlusIcon className="size-3" /> {label}
-            </>
-          )}
-        </DropdownMenuTrigger>
-        <DropdownMenuContent>
-          {options.map((option) => (
-            <DropdownMenuItem
-              key={option}
-              onClick={() => onChange(option === value ? undefined : option)}
-            >
-              <CheckIcon
-                className={cn(
-                  'size-3.5',
-                  option === value ? 'text-primary' : 'invisible',
-                )}
-              />{' '}
-              {cap(option)}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {active ? (
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          aria-label={`Clear ${label.toLowerCase()} filter`}
-          onClick={() => onChange()}
-          className="mr-1"
-        >
-          <XIcon className="size-3" />
-        </Button>
-      ) : null}
-    </span>
+    <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-line px-3 py-1.5">
+      <SearchBox
+        value={filters.q ?? ''}
+        placeholder="Find an incident or table"
+        onChange={(q) => onPick({ ...filters, q: q || undefined })}
+        className="w-full min-w-40 sm:flex-1"
+      />
+      {partNames.map((part) => {
+        const { every, of } = parts[part]
+        const values = [...new Set(incidents.flatMap(of))].sort()
+        return values.length > 1 || filters[part] ? (
+          <Select
+            key={part}
+            aria-label={incidentWords(part)}
+            className="w-[124px]"
+            value={filters[part] ?? ''}
+            onValueChange={(value) =>
+              onPick({ ...filters, [part]: value || undefined })
+            }
+            options={[
+              { value: '', label: every },
+              ...values.map((value) => ({
+                value,
+                label: part === 'owner' ? value : incidentWords(value),
+              })),
+            ]}
+          />
+        ) : null
+      })}
+    </div>
   )
 }
 
-const age = (date: string) => {
-  const minutes = Math.max(
-    0,
-    Math.floor((Date.now() - new Date(date).getTime()) / 60_000),
-  )
-  if (minutes < 60) return `${minutes} min`
-  if (minutes < 1440) return `${Math.floor(minutes / 60)} h`
-  return `${Math.floor(minutes / 1440)} d`
+export const incidentStates: Record<
+  IncidentRecord['status'],
+  { says: string; tone: MarkTone }
+> = {
+  open: { says: 'Open', tone: 'bad' },
+  acknowledged: { says: 'Being looked at', tone: 'warn' },
+  resolved: { says: 'Resolved', tone: 'ok' },
 }
-const cap = (value: string) =>
-  value.replaceAll('_', ' ').replace(/^./, (letter) => letter.toUpperCase())
 
-const incidentColumns: Array<Column<IncidentRecord>> = [
+const columns = (
+  now: string,
+  picked: string | undefined,
+  onPick: (id: string) => void,
+): Array<Column<IncidentRecord>> => [
   {
     key: 'incident',
     head: 'Incident',
-    title: (incident) => incident.title,
+    title: ({ title }) => title,
     className: 'max-lg:w-full',
     cell: (incident) => (
-      <Link
-        to="/incidents/$incidentId"
-        params={{ incidentId: incident.id }}
-        search={(current) => ({ env: current.env })}
-        className={cn(rowLinkClass, 'font-medium')}
-      >
-        {incident.title}
-      </Link>
+      <span className="flex min-w-0 items-center gap-2">
+        <StateMark tone={incidentStates[incident.status].tone} />
+        <RowButton
+          onClick={() => onPick(incident.id)}
+          aria-current={incident.id === picked ? 'true' : undefined}
+          className="font-medium"
+        >
+          {incident.title}
+        </RowButton>
+      </span>
     ),
   },
   {
-    key: 'id',
-    head: 'ID',
-    kind: 'code',
-    width: '84px',
+    key: 'state',
+    head: 'State',
+    width: '116px',
     className: 'text-muted-foreground',
-    title: (incident) => incident.id,
-    cell: (incident) => `#${shortIncidentId(incident.id)}`,
-  },
-  {
-    key: 'kind',
-    head: 'Kind',
-    width: '150px',
-    phone: 'hide',
-    className: 'text-muted-foreground',
-    cell: (incident) => cap(incident.kind),
-  },
-  {
-    key: 'layer',
-    head: 'Layer',
-    width: '92px',
-    phone: 'hide',
-    className: 'text-muted-foreground',
-    cell: (incident) => incident.layers.join(', ') || 'Unknown',
+    cell: ({ status }) => incidentStates[status].says,
   },
   {
     key: 'severity',
     head: 'Severity',
-    width: '92px',
+    width: '80px',
     className: 'text-muted-foreground',
-    cell: (incident) => cap(incident.severity),
-  },
-  {
-    key: 'status',
-    head: 'Status',
-    width: '140px',
-    cell: (incident) => (
-      <Badge
-        variant={
-          incident.status === 'resolved'
-            ? 'ok'
-            : incident.status === 'acknowledged'
-              ? 'warn'
-              : 'bad'
-        }
-      >
-        {cap(incident.status)}
-      </Badge>
-    ),
+    cell: ({ severity }) => incidentWords(severity),
   },
   {
     key: 'owner',
     head: 'Owner',
-    width: '130px',
-    title: (incident) => incident.owner ?? undefined,
-    cell: (incident) => incident.owner ?? 'Unassigned',
+    width: '18%',
+    phone: 'hide',
+    className: 'text-muted-foreground',
+    title: ({ owner }) => owner ?? undefined,
+    cell: ({ owner }) => owner ?? NOBODY,
   },
   {
     key: 'opened',
     head: 'Opened',
-    kind: 'number',
-    width: '84px',
-    className: 'text-muted-foreground max-lg:ml-auto',
-    cell: (incident) => age(incident.created_at),
+    width: '92px',
+    className: 'text-muted-foreground',
+    cell: ({ created_at }) => ago(created_at, now),
   },
 ]
 
-export function IncidentGroup({
-  title,
-  note,
-  incidents,
+export function IncidentRows({
+  rows,
+  now,
+  picked,
+  onPick,
+  empty,
 }: {
-  title: string
-  note?: string
-  incidents: Array<IncidentRecord>
-  headed?: boolean
+  rows: Array<IncidentRecord>
+  now: string
+  picked: string | undefined
+  onPick: (id: string) => void
+  empty: string
 }) {
   return (
-    <section className="flex flex-col gap-2.5 px-4 pt-4 lg:px-5">
-      <div className="flex items-baseline gap-2">
-        <Heading level={3} size="label">
-          {title}
-        </Heading>
-        {note ? (
-          <span className="ml-auto text-[12.5px] text-muted-foreground">
-            {note}
-          </span>
-        ) : null}
-      </div>
-      <DataTable
-        label={title}
-        stacks
-        rows={incidents}
-        rowKey={(incident) => incident.id}
-        columns={incidentColumns}
-      />
-    </section>
+    <DataTable
+      label="Incidents"
+      frameless
+      stacks
+      rows={rows}
+      rowKey={({ id }) => id}
+      isSelected={({ id }) => id === picked}
+      columns={columns(now, picked, onPick)}
+      empty={empty}
+    />
   )
 }
 
-export function FilterSelect({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string
-  value?: string
-  options: Array<string>
-  onChange: (value?: string) => void
-}) {
+export function IncidentPane({
+  env,
+  incident,
+  zone,
+  ...steps
+}: Steps & { env: string; incident: IncidentRecord; zone: string }) {
+  const tables = incident.asset_ids.length
+    ? incident.asset_ids
+    : [incident.asset_id]
+  const undelivered = incident.effects.filter(
+    ({ status }) => status === 'failed',
+  )
   return (
-    <Labelled label={label} beside>
-      <Select
-        aria-label={label}
-        size="sm"
-        className="w-[150px]"
-        value={value ?? ''}
-        onValueChange={(picked) => onChange(picked || undefined)}
-        options={[
-          { value: '', label: 'All' },
-          ...options.map((option) => ({ value: option, label: cap(option) })),
+    <>
+      <PickHeader
+        mark={<StateMark tone={incidentStates[incident.status].tone} />}
+        title={incident.title}
+        {...steps}
+        actions={
+          <>
+            <Link
+              to="/incidents/$incidentId"
+              params={{ incidentId: incident.id }}
+              search={{ env }}
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              Open
+            </Link>
+            <IncidentActions env={env} incident={incident} />
+          </>
+        }
+      >
+        {incident.description || 'Nobody has written what happened yet.'}
+      </PickHeader>
+      <FactStrip
+        items={[
+          ['State', incidentStates[incident.status].says],
+          ['Severity', incidentWords(incident.severity)],
+          ['Owner', incident.owner ?? NOBODY],
+          ['Opened', dayAndClock(incident.created_at, zone)],
         ]}
       />
-    </Labelled>
+      {undelivered.map((effect) => (
+        <Said
+          key={effect.id}
+          tone="bad"
+          className="border-b border-line px-3 py-1.5"
+        >
+          {effect.kind === 'pause'
+            ? 'phlo could not pause the tables that use it.'
+            : 'phlo could not tell anyone about it.'}{' '}
+          {effect.error}
+        </Said>
+      ))}
+      <Block title={tables.length === 1 ? 'Its table' : 'Its tables'}>
+        <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0">
+          {tables.map((asset) => (
+            <li key={asset} className="min-w-0">
+              <Link
+                to="/assets/$assetId"
+                params={{ assetId: asset }}
+                search={{ env }}
+                title={asset}
+                className="block truncate font-mono text-[12.5px]"
+              >
+                {tableName(asset)}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Block>
+      <Block title="About it">
+        <Said>
+          {incidentWords(incident.kind)}. Changed last{' '}
+          {dayAndClock(incident.updated_at, zone)}. Its number is{' '}
+          <span className="font-mono text-[12px]">
+            #{shortIncidentId(incident.id)}
+          </span>
+          .
+        </Said>
+      </Block>
+    </>
   )
 }

@@ -1,325 +1,175 @@
-/** Defines the time-bucketed pipeline run timeline route. */
+/** When each job ran, and which jobs failed at about the same time. */
 import * as React from 'react'
-import {
-  Link,
-  createFileRoute,
-  getRouteApi,
-  useRouter,
-} from '@tanstack/react-router'
-import { ChevronRightIcon } from 'lucide-react'
+import { Link, createFileRoute, getRouteApi } from '@tanstack/react-router'
 import { z } from 'zod'
-import { Heading } from '@/components/ui/heading'
-import { SidePanel } from '@/components/ui/side'
-import { getRunTimeline } from '@/lib/data/api/pipelines'
-import { PageHeader } from '@/components/phlo/page'
-import { EmptyState } from '@/components/phlo/states'
+import { getPipelineList } from '@/lib/data/api/pipelines'
+import { clock, dayAndClock, useTimeZone } from '@/lib/time'
+import { useRefresh } from '@/lib/use-refresh'
+import { counted, listed, number } from '@/lib/words'
 import {
+  JobFilters,
   ViewSwitch,
   pipelineSearchSchema,
-  runColor,
 } from '@/components/pipelines/bits'
 import {
   correlatedFailures,
-  overlappingMaintenance,
-  pipelineGroupName,
+  countStates,
+  jobRows,
   pipelineMatches,
 } from '@/components/pipelines/evidence'
-import { Button } from '@/components/ui/button'
+import {
+  STEPS,
+  TimelineGrid,
+  looks,
+  within,
+} from '@/components/pipelines/timeline-grid'
+import { PageHeader } from '@/components/phlo/page'
+import { PageSkeleton } from '@/components/phlo/states'
+import { Said } from '@/components/ui/notice'
+import { Block, Line, Lines, Pane } from '@/components/ui/split'
 import { Segmented } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
+import type { PipelineSearch } from '@/components/pipelines/bits'
 
 export const Route = createFileRoute('/_app/pipelines/timeline')({
   validateSearch: pipelineSearchSchema.extend({
     range: z.enum(['24h', '7d']).default('24h'),
   }),
   loaderDeps: ({ search }) => ({ env: search.env }),
-  loader: ({ deps }) => getRunTimeline({ data: deps.env }),
+  loader: ({ deps }) => getPipelineList({ data: deps.env }),
   head: () => ({ meta: [{ title: 'Run timeline · phlo' }] }),
+  pendingComponent: PageSkeleton,
   component: TimelinePage,
 })
 
+const minutes = { '24h': 30, '7d': 210 }
+
 function TimelinePage() {
-  const {
-    jobs: inventory,
-    runs,
-    env,
-    observed_at,
-    maintenance,
-  } = Route.useLoaderData()
+  const { jobs, runs, env, observed_at, maintenance } = Route.useLoaderData()
   const search = Route.useSearch()
-  const { range, by } = search
   const { me } = getRouteApi('/_app').useLoaderData()
-  const jobs = inventory.filter((job) =>
-    pipelineMatches(
-      job,
-      runs.find((run) => run.job_id === job.id),
-      search,
-      me,
-    ),
-  )
-  const groupName = (job: (typeof jobs)[number]) => pipelineGroupName(job, by)
   const navigate = Route.useNavigate()
-  const router = useRouter()
-  const bucketMs = (range === '24h' ? 30 : 210) * 60 * 1000
-  const end =
-    Math.floor(Date.parse(observed_at) / bucketMs) * bucketMs + bucketMs
-  const start = end - 48 * bucketMs
-  const groups = [...new Set(jobs.map(groupName))]
-  const inRange = runs.filter(
-    (run) =>
-      Date.parse(run.created_at) >= start && Date.parse(run.created_at) < end,
+  const zone = useTimeZone()
+  useRefresh(30)
+  const { range } = search
+  const step = minutes[range] * 60_000
+  const over = {
+    step,
+    start: (Math.floor(Date.parse(observed_at) / step) + 1 - STEPS) * step,
+  }
+  const all = React.useMemo(() => jobRows(jobs, runs), [jobs, runs])
+  const rows = all.filter((row) => pipelineMatches(row, search, me))
+  const ran = rows.filter((row) => within(row.runs, over).length)
+  const together = correlatedFailures(
+    jobs,
+    ran.flatMap((row) => within(row.runs, over)),
   )
-  const correlations = correlatedFailures(jobs, inRange)
-  const [open, setOpen] = React.useState(() => new Set(groups))
-  const toggle = (group: string) =>
-    setOpen((current) => {
-      const next = new Set(current)
-      next.has(group) ? next.delete(group) : next.add(group)
-      return next
+  const set = (next: PipelineSearch & { range?: '24h' | '7d' }) =>
+    void navigate({
+      search: (previous) => ({ ...previous, ...next }),
+      replace: true,
+      resetScroll: false,
     })
+  const quiet = rows.length - ran.length
   return (
     <>
       <PageHeader
         crumbs={[{ label: 'Jobs and schedules', to: '/pipelines' }]}
         title="Run timeline"
-        meta={`${jobs.length} jobs · ${env} · ${range === '24h' ? '30-minute' : '3.5-hour'} buckets`}
+        views={<ViewSwitch current="timeline" env={env} />}
         actions={
-          <>
-            <Segmented
-              aria-label="Time range"
-              value={range}
-              options={[
-                { value: '24h', label: '24 h' },
-                { value: '7d', label: '7 d' },
-              ]}
-              onValueChange={(value) =>
-                void navigate({
-                  search: (previous) => ({ ...previous, range: value }),
-                  replace: true,
-                })
-              }
-            />
-            <Button variant="outline" onClick={() => void router.invalidate()}>
-              Refresh
-            </Button>
-            <ViewSwitch current="timeline" env={env} />
-          </>
+          <Segmented
+            aria-label="How far back to look"
+            value={range}
+            options={[
+              { value: '24h', label: '24 hours' },
+              { value: '7d', label: '7 days' },
+            ]}
+            onValueChange={(next) => set({ range: next })}
+          />
         }
       />
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
-        <section
-          aria-label="Runs by job"
-          className="flex min-w-0 flex-col gap-3 px-4 py-4 lg:flex-1 lg:overflow-auto lg:px-5"
-        >
-          <p className="m-0 text-[12.5px] text-muted-foreground md:hidden">
-            {jobs.length} jobs · {range} · scroll sideways to see the whole
-            range.
-          </p>
-          <p className="m-0 text-xs text-muted-foreground">
-            {new Date(start).toISOString()} to {new Date(end).toISOString()}.
-            Buckets use run creation time. Failure takes priority when a bucket
-            contains several statuses.
-          </p>
-          <div
-            tabIndex={0}
-            role="region"
-            aria-label="Run timeline grid, scrolls sideways"
-            className="overflow-x-auto"
+      <Pane>
+        <JobFilters
+          jobs={jobs}
+          counts={countStates(all)}
+          search={search}
+          onPick={set}
+        />
+        {ran.length ? (
+          <>
+            <TimelineGrid
+              rows={ran}
+              over={over}
+              env={env}
+              zone={zone}
+              windows={maintenance.items}
+            />
+            <Legend />
+          </>
+        ) : null}
+        <Said className="px-3 py-2">
+          {ran.length ? '' : 'No job ran in this time. '}
+          {ran.length && quiet
+            ? `${number(quiet)} other ${quiet === 1 ? 'job' : 'jobs'} did not run in this time. `
+            : ''}
+          Each mark covers {range === '24h' ? 'half an hour' : '3½ hours'}. A
+          failure is shown before other runs in the same mark.
+        </Said>
+        {together.length ? (
+          <Block
+            title="Jobs that failed at about the same time"
+            aside="Same source, within 10 minutes"
+            flush
           >
-            <div className="min-w-[720px]">
-              <div className="grid grid-cols-[148px_minmax(0,1fr)] gap-x-3 text-xs text-muted-foreground">
-                <span>Job</span>
-                <div className="flex justify-between">
-                  <time>{new Date(start).toISOString().slice(11, 16)} UTC</time>
-                  <time>{new Date(end).toISOString().slice(11, 16)} UTC</time>
-                </div>
-              </div>
-              <div className="mt-1 grid h-[18px] grid-cols-[148px_minmax(0,1fr)] gap-x-3 text-[11.5px] text-muted-foreground">
-                <span>Events</span>
-                <div
-                  className="grid grid-cols-[repeat(48,minmax(0,1fr))] gap-0.5"
-                  aria-label="Maintenance windows"
-                >
-                  {Array.from({ length: 48 }, (_, index) => {
-                    const windows = overlappingMaintenance(
-                      maintenance.items,
-                      start + index * bucketMs,
-                      start + (index + 1) * bucketMs,
-                    )
-                    return (
-                      <span
-                        key={index}
-                        className={cn(
-                          'rounded-[2px]',
-                          windows.length
-                            ? 'bg-branch-soft'
-                            : 'border border-line-soft',
-                        )}
-                        title={
-                          windows.length
-                            ? windows
-                                .map(
-                                  (window) =>
-                                    `${window.description ?? window.id}: ${window.starts_at} to ${window.ends_at}`,
-                                )
-                                .join('; ')
-                            : maintenance.status === 'unavailable'
-                              ? 'Maintenance policy unavailable'
-                              : 'No planned maintenance'
-                        }
-                      />
-                    )
-                  })}
-                </div>
-              </div>
-              {groups.map((group) => (
-                <div key={group} className="mt-2.5">
-                  <Button
-                    variant="bare"
-                    aria-expanded={open.has(group)}
-                    onClick={() => toggle(group)}
-                    className="sticky left-0 z-[1] flex min-h-10 items-center gap-2 bg-card text-left text-[12.5px] font-medium lg:min-h-[26px]"
+            <Lines label="Jobs that failed at about the same time" lined>
+              {together.map(({ source, runs: failed }) => {
+                const first = failed[0]
+                const names = [...new Set(failed.map((run) => run.job_id))]
+                return (
+                  <Line
+                    key={first.run_id}
+                    aside={
+                      <Link
+                        to="/runs/$runId"
+                        params={{ runId: first.run_id }}
+                        search={{ env }}
+                      >
+                        The first, {clock(first.created_at, zone)}
+                      </Link>
+                    }
                   >
-                    <ChevronRightIcon
-                      className={cn(
-                        'size-3 text-faint transition-transform',
-                        open.has(group) && 'rotate-90',
-                      )}
-                    />
-                    {group}{' '}
-                    <span className="font-normal text-muted-foreground">
-                      {jobs.filter((job) => groupName(job) === group).length}{' '}
-                      jobs
-                    </span>
-                  </Button>
-                  {open.has(group)
-                    ? jobs
-                        .filter((job) => groupName(job) === group)
-                        .map((job) => (
-                          <div
-                            key={job.id}
-                            className="mt-0.5 grid h-3.5 grid-cols-[148px_minmax(0,1fr)] items-center gap-x-3"
-                          >
-                            <Link
-                              to="/pipelines/$jobName"
-                              params={{ jobName: job.id }}
-                              search={{ env }}
-                              className="sticky left-0 z-[1] truncate bg-card font-mono text-[11.5px] text-foreground"
-                            >
-                              {job.id}
-                            </Link>
-                            <div
-                              className="grid grid-cols-[repeat(48,minmax(0,1fr))] gap-0.5"
-                              aria-label={`Timeline for ${job.id}`}
-                            >
-                              {Array.from({ length: 48 }, (_, index) => {
-                                const from = start + index * bucketMs
-                                const entries = runs.filter(
-                                  (run) =>
-                                    run.job_id === job.id &&
-                                    Date.parse(run.created_at) >= from &&
-                                    Date.parse(run.created_at) <
-                                      from + bucketMs,
-                                )
-                                const chosen =
-                                  entries.find(
-                                    (run) => run.status === 'FAILURE',
-                                  ) ?? entries[0]
-                                const label = `${new Date(from).toISOString()} · ${entries.length} observed runs${entries.length ? ` · ${entries.map((run) => run.status).join(', ')}` : ''}`
-                                return chosen ? (
-                                  <Link
-                                    key={index}
-                                    to="/pipelines/$jobName"
-                                    params={{ jobName: job.id }}
-                                    search={{ env, run: chosen.run_id }}
-                                    title={label}
-                                    aria-label={label}
-                                    className={cn(
-                                      'h-3 rounded-[2px]',
-                                      runColor(chosen.status),
-                                    )}
-                                  />
-                                ) : (
-                                  <span
-                                    key={index}
-                                    title={`${label}. No recorded run in this bucket.`}
-                                    className="h-3 rounded-[2px] border border-line-soft"
-                                  />
-                                )
-                              })}
-                            </div>
-                          </div>
-                        ))
-                    : null}
-                </div>
-              ))}
-            </div>
-          </div>
-          {!jobs.length ? (
-            <EmptyState title="No jobs in this environment" />
-          ) : null}
-          <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
-            {[
-              ['bg-sla-ok', 'Succeeded'],
-              ['bg-bad', 'Failed'],
-              ['bg-skip-line', 'Canceled'],
-              ['bg-warn-bar', 'Other observed state'],
-              ['border border-line-soft', 'No fetched evidence'],
-            ].map(([color, label]) => (
-              <span key={label} className="inline-flex items-center gap-1.5">
-                <span className={cn('h-3 w-2 rounded-[2px]', color)} />
-                {label}
-              </span>
-            ))}
-          </div>
-        </section>
-        <SidePanel aria-labelledby="patterns-h" className="lg:w-[300px]">
-          <Heading level={3} size="label" id="patterns-h">
-            Patterns across jobs
-          </Heading>
-          {correlations.map((group) => (
-            <div
-              key={`${group.source}:${group.runs[0].run_id}`}
-              className="border-b border-line-soft py-2"
-            >
-              <Heading level={3}>{group.source} · coincident failures</Heading>
-              <p>
-                {new Set(group.runs.map((run) => run.job_id)).size} jobs failed
-                within 10 minutes. Timing and declared source match; a shared
-                cause is not confirmed.
-              </p>
-              {group.runs.map((run) => (
-                <Link
-                  key={run.run_id}
-                  to="/pipelines/$jobName"
-                  params={{ jobName: run.job_id }}
-                  search={{ env, run: run.run_id }}
-                  className="block truncate font-mono text-xs"
-                >
-                  {run.job_id} · {run.created_at}
-                </Link>
-              ))}
-            </div>
-          ))}
-          {!correlations.length ? (
-            <p>
-              No coincident cross-job failures with a declared common source.
-            </p>
-          ) : null}
-          <Heading level={3} size="label">
-            History coverage
-          </Heading>
-          <p className="m-0">
-            {inRange.length} recorded runs in this range, from {runs.length}{' '}
-            paginated environment-scoped records.
-          </p>
-          <p className="m-0">
-            {maintenance.status === 'unavailable'
-              ? 'Maintenance policy unavailable.'
-              : `${maintenance.items.length} configured maintenance windows. An annotation does not prove maintenance caused a failure.`}
-          </p>
-        </SidePanel>
-      </div>
+                    {counted(names.length, 'job')} that load from {source}{' '}
+                    failed from {dayAndClock(first.created_at, zone)}:{' '}
+                    {listed(names.slice(0, 4), names.length)}. They may share a
+                    cause.
+                  </Line>
+                )
+              })}
+            </Lines>
+          </Block>
+        ) : null}
+      </Pane>
     </>
+  )
+}
+
+function Legend() {
+  return (
+    <div className="flex shrink-0 flex-wrap gap-x-4 gap-y-1 px-3 pt-2 text-xs text-muted-foreground">
+      {(
+        [
+          ['worked', 'Worked'],
+          ['failed', 'Failed'],
+          ['cancelled', 'Stopped'],
+          ['running', 'Running or waiting'],
+        ] as const
+      ).map(([state, label]) => (
+        <span key={state} className="inline-flex items-center gap-1.5">
+          <span className={cn('w-1.5 rounded-[1px]', looks[state])} />
+          {label}
+        </span>
+      ))}
+    </div>
   )
 }

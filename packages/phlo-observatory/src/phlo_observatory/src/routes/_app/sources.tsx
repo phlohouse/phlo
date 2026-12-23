@@ -1,21 +1,16 @@
-/** Source inventory and explicit provider-backed authoring entry points. */
+/** Where the data comes from: what is connected, what was loaded, and how to add more. */
 import {
   Link,
   createFileRoute,
   redirect,
   useRouter,
 } from '@tanstack/react-router'
-import { DatabaseIcon, UploadIcon } from 'lucide-react'
+import { UploadIcon } from 'lucide-react'
 import { z } from 'zod'
-import { SidePanel } from '@/components/ui/side'
-import { Heading } from '@/components/ui/heading'
-import {
-  getSourceKinds,
-  getSources,
-  sourceJobIds,
-} from '@/lib/data/api/sources'
+import { getSourceKinds, getSources } from '@/lib/data/api/sources'
 import { optionalRead } from '@/lib/data/api/client'
 import { PageHeader } from '@/components/phlo/page'
+import { PageSkeleton } from '@/components/phlo/states'
 import { getLoads } from '@/lib/data/api/loads'
 import { LoadsInventory } from '@/components/sources/loads'
 import {
@@ -24,9 +19,14 @@ import {
 } from '@/lib/data/api/uploads'
 import { CsvUploadReview } from '@/components/sources/csv-upload'
 import { UploadInventory } from '@/components/sources/upload-history'
+import { SourcePane, SourceRows } from '@/components/sources/source-list'
 import { SourceKindPicker } from '@/components/sources/source-kinds'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Said } from '@/components/ui/notice'
+import { ListPad, Split, usePicked } from '@/components/ui/split'
+import { Segmented } from '@/components/ui/toggle-group'
+import { useTimeZone } from '@/lib/time'
+import { number } from '@/lib/words'
 
 export const Route = createFileRoute('/_app/sources')({
   validateSearch: z.object({
@@ -39,6 +39,8 @@ export const Route = createFileRoute('/_app/sources')({
       .regex(/^[a-f0-9]{32}$/)
       .optional(),
     cursor: z.string().optional(),
+    /** The source beside the list. */
+    pick: z.string().optional().catch(undefined),
   }),
   loaderDeps: ({ search }) => ({
     env: search.env,
@@ -72,6 +74,7 @@ export const Route = createFileRoute('/_app/sources')({
       : null,
   }),
   head: () => ({ meta: [{ title: 'Sources · phlo' }] }),
+  pendingComponent: PageSkeleton,
   component: SourcesPage,
 })
 function hasUploadKind(kinds: Awaited<ReturnType<typeof readSourceKinds>>) {
@@ -83,314 +86,194 @@ function hasUploadKind(kinds: Awaited<ReturnType<typeof readSourceKinds>>) {
 function readSourceKinds() {
   return optionalRead(getSourceKinds())
 }
+
+const views = {
+  connected: 'Connected',
+  loads: 'Loads',
+  retained: 'Files',
+  add: 'Add a source',
+}
+type View = keyof typeof views
+
 function SourcesPage() {
-  const data = Route.useLoaderData()
+  const { env, items, next_cursor, kinds, upload } = Route.useLoaderData()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
-  const router = useRouter()
-  const canUpload = hasUploadKind(data.kinds)
-  if (search.tab === 'retained' && data.retained)
-    return (
-      <>
-        <PageHeader
-          title="Retained uploads"
-          crumbs={[{ label: 'Sources', to: '/sources' }]}
-          meta="Private file history and archived evidence"
-          actions={
-            <Link to="/sources" search={{ env: data.env, tab: 'upload' }}>
-              Upload a file
-            </Link>
-          }
-        />
-        <UploadInventory
-          env={data.env}
-          items={data.retained.items}
-          total={data.retained.total}
-          archived={Boolean(search.archived)}
-          onReclaimed={() => void router.invalidate()}
-          onArchived={(archived) =>
-            void navigate({
-              search: { env: data.env, tab: 'retained', archived },
-            })
-          }
-        />
-      </>
-    )
-  if (search.tab === 'loads' && data.loads)
-    return (
-      <>
-        <PageHeader
-          title="Loads"
-          crumbs={[{ label: 'Sources', to: '/sources' }]}
-          meta="Recorded files, candidate loads and ingestion runs"
-          actions={
-            <Button
-              variant="outline"
-              onClick={() =>
-                void navigate({ search: { env: data.env, tab: 'connected' } })
-              }
-            >
-              Connected sources
-            </Button>
-          }
-        />
-        <LoadsInventory key={data.env} data={data.loads} />
-      </>
-    )
   if (search.tab === 'upload')
     return (
       <>
         <PageHeader
           title="Upload a file"
           crumbs={[{ label: 'Sources', to: '/sources' }]}
-          meta="CSV · review and load a candidate"
-          actions={
-            <Button
-              variant="outline"
-              onClick={() =>
-                void navigate({ search: { env: data.env, tab: 'connected' } })
-              }
-            >
-              Back to sources
-            </Button>
-          }
         />
         <CsvUploadReview
           key={search.upload ?? 'new'}
-          env={data.env}
-          initial={data.upload}
-          onRetained={(upload) =>
-            void navigate({ search: { env: data.env, tab: 'upload', upload } })
+          env={env}
+          initial={upload}
+          onRetained={(id) =>
+            void navigate({ search: { env, tab: 'upload', upload: id } })
           }
           onReclaimed={() =>
-            void navigate({
-              search: { env: data.env, tab: 'retained', archived: true },
-            })
+            void navigate({ search: { env, tab: 'retained', archived: true } })
           }
         />
       </>
     )
-
+  const connected = `${views.connected} ${number(items.length)}${next_cursor ? '+' : ''}`
   return (
     <>
       <PageHeader
         title="Sources"
-        meta="Where your data comes from, and how it gets into bronze"
+        views={
+          <Segmented<View>
+            aria-label="What to show"
+            value={search.tab}
+            onValueChange={(tab) => void navigate({ search: { env, tab } })}
+            options={(['connected', 'loads', 'retained', 'add'] as const).map(
+              (value) => ({
+                value,
+                label: value === 'connected' ? connected : views[value],
+              }),
+            )}
+          />
+        }
         actions={
-          canUpload ? (
-            <Button
-              onClick={() =>
-                void navigate({
-                  to: '/file-tables/new',
-                  search: { env: data.env },
-                })
-              }
+          hasUploadKind(kinds) ? (
+            <Link
+              to="/file-tables/new"
+              search={{ env }}
+              className={buttonVariants()}
             >
               <UploadIcon />
               Upload a file
-            </Button>
+            </Link>
           ) : undefined
         }
       />
-      <div
-        className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-5 py-3"
-        role="group"
-        aria-label="Source views"
-      >
-        <Button
-          variant={search.tab === 'connected' ? 'secondary' : 'ghost'}
-          aria-pressed={search.tab === 'connected'}
-          onClick={() =>
-            void navigate({ search: { env: data.env, tab: 'connected' } })
-          }
-        >
-          Connected · {data.items.length}
-          {data.next_cursor ? '+' : ''}
-        </Button>
-        <Button
-          variant={search.tab === 'add' ? 'secondary' : 'ghost'}
-          aria-pressed={search.tab === 'add'}
-          onClick={() =>
-            void navigate({ search: { env: data.env, tab: 'add' } })
-          }
-        >
-          Add a source
-        </Button>
-        <Link
-          to="/sources"
-          search={{ env: data.env, tab: 'loads' }}
-          className="ml-2 text-[13px]"
-        >
-          Loads
-        </Link>
-        <Link
-          to="/sources"
-          search={{ env: data.env, tab: 'retained' }}
-          className="ml-2 text-[13px]"
-        >
-          Retained uploads
-        </Link>
-      </div>
-      <div className="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="space-y-6 p-5">
-          {search.tab === 'connected' ? (
-            <section aria-labelledby="connected-sources-title">
-              <Heading level={2} id="connected-sources-title" className="mb-3">
-                Connected sources
-              </Heading>
-              <p className="mb-4 text-[13px] text-muted-foreground">
-                Declared source and ingestion assets in {data.env}. Registration
-                does not establish connection health.
-              </p>
-              {data.items.length ? (
-                <div className="divide-y divide-line rounded-xl border border-line">
-                  {data.items.map((source) => {
-                    const jobs =
-                      data.jobs.state === 'available'
-                        ? sourceJobIds(source, data.jobs.data.items)
-                        : []
-                    return (
-                      <article key={source.id} className="space-y-2 p-4">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <DatabaseIcon className="size-4 text-muted-foreground" />
-                          <Link
-                            to="/assets/$assetId"
-                            params={{ assetId: source.id }}
-                            search={{ env: data.env }}
-                            className="break-all font-mono text-[13px]"
-                          >
-                            {source.id}
-                          </Link>
-                          <Badge
-                            variant={
-                              source.freshness_status === 'fresh'
-                                ? 'ok'
-                                : source.freshness_status === 'stale'
-                                  ? 'bad'
-                                  : 'neutral'
-                            }
-                          >
-                            {source.freshness_status ?? 'Freshness unknown'}
-                          </Badge>
-                        </div>
-                        <p className="text-[13px] text-muted-foreground">
-                          {source.source_name ??
-                            source.compute_kind ??
-                            'Provider not declared'}{' '}
-                          · Owner: {source.owner ?? 'Not declared'}
-                        </p>
-                        {source.description ? (
-                          <p className="text-[13px] text-muted-foreground">
-                            {source.description}
-                          </p>
-                        ) : null}
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                          <span>
-                            Last materialized:{' '}
-                            {source.last_materialization_at
-                              ? new Date(
-                                  source.last_materialization_at,
-                                ).toLocaleString('en-GB', {
-                                  timeZone: 'UTC',
-                                  timeZoneName: 'short',
-                                })
-                              : 'Not observed'}
-                          </span>
-                          {jobs.map((job) => (
-                            <Link
-                              key={job}
-                              to="/pipelines/$jobName"
-                              params={{ jobName: job }}
-                              search={{
-                                env: data.env,
-                                ...(source.last_run_id
-                                  ? { run: source.last_run_id }
-                                  : {}),
-                              }}
-                            >
-                              {job}
-                              {source.last_run_id ? ' · inspect run' : ''}
-                            </Link>
-                          ))}
-                        </div>
-                      </article>
-                    )
-                  })}
-                </div>
-              ) : (
-                <div className="rounded-xl border border-line p-6 text-[13px] text-muted-foreground">
-                  No source or ingestion assets are registered in this
-                  environment. Existing tables appear in{' '}
-                  <Link to="/assets" search={{ env: data.env }}>
-                    Tables
-                  </Link>
-                  .
-                </div>
-              )}
-              {data.next_cursor ? (
-                <Button
-                  className="mt-4"
-                  variant="outline"
-                  onClick={() =>
-                    void navigate({
-                      search: {
-                        env: data.env,
-                        tab: 'connected',
-                        cursor: data.next_cursor ?? undefined,
-                      },
-                    })
-                  }
-                >
-                  Next sources
-                </Button>
-              ) : null}
-            </section>
-          ) : (
-            <>
-              <SourceKindPicker
-                kinds={data.kinds}
-                onUpload={(flow) =>
-                  void (flow === 'csv-table'
-                    ? navigate({
-                        to: '/file-tables/new',
-                        search: { env: data.env },
-                      })
-                    : navigate({ search: { env: data.env, tab: 'upload' } }))
-                }
-              />
-            </>
-          )}
-        </div>
-        <SidePanel>
-          <Heading level={2}>What adding a source sets up</Heading>
-          <ol className="list-decimal space-y-4 pl-4 text-muted-foreground">
-            <li>A provider-backed ingestion workflow and a schema contract.</li>
-            <li>
-              Generated source files for review in this deployment's project.
-            </li>
-            <li>
-              A workflow that can be activated and materialized after
-              configuration and review.
-            </li>
-          </ol>
-          <p className="rounded-lg bg-sunken p-3 text-xs leading-relaxed text-muted-foreground">
-            Creating files does not connect a system, load data, or merge a
-            branch. Credentials belong in the configured secret store.
-          </p>
-          <Heading level={3} className="border-t border-line pt-4">
-            Already connected?
-          </Heading>
-          <p className="text-muted-foreground">
-            Inspect a source's asset, last materialization and declared pipeline
-            to trace an actual load.
-          </p>
-          {data.jobs.state === 'unavailable' ? (
-            <p className="text-xs text-warn-ink">
-              Pipeline observations are unavailable: {data.jobs.error}
-            </p>
-          ) : null}
-        </SidePanel>
-      </div>
+      <Shown view={search.tab} />
     </>
+  )
+}
+
+function Shown({ view }: { view: View }) {
+  const data = Route.useLoaderData()
+  const search = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const router = useRouter()
+  const { env } = data
+  if (view === 'loads' && data.loads)
+    return <LoadsInventory key={env} data={data.loads} />
+  if (view === 'retained' && data.retained)
+    return (
+      <UploadInventory
+        env={env}
+        items={data.retained.items}
+        total={data.retained.total}
+        archived={Boolean(search.archived)}
+        onReclaimed={() => void router.invalidate()}
+        onArchived={(archived) =>
+          void navigate({ search: { env, tab: 'retained', archived } })
+        }
+      />
+    )
+  if (view === 'add')
+    return (
+      <SourceKindPicker
+        kinds={data.kinds}
+        onUpload={(flow) =>
+          void (flow === 'csv-table'
+            ? navigate({ to: '/file-tables/new', search: { env } })
+            : navigate({ search: { env, tab: 'upload' } }))
+        }
+      />
+    )
+  return <Connected />
+}
+
+function Connected() {
+  const data = Route.useLoaderData()
+  const { pick, cursor } = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const zone = useTimeZone()
+  const { env, items, jobs, observed_at: now, next_cursor: next } = data
+  const show = (id: string | undefined, replace: boolean) =>
+    void navigate({
+      search: (previous) => ({ ...previous, pick: id }),
+      replace,
+      resetScroll: false,
+    })
+  const open = (id: string) => show(id, pick !== undefined)
+  const page = (to: string | undefined) =>
+    void navigate({ search: { env, tab: 'connected', cursor: to } })
+  const picking = usePicked(items, ({ id }) => id, pick, open)
+  return (
+    <Split
+      side="detail"
+      picked={pick !== undefined && picking.row !== undefined}
+      list={
+        <>
+          <SourceRows
+            rows={items}
+            zone={zone}
+            now={now}
+            picked={picking.id}
+            onPick={open}
+            empty={
+              <>
+                No table is loaded from a source yet.{' '}
+                <Link to="/sources" search={{ env, tab: 'add' }}>
+                  Add a source
+                </Link>
+                , or look at the tables that are there in{' '}
+                <Link to="/assets" search={{ env }}>
+                  Tables
+                </Link>
+                .
+              </>
+            }
+          />
+          {next || cursor ? (
+            <ListPad className="flex items-center gap-1.5">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!cursor}
+                onClick={() => page(undefined)}
+              >
+                Back to the first
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!next}
+                onClick={() => page(next ?? undefined)}
+              >
+                Next
+              </Button>
+            </ListPad>
+          ) : null}
+          {jobs.state === 'unavailable' ? (
+            <ListPad>
+              <Said tone="warn">The jobs could not be read. {jobs.error}</Said>
+            </ListPad>
+          ) : null}
+        </>
+      }
+      detail={
+        picking.row ? (
+          <SourcePane
+            key={picking.row.id}
+            env={env}
+            source={picking.row}
+            jobs={jobs}
+            zone={zone}
+            now={now}
+            previous={picking.previous}
+            next={picking.next}
+            onBack={() => show(undefined, true)}
+          />
+        ) : undefined
+      }
+    />
   )
 }

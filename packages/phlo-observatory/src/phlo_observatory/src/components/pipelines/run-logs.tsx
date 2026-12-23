@@ -16,11 +16,9 @@ import { Fold } from '@/components/ui/fold'
 import { Labelled } from '@/components/ui/field'
 import type { Column } from '@/components/ui/table'
 import type { InfiniteData, QueryFunctionContext } from '@tanstack/react-query'
-import type { getPipelineJob } from '@/lib/data/api/pipelines'
+import type { getRunLogPage } from '@/lib/data/api/pipelines'
 
-type RunEvents = NonNullable<
-  Awaited<ReturnType<typeof getPipelineJob>>['events']
->
+type RunEvents = Awaited<ReturnType<typeof getRunLogPage>>
 type RunEvent = RunEvents['items'][number]
 type RunError = NonNullable<RunEvent['error']>
 type CapturedLog = NonNullable<RunEvents['captured_logs']>[number]

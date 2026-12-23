@@ -1,4 +1,4 @@
-/** Defines the incident list route with filters and creation controls. */
+/** What went wrong, who looks at it, and a way to write down something new. */
 import * as React from 'react'
 import {
   Link,
@@ -8,31 +8,37 @@ import {
 } from '@tanstack/react-router'
 import { PlusIcon } from 'lucide-react'
 import { z } from 'zod'
-import { Heading } from '@/components/ui/heading'
 import {
   createIncident,
   getIncidentList,
   incidentOperationKey,
 } from '@/lib/data/api/incidents'
 import { PageHeader } from '@/components/phlo/page'
-import { EmptyState } from '@/components/phlo/states'
-import { Button, buttonVariants } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { PageSkeleton } from '@/components/phlo/states'
+import { buttonVariants } from '@/components/ui/button'
+import { useTimeZone } from '@/lib/time'
+import { useRefresh } from '@/lib/use-refresh'
+import { number } from '@/lib/words'
+import { Said } from '@/components/ui/notice'
+import { Split, usePicked } from '@/components/ui/split'
 import {
-  FilterChip,
-  IncidentGroup,
+  IncidentFilters,
+  IncidentPane,
+  IncidentRows,
   applyFilters,
 } from '@/components/incidents/list'
 import { Segmented } from '@/components/ui/toggle-group'
 import { NewIncidentDialog } from '@/components/incidents/new-incident-dialog'
 import { getAllTables } from '@/lib/data/api/tables'
-import type { FilterKey, Filters } from '@/components/incidents/list'
+import type { Filters } from '@/components/incidents/list'
 import type { NewIncidentValues } from '@/components/incidents/new-incident-dialog'
 
 export const Route = createFileRoute('/_app/incidents/')({
   validateSearch: z.object({
     dialog: z.enum(['new-incident']).optional(),
     view: z.enum(['open', 'resolved']).optional(),
+    /** The incident beside the list. */
+    pick: z.string().optional().catch(undefined),
   }),
   loaderDeps: ({ search }) => ({ env: search.env }),
   loader: async ({ deps }) => {
@@ -40,15 +46,21 @@ export const Route = createFileRoute('/_app/incidents/')({
       getIncidentList({ data: deps.env }),
       getAllTables({ data: { env: deps.env, sort: 'name' } }).catch(() => null),
     ])
-    return { ...list, tables: tables ?? [] }
+    return {
+      ...list,
+      tables: tables ?? [],
+      observed_at: new Date().toISOString(),
+    }
   },
   head: () => ({ meta: [{ title: 'Incidents · phlo' }] }),
+  pendingComponent: PageSkeleton,
   component: IncidentsPage,
 })
 
 function IncidentsPage() {
   const data = Route.useLoaderData()
-  const { stats, truncated } = data
+  const zone = useTimeZone()
+  useRefresh(30)
   const incidents = data.incidents.map((incident) => ({
     ...incident,
     layers: Array.from(
@@ -63,7 +75,7 @@ function IncidentsPage() {
       ),
     ),
   }))
-  const { env, dialog, view = 'open' } = Route.useSearch()
+  const { env, dialog, view = 'open', pick } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const router = useRouter()
   const [filters, setFilters] = React.useState<Filters>({})
@@ -73,18 +85,18 @@ function IncidentsPage() {
   const resolved = incidents.filter(
     (incident) => incident.status === 'resolved',
   )
-  const shown = applyFilters(
-    view === 'resolved' ? resolved : open,
-    filters,
-  ).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
-  const options = (key: FilterKey) =>
-    Array.from(
-      new Set(
-        incidents.flatMap((item) =>
-          key === 'layer' ? item.layers : (item[key] ?? 'Unassigned'),
-        ),
-      ),
-    ).sort()
+  const listed = view === 'resolved' ? resolved : open
+  const shown = applyFilters(listed, filters).sort(
+    (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
+  )
+  const show = (id: string | undefined, replace: boolean) =>
+    void navigate({
+      search: (current) => ({ ...current, pick: id }),
+      replace,
+      resetScroll: false,
+    })
+  const pickOne = (id: string) => show(id, pick !== undefined)
+  const picking = usePicked(shown, ({ id }) => id, pick, pickOne)
   const close = () =>
     navigate({
       search: (current) => ({ ...current, dialog: undefined }),
@@ -135,117 +147,87 @@ function IncidentsPage() {
     <>
       <PageHeader
         title="Incidents"
+        views={
+          <Segmented
+            aria-label="Which incidents"
+            value={view}
+            onValueChange={(value) =>
+              void navigate({
+                search: (current) => ({
+                  ...current,
+                  pick: undefined,
+                  view: value === 'resolved' ? 'resolved' : undefined,
+                }),
+              })
+            }
+            options={[
+              { value: 'open', label: `Open ${number(open.length)}` },
+              {
+                value: 'resolved',
+                label: `Resolved ${number(resolved.length)}`,
+              },
+            ]}
+          />
+        }
         actions={
-          <>
-            <Segmented
-              aria-label="Show incidents"
-              value={view}
-              onValueChange={(value) =>
-                navigate({
-                  search: (current) => ({
-                    ...current,
-                    view: value === 'resolved' ? 'resolved' : undefined,
-                  }),
-                })
-              }
-              options={[
-                { value: 'open', label: `Open · ${open.length}` },
-                { value: 'resolved', label: `Resolved · ${resolved.length}` },
-              ]}
-            />
-            <Link
-              to="/incidents"
-              search={{ env, dialog: 'new-incident' }}
-              className={cn(
-                buttonVariants(),
-                'h-10 hover:text-primary-foreground lg:h-8',
-              )}
-            >
-              <PlusIcon /> New incident
-            </Link>
-          </>
+          <Link
+            to="/incidents"
+            search={{ env, dialog: 'new-incident' }}
+            className={buttonVariants()}
+          >
+            <PlusIcon /> New incident
+          </Link>
         }
       />
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-6">
-        <section
-          aria-label="Triage stats"
-          className="grid grid-cols-2 gap-px border-b border-line bg-line lg:grid-cols-4"
-        >
-          <TriageCell
-            label="Open"
-            value={stats.open ?? 0}
-            note={`${stats.acknowledged ?? 0} acknowledged`}
-          />
-          <TriageCell
-            label="Time to acknowledge · 30 d"
-            value="—"
-            note="Unavailable"
-          />
-          <TriageCell
-            label="Time to resolve · 30 d"
-            value="—"
-            note="Unavailable"
-          />
-          <TriageCell
-            label="Resolved"
-            value={stats.resolved ?? 0}
-            note="all time"
-          />
-        </section>
-        <div
-          className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3 lg:px-5"
-          role="group"
-          aria-label="Filters"
-        >
-          {(
-            ['severity', 'layer', 'status', 'kind', 'owner'] as Array<FilterKey>
-          ).map((key) => (
-            <FilterChip
-              key={key}
-              label={key[0].toUpperCase() + key.slice(1)}
-              value={filters[key]}
-              options={options(key)}
-              onChange={(value) =>
-                setFilters((current) => ({ ...current, [key]: value }))
+      <Split
+        side="detail"
+        picked={pick !== undefined && picking.row !== undefined}
+        list={
+          <>
+            {incidents.length ? (
+              <IncidentFilters
+                incidents={incidents}
+                filters={filters}
+                onPick={(next) => {
+                  setFilters(next)
+                  if (pick !== undefined) show(undefined, true)
+                }}
+              />
+            ) : null}
+            <IncidentRows
+              rows={shown}
+              now={data.observed_at}
+              picked={picking.id}
+              onPick={pickOne}
+              empty={
+                listed.length
+                  ? 'No incident matches.'
+                  : view === 'resolved'
+                    ? 'No incident has been resolved yet.'
+                    : 'Nothing is wrong that anyone has written down.'
               }
             />
-          ))}
-          {Object.values(filters).some(Boolean) ? (
-            <Button variant="link" onClick={() => setFilters({})}>
-              Clear all
-            </Button>
-          ) : null}
-        </div>
-        {shown.length ? (
-          <IncidentGroup
-            headed
-            title={`${view === 'resolved' ? 'Resolved' : 'Open'} · ${shown.length}`}
-            note={truncated ? 'First 500 results' : undefined}
-            incidents={shown}
-          />
-        ) : (
-          <EmptyState
-            className="m-4 lg:m-5"
-            title={
-              incidents.length
-                ? 'No incidents match these filters'
-                : 'No incidents recorded'
-            }
-          >
-            {incidents.length
-              ? 'Clear filters to see all persisted incidents.'
-              : 'No persisted incident evidence exists in this environment.'}
-          </EmptyState>
-        )}
-        {view === 'open' && resolved.length ? (
-          <IncidentGroup
-            headed
-            title={`Resolved history · ${resolved.length}`}
-            note="Resolution timestamps are not supplied by the list API"
-            incidents={applyFilters(resolved, filters)}
-          />
-        ) : null}
-      </div>
+            {data.truncated ? (
+              <Said className="px-3 py-2">
+                These are the first 500. Resolve some to see the others.
+              </Said>
+            ) : null}
+          </>
+        }
+        detail={
+          picking.row ? (
+            <IncidentPane
+              key={picking.row.id}
+              env={env}
+              incident={picking.row}
+              zone={zone}
+              previous={picking.previous}
+              next={picking.next}
+              onBack={() => show(undefined, true)}
+            />
+          ) : undefined
+        }
+      />
       <NewIncidentDialog
         open={dialog === 'new-incident'}
         assets={data.tables.map((table) => table.asset_id)}
@@ -258,27 +240,5 @@ function IncidentsPage() {
         onCreate={create}
       />
     </>
-  )
-}
-
-function TriageCell({
-  label,
-  value,
-  note,
-}: {
-  label: string
-  value: React.ReactNode
-  note: string
-}) {
-  return (
-    <div className="flex flex-col gap-1.5 bg-card px-4 py-3.5 lg:px-5 lg:py-4">
-      <Heading level={3} size="label">
-        {label}
-      </Heading>
-      <div className="flex items-baseline gap-1.5">
-        <span className="text-[22px] font-medium lg:text-2xl">{value}</span>
-        <span className="text-[13px] text-muted-foreground">{note}</span>
-      </div>
-    </div>
   )
 }

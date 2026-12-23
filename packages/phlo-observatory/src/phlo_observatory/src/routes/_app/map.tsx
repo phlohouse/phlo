@@ -9,7 +9,6 @@ import { updatedWords } from '@/lib/table-words'
 import { useTimeZone } from '@/lib/time'
 import { useRefresh } from '@/lib/use-refresh'
 import { are, counted, number, tableName, teamName } from '@/lib/words'
-import { PageTitle } from '@/components/activity/panel'
 import { PageHeader } from '@/components/phlo/page'
 import { PageSkeleton } from '@/components/phlo/states'
 import { MapDrawing, groupName } from '@/components/tables/map'
@@ -17,6 +16,14 @@ import { TablePicker } from '@/components/tables/table-picker'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/toggle-group'
 import { SidePanel } from '@/components/ui/side'
+import { Said } from '@/components/ui/notice'
+import {
+  Block,
+  Line,
+  Lines,
+  ListStrip,
+  PickHeader,
+} from '@/components/ui/split'
 import { Heading } from '@/components/ui/heading'
 import { Facts } from '@/components/ui/facts'
 import type { MapNode } from '@/lib/map-layout'
@@ -80,24 +87,25 @@ function MapPage() {
           />
         }
       />
-      <div className="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:overflow-hidden">
-        <div className="flex min-w-0 flex-col gap-5 p-4 lg:overflow-y-auto lg:px-4 lg:py-7">
-          <PageTitle
-            title={
-              map.depends
+      <div className="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:overflow-hidden">
+        <div className="flex min-w-0 flex-col gap-3 px-3 py-2 lg:overflow-y-auto">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Heading level={2} className="mr-auto">
+              {map.depends
                 ? `${counted(map.depends, 'thing')} ${are(map.depends, 'depends', 'depend')} on ${tableName(centre)}`
-                : `Nothing is built from ${tableName(centre)}`
-            }
-          >
-            {map.depends > 5
-              ? 'The most used come first. The rest are grouped.'
-              : 'Pick a table to see more about it.'}
-          </PageTitle>
-          <TablePicker
-            env={env}
-            placeholder={`Centre on another of ${counted(map.total, 'table')}`}
-            onPick={goTo}
-          />
+                : `Nothing is built from ${tableName(centre)}`}
+              {map.depends > 5 ? (
+                <span className="ml-2 text-[12.5px] font-normal text-muted-foreground">
+                  the most used come first
+                </span>
+              ) : null}
+            </Heading>
+            <TablePicker
+              env={env}
+              placeholder={`Centre on another of ${counted(map.total, 'table')}`}
+              onPick={goTo}
+            />
+          </div>
           <MapDrawing
             map={map}
             everything={everything}
@@ -138,7 +146,7 @@ function MapPage() {
             </div>
           ) : null}
         </div>
-        <SidePanel aria-label="What you picked">
+        <SidePanel aria-label="What you picked" className="gap-0 p-0 lg:px-0">
           {node ? (
             <Picked
               node={node}
@@ -192,56 +200,63 @@ function PickedTable({
   const id = table.asset_id
   return (
     <>
-      <div className="flex flex-col gap-1.5">
-        <Heading level={2} code>
-          {tableName(id)}
-        </Heading>
-        <p className="m-0 text-[13px] leading-normal text-text-3">
-          {table.inside
-            ? (table.description ?? 'Nobody has said what this is yet.')
-            : 'Data from outside the lakehouse.'}
-        </p>
-      </div>
-      {table.state ? (
-        <Facts
-          keyWidth={84}
-          items={[
-            [
-              'Updated',
-              updatedWords({ ...table, state: table.state }, zone, now),
-            ],
-            ['Team', teamName(table.team)],
-            ['Used', <>{counted(table.uses, 'time')} in the last 7 days</>],
-          ]}
-        />
+      <PickHeader
+        title={tableName(id)}
+        code
+        actions={
+          table.inside ? (
+            <>
+              <Link
+                to="/assets/$assetId"
+                params={{ assetId: id }}
+                search={{ env }}
+                className={buttonVariants({ variant: 'outline' })}
+              >
+                Open
+              </Link>
+              <Link
+                to="/assets/$assetId"
+                params={{ assetId: id }}
+                search={{ env, dialog: 'materialize' }}
+                title="Run it and what it feeds"
+                className={buttonVariants({ variant: 'outline' })}
+              >
+                <PlayIcon /> Run
+              </Link>
+            </>
+          ) : null
+        }
+      >
+        {table.inside
+          ? (table.description ?? 'Nobody has said what this is yet.')
+          : 'Data from outside the lakehouse.'}
+      </PickHeader>
+      {table.state || id !== centre ? (
+        <Block
+          title="About it"
+          aside={
+            id === centre ? null : (
+              <Button variant="link" onClick={() => onCentre(id)}>
+                Centre the map on it
+              </Button>
+            )
+          }
+        >
+          {table.state ? (
+            <Facts
+              keyWidth={72}
+              items={[
+                [
+                  'Updated',
+                  updatedWords({ ...table, state: table.state }, zone, now),
+                ],
+                ['Team', teamName(table.team)],
+                ['Used', <>{counted(table.uses, 'time')} in the last 7 days</>],
+              ]}
+            />
+          ) : null}
+        </Block>
       ) : null}
-      <div className="flex flex-col items-start gap-2.5">
-        {id === centre ? null : (
-          <Button variant="outline" onClick={() => onCentre(id)}>
-            Centre the map on it
-          </Button>
-        )}
-        {table.inside ? (
-          <>
-            <Link
-              to="/assets/$assetId"
-              params={{ assetId: id }}
-              search={{ env }}
-              className={buttonVariants({ variant: 'outline' })}
-            >
-              Open it
-            </Link>
-            <Link
-              to="/assets/$assetId"
-              params={{ assetId: id }}
-              search={{ env, dialog: 'materialize' }}
-              className={buttonVariants({ variant: 'outline' })}
-            >
-              <PlayIcon /> Run it and what it feeds
-            </Link>
-          </>
-        ) : null}
-      </div>
     </>
   )
 }
@@ -255,14 +270,11 @@ function PickedGroup({
 }) {
   const more = group.count - group.names.length
   return (
-    <div className="flex min-h-0 flex-col gap-3">
-      <Heading level={2}>{groupName(group)}</Heading>
-      <ul className="m-0 flex max-h-[420px] list-none flex-col overflow-y-auto p-0">
+    <>
+      <ListStrip title={groupName(group)}>{number(group.count)}</ListStrip>
+      <Lines label={groupName(group)} lined>
         {group.names.map((name) => (
-          <li
-            key={name}
-            className="border-b border-line-soft py-2 text-[13px] last:border-0"
-          >
+          <Line key={name}>
             {group.kind === 'reports' ? (
               name
             ) : (
@@ -270,20 +282,18 @@ function PickedGroup({
                 variant="link"
                 title={name}
                 onClick={() => onCentre(name)}
-                className="block max-w-full truncate font-mono text-xs"
+                className="block max-w-full truncate font-mono text-[12.5px]"
               >
                 {tableName(name)}
               </Button>
             )}
-          </li>
+          </Line>
         ))}
-      </ul>
+      </Lines>
       {more > 0 ? (
-        <p className="m-0 text-[12.5px] text-muted-foreground">
-          And {number(more)} more.
-        </p>
+        <Said className="px-3 py-1.5">And {number(more)} more.</Said>
       ) : null}
-    </div>
+    </>
   )
 }
 
@@ -291,9 +301,8 @@ function IfItBroke({ map }: { map: TableMap }) {
   const name = tableName(map.centre.asset_id)
   const first = map.first_to_notice
   return (
-    <section className="flex flex-col gap-2">
-      <Heading level={2}>If {name} broke</Heading>
-      <p className="m-0 text-[13px] leading-normal text-text-3">
+    <Block title={`If ${name} broke`}>
+      <Said>
         {first
           ? `${map.teams.length === 1 ? `${teamName(map.teams[0] ?? '')} would` : `${number(map.teams.length)} teams would`} see old numbers. ${
               first.uses
@@ -301,7 +310,7 @@ function IfItBroke({ map }: { map: TableMap }) {
                 : ''
             }`
           : 'Nothing else would go stale, because nothing is built from it.'}
-      </p>
-    </section>
+      </Said>
+    </Block>
   )
 }

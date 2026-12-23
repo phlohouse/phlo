@@ -1,19 +1,25 @@
 /** Connect BI tools, SQL clients and engines: pick a tool, copy its values and steps. */
 import * as React from 'react'
-import {
-  CheckIcon,
-  CopyIcon,
-  ExternalLinkIcon,
-  KeyRoundIcon,
-  TriangleAlertIcon,
-} from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { SideList } from '@/components/ui/side'
-import { Heading } from '@/components/ui/heading'
-import { Facts } from '@/components/ui/facts'
+import { CheckIcon, CopyIcon, ExternalLinkIcon } from 'lucide-react'
 import { Mono } from '@/components/phlo/status'
-import { Notice } from '@/components/ui/notice'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { FactStrip, Facts } from '@/components/ui/facts'
+import { StateMark } from '@/components/ui/marks'
+import { Said } from '@/components/ui/notice'
+import {
+  Block,
+  Line,
+  Lines,
+  ListPad,
+  ListStrip,
+  PickHeader,
+  PickLine,
+  PickLines,
+  Split,
+  usePicked,
+} from '@/components/ui/split'
+import type { MarkTone } from '@/components/ui/marks'
+import type { Steps } from '@/components/activity/cause'
 import type {
   ConnectClient,
   ConnectEndpoint,
@@ -46,19 +52,19 @@ export function initialTool(
   )
 }
 
-/** One line on what a tool may do once connected, and how safe that is. */
-export function accessBadge(endpoint: ConnectEndpoint): {
-  label: string
-  variant: 'ok' | 'warn' | 'neutral'
+/** What a tool may do once it is connected, and how safe that is. */
+export function accessOf(endpoint: ConnectEndpoint): {
+  says: string
+  tone: MarkTone
 } {
   const { sign_in, access, user } = endpoint.credential
   const who = user ? ` as ${user}` : ''
   if (sign_in === 'file')
-    return { label: 'Reads the lake files', variant: 'neutral' }
-  if (access === 'read') return { label: `Read-only${who}`, variant: 'ok' }
+    return { says: 'Reads the lake’s files', tone: 'none' }
+  if (access === 'read') return { says: `Only read${who}`, tone: 'ok' }
   return {
-    label: `${SIGN_IN[sign_in]}${who} · can change data`,
-    variant: 'warn',
+    says: `Read and change data${who} (${SIGN_IN[sign_in].toLowerCase()})`,
+    tone: 'warn',
   }
 }
 
@@ -67,7 +73,7 @@ function CopyButton({ value, label }: { value: string; label: string }) {
   return (
     <Button
       variant="ghost"
-      size="sm"
+      size="icon-sm"
       aria-label={`Copy ${label}`}
       onClick={() => {
         void navigator.clipboard.writeText(value).then(() => {
@@ -81,217 +87,195 @@ function CopyButton({ value, label }: { value: string; label: string }) {
   )
 }
 
-function Callout({
-  tone,
-  children,
-}: {
-  tone: 'warn' | 'info'
-  children: React.ReactNode
-}) {
-  return (
-    <Notice tone={tone} className="flex gap-2">
-      {tone === 'warn' ? (
-        <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
-      ) : null}
-      <span>{children}</span>
-    </Notice>
-  )
-}
-
 function ToolList({
   plan,
-  selected,
+  picked,
   onSelect,
 }: {
   plan: ConnectPlan
-  selected: string | undefined
+  picked: string | undefined
   onSelect: (name: string) => void
 }) {
-  const endpoints = Object.fromEntries(
-    plan.endpoints.map((endpoint) => [endpoint.name, endpoint]),
-  )
+  const titles = new Map(plan.endpoints.map(({ name, title }) => [name, title]))
   return (
-    <SideList aria-label="Tools" className="lg:w-[300px]">
+    <>
       {CATEGORIES.map(({ key, title }) => {
         const clients = plan.clients.filter((client) => client.category === key)
-        if (!clients.length) return null
-        return (
-          <div key={key} className="mb-4">
-            <div className="mb-1 px-2 text-xs text-muted-foreground">
-              {title} · {clients.length}
-            </div>
-            {clients.map((client) => (
-              <Button
-                variant="item"
-                key={client.name}
-                aria-current={client.name === selected ? 'true' : undefined}
-                onClick={() => onSelect(client.name)}
-                className="mb-0.5 flex-col items-stretch gap-0.5"
-              >
-                <span className="flex items-center gap-2 text-[13.5px]">
-                  <span className="min-w-0 flex-1 truncate">
-                    {client.title}
-                  </span>
-                  {client.recipe ? null : (
-                    <Badge variant="outline" size="sm">
-                      unavailable
-                    </Badge>
-                  )}
-                </span>
-                <span className="truncate text-xs text-muted-foreground">
-                  {client.recipe
-                    ? `through ${endpoints[client.recipe.endpoint]?.title ?? client.recipe.endpoint}`
-                    : client.unavailable}
-                </span>
-              </Button>
-            ))}
-          </div>
-        )
+        return clients.length ? (
+          <React.Fragment key={key}>
+            <ListStrip title={title}>{clients.length}</ListStrip>
+            <PickLines label={title}>
+              {clients.map(({ name, title: tool, recipe, unavailable }) => (
+                <PickLine
+                  key={name}
+                  mark={<StateMark tone={recipe ? 'ok' : 'none'} />}
+                  title={tool}
+                  picked={name === picked}
+                  onPick={() => onSelect(name)}
+                >
+                  {recipe
+                    ? `Through ${titles.get(recipe.endpoint) ?? recipe.endpoint}`
+                    : `Can’t connect: ${unavailable}`}
+                </PickLine>
+              ))}
+            </PickLines>
+          </React.Fragment>
+        ) : null
       })}
-      <div className="mt-2 border-t border-line px-2 pt-3 text-xs text-muted-foreground">
-        Endpoints · {plan.endpoints.length}
-      </div>
-      {plan.endpoints.map((endpoint) => {
-        const badge = accessBadge(endpoint)
-        return (
-          <div key={endpoint.name} className="mt-2 grid gap-1 px-2 text-xs">
-            <span className="flex items-center gap-2">
-              <span className="min-w-0 flex-1 truncate text-[13px]">
-                {endpoint.title}
+      <ListStrip title="Where they connect">{plan.endpoints.length}</ListStrip>
+      <Lines label="Where they connect" lined>
+        {plan.endpoints.map((endpoint) => (
+          <Line
+            key={endpoint.name}
+            aside={
+              <span className="font-mono text-[12px]" title={endpoint.url}>
+                {endpoint.url}
               </span>
-              <Badge variant={badge.variant} size="sm">
-                {endpoint.credential.access === 'read' ? 'read' : 'write'}
-              </Badge>
-            </span>
-            <span className="truncate font-mono text-[11px] text-muted-foreground">
-              {endpoint.url}
-            </span>
-          </div>
-        )
-      })}
-    </SideList>
+            }
+          >
+            {endpoint.title}
+          </Line>
+        ))}
+      </Lines>
+    </>
   )
 }
 
 function ToolDetail({
   client,
   endpoint,
-}: {
+  ...steps
+}: Steps & {
   client: ConnectClient
   endpoint: ConnectEndpoint | undefined
 }) {
-  const recipe = client.recipe
-  const badge = endpoint ? accessBadge(endpoint) : null
+  const { recipe } = client
+  const access = endpoint ? accessOf(endpoint) : null
   return (
-    <section
-      aria-label={`Connect ${client.title}`}
-      className="flex min-w-0 shrink-0 flex-col gap-5 p-5 lg:min-h-0 lg:flex-1 lg:shrink lg:overflow-auto"
-    >
-      <div className="grid gap-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <Heading level={2} size="page">
-            {client.title}
-          </Heading>
-          {endpoint ? (
-            <Badge variant="neutral">through {endpoint.title}</Badge>
-          ) : null}
-          {badge ? <Badge variant={badge.variant}>{badge.label}</Badge> : null}
-          {client.docs_url ? (
+    <>
+      <PickHeader
+        title={client.title}
+        {...steps}
+        actions={
+          client.docs_url ? (
             <a
               href={client.docs_url}
               target="_blank"
               rel="noreferrer"
-              className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+              className={buttonVariants({ variant: 'outline' })}
             >
-              Tool docs <ExternalLinkIcon className="size-3" />
+              <ExternalLinkIcon /> Its documentation
             </a>
-          ) : null}
-        </div>
-        <p className="text-[13px] text-muted-foreground">
-          {client.description}
-        </p>
-      </div>
-      {!recipe ? (
-        <Callout tone="info">
-          {client.title} cannot connect to this stack: {client.unavailable}.
-        </Callout>
-      ) : (
+          ) : null
+        }
+      >
+        {client.description}
+      </PickHeader>
+      {recipe ? (
         <>
-          {endpoint?.warnings.map((warning) => (
-            <Callout key={warning} tone="warn">
-              {warning}
-            </Callout>
-          ))}
-          {endpoint?.hints.map((hint) => (
-            <Callout key={hint} tone="info">
-              {hint}
-            </Callout>
-          ))}
-          {recipe.fields.length ? (
-            <div>
-              <div className="mb-2 text-xs text-muted-foreground">
-                Values to enter
-              </div>
-              <Facts
-                items={recipe.fields.map((field) => [
-                  field.label,
-                  <span key={field.label} className="flex items-center gap-2">
-                    <Mono className="min-w-0 flex-1 text-[12.5px]">
-                      {field.value}
-                    </Mono>
-                    <CopyButton value={field.value} label={field.label} />
+          {endpoint && access ? (
+            <FactStrip
+              items={[
+                ['Connects to', endpoint.title],
+                [
+                  'What it may do',
+                  <span key="access" className="flex items-center gap-2">
+                    <StateMark tone={access.tone} />
+                    {access.says}
                   </span>,
-                ])}
-              />
-            </div>
+                ],
+              ]}
+            />
           ) : null}
-          <div>
-            <div className="mb-2 text-xs text-muted-foreground">Steps</div>
-            <ol className="m-0 grid list-decimal gap-1.5 pl-5 text-[13.5px]">
-              {recipe.steps.map((step) => (
-                <li key={step}>{step}</li>
-              ))}
-            </ol>
-          </div>
-          {recipe.snippet ? (
-            <div>
-              <div className="mb-2 flex items-center text-xs text-muted-foreground">
-                <span>{recipe.snippet_language ?? 'Snippet'}</span>
-                <span className="ml-auto">
-                  <CopyButton value={recipe.snippet} label="snippet" />
-                </span>
-              </div>
-              <pre className="max-h-96 overflow-auto rounded-lg bg-sunken p-3 font-mono text-xs whitespace-pre">
-                {recipe.snippet}
-              </pre>
-            </div>
-          ) : null}
-          {recipe.secrets.length ? (
-            <Callout tone="info">
-              <span className="inline-flex items-start gap-2">
-                <KeyRoundIcon className="mt-0.5 size-4 shrink-0" />
-                <span>
-                  Passwords and keys never leave the project. Values such as{' '}
-                  <code className="font-mono">&lt;{recipe.secrets[0]}&gt;</code>{' '}
-                  are project secrets: run{' '}
-                  <code className="font-mono">
-                    phlo connect {client.name} --show-secrets
-                  </code>{' '}
-                  where the project lives.
-                </span>
-              </span>
-            </Callout>
-          ) : null}
-          {recipe.notes.length ? (
-            <ul className="m-0 grid gap-1 pl-5 text-[13px] text-muted-foreground">
-              {recipe.notes.map((note) => (
-                <li key={note}>{note}</li>
-              ))}
-            </ul>
-          ) : null}
+          <Recipe client={client} recipe={recipe} endpoint={endpoint} />
         </>
+      ) : (
+        <ListPad>
+          <Said tone="warn">
+            {client.title} can’t connect to this stack: {client.unavailable}.
+          </Said>
+        </ListPad>
       )}
-    </section>
+    </>
+  )
+}
+
+function Recipe({
+  client,
+  recipe,
+  endpoint,
+}: {
+  client: ConnectClient
+  recipe: NonNullable<ConnectClient['recipe']>
+  endpoint: ConnectEndpoint | undefined
+}) {
+  const said = [...(endpoint?.hints ?? []), ...recipe.notes]
+  return (
+    <>
+      {endpoint?.warnings.map((warning) => (
+        <Said
+          key={warning}
+          tone="warn"
+          className="border-b border-line px-3 py-1.5"
+        >
+          {warning}
+        </Said>
+      ))}
+      {recipe.fields.length ? (
+        <Block title="What to fill in">
+          <Facts
+            keyWidth={130}
+            className="items-center gap-y-0"
+            items={recipe.fields.map((field) => [
+              field.label,
+              <span key={field.label} className="flex items-center gap-1.5">
+                <Mono className="min-w-0 text-[12.5px]">{field.value}</Mono>
+                <CopyButton value={field.value} label={field.label} />
+              </span>,
+            ])}
+          />
+        </Block>
+      ) : null}
+      <Block title="What to do">
+        <ol className="m-0 flex list-decimal flex-col gap-1 pl-5">
+          {recipe.steps.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+      </Block>
+      {recipe.snippet ? (
+        <Block
+          title={recipe.snippet_language ?? 'To copy'}
+          aside={<CopyButton value={recipe.snippet} label="snippet" />}
+        >
+          <pre className="m-0 max-h-96 overflow-auto rounded-md bg-sunken p-2 font-mono text-[12.5px] whitespace-pre">
+            {recipe.snippet}
+          </pre>
+        </Block>
+      ) : null}
+      {recipe.secrets.length ? (
+        <Block title="Passwords and keys">
+          <Said>
+            They stay in the project. To see{' '}
+            <code className="font-mono">&lt;{recipe.secrets[0]}&gt;</code> and
+            the others, run{' '}
+            <code className="font-mono">
+              phlo connect {client.name} --show-secrets
+            </code>{' '}
+            in the project’s folder.
+          </Said>
+        </Block>
+      ) : null}
+      {said.length ? (
+        <Block title="Good to know">
+          <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-text-3">
+            {said.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        </Block>
+      ) : null}
+    </>
   )
 }
 
@@ -302,42 +286,36 @@ export function ConnectView({
 }: {
   plan: ConnectPlan
   selected: string | undefined
-  onSelect: (name: string) => void
+  onSelect: (name: string | undefined) => void
 }) {
-  const client = initialTool(plan, selected)
-  const endpoint = plan.endpoints.find(
-    (item) => item.name === client?.recipe?.endpoint,
+  const ordered = CATEGORIES.flatMap(({ key }) =>
+    plan.clients.filter(({ category }) => category === key),
   )
-  const detail = React.useRef<HTMLDivElement>(null)
-  const scrollPending = React.useRef(false)
-  // Side by side on wide screens; stacked on narrow ones, where the list is
-  // long, so a pick scrolls to the tool's values once they have rendered.
-  const select = (name: string) => {
-    const media = window.matchMedia as typeof window.matchMedia | undefined
-    scrollPending.current = !!media && !media('(min-width: 1024px)').matches
-    onSelect(name)
-  }
-  const shown = client?.name
-  React.useEffect(() => {
-    if (!scrollPending.current || !shown) return
-    scrollPending.current = false
-    detail.current?.scrollIntoView({ block: 'start' })
-  }, [shown])
+  const picking = usePicked(
+    ordered,
+    ({ name }) => name,
+    initialTool(plan, selected)?.name,
+    onSelect,
+  )
+  const client = picking.row
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-auto lg:flex-row lg:overflow-hidden">
-      <ToolList plan={plan} selected={client?.name} onSelect={select} />
-      {client ? (
-        <div
-          ref={detail}
-          className="flex min-w-0 shrink-0 flex-col lg:min-h-0 lg:flex-1 lg:shrink"
-        >
-          <ToolDetail client={client} endpoint={endpoint} />
-        </div>
-      ) : (
-        <section className="p-5 text-[13px] text-muted-foreground">
-          No tool can connect to this stack.
-        </section>
-      )}
-    </div>
+    <Split
+      picked={selected !== undefined}
+      list={<ToolList plan={plan} picked={client?.name} onSelect={onSelect} />}
+      detail={
+        client ? (
+          <ToolDetail
+            key={client.name}
+            client={client}
+            endpoint={plan.endpoints.find(
+              ({ name }) => name === client.recipe?.endpoint,
+            )}
+            previous={picking.previous}
+            next={picking.next}
+            onBack={() => onSelect(undefined)}
+          />
+        ) : undefined
+      }
+    />
   )
 }

@@ -104,6 +104,36 @@ export const runBars = (
     says: `${stepWords(steps, index, zone)}: ${counted(runs, 'run')}${failed ? `, ${number(failed)} failed` : ''}`,
   }))
 
+export const logBars = (
+  buckets: ReadonlyArray<{ lines: number; errors: number; warnings: number }>,
+  steps: Steps,
+  zone: string,
+): Array<ColumnBar> =>
+  buckets.map(({ lines, errors, warnings }, index) => ({
+    value: lines,
+    bad: errors,
+    says: [
+      `${stepWords(steps, index, zone)}: ${counted(lines, 'line')}`,
+      errors && counted(errors, 'error'),
+      warnings && counted(warnings, 'warning'),
+    ]
+      .filter(Boolean)
+      .join(', '),
+  }))
+
+/** Up to eight clock times under bars that stand for minutes, with the day when they span several. */
+export function logTicks(count: number, steps: Steps, zone: string) {
+  const long = steps.seconds * count > 86_400
+  const every = Math.max(1, Math.ceil(count / (long ? 4 : 8)))
+  return Array.from({ length: Math.ceil(count / every) }, (_, tick): Tick => {
+    const at = stepAt(steps, tick * every)
+    return {
+      at: (tick * every) / count,
+      label: long ? `${day(at, zone)}, ${clock(at, zone)}` : clock(at, zone),
+    }
+  })
+}
+
 /** Up to eight names under bars that stand for hours or days. */
 export function stepTicks(count: number, steps: Steps, zone: string) {
   const every = Math.max(1, Math.ceil(count / 8))
