@@ -1,66 +1,60 @@
 # Collect and verify evidence
 
-Use this guide when you need durable run evidence, operational audit records, and a tamper-evident compliance evidence pack.
+Sometimes you have to show what happened to your data: which runs loaded it, who changed what, and that nobody altered the records afterwards. Phlo records this as it works. This guide shows where the records are and how to hand them to an auditor as one signed file.
 
-## Before you start
+## 1. Keep run records in a database
 
-Install `phlo` and `phlo-postgres` for durable run evidence. Set `PHLO_RUN_EVIDENCE_DB_URL` to the PostgreSQL DSN used by the Dagster webserver and daemon. For compliance exports, set `PHLO_EVIDENCE_HMAC_KEY` or `PHLO_AUDIT_HMAC_KEY` outside the project files.
+Phlo records each run, with what it read, wrote and checked. On your own machine these records are in `.phlo/run-evidence.sqlite`, and you can skip this step.
 
-## 1. Select the run-evidence store
-
-Set the PostgreSQL connection in the project environment.
+On a server, keep them in PostgreSQL, so that they are not lost with a container. The bundled database will do. Set its address:
 
 ```bash
-export PHLO_RUN_EVIDENCE_DB_URL=postgresql://<user>:<password>@<host>:<port>/<database>
+uv run phlo secrets set PHLO_RUN_EVIDENCE_DB_URL
 ```
 
-`default_run_evidence_store()` selects `PostgresRunEvidenceStore` when `PHLO_RUN_EVIDENCE_DB_URL` is set. Without it, local runs use `SQLiteRunEvidenceStore` at `.phlo/run-evidence.sqlite`. In production, staging and regulated environments, startup refuses to run without the DSN unless you set `PHLO_RUN_EVIDENCE_SQLITE_PATH` explicitly; Phlo then logs a `run_evidence_sqlite_in_production` warning because that file is not shared between replicas and is lost with the container unless the path is on a persistent volume (incident and usage features still need the DSN). The production support boundary for durable reports is documented in [Package reference](../reference/packages.md#durable-run-report-support-boundary).
+Type it as `postgresql://<user>:<password>@<host>:<port>/<database>`, then run `uv run phlo services start`. When `PHLO_ENVIRONMENT` is `production` or `staging`, Phlo does not start without it.
 
-## 2. Read the operational audit log
+## 2. See who did what
 
-Query or tail the JSONL operation records.
+Phlo writes down every command that changes something, with who ran it:
 
 ```bash
 uv run phlo audit query --since 1h
 uv run phlo audit tail --limit 20
 ```
 
-The records are written to `.phlo/audit/operations.jsonl`. Add `--operation` to filter a query, or add `--json` when another tool consumes the result.
+The first command shows the last hour, the second the last 20 records. Add `--operation` with a name to see only one kind. The records are in `.phlo/audit/operations.jsonl`.
 
-These records cover Phlo's own operations. To see who ran which SQL on Trino, turn on the opt-in [Trino query audit log](../reference/configuration.md#trino-query-audit-log) and read it with `phlo audit queries --user <name> --since 7d`.
+To also record who ran which SQL query, turn on the [Trino query audit log](../reference/configuration.md#trino-query-audit-log). Then read it with `uv run phlo audit queries --user <name> --since 7d`.
 
-## 3. Export an evidence pack
+## 3. Make one signed file
 
-Set the HMAC key before exporting an archive.
+The file is signed with a key, so that anyone who has the key can tell whether it was changed. Choose a long random key and keep it somewhere safe outside the project:
 
 ```bash
 export PHLO_EVIDENCE_HMAC_KEY=<key-material>
 ```
 
-Before exporting, confirm that the output path is new or that replacing it is intentional. The export writes a ZIP archive containing audit records, signatures, and system manifest data.
+Then create the file. Put your own name or id after `--created-by`:
 
 ```bash
 uv run phlo compliance export-evidence --output evidence.zip --created-by <operator-id>
 ```
 
-The command requires `--output` and `--created-by`. You can also provide `--domain`, `--description`, `--audit-records`, `--signatures`, and `--manifest`.
+`evidence.zip` holds the audit records, the approvals people signed, and a description of the system. If a file with that name exists, it is replaced. Use `--description` to say what the file is for.
 
-## 4. Verify the archive
+## 4. Check the file
 
-Before verification, confirm that the archive is the evidence pack you intend to submit.
+Whoever receives it can check it, with the same key set:
 
 ```bash
 uv run phlo compliance verify-evidence evidence.zip
 ```
 
-Verification checks the HMAC-SHA256 signature over canonical `checksums.json` bytes. A pack can contain internally consistent checksums and still fail verification when its external key material is missing or incorrect.
-
-## Verify
-
-Check the command exit status and keep the verified ZIP with the audit and run identifiers used to create it. Use the Dagster UI and Observatory run report when you need to connect the evidence pack to a particular run.
+The command fails if anything in the file was changed, or if the key is a different one.
 
 ## Related
 
 - [Evidence, audit, and compliance](../concepts/evidence-audit-and-compliance.md)
-- [Run in production](run-in-production.md#release-artifact-support-boundary)
+- [Run in production](run-in-production.md#which-versions-are-supported)
 - [Auth and access](../reference/auth-and-access.md)

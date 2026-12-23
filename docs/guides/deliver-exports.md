@@ -1,16 +1,16 @@
 # Deliver exports
 
-An [export](export-files.md) publishes a complete set of files in a local folder. `deliver_to` also sends each published set to the places your clients or partners read from: an S3-compatible bucket, an SFTP server, a Postgres or ClickHouse database, or a mounted folder. Each place is a named destination in `phlo.yaml`, so the same export code delivers to each client's own bucket or warehouse, with different credentials in each environment.
-
-Delivery is off until an export names a destination.
+An [export](export-files.md) writes a set of files into your project. This guide also sends those files to a client or partner: to an S3 bucket, an SFTP server, a Postgres or ClickHouse database, or a shared folder. You describe each place once in `phlo.yaml`, then name it in the export. To send to Snowflake, BigQuery or Databricks, see [Connect a warehouse](connect-warehouses.md#5-send-exports-to-a-warehouse).
 
 ## Before you start
 
 - A project with an `@phlo.export` asset. See [Export files](export-files.md).
-- `phlo-core-plugins` for buckets, SFTP and folders; `phlo-postgres` or `phlo-clickhouse` for tables. Every stack includes `phlo-core-plugins` and `phlo-postgres`.
-- The credentials each destination needs, which go in the project's secrets.
+- The address of each destination, and the password or key it needs.
+- For ClickHouse only, the package `phlo-clickhouse`: `uv add phlo-clickhouse`.
 
-## 1. Keep credentials in secrets
+## 1. Store the passwords and keys
+
+Each command asks for the value without showing it. The names are yours to choose:
 
 ```bash
 uv run phlo secrets set ACME_S3_SECRET_KEY
@@ -18,11 +18,11 @@ uv run phlo secrets set GLOBEX_SFTP_PASSWORD
 uv run phlo secrets set INITECH_PG_PASSWORD
 ```
 
-A `${NAME}` anywhere in a destination's settings is read from these secrets, so `phlo.yaml` holds no credential.
+You refer to a secret as `${NAME}` in `phlo.yaml`, so the file never contains the value itself.
 
-## 2. Name the destinations
+## 2. Describe the destinations
 
-Add them under `exports.destinations` in `phlo.yaml`. `to` is the destination's URL; the other keys are its settings.
+Add them under `exports.destinations` in `phlo.yaml`. You choose the names. `to` is the address:
 
 ```yaml
 exports:
@@ -43,9 +43,8 @@ exports:
       schema: phlo
 ```
 
-## 3. Deliver from the export
+## 3. Name them in the export
 
-Name the destinations in the export:
 
 ```python
 @phlo.export(
@@ -57,26 +56,31 @@ Name the destinations in the export:
 def event_report(context: ExportContext) -> None: ...
 ```
 
-Run it as before. Once the set is published locally, phlo delivers it to each destination and records one result per destination in the materialisation's `phlo/export_deliveries` metadata.
+Run the export as before. Phlo writes the files into your project first, then sends them to each destination.
 
-Destinations are checked before the writer runs: an unknown name, a missing secret, a URL no installed destination recognises or a wrong setting fails the run without doing any work. Every destination is tried; if one refuses the set, the run fails after the others are done, and the local set stays published so a retry or `phlo exports deliver` can send it again.
+If a name, setting or secret is wrong, the run stops before it writes anything. If one destination refuses the files, the others still get them, and the run then fails so that you notice. Send the files again with the command in step 4.
 
 ## 4. Check and resend from the command line
 
 ```bash
-uv run phlo exports destinations                 # every destination and its settings, no connection
-uv run phlo exports test globex_sftp             # connect and confirm; writes nothing
-uv run phlo exports deliver event_report   # send the current set again
+uv run phlo exports destinations           # list them and check the settings
+uv run phlo exports test globex_sftp       # connect, without sending anything
+uv run phlo exports deliver event_report   # send the newest files again
 uv run phlo exports deliver event_report --to acme_bucket
 ```
 
-`test` and `deliver` run inside the orchestrator's container, where exports run and destinations are reachable; add `--local` to run them on this machine. Delivering a run a destination already has changes nothing there.
+`test` and `deliver` connect from the container that runs your exports. To connect from your own machine instead, add `--local`. Sending the same files twice changes nothing at the destination.
 
 ## Destinations
 
 ### Folders and buckets
 
-`file:///path`, `s3://bucket/prefix` and `sftp://user@host/path` receive files. With the default `layout: runs` the set lands like the local export: `<export>/runs/<run>/` holds the files and `manifest.json`, and `<export>/current.json` names the newest manifest, which is written last. `layout: latest` replaces `<export>/` on every run, with `manifest.json` written last, for receivers that only want the newest files. Each file is written whole (a temporary name renamed into place on SFTP and folders), so a receiver never sees half a file. Artifact `uri`s in a delivered manifest are paths inside the run folder.
+`file:///path`, `s3://bucket/prefix` and `sftp://user@host/path` receive files. Choose how they are arranged with `layout`:
+
+- `runs` (the default) keeps every run in its own folder, `<export>/runs/<run>/`. `<export>/current.json` names the newest one.
+- `latest` keeps only the newest files, in `<export>/`.
+
+Receivers never see half a file. `current.json`, or `manifest.json` with `latest`, is written last, so wait for it before you read the rest.
 
 | URL | Settings |
 | --- | --- |
@@ -86,7 +90,7 @@ uv run phlo exports deliver event_report --to acme_bucket
 
 ### Tables
 
-`postgresql://` and `clickhouse://` load each CSV or Parquet output into a table; other outputs are skipped and listed in the result. A table is named `<export>_<output>` unless `tables` renames it:
+`postgresql://` and `clickhouse://` load each CSV or Parquet file into a table. Other files are skipped. A table is named `<export>_<output>` unless `tables` renames it:
 
 ```yaml
     initech_warehouse:
@@ -98,18 +102,20 @@ uv run phlo exports deliver event_report --to acme_bucket
       mode: replace
 ```
 
-A bare `<output>` key must name an output of every export delivered there; when one destination serves several exports, name the others' outputs as `<export>.<output>`. A key that matches nothing fails the delivery rather than loading into the default table.
+If several exports use the same destination, write `<export>.<output>` so that each name is clear.
 
 | URL | Settings |
 | --- | --- |
 | `postgresql://user@host[:port]/database` | `password`, `schema` (default `public`, created when missing), `tables`, `mode`. libpq query keys such as `?sslmode=require` pass through. One transaction loads every table, so readers see all of a run or none of it. |
 | `clickhouse://user@host:8123/database` (`clickhouses://` for HTTPS) | `password`, `tables`, `mode`. Each table is swapped with `EXCHANGE TABLES`, one at a time. |
 
-`mode: replace` (the default) replaces a table's rows with the run's; when the columns are unchanged Postgres keeps the table, so its grants and the views on it survive. `mode: append` adds the run's rows. Column types come from the file: Parquet types map directly, CSV types are inferred, and lists, structs and maps are stored as JSON text. Each delivered run is recorded in `phlo_export_deliveries` in the destination's schema or database, which is how a repeated delivery is recognised.
+`mode: replace` (the default) replaces the rows in the table. `mode: append` adds to them. Column types come from Parquet files as they are, and are guessed for CSV files. Lists and nested values are stored as JSON text.
+
+Phlo adds a small table called `phlo_export_deliveries` next to yours. It uses that to notice when a run has been sent before.
 
 ## Add a destination
 
-Destinations are plugins. A resource provider returns `ExportDestinationSpec`s from `get_export_destinations()`; each provider implements `phlo.capabilities.export_destinations.ExportDestination`:
+This is for plugin authors. A resource provider returns `ExportDestinationSpec`s from `get_export_destinations()`; each provider implements `phlo.capabilities.export_destinations.ExportDestination`:
 
 - `match(url)` scores how specifically it recognises a URL (0 for not at all); the highest score wins and a tie is a configuration error;
 - `check(target)` rejects a wrong URL or setting before anything runs;

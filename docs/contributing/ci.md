@@ -13,16 +13,17 @@ reuses a PR run that already passed every lane on the identical tree (below).
 
 When main has not moved since a PR's run, the merge queue entry is the same
 bytes the PR already tested. The queue then reuses that run instead of
-repeating it, and runs only the isolated package tests, plus the dependency-risk
-and container lanes against the queue base. Reuse needs all of these, or the
-entry gets the full run: a same-repository PR; the PR's latest validation run is
-completed, green and under 24 hours old; it ran every configured job except the
-isolated package tests; it recorded the tree it tested and that tree equals the queue
+repeating it, and runs only the dependency-risk and container lanes against the
+queue base, plus the isolated package tests unless the PR passed every group of
+those too. Reuse needs all of these, or the entry gets the full run: a
+same-repository PR; the PR's latest validation run is completed, green and under
+24 hours old; it ran every configured job, where only the isolated package tests
+may be missing; it recorded the tree it tested and that tree equals the queue
 commit's tree; and the PR head merged onto the queue base produces that tree.
 Main then accepts that queue entry the same way: it re-proves the named PR run
-(fresh, complete, green, same tree), the queue run's isolated package tests and
-its dependency assessment, so the suite runs once per change. Past 24 hours, or if anything differs, main
-runs full validation itself.
+(fresh, complete, green, same tree), the isolated package tests in whichever run
+had them, and the queue run's dependency assessment, so the suite runs once per
+change. Past 24 hours, or if anything differs, main runs full validation itself.
 
 Isolated package tests run each package in its own dependency environment. The
 workspace coverage shards already run those tests, so the isolated groups only
@@ -30,7 +31,7 @@ check declared dependencies. A PR runs them only when it can change those: a
 package's `pyproject.toml` selects that package and its reverse dependencies,
 and the root `pyproject.toml`, `uv.lock`, the group list or `ci.yml` selects
 every group. Every merge group runs all of them before the change reaches main,
-also when it reuses a PR run for the other lanes. So a source change that
+unless the PR passed every group on the identical tree. So a source change that
 imports an undeclared dependency fails in the merge queue, not on the PR.
 Nightly runs every group too.
 
@@ -70,6 +71,18 @@ read the cache of `main` but not of another branch, and it deletes the oldest
 caches when storage is full. A PR that wrote its own spent longer uploading it
 than building, and pushed out the one that every PR can use.
 
+The slow live-stack lanes start only when `pr / required` has passed and no other
+pull request or merge queue entry is running its required checks, so they don't
+take runners from the checks a merge waits for. After an hour they start anyway.
+**Optional checks** (`optional-checks.yml`) starts them, and Release Rehearsal
+waits the same way.
+If `pr / required` fails, they don't start, because the fix brings a new run; if a
+re-run of `pr / required` passes instead, re-run the failed wait job as well.
+They can finish after an auto-merged PR has merged. If your change
+needs one of them, wait for its result before you turn on auto-merge.
+`LANE_PATHS` in `scripts/select_optional_lanes.py` lists the changes that start
+each lane.
+
 The ReleaseX PR is updated once a day instead of after every merge, and the
 agent reviews a PR when it opens instead of on every push. When several PRs are
 open at once, land related ones together on one branch.
@@ -84,14 +97,14 @@ environments.
 | Bucket | Execution layout |
 | --- | --- |
 | Quality and contracts | File hooks, workflow hardening and Python lint, format, types and reference checks share one job. Documentation builds retain their Node-based job and retry the npm install twice. |
-| Behaviour | The measured workspace shards run every non-integration test once. Isolated package tests run on PRs only for dependency manifest changes, and in every merge group and nightly run. Observatory runs in its own Node job. Observatory uses pinned agent-browser with the runner's preinstalled Google Chrome, without browser or OS package installation. Missing Chrome fails the job. |
+| Behaviour | The measured workspace shards run every non-integration test once. Each shard skips the other shards' files before importing them (`scripts/ci_shard.py`), and the coverage job fails unless all shards used the same split. Isolated package tests run on PRs only for dependency manifest changes, and in every merge group and nightly run. Observatory runs in its own Node job. Observatory uses pinned agent-browser with the runner's preinstalled Google Chrome, without browser or OS package installation. Missing Chrome fails the job. |
 | Integration and portability | Storage/catalog contracts and two API groups run on separate Linux runners with the same checkout-built MinIO image. PostgreSQL concurrency, quickstart and recovery share an independent workspace. Windows launcher and shared-layout checks run nightly in one native Windows job. |
 | Artifact and dependency safety | Preparation builds wheels once for provider shards. Container waiver, Dockerfile lint and generated Compose checks share one job. Dependency assessments remain independent. |
 
 | Stage | Scope |
 | --- | --- |
 | Pull request | Affected checks and reverse dependencies, introduced dependency risk, conservative full coverage for unknown changes. |
-| Merge queue | All buckets on the exact prospective merge SHA, including the full dependency policy, unless a complete green PR run tested the identical tree; then only the isolated package tests, dependency risk and container policy run. |
+| Merge queue | All buckets on the exact prospective merge SHA, including the full dependency policy, unless a complete green PR run tested the identical tree; then only dependency risk, container policy and any isolated package tests the PR left out run. |
 | Main and beta | Authenticate and reuse full queue evidence. Run the full fallback only when evidence cannot be reused. |
 | Scheduled maintenance | Nightly: full integration, the source golden path, Python 3.13 and 3.14, Windows portability and the release rehearsal with image scans. Weekly: mutation report. Red scheduled runs open a tracking issue. |
 | Release Rehearsal | On the ReleaseX PR, release-machinery PRs and nightly: build the distributions and images once and run the artifact golden path against them. Publishes nothing. |
@@ -124,9 +137,10 @@ image and build settings together. A second service using the same image can
 reuse its runner's build cache. This limits concurrent provider runners while
 retaining a build result and applicable health check for every buildable service.
 Each runner builds its image families, and the images its health checks depend
-on, side by side. Shard 0 builds MinIO from the installed package. The other
-shard only needs it as a dependency, so it builds the checkout's MinIO with the
-shared cache first and starts that image.
+on, side by side. MinIO compiles for longer than all other images together, so
+each runner first builds the checkout's MinIO with the shared cache. The
+verification accepts that image only when the installed package wrote
+byte-identical build files; otherwise it builds MinIO from the installed ones.
 Local image scans use the resulting image IDs. Uploaded build evidence retains
 complete standard output, standard error and elapsed time for each service.
 
@@ -269,8 +283,8 @@ the release does, pins them in a BOM under `rehearsal-<sha>` image tags, and
 runs the artifact golden path against those bytes. The upgrade baseline is the
 latest published release. It runs on the ReleaseX PR, on PRs that change
 release machinery (release workflows and scripts, Dockerfiles, the
-`service.yaml` files of the default services and of Airflow, `relx.toml` and the
-support manifest), and nightly on main.
+`service.yaml` files of the default services and of Airflow, `relx.toml`, the
+support manifest and the local actions those workflows use), and nightly on main.
 
 A rehearsal BOM records `"rehearsal": true`, and publishing refuses it. The
 amd64 golden path must pass. PR rehearsals run the golden path on amd64 only;

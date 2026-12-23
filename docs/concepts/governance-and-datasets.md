@@ -1,45 +1,62 @@
 # Governance and datasets
 
-Governance metadata makes ownership, consumers, service expectations, access, and publication state visible alongside your data. After reading this page, you can connect declarations, contract checks, and Dataset transitions into a controlled publication workflow.
+When a few people share tables, questions come up. Who looks after this one? May I use it? Does it hold personal data? Governance is writing down the answers next to the code, so that people and tools can find them.
 
-## What Phlo governs
+It is optional. A table works without any of it.
 
-The governance surface merges `@phlo.contract`, `@phlo.publish`, `@phlo.access`, and `@phlo.observe` declarations. The resulting metadata can include an owner, lifecycle, PII marker, audience, consumers, SLA, access policies, classifications, observability, and warnings.
+## What you can say about a table
 
-`Consumer` carries a name, contact, and usage. `SLA` carries freshness hours, a quality threshold, a maximum failure count, and notification targets.
+You add these to a Python file in `workflows/`. They describe the table and do not change its data.
 
-## Contracts and the schema registry
+| Line | Says |
+| --- | --- |
+| `@phlo.contract` | Who owns the table, who uses it, and what they can expect, such as "never more than 24 hours old". |
+| `@phlo.publish` | That the table is meant for others, and for whom. |
+| `@phlo.access` | Which roles may read it, and which columns hold personal data. |
+| `@phlo.observe` | How it is watched. |
 
-Phlo stores immutable schema snapshots in the project's PostgreSQL. Set `PHLO_REGISTRY_DB_URL` to keep them in another database.
+[Govern a dataset](../guides/govern-a-dataset.md) shows a complete example. Observatory shows the answers on the table's page.
 
-`phlo migrate schema export-contract` writes a table's schema to a file, `phlo contracts snapshot` stores that file, and `phlo contracts check` compares the newest snapshot of a table with the one before it. [Schema evolution and contracts](../learn/08-schema-evolution-and-contracts.md#try-it) walks through all three. Separately, each materialisation refreshes the contract files in `.phlo/contracts` unless you pass `--no-contract-refresh` to `phlo materialize`. Use `phlo migrate schema` when the compatibility result requires a planned schema change.
+`@phlo.access` only describes who should have access. To actually hide columns or rows, use [access policies](../guides/secure-the-stack.md#limit-who-sees-which-data).
 
-## Governance readiness
+## Table or dataset
 
-`phlo governance check` validates governed tables for publish and production readiness and exits with status 1 when a check fails. The underlying surface reports warnings for missing declarations, ownership, classification, and other inconsistent metadata.
+A **table** is stored data. A **Dataset**, with a capital D, is a table that somebody owns and offers to others. Every Dataset has a table. Most tables are not Datasets.
 
-`phlo governance export` writes the browser-safe governance read model. Use `--module` to import a workflow module or Python file that registers declarations, and use `--json` for machine-readable output.
+## The life of a Dataset
 
-## Dataset identity and state
+A table becomes a Dataset in two stages. First someone proposes it and someone else reviews it:
 
-Dataset IDs use `candidate:<table_id>` for candidates and `<table_id>` for promoted datasets. Candidate workflow states are `claimed`, `review`, `promoted`, and `rejected`. Publication states are `draft`, `published`, and `retired`.
+`claimed` → `review` → `promoted` or `rejected`
 
-Use `phlo dataset list` to list canonical projections and `phlo dataset inspect <dataset-id>` to inspect one projection. `phlo dataset transition <dataset-id> <action>` applies `claim`, `review`, `promote`, `reject`, `publish`, or `retire` through the Dataset state store.
+Until it is promoted, its name starts with `candidate:`, for example `candidate:raw.events`.
 
-The durable store is provider-owned and is selected by default. The explicit `memory` mode is process-local test state. Set `PHLO_DATASET_STATE_STORE=memory` only for local experiments or tests, or install `phlo-postgres` for the durable dataset state capability.
+Then its owner publishes it, and one day retires it:
 
-`phlo dataset migrate-overlay plan` reads the legacy Observatory overlay without changing a store. The `apply` and `discard` commands are audited mutation paths, and `apply` uses the planned source digest and idempotency contract.
+`draft` → `published` → `retired`
 
-## Access declarations and RBAC
+You change the state with `phlo dataset transition`. Phlo records who did it and when.
 
-Access declarations become governance read-model policies with roles, PII columns, a policy name, and metadata. The enforcement path and bearer-token scopes are documented in [Auth and access](../reference/auth-and-access.md).
+## Contracts: promising a shape
 
-Use [Secure the stack](../guides/secure-the-stack.md) when you need to configure route guards, tenant context, OAuth2 Proxy, or RBAC synchronisation.
+A contract is a saved copy of a table's columns and types. Later you compare the table with it, to find out whether a change would break something for the people who use it:
 
-## Where metadata appears
+```bash
+uv run phlo contracts check --table raw.events --fail-on breaking
+```
 
-The governance export feeds browser-safe views, while API and MCP integrations expose read models to clients. Observatory shows asset metadata, quality evidence, lineage, and run reports through its configured service.
+[Schema evolution and contracts](../learn/08-schema-evolution-and-contracts.md) explains this with an example you can try.
 
-## Where to look next
+## Checking that nothing is missing
 
-Use [Govern a dataset](../guides/govern-a-dataset.md) for a task sequence and [Configuration](../reference/configuration.md#tenant-scope) for tenant scope.
+```bash
+uv run phlo governance check
+```
+
+This lists published tables without an owner, and other gaps. It fails when something important is missing, so you can run it in CI.
+
+## Related
+
+- [Govern a dataset](../guides/govern-a-dataset.md)
+- [Auth and access](../reference/auth-and-access.md) for roles and permissions
+- [Expose data](../guides/expose-data.md) to let people and programs read a table

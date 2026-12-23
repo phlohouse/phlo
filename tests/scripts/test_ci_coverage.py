@@ -23,7 +23,6 @@ from coverage.exceptions import CoverageException
 
 ROOT = Path(__file__).resolve().parents[2]
 combine = runpy.run_path(str(ROOT / "scripts/ci_coverage.py"))["combine"]
-shard_for = runpy.run_path(str(ROOT / "scripts/ci_shard.py"))["shard_for"]
 
 
 def _write_suite(directory: Path, name: str, outcomes: tuple[str, ...] = ("passed",)) -> None:
@@ -46,6 +45,8 @@ def producer_inputs(tmp_path: Path) -> Path:
         directory = inputs / producer
         suite_name = producer if producer == "postgres" else f"{producer}-of-2"
         _write_suite(directory, suite_name)
+        if producer != "postgres":
+            (directory / "shard-plan.sha256").write_text("one plan\n")
         data = CoverageData(basename=str(directory / "coverage.data"))
         data.add_arcs({str(source): [(-1, 1), (1, -1)]})
         data.write()
@@ -115,6 +116,17 @@ def test_workspace_skips_preserve_existing_optional_test_policy(producer_inputs:
 @pytest.mark.parametrize("filename", ["results.xml", "coverage.data"])
 def test_missing_producer_artifact_blocks(producer_inputs: Path, filename: str) -> None:
     (producer_inputs / "workspace-0" / filename).unlink()
+    with pytest.raises((OSError, ValueError)):
+        combine(producer_inputs, producer_inputs.parent / "output", 2)
+    assert not (producer_inputs.parent / "output").exists()
+
+
+@pytest.mark.parametrize("digest", ["another plan\n", None])
+def test_shards_that_split_the_files_differently_block(
+    producer_inputs: Path, digest: str | None
+) -> None:
+    path = producer_inputs / "workspace-1/shard-plan.sha256"
+    path.write_text(digest) if digest else path.unlink()
     with pytest.raises((OSError, ValueError)):
         combine(producer_inputs, producer_inputs.parent / "output", 2)
     assert not (producer_inputs.parent / "output").exists()
@@ -193,10 +205,7 @@ def _write_workspace(root: Path, shards: int) -> None:
     (root / "pytest.ini").write_text("[pytest]\nmarkers = integration: fixture service subset\n")
     (root / "tests").mkdir()
     for shard in range(shards):
-        suffix = 0
-        while shard_for(f"tests/test_workspace_{shard}_{suffix}.py", shards) != shard:
-            suffix += 1
-        (root / f"tests/test_workspace_{shard}_{suffix}.py").write_text(
+        (root / f"tests/test_workspace_{shard}.py").write_text(
             "import pytest\n"
             "from fixture_core import classify\n"
             "from fixture_script import even\n"

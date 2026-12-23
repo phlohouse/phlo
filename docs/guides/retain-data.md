@@ -1,12 +1,10 @@
 # Delete data past its retention window
 
-Phlo keeps every row until you say otherwise. Retention is opt-in: you name a timestamp column and a window, and rows older than the window are deleted on a schedule. This guide turns it on for an ingestion asset, previews it, and explains what "really gone" needs.
+Phlo keeps every row until you say otherwise. This guide deletes rows once they reach a certain age, every day, without you having to think about it. You name a date column and how long to keep rows.
 
 ## Before you start
 
-- An ingestion asset that lands a table with a date or timestamp column (see [ingest data](ingest-data.md)).
-- A table-store plugin that declares retention support. Iceberg, DuckLake, Delta and ClickHouse all do (see [which stores enforce it](#which-stores-enforce-it)).
-- The stack running (`phlo services start`).
+You need a table with a date or time column, and the services running. It works with Iceberg, DuckLake, Delta and ClickHouse tables.
 
 ## 1. Set a retention policy
 
@@ -25,7 +23,7 @@ def events(partition_date: str): ...
 
 - `column` is the date or timestamp column rows are aged by.
 - `keep` is how old a row may get before it is deleted. Use an integer and a unit: `s`, `m`, `h`, `d` or `w`.
-- `snapshots` is optional. It also expires table history older than that window, so the deleted rows are not still readable by time travel and their data files leave object storage. `7d` or more is recommended: a shorter window is honoured, with a warning, and deleted rows become unrecoverable sooner.
+- `snapshots` is optional, and important if the data must really be gone. Without it, older versions of the table still contain the deleted rows. See [What "gone" means](#what-gone-means). Use `7d` or more, so that you can still undo a mistake.
 
 The same argument works on `phlo.ingest.sling` and the Airbyte connection decorator (for Airbyte it applies to every table in `tables`, which all need that column).
 
@@ -50,7 +48,7 @@ retention:
 
 The `phlo.yaml` block is also how Phlo Transform models opt in: name the model's target table there.
 
-A project that writes to more than one table store (for example Iceberg for the lake and ClickHouse for serving) adds `store` to say which one holds the table. Without it, the project's configured table store is used:
+If you keep tables in more than one place, for example Iceberg and ClickHouse, add `store` to say where this one is:
 
 ```yaml
 retention:
@@ -60,17 +58,13 @@ retention:
     store: clickhouse
 ```
 
-Every named store is checked before anything is deleted, so a store that is missing or does not declare retention fails the run without touching any table.
-
-A policy with an unknown key, a missing `column` or `keep`, or a malformed duration fails when the workflow or `phlo.yaml` loads.
-
 ## 2. Preview it
 
 ```bash
 uv run phlo retention run --dry-run
 ```
 
-The report lists each table with the rows older than the window and the cutoff used. A dry run changes nothing, including history.
+This changes nothing. It lists each table, the date before which rows would be deleted, and how many there are. Check these numbers before you go on. Deleted rows cannot be brought back once their history is gone.
 
 ## 3. Run it
 
@@ -78,38 +72,45 @@ The report lists each table with the rows older than the window and the cutoff u
 uv run phlo retention run
 ```
 
-Nothing else is needed for the default schedule: once any policy is configured, a Dagster job `phlo_retention` and a daily schedule `phlo_retention_daily` exist (running by default, at 03:17). Each run records, per table, the rows deleted in the run's output metadata and as an observation on the asset that declared the policy. Pass `--json` for a structured result. Use `--local` to run in the current process instead of the orchestrator's container.
+From now on this also happens by itself every day at 03:17. Restart Dagster once so that it knows about it:
+
+```bash
+uv run phlo services restart --service dagster-code
+```
+
+The job is called `phlo_retention` in Dagster. Each run shows how many rows it deleted from each table.
 
 ## 4. Verify
 
-Query the table with your query engine, for example on the default stack:
-
 ```bash
-docker exec <project>-trino-1 trino --execute "SELECT count(*), min(event_ts) FROM iceberg.raw.events"
+uv run phlo trino query "SELECT count(*), min(event_ts) FROM iceberg.raw.events"
 ```
 
-Rows older than the window are gone and newer rows are kept. Each table's line in the run report names the store that enforced it.
+The oldest row should be newer than the date from step 2.
 
 ## What "gone" means
 
-In a lakehouse table format, deleting rows writes a new version of the table. Earlier versions still reference the old data files, so the rows remain readable with time travel (and sit in object storage) until that history is expired. With `snapshots` set, each run also expires history older than that window, so a deleted row disappears for good once the version that held it is `snapshots` old. Without `snapshots`, rows are deleted from the current table only. A window under the recommended 7 days is logged as a warning.
+Iceberg, DuckLake and Delta keep old versions of a table. When you delete rows, they disappear from the table, but the older versions still have them, and anyone who asks for such a version can read them.
+
+With `snapshots: 30d`, Phlo also deletes versions older than 30 days, together with their files. So a row is really gone 30 days after it was deleted from the table. Without `snapshots`, it never is.
+
+Copies elsewhere, such as backups and exports, are not touched.
 
 ## Which stores enforce it
 
-A table store enforces retention when it declares `supports_row_delete` (and `supports_snapshot_expiry` for `snapshots`). Core never names a store, so a third-party table-store plugin that declares both works the same way.
-
-| Store | Row delete | `snapshots` expiry |
+| Store | How rows are deleted | How `snapshots` works |
 | --- | --- | --- |
-| Iceberg | Delete through PyIceberg | Planned and executed through the guarded [table maintenance](maintain-a-table.md) path: snapshots older than the window leave the metadata, then files no live state reaches are deleted (on Nessie, live states are every branch and tag head plus the commits inside the window). A blocked expiry is reported, not forced |
-| DuckLake | `DELETE` through DuckDB | `ducklake_expire_snapshots`. DuckLake keeps one history for the whole lake, so history older than the window is expired for every table |
-| Delta | Delta `DELETE` | Vacuum of data files that only versions older than the window reference |
-| ClickHouse | `ALTER TABLE ... DELETE`, waiting until the parts are rewritten | Nothing to expire: ClickHouse keeps no table history, so the delete is already final |
+| Iceberg | PyIceberg | Uses [table maintenance](maintain-a-table.md). A file is deleted only when no branch, tag or recent version uses it |
+| DuckLake | DuckDB | DuckLake has one history for all tables, so old versions of **every** table are deleted |
+| Delta | Delta `DELETE` | Deletes files that only old versions use |
+| ClickHouse | `ALTER TABLE ... DELETE` | Not needed. ClickHouse keeps no old versions, so rows are gone at once |
 
-Retention compares the column with the cutoff in the column's own type: date, timestamp, timestamp with time zone, or an ISO-8601 date string (DuckLake, Delta and ClickHouse).
+The column can be a date or a timestamp. In DuckLake, Delta and ClickHouse it can also be text such as `2026-12-01`.
+
+A plugin for another store can support this by declaring `supports_row_delete`, and `supports_snapshot_expiry` for `snapshots`.
 
 ## If retention fails
 
-- `retention names table store 'x', which is not installed` (or `does not declare ...`) means a policy's `store` names a store that cannot enforce it. Fix the name, install the plugin, or leave `store` out.
-- `no installed table store declares supports_row_delete` means no table-store plugin says it can delete rows. The message lists what is installed and what each declares. Install one that does, or remove the policy.
-- A table that does not exist yet is skipped; any other failure fails that table, is reported, and does not stop the others.
-- `phlo doctor --security` lists `data.retention` as info while no retention is configured.
+- `retention names table store 'x', which is not installed`: check the name in `store`, or leave it out.
+- `no installed table store declares supports_row_delete`: the store you use cannot delete rows. Remove the policy or use another store.
+- If one table fails, the others are still done. A table that does not exist yet is skipped.

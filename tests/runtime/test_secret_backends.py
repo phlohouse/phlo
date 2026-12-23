@@ -319,7 +319,6 @@ def test_encrypt_is_refused_while_a_manager_holds_the_secrets(backend, phlo_dir)
 
 
 def test_entry_point_backends_are_found_by_name(phlo_dir, monkeypatch):
-    from importlib import metadata
 
     monkeypatch.setattr(store, "_backends", {})
     instance = MemoryBackend()
@@ -341,7 +340,7 @@ def test_entry_point_backends_are_found_by_name(phlo_dir, monkeypatch):
             _EntryPoint("notabackend", object()),
         ]
 
-    monkeypatch.setattr(metadata, "entry_points", entry_points)
+    monkeypatch.setattr("phlo.installed_packages.entry_points", entry_points)
     assert store.secret_backend("viaentry") is instance
     assert store.secret_backend("viaentry") is instance  # remembered
     for name in ("wrongname", "notabackend"):

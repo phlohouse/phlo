@@ -2664,7 +2664,7 @@
       "status": "excluded",
       "reason": "These deployment guarantees are outside the single-project v1 contract.",
       "evidence": [
-        "docs/guides/run-in-production.md#release-artifact-support-boundary"
+        "docs/guides/run-in-production.md#which-versions-are-supported"
       ]
     },
     {
@@ -2672,7 +2672,7 @@
       "status": "excluded",
       "reason": "Exact artifact resolution is a release-cut responsibility rather than a support-classification guarantee.",
       "evidence": [
-        "docs/guides/run-in-production.md#release-artifact-support-boundary"
+        "docs/guides/run-in-production.md#which-versions-are-supported"
       ]
     }
   ]

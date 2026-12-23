@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from phlo.capabilities import CatalogLiveMetadata
+from phlo.capabilities import CatalogLiveMetadata, CatalogTableVersions, StaleTableRevision
 
 from phlo_nessie.resource import NessieResource
 from phlo_nessie.resource_provider import NessieResourceProvider
@@ -128,3 +128,111 @@ def test_the_catalog_capability_declares_refs_and_answers_live_metadata() -> Non
     [spec] = NessieResourceProvider().get_catalogs()
     assert spec.support.supports_refs is True
     assert isinstance(spec.provider, CatalogLiveMetadata)
+    assert isinstance(spec.provider, CatalogTableVersions)
+
+
+def _table(kind: str, name: str, version: int, snapshot: int) -> dict:
+    put = _put(_meta(f"v{version}"))["content"] | {"snapshotId": snapshot}
+    return {"type": kind, "key": {"elements": ["raw", name]}, "content": put}
+
+
+def test_table_versions_come_from_the_commit_log(nessie) -> None:
+    resource, pages = nessie
+    hour = timedelta(hours=1)
+    pages["/api/v2/trees/wap%2Frun-1/history"] = [
+        {
+            "logEntries": [
+                _commit("c6", 1 * hour, _table("PUT", "events", 3, 30)),
+                # Only the metadata changed: the rows are those of the commit before.
+                _commit("c5", 2 * hour, _table("PUT", "events", 2, 20)),
+                _commit("c4", 3 * hour, _table("PUT", "events", 1, 20)),
+            ],
+            "hasMore": True,
+            "token": "1",
+        },
+        {
+            "logEntries": [
+                _commit("c3", 4 * hour, _table("PUT", "orders", 9, 90)),
+                _commit("c2", 5 * hour, _table("PUT", "events", 0, -1)),
+                _commit("c1", 6 * hour, _table("DELETE", "events", 0, 0)),
+                _commit("c0", 7 * hour, _table("PUT", "events", 8, 80)),
+            ],
+            "hasMore": False,
+        },
+    ]
+
+    versions = list(resource.table_versions("raw.events", ref="wap/run-1"))
+
+    assert [(v.commit, v.snapshot_id) for v in versions] == [("c6", 30), ("c5", 20)]
+    assert versions[0].metadata_location == _meta("v3")
+    assert versions[0].committed_at == NOW - hour
+
+
+def test_a_commit_resolves_from_its_start_only_when_it_is_the_only_one(nessie) -> None:
+    resource, pages = nessie
+    age = timedelta(hours=1)
+    pages["/api/v2/trees/main/history"] = [
+        {"logEntries": [_commit(c, age) for c in ("abc1", "abd2")], "hasMore": False}
+    ]
+
+    assert resource.resolve_commit("main", "ABC") == "abc1"
+    assert resource.resolve_commit("main", "ab") is None
+    assert resource.resolve_commit("main", "ff") is None
+
+
+def _restorable(monkeypatch, status: int = 200) -> tuple[NessieResource, list[dict]]:
+    resource = NessieResource("http://nessie:19120")
+    posted: list[dict] = []
+    log = {
+        "logEntries": [
+            _commit("c2", timedelta(hours=1), _table("PUT", "events", 2, 20)),
+            _commit("c1", timedelta(hours=2), _table("PUT", "events", 1, 10)),
+        ],
+        "hasMore": False,
+    }
+
+    def request(method, url, *, retry=True, **kwargs):
+        if method == "GET":
+            assert url.endswith("/trees/dev@c2/history")
+            return _Response(log)
+        assert url.endswith("/trees/dev@c2/history/commit")
+        posted.append(kwargs["json"])
+        response = _Response({})
+        response.status_code = status
+        return response
+
+    monkeypatch.setattr(resource, "_request", request)
+    monkeypatch.setattr(resource, "get_branch_hash", lambda _name: "c2")
+    return resource, posted
+
+
+def test_restoring_a_version_commits_its_earlier_content(monkeypatch) -> None:
+    resource, posted = _restorable(monkeypatch)
+
+    resource.restore_table_version(
+        "raw.events", ref="dev", snapshot_id=10, expected_metadata_location=_meta("v2")
+    )
+
+    (operation,) = posted[0]["operations"]
+    assert operation["key"] == {"elements": ["raw", "events"]}
+    assert operation["content"]["metadataLocation"] == _meta("v1")
+
+
+def test_restoring_refuses_a_moved_table_and_an_unknown_snapshot(monkeypatch) -> None:
+    resource, posted = _restorable(monkeypatch)
+
+    with pytest.raises(StaleTableRevision):
+        resource.restore_table_version(
+            "raw.events", ref="dev", snapshot_id=10, expected_metadata_location=_meta("v1")
+        )
+    with pytest.raises(ValueError, match="never had snapshot 99"):
+        resource.restore_table_version(
+            "raw.events", ref="dev", snapshot_id=99, expected_metadata_location=_meta("v2")
+        )
+    assert posted == []
+
+    raced, _ = _restorable(monkeypatch, status=409)
+    with pytest.raises(StaleTableRevision):
+        raced.restore_table_version(
+            "raw.events", ref="dev", snapshot_id=10, expected_metadata_location=_meta("v2")
+        )

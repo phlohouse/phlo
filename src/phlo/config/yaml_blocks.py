@@ -15,6 +15,9 @@ from typing import Any
 
 import yaml
 
+from phlo.yaml_reader import load_yaml
+from phlo.yaml_writer import dump_yaml
+
 _MISSING = object()
 _KEY = re.compile(r"""^(?P<indent>[ ]*)(?P<key>"[^"]*"|'[^']*'|[^\s#'"][^:#]*?)[ ]*:(?:[ ]|$)""")
 
@@ -26,9 +29,7 @@ def replace_top_level_block(text: str, key: str, value: dict[str, Any] | None) -
     """
     lines = text.splitlines()
     start = next((i for i, line in enumerate(lines) if line.startswith(f"{key}:")), None)
-    rendered = (
-        yaml.safe_dump({key: value}, sort_keys=False).rstrip("\n").splitlines() if value else []
-    )
+    rendered = dump_yaml({key: value}).rstrip("\n").splitlines() if value else []
     if start is None:
         if not rendered:
             return text
@@ -52,7 +53,7 @@ def render_changes(text: str, updated: Mapping[str, Any]) -> str:
     split over lines) is written as a plain dump of ``updated`` instead.
     """
     try:
-        original = yaml.safe_load(text) if text.strip() else None
+        original = load_yaml(text) if text.strip() else None
     except yaml.YAMLError:
         original = None
     if not isinstance(original, dict):
@@ -66,7 +67,7 @@ def render_changes(text: str, updated: Mapping[str, Any]) -> str:
         return _dump(updated)
     result = "\n".join(edited).rstrip("\n") + "\n"
     try:
-        if yaml.safe_load(result) == dict(updated):
+        if load_yaml(result) == dict(updated):
             return result
     except yaml.YAMLError:
         pass
@@ -78,11 +79,11 @@ class _CannotEdit(Exception):
 
 
 def _dump(value: Mapping[str, Any]) -> str:
-    return yaml.safe_dump(dict(value), sort_keys=False)
+    return dump_yaml(dict(value))
 
 
 def _render(key: str, value: Any, indent: int) -> list[str]:
-    rendered = yaml.safe_dump({key: value}, sort_keys=False).rstrip("\n").splitlines()
+    rendered = dump_yaml({key: value}).rstrip("\n").splitlines()
     return [" " * indent + line for line in rendered]
 
 
@@ -91,7 +92,7 @@ def _parse_key(line: str) -> tuple[int, str] | None:
     if match is None:
         return None
     try:
-        key = yaml.safe_load(match["key"])
+        key = load_yaml(match["key"])
     except yaml.YAMLError:
         return None
     return len(match["indent"]), str(key)

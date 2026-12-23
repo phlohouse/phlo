@@ -4,11 +4,60 @@
 from __future__ import annotations
 
 import argparse
+import re
 import shlex
 import subprocess
 import sys
+from pathlib import Path
 
 import select_ci
+
+_SCANS_THE_REPOSITORY = re.compile(r"\.r?glob\(")
+
+
+def module_names(path: str) -> set[str]:
+    """Return the ways a test names the module in a changed source file."""
+    parts = Path(path).with_suffix("").parts
+    if not path.endswith(".py") or "src" not in parts:
+        return set()
+    module = [part for part in parts[parts.index("src") + 1 :] if part != "__init__"]
+    return {".".join(module)} if module else set()
+
+
+def nearest_tests(paths: set[str], root: Path = select_ci.ROOT) -> list[str]:
+    """Return the test files most likely to fail for these changes, for a quick first run.
+
+    They are the changed test files, the tests that name a changed module or script, and
+    the tests that scan the whole repository for forbidden patterns. This only decides
+    what runs first: a change can break any other test, so CI always runs all of them.
+    """
+    exact = {name for path in paths for name in module_names(path)}
+    patterns = []
+    for name in exact:
+        parent, _, last = name.rpartition(".")
+        patterns.append(rf"\b{re.escape(name)}\b")
+        if parent:
+            imported = rf"from {re.escape(parent)} import (?:\([^)]*|[^\n]*)\b{re.escape(last)}\b"
+            patterns.append(imported)
+    for path in paths:
+        if path.startswith("scripts/") and path.endswith(".py"):
+            patterns.append(rf"\b{re.escape(Path(path).stem)}\b")
+        elif not path.endswith((".py", ".md")):
+            patterns.append(re.escape(Path(path).name))
+    named = re.compile("|".join(patterns)) if patterns else None
+    selected = []
+    for file in sorted(
+        [*root.glob("tests/**/test_*.py"), *root.glob("packages/*/tests/**/test_*.py")]
+    ):
+        name = file.relative_to(root).as_posix()
+        source = file.read_text(encoding="utf-8")
+        if (
+            name in paths
+            or (named and named.search(source))
+            or (name.startswith("tests/") and _SCANS_THE_REPOSITORY.search(source))
+        ):
+            selected.append(name)
+    return selected
 
 
 def commands(selection: dict[str, object]) -> list[list[str]]:
@@ -82,12 +131,32 @@ def commands(selection: dict[str, object]) -> list[list[str]]:
     return checks
 
 
+def quick_commands(selection: dict[str, object], paths: set[str]) -> list[list[str]]:
+    """Return the checks that find most mistakes within a few minutes."""
+    checks: list[list[str]] = []
+    if selection["python"]:
+        checks.append(["make", "lint-python", "format-python", "typecheck-python"])
+    if selection["docs"]:
+        checks.append(["python3", "scripts/check_markdown_links.py"])
+        checks.append(["python3", "scripts/release_changes_transformer.py", "--check"])
+    if selection["python"] and (tests := nearest_tests(paths)):
+        pytest = ["uv", "run", "--locked", "pytest", "-m", "not integration", "-n", "auto"]
+        checks.append([*pytest, "--dist", "worksteal", "--timeout=300", "-q", *tests])
+    return checks
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default="origin/main")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--quick",
+        action="store_true",
+        help="run only linting, typing and the tests nearest to the change, and leave the rest to CI",
+    )
     args = parser.parse_args()
-    selection = select_ci.select(select_ci.git_paths(args.base, working_tree=True))
+    paths = select_ci.git_paths(args.base, working_tree=True)
+    selection = select_ci.select(paths)
     print(
         "Selected: "
         + ", ".join(
@@ -104,7 +173,7 @@ def main() -> None:
         + "Local success is not CI acceptance. No Docker or scanners are provisioned.",
         flush=True,
     )
-    for command in commands(selection):
+    for command in quick_commands(selection, paths) if args.quick else commands(selection):
         print("$ " + shlex.join(command), flush=True)
         if not args.dry_run:
             subprocess.run(command, cwd=select_ci.ROOT, check=True)

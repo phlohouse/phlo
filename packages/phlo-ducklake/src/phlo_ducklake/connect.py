@@ -10,9 +10,10 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from typing import cast
+from typing import Any, cast
 from urllib.parse import quote
 
+from phlo.config.env import use_project_root
 from phlo.connect import ConnectContext, ConnectCredential, ConnectEndpoint, secret_ref
 
 from phlo_ducklake.settings import DuckLakeSettings
@@ -41,11 +42,27 @@ def _uses_ducklake(config: Mapping[str, object]) -> bool:
     return cast(Mapping[str, object], defaults).get("table_store") == "ducklake"
 
 
-def _has_own_keys(context: ConnectContext) -> bool:
-    return any(
-        name in context.env
-        for name in ("DUCKLAKE_S3_ACCESS_KEY_ID", "DUCKLAKE_S3_SECRET_ACCESS_KEY")
-    )
+_SECRET_FIELDS = frozenset({"s3_access_key_id", "s3_secret_access_key"})
+
+
+def _settings(context: ConnectContext) -> DuckLakeSettings:
+    """The settings the project's own processes use, its secrets included.
+
+    A catalogue address with a password and a bucket's keys are secrets, which
+    ``context.env`` leaves out. The recipe names them or hides the password; it
+    never prints them. ``context.env`` fills in only what no project file sets.
+    """
+    with use_project_root(context.project_root):
+        stored = DuckLakeSettings()
+        given: dict[str, Any] = {
+            field: context.env[field.upper()]
+            for field in DuckLakeSettings.model_fields
+            if field not in stored.model_fields_set | _SECRET_FIELDS
+            and context.env.get(field.upper())
+        }
+        settings = DuckLakeSettings(**given)
+    settings._lake_root = context.project_root
+    return settings
 
 
 def _project_database(context: ConnectContext) -> str:
@@ -65,20 +82,11 @@ class DuckLakeConnectEndpoint:
     def describe(self, context: ConnectContext) -> ConnectEndpoint | None:
         if not _uses_ducklake(context.config):
             return None
-        settings = DuckLakeSettings(
-            ducklake_catalog=context.env.get("DUCKLAKE_CATALOG", ""),
-            ducklake_data_path=context.env.get("DUCKLAKE_DATA_PATH", ""),
-            ducklake_catalog_name=context.env.get("DUCKLAKE_CATALOG_NAME") or "lake",
-            ducklake_metadata_schema=context.env.get("DUCKLAKE_METADATA_SCHEMA", ""),
-            ducklake_s3_endpoint=context.env.get("DUCKLAKE_S3_ENDPOINT", ""),
-            ducklake_s3_region=context.env.get("DUCKLAKE_S3_REGION", ""),
-            ducklake_s3_url_style=context.env.get("DUCKLAKE_S3_URL_STYLE", ""),
-            ducklake_s3_credential_chain=context.env.get("DUCKLAKE_S3_CREDENTIAL_CHAIN", "")
-            .strip()
-            .lower()
-            in {"1", "true", "yes", "on"},
+        settings = _settings(context)
+        own_keys = bool(
+            settings.ducklake_s3_access_key_id
+            or settings.ducklake_s3_secret_access_key.get_secret_value()
         )
-        settings._lake_root = context.project_root
         warnings = [_FILES]
         if settings.in_project_database:
             backend, location = "postgres", _project_database(context)
@@ -108,7 +116,7 @@ class DuckLakeConnectEndpoint:
                 properties[f"s3_{key}"] = str(value).lower() if isinstance(value, bool) else value
             if settings.ducklake_s3_credential_chain:
                 properties["s3_provider"] = "credential_chain"
-            elif not _has_own_keys(context) and (access := settings.bundled_access(data_path)):
+            elif not own_keys and (access := settings.bundled_access(data_path)):
                 properties["storage_address"] = "stack"
                 credential = ConnectCredential(
                     sign_in="access_key",
@@ -117,7 +125,7 @@ class DuckLakeConnectEndpoint:
                     secret=access.secret_name,
                 )
             else:
-                prefix = "DUCKLAKE_S3_" if _has_own_keys(context) else "S3_"
+                prefix = "DUCKLAKE_S3_" if own_keys else "S3_"
                 secret = f"{prefix}SECRET_ACCESS_KEY"
                 properties["s3_key_id_secret"] = f"{prefix}ACCESS_KEY_ID"
                 credential = ConnectCredential(

@@ -22,7 +22,11 @@ jobs:
   select:
     name: rehearsal / select
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 65
+    permissions:
+      contents: read
+      actions: read
+      checks: read
     outputs:
       run: ${{ steps.select.outputs.run }}
     steps:
@@ -60,12 +64,19 @@ jobs:
           changed="$(git diff --name-only HEAD^1 HEAD)"
           # Of the service files, only those of packages the release images or a
           # default project install: the rehearsal starts no other service.
-          pattern='^(\.github/workflows/(release-|build-)|\.github/actions/|scripts/(release_|github_api|check_published_extras|generated_image_matrix|golden_path_common|run_golden_path)|security/container-waivers\.yml|relx\.toml|registry/support/|.*Dockerfile[^/]*$|packages/phlo-(airflow|api|dagster|dbos|minio|nessie|oauth2-proxy|observatory|observe-plugin|postgres|trino)/.*service\.yaml$)'
+          pattern='^(\.github/workflows/(release-|build-)|\.github/actions/report-red-run/|scripts/(release_|github_api|check_published_extras|generated_image_matrix|golden_path_common|run_golden_path)|security/container-waivers\.yml|relx\.toml|registry/support/|.*Dockerfile[^/]*$|packages/phlo-(airflow|api|dagster|dbos|minio|nessie|oauth2-proxy|observatory|observe-plugin|postgres|trino)/.*service\.yaml$)'
           if grep -Eq "$pattern" <<< "$changed"; then
             echo 'run=true' >> "$GITHUB_OUTPUT"
           else
             echo 'run=false' >> "$GITHUB_OUTPUT"
           fi
+      # Leave the runners to the checks a merge waits for (see optional-checks.yml).
+      - name: Wait for the required checks to finish
+        if: github.event_name == 'pull_request' && steps.select.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/wait_for_required_check.py "$HEAD_SHA"
 
   build:
     needs: select

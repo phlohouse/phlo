@@ -15,7 +15,7 @@ Example:
 Commands:
     list: List all Iceberg tables in the catalog.
     inspect: Show detailed table metadata including schema and properties.
-    history: Show table snapshot history with operation details.
+    history: Show the versions of a table, from Nessie's commit log.
 
 """
 
@@ -23,12 +23,17 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
+from itertools import islice
+from typing import Any
 
 import click
+from phlo.capabilities import TableVersion
 from phlo.cli.output import user_error
 from phlo.logging import get_logger
 from rich.console import Console
 from rich.table import Table
+
+from phlo_nessie.resource import NessieResource
 
 console = Console()
 err_console = Console(stderr=True)
@@ -44,6 +49,35 @@ def _local_time(epoch_ms: int) -> str:
     """A snapshot's epoch milliseconds as the reader's local time."""
     moment = datetime.fromtimestamp(epoch_ms / 1000, UTC).astimezone()
     return moment.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _version_details(table: Any, version: TableVersion) -> dict[str, Any]:
+    """What the snapshot of one committed version did, read from its own metadata file.
+
+    Maintenance deletes metadata files past the retention window. The commit is
+    still history then, so it is listed without the details only the file had.
+    """
+    from pyiceberg.serializers import FromInputFile
+
+    snapshot = None
+    try:
+        metadata = FromInputFile.table_metadata(table.io.new_input(version.metadata_location))
+        snapshot = metadata.snapshot_by_id(version.snapshot_id)
+    except FileNotFoundError:
+        logger.info("nessie_catalog_history_metadata_expired", commit=version.commit)
+    committed_ms = int(version.committed_at.timestamp() * 1000) if version.committed_at else 0
+    summary = (snapshot.summary if snapshot else None) or {}
+    operation = summary.get("operation", "" if snapshot else "expired")
+    return {
+        "id": version.snapshot_id,
+        "commit": version.commit,
+        "timestamp": committed_ms,
+        # pyiceberg gives an enum here, whose str() names the class.
+        "operation": getattr(operation, "value", operation),
+        "added_files": summary.get("added-data-files") or "0",
+        "removed_files": summary.get("deleted-data-files") or "0",
+        "rows": summary.get("total-records"),
+    }
 
 
 def _schema_field_display(field) -> tuple[str, str, str]:
@@ -320,7 +354,7 @@ def describe(table_name: str, ref: str, output_json: bool) -> None:
 
 @catalog.command()
 @click.argument("table_name")
-@click.option("--limit", type=int, default=10, help="Number of snapshots to show")
+@click.option("--limit", type=click.IntRange(min=1), default=10, help="Number of versions to show")
 @click.option("--ref", default="main", help="Nessie branch/tag reference")
 @click.option(
     "--json",
@@ -330,7 +364,15 @@ def describe(table_name: str, ref: str, output_json: bool) -> None:
     help="Return a structured result.",
 )
 def history(table_name: str, limit: int, ref: str, output_format: str) -> None:
-    """Show table snapshot history."""
+    """Show the versions of a table, newest first.
+
+    Each write makes a version. To read an old one, make a branch at its commit.
+
+    Examples:
+        phlo tables history raw.events
+        phlo branch create dev --from main@d765dd89
+
+    """
     logger.info(
         "nessie_catalog_history_requested",
         table_name=table_name,
@@ -359,22 +401,8 @@ def history(table_name: str, limit: int, ref: str, output_format: str) -> None:
                 run=f"phlo tables list --ref {ref}",
             ) from exc
 
-        snapshots = []
-        for snapshot in table.snapshots():
-            summary = snapshot.summary or {}
-            operation = summary.get("operation", "")
-            snapshots.append(
-                {
-                    "id": snapshot.snapshot_id,
-                    "timestamp": snapshot.timestamp_ms,
-                    # pyiceberg gives an enum here, whose str() names the class.
-                    "operation": getattr(operation, "value", operation),
-                    "added_files": summary.get("added-data-files") or "0",
-                    "removed_files": summary.get("deleted-data-files") or "0",
-                }
-            )
-
-        snapshots = sorted(snapshots, key=lambda x: x["timestamp"], reverse=True)[:limit]
+        versions = islice(NessieResource().table_versions(table_name, ref=ref), limit)
+        snapshots = [_version_details(table, version) for version in versions]
 
         if output_format == "json":
             logger.info(
@@ -387,20 +415,22 @@ def history(table_name: str, limit: int, ref: str, output_format: str) -> None:
             click.echo(json.dumps(snapshots, indent=2))
             return
 
-        table_out = Table(title=f"Snapshot History: {table_name} (ref: {ref})")
-        table_out.add_column("Snapshot ID", style="cyan")
-        table_out.add_column("Written", style="green")
+        table_out = Table(title=f"History: {table_name} (ref: {ref})")
+        table_out.add_column("Commit", style="cyan", no_wrap=True)
+        table_out.add_column("Written", style="green", no_wrap=True)
         table_out.add_column("Operation")
         table_out.add_column("Added Files")
         table_out.add_column("Removed Files")
+        table_out.add_column("Rows", justify="right")
 
         for s in snapshots:
             table_out.add_row(
-                str(s["id"]),
+                str(s["commit"])[:8],
                 _local_time(int(s["timestamp"])),
                 str(s["operation"]),
                 str(s["added_files"]),
                 str(s["removed_files"]),
+                str(s["rows"] or ""),
             )
 
         logger.info(

@@ -23,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 from phlo.semantic.errors import SemanticDefinitionError
 from phlo.semantic.expressions import column_names
+from phlo.yaml_reader import load_yaml
 
 SEMANTIC_DIRECTORY = "semantic"
 NAME_PATTERN = r"^[a-z][a-z0-9_]{0,62}$"
@@ -339,7 +340,7 @@ def load_semantic_layer(project_root: Path) -> SemanticLayer | None:
     for path in files:
         relative = path.relative_to(project_root).as_posix()
         try:
-            raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+            raw = load_yaml(path.read_text(encoding="utf-8")) or {}
         except yaml.YAMLError as exc:
             raise SemanticDefinitionError(f"{relative}: not valid YAML: {exc}") from exc
         if not isinstance(raw, Mapping):

@@ -10,7 +10,12 @@ from collections.abc import Mapping
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 from pydantic_settings.sources import EnvSettingsSource
 
-from phlo.config.env import project_env_files, resolve_project_root, use_project_root
+from phlo.config.env import (
+    parse_project_config_env,
+    project_env_files,
+    resolve_project_root,
+    use_project_root,
+)
 from phlo.config.project_secrets import (
     ProjectSecretsError,
     is_managed,
@@ -41,21 +46,40 @@ class ProjectSecretsSettingsSource(EnvSettingsSource):
             # missing and fails closed; commands that hand credentials to
             # services read the store directly and name the missing key.
             return {}
-        values: dict[str, str | None] = {}
-        for key, value in secrets.items():
-            if self.env_ignore_empty and value == "":
-                continue
-            parsed = None if value == self.env_parse_none_str else value
-            values[key if self.case_sensitive else key.lower()] = parsed
-        return values
+        return _settings_values(self, secrets)
+
+
+class ProjectConfigSettingsSource(EnvSettingsSource):
+    """The ``env:`` block of the project's ``phlo.yaml``.
+
+    ``phlo services init`` copies the block into ``.phlo/.env``, but a project
+    that needs no services never runs it. Read last, so the generated files win,
+    as they do in ``load_project_env``.
+    """
+
+    def _load_env_vars(self) -> Mapping[str, str | None]:
+        return _settings_values(
+            self, parse_project_config_env(resolve_project_root() / "phlo.yaml")
+        )
+
+
+def _settings_values(source: EnvSettingsSource, values: Mapping[str, str]) -> dict[str, str | None]:
+    """Return ``values`` as ``source`` would read them from the process environment."""
+    result: dict[str, str | None] = {}
+    for key, value in values.items():
+        if source.env_ignore_empty and value == "":
+            continue
+        parsed = None if value == source.env_parse_none_str else value
+        result[key if source.case_sensitive else key.lower()] = parsed
+    return result
 
 
 class BaseConfig(BaseSettings):
     """Base configuration class with common settings for all config domains.
 
     Standardized foundation for all Phlo configuration classes: loads
-    environment variables from `.phlo/.env` and `.phlo/.env.local` with
-    case-insensitive matching, ignoring extra fields. Project env files
+    environment variables, the project's secrets, `.phlo/.env` and the `env:`
+    block of `phlo.yaml` with case-insensitive matching, ignoring extra fields. Project env files
     are selected per instance via ``_project_root``.
 
     Example:
@@ -97,11 +121,12 @@ class BaseConfig(BaseSettings):
         dotenv_settings: PydanticBaseSettingsSource,
         file_secret_settings: PydanticBaseSettingsSource,
     ) -> tuple[PydanticBaseSettingsSource, ...]:
-        """Insert the decrypted project secrets between the environment and dotenv layers."""
+        """Add the project's decrypted secrets, and the ``env:`` block of its ``phlo.yaml``."""
         return (
             init_settings,
             env_settings,
             ProjectSecretsSettingsSource(settings_cls),
             dotenv_settings,
+            ProjectConfigSettingsSource(settings_cls),
             file_secret_settings,
         )

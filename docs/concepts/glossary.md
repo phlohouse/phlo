@@ -1,12 +1,10 @@
 # Domain glossary
 
-Phlo's core nouns, what each one means, and how they contain or refer to each
-other. Code, API models, CLI output, and Observatory labels should use these
-words in these senses. [ADR 0052](../architecture/decisions/0052-domain-vocabulary.md)
-records the decision; the [reference glossary](../reference/glossary.md) covers
-tool names and secondary terms.
+What Phlo means by its main words: project, workflow, asset, table, job, run and Dataset. They are easy to mix up, and the docs, the commands and Observatory all use them in exactly this way.
 
-## How the nouns fit together
+For the names of tools and other terms, see the [reference glossary](../reference/glossary.md). The decision behind these words is in [ADR 0052](../architecture/decisions/0052-domain-vocabulary.md).
+
+## How they fit together
 
 ```text
 project

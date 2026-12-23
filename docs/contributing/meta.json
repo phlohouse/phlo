@@ -5,6 +5,8 @@
     "verification-matrix",
     "quality-performance",
     "orchestration-performance",
-    "ci"
+    "ci",
+    "observatory-api-image",
+    "upgrade-acceptance"
   ]
 }

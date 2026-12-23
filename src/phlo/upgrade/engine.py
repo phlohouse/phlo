@@ -35,7 +35,6 @@ from importlib.metadata import version as installed_version
 from pathlib import Path
 from typing import Any, Protocol
 
-import yaml
 from packaging.version import InvalidVersion, Version
 
 from phlo.config.project import read_older_format_in_memory
@@ -51,6 +50,7 @@ from phlo.upgrade.migrations import (
     discover_reloads,
 )
 from phlo.upgrade.paths import untested_upgrade_path
+from phlo.yaml_reader import load_yaml
 
 SCHEMA_VERSION = 4
 UPGRADES_DIR = Path(".phlo") / "upgrades"
@@ -1112,7 +1112,7 @@ def _services_to_start(root: Path, running: Sequence[str]) -> list[str]:
     if running:
         return list(running)
     path = root / ".phlo" / "docker-compose.yml"
-    compose = yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    compose = load_yaml(path.read_text(encoding="utf-8")) if path.is_file() else {}
     definitions = compose.get("services", {}) if isinstance(compose, dict) else {}
     return sorted(name for name, spec in definitions.items() if not (spec or {}).get("profiles"))
 
@@ -1395,7 +1395,7 @@ class ComposeStack:
     def _project_name(self) -> str:
         from phlo.infrastructure.utils import compose_project_name
 
-        config = yaml.safe_load((self.root / "phlo.yaml").read_text(encoding="utf-8")) or {}
+        config = load_yaml((self.root / "phlo.yaml").read_text(encoding="utf-8")) or {}
         return compose_project_name(config.get("name") or self.root.name)
 
     def _containers(self):
@@ -1414,7 +1414,7 @@ class ComposeStack:
         return tuple(sorted({item.service for item in statuses}))
 
     def profiles_for(self, services: Sequence[str]) -> tuple[str, ...]:
-        compose = yaml.safe_load(
+        compose = load_yaml(
             (self.root / ".phlo" / "docker-compose.yml").read_text(encoding="utf-8")
         )
         definitions = compose.get("services", {}) if isinstance(compose, dict) else {}

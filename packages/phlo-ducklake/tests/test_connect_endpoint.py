@@ -158,3 +158,24 @@ def test_a_lake_in_the_stacks_own_store_names_that_stores_secret(
     assert "SECRET '{{secret:OUTSIDE_KEY}}'" in snippet
     assert "ENDPOINT 'lake.example:18333'" in snippet
     assert "localhost:8333" not in snippet
+
+
+def test_a_catalogue_and_keys_kept_as_project_secrets_are_described(tmp_path: Path) -> None:
+    secrets = tmp_path / ".phlo" / "secrets" / ".env"
+    secrets.parent.mkdir(parents=True)
+    secrets.write_text(
+        "DUCKLAKE_CATALOG=postgres:postgresql://lake:hunter2@db:5432/lake\n"
+        "DUCKLAKE_S3_ACCESS_KEY_ID=key-id\n"
+        "DUCKLAKE_S3_SECRET_ACCESS_KEY=key-secret\n",
+        encoding="utf-8",
+    )
+    context = ConnectContext(
+        project_root=tmp_path,
+        config=DUCKLAKE,
+        env={"DUCKLAKE_CATALOG": "sqlite:old.sqlite", "DUCKLAKE_DATA_PATH": "s3://bucket/lake/"},
+    )
+    endpoint = DuckLakeConnectEndpoint().describe(context)
+    assert endpoint is not None
+    assert endpoint.url == "ducklake:postgres:postgresql://lake:***@db:5432/lake"
+    assert endpoint.credential.secret == "DUCKLAKE_S3_SECRET_ACCESS_KEY"
+    assert "key-secret" not in repr(endpoint)

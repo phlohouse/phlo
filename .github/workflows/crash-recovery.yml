@@ -12,10 +12,6 @@ on:
       only:
         description: Run only scenarios whose name contains this text (empty for all)
         default: ""
-  pull_request:
-    paths:
-      - scripts/benchmarks/crash_recovery.py
-      - .github/workflows/crash-recovery.yml
 
 permissions:
   contents: read

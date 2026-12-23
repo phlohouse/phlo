@@ -66,7 +66,8 @@ conversion, and ingestion. They do not claim complete external-service coverage.
 
 ### Parallel integration contracts
 
-CI runs the storage contracts and two API groups on separate runners. The API
+CI runs the storage contracts and two API groups on separate runners. The storage
+suites run two at a time, each in its own process with its own report. The API
 partition keeps module fixtures together and includes newly added API integration
 tests in the `api-contracts` group automatically. That group uses two loadscope
 workers because its modules own independent containers and ports. The PostgreSQL

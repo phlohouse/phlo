@@ -97,8 +97,8 @@ def test_support_status_exit_codes(
 
 def test_compatible_alpha_is_not_production_ready(monkeypatch) -> None:
     class Distribution:
-        metadata = {"Name": "phlo"}
-        version = "0.12.1"
+        def read_text(self, _filename: str) -> str:
+            return "Metadata-Version: 2.4\nName: phlo\nVersion: 0.12.1\n\nVersion: described\n"
 
     monkeypatch.setattr(
         "phlo.capabilities.support_status.load_support_manifest",
@@ -112,9 +112,7 @@ def test_compatible_alpha_is_not_production_ready(monkeypatch) -> None:
             "gates": {"status": {"security": "blocked"}},
         },
     )
-    monkeypatch.setattr(
-        "phlo.capabilities.support_status.metadata.distributions", lambda: [Distribution()]
-    )
+    monkeypatch.setattr("phlo.installed_packages.metadata.distributions", lambda: [Distribution()])
 
     status = support_status()
 

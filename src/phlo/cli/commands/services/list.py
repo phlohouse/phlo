@@ -18,6 +18,7 @@ from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import json_envelope, user_error
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
+from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 
@@ -148,7 +149,7 @@ def _load_service_config(config_file: Path) -> tuple[dict, dict]:
         return {}, {}
     try:
         with config_file.open() as config_stream:
-            existing_config = yaml.safe_load(config_stream) or {}
+            existing_config = load_yaml(config_stream) or {}
         if not isinstance(existing_config, dict):
             raise user_error(
                 f"{config_file} must contain a top-level mapping.",

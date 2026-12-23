@@ -11,11 +11,6 @@ on:
       scale:
         description: Workload multiplier (budgets apply only at 1)
         default: "1"
-  pull_request:
-    paths:
-      - scripts/benchmarks/scale_envelope.py
-      - scripts/benchmarks/scale-envelope.json
-      - .github/workflows/scale-benchmark.yml
 
 permissions:
   contents: read

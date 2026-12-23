@@ -509,13 +509,12 @@ def schedule_status(output_json: bool) -> None:
 
 def _set_backup_setting(key: str, value: Any) -> None:
     """Set (or with None remove) ``backup.<key>`` in phlo.yaml, validating the result."""
-    import yaml
-
     from phlo.config_schema import BackupConfig
+    from phlo.yaml_reader import load_yaml
 
     path = Path.cwd() / "phlo.yaml"
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
-    config = yaml.safe_load(text) or {}
+    config = load_yaml(text) or {}
     if not isinstance(config, dict):
         raise click.ClickException("phlo.yaml is not a mapping")
     block = dict(config.get("backup") or {})
@@ -533,12 +532,11 @@ def pitr_group() -> None:
 
 
 def _apply_pitr(enabled: bool, output_json: bool) -> dict[str, Any]:
-    import yaml
-
     from phlo.backup.stack import ComposeStack, StackError
     from phlo.cli.commands.services.utils import _regenerate_compose
     from phlo.plugins.compose.backup import pitr_capable
     from phlo.plugins.discovery.services import ServiceDiscovery
+    from phlo.yaml_reader import load_yaml
 
     discovery = ServiceDiscovery()
     capable = pitr_capable(list(discovery.discover().values()))
@@ -547,7 +545,7 @@ def _apply_pitr(enabled: bool, output_json: bool) -> dict[str, Any]:
             "no installed service can archive its write-ahead log for point-in-time recovery"
         )
     _set_backup_setting("pitr", True if enabled else None)
-    config = yaml.safe_load((Path.cwd() / "phlo.yaml").read_text(encoding="utf-8")) or {}
+    config = load_yaml((Path.cwd() / "phlo.yaml").read_text(encoding="utf-8")) or {}
     phlo_dir = Path.cwd() / ".phlo"
     _regenerate_compose(discovery, config, phlo_dir)
     stack = ComposeStack(Path.cwd())

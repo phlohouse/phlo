@@ -1,6 +1,6 @@
 # Test a project
 
-Most mistakes in a pipeline can be caught before it touches the stack: a wrong column, a lost page, a check that never fires. This guide tests the project from [Build your first pipeline](../getting-started/first-pipeline.md) in a second or two, without Docker, and then runs the same tests in CI.
+You can find most mistakes before you load anything: a wrong column, a missing page of results, a check that never fails. This guide adds tests to the project from [Build your first pipeline](../getting-started/first-pipeline.md). They run in seconds and do not need Docker.
 
 ## 1. Test what an asset returns
 
@@ -119,9 +119,9 @@ jobs:
 
 Mark a test `integration` when it needs the running stack, and leave it out of the CI job above.
 
-## Test with stand-ins for the stack
+## Test code that queries the lakehouse
 
-`uv add --dev phlo-testing` adds mocks for the services an asset may use, such as `MockIcebergCatalog` and `MockTrinoResource`, and `test_asset_execution`, which runs an asset against them. Reach for them when your own code talks to the catalog or the query engine. For an asset that only returns rows, calling the function is simpler.
+If your function itself reads a table or runs a query, add `phlo-testing` with `uv add --dev phlo-testing`. It has fake versions of these services, such as `MockIcebergCatalog` and `MockTrinoResource`, and `test_asset_execution` runs an asset against them. If your function only returns rows, you do not need this.
 
 ## Related
 

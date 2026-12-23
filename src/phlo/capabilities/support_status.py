@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import json
 import re
-from importlib import metadata, resources
+from importlib import resources
 from typing import Any
+
+from phlo.installed_packages import installed_packages
 
 
 def _normalize(name: str) -> str:
@@ -44,11 +46,7 @@ def support_status() -> dict[str, Any]:
             "gates": {},
         }
 
-    distributions = {
-        _normalize(distribution.metadata["Name"]): distribution.version
-        for distribution in metadata.distributions()
-        if "Name" in distribution.metadata
-    }
+    distributions = {_normalize(name): version for name, version in installed_packages().items()}
     expected_packages = manifest["release_set"]["packages"]
     expected_names = {_normalize(item["name"]) for item in expected_packages}
     items = []

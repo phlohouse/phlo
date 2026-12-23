@@ -111,10 +111,10 @@ jobs:
           name: provider-wheelhouse
           path: provider-wheelhouse
 
-      # Every stack needs MinIO, and compiling it next to this shard's own images is
-      # slower than all of them. Shard 0 builds it from the installed package.
-      - name: Build the MinIO image this shard's services depend on
-        if: matrix.docker-shard != 0
+      # Every stack needs MinIO, and compiling it takes longer than all other images
+      # together. This build reuses the compilation Nightly cached; the verification
+      # accepts it only for build files identical to the installed package's.
+      - name: Build the MinIO image
         uses: ./.github/actions/build-minio-image
         with:
           image: phlo-minio:checkout
@@ -122,8 +122,6 @@ jobs:
       - name: Verify installed provider artifacts
         id: installed_provider_artifacts
         shell: bash
-        env:
-          PREBUILT: ${{ matrix.docker-shard != 0 && 'minio=phlo-minio:checkout' || '' }}
         run: |
           mkdir -p provider-artifacts
           python3 scripts/verify_installed_provider_artifacts.py \
@@ -133,7 +131,7 @@ jobs:
             --include-docker-health \
             --docker-shard-index ${{ matrix.docker-shard }} \
             --docker-shard-count 2 \
-            ${PREBUILT:+--prebuilt-image "$PREBUILT"} \
+            --prebuilt-image minio=phlo-minio:checkout=packages/phlo-minio/src/phlo_minio \
             --output provider-artifacts/installed-provider-artifacts.json
 
       - name: Upload installed provider artifact evidence

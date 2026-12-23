@@ -1,6 +1,6 @@
 # Add quality checks
 
-Phlo can check data at two moments: while a batch is still in memory, before anything is written, and after the write, by querying the table. This guide adds both to the `dlt_events` asset from [Build your first pipeline](../getting-started/first-pipeline.md), then makes each one fail so that you know what failure looks like.
+Phlo can check new rows before it writes them, and check the table afterwards. This guide adds both to the `dlt_events` asset from [Build your first pipeline](../getting-started/first-pipeline.md), then makes each one fail so that you know what failure looks like.
 
 | You want to | Use | Runs |
 | --- | --- | --- |
@@ -135,7 +135,9 @@ Remove the row before you continue. In Dagster at `http://localhost:10006`, the 
 | Schema and `quality_checks` | `strict_validation=True` on the decorator (the default) | `strict_validation=False` |
 | `@phlo.quality.rules` | `blocking=True` (the default) | `blocking=False` |
 
-Block when a consumer would be wrong to use the data, and warn when a person should look. A blocking rule on the stored table fails after the rows are written. To keep such rows out of the published table as well, use [write-audit-publish](../concepts/write-audit-publish.md), which publishes a run only once its checks pass.
+Stop the run when nobody should use the data. Warn when someone should take a look.
+
+Checks on the stored table run after the rows are written, so a failure stops later steps but the bad rows are already there. To keep them out as well, use [write-audit-publish](../concepts/write-audit-publish.md). It writes to a private copy and publishes that only when the checks pass.
 
 ## Related
 

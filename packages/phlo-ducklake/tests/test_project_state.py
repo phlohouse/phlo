@@ -49,3 +49,12 @@ def test_remote_catalogue_and_data_are_not_project_files(
 def test_registered_as_project_state() -> None:
     names = {item.name: item.value for item in entry_points(group="phlo.project_state")}
     assert names["ducklake"] == "phlo_ducklake.project_state:state_paths"
+
+
+def test_a_new_pond_is_described_before_it_has_a_database_password(project: Path) -> None:
+    config = project / "phlo.yaml"
+    config.write_text(
+        config.read_text(encoding="utf-8") + "\nenv:\n  DUCKLAKE_CATALOG: postgres\n",
+        encoding="utf-8",
+    )
+    assert state_paths(project) == (".phlo/ducklake/data",)

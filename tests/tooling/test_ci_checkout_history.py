@@ -37,7 +37,9 @@ def _commit(root, message):
 
 
 @pytest.fixture
-def history(tmp_path):
+def history(tmp_path, monkeypatch):
+    # A machine can limit git to HTTPS remotes; the remote here is a local folder.
+    monkeypatch.setenv("GIT_ALLOW_PROTOCOL", "file")
     source = tmp_path / "source"
     source.mkdir()
     _git(source, "init", "-q", "--initial-branch=main")

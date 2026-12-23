@@ -14,14 +14,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Any
 
-import yaml
-
 from phlo.infrastructure.container_backend import (
     ContainerBackend,
     select_container_backend,
     wait_for_healthy_services,
 )
 from phlo.infrastructure.utils import compose_project_name
+from phlo.yaml_reader import load_yaml
 
 POSTGRES_SERVICE = "postgres"
 _ALL_PROFILES = ("*",)
@@ -67,7 +66,7 @@ def _read_project_name(project_dir: Path) -> str:
     config_path = project_dir / "phlo.yaml"
     name: Any = None
     if config_path.is_file():
-        loaded = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
+        loaded = load_yaml(config_path.read_text(encoding="utf-8")) or {}
         if isinstance(loaded, dict):
             name = loaded.get("name")
     return compose_project_name(name or project_dir.name)
@@ -77,7 +76,7 @@ def _read_backend_name(project_dir: Path) -> str | None:
     config_path = project_dir / "phlo.yaml"
     if not config_path.is_file():
         return None
-    loaded = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
+    loaded = load_yaml(config_path.read_text(encoding="utf-8")) or {}
     infrastructure = loaded.get("infrastructure") if isinstance(loaded, dict) else None
     if isinstance(infrastructure, dict):
         value = infrastructure.get("container_backend")

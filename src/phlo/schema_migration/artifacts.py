@@ -19,10 +19,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 from phlo.capabilities.interfaces import SchemaMigrator
 from phlo.capabilities.specs import FieldSpec, NormalizedSchema, SchemaMigrationPlan
+from phlo.yaml_writer import dump_yaml
 
 CONTRACT_VERSION = 1
 MIGRATION_SCAFFOLD_VERSION = 1
@@ -211,7 +210,7 @@ def _write_scaffold_yaml(path: Path, payload: dict[str, Any], force: bool = Fals
     path.parent.mkdir(parents=True, exist_ok=True)
 
     temp_path = path.with_suffix(f"{path.suffix}.tmp")
-    temp_path.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
+    temp_path.write_text(dump_yaml(payload), encoding="utf-8")
     temp_path.replace(path)
 
 

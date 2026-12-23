@@ -239,7 +239,10 @@ typecheck-ts:
 check-changed:
 	python3 scripts/check_changed.py --base "$(BASE)"
 
-.PHONY: check-changed
+check-quick:
+	python3 scripts/check_changed.py --quick --base "$(BASE)"
+
+.PHONY: check-changed check-quick
 
 check:
 	@$(CHECK_CMD)

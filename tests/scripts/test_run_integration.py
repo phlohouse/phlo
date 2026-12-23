@@ -76,7 +76,7 @@ def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     results = []
     real_run = subprocess.run
 
-    def run_pytest(command, *, env, check):
+    def run_pytest(command, *, env, check, **_streams):
         child_env = dict(
             env,
             PYTHONPATH=str(ROOT),
@@ -235,8 +235,8 @@ def test_required_failure_still_runs_later_suite_and_retains_both_reports(worksp
     reports = _reports(workspace)
     assert set(reports) == {"first", "later"}
     assert len(reports["later"].findall(".//testcase")) == 1
-    assert workspace.results[0].returncode != 0
-    assert workspace.results[1].returncode == 0
+    # Suites run side by side and finish in either order.
+    assert sorted(result.returncode != 0 for result in workspace.results) == [False, True]
 
 
 @pytest.mark.parametrize("group", ["unknown", ""])

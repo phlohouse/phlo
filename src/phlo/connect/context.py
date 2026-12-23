@@ -14,10 +14,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
 
-import yaml
-
 from phlo.config.query_auth import project_query_auth_enabled
 from phlo.config.tls import project_tls_enabled
+from phlo.yaml_reader import load_yaml
 
 DEFAULT_HOST = "localhost"
 COMPOSE_FILE = Path(".phlo") / "docker-compose.yml"
@@ -177,7 +176,7 @@ def load_context(
     services: dict[str, Mapping[str, Any]] = {}
     compose = root / COMPOSE_FILE
     if compose.is_file():
-        document = yaml.safe_load(compose.read_text(encoding="utf-8")) or {}
+        document = load_yaml(compose.read_text(encoding="utf-8")) or {}
         declared = document.get("services") if isinstance(document, Mapping) else None
         if isinstance(declared, Mapping):
             services = {

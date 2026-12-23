@@ -26,6 +26,8 @@ from phlo.infrastructure.config import (
     load_infrastructure_config,
 )
 from phlo.logging import get_logger
+from phlo.yaml_reader import load_yaml
+from phlo.yaml_writer import dump_yaml
 
 console = Console()
 error_console = Console(stderr=True)
@@ -35,7 +37,7 @@ logger = get_logger(__name__)
 def _load_phlo_yaml(config_path: Path) -> dict:
     try:
         with config_path.open() as f:
-            return yaml.safe_load(f) or {}
+            return load_yaml(f) or {}
     except (OSError, yaml.YAMLError) as exc:
         logger.warning("config_yaml_invalid", path=str(config_path), error=str(exc))
         raise user_error("invalid phlo.yaml", details={"File": config_path, "Error": exc}) from exc
@@ -69,10 +71,8 @@ def show(output_json: bool = False):
         return
 
     config_dict = infra_config.model_dump(exclude_none=False)
-    yaml_output = yaml.dump(
+    yaml_output = dump_yaml(
         {"infrastructure": config_dict},
-        default_flow_style=False,
-        sort_keys=False,
     )
     syntax = Syntax(yaml_output, "yaml", theme="monokai", line_numbers=False)
     console.print("\n[bold]Effective Infrastructure Configuration:[/bold]\n")

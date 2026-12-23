@@ -892,10 +892,10 @@ def list_table_snapshots(
     catalog = get_catalog(ref=ref)
     table = catalog.load_table(table_name)
 
-    snapshots = sorted(table.snapshots(), key=lambda s: s.timestamp_ms, reverse=True)
+    from phlo_iceberg.table_history import table_snapshots
 
     results: list[dict] = []
-    for snap in snapshots[:limit]:
+    for snap in table_snapshots(table, table_name=table_name, ref=ref, limit=limit):
         results.append(
             {
                 "snapshot_id": snap.snapshot_id,
@@ -923,6 +923,8 @@ def rollback_table_to_snapshot(
 
     Returns a dict with the ``rolled_back_to`` snapshot ID.
     """
+    from phlo_iceberg.table_history import version_catalog
+
     _require_direct_write(ref)
     logger.info(
         "iceberg_table_rollback_started",
@@ -939,7 +941,16 @@ def rollback_table_to_snapshot(
             and table.metadata_location != expected_metadata_location
         ):
             raise StaleTableRevision("Table revision changed; refresh snapshot history.")
-        table.manage_snapshots().rollback_to_snapshot(snapshot_id).commit()
+        versions = version_catalog(table)
+        if versions is None or table.snapshot_by_id(snapshot_id) is not None:
+            table.manage_snapshots().rollback_to_snapshot(snapshot_id).commit()
+        else:
+            versions.restore_table_version(
+                table_name,
+                ref=ref,
+                snapshot_id=snapshot_id,
+                expected_metadata_location=table.metadata_location,
+            )
     except Exception as exc:
         logger.error(
             "iceberg_table_rollback_failed",

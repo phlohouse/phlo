@@ -52,12 +52,11 @@ You can also commit the file with git, or open it in JupyterLab or VS Code, wher
 
 ## What adding notebooks changes
 
-- Kernels, packages and schedules are turned on. To keep one off, set it to `0` in the `env:` block of `phlo.yaml`, for example `PHLO_NOTEBOOK_PACKAGES: "0"`, and run `phlo services init` again.
-- The API runs as one process, which kernels need.
-- Two secrets are generated: the token the API uses to reach the kernel service, and the key that signs schedules. `phlo secrets list` shows them.
+- Running Python, installing packages and schedules are turned on. To keep one off, set it to `0` in the `env:` block of `phlo.yaml`, for example `PHLO_NOTEBOOK_PACKAGES: "0"`, and run `phlo services init` again.
+- Phlo generates two more secrets, which you do not need to touch.
 - In local development, `dev_user` (or the local account, with `--auth`) may edit, run and query notebooks.
 
-With your own authorization setup, grant these on the environment:
+If you [decide yourself who may do what](secure-the-stack.md#decide-who-may-do-what), people need these permissions:
 
 | To | A person needs |
 | --- | --- |
@@ -69,15 +68,15 @@ With your own authorization setup, grant these on the environment:
 
 ## Which engine SQL cells use
 
-Cells use the engine set in `capabilities.defaults.query_engine`, or the only one installed. They always take its read-only path:
+Cells use your project's query engine, and can only read:
 
 - **Trino:** the read-only `trino-preview` server, in every environment. The [Query page](set-up-observatory-locally.md#query-page) uses the same one.
 - **ClickHouse:** the server's `readonly` mode, in the default environment only, because ClickHouse has no branches.
-- **An engine with no read-only path** is refused, and the notebook says so. See [Add a read-only query path](../reference/capabilities-and-plugins.md#read-only-query-paths).
+- **DuckDB:** inside the API.
 
-If you pick another engine for a cell, the cell always runs there. If that engine is later removed, the cell fails with a message; it does not run somewhere else. Adding an engine, for example with `phlo services add clickhouse`, is all the setup a cell needs.
+A cell can use another engine if you have added one, for example with `phlo services add clickhouse`. Choose it in the cell's header. If you remove that engine later, the cell fails and says so.
 
-Only cells on the default engine can be promoted to a model, and only when the project's transformation tool accepts models from notebooks, as dbt does.
+Only cells that use the project's own engine can be turned into a dbt model.
 
 ## Commit notebooks to git
 
@@ -88,13 +87,11 @@ env:
   PHLO_NOTEBOOK_GIT_COMMIT: "1"
 ```
 
-Then run `phlo services init` and `phlo services start`. The project's `.git` directory becomes writable to the API; the rest of the project stays read-only there. The project must be a
-git checkout with its own `.git` directory. Commits hold only the chosen
-notebook and model files, never go to a protected branch, and name the
-signed-in person as author (and as committer when the repository sets no
-`user.name` and `user.email`).
+Then run `phlo services init` and `phlo services start`. The project must be a git repository. A commit contains only the notebook and model files you choose, has the signed-in person as its author, and never goes to a protected branch.
 
-## How kernels are isolated
+## How Python cells are kept apart
+
+Each open notebook has its own Python process, called a kernel. This section is for people who decide whether notebooks are safe to offer.
 
 Each kernel runs as its own Unix user, from a pool of 64, in a folder only that
 user can read. The kernel host applies these rules before it accepts requests:
@@ -120,7 +117,7 @@ credentials of its own.
 
 ## Choose what kernels can reach
 
-Kernel network access is your choice. Set it in `phlo.yaml`:
+By default, Python cells cannot open any network connection. To allow it, set this in `phlo.yaml`:
 
 ```yaml
 notebooks:

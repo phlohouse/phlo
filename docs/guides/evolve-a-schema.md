@@ -1,6 +1,6 @@
 # Evolve a schema
 
-A table's columns are described in two places: the Pandera schema in your project, and the table itself. This guide changes both in step. You edit the schema, let Phlo compare it with the table, and apply the difference.
+When your data gains, loses or renames a column, two things have to change: the schema file in your project, and the table. You edit the schema file. Phlo shows how the table differs and changes it when you say so.
 
 The examples add and then rename a column of `raw.events` from [Build your first pipeline](../getting-started/first-pipeline.md). Start the stack before you begin.
 

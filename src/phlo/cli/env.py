@@ -22,6 +22,7 @@ from phlo.plugins.discovery.services import (
     ServiceDiscovery,
     disabled_with_dependents,
 )
+from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 
@@ -122,7 +123,7 @@ def _load_project_config() -> dict[str, Any]:
         return {}
     try:
         with config_path.open() as f:
-            return yaml.safe_load(f) or {}
+            return load_yaml(f) or {}
     except (OSError, yaml.YAMLError):
         logger.warning("env_export_config_load_failed", path=str(config_path), exc_info=True)
         raise click.ClickException(f"Failed to read {config_path}.") from None

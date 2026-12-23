@@ -1,34 +1,28 @@
 # Transformation with dbt
 
-Transformation turns ingested records into the shape that people use for analysis or applications. This post explains how SQL models fit into a Phlo asset graph, why bronze, silver, and gold are useful labels rather than rules, and how dbt tests become visible Dagster checks.
+The data you load is shaped by where it came from. People need something else: fewer columns, clear names, totals, two tables joined. Making that is called transformation. In Phlo you do it with SQL, using a tool called dbt.
 
-## The problem from first principles
+## Why not do it while loading?
 
-Raw data preserves what a source sent. Consumers usually need something else: consistent names, typed values, joins, filters, and business definitions. Embedding every transformation in ingestion code makes those definitions difficult to review and reuse.
+You could change the rows in Python before you store them. But when you later find out that you threw away something you need, it is gone.
 
-SQL is a useful transformation language because many people can read it, query engines can execute it close to the data, and a model can declare its dependencies. A model also needs tests. A calculated value that looks plausible can still contain null keys, duplicate rows, or an unexpected range.
+So keep the loaded table as it came, and build new tables from it. If you made a mistake, fix the SQL and build again. The original is still there.
 
-The separation between ingestion and transformation gives each stage a clear responsibility. Ingestion preserves source facts and source identity. A model can then select columns, cast values, filter incomplete records, or combine relations without changing the original evidence. When a business definition changes, you can review the SQL and its tests as a focused change.
+People often give these stages names:
 
-Teams often describe layers as bronze, silver, and gold. Bronze is close to the source, silver is cleaned or conformed, and gold is shaped for a consumer or decision. The labels help you discuss distance from the source. They do not require every project to have exactly three layers.
+| Name | What it holds |
+| --- | --- |
+| Bronze (or raw) | Data as it came |
+| Silver | Cleaned: right types, no doubles, clear names |
+| Gold | Ready to use: totals, joined tables |
 
-## How Phlo approaches it
+They are only names. Use as many stages as you need.
 
-The `phlo-dbt` package discovers the dbt project under `workflows/transforms/dbt`. It reads the dbt manifest and turns models, seeds, and snapshots into Dagster assets. A dbt `source()` can carry `phlo_asset_key` metadata so the source relation links to an existing Phlo asset. A dbt `ref()` adds a model dependency.
+## A model is a query with a name
 
-The asset key for the example model is `event_summary`. The model path supplies its asset group, so a model under `models/silver/` belongs to the `silver` group. dbt tests become Dagster asset checks on the generated asset.
+In dbt, a *model* is a file with a `SELECT` in it. dbt runs the query and saves the result as a table with the file's name.
 
-The source binding is the point where the two projects meet. dbt knows the relation as `raw.events`, while Phlo knows the producing asset as `dlt_events`. `phlo_asset_key` preserves that relationship in the graph, so the model is not an isolated SQL statement. Its upstream run and partition remain visible to the consumer.
-
-The model remains understandable when the platform is not running. You can review its SQL, source declaration, and tests in a code change. When Dagster runs it, the same files become a recorded asset with upstream context and checks. This gives a reviewer both a familiar transformation language and a platform-level account of its result.
-
-This is also why a transformation model should have a narrow purpose. A model that cleans one relation is easier to test than a model that combines ingestion, business logic, and serving decisions. Keep the source relation and the consumer result visible in the SQL, then let the asset graph explain how the model fits with the rest of the project.
-
-The normal execution path is Dagster. `phlo dbt compile` is useful for local SQL inspection. `phlo dbt run` and `phlo dbt test` call dbt directly for debugging and do not create the normal Dagster run record, lineage, or asset-check results. Use `phlo materialize` to populate the lakehouse.
-
-## Try it
-
-Add the following model from [Transform with dbt](../guides/transform-with-dbt.md) at `workflows/transforms/dbt/models/silver/event_summary.sql`:
+This one is `event_summary.sql`:
 
 ```sql
 {{ config(materialized='table') }}
@@ -41,72 +35,33 @@ from {{ source('raw', 'events') }}
 where value is not null
 ```
 
-The source declaration binds the dbt source to the ingestion asset:
+The parts in double braces are dbt's. `config(...)` says to save the result as a table. `source('raw', 'events')` stands for the table `raw.events`. By writing it this way, instead of the plain name, you tell dbt that this model depends on that table.
 
-```yaml
-version: 2
+## Try it
 
-sources:
-  - name: raw
-    database: iceberg
-    schema: raw
-    tables:
-      - name: events
-        meta:
-          phlo_asset_key: dlt_events
-```
+Follow [Transform with dbt](../guides/transform-with-dbt.md). It adds this model to your project in seven short steps, with two tests. Then come back here.
 
-Add the dbt tests from the guide:
+Now open Dagster, select **Assets** and then the graph. You see two boxes with an arrow between them: `dlt_events` and `event_summary`. Dagster knows that the second needs the first.
 
-```yaml
-version: 2
-
-models:
-  - name: event_summary
-    columns:
-      - name: event_id
-        data_tests:
-          - not_null
-          - unique
-```
-
-Compile the project for local SQL inspection:
+Build both, in the right order, with one command. The plus sign means "and everything it depends on":
 
 ```bash
-uv run phlo dbt compile
+uv run phlo materialize --select "+event_summary" --partition 2025-01-15
 ```
 
-Restart Dagster so it reads the compiled manifest:
+## Tests
 
-```bash
-uv run phlo services restart --service dagster-code
-```
+A dbt test is a check on a finished table. In the guide you added two for `event_id`: it is never empty (`not_null`) and never appears twice (`unique`). They run each time the model is built, and Dagster shows the result under **Checks**.
 
-Materialise the model through Dagster:
+## If something goes wrong
 
-```bash
-uv run phlo materialize event_summary --partition 2025-01-15
-```
-
-Open the Dagster UI and inspect `event_summary`. You should see `dlt_events` upstream and the two asset checks attached to the model.
-
-## Mental model to keep
-
-- dbt expresses transformation logic in SQL.
-- `source()` connects a model to an upstream relation.
-- `ref()` connects one dbt model to another.
-- The asset graph makes SQL dependencies visible to Dagster.
-- Compile is inspection. Materialisation is the normal run path.
-- dbt tests become checks that travel with the asset run.
-
-## Where this goes wrong
-
-- **The model is not discovered.** Check the project path and restart Dagster after compilation.
-- **Lineage starts at a table instead of an ingestion asset.** Add the verified `phlo_asset_key` metadata to the dbt source.
-- **A SQL test fails.** Open the model's Dagster asset check and inspect the failing partition.
-- **A direct dbt run changes the table but history is incomplete.** Use `phlo materialize` for normal execution.
-- **A model layer becomes a rule instead of a vocabulary.** Choose names that explain the consumer contract rather than adding layers without a purpose.
+| You see | Do this |
+| --- | --- |
+| The model is not in Dagster | `uv run phlo dbt compile`, then restart `dagster-code`. |
+| There is no arrow between the two | Check `phlo_asset_key` in `sources.yml`. |
+| A test fails | Look at the rows with a query. Is the data wrong, or the test? |
+| The table changed but Dagster shows no run | You used `phlo dbt run`. Use `phlo materialize`. |
 
 ## Next
 
-Continue with [Quality with Pandera](07-quality-with-pandera.md) to compare ingestion validation with table-level checks. Use [Transform with dbt](../guides/transform-with-dbt.md) for the full file-by-file procedure and [Packages](../reference/packages.md) for `phlo-dbt` support details.
+[Quality with Pandera](07-quality-with-pandera.md) checks data earlier, before it is stored.

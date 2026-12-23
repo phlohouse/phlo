@@ -1,59 +1,70 @@
 # Run phlo on Airflow
 
-This guide runs a phlo project's assets, checks and schedules on Apache Airflow instead of Dagster: either the Airflow phlo starts in its own stack, or an Airflow your team already runs. Your workflow code does not change.
+Phlo normally uses Dagster to run your loads and schedules. This guide uses Apache Airflow instead. Phlo can start Airflow for you, or use one your team already has. Your own code stays the same.
 
-phlo-airflow is a preview package. What it does not do yet is listed under [Limits](#limits).
+This is a preview. See [Limits](#limits).
 
 ## Start a project on Airflow
 
 ```bash
 uvx --from "phlo[defaults]" phlo init shop --orchestrator airflow
-cd shop && uv sync
-uv run phlo services init && uv run phlo services start
+cd shop
+uv sync
+uv run phlo services init
+uv run phlo services start
 ```
 
-`--orchestrator airflow` depends on `phlo[lake,airflow]` (the default stack without Dagster) and writes `PHLO_ORCHESTRATOR: airflow` to `phlo.yaml`. `--stack puddle` and `--stack pond` take it too.
+To use DuckLake and DuckDB instead of Iceberg and Trino, add `--stack puddle` or `--stack pond`. [Choose your stack](choose-your-stack.md) says what they are.
 
-The stack then runs three Airflow services on the project's Postgres, with credentials `phlo services init` generates:
+Open Airflow at `http://127.0.0.1:10016`. Phlo starts three services for it:
 
 | Service | Does |
 | --- | --- |
-| `airflow` | API server and UI on `http://127.0.0.1:10016` (`AIRFLOW_PORT`); creates and migrates Airflow's database |
-| `airflow-dag-processor` | Parses the project into DAGs |
-| `airflow-scheduler` | Runs them (LocalExecutor); `phlo materialize` runs here |
+| `airflow` | Shows the web page. Change its port with `AIRFLOW_PORT` |
+| `airflow-dag-processor` | Reads your project and turns it into DAGs, Airflow's word for jobs |
+| `airflow-scheduler` | Runs them |
 
-The UI is published on the loopback address only and has no sign-in of its own. With the sign-in gateway in the stack (`phlo services init --auth`), it is published through the gateway instead, after sign-in.
+Only your own machine can open the page, and it does not ask for a password. To add sign-in, run `phlo services init --auth`.
 
-## What your assets become
+## What you see in Airflow
 
-| phlo | Airflow |
+| In Phlo | In Airflow |
 | --- | --- |
 | An asset | A DAG `phlo_<asset key>` with a `materialize` task |
-| A provider group (one source landing several tables) | One DAG and task for the group |
+| One source that writes several tables | One DAG for all of them |
 | A declared check | A task after `materialize`; a failed blocking check fails the run |
-| Lineage | The task's outlet is the asset's Airflow `Asset` (`phlo://asset/<key>`) |
-| `cron=` | A cron timetable in UTC, no catch-up |
+| Links between assets | Airflow assets named `phlo://asset/<key>` |
+| `cron=` | The DAG's timetable, in UTC. Times missed while Airflow was down are not made up |
 | `max_retries=`, `retry_delay_seconds=`, `max_runtime_seconds=` | The task's retries, retry delay and timeout |
-| Daily partitions | The run's `partition` conf; a scheduled run takes the newest complete day |
-| `watch=` | A DAG `phlo_watch_<key>` that polls the source and starts the asset's DAG, then its `with_assets` |
+| Daily partitions | A `partition` setting on the run. A scheduled run loads the newest complete day |
+| `watch=` | A DAG `phlo_watch_<key>` that checks the source and starts the asset when it changed |
 | `freshness_hours=` with `alerts:` set | `phlo_platform_alerts`, every minute |
 | Retention policies | `phlo_platform_retention`, daily at 03:17 UTC |
 
-Each DAG allows one run at a time, so two runs never write one table at once. Errors that phlo knows are permanent (a bad configuration, a refused write) fail the task without retrying.
+Two runs never write the same table at once. An error that would happen again every time, such as a wrong setting, fails without a retry.
 
 ## Run assets
 
 ```bash
-uv run phlo materialize dlt_orders                  # one asset
-uv run phlo materialize "+daily_revenue"            # and everything upstream
+# One asset
+uv run phlo materialize dlt_orders
+
+# One asset and everything it reads from
+uv run phlo materialize "+daily_revenue"
+
+# One asset and everything that reads it
 uv run phlo materialize "dlt_orders+" -p 2026-12-01,2026-12-02
+
+# A group of assets, for a week, carrying on if a day fails
 uv run phlo materialize --select group:shop --partition-range 2026-12-01..2026-12-07 --keep-going
-uv run phlo status                                  # latest run of each asset
+
+# Latest run of each asset
+uv run phlo status
 ```
 
-Selections take asset keys separated by commas or spaces, `key+` (and downstream), `+key` (and upstream), `group:<name>`, `kind:<kind>`, `tag:<key>=<value>` and `'*'` (every asset). Runs go upstream first and each is awaited before the next starts. Partitioned assets run once per partition; an omitted `--partition` builds the latest complete day, as on Dagster.
+Assets run one after another, in the order they depend on each other. Without `--partition`, the latest complete day is loaded. You can also select by `kind:<kind>` or `tag:<key>=<value>`, or use `'*'` for every asset.
 
-A failed run prints its cause from the run journal:
+A failed run prints the cause:
 
 ```text
 phlo_dlt_refunds failed (tasks: materialize)
@@ -64,22 +75,18 @@ phlo_dlt_refunds failed (tasks: materialize)
 
 `phlo logs` shows Airflow runs like Dagster ones: what is running, what failed and why, and each run's steps.
 
-## Watch and run it from the Observatory
+## Use Observatory
 
-The Observatory works the same on Airflow: assets, pipelines (one per DAG), runs with their steps and task logs, schedules, partitions and quality-check history, and the Materialize, Backfill, Retry, Cancel and schedule pause/resume buttons. phlo-api reads Airflow's REST API (`AIRFLOW_API_URL`, default `http://airflow:8080`) and the asset descriptions phlo stores in Airflow, so it needs no access to your workflow code.
+Observatory works as it does with Dagster. You can look at assets, runs, logs and schedules, and start, retry and cancel runs. A few things differ:
 
-A few things follow from how Airflow runs work:
-
-- A run always runs every asset of its DAG, so selecting part of a run group is refused, as is rebuilding downstream assets that live in other DAGs.
-- Cancel marks the run failed with a "Cancelled by phlo" note, and the Observatory shows it as cancelled. Retry reruns only the failed tasks.
-- A Write-Audit-Publish batch is retried with a new `phlo materialize`, not Retry.
-- History lasts as long as Airflow keeps its runs and logs.
-
-On your own Airflow with an auth manager other than the simple one, give phlo-api an account with `AIRFLOW_API_USERNAME` and `AIRFLOW_API_PASSWORD`.
+- A run always includes every asset in its DAG. You cannot run part of a group.
+- Airflow shows a run you cancelled as failed, with the note "Cancelled by phlo". Observatory shows it as cancelled.
+- Retry repeats only the tasks that failed.
+- You see old runs for as long as Airflow keeps them.
 
 ## Use the Airflow you already run
 
-Install phlo, phlo-airflow and the project where your Airflow parses DAGs and runs tasks, then add one DAG file:
+You need Airflow 3.4. Install `phlo`, `phlo-airflow` and your project's packages on the machines that run Airflow, then add this file to your DAGs folder. Use your project's path:
 
 ```python
 from phlo_airflow import phlo_dags
@@ -87,13 +94,16 @@ from phlo_airflow import phlo_dags
 globals().update(phlo_dags("/opt/projects/shop"))
 ```
 
-`phlo_dags()` without an argument reads the project folder from `PHLO_PROJECT_PATH`, else the working directory. Tasks reach the lakehouse with the same settings the phlo stack gives its services (`TRINO_HOST`, `NESSIE_HOST`, the object store variables and the project's secrets), so set those in your workers' environment. Airflow 3.4 is required.
+The Airflow workers must be able to reach your lakehouse:
 
-Workers must also reach the services by the names the stack uses inside its network. The Iceberg catalogue hands out file locations on the object store's in-stack address (for example `http://minio:9000`), so a worker that only sees the published loopback ports can run dbt models through Trino but fails when it reads or writes Iceberg files itself, as dlt ingestion does. Run the workers on the stack's Docker network, or point those names at the services in your own DNS.
+1. Give them the same settings that Phlo's own services have: `TRINO_HOST`, `NESSIE_HOST`, the storage settings and the project's secrets. You find them in `.phlo/.env` and `.phlo/secrets/.env`.
+2. Make sure they can use names such as `minio` and `nessie`. Either run them on the same Docker network as Phlo's services, or add the names to your DNS. Published ports on `localhost` are not enough: dbt models would work, but loading data would fail.
 
-## Write-Audit-Publish and approvals
+To let Observatory show these runs, set `AIRFLOW_API_URL` to your Airflow's address, and `AIRFLOW_API_USERNAME` and `AIRFLOW_API_PASSWORD` if it needs a sign-in.
 
-With `wap.enabled: true`, `phlo materialize` stages the whole selection on one staging ref, so each asset reads what its upstream just staged:
+## Check data before it is published
+
+[Write-audit-publish](../concepts/write-audit-publish.md) writes new data to a private copy and publishes it only when the checks pass. It works on Airflow too. Turn it on with `wap.enabled: true` in `phlo.yaml`. Everything you name in one command is then published together:
 
 ```text
 $ phlo materialize --select raw_orders+
@@ -102,31 +112,38 @@ Staging on pipeline-run-airflow-3f0c... (Write-Audit-Publish)
 Staged; phlo publishes once the runs succeeded and blocking checks passed.
 ```
 
-The `phlo_platform_wap` DAG publishes the batch a minute or so later, once every run succeeded and no blocking check failed. Assets declared with `approve=True` wait for `phlo wap approve`, as on Dagster. `phlo_platform_wap_cleanup` removes old staging refs hourly. A DAG run started from Airflow's UI refuses to write: it has no prepared launch.
+The data is published about a minute later, once every run has succeeded and no check has failed. To make a command wait for that, add `--wait`. In a script, it exits with status 0 only when the data is published.
 
-Schedules and `watch=` keep running under WAP through batch DAGs that prepare the launch themselves:
-
-- Assets sharing a `cron` form one `phlo_wap_cron_<hash>` DAG. Each tick runs `start_batch` (prepares the staging ref), then each asset's DAG in dependency order, then `finish_batch`, so the tick is one batch published as one commit. Partitioned assets build the newest complete day at the tick.
-- A watched asset's `phlo_watch_<key>` DAG starts the same kind of batch for the asset and its `with_assets` when the source reports a new change key.
-
-A batch's logical run ID derives from its trigger (the DAG and tick, or the DAG and change key), so a cleared or repeated trigger starts nothing. The publication commit names `schedule:phlo_wap_cron_<hash>` or `sensor:phlo_watch_<key>` as its author. Assets with `isolated_write` still run only from `phlo materialize`.
-
-`phlo materialize --wait` waits after the runs until the batch is published, and exits zero only then. It prints the publication commit hash (`data.publication` in `--json`); otherwise the reason code is the report's failure reason (for example `asset_checks_failed` or `approval_required`), `airflow_run_failed`, or `wait_timeout` after `--timeout` seconds.
-
-The batch's state lives in the project's `.phlo/wap-reports` folder, which `phlo materialize`, the tasks and the WAP DAGs all read and write. On your own Airflow, give the workers the same project folder (a shared volume), not a copy.
+- Start these runs with `phlo materialize`, not from Airflow's page. A run started there is refused.
+- Assets with the same `cron` run and are published together.
+- Assets with `approve=True` wait until someone runs `phlo wap approve`.
+- Assets with `isolated_write` run only from `phlo materialize`, never from a schedule.
+- A failed run cannot be repeated with Retry. Run `phlo materialize` again.
+- On your own Airflow, all workers must use the same project folder, on a shared disk. Separate copies do not work.
 
 ## Move a project from Dagster
 
-Airflow doesn't know what Dagster loaded, so every day would look missing. Carry the record over:
+Airflow does not know which days Dagster has loaded. While the project still runs on Dagster, save that record:
 
 ```bash
-uv run phlo migrate history save    # while the project still runs on Dagster
-# select Airflow, regenerate and start the services, then:
+uv run phlo migrate history save
+```
+
+Then switch the project to Airflow:
+
+1. In `pyproject.toml`, replace `phlo[defaults]` with `phlo[lake,airflow]`.
+2. In `phlo.yaml`, set `PHLO_ORCHESTRATOR: airflow` under `env:`.
+3. Install the packages and start the services again:
+
+```bash
+uv sync
+uv run phlo services init --force
+uv run phlo services start
 uv run phlo migrate history load
 ```
 
-Airflow then shows each asset and partition as loaded at the time it really happened. No DAG runs because of it. The same two commands move a project back.
+The last command tells Airflow which days are loaded, and when. It does not run anything. The same steps take a project back to Dagster.
 
 ## Limits
 
-- Until phlo-airflow is released, the Airflow image is built locally from the package.
+- The first start takes longer, because the Airflow image is built on your machine until `phlo-airflow` is released.

@@ -1,92 +1,75 @@
 # Ingestion with dlt
 
-Ingestion is the boundary where an external source becomes a table that your platform can replay and check. This post explains extraction, normalisation, loading, partitions, and merge behaviour, then uses the tutorial asset to show what those decisions look like in Phlo.
+To ingest is to fetch data from somewhere else and store it. It sounds like copying, but there is one hard part: you will do it more than once. This page is about loading the same data again without making a mess.
 
-## The problem from first principles
+Phlo uses a tool called dlt (data load tool) for this. You write a function that returns rows, and dlt and Phlo do the rest.
 
-An ingestion job has three jobs that are easy to confuse. It must extract records from a source, normalise them into a usable shape, and load them into storage. A source can succeed at extraction while still producing rows that cannot be checked or merged safely.
+## Loading the same day twice
 
-Overwriting a table on every run is tempting because it is easy to describe. It becomes risky when a source sends late records, repeats records, or fails halfway through a range. A staging and merge approach gives the run a place to prepare rows before it changes the consumer-facing table. The unique key tells the system which rows represent the same entity.
+Loads fail. The network drops, or the source sends something odd, so you try again. What should happen to the rows that arrived the first time?
 
-Partitions give the run a bounded unit of work. A daily partition can be retried without replaying the entire source. It also gives you a natural freshness question: which day is missing or late? Reference data that has no meaningful time slice can be unpartitioned instead.
+- If you simply **add** the rows again, everything is in the table twice.
+- If you **empty the table** first, you lose the other days, and if the second try fails too, you have nothing.
 
-Staging also protects the reader from partial work. The run can collect and validate its rows before the table state changes. If the run fails while reading the source, the previous published state remains available. If the run succeeds but a later check blocks publication, you have an audit result to investigate instead of an unexplained overwrite.
+Phlo does something in between. Each row has a key, here `event_id`. If a row with that key is already there, it is **updated**. If not, it is added. So you can load a day as often as you like and get the same result.
 
-Replayability is the practical benefit of these choices. A dated partition, stable key, and explicit merge strategy let you answer what to rerun and what a rerun should do. Without those decisions, retrying an ingestion job can create a second copy of a record or replace a complete table with an incomplete response.
-
-## How Phlo approaches it
-
-The `phlo-dlt` package provides `@phlo.ingest.dlt`. The decorator turns a Python function into a Dagster asset and connects the returned dlt resource to table storage. `phlo-pandera` can validate each batch before publication.
-
-The tutorial asset uses a daily partition and `unique_key="event_id"`. The default `merge_strategy="merge"` upserts rows on that key. `merge_strategy="append"` inserts rows without using a merge key. Use append only when each row is new. For replayed immutable observations, `merge_strategy="history"` retains distinct entity/version pairs, skips identical versions, and rejects conflicting payloads. Set `partitioned=False` for reference data that has no natural partition.
-
-History mode requires explicit entity and version columns plus payload columns or a supplied payload hash. Arrival metadata does not participate in comparison. See [Preserve immutable versions](../guides/control-how-rows-are-written.md#preserve-immutable-versions) for configuration and recovery. `freshness_hours=(warning_hours, error_hours)` can add freshness checks, while `strict_validation` controls whether failed validation blocks the run.
-
-The decorator does not decide what a row means for you. You still need to choose a key that identifies the source entity and a partition that matches the source's time semantics. If the source has immutable events, an event identifier can be retained as data while append preserves each event. If the source sends current entity state, a stable key and merge make replaying a partition safer.
-
-The normal run path is Dagster. `phlo materialize` launches one asset run, and `phlo backfill` launches runs across several partitions. `phlo sling run` performs a Sling replication directly for debugging or inspection. It does not create the normal Dagster run record, lineage, or asset-check results.
-
-## Try it
-
-Open `workflows/ingestion/csv/events.py` in the tutorial project. Its core asset is:
-
-```python
-@phlo.ingest.dlt(
-    table_name="events",
-    unique_key="event_id",
-    validation_schema=EventsSchema,
-    group="csv",
-    freshness_hours=(1, 24),
-)
-def csv_events(partition_date: str) -> object:
-    events = pd.read_csv(Path("data/events.csv"))
-    events["event_id"] = events["id"].astype(str) + "-" + partition_date
-    rows = events.to_dict(orient="records")
-    return dlt.resource(rows, name="events")
-```
-
-Materialise one completed partition through Dagster:
+Try it. Load a day that you already have:
 
 ```bash
 uv run phlo materialize dlt_events --partition 2025-01-15
+uv run phlo trino query "select count(*) from iceberg.raw.events"
 ```
 
-Inspect the resulting tables:
+The number is the same as before.
+
+## Choosing the key
+
+The key must be different for every row and must never change for the same thing. An order number is a good key. A customer's name is not, because two people can share one.
+
+You set it with `unique_key`.
+
+## One day at a time
+
+If you load everything every night, it takes longer each month. So most loads fetch one slice, usually one day, which Phlo calls a *partition*. The date arrives in your function as `partition_date`, and you use it to ask the source for that day only.
+
+This also helps when something goes wrong. You load the bad day again and leave the others alone.
+
+Load a whole week of days with one command:
 
 ```bash
-uv run phlo tables list
+uv run phlo backfill dlt_events --start-date 2025-01-01 --end-date 2025-01-07
 ```
 
-Load a range of completed partitions with one Dagster run per partition:
+This is called a backfill. Each day is its own run, so if one fails, the others are kept.
 
-```bash
-uv run phlo backfill dlt_events --start-date 2025-01-01 --end-date 2025-01-14
-```
+## Not everything has days
 
-Use `--parallel` when the source and storage can handle concurrent work:
+A list of countries has no days. Set `partitioned=False` for it, and Phlo loads the whole list each time.
 
-```bash
-uv run phlo backfill dlt_events --start-date 2025-01-01 --end-date 2025-01-14 --parallel 4
-```
+## Other ways to write rows
 
-The backfill command also accepts `--partitions`, `--resume`, `--dry-run`, `--delay`, and `--json`. Check the command reference when you need one of those options.
+Updating by key suits most data. Two other choices:
 
-## Mental model to keep
+| Setting | Use it for |
+| --- | --- |
+| `merge_strategy="merge"` | The default. Things that can change, such as orders and customers. |
+| `merge_strategy="append"` | Things that happen once and never change, such as sensor readings. Loading a day twice stores it twice. |
+| `merge_strategy="history"` | When you want to keep every version of a thing that changes. |
 
-- Extracting records is not the same as validating or publishing them.
-- A partition is a replay and troubleshooting boundary.
-- A unique key describes identity, not merely a database index.
-- Merge protects replayable entities, while append fits immutable events.
-- Dagster records the normal ingestion run.
+[Control how rows are written](../guides/control-how-rows-are-written.md) explains each one.
 
-## Where this goes wrong
+## Rows are checked before they are stored
 
-- **A source repeats rows.** A merge strategy and unique key determine whether a replay updates one entity or creates duplicates.
-- **A partition is missing.** Dagster partition status and a backfill identify the exact date to rerun.
-- **Reference data is forced into daily partitions.** `partitioned=False` removes a time boundary that does not represent the source.
-- **Validation fails before the table changes.** Pandera reports the field or rule that rejected the batch.
-- **A provider command appears successful but the run history is empty.** Direct provider commands bypass Dagster, so use `phlo materialize` for the normal path.
+Phlo collects all the rows first and checks them against the schema. Only then does it write them, all at once. If the source stops halfway, or a row does not fit, the table stays as it was.
+
+## If something goes wrong
+
+| You see | Likely cause |
+| --- | --- |
+| Rows appear twice | The key is not the same each time, or the asset uses `append`. |
+| A day is missing | Its run failed, or never ran. Load it again with `--partition`. |
+| Fewer rows than you expect | Two rows share a key, so one replaced the other. |
 
 ## Next
 
-Continue with [Tables with Iceberg and Nessie](04-tables-with-iceberg-and-nessie.md) to see how the loaded rows become versioned table state. For implementation detail, read [Ingest data](../guides/ingest-data.md), and for checks read [Add quality checks](../guides/add-quality-checks.md).
+[Tables with Iceberg and Nessie](04-tables-with-iceberg-and-nessie.md) looks at where the rows went. To load from an API next, follow [Connect your first API](../guides/connect-your-first-api.md).

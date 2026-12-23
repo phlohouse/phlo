@@ -11,11 +11,14 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CI_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "ci.yml"
 
 
-def _collect_node_ids(marker: str) -> set[str]:
+def _collect_core_regression(marker: str, files: list[str]) -> set[str]:
+    """Collect only the files that use the marker; collecting the whole suite takes a minute."""
     result = subprocess.run(
         [
             sys.executable,
@@ -24,7 +27,7 @@ def _collect_node_ids(marker: str) -> set[str]:
             "--collect-only",
             "--quiet",
             "--import-mode=importlib",
-            "tests",
+            *files,
             "-m",
             marker,
         ],
@@ -33,7 +36,9 @@ def _collect_node_ids(marker: str) -> set[str]:
         capture_output=True,
         text=True,
     )
-    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.returncode in {0, pytest.ExitCode.NO_TESTS_COLLECTED}, (
+        result.stdout + result.stderr
+    )
     return {
         line.strip()
         for line in result.stdout.splitlines()
@@ -52,10 +57,13 @@ def test_ci_keeps_core_regression_attributable_and_disjoint() -> None:
     assert "-m 'not integration'" in workspace_recipe
     assert "-m core_regression" in makefile
 
-    core_regression = _collect_node_ids("core_regression")
-    remaining = _collect_node_ids("not integration and not core_regression")
-    intended = _collect_node_ids("not integration")
-
-    assert core_regression
-    assert not core_regression & remaining
-    assert core_regression | remaining == intended
+    files = [
+        str(path.relative_to(REPO_ROOT))
+        for path in sorted((REPO_ROOT / "tests").rglob("test_*.py"))
+        if "pytest.mark.core_regression" in path.read_text(encoding="utf-8")
+    ]
+    assert files
+    # Both partitions leave integration tests out, so a core test must not be one:
+    # it would run in the core partition and be missing from the workspace run.
+    assert _collect_core_regression("core_regression and not integration", files)
+    assert not _collect_core_regression("core_regression and integration", files)

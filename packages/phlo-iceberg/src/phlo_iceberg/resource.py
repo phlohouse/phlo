@@ -868,6 +868,13 @@ class IcebergResource:
                 "Table revision changed during rollback; refresh snapshot history."
             ) from exc
 
+    def table_snapshots(self, *, table_name: str, ref: str, limit: int) -> list[Any]:
+        """Return the table's snapshots on ``ref``, newest first, from table or catalog history."""
+        from phlo_iceberg.table_history import table_snapshots
+
+        table = self.get_catalog(override_ref=ref).load_table(table_name)
+        return table_snapshots(table, table_name=table_name, ref=ref, limit=limit)
+
     # -- Engine attachment (EngineAttachableTableStore) --------------------
 
     def engine_attachment(

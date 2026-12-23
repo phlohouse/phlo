@@ -6,7 +6,8 @@ Phlo reads project configuration from `phlo.yaml` and settings from environment 
 
 | File | Scope | Precedence |
 | --- | --- | --- |
-| `phlo.yaml` | Project infrastructure and service declarations. | Separate project configuration. |
+| `phlo.yaml`, apart from `env:` | Project infrastructure and service declarations. | Separate project configuration. |
+| The `env:` block of `phlo.yaml` | Settings for the project's own processes, such as commands you type. `phlo services init` also copies them to the generated files. | Below every environment file, above the defaults. |
 | `.phlo/.env` | Legacy generated defaults. | Lowest environment-file precedence. |
 | `.phlo/.env.local` | Legacy local overrides and secrets. | Higher than `.phlo/.env`. |
 | `.phlo/overrides/.env` | Project defaults and local overrides in the shared layout. | Higher than the legacy files. |
@@ -497,7 +498,7 @@ The observability profile writes the local observer endpoint and enables concise
 | `PHLO_OBSERVE_PRETTY` | `true` | Print canonical events as a concise run narrative. |
 | `PHLO_OBSERVE_PRETTY_VERBOSE` | `false` | Include secondary events, diagnostic fields, and the full framework log stream in pretty output. |
 
-`PHLO_LOG_FORMAT` configures the structlog console renderer. It does not enable canonical pretty output. See [Add observability](../guides/add-observability.md) for the setup commands and a `phlo.yaml` example.
+`PHLO_LOG_FORMAT` configures the structlog console renderer. It does not enable canonical pretty output. See [Add observability](../guides/add-observability.md) for the setup commands.
 
 ### Default-stack settings
 

@@ -246,10 +246,10 @@ def _replication_connections(replication: str | None) -> list[str]:
     """The source and target connection names a replication YAML file names."""
     if not replication:
         return []
-    import yaml
+    from phlo.yaml_reader import load_yaml
 
     with Path(replication).open(encoding="utf-8") as handle:
-        document = yaml.safe_load(handle) or {}
+        document = load_yaml(handle) or {}
     if not isinstance(document, dict):
         return []
     return [str(document[key]) for key in ("source", "target") if document.get(key)]

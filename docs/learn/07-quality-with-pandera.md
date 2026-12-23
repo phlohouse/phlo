@@ -1,36 +1,34 @@
 # Quality with Pandera
 
-Quality checks turn an expectation into a decision that a run can record. This post explains the contract-first mindset, the difference between blocking and advisory checks, and how the tutorial asset shows its result in Dagster.
+A run can finish without an error and still give you wrong data. The code did what it was told, but the source sent an empty id, a negative price or the same order twice. A quality check looks at the data itself.
 
-## The problem from first principles
+## Say what you expect
 
-A pipeline can run without producing a useful dataset. A source can send null identifiers, values outside an allowed range, duplicate keys, or timestamps that are too old. A process exit code only tells you that code completed. It does not tell you whether the data met the expectation.
+You cannot check data until you say what is right. Start with what would hurt most if it were wrong:
 
-A quality rule names the expectation. A schema says which columns and types a batch must have. A uniqueness rule says that a key identifies one row. An accepted-values rule says that a field belongs to a known set. A freshness rule says that the newest data is within an allowed age.
+- Every order has a number, and no number appears twice.
+- An amount is never below zero.
+- A status is one of `open`, `paid` or `cancelled`.
+- The newest order is less than a day old.
 
-Not every anomaly deserves the same response. A missing required key should block publication. A small change in row count might warn an operator while keeping the result available for investigation. The decision should be explicit rather than hidden in an exception handler.
+A few checks like these are better than a long list that nobody reads.
 
-Severity is a communication tool as well as a control. A blocking failure tells the next stage not to treat the result as ready. A warning tells an operator to investigate while preserving the result for a consumer who can tolerate the condition. The important question is not whether a rule can fail, but what decision follows when it does.
+## Two places to check
 
-## How Phlo approaches it
+**Before the rows are stored.** You describe the columns and their allowed values in a *schema*, using a tool called Pandera. If a row does not fit, nothing is written.
 
-The `phlo-pandera` package provides Pandera schema validation and quality checks. An ingestion decorator can receive `validation_schema`, `quality_checks`, and `strict_validation`. A strict validation failure becomes a blocking asset check and fails the materialisation. Non-strict validation records a warning and permits the run to finish.
+**After the rows are stored.** A *rule* queries the table. Some things only show up here, such as an id that was already in the table.
 
-The provider-neutral rules API can query a materialised table. `not_null`, `unique`, `accepted_values`, `range_between`, and `freshness` describe common expectations. A quality asset can set `blocking=False` when a failed rule should remain visible without preventing completion.
+## Stop, or warn?
 
-Checks run at different boundaries. Pandera validates the incoming batch while the ingestion asset is preparing rows. Table rules query the table after the write. dbt tests inspect a transformation asset. Dagster brings those results together so you can distinguish a rejected input from a failed downstream model.
+When a check fails, the run can stop, or it can finish and leave a warning. Ask what people should do with the data in that case:
 
-Start with the smallest rule that protects a real consumer need. If a report groups by `event_id`, test that the identifier is present and unique. If a status drives a workflow, test its allowed values. If a service needs recent data, add freshness. A long list of generic checks can hide the one rule that should have blocked publication.
-
-Quality is not a promise that every source value is perfect. It is a visible decision about what the project accepts, what it warns about, and what it refuses to publish. Revisit those decisions when a consumer changes, because the same rule can be too strict for exploration and too weak for a regulated output.
-
-Thresholds are supported for quality checks that allow a proportion of failures. `warn_threshold` maps a small failure fraction to warning severity. Pandera schema contract failures remain blocking. Freshness settings can describe warning and error ages through the asset's freshness policy.
-
-The normal path is Dagster. `phlo materialize` runs the asset and records the check result. The Dagster UI shows checks next to the asset and the run that produced them.
+- If nobody should use it, stop. This is the default, and it is called *blocking*.
+- If it is odd but still useful, warn. An example is fewer orders than usual on a holiday.
 
 ## Try it
 
-This continues with the tutorial project. First, protect the input. The schema in `workflows/schemas/csv.py` already says which columns a batch must have. Add what their values may be:
+First, check the rows before they are stored. The schema in `workflows/schemas/csv.py` already says which columns there are. Now say what may be in them:
 
 ```python
 class EventsSchema(pa.DataFrameModel):
@@ -42,7 +40,9 @@ class EventsSchema(pa.DataFrameModel):
     value: int = pa.Field(ge=0)
 ```
 
-Then protect the result. This rule reads the table after the write. Save it as `workflows/quality/events.py`:
+`isin` allows only these two names, and `ge=0` means greater than or equal to zero.
+
+Then check the table afterwards. Save this as `workflows/quality/events.py`:
 
 ```python
 import phlo
@@ -74,24 +74,14 @@ The run lists `pandera_contract` under `validate`, before the write, and `events
 
 Now add the row `3,gamma,-5` to `data/events.csv` and run the asset again. This time it fails, and `phlo why last-failed` names the two rules that the row broke and confirms that the table did not change. Remove the row before you go on.
 
-The two checks made different decisions. The schema is blocking, so a bad batch never reaches the table. The rule has `blocking=False`, so it would report a bad table and let the run finish. Decide which one you want by asking what a consumer should do with the data when the check fails.
+## If something goes wrong
 
-## Mental model to keep
-
-- A schema protects the shape of the input.
-- A quality rule protects a property of the result.
-- Blocking means the run cannot be treated as successful.
-- Warning means the run records an issue and can finish.
-- Dagster is where the run and check evidence meet.
-
-## Where this goes wrong
-
-- **A check exists but is never visible.** Run the asset through Dagster rather than calling a provider directly.
-- **A warning is used for a hard contract.** Set strict validation or blocking behaviour when consumers cannot use an invalid result.
-- **A check targets the wrong table.** Confirm the fully qualified table name and the partition that the run materialised.
-- **A freshness value is treated as a throughput promise.** It is an expectation to monitor, not a guarantee that a source will respond.
-- **A rule fails without a useful diagnosis.** Open the asset check metadata and the failed step log together.
+| You see | Do this |
+| --- | --- |
+| A check does not appear in Dagster | Restart `dagster-code` after you add it. |
+| A check fails on data that is fine | The rule is too strict. Change the rule, not the data. |
+| Bad rows got into the table | The rule runs after the write. Put it in the schema too, or use [write-audit-publish](../concepts/write-audit-publish.md). |
 
 ## Next
 
-Continue with [Schema evolution and contracts](08-schema-evolution-and-contracts.md) to see how quality expectations change when columns change. Use [Add quality checks](../guides/add-quality-checks.md) for the full Pandera and rule configuration and [Quality checks](../reference/quality-checks.md) for supported parameters.
+[Schema evolution and contracts](08-schema-evolution-and-contracts.md) is about changing the columns themselves. [Add quality checks](../guides/add-quality-checks.md) shows every kind of check.

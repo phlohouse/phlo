@@ -24,6 +24,8 @@ from typing import Any
 
 import yaml
 
+from phlo.yaml_reader import load_yaml
+
 FORMAT_KEY = "format_version"
 CURRENT_FORMAT_VERSION = 2
 
@@ -100,7 +102,7 @@ STEPS: tuple[ConfigStep, ...] = (
 
 def _parse(text: str) -> dict[str, Any]:
     try:
-        document = yaml.safe_load(text) if text.strip() else {}
+        document = load_yaml(text) if text.strip() else {}
     except yaml.YAMLError as exc:
         raise ConfigFormatError("phlo.yaml contains invalid YAML") from exc
     if document is None:

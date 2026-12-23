@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Pick which live package and WAP matrix jobs a pull request needs.
+"""Pick which optional lanes, and which of their jobs, a pull request needs.
 
-Both lanes run in full every night. GitHub gives the organisation 20 jobs at a
+Every lane runs in full every night. GitHub gives the organisation 20 jobs at a
 time, so a pull request runs only the jobs its own changes can break; without
 ``--base`` (nightly and manual runs) every job is selected.
 """
@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -27,6 +28,89 @@ WAP_DAGSTER_TLS = {"orchestrator": "dagster", "secure": True}
 AIRFLOW_PACKAGE = "packages/phlo-airflow/"
 DBOS_PACKAGE = "packages/phlo-dbos/"
 SELECTOR = "scripts/select_optional_lanes.py"
+OPTIONAL_WORKFLOW = ".github/workflows/optional-checks.yml"
+# The changes that make optional-checks.yml run each lane; names are workflow files.
+LANE_PATHS = {
+    "crash-recovery": (
+        "scripts/benchmarks/crash_recovery.py",
+        ".github/workflows/crash-recovery.yml",
+    ),
+    "ducklake-stack": (
+        "packages/phlo-ducklake/**",
+        "packages/phlo-duckdb/**",
+        "scripts/golden_path_ducklake.py",
+        "scripts/run_golden_path.py",
+        ".github/workflows/ducklake-stack.yml",
+    ),
+    "live-packages": (
+        ".github/workflows/live-packages.yml",
+        "packages/phlo-testing/src/phlo_testing/live.py",
+        "packages/phlo-testing/src/phlo_testing/warehouse_emulators/**",
+        "packages/*/tests/test_live_*.py",
+        "scripts/select_optional_lanes.py",
+        ".github/workflows/optional-checks.yml",
+    ),
+    "lived-in-project": (
+        "scripts/lived_in_project.py",
+        ".github/workflows/lived-in-project.yml",
+    ),
+    "platform-support": (
+        ".github/workflows/platform-support.yml",
+        "scripts/check_image_platforms.py",
+    ),
+    "scale-benchmark": (
+        "scripts/benchmarks/scale_envelope.py",
+        "scripts/benchmarks/scale-envelope.json",
+        ".github/workflows/scale-benchmark.yml",
+    ),
+    "transform-stack": (
+        "packages/phlo-transform/**",
+        "packages/phlo-dagster/src/phlo_dagster/Dockerfile",
+        "packages/phlo-api/src/phlo_api/Dockerfile",
+        "src/phlo/plugins/compose/image_build.py",
+        "src/phlo/plugins/base/image_build.py",
+        "scripts/golden_path_transform.py",
+        "src/phlo/backup/**",
+        "src/phlo/run_evidence/**",
+        ".github/workflows/transform-stack.yml",
+    ),
+    "wap-matrix": (
+        "scripts/benchmarks/wap_matrix.py",
+        "scripts/select_optional_lanes.py",
+        ".github/workflows/wap-matrix.yml",
+        "src/phlo/orchestrators/wap/**",
+        "packages/phlo-dagster/src/phlo_dagster/wap_*.py",
+        "packages/phlo-airflow/src/phlo_airflow/wap*.py",
+        "packages/phlo-dbos/src/phlo_dbos/wap.py",
+        "packages/phlo-dbos/src/phlo_dbos/engine.py",
+        "src/phlo/wap_discard.py",
+        "src/phlo/cli/launcher_link.py",
+        "src/phlo/capabilities/orchestrator_reads.py",
+        "packages/phlo-dagster/src/phlo_dagster/adapter.py",
+        "packages/phlo-dagster/src/phlo_dagster/cli_materialize.py",
+        "packages/phlo-airflow/src/phlo_airflow/read_model.py",
+        "packages/phlo-airflow/src/phlo_airflow/runs.py",
+        "packages/phlo-airflow/src/phlo_airflow/dags.py",
+        "packages/phlo-airflow/src/phlo_airflow/cli.py",
+        "src/phlo/cli/commands/wap.py",
+    ),
+}
+
+
+def path_matches(pattern: str, path: str) -> bool:
+    """Match like a workflow path filter: ``*`` stays in one folder, ``**`` does not."""
+    expression = re.escape(pattern).replace(r"\*\*", ".*").replace(r"\*", "[^/]*")
+    return re.fullmatch(expression, path) is not None
+
+
+def optional_lanes(paths: set[str] | None) -> list[str]:
+    """Return the lanes to run; ``None`` means all of them."""
+    return [
+        lane
+        for lane, patterns in LANE_PATHS.items()
+        if paths is None
+        or any(path_matches(pattern, path) for pattern in patterns for path in paths)
+    ]
 
 
 def live_packages(paths: set[str] | None, root: Path = ROOT) -> list[str]:
@@ -42,7 +126,7 @@ def live_packages(paths: set[str] | None, root: Path = ROOT) -> list[str]:
     if paths is None or any(path.startswith(LIVE_HARNESS) for path in paths):
         return sorted(packages)
     selected = {package for path, package in tests.items() if path in paths}
-    if not selected and {LIVE_WORKFLOW, SELECTOR} & paths:
+    if not selected and {LIVE_WORKFLOW, OPTIONAL_WORKFLOW, SELECTOR} & paths:
         selected = {LIVE_SAMPLE} & packages
     return sorted(selected)
 
@@ -74,13 +158,14 @@ def changed_paths(base: str, root: Path = ROOT) -> set[str]:
 
 
 def main() -> None:
-    """Print the selected jobs of one lane as JSON."""
+    """Print the selected lanes, or the selected jobs of one lane, as JSON."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("lane", choices=("live", "wap"))
+    parser.add_argument("lane", choices=("lanes", "live", "wap"))
     parser.add_argument("--base", help="commit to compare with; omit to select every job")
     args = parser.parse_args()
     paths = changed_paths(args.base) if args.base else None
-    selection = live_packages(paths) if args.lane == "live" else wap_matrix(paths)
+    select = {"lanes": optional_lanes, "live": live_packages, "wap": wap_matrix}[args.lane]
+    selection = select(paths)
     print(json.dumps(selection, separators=(",", ":")))
 
 

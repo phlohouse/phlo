@@ -1,122 +1,78 @@
 # Incidents and debugging
 
-An incident is a gap between the result people need and the result the system can currently provide. This post gives you a calm sequence for detecting, triaging, stabilising, fixing, and learning from a failure in a Phlo project.
+Something will break. This page gives you an order to work in, and lets you practise on a failure that you cause yourself.
 
-## The problem from first principles
+## Work in this order
 
-The first minutes of an incident are full of incomplete information. Someone sees a stale dashboard, a failed run, or an alert. Several explanations are possible, and changing multiple things at once can destroy the evidence that would identify the cause.
+1. **Find out what is affected.** Which table, which days, and who uses it?
+2. **Find the cause** before you change anything.
+3. **Limit the damage.** Tell the people who use the data. If wrong data is still being loaded, stop that.
+4. **Fix it**, then load only what was affected.
+5. **Check the data**, not only that the run is green.
+6. **Write down** what happened and what would have caught it sooner.
 
-A useful incident flow has five stages:
+The most common mistake is to change several things at once. If it then works, you do not know why, and if it does not, you have two problems.
 
-1. Detect the symptom and record its scope.
-2. Triage the signal that is closest to the failure.
-3. Stabilise the consumer or stop further damage.
-4. Fix the cause and replay the smallest safe unit.
-5. Learn by recording the cause, evidence, and follow-up action.
+## Practise
 
-The goal is not to prove who made a mistake. The goal is to restore a trustworthy result while preserving enough context to prevent a repeat.
-
-The first five minutes should answer four questions. Which asset and partition are affected? Did the run fail, remain active, or finish with a failed check? Is the problem limited to one service or visible across the stack? What must be protected while you investigate? Write the answers down before you try a fix.
-
-## How Phlo approaches it
-
-Dagster is the starting point because every normal asset run has a status, partition, step log, and check result. The Phlo CLI then provides supporting views. `phlo logs --service` reads service logs. `phlo services status` shows the container state. `phlo status` shows asset and service summaries.
-
-Recovery should match the failure boundary. Re-execute from failure when the upstream work is valid and only a later step failed. Terminate a running Dagster run when it is stuck or causing harm. Retry a partition through `phlo materialize` when you know the partition is safe to replay.
-
-Nessie branches provide a rollback boundary for table references. A branch-first workflow can keep a candidate state away from `main`. The maintenance guide documents concrete restore, branch, and migration operations. Treat those as guarded changes rather than improvising during an incident.
-
-An incident record should contain the first symptom, affected asset and partition, the Dagster run, the failed step, the relevant logs, the action taken, and the verification that consumers recovered. Run evidence and audit records can preserve that account for later review.
-
-A root-cause note can stay short. Record the symptom, trigger, contributing condition, missing detection, immediate fix, permanent fix, and owner. A blameless debrief asks which system conditions made the incident possible and which follow-up will make the next incident easier to detect or contain.
-
-A good debrief leaves the system easier to operate. It may add a quality check, improve a log message, change a partition boundary, document a recovery action, or assign an owner for a stale alert. The action should connect to evidence from the incident rather than to a general desire to add more tooling.
-
-Keep recovery commands and destructive actions separate in the incident notes. A retry may be safe because the partition is idempotent. A branch merge or restore changes the consumer-facing state and needs a second review. Writing that distinction down helps the next operator act quickly without treating every action as equally reversible.
-
-## Try it
-
-Start with the Dagster UI:
+Break something. In `data/events.csv`, put a word where the number should be:
 
 ```text
-http://localhost:10006
+id,name,value
+1,alpha,10
+2,beta,lots
 ```
 
-Open **Runs** and select the failed run. Read the failed step log and note the asset, partition, and error before changing anything.
+Load a day:
 
-Ask why it failed. The answer gives the recorded error, labelled guesses from what changed since the last good run, and whether anything was written:
+```bash
+uv run phlo materialize dlt_events --partition 2025-01-15
+```
+
+It fails. Ask why:
 
 ```bash
 uv run phlo why last-failed
 ```
 
-See what is running now and what is unusual in the last hour (failed runs, numbers outside their normal range, services that went down or wrote something new):
+Read two parts of the answer. **Cause** says what was wrong. Here it names the column `value`, which should hold whole numbers. **Effect** says whether the table was changed. It was not, because the rows were checked first. So nobody has seen bad data, and there is no hurry.
 
-```bash
-uv run phlo logs
-```
-
-Read the run as a tree, ending with the cause of the failure, and compare it with the last good run. The tree also lists any service whose container was killed, ran out of memory or restarted while the run was going:
+If you need more, look at the whole run:
 
 ```bash
 uv run phlo logs --run last-failed
+```
+
+If it worked before, compare it with the last run that did:
+
+```bash
 uv run phlo logs --run last-failed --diff
 ```
 
-Read the raw output of a service when the run points at one:
+Now fix the file: put `20` back. Load the same day again, then look at the data:
 
 ```bash
-uv run phlo logs --all dagster --tail 100
+uv run phlo materialize dlt_events --partition 2025-01-15
+uv run phlo trino query "select event_id, value from iceberg.raw.events where event_id like '%2025-01-15'"
 ```
 
-Check the infrastructure:
+## Your data, your code or a service?
 
-```bash
-uv run phlo services status
-```
+| The cause says | It is probably | Do this |
+| --- | --- | --- |
+| Validation failed | The data | Look at the row it names. Ask the source, or change the rule. |
+| An error with a line in your file | Your code | Fix it, restart `dagster-code`, run again. |
+| `Connection refused`, or a service was killed | A service | `uv run phlo services status` |
+| An error from an API, such as 503 or 429 | The source | Wait and try again. 429 means you ask too often. |
 
-Check the broader state:
+## Is it safe to run again?
 
-```bash
-uv run phlo status --assets
-uv run phlo status --services
-```
+Usually yes. Rows are matched on their key, so loading a day twice does not double it. The exception is an asset with `merge_strategy="append"`. [Recover a failed run](../guides/recover-a-failed-run.md) explains how to tell.
 
-If the failure is limited to one step and its inputs are valid, use **Re-execute** in Dagster and choose **From failure**. If a run is still active and must stop, select **Terminate**. Use the API run-action routes when an authorised integration needs to perform the action:
+## Afterwards
 
-```text
-POST /api/v1/runs/{run_id}/retry
-POST /api/v1/runs/{run_id}/cancel
-```
-
-The API routes require `env`, `expected_status` and a non-blank idempotency key, and a live action needs `confirmed: true`.
-
-If a table reference must be isolated, create a branch and inspect its difference:
-
-```bash
-uv run phlo branch create incident/recovery
-uv run phlo branch diff incident/recovery main
-```
-
-Do not delete a branch or apply a restore during the first triage pass. Confirm the target, evidence, and recovery plan immediately before any destructive action.
-
-## Mental model to keep
-
-- Preserve evidence before changing state.
-- Start with the smallest signal that identifies the failure.
-- Stabilise consumers before optimising the permanent fix.
-- Replay the smallest safe partition or step.
-- Treat rollback and restore as separate, reviewed operations.
-- A blameless review asks what made the failure likely and hard to see.
-
-## Where this goes wrong
-
-- **Several fixes are applied at once.** The original cause becomes hard to distinguish from the changes.
-- **A failed step is rerun from the beginning.** Re-execute from failure when its inputs are still valid.
-- **A direct provider command is used as recovery.** It can change data without the normal Dagster record, so prefer Dagster actions.
-- **A branch is deleted during triage.** Branch deletion is destructive and should wait until its contents and recovery value are confirmed.
-- **The incident is closed when the process is green.** Verify the partition, check result, freshness, and consumer query before declaring recovery.
+Write a few lines while you still remember: what people noticed, what caused it, how you fixed it. Then ask what would have shown it earlier. Often that is one more check or an alert. Ask what went wrong, not who.
 
 ## Next
 
-Continue with [Performance and cost](11-performance-and-cost.md) to improve a healthy system without guessing. Keep [Monitor and debug](../guides/monitor-and-debug.md) and [Recover a failed run](../guides/recover-a-failed-run.md) nearby during an incident.
+[Performance and cost](11-performance-and-cost.md) is about a system that works but is slow. Keep [Monitor and debug](../guides/monitor-and-debug.md) at hand for real problems.

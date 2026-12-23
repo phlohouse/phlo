@@ -16,9 +16,10 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
-from importlib.metadata import entry_points
 from pathlib import Path
 from typing import Any
+
+from phlo.installed_packages import entry_points
 
 ENTRY_POINT_GROUP = "phlo.upgrade_migrations"
 

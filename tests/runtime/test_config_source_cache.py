@@ -90,6 +90,17 @@ def test_removed_dotenv_is_seen(tmp_path, monkeypatch):
     assert _ProjectConfig(_project_root=tmp_path).source_cache_probe is None
 
 
+def test_phlo_yaml_env_is_read_without_generated_files_and_loses_to_them(tmp_path, monkeypatch):
+    monkeypatch.delenv("SOURCE_CACHE_PROBE", raising=False)
+    config = tmp_path / "phlo.yaml"
+    config.write_text("env:\n  SOURCE_CACHE_PROBE: yaml\n", encoding="utf-8")
+    assert _ProjectConfig(_project_root=tmp_path).source_cache_probe == "yaml"
+    config.write_text("env:\n  SOURCE_CACHE_PROBE: changed\n", encoding="utf-8")
+    assert _ProjectConfig(_project_root=tmp_path).source_cache_probe == "changed"
+    _write_env(tmp_path, "SOURCE_CACHE_PROBE=generated\n")
+    assert _ProjectConfig(_project_root=tmp_path).source_cache_probe == "generated"
+
+
 def test_callers_cannot_change_what_others_read(tmp_path, monkeypatch):
     from pydantic_settings import DotEnvSettingsSource, EnvSettingsSource
 

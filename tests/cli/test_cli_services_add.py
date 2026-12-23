@@ -340,6 +340,8 @@ def test_services_add_restarts_dagster_after_installing_a_package(
     monkeypatch.setattr(add_module, "get_project_name", lambda: "lake")
     monkeypatch.setattr("phlo.plugins.registry_client.get_plugin", lambda name: entry)
     monkeypatch.setattr("phlo.plugins.project_install.install_packages", fake_install)
+    # Kafka never really starts here, and the wait for it lasts a minute.
+    monkeypatch.setattr(add_module, "_wait_for_services_ready", lambda **_kwargs: set())
 
     result = CliRunner().invoke(add_module.add_cmd, ["kafka"])
 

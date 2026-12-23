@@ -576,6 +576,7 @@ def test_service_override_invalid_states_fail_at_project_boundary(tmp_path: Path
 
 
 def test_project_queries_share_one_validated_parse(tmp_path: Path, monkeypatch) -> None:
+    from phlo.config import project
     from phlo.config_schema import InlineServiceOverride, InstalledServiceOverride
     from phlo.infrastructure.config import load_project_model
 
@@ -592,13 +593,13 @@ def test_project_queries_share_one_validated_parse(tmp_path: Path, monkeypatch) 
         },
     )
     reads = []
-    original = yaml.safe_load
+    original = project.load_yaml
 
     def read(stream):
         reads.append(stream.name)
         return original(stream)
 
-    monkeypatch.setattr(yaml, "safe_load", read)
+    monkeypatch.setattr(project, "load_yaml", read)
     model = load_project_model(tmp_path)
     assert isinstance(model.services.overrides["api"], InstalledServiceOverride)
     assert isinstance(model.services.overrides["worker"], InlineServiceOverride)

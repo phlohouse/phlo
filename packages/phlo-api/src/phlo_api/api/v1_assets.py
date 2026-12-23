@@ -1164,10 +1164,9 @@ def _table_name(value: str) -> str:
 
 
 def _iceberg_history(table_name: str, ref: str, limit: int) -> dict[str, Any]:
-    from phlo_api.table_revisions import load_table
+    from phlo_api.table_revisions import list_snapshots, load_table
 
     table = load_table(table_name, ref)
-    snapshots = sorted(table.snapshots(), key=lambda snapshot: snapshot.timestamp_ms, reverse=True)
     items = [
         {
             "snapshot_id": int(snapshot.snapshot_id),
@@ -1187,7 +1186,7 @@ def _iceberg_history(table_name: str, ref: str, limit: int) -> dict[str, Any]:
             if snapshot.summary
             else None,
         }
-        for snapshot in snapshots[:limit]
+        for snapshot in list_snapshots(table, table_name, ref, limit)
     ]
     return {
         "items": items,
@@ -2856,6 +2855,7 @@ async def _materialization_runs(
 ) -> list[dict[str, Any]]:
     """Read the owning job's partition configuration without caller overrides."""
     import yaml
+    from phlo.yaml_reader import load_yaml
 
     runs: list[dict[str, Any]] = []
     for key in keys:
@@ -2878,7 +2878,7 @@ async def _materialization_runs(
             ):
                 raise BackendUnavailableError("Dagster partition run configuration is unavailable.")
             try:
-                config = yaml.safe_load(value["yaml"]) or {}
+                config = load_yaml(value["yaml"]) or {}
             except yaml.YAMLError as exc:
                 raise BadGatewayError(
                     "Dagster returned invalid partition run configuration."
