@@ -1,4 +1,4 @@
-"""Entry-point registration and decorator-asset exposure."""
+"""Entry-point registration and provider metadata."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ from importlib.metadata import entry_points
 from pathlib import Path
 
 import pytest
-from phlo import transform
 from phlo.plugins.discovery import discover_plugins, get_global_registry
 
 from phlo_transform.plugin import TransformAssetProvider, TransformProvider
@@ -15,10 +14,8 @@ from phlo_transform.plugin import TransformAssetProvider, TransformProvider
 
 @pytest.fixture(autouse=True)
 def _clean_registries():
-    transform.clear_transform_assets()
     get_global_registry().clear()
     yield
-    transform.clear_transform_assets()
     get_global_registry().clear()
 
 
@@ -48,27 +45,6 @@ def test_providers_report_transform_metadata() -> None:
     assert TransformProvider().metadata.name == "transform"
     assert TransformAssetProvider().metadata.name == "transform"
     assert TransformProvider().metadata.homepage == "https://github.com/phlohouse/phlo-transform"
-
-
-def test_sql_decorator_registers_without_manual_plugin_setup() -> None:
-    @transform.sql(table="silver.orders", depends_on=["bronze.orders"])
-    def orders() -> str:
-        return "select * from bronze.orders"
-
-    assets = TransformProvider().get_asset_retriever()()
-
-    assert [asset.key for asset in assets] == ["transform_silver_orders"]
-    assert assets[0].metadata["sql"] == "select * from bronze.orders"
-
-
-def test_asset_provider_exposes_declared_assets() -> None:
-    @transform.sql(table="gold.orders")
-    def orders() -> str:
-        return "select * from silver.orders"
-
-    assets = list(TransformAssetProvider().get_assets())
-
-    assert [asset.key for asset in assets] == ["transform_gold_orders"]
 
 
 def test_phlo_discovers_transform_providers() -> None:

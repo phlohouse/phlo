@@ -1,11 +1,9 @@
 # phlo-transform
 
-`phlo-transform` is Phlo's SQL transformation provider. It exposes two kinds of
-assets to installed orchestrator adapters:
-
-- declarations written with `phlo.transform.sql()`;
-- every compiled model in a native [Phlo Transform](https://github.com/phlohouse/phlo-transform)
-  workspace (`phlo.toml`).
+`phlo-transform` is Phlo's SQL transformation provider. It gives installed
+orchestrator adapters one asset for every compiled model in a native
+[Phlo Transform](https://github.com/phlohouse/phlo-transform) workspace
+(`phlo.toml`).
 
 The Rust engine remains the source of truth for compilation, planning,
 execution, lineage, and tests. This package adapts its JSON reports to Phlo
@@ -21,25 +19,6 @@ The Rust engine is downloaded into `.phlo/bin` the first time a command outside 
 stack needs it: one pinned revision, for Linux, macOS or Windows, checked against its
 digest. `phlo transform install` fetches it ahead of time, and `--from-source` builds the
 same revision with Rust's `cargo` instead. The stack's images carry it already.
-
-## Declare transforms in Python
-
-```python
-import phlo
-
-
-@phlo.transform.sql(
-    table="silver.orders",
-    depends_on=["bronze.orders"],
-    materialized="table",
-)
-def orders() -> str:
-    return "select * from bronze.orders"
-```
-
-`phlo.transform.sql()` registers an asset at import time. The package supplies
-both plugin halves - the transformation provider and the asset provider - so
-the declaration is discovered without any extra wiring.
 
 ## Use a native workspace
 

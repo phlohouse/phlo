@@ -31,7 +31,7 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        'flex flex-col items-center gap-2 rounded-[10px] bg-sunken px-6 py-8 text-center',
+        'flex flex-col items-center gap-2 rounded-[10px] bg-sunken px-5 py-6 text-center',
         className,
       )}
     >
@@ -68,7 +68,7 @@ function SlowNote() {
 export function PageSkeleton() {
   return (
     <div
-      className="flex flex-1 flex-col gap-5 p-6"
+      className="flex flex-1 flex-col gap-4 p-4"
       role="status"
       aria-live="polite"
       aria-busy="true"

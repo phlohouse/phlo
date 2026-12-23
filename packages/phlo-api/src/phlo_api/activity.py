@@ -58,6 +58,8 @@ STATES: Mapping[str, RunState] = {
 }
 NO_TEAM = "No team"
 LISTED_TABLES = 5
+LATEST_LOADS = 24
+LOADS_HOURS = 168
 _ORCHESTRATOR_REASONS = 50
 USUAL_RUNS = 30
 USUAL_AT_LEAST = 3
@@ -75,6 +77,10 @@ class ReasonTable(WireModel):
     run_id: str
     failed_at: AwareDatetime
     last_worked_at: AwareDatetime | None = None
+    layer: Layer | None = None
+    description: str | None = None
+    # Times it was queried or opened in Observatory in the last seven days.
+    uses: int = Field(ge=0)
 
 
 class ReasonJob(WireModel):
@@ -88,6 +94,11 @@ class ReasonJob(WireModel):
 class TeamCount(WireModel):
     team: str
     count: int = Field(ge=0)
+
+
+class ActivityBucket(WireModel):
+    runs: int = Field(ge=0)
+    failed: int = Field(ge=0)
 
 
 class FailureReason(WireModel):
@@ -118,15 +129,32 @@ class FailureReason(WireModel):
     affected: list[str]
     # Failed jobs that build no table, or stopped before saying which.
     jobs: list[ReasonJob]
+    # The runs of what it stopped, by when they were asked for: all, and those it failed.
+    buckets: list[ActivityBucket]
 
 
 class ReasonDetail(FailureReason):
     env: Environment
+    buckets_since: AwareDatetime
+    bucket_seconds: int = Field(ge=1)
+    # When a schedule tries one of the stopped tables again, if one does.
+    next_at: AwareDatetime | None
+    # The most used first.
     tables: list[ReasonTable]
     # The failed runs to start again for every table and job that is still stopped.
     retry_run_ids: list[str]
     # Tables built from the stopped ones, which still show their last good data.
     downstream_count: int = Field(ge=0)
+
+
+class TableLoad(WireModel):
+    """One try at loading a table, as a mark in its history."""
+
+    run_id: str
+    state: RunState
+    at: AwareDatetime
+    # How many rows it wrote, where the load said so.
+    rows: int | None = Field(ge=0)
 
 
 class ActivityRun(WireModel):
@@ -242,6 +270,38 @@ class Scene:
 
     def teams(self, assets: Iterable[str]) -> list[str]:
         return sorted({self.team(asset) for asset in assets}) or [NO_TEAM]
+
+
+@dataclass(frozen=True, slots=True)
+class Grid:
+    """The columns runs are counted in: whole hours, quarters of a day, or days."""
+
+    start: datetime
+    width: int
+    count: int
+
+    @classmethod
+    def over(cls, scene: Scene) -> Grid:
+        # The first column starts before ``since``, so every run is in the
+        # column its clock time says: a whole day touches 25 clock hours.
+        hours = (scene.observed_at - scene.since) / timedelta(hours=1)
+        width = 3600 if hours <= 24 else 6 * 3600 if hours <= 168 else 24 * 3600
+        first = scene.since.timestamp() // width * width
+        last = scene.observed_at.timestamp() // width * width
+        return cls(datetime.fromtimestamp(first, UTC), width, int((last - first) // width) + 1)
+
+    def column(self, moment: datetime) -> int:
+        # A run may have been created just after the scene was observed.
+        return min(int((moment - self.start).total_seconds() // self.width), self.count - 1)
+
+    def count_runs(self, runs: Iterable[tuple[SeenRun, bool]]) -> list[ActivityBucket]:
+        """How many runs each column has, and how many of them count as failed."""
+        found = [ActivityBucket(runs=0, failed=0) for _ in range(self.count)]
+        for seen, failed in runs:
+            bucket = found[self.column(seen.run.created_at)]
+            bucket.runs += 1
+            bucket.failed += failed
+        return found
 
 
 _histories: dict[tuple[str, str], RunHistory[Run]] = {}
@@ -513,6 +573,44 @@ async def read_scene(
     return scene
 
 
+def _load_of(run: Run, record: RunRecord | None, asset: str) -> RunState:
+    """How a run went for one of its tables, which can differ from how the run ended."""
+    status = next((t.status for t in record.tables if t.asset == asset), None) if record else None
+    if status == "ok":
+        return "worked"
+    return "failed" if status == "failed" else STATES[run.status]
+
+
+def _rows_of(record: RunRecord | None, asset: str) -> int | None:
+    return next((t.rows for t in record.tables if t.asset == asset), None) if record else None
+
+
+async def latest_loads(target: EnvironmentTarget) -> dict[str, list[TableLoad]]:
+    """The latest tries at loading each table in the last week, oldest first."""
+    since = datetime.now(UTC) - timedelta(hours=LOADS_HOURS)
+    (runs, _), records = await asyncio.gather(
+        history(target).since(since),
+        run_sync(records_since, journal.journal_root(project_root()), since),
+    )
+    found: dict[str, list[TableLoad]] = defaultdict(list)
+    for run in runs:
+        record = records.get(run.run_id)
+        tables = ["/".join(path) for path in run.selected_assets] or [
+            table.asset for table in (record.tables if record else ())
+        ]
+        for asset in dict.fromkeys(tables):
+            if len(found[asset]) < LATEST_LOADS:
+                found[asset].append(
+                    TableLoad(
+                        run_id=run.run_id,
+                        state=_load_of(run, record, asset),
+                        at=run.ended_at or run.started_at or run.created_at,
+                        rows=_rows_of(record, asset),
+                    )
+                )
+    return {asset: sorted(loads, key=lambda load: load.at) for asset, loads in found.items()}
+
+
 def downstream(tables: Mapping[str, Table], start: set[str]) -> set[str]:
     """Every table built from these ones, however far on."""
     found: set[str] = set()
@@ -547,6 +645,13 @@ def failure_reasons(scene: Scene) -> list[tuple[FailureReason, dict[str, Stop]]]
     stops: dict[str, dict[str, Stop]] = defaultdict(dict)
     for asset, stop in scene.stops.items():
         stops[stop.reason.id][asset] = stop
+    columns = Grid.over(scene)
+    by_table: dict[str, dict[str, SeenRun]] = defaultdict(dict)
+    by_job: dict[str, dict[str, SeenRun]] = defaultdict(dict)
+    for seen in scene.runs:
+        by_job[seen.run.job_id][seen.run.run_id] = seen
+        for asset in seen.tables:
+            by_table[asset][seen.run.run_id] = seen
     found = []
     for reason_id, failed in runs.items():
         reason, stopped = shown[reason_id], stops.get(reason_id, {})
@@ -558,6 +663,13 @@ def failure_reasons(scene: Scene) -> list[tuple[FailureReason, dict[str, Stop]]]
             for asset in seen.reasons
             if seen.reasons[asset].id == reason_id
         ]
+        its_jobs = {job: stop for job, stop in scene.jobs.items() if stop.reason.id == reason_id}
+        failed_ids = {seen.run.run_id for seen in failed}
+        tried = {seen.run.run_id: seen for seen in failed}
+        for asset in affected:
+            tried |= by_table[asset]
+        for job in its_jobs:
+            tried |= by_job[job]
         found.append(
             (
                 FailureReason(
@@ -582,9 +694,11 @@ def failure_reasons(scene: Scene) -> list[tuple[FailureReason, dict[str, Stop]]]
                     affected=sorted(set(affected))[:LISTED_TABLES],
                     jobs=[
                         ReasonJob(job_id=job, state=stop.state, run_id=stop.seen.run.run_id)
-                        for job, stop in sorted(scene.jobs.items())
-                        if stop.reason.id == reason_id
+                        for job, stop in sorted(its_jobs.items())
                     ],
+                    buckets=columns.count_runs(
+                        (seen, run_id in failed_ids) for run_id, seen in tried.items()
+                    ),
                 ),
                 stopped,
             )

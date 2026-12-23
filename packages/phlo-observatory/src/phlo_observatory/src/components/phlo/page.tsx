@@ -7,18 +7,21 @@ import { cn } from '@/lib/utils'
 import { ActionGroup } from '@/components/ui/action-group'
 
 /**
- * The 52px bar at the top of the main panel. On phones it wraps: title first, actions below.
+ * The 42px bar at the top of the main panel. On phones it wraps: title first, actions below.
  * Usage: <PageHeader crumbs={[{ label: 'Incidents', to: '/incidents' }]} title="#214 …" meta="…" actions={…} />
  */
 export function PageHeader({
   title,
   meta,
+  views,
   crumbs,
   actions,
   className,
 }: {
   title: React.ReactNode
   meta?: React.ReactNode
+  /** Narrows the page, or picks what it shows. */
+  views?: React.ReactNode
   crumbs?: Array<{ label: string; to: string }>
   actions?: React.ReactNode
   className?: string
@@ -26,7 +29,7 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        'flex min-h-[52px] shrink-0 flex-wrap items-center gap-x-3.5 gap-y-2 border-b border-line px-4 py-2.5 lg:flex-nowrap lg:py-0 lg:pl-5',
+        'flex min-h-[42px] shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-3 py-2 lg:flex-nowrap lg:py-0',
         className,
       )}
     >
@@ -50,13 +53,14 @@ export function PageHeader({
           {title}
         </Heading>
       </div>
+      {views}
       {meta ? (
         <span className="hidden truncate text-[13px] text-muted-foreground md:inline">
           {meta}
         </span>
       ) : null}
       {actions ? (
-        <ActionGroup className="ml-auto py-2" controlsClassName="gap-2.5">
+        <ActionGroup className="ml-auto py-1" controlsClassName="gap-1.5">
           {actions}
         </ActionGroup>
       ) : null}
@@ -69,7 +73,7 @@ export function PageBody({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       className={cn(
-        'flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 lg:p-6',
+        'flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3 lg:p-4',
         className,
       )}
       {...props}

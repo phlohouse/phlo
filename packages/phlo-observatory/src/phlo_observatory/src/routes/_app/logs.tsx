@@ -7,6 +7,7 @@ import { useRefresh } from '@/lib/use-refresh'
 import { cn } from '@/lib/utils'
 import { counted, listed, number, tableName, teamName } from '@/lib/words'
 import { PageTitle } from '@/components/activity/panel'
+import { LogLines, plainLines } from '@/components/activity/run-lines'
 import { SearchBox } from '@/components/activity/search-box'
 import { PageHeader } from '@/components/phlo/page'
 import { PageSkeleton } from '@/components/phlo/states'
@@ -95,7 +96,7 @@ function LogsPage() {
         }
       />
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="flex flex-col gap-4 px-4 py-5 lg:px-7 lg:py-6">
+        <div className="flex flex-col gap-4 px-3 py-3 lg:p-4">
           <PageTitle
             title={
               unusual
@@ -158,7 +159,12 @@ function LogsPage() {
           </div>
         </div>
         {everything ? (
-          <Entries env={env} logs={logs} zone={zone} />
+          <Everything
+            env={env}
+            logs={logs}
+            zone={zone}
+            service={search.service}
+          />
         ) : (
           <Unusual env={env} logs={logs} zone={zone} />
         )}
@@ -192,8 +198,34 @@ function LogsPage() {
   )
 }
 
+function Everything({
+  env,
+  logs,
+  zone,
+  service = 'the service',
+}: {
+  env: Env
+  logs: ActivityLogs
+  zone: string
+  service?: string
+}) {
+  // Nothing learns the lines of a service that runs as a process, so its file is shown.
+  return logs.file_lines.length ? (
+    <div className="border-t border-line-soft py-2">
+      <LogLines
+        label={`Newest lines of ${service}`}
+        lines={plainLines(logs.file_lines)}
+        zone={zone}
+        wraps
+      />
+    </div>
+  ) : (
+    <Entries env={env} logs={logs} zone={zone} />
+  )
+}
+
 const Note = ({ children }: { children: React.ReactNode }) => (
-  <p className="m-0 border-t border-line-soft px-4 py-4 text-[12.5px] text-muted-foreground lg:px-7">
+  <p className="m-0 border-t border-line-soft px-4 py-4 text-[12.5px] text-muted-foreground lg:px-4">
     {children}
   </p>
 )
@@ -259,7 +291,7 @@ const kindSays: Record<string, { label: string; tone: 'bad' | 'warn' }> = {
 }
 
 const row =
-  'grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 border-t border-line-soft px-4 py-3 text-[13px] md:grid-cols-[96px_minmax(100px,180px)_minmax(0,1fr)_auto] lg:px-7'
+  'grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 border-t border-line-soft px-4 py-3 text-[13px] md:grid-cols-[96px_minmax(100px,180px)_minmax(0,1fr)_auto] lg:px-4'
 
 /** Today's lines say when to the second. Older ones need their day more. */
 const when = (at: string, zone: string, now: string) =>
@@ -278,7 +310,7 @@ function Unusual({
 }) {
   if (!logs.unusual.length)
     return (
-      <p className="m-0 border-t border-line-soft px-4 py-5 text-[13px] text-text-2 lg:px-7">
+      <p className="m-0 border-t border-line-soft px-4 py-5 text-[13px] text-text-2 lg:px-4">
         Everything wrote what it usually does.
       </p>
     )
@@ -357,7 +389,7 @@ function Entries({
 }) {
   if (!logs.entries.length)
     return (
-      <p className="m-0 border-t border-line-soft px-4 py-5 text-[13px] text-text-2 lg:px-7">
+      <p className="m-0 border-t border-line-soft px-4 py-5 text-[13px] text-text-2 lg:px-4">
         No line matches.
       </p>
     )

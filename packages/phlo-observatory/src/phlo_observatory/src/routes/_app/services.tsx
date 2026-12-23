@@ -1,36 +1,47 @@
-/** The services this lakehouse runs on, with the ones that need someone first. */
-import * as React from 'react'
-import {
-  Link,
-  createFileRoute,
-  getRouteApi,
-  useRouter,
-} from '@tanstack/react-router'
-import {
-  environmentServices,
-  serviceHealthLabel,
-  serviceHealthTone,
-} from '@/lib/data/api/client'
+/** The services this lakehouse runs on, and how one of them is doing beside the list. */
+import { Link, createFileRoute, getRouteApi } from '@tanstack/react-router'
+import { z } from 'zod'
+import { getActivityLogs } from '@/lib/data/api/activity'
 import { getHostJobs, getHostServices } from '@/lib/data/api/host'
-import { lasting } from '@/lib/time'
+import { memoryShare, servicesNow } from '@/lib/services'
+import { useTimeZone } from '@/lib/time'
+import { useRead } from '@/lib/use-read'
 import { useRefresh } from '@/lib/use-refresh'
-import { counted, memory, sentence } from '@/lib/words'
-import { PageTitle } from '@/components/activity/panel'
-import { HostChangeDialog } from '@/components/host/change-dialog'
+import { memory, number } from '@/lib/words'
+import { LogLines } from '@/components/activity/run-lines'
 import { GoingOn } from '@/components/host/going-on'
-import { servicesDown } from '@/components/phlo/nav-badges'
+import { useRestart } from '@/components/host/restart'
+import {
+  ChangeFacts,
+  LastDay,
+  ServicePane,
+} from '@/components/host/service-pane'
 import { PageBody, PageHeader } from '@/components/phlo/page'
-import { PageSkeleton, PanelUnavailable } from '@/components/phlo/states'
-import { Dot } from '@/components/phlo/status'
-import { Button } from '@/components/ui/button'
-import { DataTable } from '@/components/ui/table'
-import type { ObservatoryServiceList } from '@/lib/data/api/client'
-import type { HostServices } from '@/lib/data/api/host'
-import type { Env } from '@/lib/data/types'
-import type { HostChange } from '@/components/host/change-dialog'
+import {
+  EmptyState,
+  PageSkeleton,
+  PanelUnavailable,
+} from '@/components/phlo/states'
+import { StateMark } from '@/components/ui/marks'
+import { Said } from '@/components/ui/notice'
+import { Ready } from '@/components/ui/ready'
+import {
+  BackToList,
+  ListPad,
+  ListStrip,
+  Split,
+  usePicked,
+} from '@/components/ui/split'
+import { DataTable, RowButton } from '@/components/ui/table'
 import type { Column } from '@/components/ui/table'
+import type { ServiceNow } from '@/lib/services'
+import type { Env } from '@/lib/data/types'
 
 export const Route = createFileRoute('/_app/services')({
+  validateSearch: z.object({
+    /** The service beside the list. */
+    pick: z.string().optional().catch(undefined),
+  }),
   loaderDeps: ({ search }) => ({ env: search.env }),
   loader: async ({ deps: { env } }) => {
     const [seen, host] = await Promise.all([
@@ -39,42 +50,38 @@ export const Route = createFileRoute('/_app/services')({
     ])
     return { seen, host, now: new Date().toISOString() }
   },
+  staleTime: 5_000,
   head: () => ({ meta: [{ title: 'Services · phlo' }] }),
   pendingComponent: PageSkeleton,
   component: ServicesPage,
 })
 
-type Service = ObservatoryServiceList['items'][number]
-
-const stateSays: Partial<Record<string, string>> = {
-  healthy: 'Working',
-  unhealthy: 'Not working',
-  unavailable: 'Not answering',
-  degraded: 'Working, with problems',
-  inactive: 'Not running',
-  unknown: 'Not known',
-  'not configured': 'No health check',
-  'not bound': 'Not part of this environment',
-  'stale observation': 'Not checked lately',
-}
-
 function ServicesPage() {
   const { services } = getRouteApi('/_app').useLoaderData()
   const { seen, host, now } = Route.useLoaderData()
-  const { env } = Route.useSearch()
-  const router = useRouter()
-  const [restarting, setRestarting] = React.useState<Service | null>(null)
+  const { env, pick } = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const zone = useTimeZone()
+  const { restart, dialog, going } = useRestart(env, host)
   // The first look asks the computer to look, and the next one has the answer.
-  // Not during a change: it can take the API away, and the page would go with it.
-  useRefresh(
-    host?.helper.running && !seen.seen_at ? 4 : 20,
-    restarting === null,
-  )
+  useRefresh(host?.helper.running && !seen.seen_at ? 4 : 20, !going)
+  const listed = services ? servicesNow(services, seen) : []
+  const open = (id: string) =>
+    void navigate({
+      search: (previous) => ({ ...previous, pick: id }),
+      replace: pick !== undefined,
+      resetScroll: false,
+    })
+  const back = () =>
+    void navigate({
+      search: (previous) => ({ ...previous, pick: undefined }),
+    })
+  const picking = usePicked(listed, ({ id }) => id, pick, open)
   if (!services)
     return (
       <>
         <PageHeader title="Services" />
-        <PageBody className="lg:px-8 lg:py-7">
+        <PageBody>
           <PanelUnavailable
             title="Services"
             message="phlo could not ask how the services are doing."
@@ -82,187 +89,184 @@ function ServicesPage() {
         </PageBody>
       </>
     )
-  const listed = environmentServices(services)
-  const down = servicesDown(services)
-  const working = listed.filter(
-    (service) => serviceHealthTone(service) === 'ok',
-  ).length
-  const onHost = new Map(seen.items.map((item) => [item.service, item]))
-  // A service outside the stack, such as a cloud bucket, is not phlo's to restart.
-  const canRestart = (service: Service) =>
-    host !== null &&
-    (onHost.has(service.id) || service.definition_state === 'configured')
+  const working = listed.filter(({ mark }) => mark === 'ok').length
+  const jobs = host?.items ?? []
   return (
     <>
       <PageHeader
-        crumbs={[{ label: 'Lakehouse', to: '/services' }]}
         title="Services"
+        meta={
+          listed.length
+            ? `${number(working)} of ${number(listed.length)} working`
+            : undefined
+        }
       />
-      <PageBody className="lg:px-8 lg:py-7">
-        <PageTitle
-          title={
-            down.length
-              ? `${counted(down.length, 'service')} ${down.length === 1 ? 'needs' : 'need'} someone`
-              : listed.length
-                ? 'Every service is up'
-                : 'No services are watched'
-          }
-        >
-          {listed.length ? `${working} of ${listed.length} are working.` : ''}
-        </PageTitle>
-        {restarting ? null : <GoingOn jobs={host?.items} />}
-        <DataTable
-          label="Services"
-          rows={listed}
-          rowKey={(service) => service.id}
-          columns={columns({
-            env,
-            now,
-            onHost,
-            canRestart,
-            restart: setRestarting,
-          })}
-          stacks
-          empty="Services show up here once the lakehouse is started with phlo services start."
-        />
-      </PageBody>
-      {restarting ? (
-        <HostChangeDialog
-          env={env}
-          change={restart(restarting)}
-          helperRuns={host?.helper.running ?? false}
-          onClose={() => {
-            setRestarting(null)
-            void router.invalidate()
-          }}
-          onDone={() => void router.invalidate()}
-        />
-      ) : null}
+      <Split
+        picked={pick !== undefined}
+        list={
+          <>
+            {going ? null : <GoingOn jobs={jobs} strip />}
+            <DataTable
+              label="Services"
+              frameless
+              stacks
+              rows={listed}
+              rowKey={({ id }) => id}
+              isSelected={({ id }) => id === picking.id}
+              columns={columns(zone, now, picking.id, open)}
+              empty="Services show up here once the lakehouse is started with phlo services start."
+            />
+            {jobs.length ? (
+              <>
+                <ListStrip title="Changed lately" />
+                <ListPad>
+                  <ChangeFacts jobs={jobs.slice(0, 5)} zone={zone} now={now} />
+                </ListPad>
+              </>
+            ) : null}
+            <Newest env={env} zone={zone} known={listed.map(({ id }) => id)} />
+          </>
+        }
+        detail={
+          picking.row ? (
+            <ServicePane
+              key={picking.row.id}
+              env={env}
+              service={picking.row}
+              all={listed}
+              jobs={jobs}
+              now={now}
+              onRestart={restart}
+              onPick={open}
+              previous={picking.previous}
+              next={picking.next}
+              onBack={back}
+            />
+          ) : (
+            <ListPad>
+              <BackToList onBack={back} />
+              <EmptyState title="Nothing to show">
+                {pick
+                  ? `There is no service called ${pick} here.`
+                  : 'No services are watched.'}
+              </EmptyState>
+            </ListPad>
+          )
+        }
+      />
+      {dialog}
     </>
   )
 }
 
-const restart = ({ id }: Service): HostChange => ({
-  kind: 'services.restart',
-  details: { services: [id] },
-  title: `Restart ${id}`,
-  changes: [
-    `${id} stops and starts again. What needs it waits or fails until it is back, mostly within a minute or two.`,
-    'A run that is using it now can fail. Try such a run again afterwards.',
-  ],
-  stays: ['Your data, settings and passwords.', 'The other services keep on.'],
-  command: `phlo services restart --service ${id}`,
-  action: `Restart ${id}`,
-  doing: `Restarting ${id}`,
-  done: `${id} restarted. The list shows how it is doing.`,
-})
+const columns = (
+  zone: string,
+  now: string,
+  picked: string | undefined,
+  onPick: (id: string) => void,
+): Array<Column<ServiceNow>> => [
+  {
+    key: 'service',
+    head: 'Service',
+    heads: true,
+    title: ({ id, about }) => [id, about].filter(Boolean).join(': '),
+    className: 'max-lg:flex-1',
+    cell: ({ id }) => (
+      <RowButton
+        onClick={() => onPick(id)}
+        aria-current={id === picked ? 'true' : undefined}
+      >
+        {id}
+      </RowButton>
+    ),
+  },
+  {
+    key: 'now',
+    head: 'State',
+    width: '108px',
+    title: ({ detail }) => detail ?? undefined,
+    className: ({ mark }) => mark === 'bad' && 'text-bad-text',
+    cell: ({ mark, says }) => (
+      <span className="flex min-w-0 items-center gap-2">
+        <StateMark tone={mark} />
+        <span className="truncate">{says}</span>
+      </span>
+    ),
+  },
+  {
+    key: 'day',
+    head: 'Last 24 hours',
+    width: '134px',
+    phone: 'hide',
+    cell: ({ host }) =>
+      host ? <LastDay host={host} zone={zone} now={now} /> : null,
+  },
+  {
+    key: 'memory',
+    head: 'Memory',
+    width: '70px',
+    kind: 'number',
+    hint: 'Of what it may use, or how much where it has no limit',
+    title: ({ host }) =>
+      host?.memory_bytes
+        ? memory(host.memory_bytes, host.memory_limit_bytes)
+        : undefined,
+    className: ({ host }) => host?.close_to_limit === true && 'text-warn-ink',
+    cell: ({ host }) => {
+      const share = memoryShare(host)
+      if (share !== null) return `${share}%`
+      return host?.memory_bytes ? memory(host.memory_bytes, null) : ''
+    },
+  },
+]
 
-const says = (service: Service) => {
-  const label = serviceHealthLabel(service)
-  return stateSays[label] ?? sentence(label)
-}
-
-function columns({
+/** The latest errors and warnings that the services wrote. */
+function Newest({
   env,
-  now,
-  onHost,
-  canRestart,
-  restart: open,
+  zone,
+  known,
 }: {
   env: Env
-  now: string
-  onHost: Map<string, HostServices['items'][number]>
-  canRestart: (service: Service) => boolean
-  restart: (service: Service) => void
-}): Array<Column<Service>> {
-  return [
-    {
-      key: 'service',
-      head: 'Service',
-      heads: true,
-      width: '18%',
-      cell: (service) => service.id,
-      title: (service) => service.id,
-    },
-    {
-      key: 'about',
-      head: 'What it does',
-      phone: 'line',
-      wrap: true,
-      cell: (service) => onHost.get(service.id)?.about ?? service.about ?? '',
-    },
-    {
-      key: 'now',
-      head: 'Now',
-      width: '20%',
-      wrap: true,
-      cell: (service) => (
-        <span className="flex items-baseline gap-2">
-          <Dot tone={serviceHealthTone(service)} />
-          <span className="min-w-0">
-            {says(service)}
-            {service.detail ? (
-              <span className="block text-[12.5px] text-muted-foreground">
-                {sentence(service.detail)}
-              </span>
-            ) : null}
-          </span>
-        </span>
-      ),
-    },
-    {
-      key: 'memory',
-      head: 'Memory',
-      kind: 'code',
-      width: '130px',
-      phone: 'hide',
-      cell: (service) => {
-        const seen = onHost.get(service.id)
-        return seen?.memory_bytes
-          ? memory(seen.memory_bytes, seen.memory_limit_bytes)
-          : ''
-      },
-    },
-    {
-      key: 'since',
-      head: 'Running for',
-      width: '110px',
-      phone: 'hide',
-      cell: (service) => {
-        const since = onHost.get(service.id)?.since
-        return since ? lasting(since, now) : ''
-      },
-    },
-    {
-      key: 'act',
-      head: <span className="sr-only">Logs and restart</span>,
-      width: '150px',
-      cell: (service) => (
-        <span className="flex items-center justify-end gap-3">
-          <Link
-            to="/logs"
-            search={{
-              env,
-              service: service.id,
-              show: 'everything',
-              range: '6h',
-            }}
-            aria-label={`Logs of ${service.id}`}
-          >
-            Logs
-          </Link>
-          {canRestart(service) ? (
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label={`Restart ${service.id}`}
-              onClick={() => open(service)}
-            >
-              Restart
-            </Button>
-          ) : null}
-        </span>
-      ),
-    },
-  ]
+  zone: string
+  known: Array<string>
+}) {
+  const read = useRead(['service-problems', env], () =>
+    getActivityLogs({
+      data: { env, hours: 24, level: 'problems', limit: 200 },
+    }),
+  )
+  const found = (read.value?.entries ?? []).filter(
+    ({ origin }) => origin === 'service',
+  )
+  if (!known.length) return null
+  return (
+    <>
+      <ListStrip title="Newest problems in the logs">
+        <Link to="/logs" search={{ env, range: '24h', show: 'unusual' }}>
+          All logs
+        </Link>
+      </ListStrip>
+      {found.length ? (
+        <div className="py-1.5">
+          <LogLines
+            label="Newest problems in the logs"
+            zone={zone}
+            lines={found.slice(0, 8).map((entry, index) => ({
+              key: index,
+              at: entry.at,
+              level: entry.level,
+              text: entry.text,
+              from: entry.source,
+            }))}
+          />
+        </div>
+      ) : (
+        <ListPad>
+          <Ready read={read} lines={3}>
+            {() => <Said>None in the last 24 hours.</Said>}
+          </Ready>
+        </ListPad>
+      )}
+    </>
+  )
 }

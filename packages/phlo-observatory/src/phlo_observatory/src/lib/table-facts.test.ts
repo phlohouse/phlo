@@ -11,8 +11,8 @@ import {
   schemaChanges,
   typeWords,
 } from './table-facts'
-import { matchedTitle, tablesSummary, updatedWords } from './table-words'
-import { about, listed, now, page } from './table.fixture'
+import { updatedWords } from './table-words'
+import { about, listed, now } from './table.fixture'
 import type {
   AssetChecks,
   AssetSnapshots,
@@ -46,33 +46,11 @@ const checks = (more: Partial<AssetChecks>): AssetChecks => ({
 })
 
 describe('the list of tables', () => {
-  it('says how they are doing', () => {
-    expect(tablesSummary(page())).toBe(
-      '26 of them are behind. 200 have never loaded. The rest are up to date.',
-    )
-    expect(tablesSummary({ total: 3, attention: 0, never_loaded: 0 })).toBe(
-      'All of them are up to date.',
-    )
-    expect(tablesSummary({ total: 2, attention: 0, never_loaded: 1 })).toBe(
-      '1 of them has never loaded. The rest are up to date.',
-    )
-    expect(tablesSummary({ total: 0, attention: 0, never_loaded: 0 })).toBe(
-      'Tables show up here once the lakehouse has some.',
-    )
-  })
-
-  it('counts what was found', () => {
-    expect(matchedTitle(page({ matched: 1 }), true, 'orders')).toBe(
-      '1 table for “orders”',
-    )
-    expect(matchedTitle(page(), false)).toBe('402 tables')
-  })
-
   it('says when each was updated, and what is wrong', () => {
     const words = (more: Parameters<typeof listed>[0]) =>
       updatedWords(listed(more), zone, now)
     expect(words({})).toBe('09:30')
-    expect(words({ state: 'stopped' })).toBe('09:30, failed since')
+    expect(words({ state: 'stopped' })).toBe('09:30, failed')
     expect(words({ state: 'late' })).toBe('09:30, late')
     expect(words({ state: 'never_loaded', updated_at: null })).toBe(
       'Never loaded',

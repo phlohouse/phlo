@@ -40,7 +40,7 @@ import {
 import { useAnswer } from '@/components/query/use-answer'
 import { FilesLate } from '@/components/file-tables/late'
 import { useLoad } from '@/components/file-tables/use-load'
-import { later } from '@/components/assets/overview'
+import { later } from '@/components/file-tables/later'
 import { RowsGrid } from '@/components/assets/rows'
 import { PageHeader } from '@/components/phlo/page'
 import { PageSkeleton } from '@/components/phlo/states'
@@ -59,7 +59,7 @@ import { Heading } from '@/components/ui/heading'
 import { Facts } from '@/components/ui/facts'
 import type { RunStory } from '@/lib/data/api/activity'
 import type { FileTable, FileTablePage } from '@/lib/data/api/file-tables'
-import type { Later } from '@/components/assets/overview'
+import type { Later } from '@/components/file-tables/later'
 import type { AssetPreview } from '@/lib/data/api/assets'
 import type { Env } from '@/lib/data/types'
 
@@ -129,11 +129,7 @@ function Loading({ file, story }: { file: FileTable; story: RunStory | null }) {
     (stage) => stage.name === 'write' && stage.state === 'worked',
   )
   return (
-    <Said
-      tone="info"
-      as="div"
-      className="flex flex-col gap-6 px-4 py-6 lg:px-8 lg:py-7"
-    >
+    <Said tone="info" as="div" className="flex flex-col gap-4 px-3 py-3 lg:p-4">
       <PageTitle
         title={
           many === file.table
@@ -177,7 +173,7 @@ function NotLoaded({
   const { one, many } = things(file.table)
   const wrong = file.problem_count > 0
   return (
-    <div className="flex flex-col items-start gap-4 px-4 py-6 lg:px-8 lg:py-7">
+    <div className="flex flex-col items-start gap-4 px-3 py-3 lg:p-4">
       <PageTitle
         title={
           story

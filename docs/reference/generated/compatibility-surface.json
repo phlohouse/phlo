@@ -13394,7 +13394,7 @@
     "entry_points": 66,
     "hook_event_types": 11,
     "http_routes": 291,
-    "python_api_names": 60
+    "python_api_names": 59
   },
   "entry_points": {
     "phlo.plugins.assets": [
@@ -13883,7 +13883,6 @@
     "settings",
     "source",
     "synthetic_key",
-    "transform",
     "unique"
   ],
   "schema_version": 1,

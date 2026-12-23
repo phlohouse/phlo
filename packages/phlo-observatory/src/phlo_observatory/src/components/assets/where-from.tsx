@@ -27,7 +27,7 @@ export function WhereFromTab({
   )
   const reports = asset.reports ?? []
   return (
-    <div className="flex flex-col gap-5 px-4 py-6 lg:px-8">
+    <div className="flex flex-col gap-4 px-3 py-3 lg:p-4">
       <p className="m-0 text-[13px] text-text-2">
         {map.built_from.length
           ? ''

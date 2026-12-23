@@ -5,8 +5,7 @@ registries; get_* accessors return copies and clear_* resets them.
 Declaration order at import time is the only ordering guarantee.
 
 The governance-metadata plane is supported: publish/observe/contract/access
-specs are drained into the governance surface. SQL transforms require an
-installed provider that bridges their declarations to asset discovery.
+specs are drained into the governance surface.
 """
 
 from __future__ import annotations

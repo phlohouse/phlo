@@ -81,14 +81,20 @@ export function AnswerBar({
     <Notice
       tone="quiet"
       strip
-      className="flex min-h-[46px] flex-wrap items-center gap-x-4 gap-y-2 py-1.5"
+      className="@container flex min-h-9 shrink-0 flex-wrap items-center gap-x-4 gap-y-1 py-1"
     >
       <How tab={tab} isPending={isPending} />
       {queryDraftChangedSinceAttempt(tab) ? (
         <span>You changed it since. Run it again.</span>
       ) : null}
-      <span className="ml-auto hidden text-muted-foreground sm:inline">
-        {engine}, only reads, stops at {number(queryRows)} rows
+      <span
+        className="ml-auto hidden text-muted-foreground sm:inline"
+        title={`Only reads, and stops at ${number(queryRows)} rows`}
+      >
+        {engine}
+        <span className="hidden @3xl:inline">
+          , only reads, stops at {number(queryRows)} rows
+        </span>
       </span>
       <Segmented
         aria-label="Show the answer as"
@@ -100,7 +106,16 @@ export function AnswerBar({
   )
 }
 
-export function Answer({ queries }: { queries: Queries }) {
+export function Answer({
+  queries,
+  picked,
+  onPick,
+}: {
+  queries: Queries
+  /** The row that is shown beside the answer. */
+  picked: number | null
+  onPick: (at: number) => void
+}) {
   const { tab, isPending, shape } = queries
   const result = tab.session?.result
   if (isPending || isRunning(tab)) return <div className="min-h-0 flex-1" />
@@ -140,7 +155,7 @@ export function Answer({ queries }: { queries: Queries }) {
           onConfigChange={shape}
         />
       ) : result.rows.length ? (
-        <ResultsGrid result={result} />
+        <ResultsGrid result={result} picked={picked} onPick={onPick} />
       ) : (
         <div className="p-4 lg:p-5">
           <EmptyState title="No rows">
@@ -165,8 +180,8 @@ export function KeepBar({
 }) {
   if (!tab.session?.result?.rows.length || tab.mode === 'plan') return null
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line px-4 py-3 lg:px-5">
-      <span className="mr-auto text-[13px] text-text-2">
+    <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line px-3 py-1">
+      <span className="mr-auto text-[12.5px] text-muted-foreground">
         Want to keep this answer?
       </span>
       {onNotebook ? (

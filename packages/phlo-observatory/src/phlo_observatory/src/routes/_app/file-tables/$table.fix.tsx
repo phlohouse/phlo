@@ -25,7 +25,7 @@ import { PageTitle, Panel } from '@/components/activity/panel'
 import { Beside, InOrder, Quiet, WithNext } from '@/components/file-tables/path'
 import { PickFile } from '@/components/file-tables/pick-file'
 import { useLoad } from '@/components/file-tables/use-load'
-import { later } from '@/components/assets/overview'
+import { later } from '@/components/file-tables/later'
 import { PageHeader } from '@/components/phlo/page'
 import { EmptyState, PageSkeleton } from '@/components/phlo/states'
 import { Badge } from '@/components/ui/badge'
@@ -114,7 +114,7 @@ function Nothing({
   const behind = about?.table.state === 'stopped'
   const empty = !file.row_count
   return (
-    <div className="flex flex-col items-start gap-4 px-4 py-6 lg:px-8">
+    <div className="flex flex-col items-start gap-4 px-3 py-3 lg:p-4">
       <PageTitle
         title={
           empty

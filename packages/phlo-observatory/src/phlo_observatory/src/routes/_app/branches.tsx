@@ -550,7 +550,7 @@ function BranchesPage() {
               </EmptyState>
             ) : (
               <section className="min-w-0 flex-1 overflow-y-auto">
-                <div className="flex flex-wrap items-start gap-3 border-b border-line px-4 pt-5 pb-4 lg:px-7 lg:pt-[22px] lg:pb-[18px]">
+                <div className="flex flex-wrap items-start gap-3 border-b border-line px-3 py-3 lg:px-4">
                   <div className="mr-auto min-w-0">
                     <Heading level={2} size="page" code>
                       {selected.name}
@@ -586,7 +586,7 @@ function BranchesPage() {
                     />
                   </div>
                 </div>
-                <div className="px-4 pb-6 lg:px-7">
+                <div className="px-4 pb-6 lg:px-4">
                   <BranchEvidence
                     detail={detail}
                     target={target}

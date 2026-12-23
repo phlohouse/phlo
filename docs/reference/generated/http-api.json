@@ -1373,7 +1373,7 @@
     },
     {
       "deprecated": false,
-      "description": "How long each service has been up and the memory it uses.",
+      "description": "How each service is and what it uses, now and over the last 24 hours.",
       "method": "GET",
       "operation_id": "v1_host_services_api_v1_host_services_get",
       "path": "/api/v1/host-services",
@@ -2553,7 +2553,7 @@
     },
     {
       "deprecated": false,
-      "description": "What schedules start in the next hour.",
+      "description": "What schedules load in the next hour, and what comes first within a day.",
       "method": "GET",
       "operation_id": "v1_activity_upcoming_api_v1_run_activity_upcoming_get",
       "path": "/api/v1/run-activity/upcoming",

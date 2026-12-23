@@ -35,7 +35,7 @@ function DatasetsPage() {
         title="Governed Datasets"
         crumbs={[{ label: 'Tables', to: '/assets' }]}
       />
-      <div className="min-h-0 overflow-y-auto p-4 lg:p-7">
+      <div className="min-h-0 overflow-y-auto p-3 lg:p-4">
         <p className="text-[13px] text-muted-foreground">
           Project-scoped declarations and canonical core Dataset authority. The
           environment selector does not remap governance state. Materialisation
