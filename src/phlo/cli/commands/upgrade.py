@@ -166,7 +166,7 @@ def plan_cmd(
     to_version: str | None, allow_untested_path: bool = False, output_json: bool = False
 ) -> None:
     """Review an upgrade without changing anything."""
-    from phlo.upgrade.engine import DriverMismatch, UpgradeError, UpToDate, plan_upgrade
+    from phlo.upgrade.engine import DriverMismatch, UpgradeError, NothingNewer, plan_upgrade
     from phlo.upgrade.overview import note_newest
 
     context = _context(output_json)
@@ -174,7 +174,7 @@ def plan_cmd(
         plan = plan_upgrade(context, to=to_version, allow_untested_path=allow_untested_path)
         if not to_version:
             note_newest(context.root, plan.to_version)
-    except UpToDate as exc:
+    except NothingNewer as exc:
         if not to_version:
             note_newest(context.root, exc.version)
         if output_json:

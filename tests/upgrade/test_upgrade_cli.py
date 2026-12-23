@@ -160,7 +160,7 @@ def test_apply_reports_a_missing_plan(monkeypatch, tmp_path) -> None:
 
 def test_plan_says_so_when_there_is_nothing_newer(monkeypatch, tmp_path) -> None:
     def plan(ctx, *, to, allow_untested_path=False):
-        raise engine.UpToDate("0.20.0")
+        raise engine.NothingNewer("0.20.0")
 
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(engine, "plan_upgrade", plan)

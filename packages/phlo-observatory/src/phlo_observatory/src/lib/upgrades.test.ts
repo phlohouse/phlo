@@ -1,3 +1,4 @@
+/** What the Upgrades page says about a plan and about past upgrades. */
 import { expect, it } from 'vitest'
 import {
   done,

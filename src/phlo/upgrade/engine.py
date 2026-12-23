@@ -77,7 +77,7 @@ class UpgradeError(Exception):
         self.hint = hint
 
 
-class UpToDate(UpgradeError):
+class NothingNewer(UpgradeError):
     """The project already runs the newest release it can resolve."""
 
     def __init__(self, version: str) -> None:
@@ -633,7 +633,7 @@ def plan_upgrade(
                 hint="downgrades are not upgrades; use `phlo upgrade rollback` for an applied upgrade",
             )
         if target == current:
-            raise UpToDate(current["phlo"])
+            raise NothingNewer(current["phlo"])
         _require_driver(ctx, target)
 
         config, config_blockers = _plan_config(ctx, root)
