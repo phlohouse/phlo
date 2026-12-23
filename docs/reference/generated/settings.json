@@ -1,5 +1,5 @@
 {
-  "field_count": 410,
+  "field_count": 411,
   "model_count": 61,
   "models": [
     {
@@ -4841,6 +4841,17 @@
             "PHLO_LIVE_KEEP"
           ],
           "name": "keep",
+          "required": false
+        },
+        {
+          "alias": "patience",
+          "annotation": "<class 'float'>",
+          "default": 1.0,
+          "description": "Times longer than usual to wait for everything, for a slow machine.",
+          "environment_names": [
+            "PHLO_LIVE_PATIENCE"
+          ],
+          "name": "patience",
           "required": false
         },
         {

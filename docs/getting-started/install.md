@@ -10,7 +10,7 @@ You need:
 - Docker with Compose v2. On macOS, both Docker Desktop and Colima work. You can also [use Podman](#use-podman-instead-of-docker).
 - 8 GB of RAM and 20 GB of free disk space.
 
-Phlo runs on Linux and macOS, on Intel and ARM machines. Its automated tests run on Linux. On Windows, run it inside WSL 2 and keep your project in the Linux filesystem, for example `~/projects`. Containers are slow and unreliable with files under `/mnt/c`.
+Phlo runs on Linux and macOS, on Intel and ARM machines. Its automated tests run on Linux for every change and on macOS once a day. On Windows, run it inside WSL 2 and keep your project in the Linux filesystem, for example `~/projects`. Containers are slow and unreliable with files under `/mnt/c`.
 
 ## Check that Phlo runs
 

@@ -52,7 +52,12 @@ def commands(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeCommands:
     fake = FakeCommands()
     monkeypatch.setattr(live.subprocess, "run", fake)
     monkeypatch.setenv("PHLO_LIVE_ROOT", str(tmp_path / "root"))
-    for name in ("PHLO_LIVE_KEEP", "PHLO_LIVE_CA_CERTS", "PHLO_LIVE_COMPOSE_OVERRIDES"):
+    for name in (
+        "PHLO_LIVE_KEEP",
+        "PHLO_LIVE_PATIENCE",
+        "PHLO_LIVE_CA_CERTS",
+        "PHLO_LIVE_COMPOSE_OVERRIDES",
+    ):
         monkeypatch.delenv(name, raising=False)
     return fake
 
@@ -230,6 +235,14 @@ def test_wait_until_retries_then_gives_the_last_reason() -> None:
 
     with pytest.raises(AssertionError, match="waiting for the port.*no port"):
         wait_until(never, timeout=0, interval=0, describe="the port")
+
+
+def test_a_slow_machine_is_given_more_time(commands: FakeCommands, monkeypatch) -> None:
+    monkeypatch.setenv("PHLO_LIVE_PATIENCE", "6")
+    with live_project("slow") as project:
+        project.start("minio", ready_timeout=30)
+    [start] = [call for call in commands.calls if "start" in call]
+    assert start[start.index("--ready-timeout") + 1] == "180"
 
 
 def test_free_port_is_bindable() -> None:
