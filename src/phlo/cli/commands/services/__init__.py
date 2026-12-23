@@ -35,6 +35,7 @@ def _register_commands() -> click.Group:
     from phlo.cli.commands.services.start import start_cmd
     from phlo.cli.commands.services.status import status_cmd
     from phlo.cli.commands.services.stop import stop_cmd
+    from phlo.cli.commands.services.tools import tools_cmd
     from phlo.cli.commands.services.upgrade import upgrade_cmd
 
     services_group.add_command(init_cmd)
@@ -50,6 +51,7 @@ def _register_commands() -> click.Group:
     services_group.add_command(status_cmd)
     services_group.add_command(add_cmd)
     services_group.add_command(remove_cmd)
+    services_group.add_command(tools_cmd)
     services_group.add_command(logs_cmd)
     services_group.add_command(exec_cmd)
     _COMMANDS_REGISTERED = True

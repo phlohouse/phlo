@@ -87,6 +87,22 @@
         "verified": {
           "type": "boolean"
         },
+        "tool": {
+          "description": "How the service presents itself as a tool; copied from its service.yaml.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["title", "does", "group"],
+          "properties": {
+            "title": { "type": "string", "minLength": 1 },
+            "does": { "type": "string", "minLength": 1 },
+            "group": {
+              "type": "string",
+              "enum": ["look", "bring_in", "find", "share", "run"]
+            },
+            "keeps": { "type": "string", "minLength": 1 },
+            "add_as": { "type": "string", "minLength": 1 }
+          }
+        },
         "core": {
           "type": "boolean"
         }

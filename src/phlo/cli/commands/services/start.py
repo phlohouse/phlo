@@ -8,10 +8,8 @@ and requires authorization via services.start.
 
 from __future__ import annotations
 
-import errno
 import os
 import re
-import socket
 import subprocess
 from collections.abc import Sequence
 from dataclasses import replace
@@ -37,9 +35,9 @@ from phlo.cli.commands.services.common import (
 )
 from phlo.cli.commands.services.planner import StartPreflightPlan, build_start_preflight_plan
 from phlo.cli.commands.services.ports import (
+    _is_host_port_available,
     _load_environment,
-    _parse_compose_port_spec,
-    _resolve_host_port,
+    _requested_host_ports,
 )
 from phlo.cli.commands.services.processes import _load_project_config, _start_native_processes
 from phlo.cli.commands.services.required_env import _preflight_required_env_vars, _project_relative
@@ -75,7 +73,6 @@ from phlo.config.project_secrets import (
 )
 from phlo.logging import get_logger
 from phlo.plugins.compose.env import missing_generated_secrets
-from phlo.plugins.discovery._service_definition import ServicePortRangeError
 from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.yaml_reader import load_yaml
@@ -194,7 +191,9 @@ def _is_ready(entries: list[ServiceStatus], *, is_job: bool, has_healthcheck: bo
         ready = [entry.state == "exited" and entry.exit_code == 0 for entry in entries]
     else:
         ready = [
-            entry.state == "running" and (not has_healthcheck or entry.health == "healthy")
+            entry.state == "running"
+            # An image can have a check of its own, which Compose does not declare.
+            and (entry.health == "healthy" or not (has_healthcheck or entry.health))
             for entry in entries
         ]
     return bool(ready) and all(ready)
@@ -290,30 +289,6 @@ def _load_disabled_service_names(project_root: Path) -> set[str]:
     return load_service_state_names(project_root)[1]
 
 
-def _is_host_port_available(port: int) -> bool:
-    """Return whether the local host can bind the given TCP port."""
-    bind_targets = [(socket.AF_INET, ("0.0.0.0", port))]
-    if hasattr(socket, "AF_INET6"):
-        bind_targets.append((socket.AF_INET6, ("::", port)))
-
-    for family, address in bind_targets:
-        try:
-            with socket.socket(family, socket.SOCK_STREAM) as sock:
-                if family == socket.AF_INET6 and hasattr(socket, "IPV6_V6ONLY"):
-                    sock.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
-                sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-                sock.bind(address)
-        except AttributeError:
-            continue
-        except OSError as exc:
-            # A host without IPv6 cannot bind "::" at all; that says nothing
-            # about whether the port is free.
-            if exc.errno in {errno.EAFNOSUPPORT, errno.EADDRNOTAVAIL} and family != socket.AF_INET:
-                continue
-            return False
-    return True
-
-
 def _preflight_requested_host_ports(
     *,
     plan: StartPreflightPlan,
@@ -386,46 +361,6 @@ def _preflight_requested_host_ports(
         "host port already in use before starting services: "
         f"{rendered}. Stop the process using the port or set another one under env: in phlo.yaml."
     )
-
-
-def _requested_host_ports(
-    selected_services: dict[str, Any],
-    running_containers: dict[str, Any],
-    env: dict[str, str],
-) -> tuple[list[tuple[str, str, str | None, str]], list[tuple[str, int, str | None]]]:
-    """Resolve stopped services' ports without probing the host or starting containers."""
-    requested_ports: list[tuple[str, int, str | None]] = []
-    invalid_ports: list[tuple[str, str, str | None, str]] = []
-    for service_name, service_config in selected_services.items():
-        if service_name in running_containers:
-            continue
-
-        for port_entry in service_config.get("ports") or []:
-            try:
-                port_spec = _parse_compose_port_spec(port_entry)
-            except ServicePortRangeError:
-                continue  # Compose validates ranges; preflight probes only individual ports.
-            except ValueError:
-                invalid_ports.append((service_name, str(port_entry), None, str(port_entry)))
-                continue
-            if port_spec.env_var:
-                resolved_value = env.get(port_spec.env_var)
-                if resolved_value and not resolved_value.isdigit():
-                    invalid_ports.append(
-                        (service_name, str(port_entry), port_spec.env_var, resolved_value)
-                    )
-                    continue
-            host_port, _, env_var = _resolve_host_port(
-                port_spec=port_spec,
-                service_name=service_name,
-                container_port=int(port_spec.container_port),
-                env=env,
-                running_containers={},
-            )
-
-            if host_port is not None:
-                requested_ports.append((service_name, host_port, env_var))
-    return invalid_ports, requested_ports
 
 
 def _expand_requested_services(

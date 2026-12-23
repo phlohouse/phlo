@@ -1,0 +1,97 @@
+"""The project's files and packages as they were, to put back when a change does not work."""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from phlo.config.layout import env_defaults_path, env_secrets_path
+from phlo.config.project_secrets import encrypted_secrets_path
+from phlo.installed_packages import installed_packages
+from phlo.logging import get_logger
+from phlo.operations.generated_stack import BASELINE
+from phlo.plugins.compose.artifacts import HOST_OVERRIDES
+from phlo.plugins.compose.service_files import ServiceFilePlan
+
+logger = get_logger(__name__)
+
+_PROJECT_FILES = ("phlo.yaml", "pyproject.toml", "uv.lock")
+
+
+@dataclass(slots=True)
+class ProjectBefore:
+    """Exact copies of the files a change may touch, and the installed packages."""
+
+    # Content and mode of each file; None for one that was not there.
+    files: dict[Path, tuple[bytes, int] | None] = field(default_factory=dict)
+    packages: frozenset[str] = frozenset()
+
+    @classmethod
+    def of(cls, root: Path) -> ProjectBefore:
+        """Keep the files that say what the project is, and which packages it has."""
+        before = cls(packages=frozenset(installed_packages()))
+        before.keep(root / name for name in _PROJECT_FILES)
+        return before
+
+    def keep(self, paths: Iterable[Path]) -> None:
+        for path in paths:
+            if path in self.files:
+                continue
+            self.files[path] = (
+                (path.read_bytes(), path.stat().st_mode & 0o777) if path.is_file() else None
+            )
+
+    def keep_generated(self, phlo_dir: Path, planned: ServiceFilePlan) -> None:
+        """Keep what writing a stack replaces."""
+        self.keep(
+            [
+                phlo_dir / "docker-compose.yml",
+                phlo_dir / HOST_OVERRIDES,
+                phlo_dir / BASELINE,
+                phlo_dir / "authorization" / "policies.yaml",
+                env_defaults_path(phlo_dir),
+                env_secrets_path(phlo_dir),
+                encrypted_secrets_path(phlo_dir),
+            ]
+        )
+        self.keep(phlo_dir / name for name in [*planned.files, *planned.removed])
+        for directory in planned.directories:
+            self.keep(path for path in (phlo_dir / directory).rglob("*") if path.is_file())
+
+    def put_back(self) -> None:
+        """Write every file as it was, and take out the packages that came since."""
+        for path, kept in self.files.items():
+            if kept is None:
+                path.unlink(missing_ok=True)
+                continue
+            content, mode = kept
+            if path.is_file() and path.read_bytes() == content:
+                continue
+            path.parent.mkdir(parents=True, exist_ok=True)
+            # A new file is private from its first byte: it may hold passwords.
+            with os.fdopen(
+                os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb"
+            ) as file:
+                file.write(content)
+            path.chmod(mode)
+        uninstall(sorted(set(installed_packages()) - self.packages))
+
+
+def uninstall(packages: list[str]) -> None:
+    """Take packages out of this environment again; a failure leaves them unused, not broken."""
+    if not packages:
+        return
+    uv = shutil.which("uv")
+    command = (
+        [uv, "pip", "uninstall", "--python", sys.executable]
+        if uv
+        else [sys.executable, "-m", "pip", "uninstall", "--yes"]
+    )
+    done = subprocess.run([*command, *packages], capture_output=True, text=True, check=False)
+    if done.returncode:
+        logger.warning("service_package_uninstall_failed", packages=packages, error=done.stderr)

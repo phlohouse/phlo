@@ -4,6 +4,13 @@ category: observability
 default: false
 profile: observability
 
+tool:
+  title: Grafana
+  does: See how the lakehouse itself is doing, as charts.
+  group: run
+  keeps: Its dashboards are kept, and are back when you add it again.
+  opens: "3000"
+
 image: grafana/grafana:13.1.1@sha256:7cb8c64c4d57a57e734073f3cc94620adb24a0acb929bd80ba9f14017e3a975b
 
 depends_on:

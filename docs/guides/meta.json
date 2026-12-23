@@ -24,6 +24,7 @@
     "keep-tables-in-your-bucket",
     "expose-data",
     "connect-tools",
+    "add-a-tool",
     "define-metrics",
     "use-notebooks",
     "export-files",

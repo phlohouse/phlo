@@ -6,8 +6,10 @@ augments them with Traefik routes when the proxy is running. Detects
 cross-service host-port conflicts and reports table or JSON output.
 """
 
+import errno
 import os
 import re
+import socket
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -199,6 +201,70 @@ def _resolve_host_port(
         source = "compose"
 
     return resolved_host_port, source, resolved_env_var
+
+
+def _requested_host_ports(
+    selected_services: dict[str, Any],
+    running_containers: dict[str, Any],
+    env: dict[str, str],
+) -> tuple[list[tuple[str, str, str | None, str]], list[tuple[str, int, str | None]]]:
+    """Resolve stopped services' ports without probing the host or starting containers."""
+    requested_ports: list[tuple[str, int, str | None]] = []
+    invalid_ports: list[tuple[str, str, str | None, str]] = []
+    for service_name, service_config in selected_services.items():
+        if service_name in running_containers:
+            continue
+
+        for port_entry in service_config.get("ports") or []:
+            try:
+                port_spec = _parse_compose_port_spec(port_entry)
+            except ServicePortRangeError:
+                continue  # Compose validates ranges; preflight probes only individual ports.
+            except ValueError:
+                invalid_ports.append((service_name, str(port_entry), None, str(port_entry)))
+                continue
+            if port_spec.env_var:
+                resolved_value = env.get(port_spec.env_var)
+                if resolved_value and not resolved_value.isdigit():
+                    invalid_ports.append(
+                        (service_name, str(port_entry), port_spec.env_var, resolved_value)
+                    )
+                    continue
+            host_port, _, env_var = _resolve_host_port(
+                port_spec=port_spec,
+                service_name=service_name,
+                container_port=int(port_spec.container_port),
+                env=env,
+                running_containers={},
+            )
+
+            if host_port is not None:
+                requested_ports.append((service_name, host_port, env_var))
+    return invalid_ports, requested_ports
+
+
+def _is_host_port_available(port: int) -> bool:
+    """Return whether the local host can bind the given TCP port."""
+    bind_targets = [(socket.AF_INET, ("0.0.0.0", port))]
+    if hasattr(socket, "AF_INET6"):
+        bind_targets.append((socket.AF_INET6, ("::", port)))
+
+    for family, address in bind_targets:
+        try:
+            with socket.socket(family, socket.SOCK_STREAM) as sock:
+                if family == socket.AF_INET6 and hasattr(socket, "IPV6_V6ONLY"):
+                    sock.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                sock.bind(address)
+        except AttributeError:
+            continue
+        except OSError as exc:
+            # A host without IPv6 cannot bind "::" at all; that says nothing
+            # about whether the port is free.
+            if exc.errno in {errno.EAFNOSUPPORT, errno.EADDRNOTAVAIL} and family != socket.AF_INET:
+                continue
+            return False
+    return True
 
 
 def _get_active_traefik_context(

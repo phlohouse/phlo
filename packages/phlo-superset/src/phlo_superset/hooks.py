@@ -460,10 +460,16 @@ if __name__ == "__main__":
 
     setup_logging()
 
-    # A non-zero exit makes `phlo services start` report the failure.
+    # `phlo services start` and `add` report the failure in these words.
     if len(sys.argv) > 1 and sys.argv[1] == "add-database":
-        sys.exit(0 if add_query_engine_database() else 1)
+        if not add_query_engine_database():
+            sys.exit(
+                "Superset has no connection to your tables yet. "
+                "`phlo services logs superset` shows whether it is up; "
+                "then run `phlo services start` to try again."
+            )
     elif len(sys.argv) > 1 and sys.argv[1] == "publish-semantic-models":
-        sys.exit(0 if publish_semantic_models() else 1)
+        if not publish_semantic_models():
+            sys.exit("The project's metrics are not in Superset yet.")
     else:
         logger.info("Usage: python -m phlo_superset.hooks add-database | publish-semantic-models")

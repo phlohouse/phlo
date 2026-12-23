@@ -744,7 +744,7 @@ def restore_cmd(
     except BackupError as exc:
         raise _fail(exc) from exc
     if not confirm:
-        _preview_restore(set_dir, output_json)
+        _preview_restore(set_dir, keep_current, output_json)
         return
     kept = None
     try:
@@ -764,10 +764,9 @@ def restore_cmd(
         "kept_backup_id": kept,
         "restarted": list(result.restarted),
         "evidence": result.evidence,
-        "warnings": list(result.warnings),
     }
     if output_json:
-        click.echo(json_envelope(data=data))
+        click.echo(json_envelope(data=data, warnings=result.warnings))
         return
     if kept:
         click.echo(f"What was there before is in backup {kept}.")
@@ -776,7 +775,7 @@ def restore_cmd(
         click.echo("Services are stopped. Start them with: phlo services start")
 
 
-def _preview_restore(set_dir: Path, output_json: bool) -> None:
+def _preview_restore(set_dir: Path, keep_current: bool, output_json: bool) -> None:
     """Check the backup and say what a restore would replace."""
     from phlo.backup.engine import verify_backup
 
@@ -787,13 +786,16 @@ def _preview_restore(set_dir: Path, output_json: bool) -> None:
         )
     manifest = verification.manifest
     parts = manifest["parts"]
+    keep = " --keep-current" if keep_current else ""
     summary = {
         "backup_id": verification.backup_id,
         "created_at": manifest.get("created_at"),
         "databases": sorted((parts["postgres"].get("databases") or {}).keys()),
         "volumes": sorted((parts["volumes"].get("volumes") or {}).keys()),
         "project_paths": [entry["path"] for entry in parts["project"].get("paths") or []],
-        "confirm_with": f"phlo restore {verification.backup_id} --confirm {verification.backup_id}",
+        "confirm_with": (
+            f"phlo restore {verification.backup_id} --confirm {verification.backup_id}{keep}"
+        ),
     }
     if output_json:
         click.echo(json_envelope(data=summary, status="planned"))

@@ -5,6 +5,14 @@ category: api
 default: false
 profile: notebooks
 
+tool:
+    title: Notebooks
+    does: Mix queries and Python on one page, and keep the working next to the answer.
+    group: look
+    keeps: Your notebooks stay in the project's notebooks folder.
+    add_as: notebooks
+    opens: "/notebooks"
+
 depends_on:
     - phlo-notebook-kernels-token-setup
 

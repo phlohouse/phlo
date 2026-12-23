@@ -60,7 +60,7 @@ If registry or support metadata changes, update the authority and use its owning
 generator or validator from the engineering map. Run:
 
 ```bash
-python3 scripts/generate_plugin_registry_data.py --check
+uv run python scripts/generate_plugin_registry_data.py --check
 python3 scripts/validate_support_manifest.py
 python3 scripts/check_version_drift.py
 ```

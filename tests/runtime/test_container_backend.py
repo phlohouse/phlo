@@ -3,6 +3,7 @@ construction, including env file wiring and timeouts."""
 
 from __future__ import annotations
 
+import json
 import time
 from pathlib import Path
 from subprocess import CompletedProcess, TimeoutExpired
@@ -344,6 +345,30 @@ def test_podman_backend_reports_healthcheck_and_completion_exit_status(
         ServiceStatus(service="database", state="running", health="healthy"),
         ServiceStatus(service="setup", state="exited", health=None, exit_code=0),
     ]
+
+
+@pytest.mark.parametrize("backend", [DockerBackend, PodmanBackend])
+def test_a_container_nobody_could_inspect_does_not_count_as_ready(
+    monkeypatch: pytest.MonkeyPatch, backend: type[DockerBackend | PodmanBackend]
+) -> None:
+    """No health means no health check, which is ready; this one was only not asked in time."""
+    row = {
+        "Names": "demo-database-1",
+        "State": "running",
+        "Labels": "com.docker.compose.service=database",
+    }
+    if backend is PodmanBackend:
+        row["Labels"] = {"com.docker.compose.service": "database"}
+    listed = json.dumps([row] if backend is PodmanBackend else row)
+
+    def _run(cmd, **_kwargs):
+        if "inspect" in cmd:
+            raise TimeoutExpired(cmd, 1)
+        return CompletedProcess(cmd, 0, stdout=listed, stderr="")
+
+    monkeypatch.setattr("phlo.infrastructure.container_backend.subprocess.run", _run)
+    [status] = backend().project_service_statuses("demo", deadline=time.monotonic() + 1)
+    assert (status.state, status.health) == ("running", "unknown")
 
 
 def test_select_backend_defaults_to_docker(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -38,6 +38,7 @@ _LOOK_EVERY = 0.5
 _SAY_EVERY = 5.0
 _SIDE_BY_SIDE = 3
 _KEPT_JOBS = 300
+_WARNING = "Warning: "
 
 
 def job_at_hand() -> str | None:
@@ -176,10 +177,13 @@ class Helper:
             running.log.close()
             job = running.job
             answer = _answer(running.answer) or self._answer_among_the_lines(job)
-            job.finished_at = datetime.now(UTC)
+            job.finished_at, job.version = datetime.now(UTC), self.version
             job.state = "done" if code == 0 else "failed"
             job.result = answer.get("data")
-            if code != 0:
+            if code == 0:
+                # Done, with something the person who asked should know.
+                job.said = "\n".join(self._warnings(job, answer)) or None
+            else:
                 errors = answer.get("errors") or store.lines(self.root, job.id, 3)
                 job.said = "\n".join(map(str, errors)) or f"It ended with exit code {code}."
             store.keep(self.root, job)
@@ -187,6 +191,15 @@ class Helper:
                 store.forget_older_looks(self.root, job)
             running.answer.unlink(missing_ok=True)
             logger.info("host_job_finished", job=job.id, kind=job.kind, state=job.state)
+
+    def _warnings(self, job: store.Job, answer: dict[str, Any]) -> list[str]:
+        """The warnings of a job that is done: in its result, and among what it said."""
+        said = (
+            line.removeprefix(_WARNING)
+            for line in store.lines(self.root, job.id, 2000)
+            if line.startswith(_WARNING)
+        )
+        return list(dict.fromkeys([*map(str, answer.get("warnings") or []), *said]))
 
     def _answer_among_the_lines(self, job: store.Job) -> dict[str, Any]:
         """A command that fails prints its answer with what it says: take it out of there."""

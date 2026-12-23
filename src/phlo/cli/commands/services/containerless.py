@@ -8,7 +8,6 @@ the packages it names there. Only the services phlo.yaml enables run, and what t
 
 from __future__ import annotations
 
-import shutil
 import subprocess
 import sys
 from collections.abc import Iterable, Sequence
@@ -19,6 +18,7 @@ from uuid import uuid4
 
 import click
 
+from phlo.cli.commands.services.change_plan import Part, ServiceChange, with_added, with_removed
 from phlo.cli.commands.services.init import _load_existing_project_config, _write_settings, set_up
 from phlo.cli.commands.services.preflight import wait_for_dashboard
 from phlo.cli.commands.services.processes import (
@@ -32,14 +32,14 @@ from phlo.cli.commands.services.processes import (
     native_service_values,
     stop,
 )
+from phlo.cli.commands.services.project_before import ProjectBefore
 from phlo.cli.commands.services.required_env import _preflight_required_env_vars
 from phlo.cli.commands.services.utils import (
     _load_native_state,
-    normalize_services_enabled_disabled_config,
 )
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import confirm_action, user_error
-from phlo.installed_packages import installed_packages
+from phlo.config.yaml_blocks import render_changes
 from phlo.logging import get_logger
 from phlo.plugins.compose.native import NativeProcessManager
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
@@ -57,7 +57,7 @@ def _install(names: Iterable[str]) -> list[str]:
     names = list(names)
     known = ServiceDiscovery().discover()
     if missing := [name for name in names if name not in known]:
-        before, installed_before = _saved_requirements(), set(installed_packages())
+        before = ProjectBefore.of(Path.cwd())
         install_service_packages(missing)
         known = ServiceDiscovery().discover()
         try:
@@ -66,43 +66,12 @@ def _install(names: Iterable[str]) -> list[str]:
             _selected(names)
         except click.ClickException:
             # The project keeps no package it cannot use.
-            for path, content in before.items():
-                if content is None:
-                    path.unlink(missing_ok=True)
-                else:
-                    path.write_bytes(content)
-            _uninstall(sorted(set(installed_packages()) - installed_before))
+            before.put_back()
             raise
-    packages = [
-        package
-        for service in _selected(names)
-        for package in service.dev.get("packages") or ()
-        if not _installed(package)
-    ]
+    packages = _missing_packages(_selected(names))
     if packages:
         install_service_packages(names, packages=packages)
     return packages
-
-
-def _uninstall(packages: list[str]) -> None:
-    """Take packages out of this environment again; a failure leaves them unused, not broken."""
-    if not packages:
-        return
-    uv = shutil.which("uv")
-    command = (
-        [uv, "pip", "uninstall", "--python", sys.executable]
-        if uv
-        else [sys.executable, "-m", "pip", "uninstall", "--yes"]
-    )
-    done = subprocess.run([*command, *packages], capture_output=True, text=True, check=False)
-    if done.returncode:
-        logger.warning("service_package_uninstall_failed", packages=packages, error=done.stderr)
-
-
-def _saved_requirements() -> dict[Path, bytes | None]:
-    """The files that say which packages the project has, and None for one it has not."""
-    paths = (Path.cwd() / "pyproject.toml", Path.cwd() / "uv.lock")
-    return {path: path.read_bytes() if path.is_file() else None for path in paths}
 
 
 def _installed(requirement: str) -> bool:
@@ -125,38 +94,84 @@ def _installed(requirement: str) -> bool:
     return True
 
 
-def add(names: list[str], *, start_now: bool = True) -> dict[str, object]:
-    """Install services, enable them in phlo.yaml and start them."""
-    from phlo.config.project import clear_config_cache
-    from phlo.config.yaml_blocks import render_changes
+def _missing_packages(services: Iterable[ServiceDefinition]) -> list[str]:
+    return [
+        package
+        for service in services
+        for package in service.dev.get("packages") or ()
+        if not _installed(package)
+    ]
+
+
+def _parts(services: Iterable[ServiceDefinition]) -> list[Part]:
+    return [Part(service.name, service.description) for service in services]
+
+
+def _settings(changed: dict) -> dict[str, str] | None:
+    before = (Path.cwd() / PROJECT_FILE).read_text(encoding="utf-8")
+    after = render_changes(before, changed)
+    return {"before": before, "after": after} if after != before else None
+
+
+def _project_config() -> dict:
+    return load_yaml((Path.cwd() / PROJECT_FILE).read_text(encoding="utf-8")) or {}
+
+
+def check_add(names: list[str]) -> ServiceChange:
+    """What adding these would change. Nothing is changed or installed."""
+    from phlo.cli.commands.services.uninstalled import packages_of
 
     if not names:
         raise click.ClickException("Specify a service name.")
-    installed = _install(names)
-    config_file = Path.cwd() / PROJECT_FILE
-    text = config_file.read_text(encoding="utf-8")
-    config = load_yaml(text) or {}
-    enabled, disabled = normalize_services_enabled_disabled_config(config)
-    services = config["services"]
-    services["enabled"] = sorted({*enabled, *names})
-    if remaining := sorted(set(disabled) - set(names)):
-        services["disabled"] = remaining
-    else:
-        services.pop("disabled", None)
-    config_file.write_text(render_changes(text, config), encoding="utf-8")
-    clear_config_cache()
-    click.echo(f"Updated: {PROJECT_FILE}")
-    set_up()
+    known = ServiceDiscovery().discover()
+    changed = with_added(_project_config(), names)
+    if missing := [name for name in names if name not in known]:
+        return ServiceChange(
+            packages=packages_of(missing), settings=_settings(changed), complete=False
+        )
+    running = set(_running(_load_native_state(Path.cwd())))
+    wanted = _selected(names)
+    return ServiceChange(
+        starts=_parts(service for service in wanted if service.name not in running),
+        packages=_missing_packages(wanted),
+        settings=_settings(changed),
+    )
+
+
+def add(names: list[str], *, start_now: bool = True) -> dict[str, object]:
+    """Install services, enable them in phlo.yaml and start them."""
+    from phlo.config.project import clear_config_cache
+
+    if not names:
+        raise click.ClickException("Specify a service name.")
+    before = ProjectBefore.of(Path.cwd())
+    already = set(_running(_load_native_state(Path.cwd())))
     result: dict[str, object] = {
         "profiles": [],
         "services": names,
         "enabled": names,
-        "installed_packages": bool(installed),
+        "installed_packages": bool(_install(names)),
         "started": False,
     }
-    if start_now:
-        start(names)
-        result["started"] = True
+    if settings := _settings(with_added(_project_config(), names)):
+        (Path.cwd() / PROJECT_FILE).write_text(settings["after"], encoding="utf-8")
+    clear_config_cache()
+    click.echo(f"Updated: {PROJECT_FILE}")
+    try:
+        set_up()
+        if start_now:
+            start(names)
+            result["started"] = True
+    except click.ClickException as exc:
+        click.echo("Putting the project back as it was...")
+        if new := set(_running(_load_native_state(Path.cwd()))) - already:
+            stop(sorted(new))
+        before.put_back()
+        clear_config_cache()
+        raise user_error(
+            f"{exc.format_message()}\nThe project is as it was before.",
+            reason_code="service_not_started",
+        ) from exc
     return result
 
 
@@ -223,36 +238,27 @@ def _show_observatory(root: Path, timeout: float) -> None:
     wait_for_dashboard(root / ".phlo", get_default_environment(root), api, web, timeout=timeout)
 
 
-def remove(name: str, *, keep_running: bool, yes: bool) -> list[str]:
-    """Take a service out of phlo.yaml and stop it, with what only it needed."""
-    from phlo.config.project import clear_config_cache
-    from phlo.config.yaml_blocks import render_changes
-
-    root = Path.cwd()
-    enabled = _enabled(root)
+def _going(name: str) -> list[ServiceDefinition]:
+    """The service and what only it needed, or an error when it cannot go."""
+    enabled = _enabled(Path.cwd())
     if name not in enabled:
         raise user_error(
             f"{name} is not enabled in {PROJECT_FILE}",
             details=[f"Enabled: {', '.join(enabled) or 'none'}"],
             run="phlo services status",
         )
-    before = [service.name for service in _selected(enabled)]
     after = {service.name for service in _selected([item for item in enabled if item != name])}
     if name in after:
         raise click.ClickException(f"Another enabled service needs {name}; remove that one first.")
-    going = [item for item in before if item not in after]
-    click.echo(f"This removes {', '.join(going)}. The data in .phlo is kept.", err=True)
-    confirm_action(f"Remove {name}?", yes=yes, abort=True)
-    if not keep_running:
-        stop(going)
-    config_file = root / PROJECT_FILE
-    text = config_file.read_text(encoding="utf-8")
-    config = load_yaml(text) or {}
-    listed, disabled = normalize_services_enabled_disabled_config(config)
+    return [service for service in _selected(enabled) if service.name not in after]
+
+
+def _without(names: list[str]) -> dict:
+    """phlo.yaml's content without these services. Only the enabled ones run, so none is disabled."""
+    config = with_removed(_project_config(), names)
     services = config["services"]
-    services["enabled"] = [item for item in listed if item not in going]
-    services["disabled"] = [item for item in disabled if item not in going]
-    for item in going:
+    services["disabled"] = [item for item in services["disabled"] if item not in names]
+    for item in names:
         if isinstance(services.get(item), dict):
             services[item].pop("enabled", None)
     for key in ("enabled", "disabled"):
@@ -260,7 +266,30 @@ def remove(name: str, *, keep_running: bool, yes: bool) -> list[str]:
             services.pop(key)
     if not services:
         config.pop("services")
-    config_file.write_text(render_changes(text, config), encoding="utf-8")
+    return config
+
+
+def check_remove(name: str) -> ServiceChange:
+    """What removing the service would change. Nothing is changed."""
+    going = _going(name)
+    running = _running(_load_native_state(Path.cwd()))
+    return ServiceChange(
+        stops=_parts(service for service in going if service.name in running),
+        settings=_settings(_without([service.name for service in going])),
+    )
+
+
+def remove(name: str, *, keep_running: bool, yes: bool) -> list[str]:
+    """Take a service out of phlo.yaml and stop it, with what only it needed."""
+    from phlo.config.project import clear_config_cache
+
+    going = [service.name for service in _going(name)]
+    click.echo(f"This removes {', '.join(going)}. The data in .phlo is kept.", err=True)
+    confirm_action(f"Remove {name}?", yes=yes, abort=True)
+    if not keep_running:
+        stop(going)
+    if settings := _settings(_without(going)):
+        (Path.cwd() / PROJECT_FILE).write_text(settings["after"], encoding="utf-8")
     clear_config_cache()
     return going
 

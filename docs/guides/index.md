@@ -46,6 +46,7 @@ If you have not used Phlo before, these pages are the wrong place to start. Take
 | Move to a larger or smaller one | [Move between stacks](move-between-stacks.md) |
 | Open the web interface | [Set up Observatory](set-up-observatory-locally.md) |
 | Keep my tables in S3, Google Cloud or Azure | [Keep tables in your own bucket](keep-tables-in-your-bucket.md) |
+| Add Superset, Kafka, Hasura and other tools | [Add or remove a tool](add-a-tool.md) |
 | Use another scheduler | [Airflow](run-phlo-on-airflow.md), [DBOS](run-phlo-on-dbos.md) |
 
 ## Keep it running

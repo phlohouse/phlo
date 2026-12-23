@@ -391,6 +391,11 @@ def _remaining_timeout(deadline: float) -> float | None:
     return remaining if remaining > 0 else None
 
 
+# The health of a container that could not be inspected in time. Not the same as a
+# container without a health check, which is ready as soon as it runs.
+_NOT_INSPECTED = "unknown"
+
+
 def _inspect_container_states(
     binary: str, names: list[str], *, deadline: float
 ) -> dict[str, tuple[str, str | None, int | None]]:
@@ -565,7 +570,7 @@ class DockerBackend:
         )
         statuses: list[ServiceStatus] = []
         for service, name, listed_state in records:
-            state, health, exit_code = inspected.get(name, (listed_state, None, None))
+            state, health, exit_code = inspected.get(name, (listed_state, _NOT_INSPECTED, None))
             statuses.append(
                 ServiceStatus(
                     service=service,
@@ -789,7 +794,7 @@ class PodmanBackend:
                 "podman", [record[1] for record in records], deadline=deadline
             )
             for service, name, listed_state in records:
-                state, health, exit_code = inspected.get(name, (listed_state, None, None))
+                state, health, exit_code = inspected.get(name, (listed_state, _NOT_INSPECTED, None))
                 statuses_by_name[name] = ServiceStatus(
                     service=service,
                     state=state or listed_state,

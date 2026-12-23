@@ -4,6 +4,13 @@ category: observability
 default: false
 profile: observability
 
+tool:
+  title: ClickStack
+  does: Search the logs, traces and measurements of every service in one place.
+  group: run
+  keeps: What it collected is kept, and is back when you add it again.
+  opens: "8080"
+
 image: docker.io/hyperdx/hyperdx-all-in-one:2.31.0@sha256:b01cc48cb5aaf30d630865a88217c826ab86fb9828374201f6cd7c539d5beed1
 
 # Telemetry clients: every service that lists `telemetry` under client_of

@@ -1,0 +1,71 @@
+# Add or remove a tool
+
+A tool is a program that runs beside your tables, such as Superset for dashboards or Kafka for events. This guide shows how to see what a tool would change, add it, and take it out again.
+
+You can do this from Observatory, on **Lakehouse**, then **Tools**. Only administrators see it. The commands below do the same.
+
+## Before you start
+
+- Run the commands in the project's folder.
+- Start the services with `uv run phlo services start`.
+- Commit your changes to git, because a tool changes `phlo.yaml`, and often `pyproject.toml` and `uv.lock`.
+
+On a puddle, most tools cannot run, because they need a container. The list says which.
+
+## 1. See the tools
+
+```bash
+uv run phlo services tools
+```
+
+Each one has a line that says what it is for, and whether it runs here.
+
+## 2. See what adding one changes
+
+```bash
+uv run phlo services add superset --check
+```
+
+This changes nothing. It names:
+
+- the services that start, and those that start again
+- the packages that the project gets
+- the passwords that Phlo makes
+- the settings that only you can fill in
+- a port that another program already uses
+
+The first check of a tool that is not installed can take a minute, because Phlo has to download its package to read it. Your project does not get the package yet.
+
+## 3. Add it
+
+```bash
+uv run phlo services add superset
+```
+
+Phlo starts only what is new. Your other services keep running, except those the check named.
+
+If the tool does not start, Phlo shows the last lines of its log and puts everything back: files, packages and containers. A tool that is only slow stays, with a warning after five minutes.
+
+## Remove it
+
+```bash
+uv run phlo services remove superset --check
+uv run phlo services remove superset
+```
+
+What needs the tool goes with it, and so do helpers that only it used. The check names them. The data of the tool stays on the disk, and is back when you add the tool again. The package stays in the project too.
+
+## If it does not work
+
+| You see | Do this |
+| --- | --- |
+| The tool needs a port that another program uses | Stop that program, or run `uv run phlo services ports` to see which setting changes the port. |
+| The tool was added but not started until it is configured | Set what the message names, then run `uv run phlo services start`. |
+| The list says the tool is failing | Run `uv run phlo services logs superset`. |
+
+## Related
+
+- [Connect BI tools and SQL clients](connect-tools.md) that run outside your stack
+- [Use notebooks](use-notebooks.md)
+- [Add observability](add-observability.md)
+- [Write a plugin](write-a-plugin.md) to add a tool of your own

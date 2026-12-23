@@ -33,6 +33,7 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "import json, os, pathlib, sys, time\n"
         "words, given = sys.argv[1:], sys.stdin.read()\n"
         "print('working on it', file=sys.stderr, flush=True)\n"
+        "if 'hinted' in words: print('Warning: Trino is slow.', file=sys.stderr, flush=True)\n"
         "started = time.time()\n"
         "if 'slow' in words: time.sleep(0.6)\n"
         "failed = 'broken' in words\n"
@@ -42,7 +43,9 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "    answer = {'data': None, 'errors': ['It is refused.'], 'warnings': ['Trying...']}\n"
         "    sys.exit(json.dumps(answer))\n"
         "print('Something said first')\n"
-        "print(json.dumps({'data': data, 'errors': ['It is broken.'] if failed else []}, indent=2))\n"
+        "answer = {'data': data, 'errors': ['It is broken.'] if failed else [],\n"
+        "          'warnings': ['Dagster is slow.'] if 'warned' in words else []}\n"
+        "print(json.dumps(answer, indent=2))\n"
         "sys.exit(failed)\n"
     )
     monkeypatch.setenv("PYTHONPATH", str(tmp_path / "fake"))
@@ -114,6 +117,38 @@ def test_a_command_that_fails_says_why(root: Path) -> None:
     _work(root)
     job = _done(root, asked)
     assert (job.state, job.said) == ("failed", "It is broken.")
+
+
+def test_a_command_that_is_done_with_a_warning_passes_it_on(root: Path) -> None:
+    warned = store.ask(root, "say", {"services": ["warned"]}, "sam")
+    fine = store.ask(root, "say", {"services": ["fine"]}, "sam")
+    _work(root)
+
+    assert (_done(root, warned).state, _done(root, warned).said) == ("done", "Dagster is slow.")
+    assert _done(root, fine).said is None
+
+
+def test_a_warning_a_command_only_said_is_passed_on_too(root: Path) -> None:
+    asked = store.ask(root, "say", {"services": ["hinted"]}, "sam")
+    _work(root)
+    assert _done(root, asked).said == "Trino is slow."
+
+
+@pytest.mark.parametrize(
+    ("kind", "words"),
+    [
+        ("tools.add", ["services", "add", "superset", "--json"]),
+        ("tools.add.look", ["services", "add", "superset", "--check", "--json"]),
+        ("tools.remove", ["services", "remove", "superset", "--yes", "--json"]),
+        ("tools.remove.look", ["services", "remove", "superset", "--check", "--json"]),
+    ],
+)
+def test_a_tool_is_named_and_only_looked_at_with_a_check(kind: str, words: list[str]) -> None:
+    entry = kinds.KINDS[kind]
+    assert entry.command(entry.details(name="superset")).arguments == words
+    assert entry.looks is ("--check" in words)
+    with pytest.raises(ValueError):
+        entry.details(name="--yes")
 
 
 def test_an_answer_among_the_lines_is_taken_out_of_them(root: Path) -> None:
@@ -360,3 +395,19 @@ def test_an_old_answer_stands_when_the_host_is_gone(
     answer, again = store.look(looking, "look", {}, "dana")
     assert answer is not None and again is False
     assert not list(store.requests(looking))
+
+
+def test_an_answer_of_another_version_is_not_shown(looking: Path) -> None:
+    store.look(looking, "look", {}, "dana")
+    _work(looking)
+    before, _ = store.look(looking, "look", {}, "dana")
+    assert before is not None
+    store.keep(looking, before.model_copy(update={"version": "0.0.1"}))
+    assert store.look(looking, "look", {}, "dana") == (None, True)
+
+
+def test_an_answer_is_not_a_line_of_the_log_while_the_job_runs(root: Path) -> None:
+    log = root / store.RECORDS / "a-job.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text('Trying...\n{"data": null, "errors": ["It is refused."]}\n')
+    assert store.lines(root, "a-job") == ["Trying..."]

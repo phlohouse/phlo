@@ -3,6 +3,13 @@ description: Browse the PostgreSQL database
 category: admin
 default: true
 
+tool:
+  title: pgweb
+  does: Look inside the PostgreSQL database from the browser.
+  group: run
+  keeps: The database itself does not change.
+  opens: "8081"
+
 image: sosedoff/pgweb:0.17.0@sha256:a5256d416e2e8b92d69a4459058e3eca33a9f075d8325491644411d0bc3bd70b
 
 depends_on:

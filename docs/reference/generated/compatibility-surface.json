@@ -9459,6 +9459,21 @@
           "is_flag": true,
           "kind": "option",
           "multiple": false,
+          "name": "check_only",
+          "nargs": 1,
+          "options": [
+            "--check"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
           "name": "output_json",
           "nargs": 1,
           "options": [
@@ -10409,6 +10424,21 @@
           "is_flag": true,
           "kind": "option",
           "multiple": false,
+          "name": "check_only",
+          "nargs": 1,
+          "options": [
+            "--check"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
           "name": "output_json",
           "nargs": 1,
           "options": [
@@ -10958,6 +10988,27 @@
           "secondary_options": [],
           "type": "choice"
         },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo services tools",
+      "package": "phlo",
+      "parameters": [
         {
           "default": false,
           "envvar": null,
@@ -13338,7 +13389,7 @@
     }
   ],
   "counts": {
-    "cli_commands": 237,
+    "cli_commands": 238,
     "entry_point_groups": 14,
     "entry_points": 66,
     "hook_event_types": 11,

@@ -14,6 +14,7 @@ import sys
 import time
 from collections.abc import Iterable, Mapping, Sequence
 from contextlib import suppress
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 from uuid import uuid4
@@ -51,14 +52,13 @@ from phlo.plugins.compose.generator import UV_LOCK_METADATA_FILES
 from phlo.plugins.compose.limits import ContainerLimits
 from phlo.plugins.compose.native import native_state_path, read_native_state
 from phlo.plugins.compose.runtime_dirs import GIT_DIR, NOTEBOOK_GIT_ENV, prepare_runtime_directories
-from phlo.plugins.compose.service_files import (
-    prepare_service_files,
-)
+from phlo.plugins.compose.service_files import ServiceFilePlan, prepare_service_files
 from phlo.plugins.discovery._service_definition import ServiceDefinition
 from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
 from phlo.plugins.discovery.services import ServiceDiscovery
 from phlo.security.access_policy import AccessPolicies, unlisted_query_readers
 from phlo.utils import dedupe_preserve_order
+from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 
@@ -535,7 +535,8 @@ def _run_service_hooks(
             if result.returncode != 0:
                 failed_count += 1
                 click.echo(
-                    f"Warning: hook '{hook_name}' for {service.name} failed: {result.stderr}",
+                    f"Warning: hook '{hook_name}' for {service.name} failed: "
+                    f"{(result.stderr or result.stdout or '').strip() or 'it did not say why'}",
                     err=True,
                 )
                 logger.warning(
@@ -1368,8 +1369,6 @@ def dev_access_policies(
 
     ``current`` stands in for the file's content when a caller is about to write it.
     """
-    from phlo.yaml_reader import load_yaml
-
     names = {service.name for service in services}
     grants = [grant for grant in _DEV_GRANTS if grant[0] in names]
     path = phlo_dir / "authorization" / "policies.yaml"
@@ -1415,7 +1414,7 @@ def dev_access_policies(
 
 
 def _append_policies(current: str, data: dict, added: list[dict]) -> str:
-    """``current`` with ``added`` appended to its policy list, keeping everything else.
+    """The current policies with ``added`` appended to its policy list, keeping everything else.
 
     The file is the user's to edit, so their comments and layout stay. When the
     list is not the file's last block (the appended text would land elsewhere),
@@ -1423,7 +1422,6 @@ def _append_policies(current: str, data: dict, added: list[dict]) -> str:
     """
     import yaml
 
-    from phlo.yaml_reader import load_yaml
     from phlo.yaml_writer import dump_yaml
 
     entries = dump_yaml(added)
@@ -1447,8 +1445,6 @@ _DEV_MOUNT_SUFFIX = "/../..:/opt/phlo-dev:rw"
 
 def _existing_dev_source(phlo_dir: Path) -> str | None:
     """Return the phlo source a dev-mode stack mounts, so regenerating keeps it."""
-    from phlo.yaml_reader import load_yaml
-
     host = phlo_dir / "overrides" / "compose.host.yaml"
     if not host.is_file():
         return None
@@ -1460,16 +1456,27 @@ def _existing_dev_source(phlo_dir: Path) -> str | None:
     return None
 
 
-def _regenerate_compose(discovery, config: dict, phlo_dir: Path):
-    """Regenerate docker-compose.yml based on current config."""
+@dataclass(frozen=True, slots=True)
+class PlannedStack:
+    """The stack a project's configuration asks for, worked out but not written."""
+
+    services: list[ServiceDefinition]
+    compose: str
+    env: str
+    # The secrets the services need, with new values for those the project lacks.
+    env_local: str
+    env_overrides: dict[str, Any]
+    files: ServiceFilePlan
+
+    def rendered(self) -> dict[str, Any]:
+        """Each service as Compose runs it."""
+        return (load_yaml(self.compose) or {}).get("services") or {}
+
+
+def plan_stack(discovery, config: dict, phlo_dir: Path) -> PlannedStack:
+    """Work out the stack for ``config``. Nothing in the project changes."""
     from phlo.cli.infrastructure.selection import select_services_to_install
-    from phlo.config.project_secrets import (
-        is_managed,
-        parse_dotenv,
-        read_project_secrets,
-        secrets_form,
-        write_project_secrets,
-    )
+    from phlo.config.project_secrets import read_project_secrets
     from phlo.infrastructure.container_backend import project_container_host_identity
     from phlo.plugins.compose.generator import ComposeGenerator
 
@@ -1529,10 +1536,8 @@ def _regenerate_compose(discovery, config: dict, phlo_dir: Path):
         # observer running, Dagster containers send it their events. It is
         # rendered in every stack, so being in the file does not mean it runs.
         env_overrides.setdefault("OBSERVE_HTTP_ENDPOINT", "http://localhost:10010/v1/events")
-    env_local_file = env_secrets_path(phlo_dir)
     existing_env_local = read_project_secrets(phlo_dir, strip_quotes=False)
 
-    # Generate docker-compose.yml
     composer = ComposeGenerator(discovery, host_identity=project_container_host_identity())
     try:
         warn_unlisted_query_readers(config, check_access_policies(config))
@@ -1555,42 +1560,65 @@ def _regenerate_compose(discovery, config: dict, phlo_dir: Path):
         **dev,
     )
 
+    return PlannedStack(
+        services=services_to_install,
+        compose=compose_content,
+        env=composer.generate_env(services_to_install, env_overrides=env_overrides),
+        env_local=composer.generate_env_local(
+            services_to_install,
+            env_overrides=env_overrides,
+            existing_values=existing_env_local,
+        ),
+        env_overrides=env_overrides,
+        files=service_files,
+    )
+
+
+def _regenerate_compose(discovery, config: dict, phlo_dir: Path) -> None:
+    """Regenerate docker-compose.yml based on current config."""
+    write_stack(plan_stack(discovery, config, phlo_dir), config, phlo_dir)
+
+
+def write_stack(stack: PlannedStack, config: dict, phlo_dir: Path) -> None:
+    """Write the generated files of a stack that was worked out."""
+    from phlo.config.project_secrets import (
+        is_managed,
+        parse_dotenv,
+        secrets_form,
+        write_project_secrets,
+    )
     from phlo.plugins.compose.artifacts import write_compose_layers
 
-    write_compose_layers(phlo_dir, compose_content)
-    click.echo("Updated: .phlo/docker-compose.yml")
-
-    _warn_secret_env_overrides(env_overrides, services_to_install)
-
-    # Regenerate .env + .env.local
     env_file = env_defaults_path(phlo_dir)
-    env_content = composer.generate_env(services_to_install, env_overrides=env_overrides)
-    env_local_content = composer.generate_env_local(
-        services_to_install,
-        env_overrides=env_overrides,
-        existing_values=existing_env_local,
-    )
-    env_file.parent.mkdir(parents=True, exist_ok=True)
-    env_file.write_text(env_content, encoding="utf-8")
-    click.echo(f"Updated: {env_file}")
-    if is_managed(secrets_form(phlo_dir)):
-        written = write_project_secrets(
-            phlo_dir, parse_dotenv(env_local_content, strip_quotes=False)
-        )
-        click.echo(f"Updated: {written}")
-    else:
-        write_sensitive_file(env_local_file, env_local_content)
-        click.echo(f"Updated: {env_local_file}")
+    compose_file = phlo_dir / "docker-compose.yml"
+    generated = [compose_file, env_file, *(phlo_dir / name for name in stack.files.files)]
+    before = {path: _content(path) for path in generated}
 
-    grant_dev_access(phlo_dir, services_to_install, config.get("environments") or {})
+    write_compose_layers(phlo_dir, stack.compose)
+
+    _warn_secret_env_overrides(stack.env_overrides, stack.services)
+
+    env_file.parent.mkdir(parents=True, exist_ok=True)
+    env_file.write_text(stack.env, encoding="utf-8")
+    if is_managed(secrets_form(phlo_dir)):
+        write_project_secrets(phlo_dir, parse_dotenv(stack.env_local, strip_quotes=False))
+    else:
+        write_sensitive_file(env_secrets_path(phlo_dir), stack.env_local)
+
+    grant_dev_access(phlo_dir, stack.services, config.get("environments") or {})
 
     # Copy any new service files; hand edits they replace are kept and reported.
-    replaced = replaced_local_edits(phlo_dir, service_files, services_to_install)
-    copied_files = service_files.write()
-    for f in copied_files:
-        click.echo(f"Updated: .phlo/{f}")
+    replaced = replaced_local_edits(phlo_dir, stack.files, stack.services)
+    copied_files = stack.files.write()
+    for path, content in before.items():
+        if _content(path) != content:
+            click.echo(f"Updated: .phlo/{path.relative_to(phlo_dir).as_posix()}")
     report_replaced_local_edits(*replaced)
     _record_regenerated_files(phlo_dir, [".phlo/docker-compose.yml", *copied_files])
+
+
+def _content(path: Path) -> bytes | None:
+    return path.read_bytes() if path.is_file() else None
 
 
 def _record_regenerated_files(phlo_dir: Path, generated: list[str]) -> None:

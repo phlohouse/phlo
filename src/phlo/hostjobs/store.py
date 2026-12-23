@@ -61,6 +61,8 @@ class Job(BaseModel):
     # Why it did not work, in the command's own words.
     said: str | None = None
     result: Any = None
+    # The phlo that did it.
+    version: str | None = None
 
 
 class HelperState(BaseModel):
@@ -141,9 +143,12 @@ def look(root: Path, kind: str, details: dict[str, Any], asked_by: str) -> tuple
     jobs = everything(root)
     same = [job for job in jobs if job.kind == kind and job.details == wanted]
     answer = next((job for job in same if job.state in OVER), None)
+    state = helper_state(root)
+    if state and answer and answer.version != state.version:
+        # An upgrade can give the answer another shape, so pages do not get the old one.
+        answer = None
     if any(job.state not in OVER for job in same):
         return answer, True
-    state = helper_state(root)
     if state is None or not state.is_there:
         return answer, False
     changed = max(
@@ -187,7 +192,8 @@ def lines(root: Path, job_id: str, last: int = 200) -> list[str]:
             text = file.read().decode("utf-8", errors="replace")
     except OSError:
         return []
-    return text.splitlines()[-last:]
+    # A command that fails says its answer there too. The helper takes it out of the file.
+    return [line for line in text.splitlines() if not line.startswith('{"data": ')][-last:]
 
 
 def _modified(path: Path) -> float:

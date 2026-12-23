@@ -167,7 +167,7 @@ async function changeModel() {
   await browser('wait', '--text', 'holding up 2 of 7 tables')
 }
 
-/** Backs the lakehouse up, plans it for every day, and upgrades it. */
+/** Backs the lakehouse up, plans it for every day, upgrades it, and adds a tool. */
 async function lookAfter() {
   const press = (name) =>
     browser('find', 'role', 'button', 'click', '--name', name, '--exact')
@@ -205,6 +205,16 @@ async function lookAfter() {
   await press('Close')
   await browser('wait', '--text', '7 tables checked')
   await capture('01r-upgraded')
+  await browser('open', `${base}/tools?env=staging`)
+  await browser('wait', '--text', '2 tools to choose from')
+  await capture('01s-tools')
+  await browser('open', `${base}/tools/superset?env=staging`)
+  await browser('wait', '--text', 'The project gets the package phlo-superset')
+  await capture('01t-add-a-tool')
+  await press('Add Superset')
+  await browser('wait', '--text', 'Superset is in.')
+  await browser('wait', '--text', 'It is running')
+  await capture('01u-tool-added')
   const asked = fixture.requests
     .filter(
       ({ method, path }) => method === 'POST' && path === '/api/v1/host-jobs',
@@ -215,6 +225,7 @@ async function lookAfter() {
     'backups.schedule.on',
     'upgrades.plan',
     'upgrades.apply',
+    'tools.add',
   ])
   await browser('open', `${base}/?env=staging`)
   await browser('wait', '--text', 'holding up 2 of 7 tables')

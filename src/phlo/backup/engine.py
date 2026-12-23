@@ -328,7 +328,8 @@ def create_backup(
         staging.rename(set_dir)
         # Still under the lock: another backup or restore would stop the
         # services this one is waiting for.
-        warnings = _wait_until_serving(stack, served, progress) if paused else ()
+        silent = [service for service in stopped if service not in served]
+        warnings = _wait_until_serving(stack, served, silent, progress) if paused else ()
     for warning in warnings:
         progress(warning)
     if outside:
@@ -440,23 +441,31 @@ def _serving(stack: ComposeStack, services: list[str]) -> list[str]:
 
 
 def _wait_until_serving(
-    stack: ComposeStack, services: list[str], progress: Progress
+    stack: ComposeStack, services: list[str], silent: list[str], progress: Progress
 ) -> tuple[str, ...]:
     """Return once the restarted services answer again, so the next command works.
 
+    ``silent`` did not answer before the backup: they are named, not waited for.
     The backup is already complete, so a slow service is returned as a warning, not raised.
     """
     progress("Waiting for the restarted services to be ready")
     try:
-        pending = stack.wait_healthy(services, _READY_TIMEOUT)
+        pending = stack.wait_healthy(services, _READY_TIMEOUT) if services else []
+        still_silent = stack.wait_healthy(silent, 0) if silent else []
     except StackError as exc:
         return (f"The backup is complete, but the services could not be checked: {exc}",)
+    warnings = []
     if pending:
-        return (
+        warnings.append(
             f"The backup is complete, but {', '.join(pending)} did not become ready within "
-            f"{_READY_TIMEOUT // 60} minutes; check `phlo status`.",
+            f"{_READY_TIMEOUT // 60} minutes; check `phlo status`."
         )
-    return ()
+    if still_silent:
+        warnings.append(
+            f"{', '.join(still_silent)} did not answer before the backup, and still does not; "
+            "check `phlo status`."
+        )
+    return tuple(warnings)
 
 
 def _wait_after_restore(
