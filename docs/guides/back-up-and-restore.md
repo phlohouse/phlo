@@ -4,6 +4,8 @@ Make a copy of everything in your lakehouse, and put it back if something goes w
 
 You need no setup for the first four steps. The sections after them are extras: copies on another machine, a nightly schedule, and going back to an exact minute.
 
+You can also do all of this from Observatory, on **Lakehouse**, then **Backups**: make a backup, check it, go back to it, back up every day, and send copies to a bucket. Only administrators see that page, and each step shows the command that does the same. The page needs a lakehouse in containers. A [puddle](run-a-puddle-or-pond.md) has no backup command: stop it and copy its folder.
+
 ## Before you start
 
 - Run the commands in your project's folder.
@@ -25,7 +27,7 @@ The command prints the backup's id, for example `20261202T215903Z-5216c0`. The f
 uv run phlo backup verify <backup-id>
 ```
 
-This checks that every file is there and undamaged.
+This checks that every file is there and undamaged. `uv run phlo backup status` lists your backups, how each last check went, and whether backups run by themselves.
 
 A backup on the same disk does not help if the disk breaks. Copy it to another machine:
 
@@ -49,9 +51,9 @@ This changes nothing. It lists what would be replaced and prints the command tha
 uv run phlo restore <backup-id> --confirm <backup-id>
 ```
 
-**This replaces all current data with the data in the backup.** Anything newer is lost. If you may still need it, make a backup first.
+**This replaces all current data with the data in the backup.** Anything newer is lost. If you may still need it, add `--keep-current`. Phlo then makes a backup of today's data first, checks it, and prints its id.
 
-Phlo stops the services, puts everything back, compares it with the backup and starts the services again. Add `--no-restart` to leave them stopped.
+Phlo stops the services, puts everything back, compares it with the backup and starts the services again. Add `--no-restart` to leave them stopped. If the data is back but a service does not start, Phlo says which one.
 
 For a backup that is somewhere else, give its path:
 
@@ -61,7 +63,15 @@ uv run phlo restore /path/to/<backup-id> --confirm <backup-id>
 
 ## Send sets to an S3 bucket
 
-Phlo can send each backup to an S3 bucket: storage at Amazon or a service that works the same way. Add this to `phlo.yaml`:
+Phlo can send each backup to an S3 bucket: storage at Amazon or a service that works the same way.
+
+```bash
+uv run phlo backup remote on --endpoint https://s3.eu-west-1.amazonaws.com --bucket my-lakehouse-backups
+```
+
+It asks for the bucket's access key, and tries the bucket before it changes anything. Add `--lock-days 30` to stop anyone from deleting a backup for 30 days. `uv run phlo backup remote off` stops the uploads and leaves the copies in the bucket alone.
+
+The command writes this to `phlo.yaml`, and the key to the project's secrets. You can also write it yourself, and store the key with `uv run phlo secrets set BACKUP_REMOTE_ACCESS_KEY` and `uv run phlo secrets set BACKUP_REMOTE_SECRET_KEY`:
 
 ```yaml
 backup:
@@ -70,15 +80,6 @@ backup:
     bucket: my-lakehouse-backups
     encryption: sse-s3                  # or {mode: sse-kms, key_id: <key>}
     object_lock: {mode: governance, days: 30}
-```
-
-`object_lock` stops anyone from deleting a backup for 30 days. Leave the line out if you do not want that.
-
-Store the bucket's access key. Each command asks for the value:
-
-```bash
-uv run phlo secrets set BACKUP_REMOTE_ACCESS_KEY
-uv run phlo secrets set BACKUP_REMOTE_SECRET_KEY
 ```
 
 From now on, `phlo backup create` also uploads the backup. You can use the bucket directly:
@@ -92,7 +93,7 @@ uv run phlo backup push <backup-id>                    # retry an upload that fa
 
 Things to know:
 
-- A bucket gets object lock when you create it. If yours does not have it, Phlo warns you and uploads without the lock. With `governance`, an account with special permission can still delete early. With `compliance`, nobody can.
+- A bucket gets object lock when you create it. If yours does not have it, `remote on --lock-days` refuses and changes nothing. With the setting written by hand, Phlo warns you and uploads without the lock. With `governance`, an account with special permission can still delete early. With `compliance`, nobody can.
 - Do not use the MinIO of this project. The backup would be on the same machine as the data.
 - Phlo never deletes from the bucket unless you [ask it to](#prune-old-sets).
 - `uv run phlo doctor --security` tells you whether this is set up.
@@ -119,6 +120,7 @@ Make a backup every night. This uses the scheduler of your computer: cron on Lin
 ```bash
 uv run phlo backup schedule enable                 # 02:00 every night, host local time
 uv run phlo backup schedule enable --cron "0 */6 * * *"
+uv run phlo backup schedule enable --keep-days 30  # and delete those older than 30 days
 uv run phlo backup schedule status                 # next run, last run, any problem
 uv run phlo backup schedule disable
 ```

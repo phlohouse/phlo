@@ -359,6 +359,9 @@ def test_run_job_creates_prunes_and_records(
         return {"local": {"deleted": []}}
 
     monkeypatch.setattr(engine, "create_backup", fake_create)
+    monkeypatch.setattr(
+        engine, "verify_backup", lambda path: engine.VerifyResult(path.name, path, True)
+    )
     monkeypatch.setattr(prune, "prune", fake_prune)
     record = schedule.run_job(project)
     assert record["status"] == "success"

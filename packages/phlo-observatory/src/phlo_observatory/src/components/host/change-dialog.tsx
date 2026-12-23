@@ -1,4 +1,5 @@
 /** A change to the lakehouse itself: what it does, what it leaves alone, and how it goes. */
+import * as React from 'react'
 import { CommandLine } from '@/components/activity/command-line'
 import { Button } from '@/components/ui/button'
 import {
@@ -17,7 +18,6 @@ import { useHostJob } from '@/lib/use-host-job'
 import type { HostJobWithLines } from '@/lib/data/api/host'
 import type { HostAsk } from '@/lib/use-host-job'
 import type { Env } from '@/lib/data/types'
-import type * as React from 'react'
 
 export type HostChange = HostAsk & {
   title: string
@@ -144,12 +144,40 @@ export function Points({
       <Heading level={3} size="label">
         {title}
       </Heading>
-      <ul className="m-0 flex list-disc flex-col gap-1 pl-4 text-[13px] leading-normal">
-        {points.map((point) => (
-          <li key={point}>{point}</li>
-        ))}
-      </ul>
+      <Bullets points={points} />
     </div>
+  )
+}
+
+export function Bullets({ points }: { points: Array<string> }) {
+  return (
+    <ul className="m-0 flex list-disc flex-col gap-1 pl-4 text-[13px] leading-normal [overflow-wrap:anywhere]">
+      {points.map((point) => (
+        <li key={point}>{point}</li>
+      ))}
+    </ul>
+  )
+}
+
+/** Keeps the newest line in sight, unless someone scrolled up to read. */
+function Lines({ lines }: { lines: Array<string> }) {
+  const box = React.useRef<HTMLPreElement>(null)
+  const follows = React.useRef(true)
+  React.useEffect(() => {
+    if (box.current && follows.current)
+      box.current.scrollTop = box.current.scrollHeight
+  }, [lines.length])
+  return (
+    <pre
+      ref={box}
+      aria-label="What it says"
+      onScroll={({ currentTarget: at }) => {
+        follows.current = at.scrollHeight - at.scrollTop - at.clientHeight < 24
+      }}
+      className="m-0 max-h-64 overflow-auto rounded-lg bg-sunken px-3 py-2 font-mono text-[12px] leading-relaxed whitespace-pre-wrap"
+    >
+      {lines.join('\n')}
+    </pre>
   )
 }
 
@@ -172,7 +200,7 @@ export function HostProgress({
       : job.state === 'running'
         ? away
           ? 'These pages lost sight of it for a moment, which can happen while services restart. It goes on.'
-          : `${doing}. You can close this, it goes on.`
+          : `${doing}. It goes on if you leave this page.`
         : job.state === 'done'
           ? done
           : null
@@ -185,14 +213,7 @@ export function HostProgress({
           {sentence(job?.said ?? 'It did not work.')}
         </Notice>
       )}
-      {job?.lines.length ? (
-        <pre
-          aria-label="What it says"
-          className="m-0 max-h-64 overflow-auto rounded-lg bg-sunken px-3 py-2 font-mono text-[12px] leading-relaxed whitespace-pre-wrap"
-        >
-          {job.lines.join('\n')}
-        </pre>
-      ) : null}
+      {job?.lines.length ? <Lines lines={job.lines} /> : null}
     </>
   )
 }

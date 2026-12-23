@@ -1,0 +1,35 @@
+# ADR 0148: Backups and upgrades from a page
+
+## Status
+
+Accepted (2026-12-23).
+
+- Decision owner: Phlo project maintainers
+- Applies to `phlo.hostjobs`, `/api/v1/host-looks`, `phlo backup status`, `phlo backup remote`, `phlo restore --keep-current`, `phlo upgrade status`, how backups, restores and upgrades wait for services, and Observatory's Backups and Upgrades pages.
+
+## Context
+
+[ADR 0146](0146-a-helper-on-the-host.md) lets a page ask the host to change something. A page about backups or upgrades must first show how things are. The answer is on the host: the backup files, the scheduler, the packages. The API runs in a container and cannot see them.
+
+A lakehouse with a service that was already broken had a second problem. A restore put all data back, then reported a failure and left everything stopped, because that one service did not start.
+
+## Decision
+
+1. **A page can ask the host to look.** A look is an entry of `phlo.hostjobs.kinds` that only reads. It runs beside other jobs, changes nothing, and is not in the job list. The helper keeps the last answer, and the API returns it with its age. A page can show the last answer when the helper is not running, and says how old it is.
+2. **A look is the command's own `--json` answer.** `phlo backup status --json` and `phlo upgrade status --json` hold what the pages show.
+3. **Looking for a newer Phlo happens when someone asks.** No page contacts a package index by itself.
+4. **An upgrade can only apply the plan that was shown.** The page sends the plan's code. If the project changed since, the upgrade refuses.
+5. **A service is waited for if it answered before.** This holds for a backup and an upgrade. A restore waits for the others for one minute. A service that was broken before does not make the work fail. The result names it.
+6. **A copy to a bucket is tried before it is turned on.** `phlo backup remote on` writes, reads and deletes a small file. If that fails, or if a lock was asked for and the bucket has none, nothing changes.
+7. **Going back can keep today's data.** `phlo restore --keep-current` makes a backup first and checks it. If that backup is damaged, nothing is replaced. The page always offers it.
+
+## Consequences
+
+- Only administrators can look, because the answer holds paths and the names of buckets.
+- An upgrade takes the API and Observatory offline. The helper goes on, and the page finds the job again.
+- A stack without containers has no backup or upgrade command. The pages say so, and how to copy the project's folder.
+
+## Alternatives considered
+
+- **Mount the backups in the API's container.** Rejected: a fault in the API would then give away every backup, with the passwords in it.
+- **Look for a newer Phlo once a day.** Rejected: a lakehouse should not contact the internet unless someone asks.

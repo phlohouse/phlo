@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,7 @@ import click
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import echo_forwarded_json, json_envelope
+from phlo.hostjobs import JSON_LINES_ENV
 
 _RELAUNCHED = "--relaunched"
 
@@ -27,10 +29,28 @@ def _context(output_json: bool):
 
     return UpgradeContext(
         root=Path.cwd(),
-        report=(lambda message: None)
+        # Beside the answer, so that whoever follows a --json run sees how it goes too.
+        report=(lambda message: click.echo(message, err=True))
         if output_json
         else (lambda message: click.echo(f"• {message}")),
     )
+
+
+def _forward(argv: list[str], env: dict[str, str]) -> int:
+    """Relay another phlo's ``--json`` run: its lines as they come, its result at the end."""
+    with tempfile.TemporaryFile("w+", encoding="utf-8") as answer:
+        with subprocess.Popen(
+            argv, env=env, stdout=answer, stderr=subprocess.PIPE, text=True, encoding="utf-8"
+        ) as process:
+            failure = ""
+            for line in process.stderr or ():
+                if line.startswith("{") and '"errors"' in line:
+                    failure = line
+                else:
+                    click.echo(line, nl=False, err=True)
+        answer.seek(0)
+        echo_forwarded_json(answer.read(), failure)
+    return process.returncode
 
 
 def _relaunch(packages: dict[str, str]) -> None:
@@ -53,10 +73,9 @@ def _relaunch(packages: dict[str, str]) -> None:
     try:
         if "--json" in args:
             # The JSON result must pass through this command's own output, which
-            # the CLI contract reads, not straight to the terminal.
-            result = subprocess.run(argv, env=env, capture_output=True, text=True)
-            echo_forwarded_json(result.stdout or "", result.stderr or "")
-            code = result.returncode
+            # the CLI contract reads, not straight to the terminal. What it says
+            # on the way passes through as it comes.
+            code = _forward(argv, {**env, JSON_LINES_ENV: "1"})
         else:
             code = subprocess.call(argv, env=env)
     except FileNotFoundError as exc:
@@ -147,12 +166,22 @@ def plan_cmd(
     to_version: str | None, allow_untested_path: bool = False, output_json: bool = False
 ) -> None:
     """Review an upgrade without changing anything."""
-    from phlo.upgrade.engine import DriverMismatch, UpgradeError, plan_upgrade
+    from phlo.upgrade.engine import DriverMismatch, UpgradeError, UpToDate, plan_upgrade
+    from phlo.upgrade.overview import note_newest
 
+    context = _context(output_json)
     try:
-        plan = plan_upgrade(
-            _context(output_json), to=to_version, allow_untested_path=allow_untested_path
-        )
+        plan = plan_upgrade(context, to=to_version, allow_untested_path=allow_untested_path)
+        if not to_version:
+            note_newest(context.root, plan.to_version)
+    except UpToDate as exc:
+        if not to_version:
+            note_newest(context.root, exc.version)
+        if output_json:
+            _emit({"release": exc.version}, "up_to_date")
+        else:
+            click.echo(f"Already on phlo {exc.version}; nothing to upgrade.")
+        return
     except DriverMismatch as exc:
         try:
             _relaunch(exc.packages)
@@ -257,13 +286,18 @@ def rollback_cmd(token: str, confirm: str, output_json: bool = False) -> None:
 @upgrade_group.command("status", cls=PhloCommand)
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
 def status_cmd(output_json: bool = False) -> None:
-    """List planned, applied and rolled-back upgrades."""
+    """List planned, applied and rolled-back upgrades.
+
+    With --json it also says which release is installed and what the open plan changes.
+    """
     from phlo.upgrade.engine import upgrade_history
 
-    history = upgrade_history(Path.cwd())
     if output_json:
-        _emit({"upgrades": history}, "ok")
+        from phlo.upgrade.overview import overview
+
+        _emit(overview(Path.cwd()), "ok")
         return
+    history = upgrade_history(Path.cwd())
     if not history:
         click.echo("No upgrades planned.")
         return

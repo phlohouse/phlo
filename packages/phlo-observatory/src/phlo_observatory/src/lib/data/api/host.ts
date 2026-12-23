@@ -63,7 +63,17 @@ const alertsSchema = z.object({
 })
 export type Alerts = z.infer<typeof alertsSchema>
 
-const inEnv = z.object({ env: environmentSchema })
+export const inEnv = z.object({ env: environmentSchema })
+
+/** What the computer saw when it last looked. It looks only while someone asks. */
+export const lookSchema = <T extends z.ZodType>(result: T) =>
+  z.object({
+    helper: z.object({ running: z.boolean(), version: z.string().nullable() }),
+    seen_at: z.string().nullable(),
+    looking: z.boolean(),
+    said: z.string().nullable(),
+    result: result.nullable(),
+  })
 
 export const isOver = (job: HostJob) =>
   job.state !== 'waiting' && job.state !== 'running'
@@ -79,7 +89,7 @@ export const getHostServices = createServerFn({ method: 'GET' })
   })
 
 /** The answer, or null for someone who may not see it. */
-async function forAdmins<T>(answer: Promise<T>): Promise<T | null> {
+export async function forAdmins<T>(answer: Promise<T>): Promise<T | null> {
   try {
     return await answer
   } catch (error) {

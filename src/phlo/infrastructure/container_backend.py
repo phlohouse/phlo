@@ -27,6 +27,7 @@ import click
 from phlo.config.layout import env_defaults_path, project_env_paths
 from phlo.config.process import get_process_settings
 from phlo.config.project_secrets import (
+    BACKUP_KEYS_PREFIX,
     encrypted_secrets_path,
     is_managed,
     project_env_layers,
@@ -320,13 +321,20 @@ def _export_secrets_revision(env_files: list[Path], held: bytes = b"") -> None:
     creates the container, and a changed value alone does not recreate it.
     Services that receive files carry this digest in a label, so `phlo services
     start` recreates them after a credential changes. The digest reveals nothing
-    about the values.
+    about the values. The keys to the backups' bucket never reach a service, so
+    they do not count.
     """
     digest = hashlib.sha256()
     for path in env_files:
         digest.update(path.name.encode())
         try:
-            digest.update(path.read_bytes())
+            digest.update(
+                b"".join(
+                    line
+                    for line in path.read_bytes().splitlines(keepends=True)
+                    if not line.startswith(BACKUP_KEYS_PREFIX.encode())
+                )
+            )
         except OSError:
             continue
     if held:

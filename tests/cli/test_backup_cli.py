@@ -33,6 +33,7 @@ def engine(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> SimpleNamespace:
 
     calls = SimpleNamespace(restore=[], create=[])
     set_dir = tmp_path / ".phlo" / "backups" / BACKUP_ID
+    set_dir.mkdir(parents=True)
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(backup, "resolve_backup", lambda _project, _backup: set_dir)
     monkeypatch.setattr(
@@ -45,7 +46,7 @@ def engine(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> SimpleNamespace:
 
     def restore(project, path, *, confirm, restart, progress):
         calls.restore.append({"confirm": confirm, "restart": restart})
-        return SimpleNamespace(backup_id=BACKUP_ID, restarted=(), evidence={})
+        return SimpleNamespace(backup_id=BACKUP_ID, restarted=(), evidence={}, warnings=())
 
     def create(project, *, reason, target, progress, online=False, space_check=True):
         calls.create.append(
@@ -120,7 +121,7 @@ def test_backup_create_json_keeps_the_warnings(engine) -> None:
     assert result.exit_code == 0, result.output
     envelope = json.loads(result.output)
     assert envelope["status"] == "success"
-    assert envelope["warnings"] == ["dagster did not become ready"]
+    assert "dagster did not become ready" in envelope["warnings"]
 
 
 def test_backup_list_says_how_to_start(tmp_path, monkeypatch) -> None:
@@ -170,27 +171,28 @@ def test_prune_needs_a_policy_and_previews_by_default(engine, tmp_path: Path) ->
     assert result.exit_code != 0
     assert "no retention policy" in result.output
     set_dir = tmp_path / ".phlo" / "backups" / BACKUP_ID
-    set_dir.mkdir(parents=True)
     (set_dir / "manifest.json").write_text(json.dumps(_manifest()), encoding="utf-8")
     preview = CliRunner().invoke(backup_group, ["prune", "--keep-last", "1"])
     assert preview.exit_code == 0, preview.output
     assert "Nothing was deleted" in preview.output
 
 
-def test_set_backup_setting_keeps_comments(tmp_path: Path, monkeypatch) -> None:
-    from phlo.cli.commands.backup import _set_backup_setting
+def testset_backup_setting_keeps_comments(tmp_path: Path, monkeypatch) -> None:
+    from phlo.cli.commands.backup import set_backup_setting
 
     monkeypatch.chdir(tmp_path)
     (tmp_path / "phlo.yaml").write_text(
         "# top comment\nname: demo\nbackup:\n  pitr: true\n\n# after\nenv: {}\n",
         encoding="utf-8",
     )
-    _set_backup_setting("schedule", "0 2 * * *")
+    set_backup_setting("schedule", "0 2 * * *")
     text = (tmp_path / "phlo.yaml").read_text(encoding="utf-8")
     assert text.startswith("# top comment\n")
     assert "backup:\n  pitr: true\n  schedule: 0 2 * * *\n\n# after\nenv: {}" in text
-    _set_backup_setting("pitr", None)
-    _set_backup_setting("schedule", None)
+    set_backup_setting("remote", {"endpoint": "nas:9000", "bucket": "b"})
+    set_backup_setting("remote", None)
+    set_backup_setting("pitr", None)
+    set_backup_setting("schedule", None)
     assert "backup" not in (tmp_path / "phlo.yaml").read_text(encoding="utf-8")
 
 
@@ -229,3 +231,57 @@ def test_restore_to_time_previews_then_needs_the_base_id(monkeypatch, tmp_path: 
     done = CliRunner().invoke(restore_cmd, ["--to", "2026-12-08T11:00:00Z", "--confirm", BACKUP_ID])
     assert done.exit_code == 0, done.output
     assert "last replayed transaction" in done.output and ran == [plan]
+
+
+def test_going_back_can_keep_what_is_there_now(engine, monkeypatch) -> None:
+    import phlo.backup.engine as backup
+
+    def create(_project, *, reason, progress):
+        engine.create.append(reason)
+        name = "20261209T000000Z-bbbbbb"
+        return SimpleNamespace(backup_id=name, path=Path(name))
+
+    monkeypatch.setattr(backup, "create_backup", create)
+    words = [BACKUP_ID, "--confirm", BACKUP_ID, "--keep-current", "--json"]
+    result = CliRunner().invoke(restore_cmd, words)
+    assert result.exit_code == 0, result.output
+    assert engine.create == [f"before going back to {BACKUP_ID}"]
+    assert json.loads(result.stdout)["data"]["kept_backup_id"] == "20261209T000000Z-bbbbbb"
+    assert len(engine.restore) == 1
+
+
+def test_a_damaged_backup_is_found_before_anything_is_backed_up(engine, monkeypatch) -> None:
+    import phlo.backup.engine as backup
+
+    monkeypatch.setattr(
+        backup, "verify_backup", lambda path: backup.VerifyResult(path.name, path, False, ("bad",))
+    )
+    result = CliRunner().invoke(restore_cmd, [BACKUP_ID, "--confirm", BACKUP_ID, "--keep-current"])
+    assert result.exit_code == 1 and "damaged" in result.output
+    assert engine.create == [] and engine.restore == []
+
+
+def test_status_says_how_far_back_and_whether_it_was_checked(engine, tmp_path: Path) -> None:
+    set_dir = tmp_path / ".phlo" / "backups" / BACKUP_ID
+    (set_dir / "manifest.json").write_text(
+        json.dumps({**_manifest(), "backup_id": BACKUP_ID, "files": []}), encoding="utf-8"
+    )
+    (tmp_path / "phlo.yaml").write_text(
+        "name: demo\nbackup:\n  retention: {keep_days: 14}\n", encoding="utf-8"
+    )
+    before = json.loads(CliRunner().invoke(backup_group, ["status", "--json"]).stdout)["data"]
+    assert before["backups"][0]["checked"] is None
+    assert (before["keep_days"], before["remote"], before["not_possible"]) == (14, None, None)
+    assert CliRunner().invoke(backup_group, ["verify", BACKUP_ID]).exit_code == 0
+    after = json.loads(CliRunner().invoke(backup_group, ["status", "--json"]).stdout)["data"]
+    assert after["backups"][0]["checked"]["ok"] is True
+    assert "checked, and whole" in CliRunner().invoke(backup_group, ["status"]).output
+
+
+def test_status_of_a_project_without_containers_says_what_to_do(tmp_path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "phlo.yaml").write_text(
+        "name: demo\ninfrastructure:\n  container_backend: none\n", encoding="utf-8"
+    )
+    result = CliRunner().invoke(backup_group, ["status"])
+    assert result.exit_code == 0 and "copy the folder" in result.output

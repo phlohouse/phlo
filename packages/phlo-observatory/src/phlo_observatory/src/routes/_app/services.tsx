@@ -11,21 +11,21 @@ import {
   serviceHealthLabel,
   serviceHealthTone,
 } from '@/lib/data/api/client'
-import { getHostJobs, getHostServices, isOver } from '@/lib/data/api/host'
+import { getHostJobs, getHostServices } from '@/lib/data/api/host'
 import { lasting } from '@/lib/time'
 import { useRefresh } from '@/lib/use-refresh'
 import { counted, memory, sentence } from '@/lib/words'
 import { PageTitle } from '@/components/activity/panel'
 import { HostChangeDialog } from '@/components/host/change-dialog'
+import { GoingOn } from '@/components/host/going-on'
 import { servicesDown } from '@/components/phlo/nav-badges'
 import { PageBody, PageHeader } from '@/components/phlo/page'
 import { PageSkeleton, PanelUnavailable } from '@/components/phlo/states'
 import { Dot } from '@/components/phlo/status'
 import { Button } from '@/components/ui/button'
-import { Notice } from '@/components/ui/notice'
 import { DataTable } from '@/components/ui/table'
 import type { ObservatoryServiceList } from '@/lib/data/api/client'
-import type { HostJob, HostServices } from '@/lib/data/api/host'
+import type { HostServices } from '@/lib/data/api/host'
 import type { Env } from '@/lib/data/types'
 import type { HostChange } from '@/components/host/change-dialog'
 import type { Column } from '@/components/ui/table'
@@ -92,7 +92,6 @@ function ServicesPage() {
   const canRestart = (service: Service) =>
     host !== null &&
     (onHost.has(service.id) || service.definition_state === 'configured')
-  const going = host?.items.find((job) => !isOver(job))
   return (
     <>
       <PageHeader
@@ -111,7 +110,7 @@ function ServicesPage() {
         >
           {listed.length ? `${working} of ${listed.length} are working.` : ''}
         </PageTitle>
-        {going && !restarting ? <Going job={going} /> : null}
+        {restarting ? null : <GoingOn jobs={host?.items} />}
         <DataTable
           label="Services"
           rows={listed}
@@ -140,16 +139,6 @@ function ServicesPage() {
         />
       ) : null}
     </>
-  )
-}
-
-function Going({ job }: { job: HostJob }) {
-  const { services } = job.details
-  return (
-    <Notice>
-      {job.title}: {job.state === 'waiting' ? 'waiting' : 'going on'} now
-      {Array.isArray(services) ? ` (${services.join(', ')})` : ''}.
-    </Notice>
   )
 }
 

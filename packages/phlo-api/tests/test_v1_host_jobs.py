@@ -128,3 +128,24 @@ def test_the_services_are_read_once_someone_looks(root):
     seen.seen_at = now - timedelta(hours=1)
     store.write_private(file, seen.model_dump_json())
     assert client.get("/api/v1/host-services").json()["items"] == []
+
+
+def test_a_look_waits_for_the_host_and_then_has_its_answer(root):
+    client = authenticated_client("admin")
+    _helper(root)
+    first = client.get("/api/v1/host-looks/backups.look").json()
+    assert (first["looking"], first["seen_at"], first["result"]) == (True, None, None)
+    [(name, asked)] = store.requests(root)
+    job = store.Job(**asked.model_dump())
+    job.state, job.finished_at, job.result = "done", datetime.now(UTC), {"backups": []}
+    store.keep(root, job)
+    store.discard(root, name)
+    then = client.get("/api/v1/host-looks/backups.look").json()
+    assert (then["looking"], then["result"]) == (False, {"backups": []})
+
+
+def test_only_administrators_look_and_only_at_what_is_listed(root):
+    _helper(root)
+    assert authenticated_client("admin").get("/api/v1/host-looks/alerts.off").status_code == 404
+    assert authenticated_client("viewer").get("/api/v1/host-looks/backups.look").status_code == 403
+    assert not list(store.requests(root))

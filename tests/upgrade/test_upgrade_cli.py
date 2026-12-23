@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import subprocess
 
 import pytest
 from click.testing import CliRunner
@@ -71,16 +70,9 @@ def test_a_relaunched_json_result_is_the_command_result(monkeypatch, tmp_path) -
     def plan(ctx, *, to, allow_untested_path=False):
         raise DriverMismatch(TARGET)
 
-    child = json.dumps(
-        {"data": {"token": "abc"}, "errors": [], "warnings": [], "status": "planned"}
-    )
-
-    def run(argv, env, capture_output, text):
-        assert "--relaunched" in argv
-        return subprocess.CompletedProcess(argv, 0, stdout=child + "\n", stderr="")
-
+    answer = {"data": {"token": "abc"}, "errors": [], "warnings": [], "status": "planned"}
+    _uv(monkeypatch, tmp_path, f"echo resolving >&2\necho '{json.dumps(answer)}'")
     monkeypatch.setattr(engine, "plan_upgrade", plan)
-    monkeypatch.setattr(upgrade_cli.subprocess, "run", run)
 
     result = CliRunner().invoke(cli, ["upgrade", "plan", "--json"])
 
@@ -88,6 +80,34 @@ def test_a_relaunched_json_result_is_the_command_result(monkeypatch, tmp_path) -
     payload = json.loads(result.output)
     assert payload["status"] == "planned"
     assert payload["data"] == {"token": "abc"}
+    assert payload["warnings"] == ["resolving"]
+    assert "--relaunched" in (tmp_path / "asked").read_text()
+
+
+def test_a_relaunched_failure_is_the_command_failure(monkeypatch, tmp_path) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(upgrade_cli.sys, "argv", ["phlo", "upgrade", "plan", "--json"])
+
+    def plan(ctx, *, to, allow_untested_path=False):
+        raise DriverMismatch(TARGET)
+
+    answer = {"data": None, "errors": ["No room."], "warnings": [], "status": "error"}
+    _uv(monkeypatch, tmp_path, f"echo '{json.dumps(answer)}' >&2\nexit 1")
+    monkeypatch.setattr(engine, "plan_upgrade", plan)
+
+    result = CliRunner().invoke(cli, ["upgrade", "plan", "--json"])
+
+    assert result.exit_code == 1
+    assert json.loads(result.stderr)["errors"] == ["No room."]
+
+
+def _uv(monkeypatch, folder, does: str) -> None:
+    """Put a ``uv`` on the path that keeps what it was asked and does this."""
+    script = folder / "bin" / "uv"
+    script.parent.mkdir()
+    script.write_text(f'#!/bin/sh\necho "$@" > {folder}/asked\n{does}\n')
+    script.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{script.parent}:/usr/bin:/bin")
 
 
 def test_a_relaunched_driver_does_not_relaunch_again(monkeypatch, tmp_path) -> None:
@@ -136,3 +156,18 @@ def test_apply_reports_a_missing_plan(monkeypatch, tmp_path) -> None:
     assert "no upgrade has been planned" in result.output
     with pytest.raises(UpgradeError):
         engine.load_plan(tmp_path, "nope")
+
+
+def test_plan_says_so_when_there_is_nothing_newer(monkeypatch, tmp_path) -> None:
+    def plan(ctx, *, to, allow_untested_path=False):
+        raise engine.UpToDate("0.20.0")
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(engine, "plan_upgrade", plan)
+    result = CliRunner().invoke(cli, ["upgrade", "plan", "--json"])
+    assert result.exit_code == 0, result.output
+    answer = json.loads(result.stdout)
+    assert (answer["status"], answer["data"]["release"]) == ("up_to_date", "0.20.0")
+    looked = json.loads((tmp_path / ".phlo/upgrades/looked.json").read_text())
+    assert looked["newest"] == "0.20.0"
+    assert "nothing to upgrade" in CliRunner().invoke(cli, ["upgrade", "plan"]).output

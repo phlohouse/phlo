@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import difflib
 import io
 import json
 import subprocess
@@ -22,6 +23,7 @@ from phlo.upgrade.engine import (
     UpgradeError,
     apply_upgrade,
     load_journal,
+    load_plan,
     plan_upgrade,
     rollback_upgrade,
     upgrade_history,
@@ -33,6 +35,7 @@ from phlo.upgrade.migrations import (
     discover_adoptions,
     discover_migrations,
 )
+from phlo.upgrade.overview import _with_diff, note_newest, overview
 
 OLD = {"phlo": "0.19.0", "phlo-dagster": "0.19.0"}
 ADOPTIONS = (
@@ -194,7 +197,7 @@ class FakeStack:
         self.running.clear()
 
     def wait_healthy(self, services: Sequence[str], timeout: float) -> list[str]:
-        return list(self.unhealthy)
+        return [name for name in self.unhealthy if name in services]
 
     def run_oneoff(
         self, service: str, argv: Sequence[str], profiles: Sequence[str]
@@ -613,6 +616,23 @@ def test_a_failing_migration_check_rolls_back(ctx, project, stack, backups) -> N
     # Nothing was migrated, so the rollback restores the backup and stack.
     assert stack.events[-1] == "stop_all"
     assert backups.restored == ["20261202T000000Z-abcdef"]
+
+
+def test_trying_a_failed_upgrade_again_keeps_the_record_of_the_first(ctx, project, world) -> None:
+    first = plan_upgrade(ctx)
+    assert plan_upgrade(ctx).token == first.token
+    world.fail["services start"] = CommandResult(1, "", "dagster image failed to build")
+    with pytest.raises(UpgradeError):
+        apply_upgrade(ctx, first.token)
+
+    second = plan_upgrade(ctx)
+
+    assert second.token != first.token
+    assert [(item["token"], item["state"]) for item in upgrade_history(project)] == [
+        (first.token, "rolled_back"),
+        (second.token, "planned"),
+    ]
+    assert load_plan(project, second.token) == second
 
 
 def test_no_rollback_leaves_the_failure_for_diagnosis(ctx, project, world, backups) -> None:
@@ -1279,3 +1299,67 @@ def test_a_migration_container_gets_the_new_release_writable_binds(monkeypatch, 
     assert stack.run_oneoff("phlo-api", ["phlo-api", "migrate"], ()).returncode == 0
 
     assert (project / ".phlo/uploads").is_dir()
+
+
+def test_a_service_that_was_down_before_does_not_undo_the_upgrade(ctx, project, stack) -> None:
+    stack.running.add("superset")
+    stack.running_before.add("superset")
+    plan = plan_upgrade(ctx)
+    stack.unhealthy = ["superset"]
+    assert apply_upgrade(ctx, plan.token).broken_before == ["superset"]
+    assert load_journal(project, plan.token).state == "applied"
+
+
+def _overview(project, stack) -> dict:
+    return overview(project, stack=stack)
+
+
+def test_the_overview_shows_the_open_plan_until_the_project_changes(ctx, project, stack) -> None:
+    assert _overview(project, stack)["release"] == "0.19.0"
+    assert _overview(project, stack)["plan"] is None
+    note_newest(project, "0.20.0")
+    token = plan_upgrade(ctx).token
+    stack.unhealthy = ["trino"]
+
+    seen = _overview(project, stack)
+    assert seen["looked"]["newest"] == "0.20.0"
+    plan = seen["plan"]
+    assert (plan["token"], plan["from"], plan["to"]) == (token, "0.19.0", "0.20.0")
+    assert {"name": "phlo", "before": "0.19.0", "after": "0.20.0"} in plan["packages"]
+    assert plan["images"] == [
+        {"name": "dagster", "before": "phlo-dagster:0.19.0", "after": "phlo-dagster:0.20.0"}
+    ]
+    assert plan["not_answering"] == ["trino"]
+    assert "content" not in json.dumps(plan["files"])
+
+    (project / "phlo.yaml").write_text("name: other\n", encoding="utf-8")
+    assert _overview(project, stack)["plan"] is None
+
+
+def test_the_overview_says_how_an_upgrade_went(ctx, project, world, stack) -> None:
+    token = plan_upgrade(ctx).token
+    world.fail["services start"] = CommandResult(1, "", "dagster image failed to build")
+    with pytest.raises(UpgradeError):
+        apply_upgrade(ctx, token)
+    seen = _overview(project, stack)
+    assert seen["plan"] is None
+    [upgrade] = seen["upgrades"]
+    assert upgrade["state"] == "rolled_back" and not upgrade["can_go_back"]
+    assert "failed to build" in upgrade["error"] and upgrade["tables_checked"] == 1
+
+    apply_upgrade(ctx, token)
+    [upgrade] = _overview(project, stack)["upgrades"]
+    assert upgrade["can_go_back"] and upgrade["error"] is None
+
+
+def test_the_overview_says_why_a_project_cannot_be_upgraded(project, stack) -> None:
+    (project / "uv.lock").unlink()
+    assert "uv sync" in _overview(project, stack)["not_possible"]
+
+
+def test_the_overview_shows_the_settings_file_as_it_will_be() -> None:
+    before = "".join(f"line: {number}\n" for number in range(30))
+    after = "new: 1\n" + before.replace("line: 3\n", "").replace("line: 20\n", "twenty: 20\n")
+    diff = "".join(difflib.unified_diff(before.splitlines(True), after.splitlines(True), "a", "b"))
+    assert _with_diff(before, diff) == after
+    assert _with_diff(before, "") == before

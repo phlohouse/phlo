@@ -4,6 +4,8 @@
 
 The services are down for a few minutes while it runs.
 
+You can do this from Observatory too, on **Lakehouse**, then **Upgrades**. The page looks for a newer Phlo, shows what it would change, upgrades, and goes back. The upgrade runs outside the pages, so it goes on while they are offline. Only administrators see it.
+
 ## Before you start
 
 - Run the commands in the project's folder. It needs a `uv.lock` file. If there is none, run `uv sync` first.
@@ -45,6 +47,8 @@ uv run phlo upgrade apply <token>
 ```
 
 It makes a backup, upgrades, starts the services again, and checks that every table still has the same number of rows.
+
+A service that was not answering before the upgrade is not waited for. The plan names it.
 
 If a step fails, Phlo goes back to the old version by itself and names the step. Fix the cause and run the same command again.
 

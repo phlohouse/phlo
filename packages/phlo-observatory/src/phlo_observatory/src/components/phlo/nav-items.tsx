@@ -30,6 +30,8 @@ export type NavPage = {
     | '/pipelines'
     | '/logs'
     | '/services'
+    | '/backups'
+    | '/upgrades'
     | '/settings/members'
     | '/settings/audit-log'
     | '/settings'
@@ -102,6 +104,8 @@ const areas: Array<NavArea> = [
     Icon: ServerIcon,
     pages: [
       { label: 'Services', to: '/services' },
+      { label: 'Upgrades', to: '/upgrades' },
+      { label: 'Backups', to: '/backups' },
       { label: 'People and access', to: '/settings/members' },
       { label: 'Audit log', to: '/settings/audit-log' },
       { label: 'Settings', to: '/settings' },

@@ -70,6 +70,14 @@ class UpgradeError(Exception):
         self.hint = hint
 
 
+class UpToDate(UpgradeError):
+    """The project already runs the newest release it can resolve."""
+
+    def __init__(self, version: str) -> None:
+        super().__init__(f"already on phlo {version}; nothing to upgrade")
+        self.version = version
+
+
 class DriverMismatch(UpgradeError):
     """The running Phlo is not the target release, so it must not drive the upgrade."""
 
@@ -254,6 +262,8 @@ class UpgradePlan:
     # Why this release was not tested upgrading straight from the installed one,
     # when the user accepted that with --allow-untested-path (phlo.upgrade.paths).
     untested_path: str | None = None
+    # Counts up when the same upgrade was tried before, so that it keeps its own record.
+    attempt: int = 1
     schema_version: int = SCHEMA_VERSION
 
     @property
@@ -265,7 +275,11 @@ class UpgradePlan:
         return self.target["phlo"]
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        body = asdict(self)
+        if self.attempt == 1:
+            # The phlo before this one can read the plan too, once it is back.
+            del body["attempt"]
+        return body
 
 
 @dataclass
@@ -277,6 +291,8 @@ class UpgradeJournal:
     steps: list[dict[str, Any]] = field(default_factory=list)
     backup_id: str | None = None
     running_services: list[str] = field(default_factory=list)
+    # Those that ran but did not answer before, so the upgrade is not judged by them.
+    broken_before: list[str] = field(default_factory=list)
     profiles: list[str] = field(default_factory=list)
     table_counts: dict[str, int] | None = None
     migrations: list[dict[str, Any]] = field(default_factory=list)
@@ -288,7 +304,10 @@ class UpgradeJournal:
     error: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        body = asdict(self)
+        if not self.broken_before:
+            del body["broken_before"]
+        return body
 
 
 # --------------------------------------------------------------------------- helpers
@@ -380,6 +399,17 @@ def _require_driver(ctx: UpgradeContext, target: Mapping[str, str]) -> None:
 
 def _input_digests(root: Path) -> dict[str, str | None]:
     return {name: _sha256(root / name) for name in INPUT_FILES}
+
+
+def has_changed_since(root: Path, plan: UpgradePlan) -> bool:
+    """Whether someone edited the project's packages or settings after ``plan`` was made."""
+    return _input_digests(root) != plan.inputs
+
+
+def locked_release(root: Path) -> str:
+    """The phlo release this project's lock file installs."""
+    _require_project(root)
+    return _phlo_packages(root / "uv.lock")["phlo"]
 
 
 def _uv(ctx: UpgradeContext, *args: str) -> list[str]:
@@ -561,7 +591,7 @@ def plan_upgrade(
                 hint="downgrades are not upgrades; use `phlo upgrade rollback` for an applied upgrade",
             )
         if target == current:
-            raise UpgradeError(f"already on phlo {current['phlo']}; nothing to upgrade")
+            raise UpToDate(current["phlo"])
         _require_driver(ctx, target)
 
         config, config_blockers = _plan_config(ctx, root)
@@ -633,6 +663,9 @@ def plan_upgrade(
             untested_path=untested if allow_untested_path else None,
         )
         plan.token = _plan_token(plan)
+        while (_upgrade_dir(root, plan.token) / "journal.json").exists():
+            plan.attempt += 1
+            plan.token = _plan_token(plan)
         final = _upgrade_dir(root, plan.token)
         if final.exists():
             shutil.rmtree(final)
@@ -834,7 +867,7 @@ def _apply_upgrade(
             hint="resolve them and run `phlo upgrade plan` again",
         )
     _require_driver(ctx, plan.target)
-    if _input_digests(root) != plan.inputs:
+    if has_changed_since(root, plan):
         raise UpgradeError(
             "the project changed since this plan was made", hint="run `phlo upgrade plan` again"
         )
@@ -847,6 +880,7 @@ def _apply_upgrade(
     assert ctx.stack is not None and ctx.backups is not None
     try:
         run.journal.running_services = sorted(ctx.stack.running_services())
+        run.journal.broken_before = sorted(ctx.stack.wait_healthy(run.journal.running_services, 0))
         run.journal.profiles = list(ctx.stack.profiles_for(run.journal.running_services))
         _snapshot(run)
         run.step("check", "Counting table rows before the upgrade")
@@ -1184,6 +1218,7 @@ def _run_migration(
 def _verify(ctx: UpgradeContext, journal: UpgradeJournal) -> None:
     assert ctx.stack is not None
     expected = journal.running_services or list(ctx.stack.running_services())
+    expected = [name for name in expected if name not in journal.broken_before]
     unhealthy = ctx.stack.wait_healthy(expected, HEALTH_TIMEOUT_SECONDS)
     if unhealthy:
         raise UpgradeError("services did not become healthy: " + ", ".join(sorted(unhealthy)))

@@ -59,6 +59,48 @@ class Nothing(_Details):
     """For what needs no details."""
 
 
+class ABackup(_Details):
+    """A backup that exists."""
+
+    backup: _NAME
+
+
+class ARestore(ABackup):
+    """A backup to go back to, and whether to keep a backup of what is there now."""
+
+    keep_current: bool = True
+
+
+class ABackupSchedule(_Details):
+    """When backups are made by themselves, and for how long they are kept."""
+
+    cron: Annotated[str, StringConstraints(pattern=r"^[0-9*][0-9A-Za-z*,/ -]{8,99}$")]
+    keep_days: int = Field(ge=1, le=3650)
+
+
+class ABucket(_Details):
+    """Where a copy of every backup goes."""
+
+    endpoint: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9.:/_-]{0,254}$")]
+    bucket: _NAME
+    region: _NAME | None = None
+    lock_days: int | None = Field(default=None, ge=1, le=36500)
+    access_key: SecretStr = Field(min_length=1, max_length=1000)
+    secret_key: SecretStr = Field(min_length=1, max_length=1000)
+
+
+class ARelease(_Details):
+    """A phlo release to upgrade to, or none for the newest."""
+
+    to: Annotated[str, StringConstraints(pattern=r"^[0-9][0-9A-Za-z.]{0,31}$")] | None = None
+
+
+class AnUpgrade(_Details):
+    """An upgrade that was planned."""
+
+    token: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{16}$")]
+
+
 @dataclass(frozen=True, slots=True)
 class Command:
     """What to run after ``phlo``. A secret goes in on standard input, never as an argument."""
@@ -77,11 +119,31 @@ class HostJobKind:
     command: Callable[[Any], Command]
     # Changes the services or the project's files, so nothing else runs beside it.
     alone: bool = True
+    # Only reads, and only for someone who has the page open: the newest answer is kept.
+    looks: bool = False
 
 
 def _restart(details: Services) -> Command:
     chosen = [word for name in details.services for word in ("--service", name)]
     return Command(["services", "restart", *chosen, "--json"])
+
+
+def _restore(details: ARestore) -> Command:
+    keep = ["--keep-current"] if details.keep_current else []
+    return Command(["restore", details.backup, "--confirm", details.backup, *keep, "--json"])
+
+
+def _bucket(details: ABucket) -> Command:
+    chosen = ["--endpoint", details.endpoint, "--bucket", details.bucket]
+    if details.region:
+        chosen += ["--region", details.region]
+    if details.lock_days:
+        chosen += ["--lock-days", str(details.lock_days)]
+    keys = (details.access_key, details.secret_key)
+    return Command(
+        ["backup", "remote", "on", *chosen, "--stdin", "--json"],
+        secret_input="\n".join(key.get_secret_value() for key in keys),
+    )
 
 
 KINDS: dict[str, HostJobKind] = {
@@ -141,6 +203,92 @@ KINDS: dict[str, HostJobKind] = {
             details=ATryName,
             command=lambda details: Command(["try", "discard", details.name, "--yes", "--json"]),
             alone=False,
+        ),
+        HostJobKind(
+            name="backups.look",
+            title="Look at the backups",
+            details=Nothing,
+            command=lambda _details: Command(["backup", "status", "--json"]),
+            alone=False,
+            looks=True,
+        ),
+        HostJobKind(
+            name="backups.create",
+            title="Back up the lakehouse",
+            details=Nothing,
+            command=lambda _details: Command(["backup", "create", "--json"]),
+        ),
+        HostJobKind(
+            name="backups.check",
+            title="Check a backup",
+            details=ABackup,
+            command=lambda details: Command(["backup", "verify", details.backup, "--json"]),
+            alone=False,
+        ),
+        HostJobKind(
+            name="backups.restore",
+            title="Go back to a backup",
+            details=ARestore,
+            command=_restore,
+        ),
+        HostJobKind(
+            name="backups.schedule.on",
+            title="Back up on a schedule",
+            details=ABackupSchedule,
+            command=lambda details: Command(
+                [
+                    *("backup", "schedule", "enable", "--cron", details.cron),
+                    *("--keep-days", str(details.keep_days), "--json"),
+                ]
+            ),
+        ),
+        HostJobKind(
+            name="backups.schedule.off",
+            title="Stop backing up on a schedule",
+            details=Nothing,
+            command=lambda _details: Command(["backup", "schedule", "disable", "--json"]),
+        ),
+        HostJobKind(
+            name="backups.remote.on",
+            title="Send backups to a bucket",
+            details=ABucket,
+            command=_bucket,
+        ),
+        HostJobKind(
+            name="backups.remote.off",
+            title="Keep backups here only",
+            details=Nothing,
+            command=lambda _details: Command(["backup", "remote", "off", "--json"]),
+        ),
+        HostJobKind(
+            name="upgrades.look",
+            title="Look at the upgrades",
+            details=Nothing,
+            command=lambda _details: Command(["upgrade", "status", "--json"]),
+            alone=False,
+            looks=True,
+        ),
+        HostJobKind(
+            name="upgrades.plan",
+            title="Look for a newer phlo",
+            details=ARelease,
+            command=lambda details: Command(
+                ["upgrade", "plan", *(["--to", details.to] if details.to else []), "--json"]
+            ),
+        ),
+        HostJobKind(
+            name="upgrades.apply",
+            title="Upgrade phlo",
+            details=AnUpgrade,
+            command=lambda details: Command(["upgrade", "apply", details.token, "--json"]),
+        ),
+        HostJobKind(
+            name="upgrades.rollback",
+            title="Go back to the phlo before",
+            details=AnUpgrade,
+            command=lambda details: Command(
+                ["upgrade", "rollback", details.token, "--confirm", details.token, "--json"]
+            ),
         ),
     )
 }

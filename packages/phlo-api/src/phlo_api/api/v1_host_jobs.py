@@ -87,6 +87,17 @@ class Alerts(WireModel):
     by_hand: bool
 
 
+class HostLook(WireModel):
+    helper: HostHelper
+    # When this was so. Nothing yet when the host has only just been asked.
+    seen_at: AwareDatetime | None
+    # Whether a newer answer is on its way.
+    looking: bool
+    # Why the host could not tell, in the command's own words.
+    said: str | None
+    result: Any
+
+
 class NewHostJob(WireModel):
     kind: str = Field(min_length=1, max_length=64)
     details: dict[str, Any] = Field(default_factory=dict)
@@ -143,11 +154,36 @@ async def v1_host_jobs(
         asyncio.to_thread(store.helper_state, root), asyncio.to_thread(store.recent, root, limit)
     )
     return {
-        "helper": {
-            "running": bool(state and state.is_there),
-            "version": state.version if state else None,
-        },
+        "helper": _helper(state),
         "items": [job_wire(job) for job in jobs],
+    }
+
+
+def _helper(state: store.HelperState | None) -> dict[str, Any]:
+    return {
+        "running": bool(state and state.is_there),
+        "version": state.version if state else None,
+    }
+
+
+@router.get("/host-looks/{kind}", response_model=HostLook)
+async def v1_host_look(request: Request, kind: str) -> dict[str, Any]:
+    """What the host saw when it last looked, such as which backups there are.
+
+    It looks only while someone asks here, so the first answer can be empty.
+    """
+    auth = require_scope(request, "admin")
+    if not store.looks(kind):
+        raise NotFoundError("The lakehouse's computer does not look at that.")
+    root = project_root()
+    state = await asyncio.to_thread(store.helper_state, root)
+    answer, looking = await asyncio.to_thread(store.look, root, kind, {}, auth["subject"])
+    return {
+        "helper": _helper(state),
+        "seen_at": answer.finished_at if answer else None,
+        "looking": looking,
+        "said": answer.said if answer else None,
+        "result": answer.result if answer else None,
     }
 
 

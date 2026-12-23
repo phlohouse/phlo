@@ -1,0 +1,123 @@
+/** The lakehouse's computer: what it sees, and the few jobs it does when a page asks. */
+const now = () => new Date().toISOString()
+const token = 'a'.repeat(16)
+
+const plan = () => ({
+  token,
+  created_at: now(),
+  from: '0.20.0',
+  to: '0.21.0',
+  packages: ['phlo', 'phlo-api', 'phlo-observatory'].map((name) => ({
+    name,
+    before: '0.20.0',
+    after: '0.21.0',
+  })),
+  images: [
+    { name: 'postgres', before: 'postgres:18.4', after: 'postgres:19.0' },
+  ],
+  reloaded: [{ name: 'postgres', from: 18, to: 19 }],
+  settings: {
+    before: 'name: shop\nservices: [superset]\n',
+    after: 'name: shop\nservices:\n  superset: {enabled: true}\n',
+  },
+  files: [{ path: '.phlo/docker-compose.yml', state: 'update' }],
+  records: ['api.schema'],
+  services: ['postgres', 'warehouse'],
+  blockers: [],
+  not_answering: ['warehouse'],
+})
+
+const upgraded = () => ({
+  token,
+  from: '0.20.0',
+  to: '0.21.0',
+  created_at: now(),
+  state: 'applied',
+  backup_id: 'before-the-upgrade',
+  started_at: now(),
+  finished_at: now(),
+  error: null,
+  tables_checked: 7,
+  can_go_back: true,
+})
+
+export function hostAnswers() {
+  const backups = {
+    not_possible: null,
+    backups: [],
+    schedule: { state: 'off' },
+    keep_days: null,
+    keep_last: null,
+    online: false,
+    remote: null,
+    free_bytes: 400_000_000_000,
+  }
+  const upgrades = {
+    release: '0.20.0',
+    not_possible: null,
+    looked: null,
+    plan: null,
+    upgrades: [],
+  }
+  const does = {
+    'backups.create': () =>
+      backups.backups.unshift({
+        backup_id: `backup-${backups.backups.length + 1}`,
+        readable: true,
+        created_at: now(),
+        reason: 'manual',
+        phlo_version: upgrades.release,
+        size_bytes: 86_000_000_000,
+        checked: { at: now(), ok: true, problems: [] },
+      }),
+    'backups.schedule.on': ({ cron, keep_days: days }) =>
+      Object.assign(backups, {
+        schedule: { state: 'never_run', schedule: cron },
+        keep_days: days,
+      }),
+    'upgrades.plan': () => Object.assign(upgrades, { plan: plan() }),
+    'upgrades.apply': () =>
+      Object.assign(upgrades, {
+        release: '0.21.0',
+        plan: null,
+        upgrades: [upgraded()],
+      }),
+  }
+  const jobs = []
+
+  return (method, url, body) => {
+    const about = url.pathname.replace('/api/v1', '')
+    const helper = { running: true, version: upgrades.release }
+    const look = /^\/host-looks\/(backups|upgrades)\.look$/.exec(about)
+    if (look)
+      return {
+        helper,
+        seen_at: now(),
+        looking: false,
+        said: null,
+        result: look[1] === 'backups' ? backups : upgrades,
+      }
+    if (about === '/host-jobs' && method === 'POST') {
+      const { kind, details } = JSON.parse(body)
+      if (!Object.hasOwn(does, kind)) return undefined
+      does[kind](details)
+      jobs.unshift({
+        id: String(jobs.length + 1).padStart(32, '0'),
+        kind,
+        title: kind,
+        details: {},
+        asked_by: 'sam',
+        asked_at: now(),
+        state: 'done',
+        started_at: now(),
+        finished_at: now(),
+        said: null,
+        result: null,
+      })
+      return { ...jobs[0], state: 'running', finished_at: null }
+    }
+    if (about === '/host-jobs') return { helper, items: jobs }
+    const job = jobs.find(({ id }) => about === `/host-jobs/${id}`)
+    return job ? { ...job, lines: ['Doing it'] } : undefined
+  }
+}

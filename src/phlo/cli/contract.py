@@ -30,6 +30,7 @@ import click
 
 from phlo.cli.output import json_envelope, user_error
 from phlo.config.secrets import MissingSecretError
+from phlo.hostjobs import JSON_LINES_ENV
 
 _CONFIGURED_COMMANDS: WeakSet[click.Command] = WeakSet()
 _GLOBAL_OPTION_COMMANDS: WeakSet[click.Command] = WeakSet()
@@ -553,6 +554,8 @@ class _InvocationBoundary(click.Command):
         exit_code = 0
         run: dict[str, Any] = {"generic": None}
         token = _JSON_RUN.set(run)
+        # Only for this run, not for the ones it starts.
+        said_live = os.dup(2) if os.environ.pop(JSON_LINES_ENV, None) == "1" else None
         try:
             with _captured_streams() as (out, err):
                 try:
@@ -564,6 +567,8 @@ class _InvocationBoundary(click.Command):
                     out.truncate()
                     err.seek(0)
                     err.truncate()
+                    if said_live is not None:
+                        os.dup2(said_live, 2)
                     result = super().main(
                         args=args,
                         prog_name=prog_name,
@@ -604,6 +609,8 @@ class _InvocationBoundary(click.Command):
                 chatter = _read_captured(err)
         finally:
             _JSON_RUN.reset(token)
+            if said_live is not None:
+                os.close(said_live)
         warnings = [line.strip() for line in chatter.splitlines() if line.strip()]
         return content, error, exit_code, warnings, bool(run["generic"])
 
