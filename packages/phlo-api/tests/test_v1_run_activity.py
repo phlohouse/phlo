@@ -254,7 +254,7 @@ def test_a_reason_says_when_it_failed_and_what_is_used_the_most(lakehouse, monke
     coming = _get(http, "run-activity/upcoming")
     assert (coming["count"], coming["paused"]) == (60, 1) or coming["count"] == 59
     assert len(coming["turns"]) == 10
-    assert coming["turns"][0]["names"] == ["every_minute"]
+    assert coming["turns"][0]["names"] == ["shop_1"]
 
 
 def test_running_them_all_again_says_what_happened_to_each(lakehouse) -> None:
@@ -421,6 +421,21 @@ def test_lines_that_say_the_same_thing_are_counted(lakehouse) -> None:
         3,
     )
     assert _get(http, "run-activity/logs?hours=6&team=finance")["entries"] == []
+
+
+def test_a_service_that_runs_as_a_process_shows_the_end_of_its_file(lakehouse) -> None:
+    http, house = lakehouse
+    phlo = house.root.parents[1]
+    (phlo / "native-processes.json").write_text(json.dumps({"worker": {"pid": 1}}))
+    (phlo / "native-logs").mkdir()
+    (phlo / "native-logs" / "worker.log").write_text("ready\n\npassword=hunter2\nwaiting\n")
+    (phlo / "native-logs" / "other.log").write_text("not started by phlo\n")
+    found = _get(http, "run-activity/logs?service=worker")
+    assert (found["file_lines"][0], found["file_lines"][-1]) == ("ready", "waiting")
+    assert "hunter2" not in str(found)
+    assert found["services"] == ["worker"]
+    assert _get(http, "run-activity/logs?service=worker&limit=1")["file_lines"] == ["waiting"]
+    assert _get(http, "run-activity/logs?service=other")["file_lines"] == []
 
 
 def test_the_journal_of_another_environment_is_not_shown(lakehouse) -> None:

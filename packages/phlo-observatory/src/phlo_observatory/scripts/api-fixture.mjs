@@ -771,8 +771,13 @@ export function startApiFixture({
       line: null,
       stage: 'extract',
     }
+    const buckets = Array.from({ length: 24 }, (_, hour) => ({
+      runs: hour === 23 ? 7 : 0,
+      failed: hour === 23 ? 2 : 0,
+    }))
     const failure = {
       ...reason,
+      buckets: buckets.map(({ failed }) => ({ runs: failed, failed })),
       first_failed_at: failedAt,
       last_failed_at: failedAt,
       latest_run_id: 'run-orders',
@@ -793,6 +798,7 @@ export function startApiFixture({
       bucket_seconds: 3600,
       complete: true,
       runs: { worked: 5, failed: 2, running: 0, waiting: 0, cancelled: 0 },
+      buckets,
       tables: {
         total: tables,
         stopped: 2,
@@ -814,10 +820,7 @@ export function startApiFixture({
         {
           team: 'warehouse',
           runs: 7,
-          buckets: Array.from({ length: 24 }, (_, hour) => ({
-            runs: hour === 23 ? 7 : 0,
-            failed: hour === 23 ? 2 : 0,
-          })),
+          buckets,
         },
       ],
       running: [],
@@ -943,8 +946,7 @@ export function startApiFixture({
         env,
         until: new Date(Date.now() + 3_600_000).toISOString(),
         count: 0,
-        next_at: null,
-        next: [],
+        turns: [],
         paused: 0,
       },
       '/api/v1/run-activity/runs': {
@@ -956,6 +958,9 @@ export function startApiFixture({
       '/api/v1/run-activity/reasons/warehouse-down': {
         env,
         ...failure,
+        buckets_since: since,
+        bucket_seconds: 3600,
+        next_at: null,
         tables: ['bronze/orders', 'bronze/refunds'].map((asset_id) => ({
           asset_id,
           team: 'warehouse',
@@ -963,6 +968,9 @@ export function startApiFixture({
           run_id: 'run-orders',
           failed_at: failedAt,
           last_worked_at: null,
+          layer: 'bronze',
+          description: null,
+          uses: 12,
         })),
         retry_run_ids: ['run-orders'],
         downstream_count: 0,
@@ -1036,6 +1044,11 @@ export function startApiFixture({
           {
             service: 'warehouse',
             running: true,
+            mark: 'ok',
+            close_to_limit: false,
+            cpu_percent: 12.5,
+            needs: [],
+            history: [],
             about: 'Answers queries on your tables',
             since: '2026-10-19T09:00:00Z',
             memory_bytes: 2147483648,

@@ -16,6 +16,11 @@ const listed = (name) => {
     updated_at: at,
     uses: 402 - index,
     column: null,
+    loads: Array.from({ length: 6 }, (_, load) => ({
+      run_id: `run-${load}`,
+      state: index < 26 && load === 5 ? 'failed' : 'worked',
+      at,
+    })),
   }
 }
 
@@ -40,6 +45,7 @@ function tableList(url, env) {
       const tables = all.filter((table) => table.team === name)
       return { team: name, tables: tables.length, attention: behind(tables) }
     }),
+    layers: [{ layer: 'bronze', tables: all.length }],
     matched: found.length,
     offset,
     items: found.slice(offset, offset + limit),
@@ -53,6 +59,7 @@ const onMap = (name) => {
     relation: _relation,
     owned: _owned,
     column: _column,
+    loads: _loads,
     ...rest
   } = listed(name)
   return { ...rest, inside: true }

@@ -13,7 +13,7 @@ function Input({
     <InputPrimitive
       data-slot="input"
       className={cn(
-        'h-9 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none placeholder:text-faint',
+        'h-9 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm lg:h-7 lg:px-2.5 lg:text-[13px] text-foreground outline-none placeholder:text-faint',
         'focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary-soft focus-visible:outline-none',
         'disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-bad',
         className,
@@ -48,7 +48,11 @@ function SearchInput({
         aria-hidden
         className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
       />
-      <Input type="search" className="h-8 pl-8 text-[13px]" {...props} />
+      <Input
+        type="search"
+        className="h-8 pl-8 text-[13px] lg:pl-8"
+        {...props}
+      />
     </span>
   )
 }

@@ -1,0 +1,44 @@
+/** Reads what a part of a page needs, once someone gets to that part. */
+import * as React from 'react'
+import { QueryClient, useQuery } from '@tanstack/react-query'
+import { useRouterState } from '@tanstack/react-router'
+import { errorWords } from './words'
+
+// Shared, so that stepping back to something shows it at once.
+const kept = new QueryClient({
+  defaultOptions: { queries: { retry: false, staleTime: 10_000 } },
+})
+
+export type Read<T> = {
+  value: T | null
+  error: string | null
+  /** There is no answer yet. */
+  pending: boolean
+}
+
+/** The answer for a key, read again whenever the page around it is. */
+export function useRead<T>(
+  key: ReadonlyArray<unknown>,
+  read: () => Promise<T>,
+  enabled = true,
+): Read<T> {
+  const answer = useQuery({ queryKey: key, queryFn: read, enabled }, kept)
+  const page = useRouterState({
+    select: (state) => state.matches.at(-1)?.updatedAt,
+  })
+  const shown = React.useRef(page)
+  const { refetch, isFetching } = answer
+  React.useEffect(() => {
+    if (shown.current === page) return
+    shown.current = page
+    if (enabled && !isFetching) void refetch()
+  }, [page, enabled, isFetching, refetch])
+  return {
+    value: answer.data ?? null,
+    error:
+      answer.error && answer.data === undefined
+        ? errorWords(answer.error)
+        : null,
+    pending: enabled && answer.isPending,
+  }
+}

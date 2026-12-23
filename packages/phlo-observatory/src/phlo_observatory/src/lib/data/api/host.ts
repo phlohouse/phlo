@@ -41,16 +41,32 @@ const jobsSchema = z.object({
 })
 export type HostJobs = z.infer<typeof jobsSchema>
 
+const markSchema = z.enum(['ok', 'warn', 'bad', 'off'])
 const servicesSchema = z.object({
   seen_at: z.string().nullable(),
   items: z.array(
     z.object({
       service: z.string(),
       running: z.boolean(),
+      mark: markSchema,
       about: z.string().nullable(),
       since: z.string().nullable(),
       memory_bytes: z.number().nullable(),
       memory_limit_bytes: z.number().nullable(),
+      /** Little of the memory it may use is left. */
+      close_to_limit: z.boolean(),
+      /** Of one processor core, so two busy cores are 200. */
+      cpu_percent: z.number().nullable(),
+      needs: z.array(z.string()),
+      /** The last 24 hours by half hour, oldest first. */
+      history: z.array(
+        z.object({
+          at: z.string(),
+          mark: markSchema,
+          memory_bytes: z.number().nullable(),
+          cpu_percent: z.number().nullable(),
+        }),
+      ),
     }),
   ),
 })

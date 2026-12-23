@@ -1,6 +1,7 @@
 /** Presents query results as a data grid or execution plan. */
 import { isNumber, typeWords } from '@/lib/table-facts'
-import { DataTable, rowNumber } from '@/components/ui/table'
+import { number } from '@/lib/words'
+import { DataTable, RowButton, rowNumber } from '@/components/ui/table'
 import type { Column } from '@/components/ui/table'
 import type { QueryResult } from '@/lib/data/api/query'
 
@@ -14,14 +15,40 @@ const display = (value: unknown) =>
       ? JSON.stringify(value)
       : String(value)
 
-export function ResultsGrid({ result }: { result: QueryResult }) {
+export function ResultsGrid({
+  result,
+  picked = null,
+  onPick,
+}: {
+  result: QueryResult
+  /** The row that a panel beside the answer is about. */
+  picked?: number | null
+  /** Leave it out where nothing stands beside the answer. */
+  onPick?: (at: number) => void
+}) {
+  const at = new Map(result.rows.map((row, index) => [row, index]))
   return (
     <DataTable
       label="Query results"
       fills
       rows={result.rows}
+      isSelected={(row) => at.get(row) === picked}
       columns={[
-        rowNumber(),
+        onPick
+          ? {
+              ...rowNumber(),
+              cell: (_, index) => (
+                <RowButton
+                  aria-label={`Look at row ${number(index + 1)}`}
+                  aria-current={index === picked ? 'true' : undefined}
+                  onClick={() => onPick(index)}
+                  className="text-faint"
+                >
+                  {index + 1}
+                </RowButton>
+              ),
+            }
+          : rowNumber(),
         ...result.columns.map(
           (column): Column<QueryResult['rows'][number]> => ({
             key: column.name,

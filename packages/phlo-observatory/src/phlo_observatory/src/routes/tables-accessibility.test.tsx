@@ -6,7 +6,6 @@ import {
   render,
   screen,
   waitFor,
-  within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -25,6 +24,10 @@ const state = vi.hoisted(
   } => ({ navigate: vi.fn(), data: {}, search: {} }),
 )
 
+vi.mock('@/lib/data/api/assets', async (original) => ({
+  ...(await original()),
+  getAssetDetail: () => new Promise(() => undefined),
+}))
 vi.mock('@tanstack/react-router', async (original) => ({
   ...(await original()),
   createFileRoute: () => (options: object) => ({
@@ -35,6 +38,7 @@ vi.mock('@tanstack/react-router', async (original) => ({
   }),
   useNavigate: () => state.navigate,
   useRouter: () => ({ invalidate: vi.fn() }),
+  useRouterState: () => 1,
   Link: ({
     to,
     children,
@@ -55,6 +59,8 @@ vi.mock('@tanstack/react-router', async (original) => ({
   ),
 }))
 
+// jsdom lays nothing out, so there is nothing to scroll.
+Element.prototype.scrollIntoView = vi.fn()
 beforeEach(() => vi.clearAllMocks())
 afterEach(cleanup)
 
@@ -85,13 +91,13 @@ function wentTo(): Search {
 describe('Tables', () => {
   it('leads with what needs someone and has no accessibility problems', async () => {
     const { container } = show(page())
-    expect(
-      screen.getByText(/26 of them are behind\. 200 have never loaded/),
-    ).toBeTruthy()
-    const row = screen
-      .getByRole('link', { name: 'dlt_finance_orders' })
-      .closest('tr')
-    expect(row?.textContent).toContain('failed since')
+    expect(screen.getByText('Behind 26')).toBeTruthy()
+    expect(screen.getByText('Never loaded 200')).toBeTruthy()
+    // The first one shows beside the list.
+    const first = screen.getByRole('button', { name: 'dlt_finance_orders' })
+    expect(first.getAttribute('aria-current')).toBe('true')
+    const row = first.closest('tr')
+    expect(row?.textContent).toContain(', failed')
     expect(await axe(container)).toHaveProperty('violations', [])
   })
 
@@ -111,17 +117,25 @@ describe('Tables', () => {
 
   it('puts a filter on and takes it off again', async () => {
     const user = userEvent.setup()
-    show(page())
-    const group = () =>
-      screen.getByRole('group', { name: 'How they are doing' })
-    await user.click(within(group()).getAllByRole('button')[0])
-    const { state: chosen } = wentTo()
-    expect(chosen).toBeTruthy()
+    show(page(), { page: 3, pick: 'dlt_sales_orders' })
+    await user.click(screen.getByRole('button', { name: 'Behind 26' }))
+    expect(wentTo()).toMatchObject({
+      state: 'attention',
+      page: undefined,
+      pick: undefined,
+    })
     cleanup()
-    show(page(), { state: chosen })
-    const pressed = within(group()).getByRole('button', { pressed: true })
-    await user.click(pressed)
+    show(page(), { state: 'attention' })
+    await user.click(screen.getByRole('button', { name: 'All 402' }))
     expect(wentTo().state).toBeUndefined()
+  })
+
+  it('opens a table beside the list', async () => {
+    show(page())
+    await userEvent.click(
+      screen.getByRole('button', { name: 'dlt_sales_orders' }),
+    )
+    expect(wentTo().pick).toBe('dlt_sales_orders')
   })
 
   it('suggests a name when nothing was found', async () => {
@@ -140,6 +154,8 @@ describe('Tables', () => {
 
   it('works without the lists when they cannot be read', () => {
     show(page(), {}, null)
-    expect(screen.getByRole('link', { name: 'dlt_sales_orders' })).toBeTruthy()
+    expect(
+      screen.getByRole('button', { name: 'dlt_sales_orders' }),
+    ).toBeTruthy()
   })
 })

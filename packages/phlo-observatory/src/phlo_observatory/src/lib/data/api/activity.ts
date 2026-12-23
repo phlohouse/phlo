@@ -26,6 +26,7 @@ const reasonKindSchema = z.enum([
   'error',
 ])
 const stoppedStateSchema = z.enum(['failed', 'held', 'retrying', 'recovered'])
+const bucketsSchema = z.array(z.object({ runs: count, failed: count }))
 const teamCountSchema = z.object({ team: z.string(), count })
 const failureReasonSchema = z.object({
   id: z.string(),
@@ -45,6 +46,8 @@ const failureReasonSchema = z.object({
   recovered_count: count,
   retrying_count: count,
   never_loaded_count: count,
+  /** Its failures over the time looked at, in the same steps as all runs. */
+  buckets: bucketsSchema,
   teams: z.array(teamCountSchema),
   affected: z.array(z.string()),
   /** Failed jobs that build no table, or stopped before saying which. */
@@ -70,6 +73,7 @@ export const activitySchema = z.object({
     waiting: count,
     cancelled: count,
   }),
+  buckets: bucketsSchema,
   tables: z.object({
     total: count,
     stopped: count,
@@ -91,7 +95,7 @@ export const activitySchema = z.object({
     z.object({
       team: z.string(),
       runs: count,
-      buckets: z.array(z.object({ runs: count, failed: count })),
+      buckets: bucketsSchema,
     }),
   ),
   running: z.array(
@@ -109,6 +113,9 @@ export const activitySchema = z.object({
 })
 const reasonDetailSchema = failureReasonSchema.extend({
   env: environmentSchema,
+  buckets_since: z.string(),
+  bucket_seconds: z.number().int().positive(),
+  next_at: z.string().nullable(),
   tables: z.array(
     z.object({
       asset_id: z.string(),
@@ -117,6 +124,9 @@ const reasonDetailSchema = failureReasonSchema.extend({
       run_id: z.string(),
       failed_at: z.string(),
       last_worked_at: z.string().nullable(),
+      layer: z.enum(['bronze', 'silver', 'gold']).nullable(),
+      description: z.string().nullable(),
+      uses: count,
     }),
   ),
   retry_run_ids: z.array(z.string()),
@@ -147,8 +157,9 @@ const upcomingSchema = z.object({
   env: environmentSchema,
   until: z.string(),
   count,
-  next_at: z.string().nullable(),
-  next: z.array(z.string()),
+  turns: z.array(
+    z.object({ at: z.string(), count, names: z.array(z.string()) }),
+  ),
   paused: count,
 })
 const levelSchema = z.enum(['debug', 'info', 'warning', 'error'])
@@ -264,6 +275,8 @@ const logsSchema = z.object({
   services: z.array(z.string()),
   teams: z.array(z.string()),
   learning: z.array(z.string()),
+  /** The newest lines of a service whose lines carry no times. */
+  file_lines: z.array(z.string()),
 })
 
 export type Activity = z.infer<typeof activitySchema>
@@ -320,22 +333,25 @@ export const getActivityRuns = createServerFn({ method: 'GET' })
 export const getRunsPage = createServerFn({ method: 'GET' })
   .validator(runsFilter)
   .handler(async ({ data }) => {
-    const [activity, runs, upcoming] = await Promise.all([
+    const [activity, runs] = await Promise.all([
       readActivity(data.env, data.range),
       readRuns(data),
-      optionalRead(
-        phloApi(
-          `api/v1/run-activity/upcoming?${query({ env: data.env })}`,
-          upcomingSchema,
-          { env: data.env },
-        ),
-      ),
     ])
-    return {
-      activity,
-      runs,
-      upcoming: upcoming.state === 'available' ? upcoming.data : null,
-    }
+    return { activity, runs }
+  })
+
+/** What the schedules start next, or null when they cannot be read. */
+export const getUpcoming = createServerFn({ method: 'GET' })
+  .validator(z.object({ env: environmentSchema }))
+  .handler(async ({ data: { env } }) => {
+    const upcoming = await optionalRead(
+      phloApi(
+        `api/v1/run-activity/upcoming?${query({ env })}`,
+        upcomingSchema,
+        { env },
+      ),
+    )
+    return upcoming.state === 'available' ? upcoming.data : null
   })
 
 export const getReason = createServerFn({ method: 'GET' })

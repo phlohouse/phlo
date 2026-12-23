@@ -5,7 +5,8 @@ import { runStateSchema } from './activity'
 import { environmentSchema, optionalRead, phloApi, query } from './client'
 
 const count = z.number().int().nonnegative()
-const layerSchema = z.enum(['bronze', 'silver', 'gold']).nullable()
+export const layerNameSchema = z.enum(['bronze', 'silver', 'gold'])
+const layerSchema = layerNameSchema.nullable()
 const tableStateSchema = z.enum([
   'stopped',
   'late',
@@ -13,7 +14,7 @@ const tableStateSchema = z.enum([
   'up_to_date',
 ])
 
-export const tablesPageSize = 25
+export const tablesPageSize = 100
 export const tableSortSchema = z.enum(['used', 'name', 'updated'])
 export const tableStandingSchema = z.enum([
   'attention',
@@ -32,6 +33,10 @@ const listedTableSchema = z.object({
   updated_at: z.string().nullable(),
   uses: count,
   column: z.string().nullable(),
+  /** The latest tries at loading it, oldest first. */
+  loads: z.array(
+    z.object({ run_id: z.string(), state: runStateSchema, at: z.string() }),
+  ),
 })
 
 export const tablePageSchema = z.object({
@@ -43,6 +48,7 @@ export const tablePageSchema = z.object({
   teams: z.array(
     z.object({ team: z.string(), tables: count, attention: count }),
   ),
+  layers: z.array(z.object({ layer: layerNameSchema, tables: count })),
   matched: count,
   offset: count,
   items: z.array(listedTableSchema),
@@ -135,6 +141,7 @@ const tablesFilter = z.object({
   q: z.string().max(200).optional(),
   team: z.string().optional(),
   state: tableStandingSchema.optional(),
+  layer: layerNameSchema.optional(),
   list: z.string().optional(),
   sort: tableSortSchema.optional(),
   offset: count.optional(),
@@ -160,6 +167,11 @@ export const readTableAbout = (env: string, table: string) =>
     env,
     timeoutMs: 30_000,
   })
+
+/** How one table is doing, and its latest runs. */
+export const getTableAbout = createServerFn({ method: 'GET' })
+  .validator(z.object({ env: environmentSchema, table: z.string().min(1) }))
+  .handler(({ data: { env, table } }) => readTableAbout(env, table))
 
 const tableMapRequest = z.object({
   env: environmentSchema,

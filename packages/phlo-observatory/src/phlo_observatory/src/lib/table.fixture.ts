@@ -21,6 +21,7 @@ export const listed = (more: Partial<ListedTable> = {}): ListedTable => ({
   updated_at: '2026-12-22T09:30:00Z',
   uses: 14,
   column: null,
+  loads: [],
   ...more,
 })
 
@@ -34,6 +35,7 @@ export const page = (more: Partial<TablePage> = {}): TablePage => ({
     { team: 'finance', tables: 60, attention: 26 },
     { team: 'sales', tables: 342, attention: 0 },
   ],
+  layers: [{ layer: 'gold', tables: 96 }],
   matched: 402,
   offset: 0,
   items: [

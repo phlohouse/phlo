@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getRunPage, retryReason } from '@/lib/data/api/activity'
 import { retryRun } from '@/lib/data/api/pipelines'
-import { RetryAll } from './retry'
+import { RetryButtons, RetryProgress, useRetries } from './retry'
 import type * as ActivityApi from '@/lib/data/api/activity'
 import type * as PipelinesApi from '@/lib/data/api/pipelines'
 import type * as React from 'react'
@@ -28,6 +28,16 @@ vi.mock('@/lib/data/api/pipelines', async (importOriginal) => ({
   ...(await importOriginal<typeof PipelinesApi>()),
   retryRun: vi.fn(),
 }))
+
+function RetryAll(asked: Parameters<typeof useRetries>[0]) {
+  const retries = useRetries(asked)
+  return (
+    <>
+      <RetryButtons retries={retries} />
+      <RetryProgress env={asked.env} retries={retries} />
+    </>
+  )
+}
 
 const ended = (state: string) =>
   vi

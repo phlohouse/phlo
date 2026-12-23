@@ -1,19 +1,15 @@
 /** Verifies what is asked about a column and how the answer is worded. */
 import { describe, expect, it } from 'vitest'
-import { columnQuestions, columnWords } from './column-facts'
-import type { PickTable } from '@/lib/pick-tables'
+import {
+  averageByDay,
+  columnQuestions,
+  dayOf,
+  spread,
+} from '@/lib/column-questions'
+import { columnWords } from './column-facts'
 
-const table: PickTable = {
-  sql: 'raw.orders',
-  schema: 'raw',
-  name: 'orders',
-  asset: null,
-  team: null,
-  description: null,
-  uses: 0,
-}
 const ask = (name: string, type: string) =>
-  columnQuestions({ table, name, type })
+  columnQuestions('raw.orders', name, type)
 
 describe('what one column holds', () => {
   it('counts the values of text and lists the ones it holds the most', () => {
@@ -36,6 +32,29 @@ describe('what one column holds', () => {
         'select count(*) as all_rows, count(tags) as filled\nfrom raw.orders',
       values: null,
     })
+  })
+
+  it('shares a number out over equal stretches, with the largest in the last one', () => {
+    const asked = spread('raw.orders', 'total', -10, 150)
+    expect(asked).toMatchObject({ from: -10, width: 10, places: 16 })
+    expect(asked?.sql).toContain(
+      'least(cast(floor((cast(total as double) - (-10)) / 10) as integer), 15)',
+    )
+    expect(spread('raw.orders', 'total', 5, 5)).toBeNull()
+  })
+
+  it('follows a number by the first date that is not a tool’s own', () => {
+    const columns = [
+      { name: '_loaded_at', type: 'timestamp' },
+      { name: 'placed_at', type: 'timestamp(6)' },
+      { name: 'total', type: 'double' },
+    ]
+    expect(dayOf(columns, columns[2])).toBe('placed_at')
+    expect(dayOf([columns[2]], columns[2])).toBeUndefined()
+    expect(averageByDay('raw.orders', 'placed_at', 'total')).toContain(
+      'avg(cast(total as double)) as value',
+    )
+    expect(averageByDay('raw.orders', 'placed_at', null)).toContain('count(*)')
   })
 
   it('says how much is missing', () => {

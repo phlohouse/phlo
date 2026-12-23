@@ -145,7 +145,7 @@ class Activity(WireModel):
 
 
 class UpcomingTurn(WireModel):
-    """What schedules start at one moment."""
+    """What schedules load at one moment."""
 
     at: AwareDatetime
     count: int = Field(ge=1)
@@ -154,11 +154,11 @@ class UpcomingTurn(WireModel):
 
 
 class Upcoming(WireModel):
-    """The runs that schedules start by themselves."""
+    """What schedules load by themselves."""
 
     env: Environment
     until: AwareDatetime
-    # How many start before ``until``.
+    # How many loads start before ``until``.
     count: int = Field(ge=0)
     # What starts first within a day, also when that is after ``until``.
     turns: list[UpcomingTurn]
@@ -478,16 +478,21 @@ async def next_load(
 
 @router.get("/run-activity/upcoming", response_model=Upcoming)
 async def v1_activity_upcoming(request: Request, env: Environment = Query()) -> Upcoming:
-    """What schedules start in the next hour, and what comes first within a day."""
-    _, repositories, _ = await v1_jobs._job_data(request, env, frozenset({"env"}))
+    """What schedules load in the next hour, and what comes first within a day."""
+    _, repositories, assets = await v1_jobs._job_data(request, env, frozenset({"env"}))
+    tables: dict[str, set[str]] = defaultdict(set)
+    for (_, job), keys in assets.items():
+        tables[job].update("/".join(parts) for parts in keys)
     schedules = v1_jobs._schedules(repositories)
     now = datetime.now(UTC)
-    turns: dict[datetime, list[str]] = defaultdict(list)
+    turns: dict[datetime, set[str]] = defaultdict(set)
     for schedule in schedules:
         if schedule.status != "RUNNING":
             continue
         if schedule.kind == "schedule":
-            crons = [(schedule.id, schedule.cron, schedule.timezone)]
+            # A job that loads no tables goes by its own name.
+            loads = tables.get(schedule.job_id) or {schedule.id}
+            crons = [(name, schedule.cron, schedule.timezone) for name in loads]
         else:
             crons = [(asset.asset_id, asset.cron, asset.timezone) for asset in schedule.assets]
         for name, cron, timezone in crons:
@@ -495,7 +500,7 @@ async def v1_activity_upcoming(request: Request, env: Environment = Query()) -> 
                 continue
             soon = _turns(cron, timezone, now, now + _AHEAD)
             for turn in soon or _turns(cron, timezone, now, now + _DAY_AHEAD, most=1):
-                turns[turn].append(name)
+                turns[turn].add(name)
     return Upcoming(
         env=env,
         until=now + _AHEAD,

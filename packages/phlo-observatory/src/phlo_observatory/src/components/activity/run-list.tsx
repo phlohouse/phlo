@@ -1,17 +1,10 @@
-/** Lists runs, newest first, and reads more as someone asks for them. */
+/** What runs are called and how they are doing, and reading more of them as someone asks. */
 import * as React from 'react'
-import { Link } from '@tanstack/react-router'
 import { getActivityRuns } from '@/lib/data/api/activity'
-import { clock, day, span } from '@/lib/time'
-import { counted, listed, number, tableName, teamName } from '@/lib/words'
+import { errorWords, listed, tableName } from '@/lib/words'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { DataTable, rowLinkClass } from '@/components/ui/table'
-import { cn } from '@/lib/utils'
-import { Said } from '@/components/ui/notice'
-import type { Column } from '@/components/ui/table'
+import type { MarkTone } from '@/components/ui/marks'
 import type { ActivityRun, RunState } from '@/lib/data/api/activity'
-import type { Env } from '@/lib/data/types'
 
 export const stateLabel: Record<RunState, string> = {
   worked: 'Worked',
@@ -26,6 +19,13 @@ const stateBadge: Record<RunState, 'ok' | 'bad' | 'info' | 'neutral'> = {
   running: 'info',
   waiting: 'neutral',
   cancelled: 'neutral',
+}
+export const stateMark: Record<RunState, MarkTone> = {
+  worked: 'ok',
+  failed: 'bad',
+  running: 'now',
+  waiting: 'none',
+  cancelled: 'none',
 }
 
 export function StateBadge({ state }: { state: RunState }) {
@@ -43,85 +43,21 @@ export function runName(run: {
     : run.job_id
 }
 
-const runColumns = (env: Env, zone: string): Array<Column<ActivityRun>> => [
-  {
-    key: 'result',
-    head: 'Result',
-    width: '104px',
-    cell: (run) => <StateBadge state={run.state} />,
-  },
-  {
-    key: 'tables',
-    head: 'Tables',
-    title: (run) => run.tables.join(', '),
-    className: 'max-lg:flex-1',
-    cell: (run) => (
-      <Link
-        to="/runs/$runId"
-        params={{ runId: run.run_id }}
-        search={{ env }}
-        className={cn(rowLinkClass, 'font-medium')}
-      >
-        {runName(run)}
-        {run.partition ? (
-          <span className="font-normal text-muted-foreground">
-            {' '}
-            for {run.partition}
-          </span>
-        ) : null}
-      </Link>
-    ),
-  },
-  {
-    key: 'why',
-    head: 'Team, or why it failed',
-    phone: 'line',
-    title: (run) => run.reason ?? undefined,
-    className: (run) =>
-      run.reason ? 'text-bad-text' : 'text-muted-foreground',
-    cell: (run) => run.reason ?? run.teams.map(teamName).join(', '),
-  },
-  {
-    key: 'at',
-    head: 'Asked for',
-    width: '132px',
-    className: 'text-muted-foreground tabular-nums',
-    cell: (run) =>
-      `${day(run.created_at, zone)}, ${clock(run.created_at, zone)}`,
-  },
-  {
-    key: 'took',
-    head: 'Took',
-    width: '90px',
-    kind: 'number',
-    className: 'text-muted-foreground',
-    cell: (run) =>
-      run.duration_seconds === null ? '' : span(run.duration_seconds),
-  },
-]
+type RunsQuery = Parameters<typeof getActivityRuns>[0]['data']
+type FirstRuns = { items: Array<ActivityRun>; next_cursor: string | null }
 
-export type RunsQuery = Parameters<typeof getActivityRuns>[0]['data']
-
-export function RunList({
-  first,
-  query,
-  zone,
-}: {
-  first: {
-    total: number
-    items: Array<ActivityRun>
-    next_cursor: string | null
-  }
-  query: RunsQuery
-  zone: string
-}) {
-  const [more, setMore] = React.useState<{
+/** The first page of runs, and the ones after it that someone asked for. */
+export function useMoreRuns(first: FirstRuns, query: RunsQuery) {
+  const question = JSON.stringify(query)
+  const [read, setRead] = React.useState<{
+    question: string
     items: Array<ActivityRun>
     next: string | null
   } | null>(null)
-  const [state, setState] = React.useState<{ busy: boolean; error?: string }>({
-    busy: false,
-  })
+  const [busy, setBusy] = React.useState(false)
+  const [error, setError] = React.useState<string>()
+  // Runs that were read for other filters are not part of this list.
+  const more = read?.question === question ? read : null
   const next = more ? more.next : first.next_cursor
   // The first page is read again every so often, so runs can be in both.
   const seen = new Set(first.items.map((run) => run.run_id))
@@ -129,57 +65,25 @@ export function RunList({
     ...first.items,
     ...(more?.items ?? []).filter((run) => !seen.has(run.run_id)),
   ]
-  async function read() {
-    if (!next || state.busy) return
-    setState({ busy: true })
+  async function ask() {
+    if (!next || busy) return
+    setBusy(true)
+    setError(undefined)
     try {
       const page = await getActivityRuns({ data: { ...query, cursor: next } })
-      setMore((before) => ({
-        items: [...(before?.items ?? []), ...page.items],
+      setRead((before) => ({
+        question,
+        items: [
+          ...(before?.question === question ? before.items : []),
+          ...page.items,
+        ],
         next: page.next_cursor,
       }))
-      setState({ busy: false })
-    } catch (error) {
-      setState({
-        busy: false,
-        error: error instanceof Error ? error.message : 'Could not read more.',
-      })
+    } catch (caught) {
+      setError(errorWords(caught))
+    } finally {
+      setBusy(false)
     }
   }
-  return (
-    <DataTable
-      label="Runs"
-      frameless
-      stacks
-      className="border-t border-line"
-      rows={items}
-      rowKey={(run) => run.run_id}
-      columns={runColumns(query.env, zone)}
-      empty="No runs match."
-      footer={
-        <>
-          <span aria-live="polite">
-            {items.length < first.total
-              ? `${number(items.length)} of ${counted(first.total, 'run')}`
-              : counted(first.total, 'run')}
-          </span>
-          {next ? (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={state.busy}
-              onClick={() => void read()}
-            >
-              {state.busy ? 'Reading…' : 'Show more'}
-            </Button>
-          ) : null}
-          {state.error ? (
-            <Said tone="bad" as="span">
-              {state.error}
-            </Said>
-          ) : null}
-        </>
-      }
-    />
-  )
+  return { items, busy, error, more: next ? () => void ask() : null }
 }
