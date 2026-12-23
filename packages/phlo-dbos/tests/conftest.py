@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import threading
 import uuid
@@ -14,6 +15,7 @@ from phlo.capabilities.specs import AssetSpec, MaterializeResult, RunSpec
 
 import phlo_dbos
 from phlo_dbos import engine
+from phlo_dbos.calls import Calls
 from phlo_dbos.locks import FileLocks
 from phlo_dbos.project import Project, plan_launch
 from phlo_dbos.settings import DbosSettings
@@ -97,6 +99,39 @@ class Shop:
         }
 
 
+@pytest.fixture(autouse=True)
+def _stores_are_closed(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Close every run database a test opened.
+
+    The read model keeps its own open for the life of its process. Since Python 3.13
+    a connection that is dropped open fails whichever test runs when it is collected.
+    """
+    opened: list[Store] = []
+    create = Store.__init__
+
+    def tracked(self: Store, *args: Any, **kwargs: Any) -> None:
+        create(self, *args, **kwargs)
+        opened.append(self)
+
+    monkeypatch.setattr(Store, "__init__", tracked)
+    yield
+    for store in opened:
+        store.close()
+
+
+@pytest.fixture(autouse=True)
+def _dbos_logs_to_this_tests_stderr() -> Iterator[None]:
+    """Drop the log handler DBOS made for a test.
+
+    It keeps the stderr of the test that first started DBOS, and a later test fails
+    when that has been closed.
+    """
+    yield
+    logger = logging.getLogger("dbos")
+    for handler in list(logger.handlers):
+        logger.removeHandler(handler)
+
+
 @pytest.fixture
 def asset() -> Callable[..., AssetSpec]:
     """Makes assets for the project."""
@@ -121,7 +156,8 @@ def leaving(monkeypatch) -> Iterator[type[Left]]:
         raise SystemExit
 
     monkeypatch.setattr(engine, "_leave", leave)
-    monkeypatch.setattr("phlo_dbos.calls.Calls.park", park)
+    # Not put back afterwards: a thread can get here just after its test has ended.
+    Calls.park = park
     yield Left
     over.set()
 

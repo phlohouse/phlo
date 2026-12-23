@@ -10,6 +10,7 @@ dependencies = [
     "phlo>=0.20.0,<0.21",
     "httpx>=0.28.1",
     "pynessie>=0.67.0",
+    "confuse>=2.0.1",
     "marshmallow>=3.18,<4",
     "requests>=2.32.5",
 ]

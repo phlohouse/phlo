@@ -25,7 +25,7 @@ Commands:
 
 import builtins
 import json
-from typing import Protocol
+from typing import Any, Protocol
 from urllib.parse import quote
 
 import click
@@ -88,6 +88,22 @@ def _ref_hash(ref: object) -> str | None:
     return None
 
 
+def _client_config(endpoint: str) -> Any:
+    """Configure pynessie as its own ``init()`` does, for this address.
+
+    ``init()`` lets confuse look up pynessie's defaults with ``pkgutil.get_loader``,
+    which Python 3.14 removed, and pynessie pins that version of confuse.
+    """
+    import confuse
+    from pynessie.conf.config_parser import _get_env_args
+
+    config = confuse.Configuration("nessie")
+    config.set_args(_get_env_args(), dots=True)
+    config.set_args({"endpoint": endpoint}, dots=True)
+    config.add({"auth": {"type": "none", "profile": None, "timeout": 10}, "verify": True})
+    return config
+
+
 def get_nessie_client():
     """Build a Nessie client from settings.
 
@@ -100,12 +116,10 @@ def get_nessie_client():
     """
     logger.debug("nessie_branch_client_init_requested")
     try:
-        from pynessie import init
+        from pynessie import NessieClient
 
         settings = get_nessie_settings()
-        # init()'s first positional argument is a config directory, not a URL:
-        # passing the address there silently fell back to localhost:19120.
-        client = init(config_dict={"endpoint": settings.nessie_api_uri()})
+        client = NessieClient(_client_config(settings.nessie_api_uri()))
         # pynessie's config only takes a boolean here, while requests also takes
         # the path of the stack's own CA.
         client._ssl_verify = settings.nessie_verify()

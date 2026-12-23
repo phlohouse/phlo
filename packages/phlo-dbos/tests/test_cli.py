@@ -149,12 +149,12 @@ def _run_as_the_worker_does(project, launch: str) -> tuple[int, str]:
 
 
 def _starts_and_stops(project) -> tuple[int, int]:
-    with sqlite3.connect(project / ".phlo" / "dbos" / "runs.sqlite") as db:
+    with contextlib.closing(sqlite3.connect(project / ".phlo" / "dbos" / "runs.sqlite")) as db:
         return db.execute("SELECT starts, stops FROM launches").fetchone()
 
 
 def _run_states(project) -> list[tuple[str, str]]:
-    with sqlite3.connect(project / "elsewhere.sqlite") as db:
+    with contextlib.closing(sqlite3.connect(project / "elsewhere.sqlite")) as db:
         return db.execute("SELECT partition_key, state FROM runs ORDER BY position").fetchall()
 
 

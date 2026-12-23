@@ -3066,6 +3066,7 @@ name = "phlo-nessie"
 version = "0.19.0"
 source = { editable = "../../../packages/phlo-nessie" }
 dependencies = [
+    { name = "confuse" },
     { name = "httpx" },
     { name = "marshmallow" },
     { name = "phlo" },
@@ -3075,6 +3076,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "confuse", specifier = ">=2.0.1" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "marshmallow", specifier = ">=3.18,<4" },
     { name = "phlo", editable = "../../../" },
