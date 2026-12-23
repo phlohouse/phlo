@@ -1,5 +1,5 @@
 name: clickhouse
-description: ClickHouse analytical database for data plane
+description: Answers questions about large tables fast (ClickHouse)
 category: data
 default: false
 

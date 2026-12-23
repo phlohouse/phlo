@@ -1,0 +1,280 @@
+"""A page's request goes to the host, runs once as the listed command, and is answered."""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from uuid import uuid4
+
+import pytest
+from pydantic import SecretStr
+
+from phlo.hostjobs import helper as helper_module
+from phlo.hostjobs import kinds, store
+from phlo.hostjobs.helper import Helper
+from phlo.process_lock import lock_file, lock_is_free
+
+
+class _Password(kinds._Details):
+    password: SecretStr
+
+
+@pytest.fixture
+def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A project whose ``phlo`` is a small script that says what it was given."""
+    (tmp_path / ".phlo").mkdir()
+    package = tmp_path / "fake" / "phlo"
+    package.mkdir(parents=True)
+    (package / "__init__.py").touch()
+    (package / "__main__.py").write_text(
+        "import json, os, pathlib, sys, time\n"
+        "words, given = sys.argv[1:], sys.stdin.read()\n"
+        "print('working on it', file=sys.stderr, flush=True)\n"
+        "started = time.time()\n"
+        "if 'slow' in words: time.sleep(0.6)\n"
+        "failed = 'broken' in words\n"
+        "data = {'words': words, 'given': given, 'job': os.environ['UNDER_PHLO_HOST_JOB'],\n"
+        "        'started': started, 'ended': time.time()}\n"
+        "print('Something said first')\n"
+        "print(json.dumps({'data': data, 'errors': ['It is broken.'] if failed else []}, indent=2))\n"
+        "sys.exit(failed)\n"
+    )
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path / "fake"))
+    monkeypatch.setattr(helper_module, "_LOOK_EVERY", 0.02)
+    monkeypatch.setitem(
+        kinds.KINDS,
+        "say",
+        kinds.HostJobKind(
+            name="say",
+            title="Say",
+            details=kinds.Services,
+            command=lambda details: kinds.Command(["say", *details.services]),
+            permission="services.start",
+            alone=False,
+        ),
+    )
+    monkeypatch.setitem(
+        kinds.KINDS,
+        "secret",
+        kinds.HostJobKind(
+            name="secret",
+            title="Secret",
+            details=_Password,
+            command=lambda details: kinds.Command(
+                ["secret"], secret_input=details.password.get_secret_value()
+            ),
+            permission="services.start",
+        ),
+    )
+    return tmp_path
+
+
+def _work(root: Path) -> None:
+    """Let a helper take what is waiting and finish it."""
+    helper = Helper(root)
+    helper._close_left_open()
+    until = time.monotonic() + 20
+    while time.monotonic() < until:
+        helper._finish()
+        helper._take()
+        if not helper._running and not list(store.requests(root)):
+            return
+        time.sleep(0.02)
+    raise AssertionError("The helper did not finish.")
+
+
+def _done(root: Path, job: store.Job) -> store.Job:
+    found = store.find(root, job.id)
+    assert found is not None
+    return found
+
+
+def test_a_request_runs_the_listed_command_and_is_answered(root: Path) -> None:
+    asked = store.ask(root, "services.restart", {"services": ["trino", "dagster"]}, "dana")
+    assert _done(root, asked).state == "waiting"
+
+    _work(root)
+
+    job = _done(root, asked)
+    assert (job.state, job.asked_by, job.said) == ("done", "dana", None)
+    assert job.result["words"] == (
+        ["services", "restart", "--service", "trino", "--service", "dagster", "--json"]
+    )
+    assert job.result["job"] == job.id
+    assert store.lines(root, job.id) == ["working on it"]
+    assert not list(store.requests(root))
+
+
+def test_a_command_that_fails_says_why(root: Path) -> None:
+    asked = store.ask(root, "say", {"services": ["broken"]}, "dana")
+    _work(root)
+    job = _done(root, asked)
+    assert (job.state, job.said) == ("failed", "It is broken.")
+
+
+def test_a_secret_reaches_the_command_and_is_kept_nowhere(root: Path) -> None:
+    asked = store.ask(root, "secret", {"password": "hunter2"}, "dana")
+    assert asked.details == {"password": None}
+    waiting = store.find(root, asked.id)
+    assert waiting is not None and waiting.details == {"password": None}
+
+    helper = Helper(root)
+    helper._take()
+
+    # Only the command, whose answer it is here, still knows it.
+    kept = [path for path in (root / ".phlo").rglob("*") if path.is_file()]
+    assert kept
+    assert not any("hunter2" in path.read_text() for path in kept if path.suffix != ".answer")
+    while helper._running:
+        helper._finish()
+    assert _done(root, asked).state == "done"
+
+
+@pytest.mark.parametrize(
+    ("kind", "details"),
+    [
+        ("shell", {"services": ["trino"]}),
+        ("services.restart", {"services": []}),
+        ("services.restart", {"services": ["--volumes"]}),
+        ("services.restart", {"services": ["trino"], "volumes": True}),
+        ("secret", {"password": ["hunter2"]}),
+    ],
+)
+def test_only_what_is_on_the_list_runs(root: Path, kind: str, details: dict) -> None:
+    with pytest.raises(kinds.UnknownHostJob) as said:
+        store.ask(root, kind, details, "dana")
+    assert "hunter2" not in str(said.value)
+
+    # The same, written past the API's check: the host checks for itself.
+    job_id = uuid4().hex
+    request = {"id": job_id, "kind": kind, "details": details, "asked_by": "x"}
+    store.write_private(
+        root / store.REQUESTS / f"{job_id}.json",
+        json.dumps({**request, "asked_at": datetime.now(UTC).isoformat()}),
+    )
+    _work(root)
+    job = store.find(root, job_id)
+    assert job is not None and job.state == "refused"
+    assert "hunter2" not in job.model_dump_json()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs symbolic links")
+def test_a_request_that_is_a_link_is_thrown_away_unread(root: Path) -> None:
+    elsewhere = root / "elsewhere.json"
+    job_id = uuid4().hex
+    elsewhere.write_text(
+        json.dumps(
+            {
+                "id": job_id,
+                "kind": "say",
+                "details": {"services": ["hello"]},
+                "asked_by": "x",
+                "asked_at": datetime.now(UTC).isoformat(),
+            }
+        )
+    )
+    folder = root / store.REQUESTS
+    folder.mkdir(parents=True)
+    (folder / f"{job_id}.json").symlink_to(elsewhere)
+    _work(root)
+    assert store.find(root, job_id) is None
+    assert elsewhere.exists()
+
+
+def test_a_change_to_the_services_runs_alone_and_in_turn(root: Path) -> None:
+    order = [
+        store.ask(root, "say", {"services": ["slow", "one"]}, "dana"),
+        store.ask(root, "say", {"services": ["slow", "two"]}, "dana"),
+        store.ask(root, "services.restart", {"services": ["slow"]}, "dana"),
+        store.ask(root, "say", {"services": ["three"]}, "dana"),
+    ]
+    _work(root)
+    one, two, alone, three = (_done(root, job).result for job in order)
+    assert two["started"] < one["ended"]  # side by side
+    assert alone["started"] >= max(one["ended"], two["ended"])
+    assert three["started"] >= alone["ended"]
+
+
+def test_a_job_that_was_cut_off_says_so(root: Path) -> None:
+    job = store.ask(root, "say", {"services": ["hello"]}, "dana")
+    (root / store.REQUESTS / f"{job.id}.json").unlink()
+    job.state = "running"
+    store.keep(root, job)
+    _work(root)
+    found = _done(root, job)
+    assert found.state == "interrupted"
+    assert found.said and "stopped before" in found.said
+
+
+def test_old_records_go(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(helper_module, "_KEPT_JOBS", 2)
+    jobs = [store.ask(root, "say", {"services": [f"n{number}"]}, "dana") for number in range(4)]
+    _work(root)
+    assert all(store.lines(root, job.id) for job in jobs)
+    Helper(root)._close_left_open()
+    assert len(store.recent(root)) == 2
+    assert len(list((root / store.RECORDS).glob("*.log"))) == 2
+
+
+def test_the_helper_is_there_only_while_it_says_so() -> None:
+    now = datetime.now(UTC)
+    state = store.HelperState(seen_at=now, version="1", process=1)
+    assert state.is_there
+    assert not state.model_copy(update={"leaving": True}).is_there
+    assert not state.model_copy(update={"seen_at": now - timedelta(minutes=1)}).is_there
+
+
+@pytest.mark.skipif(os.name == "nt", reason="ends the process with a signal")
+@pytest.mark.filterwarnings("ignore:subprocess .* is still running:ResourceWarning")
+def test_one_helper_runs_until_it_is_asked_to_go(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / ".phlo").mkdir()
+    monkeypatch.delenv(helper_module.JOB_ENV, raising=False)
+
+    def wait(for_what) -> None:
+        until = time.monotonic() + 30
+        while not for_what():
+            assert time.monotonic() < until, (tmp_path / store.RECORDS / "helper.log").read_text()
+            time.sleep(0.05)
+
+    def there() -> bool:
+        state = store.helper_state(tmp_path)
+        return bool(state and state.is_there)
+
+    lock = tmp_path / store.RECORDS / "helper.lock"
+    helper_module.ensure_running(tmp_path)
+    try:
+        wait(there)
+        first = store.helper_state(tmp_path)
+        helper_module.ensure_running(tmp_path)
+        # A second one started by hand finds the first and goes.
+        assert helper_module.main([str(tmp_path)]) == 0
+        second = store.helper_state(tmp_path)
+        assert first and second and first.process == second.process
+    finally:
+        assert helper_module.ask_to_leave(tmp_path)
+    wait(lambda: lock_is_free(lock))
+    assert not there()
+    assert not helper_module.ask_to_leave(tmp_path)
+
+
+def test_a_command_the_helper_runs_leaves_the_helper_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(helper_module.JOB_ENV, "x")
+    monkeypatch.setattr(helper_module.subprocess, "Popen", lambda *_a, **_k: pytest.fail("started"))
+    assert helper_module.ensure_running(tmp_path)
+    assert not helper_module.ask_to_leave(tmp_path)
+
+
+def test_a_lock_is_held_by_one_process_at_a_time(tmp_path: Path) -> None:
+    path = tmp_path / "one.lock"
+    assert lock_is_free(path)
+    with path.open("a+") as handle:
+        assert lock_file(handle)
+        assert not lock_is_free(path)
+    assert lock_is_free(path)

@@ -1,0 +1,192 @@
+"""Where a page's requests and the host's answers are kept.
+
+There are two folders. Requests go into the project's ``.phlo/state``, which the
+API can write. What the host writes back is in ``.phlo/host-jobs``, which a
+containerised API can only read, so nothing in a container can make the host
+write or read a file of the container's choosing.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import os
+import uuid
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from phlo.hostjobs.kinds import checked, shown, written
+
+REQUESTS = Path(".phlo") / "state" / "host-jobs"
+RECORDS = Path(".phlo") / "host-jobs"
+_ALIVE_WITHIN = timedelta(seconds=15)
+_MAX_REQUEST_BYTES = 256 * 1024
+_ID = r"^[0-9a-f]{32}$"
+
+State = Literal["waiting", "running", "done", "failed", "refused", "interrupted"]
+OVER: frozenset[str] = frozenset({"done", "failed", "refused", "interrupted"})
+
+
+class Request(BaseModel):
+    """What someone asked for."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(pattern=_ID)
+    kind: str = Field(max_length=64)
+    details: dict[str, Any]
+    asked_by: str = Field(max_length=256)
+    asked_at: datetime
+
+
+class Job(BaseModel):
+    """What someone asked for, and how it went."""
+
+    id: str
+    kind: str
+    # Without its secrets.
+    details: dict[str, Any]
+    asked_by: str
+    asked_at: datetime
+    state: State = "waiting"
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    # Why it did not work, in the command's own words.
+    said: str | None = None
+    result: Any = None
+
+
+class HelperState(BaseModel):
+    """Whether the process on the host is there to take requests."""
+
+    seen_at: datetime
+    version: str
+    process: int
+    # It finishes what it is doing and then goes.
+    leaving: bool = False
+
+    @property
+    def is_there(self) -> bool:
+        return not self.leaving and datetime.now(UTC) - self.seen_at < _ALIVE_WITHIN
+
+
+def write_private(path: Path, content: str) -> None:
+    """Replace a file in one step, readable by its owner only."""
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}.{uuid.uuid4().hex}")
+    handle = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as file:
+            file.write(content)
+        temporary.replace(path)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
+
+
+# -- asking ---------------------------------------------------------------------
+
+
+def ask(root: Path, kind: str, details: dict[str, Any], asked_by: str) -> Job:
+    """Ask the host for something on the list."""
+    _, fitting = checked(kind, details)
+    request = Request(
+        id=uuid.uuid4().hex,
+        kind=kind,
+        details=written(fitting),
+        asked_by=asked_by,
+        asked_at=datetime.now(UTC),
+    )
+    write_private(root / REQUESTS / f"{request.id}.json", request.model_dump_json())
+    return Job(**{**request.model_dump(), "details": shown(fitting)})
+
+
+def helper_state(root: Path) -> HelperState | None:
+    """What the process on the host last said about itself."""
+    with contextlib.suppress(OSError, ValidationError):
+        return HelperState.model_validate_json((root / RECORDS / "helper.json").read_text("utf-8"))
+    return None
+
+
+def find(root: Path, job_id: str) -> Job | None:
+    """One job, whether the host has taken it or not."""
+    # Answered first and deleted second, so it is always in one of the two.
+    asked = root / REQUESTS / f"{job_id}.json"
+    waiting = _waiting(asked)
+    return _record(root / RECORDS / f"{job_id}.json") or waiting
+
+
+def recent(root: Path, limit: int = 50) -> list[Job]:
+    """The newest jobs first."""
+    found = {path.stem: _waiting(path) for path in (root / REQUESTS).glob("[0-9a-f]*.json")}
+    paths = sorted((root / RECORDS).glob("[0-9a-f]*.json"), key=_modified, reverse=True)
+    found.update({path.stem: _record(path) for path in paths[:limit]})
+    jobs = [job for job in found.values() if job is not None]
+    return sorted(jobs, key=lambda job: job.asked_at, reverse=True)[:limit]
+
+
+def lines(root: Path, job_id: str, last: int = 200) -> list[str]:
+    """The end of what the command printed while it worked."""
+    try:
+        with (root / RECORDS / f"{job_id}.log").open("rb") as file:
+            file.seek(0, os.SEEK_END)
+            file.seek(max(0, file.tell() - 256 * 1024))
+            text = file.read().decode("utf-8", errors="replace")
+    except OSError:
+        return []
+    return text.splitlines()[-last:]
+
+
+def _modified(path: Path) -> float:
+    with contextlib.suppress(OSError):
+        return path.stat().st_mtime
+    return 0.0
+
+
+def _record(path: Path) -> Job | None:
+    with contextlib.suppress(OSError, ValidationError):
+        return Job.model_validate_json(path.read_text("utf-8"))
+    return None
+
+
+def _waiting(path: Path) -> Job | None:
+    request = read_request(path)
+    if request is None:
+        return None
+    details: dict[str, Any] = {}
+    with contextlib.suppress(ValueError):
+        details = shown(checked(request.kind, request.details)[1])
+    return Job(**{**request.model_dump(), "details": details})
+
+
+# -- answering, on the host -------------------------------------------------------
+
+
+def read_request(path: Path) -> Request | None:
+    """A request, or None when the file is not one. A link is never followed."""
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    try:
+        with os.fdopen(os.open(path, flags), "rb") as file:
+            content = file.read(_MAX_REQUEST_BYTES + 1)
+        if len(content) > _MAX_REQUEST_BYTES:
+            return None
+        request = Request.model_validate(json.loads(content))
+    except (OSError, ValueError):
+        return None
+    return request if request.id == path.stem else None
+
+
+def requests(root: Path) -> Iterator[tuple[Path, Request | None]]:
+    """What is waiting for the host, the oldest first."""
+    found = [(path, read_request(path)) for path in (root / REQUESTS).glob("*.json")]
+    epoch = datetime.min.replace(tzinfo=UTC)
+    yield from sorted(found, key=lambda item: item[1].asked_at if item[1] else epoch)
+
+
+def keep(root: Path, job: Job) -> None:
+    """Write down how a job is going."""
+    write_private(root / RECORDS / f"{job.id}.json", job.model_dump_json(indent=2))

@@ -1226,6 +1226,11 @@ def _wait_and_report_start(
     # From here on, what the containers do is kept for `phlo logs --run`.
     recorder.ensure_running()
 
+    from phlo.cli.commands.helper import start_with_services
+
+    # Observatory asks it for what only this machine can do.
+    start_with_services(Path.cwd(), started_services)
+
     click.echo("")
     click.echo("Phlo infrastructure started.")
     if started_services:

@@ -1,5 +1,5 @@
 name: phlo-api
-description: Phlo API - Backend service exposing phlo internals to Observatory
+description: Answers Observatory and other programs that ask about the lakehouse
 category: api
 default: false
 profile: api

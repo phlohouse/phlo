@@ -1,5 +1,5 @@
 name: polaris
-description: Apache Polaris Iceberg REST catalog with OAuth/RBAC and credential vending
+description: Keeps track of the tables (Apache Polaris)
 category: catalog
 default: false
 

@@ -421,7 +421,12 @@ async def _service_snapshots(target: EnvironmentTarget) -> list[ServiceSnapshot]
             # Display the configured health host, never a URL path or credentials.
             origin = urlsplit(str(url))._replace(path="", query="", fragment="").geturl()
             items[name] = items[name].model_copy(update={"health_origin": origin})
-    return [items[name] for name in sorted(items)]
+    return [
+        items[name].model_copy(
+            update={"about": definitions[name].description or None if name in definitions else None}
+        )
+        for name in sorted(items)
+    ]
 
 
 def _canonical(request: Request, principal: AuthPrincipal) -> Principal:

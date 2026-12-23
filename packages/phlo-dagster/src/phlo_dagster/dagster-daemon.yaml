@@ -1,6 +1,6 @@
 # Companion service for dagster - runs the daemon for schedules/sensors
 name: dagster-daemon
-description: Dagster daemon for schedules, sensors, and run queue
+description: Starts runs when their time comes
 category: orchestration
 default: true
 # Part of the stack only while Dagster is the active orchestrator.

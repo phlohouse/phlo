@@ -1,0 +1,156 @@
+/** A change to the lakehouse itself: what it does, what it leaves alone, and how it goes. */
+import { CommandLine } from '@/components/activity/command-line'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Heading } from '@/components/ui/heading'
+import { Notice, Said } from '@/components/ui/notice'
+import { isOver } from '@/lib/data/api/host'
+import { useHostJob } from '@/lib/use-host-job'
+import type { HostJobWithLines } from '@/lib/data/api/host'
+import type { HostAsk } from '@/lib/use-host-job'
+import type { Env } from '@/lib/data/types'
+
+export type HostChange = HostAsk & {
+  title: string
+  changes: Array<string>
+  stays: Array<string>
+  /** The same change from a terminal. */
+  command: string
+  /** What the button says. */
+  action: string
+  doing: string
+  done: string
+}
+
+export function HostChangeDialog({
+  env,
+  change,
+  helperRuns,
+  onClose,
+  onDone,
+}: {
+  env: Env
+  change: HostChange
+  helperRuns: boolean
+  onClose: () => void
+  onDone: () => void
+}) {
+  const { job, busy, away, error, ask } = useHostJob(env, onDone)
+  const finished = job !== null && isOver(job)
+  return (
+    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{change.title}</DialogTitle>
+        </DialogHeader>
+        <DialogBody className="flex flex-col gap-4">
+          {job || busy ? (
+            <Progress job={job} away={away} change={change} />
+          ) : (
+            <>
+              <Points title="What will change" points={change.changes} />
+              <Points title="What stays the same" points={change.stays} />
+              {helperRuns ? (
+                <div className="flex flex-col gap-1.5">
+                  <Heading level={3} size="label">
+                    The same from a terminal
+                  </Heading>
+                  <CommandLine command={change.command} />
+                </div>
+              ) : (
+                <Notice tone="warn" className="flex flex-col gap-2">
+                  <span>
+                    phlo cannot do this from here now: its helper on the
+                    lakehouse’s computer is not running. Start it in the
+                    project’s folder there, or make the change there yourself.
+                  </span>
+                  <CommandLine command="phlo helper start" />
+                  <CommandLine command={change.command} />
+                </Notice>
+              )}
+              {error ? <Said tone="bad">{error}</Said> : null}
+            </>
+          )}
+        </DialogBody>
+        <DialogFooter className="justify-end">
+          <Button variant="outline" onClick={onClose}>
+            {finished || busy ? 'Close' : 'Cancel'}
+          </Button>
+          {finished && job.state === 'done' ? null : (
+            <Button
+              disabled={busy || !helperRuns}
+              onClick={() =>
+                void ask({ kind: change.kind, details: change.details })
+              }
+            >
+              {busy ? change.doing : finished ? 'Try again' : change.action}
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function Points({ title, points }: { title: string; points: Array<string> }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Heading level={3} size="label">
+        {title}
+      </Heading>
+      <ul className="m-0 flex list-disc flex-col gap-1 pl-4 text-[13px] leading-normal">
+        {points.map((point) => (
+          <li key={point}>{point}</li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function Progress({
+  job,
+  away,
+  change,
+}: {
+  job: HostJobWithLines | null
+  away: boolean
+  change: HostChange
+}) {
+  const said = !job
+    ? 'Asking the lakehouse’s computer.'
+    : job.state === 'waiting'
+      ? 'Waiting for its turn.'
+      : job.state === 'running'
+        ? away
+          ? 'These pages lost sight of it for a moment, which can happen while services restart. It goes on.'
+          : `${change.doing}. You can close this, it goes on.`
+        : job.state === 'done'
+          ? change.done
+          : null
+  return (
+    <>
+      {said ? (
+        <Said tone={job?.state === 'done' ? 'ok' : 'quiet'}>{said}</Said>
+      ) : (
+        <Notice tone="bad" className="whitespace-pre-line">
+          {job?.said ?? 'It did not work.'}
+        </Notice>
+      )}
+      {job?.lines.length ? (
+        <pre
+          aria-label="What it says"
+          className="m-0 max-h-64 overflow-auto rounded-lg bg-sunken px-3 py-2 font-mono text-[12px] leading-relaxed whitespace-pre-wrap"
+        >
+          {job.lines.join('\n')}
+        </pre>
+      ) : null}
+    </>
+  )
+}

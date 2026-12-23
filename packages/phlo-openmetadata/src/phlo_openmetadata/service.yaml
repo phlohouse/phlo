@@ -1,5 +1,5 @@
 name: openmetadata
-description: OpenMetadata data catalog and governance
+description: The catalogue people look tables up in (OpenMetadata)
 category: catalog
 default: false
 profile: openmetadata

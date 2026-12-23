@@ -5,7 +5,7 @@
 # tmpfs, derives one read-only catalog per environment from the main Iceberg
 # catalog, and then runs Trino as its own user with the preview budgets.
 name: trino-preview
-description: Read-only Trino for Observatory queries, with per-environment identities and query budgets
+description: Answers questions from Observatory, reading only
 category: core
 default: false
 profile: api

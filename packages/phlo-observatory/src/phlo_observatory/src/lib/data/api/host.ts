@@ -1,0 +1,100 @@
+/** What the lakehouse's own computer sees of the services, and what it does for a page. */
+import { createServerFn } from '@tanstack/react-start'
+import { z } from 'zod'
+import {
+  PhloApiError,
+  environmentSchema,
+  optionalRead,
+  phloApi,
+} from './client'
+
+const jobSchema = z.object({
+  id: z.string(),
+  kind: z.string(),
+  title: z.string(),
+  details: z.record(z.string(), z.json()),
+  asked_by: z.string(),
+  asked_at: z.string(),
+  state: z.enum([
+    'waiting',
+    'running',
+    'done',
+    'failed',
+    'refused',
+    'interrupted',
+  ]),
+  started_at: z.string().nullable(),
+  finished_at: z.string().nullable(),
+  said: z.string().nullable(),
+  result: z.json(),
+})
+export type HostJob = z.infer<typeof jobSchema>
+
+const jobWithLinesSchema = jobSchema.extend({ lines: z.array(z.string()) })
+export type HostJobWithLines = z.infer<typeof jobWithLinesSchema>
+
+const jobsSchema = z.object({
+  helper: z.object({ running: z.boolean(), version: z.string().nullable() }),
+  items: z.array(jobSchema),
+})
+export type HostJobs = z.infer<typeof jobsSchema>
+
+const servicesSchema = z.object({
+  seen_at: z.string().nullable(),
+  items: z.array(
+    z.object({
+      service: z.string(),
+      running: z.boolean(),
+      about: z.string().nullable(),
+      since: z.string().nullable(),
+      memory_bytes: z.number().nullable(),
+      memory_limit_bytes: z.number().nullable(),
+    }),
+  ),
+})
+export type HostServices = z.infer<typeof servicesSchema>
+
+const inEnv = z.object({ env: environmentSchema })
+
+export const isOver = (job: HostJob) =>
+  job.state !== 'waiting' && job.state !== 'running'
+
+/** How long each service is up and its memory. Empty until the computer has looked. */
+export const getHostServices = createServerFn({ method: 'GET' })
+  .validator(inEnv)
+  .handler(async ({ data: { env } }) => {
+    const read = await optionalRead(
+      phloApi('api/v1/host-services', servicesSchema, { env }),
+    )
+    return read.state === 'available' ? read.data : { seen_at: null, items: [] }
+  })
+
+/** What the computer did lately, or null for someone who may not ask it for anything. */
+export const getHostJobs = createServerFn({ method: 'GET' })
+  .validator(inEnv)
+  .handler(async ({ data: { env } }): Promise<HostJobs | null> => {
+    try {
+      return await phloApi('api/v1/host-jobs', jobsSchema, { env })
+    } catch (error) {
+      if (error instanceof PhloApiError && [401, 403].includes(error.status))
+        return null
+      throw error
+    }
+  })
+
+export const askHost = createServerFn({ method: 'POST' })
+  .validator(
+    inEnv.extend({
+      kind: z.string().max(64),
+      details: z.record(z.string(), z.json()),
+    }),
+  )
+  .handler(({ data: { env, ...body } }) =>
+    phloApi('api/v1/host-jobs', jobSchema, { env, body }),
+  )
+
+export const getHostJob = createServerFn({ method: 'GET' })
+  .validator(inEnv.extend({ id: z.string().regex(/^[0-9a-f]{32}$/) }))
+  .handler(({ data: { env, id } }) =>
+    phloApi(`api/v1/host-jobs/${id}`, jobWithLinesSchema, { env }),
+  )

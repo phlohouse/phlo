@@ -114,6 +114,10 @@ _BUILTIN_COMMANDS = {
         "phlo.cli.commands.exports:exports_group",
         "Deliver export sets to named destinations: client buckets, SFTP servers, warehouses.",
     ),
+    "helper": (
+        "phlo.cli.commands.helper:helper_group",
+        "The process that does on this machine what Observatory asks for.",
+    ),
     "governance": (
         "phlo.cli.commands.governance:governance_group",
         "Check and export governance readiness from Phlo declarations.",

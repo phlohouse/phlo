@@ -50,6 +50,7 @@ from phlo.logging import get_logger
 from phlo.plugins.compose.backup import apply_backup_overlays
 from phlo.plugins.compose.generator import UV_LOCK_METADATA_FILES
 from phlo.plugins.compose.limits import ContainerLimits
+from phlo.plugins.compose.native import native_state_path, read_native_state
 from phlo.plugins.compose.runtime_dirs import GIT_DIR, NOTEBOOK_GIT_ENV, prepare_runtime_directories
 from phlo.plugins.compose.service_files import (
     prepare_service_files,
@@ -63,7 +64,6 @@ from phlo.utils import dedupe_preserve_order
 logger = get_logger(__name__)
 
 PHLO_CONFIG_FILE = "phlo.yaml"
-NATIVE_STATE_FILE = "native-processes.json"
 
 UV_LOCKED_ENV_VAR = "PHLO_UV_LOCKED"
 
@@ -589,27 +589,19 @@ def _emit_service_lifecycle_events(
         emitter.emit(phase=phase, status=status, metadata=metadata)
 
 
-def _native_state_path(project_root: Path) -> Path:
-    """Return the filesystem path for persisted native service state."""
-    return project_root / ".phlo" / NATIVE_STATE_FILE
-
-
 def _load_native_state(project_root: Path) -> dict[str, dict]:
     """Load persisted native process state; empty mapping when missing or corrupt."""
-    path = _native_state_path(project_root)
-    if not path.exists():
-        return {}
     try:
-        with path.open() as f:
-            return json.load(f) or {}
+        return read_native_state(project_root)
     except (json.JSONDecodeError, OSError) as e:
+        path = native_state_path(project_root)
         click.echo(f"Warning: Failed to read native state file {path}: {e}", err=True)
         return {}
 
 
 def _save_native_state(project_root: Path, state: dict[str, dict]) -> None:
     """Atomically save native process state for a project."""
-    path = _native_state_path(project_root)
+    path = native_state_path(project_root)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(state, indent=2, sort_keys=True))
@@ -629,7 +621,7 @@ def _stop_native_processes(project_root: Path, service_names: list[str] | None =
     if state:
         _save_native_state(project_root, state)
     else:
-        _native_state_path(project_root).unlink(missing_ok=True)
+        native_state_path(project_root).unlink(missing_ok=True)
 
 
 def _stop_native_process(state: dict, name: str) -> None:
@@ -1284,8 +1276,8 @@ def apply_preview_defaults(services: list, env_overrides: dict, environments: An
 # The loopback-only development identity written by `--observatory-dev`.
 _DEV_IDENTITY_POLICY = "observatory-dev-discovery"
 _NOTEBOOK_ACTIONS = ("dataset.query", "object.write", "run.execute", "run.manage", "asset.manage")
-# What a developer does on their own local lakehouse from Observatory. Admin,
-# service and settings management stay with explicit `phlo authz` grants.
+# What a developer does on their own local lakehouse from Observatory. Admin
+# and settings management stay with explicit `phlo authz` grants.
 _OPERATE_ACTIONS = (
     "asset.execute",
     "asset.manage",
@@ -1319,6 +1311,8 @@ DEV_PLATFORM_READS = (
     ("dataset.read", "project", ("project",)),
     # What installing a package would change, shown before anything is installed.
     ("admin.read", "package", ("package_name=*",)),
+    # Restarting and changing the services of this lakehouse from its pages.
+    ("service.manage", "service", ("project",)),
 )
 
 

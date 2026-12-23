@@ -60,6 +60,7 @@ ROOT_SECTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
         "Run the stack",
         (
             "services",
+            "helper",
             "logs",
             "secrets",
             "alerts",

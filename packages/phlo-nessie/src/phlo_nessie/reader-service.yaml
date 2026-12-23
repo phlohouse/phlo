@@ -11,7 +11,7 @@
 # - Authorization rules allow only reads, so outside tools cannot create,
 #   change or drop tables through it, with or without sign-in.
 name: nessie-reader
-description: Read-only Iceberg REST catalogue for tools outside the stack
+description: Lets tools outside the lakehouse read its tables
 category: core
 default: false
 companion_of:

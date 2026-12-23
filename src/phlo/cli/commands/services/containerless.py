@@ -184,6 +184,10 @@ def start(names: Iterable[str] = (), *, detach: bool = True, timeout: float | No
     _start_native_processes(
         services, get_project_name(), uuid4().hex, True, True, lambda _names: None
     )
+    from phlo.cli.commands.helper import start_with_services
+
+    # Observatory asks it for what only this machine can do.
+    start_with_services(root, {service.name for service in services})
     if show:
         _show_observatory(root, timeout or _STARTUP_SECONDS)
     if not detach:

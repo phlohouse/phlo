@@ -97,6 +97,7 @@ _GUARDED_NON_GET_ROUTES: dict[tuple[str, str], str] = {
     ("PUT", "/api/v1/uploads/csv/{upload_id}/columns"): "v1_manifest",
     ("DELETE", "/api/v1/file-tables/{table}"): "v1_manifest",
     ("POST", "/api/v1/file-tables"): "v1_manifest",
+    ("POST", "/api/v1/host-jobs"): "v1_manifest",
     ("POST", "/api/v1/file-tables/{table}/files"): "v1_manifest",
     ("POST", "/api/v1/file-tables/{table}/load"): "v1_manifest",
     ("POST", "/api/v1/file-tables/{table}/practice"): "v1_manifest",

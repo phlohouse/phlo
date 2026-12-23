@@ -1,5 +1,5 @@
 name: postgres-exporter
-description: Prometheus exporter for PostgreSQL metrics
+description: Measures PostgreSQL for Prometheus
 category: observability
 default: false
 profile: observability

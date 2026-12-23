@@ -1,5 +1,5 @@
 name: seaweedfs
-description: S3-compatible object storage for data lake (SeaweedFS)
+description: Stores the data files
 upgrade:
   retain_storage: true
   image_change: blocked

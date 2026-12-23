@@ -1,5 +1,5 @@
 name: minio
-description: S3-compatible object storage for data lake
+description: Stores the data files
 upgrade:
   retain_storage: true
   image_change: blocked

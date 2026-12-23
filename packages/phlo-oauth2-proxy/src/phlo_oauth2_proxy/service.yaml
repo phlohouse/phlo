@@ -1,5 +1,5 @@
 name: oauth2-proxy
-description: OAuth2/OIDC sign-in for the Phlo API, Observatory and the stack's web UIs
+description: Signs people in
 category: auth
 default: false
 

@@ -1,5 +1,5 @@
 name: phlo-observer
-description: Phlo observability ingestion and query service (phlo-observe V2)
+description: Keeps what happened in each run (phlo-observe)
 category: observability
 default: false
 profile: observability

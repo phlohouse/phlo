@@ -1,0 +1,278 @@
+"""The process on the host that runs what pages ask for.
+
+``phlo services start`` starts it when the project runs the API, and ``phlo
+services stop`` ends it; ``helper: false`` in phlo.yaml keeps it off. It runs
+the phlo command line as the person who started it, so every check of that
+command applies. A job that changes the services runs alone; others run side by
+side. Asked to go, it finishes the job at hand first: half an upgrade is worse
+than a late goodbye.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import importlib.metadata
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import IO, Any
+
+from phlo.hostjobs import store
+from phlo.hostjobs.kinds import HostJobKind, checked, shown
+from phlo.hostjobs.usage import Watch
+from phlo.logging import get_logger
+from phlo.process_lock import hold_lock, lock_file, lock_is_free
+
+logger = get_logger(__name__)
+
+#: Set for a job's command, so that ``services stop`` in it leaves the helper alone.
+JOB_ENV = "UNDER_PHLO_HOST_JOB"
+_LOOK_EVERY = 0.5
+_SAY_EVERY = 5.0
+_SIDE_BY_SIDE = 3
+_KEPT_JOBS = 300
+
+
+@dataclass
+class _Running:
+    job: store.Job
+    kind: HostJobKind
+    process: subprocess.Popen[bytes]
+    log: IO[bytes]
+    answer: Path
+
+
+class Helper:
+    """Takes requests one after another until it is asked to go."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self.version = _version()
+        self.leaving = False
+        self._running: list[_Running] = []
+        self._said_at = 0.0
+        self._watch = Watch(root)
+
+    def run(self) -> None:
+        """Work until asked to go, or until the project is gone."""
+        self._close_left_open()
+        while (self.root / ".phlo").is_dir():
+            self._finish()
+            if not self.leaving:
+                self._take()
+            elif not self._running:
+                break
+            self._say()
+            self._watch.look()
+            if not self._running and not self.leaving and _version() != self.version:
+                # An upgrade put another phlo here. Go on as that one.
+                logger.info("host_helper_new_version", before=self.version, after=_version())
+                self._say(leaving=True)
+                os.execv(
+                    sys.executable, [sys.executable, "-m", "phlo.hostjobs.helper", str(self.root)]
+                )
+            time.sleep(_LOOK_EVERY)
+        self._say(leaving=True)
+
+    def leave(self, *_: object) -> None:
+        """Take nothing new, and go when the work at hand is done."""
+        self.leaving = True
+
+    def _say(self, *, leaving: bool = False) -> None:
+        gone = leaving or self.leaving
+        if not gone and time.monotonic() - self._said_at < _SAY_EVERY:
+            return
+        self._said_at = time.monotonic()
+        state = store.HelperState(
+            seen_at=datetime.now(UTC), version=self.version, process=os.getpid(), leaving=gone
+        )
+        with contextlib.suppress(OSError):
+            store.write_private(self.root / store.RECORDS / "helper.json", state.model_dump_json())
+
+    def _close_left_open(self) -> None:
+        """A job without a process was cut off, by a crash or a reboot."""
+        for job in store.recent(self.root, _KEPT_JOBS):
+            if job.state == "running":
+                job.state, job.finished_at = "interrupted", datetime.now(UTC)
+                job.said = "The computer or phlo stopped before this was finished."
+                store.keep(self.root, job)
+        records = sorted(
+            (self.root / store.RECORDS).glob("[0-9a-f]*.json"),
+            key=lambda path: path.stat().st_mtime,
+            reverse=True,
+        )
+        for path in records[_KEPT_JOBS:]:
+            for old in path.parent.glob(f"{path.stem}.*"):
+                old.unlink(missing_ok=True)
+
+    def _take(self) -> None:
+        for path, request in store.requests(self.root):
+            if request is None:
+                logger.warning("host_job_unreadable", file=path.name)
+                path.unlink(missing_ok=True)
+                continue
+            job = store.Job(**{**request.model_dump(), "details": {}})
+            try:
+                kind, details = checked(request.kind, request.details)
+            except ValueError as exc:
+                job.state, job.said, job.finished_at = "refused", str(exc), datetime.now(UTC)
+                store.keep(self.root, job)
+                path.unlink(missing_ok=True)
+                continue
+            if self._running and (
+                kind.alone
+                or any(running.kind.alone for running in self._running)
+                or len(self._running) >= _SIDE_BY_SIDE
+            ):
+                return  # In the order they were asked for.
+            job.details = shown(details)
+            self._start(job, kind, details)
+            path.unlink(missing_ok=True)
+
+    def _start(self, job: store.Job, kind: HostJobKind, details: Any) -> None:
+        job.state, job.started_at = "running", datetime.now(UTC)
+        store.keep(self.root, job)
+        logger.info("host_job_started", job=job.id, kind=job.kind, asked_by=job.asked_by)
+        command = kind.command(details)
+        folder = self.root / store.RECORDS
+        answer = folder / f"{job.id}.answer"
+        log = _private(folder / f"{job.id}.log")
+        with _private(answer) as output:
+            process = subprocess.Popen(
+                [sys.executable, "-m", "phlo", *command.arguments],
+                cwd=self.root,
+                env={**os.environ, JOB_ENV: job.id, "NO_COLOR": "1"},
+                stdin=subprocess.PIPE,
+                stdout=output,
+                stderr=log,
+            )
+        with contextlib.suppress(BrokenPipeError):
+            if process.stdin and command.secret_input is not None:
+                process.stdin.write(command.secret_input.encode())
+        with contextlib.suppress(BrokenPipeError):
+            if process.stdin:
+                process.stdin.close()
+        self._running.append(_Running(job, kind, process, log, answer))
+
+    def _finish(self) -> None:
+        for running in list(self._running):
+            code = running.process.poll()
+            if code is None:
+                continue
+            self._running.remove(running)
+            running.log.close()
+            job = running.job
+            answer = _answer(running.answer)
+            job.finished_at = datetime.now(UTC)
+            job.state = "done" if code == 0 else "failed"
+            job.result = answer.get("data")
+            if code != 0:
+                errors = answer.get("errors") or store.lines(self.root, job.id, 3)
+                job.said = "\n".join(map(str, errors)) or f"It ended with exit code {code}."
+            store.keep(self.root, job)
+            running.answer.unlink(missing_ok=True)
+            logger.info("host_job_finished", job=job.id, kind=job.kind, state=job.state)
+
+
+def _private(path: Path) -> IO[bytes]:
+    path.unlink(missing_ok=True)
+    return os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb")
+
+
+def _answer(path: Path) -> dict[str, Any]:
+    """The structured result a command printed, after anything else it said."""
+    with contextlib.suppress(OSError, ValueError):
+        text = path.read_text("utf-8", errors="replace")
+        start = 0 if text.startswith("{") else text.find("\n{") + 1
+        found = json.loads(text[start:])
+        if isinstance(found, dict):
+            return found
+    return {}
+
+
+def _version() -> str:
+    importlib.invalidate_caches()
+    with contextlib.suppress(importlib.metadata.PackageNotFoundError):
+        return importlib.metadata.version("phlo")
+    return "unknown"
+
+
+# -- starting and ending it ---------------------------------------------------------
+
+
+def ensure_running(root: Path) -> bool:
+    """Start the helper unless it is there. Returns whether it is there, or on its way."""
+    if os.environ.get(JOB_ENV):
+        return True
+    state = store.helper_state(root)
+    if state and state.is_there and not lock_is_free(root / store.RECORDS / "helper.lock"):
+        return True
+    folder = root / store.RECORDS
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    options: dict[str, Any] = (
+        {"creationflags": 0x00000008 | 0x00000200}  # detached, own process group
+        if os.name == "nt"
+        else {"start_new_session": True}
+    )
+    with (folder / "helper.log").open("ab") as log:
+        subprocess.Popen(
+            [sys.executable, "-m", "phlo.hostjobs.helper", str(root)],
+            stdin=subprocess.DEVNULL,
+            stdout=log,
+            stderr=log,
+            cwd=root,
+            **options,
+        )
+    return True
+
+
+def ask_to_leave(root: Path) -> bool:
+    """Ask the helper to go once its work is done. Returns whether there was one."""
+    if os.environ.get(JOB_ENV):
+        return False
+    state = store.helper_state(root)
+    if state is None or lock_is_free(root / store.RECORDS / "helper.lock"):
+        return False
+    with contextlib.suppress(ProcessLookupError):
+        os.kill(state.process, signal.SIGTERM)
+        return True
+    return False
+
+
+def _wait_for_turn(folder: Path, handle: IO[str]) -> bool:
+    """Take the helper's lock, once a helper that is leaving has gone."""
+    with hold_lock(folder / "next.lock") as next_in_line:
+        while next_in_line:
+            if lock_file(handle):
+                return True
+            state = store.helper_state(folder.parent.parent)
+            if state and state.is_there:
+                return False
+            time.sleep(_LOOK_EVERY)
+    return False
+
+
+def main(arguments: list[str] | None = None) -> int:
+    """Entry point of the process."""
+    given = sys.argv[1:] if arguments is None else arguments
+    root = Path(given[0]).resolve()
+    folder = root / store.RECORDS
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (folder / "helper.lock").open("a+", encoding="utf-8") as handle:
+        if not _wait_for_turn(folder, handle):
+            return 0
+        helper = Helper(root)
+        signal.signal(signal.SIGTERM, helper.leave)
+        signal.signal(signal.SIGINT, helper.leave)
+        helper.run()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
