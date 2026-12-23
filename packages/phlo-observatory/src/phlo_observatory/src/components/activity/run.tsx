@@ -37,6 +37,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { FactStrip, Facts } from '@/components/ui/facts'
+import { Fold } from '@/components/ui/fold'
 import { SpanBars, StateMark } from '@/components/ui/marks'
 import { Notice, Said } from '@/components/ui/notice'
 import { Ready } from '@/components/ui/ready'
@@ -415,14 +416,13 @@ function Fixes({ env, story }: { env: Env; story: RunStory }) {
         ))}
       </ul>
       {probably.length ? (
-        <ul
-          aria-label="What else was different"
-          className="mt-1.5 mb-0 pl-5 text-text-3"
-        >
-          {probably.map((guess) => (
-            <li key={guess}>{guess}</li>
-          ))}
-        </ul>
+        <Fold title="What else was different" className="mt-1.5">
+          <ul className="m-0 pl-5 wrap-anywhere text-text-3">
+            {probably.map((guess) => (
+              <li key={guess}>{guess}</li>
+            ))}
+          </ul>
+        </Fold>
       ) : null}
     </>
   )

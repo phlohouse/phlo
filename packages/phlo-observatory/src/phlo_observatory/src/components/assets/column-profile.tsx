@@ -160,29 +160,29 @@ function Drawings({
 }) {
   if (!Number(row.filled)) return null
   const dated = dayOf(asset.columns, column)
-  const number = row.average !== undefined
-  if (!number && !dated) return null
+  const averaged = row.average !== undefined
+  if (!averaged && !dated) return null
   const days = dated
-    ? averageByDay(sql, dated, number ? column.name : null)
+    ? averageByDay(sql, dated, averaged ? column.name : null)
     : null
   const byDay = days ? (
     <Block
-      title={number ? `Average by day of ${dated}` : 'Rows by day'}
+      title={averaged ? `Average by day of ${dated}` : 'Rows by day'}
       aside="The last 24 days with rows"
     >
       <ByDay
         env={env}
         question={days}
-        line={number}
+        line={averaged}
         label={
-          number
+          averaged
             ? `Average ${column.name} by day`
             : `Rows by day of ${column.name}`
         }
       />
     </Block>
   ) : null
-  if (!number) return byDay
+  if (!averaged) return byDay
   const spreads = (
     <Block title="How the values spread">
       <Spread env={env} sql={sql} column={column} row={row} />

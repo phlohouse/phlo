@@ -65,7 +65,7 @@ def orders_product():
 
 Observatory shows the owner on the table's page, next to whether the table is up to date and whether its checks pass:
 
-![A table's page in Observatory: its last load worked, all 3 checks pass, and Finance looks after it. Below are its rows.](../images/observatory-table.png)
+![A table's page in Observatory: its last load worked, all 4 checks pass, and Finance looks after it. Below are its columns and its checks.](../images/observatory-table.png)
 
 This finds products without an owner:
 
