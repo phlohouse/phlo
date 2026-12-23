@@ -1,0 +1,199 @@
+"""A change is kept apart from the project, copied for a try, put live and undone."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from phlo.changes import copy_of_project, live, model_files, records
+from phlo.changes.records import Asked, Change, ChangedFile, Decision
+from phlo.exceptions import PhloConfigError
+from tests.changes.conftest import AFTER, BEFORE, MODEL, a_change
+
+
+def _approved(change: Change, digest: str | None = None) -> None:
+    change.asked = Asked(by="ann", at=records.now(), digest=change.digest)
+    change.decision = Decision(
+        by="ben", at=records.now(), digest=digest or change.digest, approved=True
+    )
+
+
+def test_a_change_is_kept_without_touching_the_model(root: Path) -> None:
+    first, second = a_change(root), a_change(root)
+    assert (first.id, second.id) == ("orders-1", "orders-2")
+    assert {change.id for change in records.everything(root)} == {"orders-1", "orders-2"}
+    assert records.get(root, "orders-1") == first
+    assert (root / MODEL).read_text() == BEFORE
+    with pytest.raises(PhloConfigError, match="orders-9"):
+        records.get(root, "orders-9")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs symbolic links")
+def test_a_link_among_the_changes_leads_nowhere(root: Path) -> None:
+    change = a_change(root)
+    folder = root / records.WRITTEN
+    elsewhere = root / "elsewhere.json"
+    (folder / f"{change.id}.json").rename(elsewhere)
+    (folder / f"{change.id}.json").symlink_to(elsewhere)
+    assert records.find(root, change.id) is None
+    assert records.everything(root) == []
+
+
+def test_where_a_change_stands(root: Path) -> None:
+    change = a_change(root)
+    assert records.state_of(change, None) == "draft"
+    _approved(change)
+    assert records.state_of(change, None) == "approved"
+    # An approval holds for the text the reviewer saw and for no other.
+    change.files[0].content = "select 3 as id\n"
+    assert records.state_of(change, None) == "review"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "workflows/ingestion/orders.sql",
+        "workflows/transforms/dbt/models/hook.py",
+        "workflows/transforms/dbt/models/../../../x.sql",
+        "workflows/transforms/dbt/models/.hidden/x.sql",
+        "/etc/x.sql",
+        "phlo.yaml",
+        "workflows\\transforms\\dbt\\models\\x.sql",
+    ],
+)
+def test_a_change_can_only_write_the_models_text_files(root: Path, path: str) -> None:
+    with pytest.raises(PhloConfigError, match="cannot write"):
+        model_files.checked_path(root, path)
+    change = a_change(root, ChangedFile(path=path, before=None, content="x"))
+    with pytest.raises(PhloConfigError), copy_of_project.with_change(root, change):
+        pass
+    with pytest.raises(PhloConfigError):
+        live.put_live(root, change, by="ann")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs symbolic links")
+def test_a_link_cannot_lead_a_change_out_of_the_models(root: Path) -> None:
+    (root / "secret").mkdir()
+    models = root / "workflows/transforms/dbt/models"
+    (models / "out").symlink_to(root / "secret")
+    (models / "file.sql").symlink_to(root / "secret/x.sql")
+    for path in ("out/x.sql", "file.sql"):
+        with pytest.raises(PhloConfigError):
+            model_files.checked_path(root, f"workflows/transforms/dbt/models/{path}")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs symbolic links")
+def test_the_copy_has_the_change_and_shares_the_rest(root: Path) -> None:
+    (root / "workflows/__pycache__").mkdir()
+    change = a_change(root)
+    with copy_of_project.with_change(root, change) as copy:
+        assert (copy / MODEL).read_text() == AFTER
+        assert (copy / "phlo.yaml").is_symlink()
+        (copy / ".phlo/seen").touch()
+        (copy / "workflows/made").touch()
+        assert not (copy / "workflows/__pycache__").exists()
+        said = copy_of_project.environment(
+            root,
+            copy,
+            {
+                "HOME": "/root",
+                "PYTHONPATH": f"/x{os.pathsep}{root}",
+                "DBT": f"{root}/workflows/dbt",
+            },
+        )
+        assert said == {
+            "HOME": "/root",
+            "PYTHONPATH": f"/x{os.pathsep}{copy}",
+            "DBT": f"{copy}/workflows/dbt",
+            "PHLO_PROJECT_PATH": str(copy),
+        }
+    assert not copy.exists()
+    assert (root / MODEL).read_text() == BEFORE
+    assert (root / ".phlo/seen").exists()
+    assert not (root / "workflows/made").exists()
+
+
+def test_live_and_back_again(root: Path) -> None:
+    new = "workflows/transforms/dbt/models/silver/refunds.sql"
+    change = a_change(
+        root,
+        ChangedFile(path=MODEL, before=BEFORE, content=AFTER),
+        ChangedFile(path=new, before=None, content="select 1\n"),
+    )
+    live.check_ready(root, change, review_required=False)
+    outcome = live.put_live(root, change, by="ben")
+    assert ((root / MODEL).read_text(), (root / new).read_text()) == (AFTER, "select 1\n")
+    assert records.state_of(change, records.outcome(root, change.id)) == "live"
+    with pytest.raises(PhloConfigError, match="cannot go live"):
+        live.check_ready(root, change, review_required=False)
+
+    live.undo(root, live.check_undo(root, outcome, change.id), by="ann")
+    assert (root / MODEL).read_text() == BEFORE
+    assert not (root / new).exists()
+    assert records.state_of(change, records.outcome(root, change.id)) == "undone"
+    with pytest.raises(PhloConfigError, match="cannot be undone"):
+        live.check_undo(root, records.outcome(root, change.id), change.id)
+
+
+def test_nothing_is_written_over_someone_elses_work(root: Path) -> None:
+    change = a_change(root)
+    (root / MODEL).write_text("select 9\n")
+    with pytest.raises(PhloConfigError) as refused:
+        live.check_ready(root, change, review_required=False)
+    assert "changed since this was written" in str(refused.value)
+
+    (root / MODEL).write_text(BEFORE)
+    outcome = live.put_live(root, change, by="ann")
+    (root / MODEL).write_text("select 9\n")
+    with pytest.raises(PhloConfigError, match="cannot be undone"):
+        live.check_undo(root, outcome, change.id)
+    assert (root / MODEL).read_text() == "select 9\n"
+
+
+def test_all_files_are_written_or_none(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    change = a_change(root)
+    monkeypatch.setattr(records, "keep", lambda *_: (_ for _ in ()).throw(OSError("full")))
+    with pytest.raises(OSError, match="full"):
+        live.put_live(root, change, by="ann")
+    assert (root / MODEL).read_text() == BEFORE
+
+
+def test_a_project_can_require_a_review(root: Path) -> None:
+    change = a_change(root)
+    with pytest.raises(PhloConfigError) as refused:
+        live.check_ready(root, change, review_required=True)
+    assert "needs an approval first" in str(refused.value)
+    _approved(change)
+    live.check_ready(root, change, review_required=True)
+    _approved(change, digest="0" * 64)
+    with pytest.raises(PhloConfigError):
+        live.check_ready(root, change, review_required=True)
+    # What a reviewer sent back stays back, required or not.
+    change.decision = Decision(by="ben", at=records.now(), digest=change.digest, approved=False)
+    with pytest.raises(PhloConfigError, match="cannot go live"):
+        live.check_ready(root, change, review_required=False)
+
+
+def test_only_the_changed_files_are_committed(root: Path) -> None:
+    def git(*arguments: str) -> str:
+        return subprocess.run(
+            ["git", "-C", str(root), *arguments], check=True, capture_output=True, text=True
+        ).stdout
+
+    git("init", "--quiet")
+    git("config", "user.name", "Ann")
+    git("config", "user.email", "ann@example.com")
+    git("add", MODEL, "phlo.yaml")
+    git("commit", "--quiet", "-m", "start")
+    (root / "phlo.yaml").write_text("name: other\n")
+    change = a_change(root)
+    live.put_live(root, change, by="ann")
+    commit = live.commit(root, change.files, "Count refunds too")
+    assert git("show", "--name-only", "--format=%s", commit).split("\n\n") == [
+        "Count refunds too",
+        f"{MODEL}\n",
+    ]
+    assert "phlo.yaml" in git("status", "--porcelain")

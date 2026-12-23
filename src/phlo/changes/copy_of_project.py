@@ -30,9 +30,7 @@ def with_change(root: Path, change: Change) -> Generator[Path]:
     try:
         for entry in root.iterdir():
             if entry.name in copied:
-                shutil.copytree(
-                    entry, scratch / entry.name, symlinks=True, ignore=_LEFT_BEHIND
-                )
+                shutil.copytree(entry, scratch / entry.name, symlinks=True, ignore=_LEFT_BEHIND)
             else:
                 (scratch / entry.name).symlink_to(entry, target_is_directory=entry.is_dir())
         for file in change.files:

@@ -315,8 +315,8 @@ class DbtTransformationProvider(TransformationProviderPlugin):
         ]
 
     def get_model_promotion(self):
-        """Return how a notebook query becomes a dbt model (Observatory "promote")."""
-        from phlo_dbt.notebook_models import DbtModelPromotion
+        """Return how a query becomes a dbt model."""
+        from phlo_dbt.query_models import DbtModelPromotion
 
         return DbtModelPromotion()
 

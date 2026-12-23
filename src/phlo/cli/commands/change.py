@@ -67,8 +67,7 @@ def _phlo(*arguments: str) -> tuple[int, dict[str, Any]]:
     """Run another phlo command and return its structured answer. What it says is passed on."""
     done = subprocess.run(
         [sys.executable, "-m", "phlo", *arguments, "--json"],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
         text=True,
         check=False,
     )
@@ -113,12 +112,13 @@ def _reload() -> None:
     from phlo.orchestrators.selection import get_active_orchestrator
 
     orchestrator = get_active_orchestrator()
-    if isinstance(orchestrator, CodeReloadOrchestrator):
-        if run_in_orchestrator(list(orchestrator.reload_command())):
-            raise PhloConfigError(
-                message="The files are written, but the orchestrator could not load them",
-                suggestions=["Look at `phlo logs` for the reason"],
-            )
+    if isinstance(orchestrator, CodeReloadOrchestrator) and run_in_orchestrator(
+        list(orchestrator.reload_command())
+    ):
+        raise PhloConfigError(
+            message="The files are written, but the orchestrator could not load them",
+            suggestions=["Look at `phlo logs` for the reason"],
+        )
 
 
 def _build(root: Path, outcome: Outcome, step: PutLive, *, build: bool) -> None:
@@ -135,7 +135,7 @@ def _build(root: Path, outcome: Outcome, step: PutLive, *, build: bool) -> None:
                 raise PhloConfigError(message=_errors(answer, "The tables could not be built"))
         step.build, step.said = "done", None
     except PhloConfigError as exc:
-        step.said = str(exc)
+        step.said = exc.message
     finally:
         records.keep(root, outcome)
 
@@ -149,7 +149,7 @@ def _commit(root: Path, outcome: Outcome, step: PutLive, files: list[ChangedFile
     try:
         step.commit = live.commit(root, files, message)
     except PhloConfigError as exc:
-        click.echo(f"Warning: the files are written but not committed: {exc}", err=True)
+        click.echo(f"Warning: the files are written but not committed: {exc.message}", err=True)
     records.keep(root, outcome)
 
 
@@ -319,7 +319,9 @@ def undo_cmd(change_id: str, no_build: bool, yes: bool, output_json: bool) -> No
         raise AssertionError("undo() says when it was undone")
     # A table that only the change made has no model any more.
     new = {Path(file.path).stem for file in outcome.live.files if file.before is None}
-    step.assets = [key for key in outcome.live.assets if key.replace("/", ".").split(".")[-1] not in new]
+    step.assets = [
+        key for key in outcome.live.assets if key.replace("/", ".").split(".")[-1] not in new
+    ]
     logger.info("change_undone", change=change_id, by=step.by)
     _commit(root, outcome, step, outcome.live.files, f"Undo change {change_id}")
     _build(root, outcome, step, build=not no_build)

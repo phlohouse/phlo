@@ -1,7 +1,7 @@
 """Exercise installed authoring providers with generated container mount boundaries.
 
 Only disposable local files and containers are created. This proves retained CSV,
-generated workflow visibility and native SQL draft storage, not remote Dagster
+generated workflow visibility and a kept change to a model, not remote Dagster
 reload, candidate materialisation, authenticated HTTP or Trino readback.
 """
 
@@ -23,7 +23,7 @@ AUTHOR = """
 import hashlib, json
 from pathlib import Path
 from phlo_dlt.csv_upload import author_csv_upload, reviewed_rows
-from phlo_transform import editor
+from phlo.changes import model_files, records
 root = Path('/app')
 identity = 'a' * 32
 data = b'id,label\\n7,retained\\n19,synthetic\\n'
@@ -38,15 +38,17 @@ manifest = dict(upload_id=identity, table='image_acceptance',
 result = author_csv_upload(root, {'manifest': manifest})
 rows = reviewed_rows(root, manifest)
 assert [(r['id'], r['label']) for r in rows] == [(7, 'retained'), (19, 'synthetic')]
-source = editor.read_model_source(root, 'acceptance.example')
-draft = editor.save_model_draft(root, 'acceptance.example', actor='image-check',
-    env='sandbox', ref='main', sql='SELECT 19 AS id',
-    source_digest=source['source_digest'], workspace_digest=source['workspace_digest'])
-saved = editor.read_model_draft(root, 'acceptance.example', draft_id=draft['draft_id'],
-    revision=1, actor='image-check', env='sandbox', ref='main')
-assert saved['sql'] == 'SELECT 19 AS id'
-assert (root / 'transforms/transforms/example.sql').read_text() == 'SELECT 7 AS id\\n'
-for path in ['phlo.yaml', 'workflows/unrelated.py', 'contracts/unrelated.json']:
+model = 'transforms/transforms/example.sql'
+before = model_files.read(root, model)
+now = records.now()
+change = records.Change(id=records.new_id(root, 'acceptance.example'), model='acceptance.example',
+    by='image-check', created_at=now, updated_at=now,
+    files=[records.ChangedFile(path=model, before=before, content='SELECT 19 AS id')])
+records.write(root, change)
+saved = records.get(root, change.id)
+assert saved.files[0].content == 'SELECT 19 AS id'
+assert (root / model).read_text() == 'SELECT 7 AS id\\n'
+for path in ['phlo.yaml', model, 'workflows/unrelated.py', 'contracts/unrelated.json']:
     try:
         (root / path).write_text('must not write')
     except OSError:
@@ -54,7 +56,7 @@ for path in ['phlo.yaml', 'workflows/unrelated.py', 'contracts/unrelated.json']:
     else:
         raise AssertionError(f'Project definition was writable: {path}')
 print(json.dumps({'csv_rows': len(rows), 'generated_files': result['files'],
-                  'draft_revision': saved['revision'], 'unrelated_writes': 'denied'}))
+                  'change': saved.id, 'unrelated_writes': 'denied'}))
 """
 
 WORKER = """

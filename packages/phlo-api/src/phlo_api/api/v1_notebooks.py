@@ -38,7 +38,7 @@ from phlo.rbac.models import CanonicalAction
 from pydantic import Field
 
 from phlo_api import notebook_files as files
-from phlo_api import notebook_git, notebook_promote
+from phlo_api import notebook_git
 from phlo_api import notebook_signing as signing
 from phlo_api import notebook_state as state
 from phlo_api.api.authentication import get_request_principal
@@ -306,8 +306,6 @@ class GitState(WireModel):
     protected: bool
     changed: list[str]
     message: str | None = None
-    # Where models promoted from notebooks go; None when the provider takes none.
-    models_dir: str | None = None
 
 
 class GitCommitRequest(WireModel):
@@ -318,26 +316,6 @@ class GitCommitRequest(WireModel):
 class GitCommitView(WireModel):
     branch: str
     commit: str
-
-
-class PromoteRequest(WireModel):
-    cell_id: str = Field(min_length=1, max_length=64)
-    model: str = Field(pattern=r"^[a-z_][a-z0-9_]{0,63}$")
-    apply: bool = False
-
-
-class PromotedFile(WireModel):
-    path: str
-    content: str
-    exists: bool
-
-
-class PromoteView(WireModel):
-    files: list[PromotedFile]
-    applied: bool
-    # What picks the model up (the transformation provider) and how the SQL was rewritten.
-    label: str
-    notes: str
 
 
 # -- helpers --------------------------------------------------------------------
@@ -473,7 +451,7 @@ def _carry_schedule(
 
 def _engine_info(env: str, name: str | None = None) -> QueryEngineInfo:
     try:
-        name, engine, _ = _engine(env, name)
+        name, engine, _ = query_engine(env, name)
     except ReadOnlyQueryUnavailable as exc:
         return QueryEngineInfo(
             name=name, label=None, dialect=None, available=False, reason=str(exc)
@@ -597,7 +575,7 @@ def notebook_budget(deployment: ApiDeploymentSettings) -> PreviewBudget:
     )
 
 
-def _engine(env: str, name: str | None = None) -> tuple[str, ReadOnlyQueryEngine, str]:
+def query_engine(env: str, name: str | None = None) -> tuple[str, ReadOnlyQueryEngine, str]:
     """A query engine's read-only path (``name``, else the selected one) and its scope for ``env``.
 
     A named engine that is not installed is an error, never the selected engine.
@@ -621,7 +599,7 @@ def sql_rows(deployment: ApiDeploymentSettings) -> Callable[..., Any]:
     async def run(
         env: str, sql: str, cancelled: Callable[[], bool], engine_name: str | None = None
     ) -> dict[str, Any]:
-        _, engine, scope = _engine(env, engine_name)
+        _, engine, scope = query_engine(env, engine_name)
         return await engine.run(
             engine.validate(rewrite_query_sql(sql, engine), scope),
             scope=scope,
@@ -926,7 +904,6 @@ async def v1_notebook_git(request: Request, env: Environment) -> GitState:
         branch=current.branch,
         protected=current.protected,
         changed=current.changed,
-        models_dir=notebook_git.promoted_dir(project_root()),
     )
 
 
@@ -964,67 +941,6 @@ async def v1_notebook_git_commit(
         "committed",
     )
     return GitCommitView(branch=branch, commit=sha)
-
-
-@router.post("/notebooks/promote", response_model=PromoteView)
-async def v1_notebook_promote(
-    request: Request, env: Environment, path: str, payload: PromoteRequest
-) -> PromoteView:
-    """Preview (or, with ``apply``, write) a model made from a lakehouse SQL cell.
-
-    The project's transformation provider decides what the model looks like.
-    """
-    _target(request, env, allowed_query=_PATH_QUERY)
-    document = _read(path)
-    cell = next((item for item in document.cells if item.id == payload.cell_id), None)
-    if cell is None or cell.kind != "sql" or cell.engine == "duckdb":
-        raise UnprocessableInputError(
-            "Only a lakehouse SQL cell can become a model.", code="notebook_invalid"
-        )
-    try:
-        selected, engine, catalog = _engine(env)
-    except ReadOnlyQueryUnavailable as exc:
-        raise BackendUnavailableError(str(exc)) from exc
-    if cell.query_engine and cell.query_engine != selected:
-        # Models run on the selected engine; another engine's tables and SQL are not theirs.
-        other = _engine_info(env, cell.query_engine).label or cell.query_engine
-        raise UnprocessableInputError(
-            f"Models run on {engine.display_name}, and this cell runs on "
-            f"{other}. Run the cell on {engine.display_name} to promote it.",
-            code="notebook_invalid",
-        )
-    try:
-        promotion, planned = notebook_promote.plan(
-            project_root(),
-            notebook=path,
-            cell_name=cell.name,
-            sql=cell.source,
-            model=payload.model,
-            catalog=catalog,
-            dialect=engine.sql_dialect,
-        )
-        if payload.apply:
-            notebook_promote.apply(project_root(), promotion, planned)
-    except notebook_promote.PromoteUnavailable as exc:
-        raise UnprocessableInputError(str(exc), code="notebook_invalid") from exc
-    except notebook_promote.PromoteInvalid as exc:
-        raise UnprocessableInputError(str(exc), code="notebook_invalid") from exc
-    except notebook_promote.PromoteConflict as exc:
-        raise ConflictError(str(exc), code="notebook_model_exists") from exc
-    if payload.apply:
-        _audit(
-            request,
-            "notebook.promote",
-            f"{env}:{path}",
-            {"cell": cell.id, "model": payload.model},
-            "written",
-        )
-    return PromoteView(
-        files=[PromotedFile(**vars(item)) for item in planned],
-        applied=payload.apply,
-        label=promotion.label,
-        notes=promotion.notes,
-    )
 
 
 # -- kernels --------------------------------------------------------------------
@@ -1097,7 +1013,7 @@ async def v1_notebook_kernel_run(
     if work.kind == "sql":
         _require_query(request, env)
         try:
-            _, engine, scope = _engine(env, work.engine)
+            _, engine, scope = query_engine(env, work.engine)
             engine.validate(rewrite_query_sql(work.source, engine), scope)
         except ReadOnlyQueryUnavailable as exc:
             raise BackendUnavailableError(

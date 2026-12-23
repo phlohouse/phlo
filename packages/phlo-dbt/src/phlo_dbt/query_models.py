@@ -1,6 +1,6 @@
-"""Turn a notebook's lakehouse SQL cell into a dbt model in the project.
+"""Turn a query into a dbt model of the project.
 
-The model lands in ``workflows/transforms/dbt/models/notebooks/<name>.sql`` with
+The model belongs in ``workflows/transforms/dbt/models/queries/<name>.sql`` with
 a small ``.yml`` describing where it came from. Tables the SQL reads become
 ``ref()`` when the project already has a dbt model of that name, ``source()``
 when a dbt source declares them, and plain ``schema.table`` otherwise, so the
@@ -27,7 +27,7 @@ from phlo.yaml_reader import load_yaml
 from phlo.yaml_writer import dump_yaml
 
 DBT_ROOT = "workflows/transforms/dbt"
-PROMOTED_DIR = f"{DBT_ROOT}/models/notebooks"
+NEW_MODELS = f"{DBT_ROOT}/models/queries"
 _MODEL = re.compile(r"^[a-z_][a-z0-9_]{0,63}$")
 
 
@@ -101,9 +101,8 @@ def render_model(project: Path, sql: str, catalog: str, dialect: str) -> str:
 
 
 class DbtModelPromotion:
-    """Promote notebook SQL into ``models/notebooks`` of the project's dbt project."""
+    """Make a query a model in ``models/queries`` of the project's dbt project."""
 
-    directory = PROMOTED_DIR
     label = "dbt"
     notes = (
         "Tables become ref() when the project has a dbt model of that name, source() "
@@ -114,8 +113,7 @@ class DbtModelPromotion:
         self,
         project: Path,
         *,
-        notebook: str,
-        cell_name: str | None,
+        origin: str,
         sql: str,
         model: str,
         catalog: str,
@@ -126,31 +124,29 @@ class DbtModelPromotion:
             raise ModelPromotionInvalid("Model names use lowercase letters, digits and '_'.")
         if not (project / DBT_ROOT / "dbt_project.yml").is_file():
             raise ModelPromotionInvalid(f"This project has no dbt project at {DBT_ROOT}.")
-        if model in _models(project) and not (project / PROMOTED_DIR / f"{model}.sql").exists():
+        if model in _models(project) and not (project / NEW_MODELS / f"{model}.sql").exists():
             raise ModelPromotionConflict(f"The project already has a dbt model called {model}.")
-        origin = f"notebooks/{notebook}" + (f", cell {cell_name}" if cell_name else "")
         body = render_model(project, sql, catalog, dialect)
-        content = f"-- Promoted from {origin}.\n{{{{ config(materialized='table') }}}}\n\n{body}\n"
+        content = f"-- Made from {origin}.\n{{{{ config(materialized='table') }}}}\n\n{body}\n"
         description = dump_yaml(
             {
                 "version": 2,
                 "models": [
                     {
                         "name": model,
-                        "description": f"Promoted from {origin} in Observatory.",
-                        "meta": {"phlo": {"notebook": notebook, "cell": cell_name}},
+                        "description": f"Made from {origin} in Observatory.",
                     }
                 ],
             }
         )
         return [
             PromotedFile(
-                path=f"{PROMOTED_DIR}/{model}.{suffix}",
+                path=f"{NEW_MODELS}/{model}.{suffix}",
                 content=text,
-                exists=(project / PROMOTED_DIR / f"{model}.{suffix}").exists(),
+                exists=(project / NEW_MODELS / f"{model}.{suffix}").exists(),
             )
             for suffix, text in (("sql", content), ("yml", description))
         ]
 
 
-__all__ = ["DbtModelPromotion", "PROMOTED_DIR", "render_model"]
+__all__ = ["DbtModelPromotion", "NEW_MODELS", "render_model"]

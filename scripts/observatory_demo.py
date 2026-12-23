@@ -382,44 +382,32 @@ def journeys(config: golden.RunConfig, client: DemoClient, viewer: str) -> dict:
         or not preview["snapshot_id"]
     ):
         raise golden.CandidateError("CSV candidate snapshot evidence differs")
-    model = "transform/models/review.batch_release_inspection"
-    source = client.request(model + "/source")
-    draft = client.request(
-        model + "/drafts",
-        {
-            "sql": source["sql"] + "\n-- Immutable disposable review\n",
-            "source_digest": source["source_digest"],
-            "workspace_digest": source["workspace_digest"],
-            "expected_revision": 0,
-        },
+    model = "review.batch_release_inspection"
+    source = client.request("transform/models/" + model + "/source")
+    change = client.request(
+        "changes",
+        {"model": model, "sql": source["sql"] + "\n-- Disposable review\n", "note": "Demo"},
         expected=(201,),
     )
-    revision = model + "/drafts/" + draft["draft_id"] + "/1"
-    compiled = client.request(revision + "/compile", {})
-    if compiled["status"] != "ready":
-        raise golden.CandidateError("Native draft did not compile against the real preview")
-    execution = client.request(
-        revision + "/executions",
-        {"revision_digest": draft["revision_digest"], "base_hash": base},
-        headers={"Idempotency-Key": "demo-native-" + draft["draft_id"]},
-        expected=(201,),
-    )
-    detail = client.request(revision + "/executions/" + execution["execution_id"])
-    if (
-        detail["status"] != "passed"
-        or not detail["candidate_snapshot_id"]
-        or detail["preview"]["row_count"] != 24
-    ):
-        raise golden.CandidateError("Native candidate lacks its actual table snapshot/readback")
+    client.request("changes/" + change["id"] + "/try", {}, expected=(202,))
+    for _ in range(180):
+        change = client.request("changes/" + change["id"])
+        if change["tried"] not in (None, "running"):
+            break
+        if change["job"] and change["job"]["state"] == "failed":
+            raise golden.CandidateError("The host could not try the changed model")
+        time.sleep(2)
+    if change["tried"] != "success" or not change["tries"][0]["tables"]:
+        raise golden.CandidateError("Trying the changed model did not compare its table")
     if (
         acceptance.request(nessie)["hash"] != base
-        or client.request(model + "/source")["sql"] != source["sql"]
+        or client.request("transform/models/" + model + "/source")["sql"] != source["sql"]
     ):
         raise golden.CandidateError("Candidate journey changed main or workspace SQL")
     return {
         "query": query,
         "csv": preview,
-        "native": detail,
+        "change": change,
         "denied_viewer": True,
         "main_unchanged": True,
     }

@@ -1,4 +1,4 @@
-"""Notebook SQL promoted into the project's dbt project (Observatory "promote")."""
+"""A query made a model of the project's dbt project."""
 
 from __future__ import annotations
 
@@ -9,11 +9,10 @@ from phlo.capabilities.model_promotion import (
     ModelPromotion,
     ModelPromotionConflict,
     ModelPromotionInvalid,
-    write_promoted,
 )
 
-from phlo_dbt.notebook_models import PROMOTED_DIR, DbtModelPromotion
 from phlo_dbt.plugin import DbtTransformationProvider
+from phlo_dbt.query_models import NEW_MODELS, DbtModelPromotion
 
 SQL = (
     "SELECT t.modality, count(*) AS n FROM lake.silver.stg_trials AS t "
@@ -24,8 +23,7 @@ SQL = (
 def _plan(project: Path, model: str = "trial_modalities", sql: str = SQL):
     return DbtModelPromotion().plan(
         project,
-        notebook="market/trials.ipynb",
-        cell_name="q1",
+        origin="notebook market/trials.ipynb, cell q1",
         sql=sql,
         model=model,
         catalog="lake",
@@ -48,13 +46,12 @@ def project(tmp_path: Path) -> Path:
 def test_the_dbt_provider_offers_promotion() -> None:
     promotion = DbtTransformationProvider().get_model_promotion()
     assert isinstance(promotion, ModelPromotion)
-    assert promotion.directory == PROMOTED_DIR == "workflows/transforms/dbt/models/notebooks"
     assert promotion.label == "dbt"
 
 
 def test_tables_become_refs_and_sources_with_lineage(project: Path) -> None:
     sql, description = _plan(project)
-    assert sql.path == f"{PROMOTED_DIR}/trial_modalities.sql"
+    assert sql.path == f"{NEW_MODELS}/trial_modalities.sql"
     assert "{{ ref('stg_trials') }} AS t" in sql.content
     assert "{{ source('raw', 'orders') }} AS o" in sql.content
     assert "gold.registry AS r" in sql.content
@@ -62,10 +59,9 @@ def test_tables_become_refs_and_sources_with_lineage(project: Path) -> None:
     assert description.path.endswith("trial_modalities.yml")
     assert "market/trials.ipynb" in description.content
 
-    write_promoted(project, PROMOTED_DIR, [sql, description])
-    assert (project / sql.path).read_text() == sql.content
-    with pytest.raises(ModelPromotionConflict):
-        write_promoted(project, PROMOTED_DIR, _plan(project))
+    (project / NEW_MODELS).mkdir()
+    (project / sql.path).write_text(sql.content)
+    assert all(item.exists == item.path.endswith(".sql") for item in _plan(project))
 
 
 def test_refusals(project: Path, tmp_path_factory: pytest.TempPathFactory) -> None:

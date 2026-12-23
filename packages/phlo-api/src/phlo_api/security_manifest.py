@@ -416,12 +416,8 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
     *_specs(
         (
             "v1_transform_model_source",
-            "v1_transform_model_draft",
-            "v1_transform_model_drafts",
-            "v1_transform_model_draft_compare",
-            "v1_transform_model_executions",
-            "v1_transform_model_execution",
-            "v1_transform_model_draft_handoff",
+            "v1_changes",
+            "v1_change",
         ),
         action=CanonicalAction.OBJECT_READ.value,
         resource_type="project",
@@ -461,9 +457,25 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
     ),
-    # Promoting a cell writes a dbt model, which becomes a materialised asset.
+    # Writing a change and trying it on a copy leaves the live models alone.
     *_specs(
-        ("v1_notebook_promote",),
+        (
+            "v1_change_create",
+            "v1_change_new_model",
+            "v1_change_edit",
+            "v1_change_ask",
+            "v1_change_comment",
+            "v1_change_throw_away",
+            "v1_change_try",
+            "v1_change_try_delete",
+        ),
+        action=CanonicalAction.OBJECT_WRITE.value,
+        resource_type="project",
+        resource_keys=("env",),
+        resource_sources=(("env", "query"),),
+    ),
+    *_specs(
+        ("v1_change_review", "v1_change_live", "v1_change_undo"),
         action=CanonicalAction.ASSET_MANAGE.value,
         resource_type="project",
         resource_keys=("env",),
@@ -490,20 +502,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_sources=(("env", "query"),),
     ),
     *_specs(
-        (
-            "v1_transform_model_draft_save",
-            "v1_transform_model_draft_archive",
-            "v1_transform_model_draft_reclaim",
-            "v1_transform_model_execution_archive",
-            "v1_transform_model_execution_reclaim",
-        ),
-        action=CanonicalAction.OBJECT_WRITE.value,
-        resource_type="project",
-        resource_keys=("env",),
-        resource_sources=(("env", "query"),),
-    ),
-    *_specs(
-        ("v1_transform_model_compile", "v1_transform_model_execution_preview"),
+        ("v1_change_try_rows",),
         action=CanonicalAction.DATASET_QUERY.value,
         resource_type="project",
         resource_keys=("env",),
@@ -590,8 +589,6 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_file_table_set_aside",
             "v1_csv_candidate_plan",
             "v1_csv_candidate_load",
-            "v1_transform_model_execute",
-            "v1_transform_model_execution_reconcile",
         ),
         action=CanonicalAction.DATASET_WRITE.value,
         resource_type="project",

@@ -14,9 +14,8 @@ from typing import Any
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from phlo.exceptions import PhloCapabilitySetupError
 
-from phlo_api.api.operation_controls import project_root, require_scope
+from phlo_api.api.operation_controls import require_scope
 from phlo_api.api.v1 import _target
 from phlo_api.api.v1_branch_workflows import _check_job_names, _require_branch_actions
 from phlo_api.api.v1_jobs import _require_single_replica_actions
@@ -24,7 +23,6 @@ from phlo_api.api.v1_query import _workspace
 from phlo_api.api.v1_upload_ingestion import _require_load_runtime
 from phlo_api.errors import BackendUnavailableError, UnprocessableInputError
 from phlo_api.observatory_api.observatory_workflow_wizard import file_upload_source_kind
-from phlo_api.observatory_api.v1_preview import preview_catalog, resolve_trino_url
 from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, enforce_http_operation
 from phlo_api.v1_contract import Environment, EnvironmentTarget, WireModel
 
@@ -47,12 +45,6 @@ _CSV = {
     "v1_csv_candidate_load",
     "v1_csv_candidate_preview",
 }
-_TRANSFORM = {
-    "v1_transform_model_draft_save",
-    "v1_transform_model_compile",
-    "v1_transform_model_execute",
-    "v1_transform_model_execution_preview",
-}
 _JOBS = {"v1_job_launch", "v1_run_cancel", "v1_run_retry"}
 _BRANCHES = {
     "v1_branch_create",
@@ -66,7 +58,6 @@ _WAP = {"v1_wap_approval"}
 _OPERATIONS = (
     _QUERY
     | _CSV
-    | _TRANSFORM
     | _JOBS
     | _BRANCHES
     | _WAP
@@ -89,12 +80,6 @@ _OPERATIONS = (
         "v1_csv_candidate_review",
         "v1_csv_candidate_reconcile",
         "v1_csv_candidate_handoff",
-        "v1_transform_model_draft_archive",
-        "v1_transform_model_draft_reclaim",
-        "v1_transform_model_draft_handoff",
-        "v1_transform_model_execution_archive",
-        "v1_transform_model_execution_reclaim",
-        "v1_transform_model_execution_reconcile",
     }
 )
 
@@ -113,56 +98,17 @@ class ActionAvailabilityPage(WireModel):
     actions: dict[str, ActionAvailability]
 
 
-def _native_preflight(env: Environment, target: EnvironmentTarget) -> None:
-    try:
-        catalog = preview_catalog(env, target.nessie_ref)
-        editor = import_module("phlo_transform.editor")
-        editor.preview_settings(
-            project_root(),
-            ref=target.nessie_ref,
-            required_ref=target.nessie_ref,
-            required_catalog=catalog,
-            required_endpoint=resolve_trino_url(),
-            required_user=f"phlo_api_preview_{env}",
-        )
-    except (
-        ImportError,
-        AttributeError,
-        OSError,
-        RuntimeError,
-        ValueError,
-        PhloCapabilitySetupError,
-    ) as exc:
-        raise BackendUnavailableError(
-            "Native provider, binary or exact preview binding is unavailable. Check native configuration."
-        ) from exc
-
-
 def _lifecycle_prerequisites(request: Request, operation: str) -> None:
     """Archiving retained records does not need an executable engine or live query binding."""
     if operation in {
         "v1_csv_upload_archive",
         "v1_csv_upload_reclaim",
         "v1_csv_candidate_reconcile",
-        "v1_transform_model_draft_archive",
-        "v1_transform_model_draft_reclaim",
-        "v1_transform_model_execution_archive",
-        "v1_transform_model_execution_reclaim",
-        "v1_transform_model_execution_reconcile",
     }:
         require_scope(request, "project:write")
-    if operation in {"v1_csv_candidate_reconcile", "v1_transform_model_execution_reconcile"}:
+    if operation == "v1_csv_candidate_reconcile":
         require_scope(request, "lakehouse:operate")
         import_module("phlo_api.candidate_runtime").preflight_candidate()
-    if operation in {
-        "v1_transform_model_draft_archive",
-        "v1_transform_model_draft_reclaim",
-        "v1_transform_model_draft_handoff",
-        "v1_transform_model_execution_archive",
-        "v1_transform_model_execution_reclaim",
-        "v1_transform_model_execution_reconcile",
-    }:
-        import_module("phlo_transform.editor")
 
 
 def _remembered[T](compute: Callable[[], T]) -> Callable[[], T]:
@@ -228,17 +174,6 @@ def _local_prerequisites(
             _check_job_names(env)
     if operation in _CSV:
         _csv_prerequisites(request, operation, upload_kind)
-    if operation in _TRANSFORM:
-        import_module("phlo_transform.editor")
-        if operation in {"v1_transform_model_draft_save", "v1_transform_model_execute"}:
-            require_scope(request, "project:write")
-        if operation != "v1_transform_model_draft_save":
-            _native_preflight(env, target)
-        if operation in {"v1_transform_model_execute", "v1_transform_model_execution_preview"}:
-            import_module("phlo_transform.editor_execution")
-            import_module("phlo_api.candidate_runtime").preflight_candidate()
-        if operation == "v1_transform_model_execute":
-            require_scope(request, "lakehouse:operate")
 
 
 @router.get("/action-availability", response_model=ActionAvailabilityPage)

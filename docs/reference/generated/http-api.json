@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 292,
+  "endpoint_count": 290,
   "endpoints": [
     {
       "deprecated": false,
@@ -740,6 +740,146 @@
       "summary": "V1 Catalog Proxy Post",
       "tags": [
         "v1 catalog"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_changes_api_v1_changes_get",
+      "path": "/api/v1/changes",
+      "summary": "V1 Changes",
+      "tags": [
+        "v1 changes"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_change_create_api_v1_changes_post",
+      "path": "/api/v1/changes",
+      "summary": "V1 Change Create",
+      "tags": [
+        "v1 changes"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_change_new_model_api_v1_changes_new_model_post",
+      "path": "/api/v1/changes/new-model",
+      "summary": "V1 Change New Model",
+      "tags": [
+        "v1 changes"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_change_api_v1_changes__change_id__get",
+      "path": "/api/v1/changes/{change_id}",
+      "summary": "V1 Change",
+      "tags": [
+        "v1 changes"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "PUT",
+      "operation_id": "v1_change_edit_api_v1_changes__change_id__put",
+      "path": "/api/v1/changes/{change_id}",
+      "summary": "V1 Change Edit",
+      "tags": [
+        "v1 changes"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_change_ask_api_v1_changes__change_id__ask_post",
+      "path": "/api/v1/changes/{change_id}/ask",
+      "summary": "V1 Change Ask",
+      "tags": [
+        "v1 changes"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_change_comment_api_v1_changes__change_id__comments_post",
+      "path": "/api/v1/changes/{change_id}/comments",
+      "summary": "V1 Change Comment",
+      "tags": [
+        "v1 changes"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_change_live_api_v1_changes__change_id__live_post",
+      "path": "/api/v1/changes/{change_id}/live",
+      "summary": "V1 Change Live",
+      "tags": [
+        "v1 changes"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_change_review_api_v1_changes__change_id__review_post",
+      "path": "/api/v1/changes/{change_id}/review",
+      "summary": "V1 Change Review",
+      "tags": [
+        "v1 changes"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_change_throw_away_api_v1_changes__change_id__throw_away_post",
+      "path": "/api/v1/changes/{change_id}/throw-away",
+      "summary": "V1 Change Throw Away",
+      "tags": [
+        "v1 changes"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "DELETE",
+      "operation_id": "v1_change_try_delete_api_v1_changes__change_id__tries__name__delete",
+      "path": "/api/v1/changes/{change_id}/tries/{name}",
+      "summary": "V1 Change Try Delete",
+      "tags": [
+        "v1 changes"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_change_try_rows_api_v1_changes__change_id__tries__name__rows_get",
+      "path": "/api/v1/changes/{change_id}/tries/{name}/rows",
+      "summary": "V1 Change Try Rows",
+      "tags": [
+        "v1 changes"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_change_try_api_v1_changes__change_id__try_post",
+      "path": "/api/v1/changes/{change_id}/try",
+      "summary": "V1 Change Try",
+      "tags": [
+        "v1 changes"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_change_undo_api_v1_changes__change_id__undo_post",
+      "path": "/api/v1/changes/{change_id}/undo",
+      "summary": "V1 Change Undo",
+      "tags": [
+        "v1 changes"
       ]
     },
     {
@@ -1708,16 +1848,6 @@
     },
     {
       "deprecated": false,
-      "method": "POST",
-      "operation_id": "v1_notebook_promote_api_v1_notebooks_promote_post",
-      "path": "/api/v1/notebooks/promote",
-      "summary": "V1 Notebook Promote",
-      "tags": [
-        "v1 notebooks"
-      ]
-    },
-    {
-      "deprecated": false,
       "method": "GET",
       "operation_id": "v1_notebook_runs_api_v1_notebooks_runs_get",
       "path": "/api/v1/notebooks/runs",
@@ -2557,161 +2687,11 @@
     {
       "deprecated": false,
       "method": "GET",
-      "operation_id": "v1_transform_model_drafts_api_v1_transform_models__model_id__drafts_get",
-      "path": "/api/v1/transform/models/{model_id}/drafts",
-      "summary": "V1 Transform Model Drafts",
-      "tags": [
-        "v1 transform editor"
-      ]
-    },
-    {
-      "deprecated": false,
-      "method": "POST",
-      "operation_id": "v1_transform_model_draft_save_api_v1_transform_models__model_id__drafts_post",
-      "path": "/api/v1/transform/models/{model_id}/drafts",
-      "summary": "V1 Transform Model Draft Save",
-      "tags": [
-        "v1 transform editor"
-      ]
-    },
-    {
-      "deprecated": false,
-      "method": "GET",
-      "operation_id": "v1_transform_model_draft_api_v1_transform_models__model_id__drafts__draft_id___revision__get",
-      "path": "/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}",
-      "summary": "V1 Transform Model Draft",
-      "tags": [
-        "v1 transform editor"
-      ]
-    },
-    {
-      "deprecated": false,
-      "method": "POST",
-      "operation_id": "v1_transform_model_draft_archive_api_v1_transform_models__model_id__drafts__draft_id___revision__archive_post",
-      "path": "/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/archive",
-      "summary": "V1 Transform Model Draft Archive",
-      "tags": [
-        "v1 transform editor"
-      ]
-    },
-    {
-      "deprecated": false,
-      "method": "GET",
-      "operation_id": "v1_transform_model_draft_compare_api_v1_transform_models__model_id__drafts__draft_id___revision__compare_get",
-      "path": "/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/compare",
-      "summary": "V1 Transform Model Draft Compare",
-      "tags": [
-        "v1 transform editor"
-      ]
-    },
-    {
-      "deprecated": false,
-      "method": "POST",
-      "operation_id": "v1_transform_model_compile_api_v1_transform_models__model_id__drafts__draft_id___revision__compile_post",
-      "path": "/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/compile",
-      "summary": "V1 Transform Model Compile",
-      "tags": [
-        "v1 transform editor"
-      ]
-    },
-    {
-      "deprecated": false,
-      "method": "GET",
-      "operation_id": "v1_transform_model_executions_api_v1_transform_models__model_id__drafts__draft_id___revision__executions_get",
-      "path": "/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions",
-      "summary": "V1 Transform Model Executions",
-      "tags": [
-        "v1 transform editor"
-      ]
-    },
-    {
-      "deprecated": false,
-      "method": "POST",
-      "operation_id": "v1_transform_model_execute_api_v1_transform_models__model_id__drafts__draft_id___revision__executions_post",
-      "path": "/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions",
-      "summary": "V1 Transform Model Execute",
-      "tags": [
-        "v1 transform editor"
-      ]
-    },
-    {
-      "deprecated": false,
-      "method": "GET",
-      "operation_id": "v1_transform_model_execution_api_v1_transform_models__model_id__drafts__draft_id___revision__executions__execution_id__get",
-      "path": "/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions/{execution_id}",
-      "summary": "V1 Transform Model Execution",
-      "tags": [
-        "v1 transform editor"
-      ]
-    },
-    {
-      "deprecated": false,
-      "method": "POST",
-      "operation_id": "v1_transform_model_execution_archive_api_v1_transform_models__model_id__drafts__draft_id___revision__executions__execution_id__archive_post",
-      "path": "/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions/{execution_id}/archive",
-      "summary": "V1 Transform Model Execution Archive",
-      "tags": [
-        "v1 transform editor"
-      ]
-    },
-    {
-      "deprecated": false,
-      "method": "GET",
-      "operation_id": "v1_transform_model_execution_preview_api_v1_transform_models__model_id__drafts__draft_id___revision__executions__execution_id__preview_get",
-      "path": "/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions/{execution_id}/preview",
-      "summary": "V1 Transform Model Execution Preview",
-      "tags": [
-        "v1 transform editor"
-      ]
-    },
-    {
-      "deprecated": false,
-      "method": "POST",
-      "operation_id": "v1_transform_model_execution_reclaim_api_v1_transform_models__model_id__drafts__draft_id___revision__executions__execution_id__reclaim_post",
-      "path": "/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions/{execution_id}/reclaim",
-      "summary": "V1 Transform Model Execution Reclaim",
-      "tags": [
-        "v1 transform editor"
-      ]
-    },
-    {
-      "deprecated": false,
-      "method": "POST",
-      "operation_id": "v1_transform_model_execution_reconcile_api_v1_transform_models__model_id__drafts__draft_id___revision__executions__execution_id__reconcile_post",
-      "path": "/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions/{execution_id}/reconcile",
-      "summary": "V1 Transform Model Execution Reconcile",
-      "tags": [
-        "v1 transform editor"
-      ]
-    },
-    {
-      "deprecated": false,
-      "method": "GET",
-      "operation_id": "v1_transform_model_draft_handoff_api_v1_transform_models__model_id__drafts__draft_id___revision__handoff_get",
-      "path": "/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/handoff",
-      "summary": "V1 Transform Model Draft Handoff",
-      "tags": [
-        "v1 transform editor"
-      ]
-    },
-    {
-      "deprecated": false,
-      "method": "POST",
-      "operation_id": "v1_transform_model_draft_reclaim_api_v1_transform_models__model_id__drafts__draft_id___revision__reclaim_post",
-      "path": "/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/reclaim",
-      "summary": "V1 Transform Model Draft Reclaim",
-      "tags": [
-        "v1 transform editor"
-      ]
-    },
-    {
-      "deprecated": false,
-      "method": "GET",
       "operation_id": "v1_transform_model_source_api_v1_transform_models__model_id__source_get",
       "path": "/api/v1/transform/models/{model_id}/source",
       "summary": "V1 Transform Model Source",
       "tags": [
-        "v1 transform editor"
+        "v1 changes"
       ]
     },
     {

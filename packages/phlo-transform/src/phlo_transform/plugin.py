@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from pathlib import Path
+from typing import Any
 
 from phlo.capabilities import (
     AssetSpec,
@@ -71,12 +72,18 @@ class TransformProvider(TransformationProviderPlugin):
         return build_views
 
     def get_model_folders(self, project: Path) -> list[Path]:
-        """Return the native workspace, which holds only models and what describes them."""
+        """Return the native workspace's folders of models and of their checks."""
         from phlo_transform.settings import get_settings
         from phlo_transform.workspace import find_workspace
 
         workspace = find_workspace(project, get_settings(project))
-        return [workspace] if workspace else []
+        return [workspace / "transforms", workspace / "tests"] if workspace else []
+
+    def get_model_promotion(self) -> Any:
+        """Return how a query becomes a native model."""
+        from phlo_transform.query_models import QueryModels
+
+        return QueryModels()
 
     def get_cli_plugin(self) -> type:
         """Return the ``phlo transform`` command plugin."""

@@ -12,7 +12,7 @@ The 67 `/api/observatory` routes were removed in `0.20.0` ([ADR 0053](../archite
 
 The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`, `/api/loki` and the rest) were also removed in `0.20.0`; each is served under `/api/v1` under the v1 contract. [Unversioned route replacements](#unversioned-route-replacements) lists each one. The [stability policy](stability-policy.md) states the rules.
 
-## Endpoints (292)
+## Endpoints (290)
 
 | Method | Path | Summary | Tags |
 | --- | --- | --- | --- |
@@ -90,6 +90,20 @@ The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`
 | `GET` | `/api/v1/catalog/{subpath}` | V1 Catalog Proxy Read | `v1 catalog` |
 | `PATCH` | `/api/v1/catalog/{subpath}` | V1 Catalog Proxy Patch | `v1 catalog` |
 | `POST` | `/api/v1/catalog/{subpath}` | V1 Catalog Proxy Post | `v1 catalog` |
+| `GET` | `/api/v1/changes` | V1 Changes | `v1 changes` |
+| `POST` | `/api/v1/changes` | V1 Change Create | `v1 changes` |
+| `POST` | `/api/v1/changes/new-model` | V1 Change New Model | `v1 changes` |
+| `GET` | `/api/v1/changes/{change_id}` | V1 Change | `v1 changes` |
+| `PUT` | `/api/v1/changes/{change_id}` | V1 Change Edit | `v1 changes` |
+| `POST` | `/api/v1/changes/{change_id}/ask` | V1 Change Ask | `v1 changes` |
+| `POST` | `/api/v1/changes/{change_id}/comments` | V1 Change Comment | `v1 changes` |
+| `POST` | `/api/v1/changes/{change_id}/live` | V1 Change Live | `v1 changes` |
+| `POST` | `/api/v1/changes/{change_id}/review` | V1 Change Review | `v1 changes` |
+| `POST` | `/api/v1/changes/{change_id}/throw-away` | V1 Change Throw Away | `v1 changes` |
+| `DELETE` | `/api/v1/changes/{change_id}/tries/{name}` | V1 Change Try Delete | `v1 changes` |
+| `GET` | `/api/v1/changes/{change_id}/tries/{name}/rows` | V1 Change Try Rows | `v1 changes` |
+| `POST` | `/api/v1/changes/{change_id}/try` | V1 Change Try | `v1 changes` |
+| `POST` | `/api/v1/changes/{change_id}/undo` | V1 Change Undo | `v1 changes` |
 | `GET` | `/api/v1/config` | V1 Get Config | none |
 | `GET` | `/api/v1/connect` | V1 Connect Plan | `v1 connect` |
 | `POST` | `/api/v1/continuity/apply` | V1 Post Continuity Apply | `continuity` |
@@ -187,7 +201,6 @@ The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`
 | `GET` | `/api/v1/notebooks/kernels/{kernel_id}/variables` | V1 Notebook Kernel Variables | `v1 notebooks` |
 | `POST` | `/api/v1/notebooks/move` | V1 Notebook Move | `v1 notebooks` |
 | `GET` | `/api/v1/notebooks/outputs` | V1 Notebook Outputs | `v1 notebooks` |
-| `POST` | `/api/v1/notebooks/promote` | V1 Notebook Promote | `v1 notebooks` |
 | `GET` | `/api/v1/notebooks/runs` | V1 Notebook Runs | `v1 notebooks` |
 | `POST` | `/api/v1/notebooks/runs` | V1 Notebook Run Start | `v1 notebooks` |
 | `PUT` | `/api/v1/notebooks/schedule` | V1 Notebook Schedule | `v1 notebooks` |
@@ -273,22 +286,7 @@ The 39 routes of the other unversioned families (`/api/authoring`, `/api/config`
 | `GET` | `/api/v1/tables/{table_name}/schema-history` | V1 Table Schema History | `v1 assets` |
 | `GET` | `/api/v1/tables/{table_name}/snapshots` | V1 Table Snapshots | `v1 assets` |
 | `GET` | `/api/v1/transform` | V1 Transform | `v1 assets` |
-| `GET` | `/api/v1/transform/models/{model_id}/drafts` | V1 Transform Model Drafts | `v1 transform editor` |
-| `POST` | `/api/v1/transform/models/{model_id}/drafts` | V1 Transform Model Draft Save | `v1 transform editor` |
-| `GET` | `/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}` | V1 Transform Model Draft | `v1 transform editor` |
-| `POST` | `/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/archive` | V1 Transform Model Draft Archive | `v1 transform editor` |
-| `GET` | `/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/compare` | V1 Transform Model Draft Compare | `v1 transform editor` |
-| `POST` | `/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/compile` | V1 Transform Model Compile | `v1 transform editor` |
-| `GET` | `/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions` | V1 Transform Model Executions | `v1 transform editor` |
-| `POST` | `/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions` | V1 Transform Model Execute | `v1 transform editor` |
-| `GET` | `/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions/{execution_id}` | V1 Transform Model Execution | `v1 transform editor` |
-| `POST` | `/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions/{execution_id}/archive` | V1 Transform Model Execution Archive | `v1 transform editor` |
-| `GET` | `/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions/{execution_id}/preview` | V1 Transform Model Execution Preview | `v1 transform editor` |
-| `POST` | `/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions/{execution_id}/reclaim` | V1 Transform Model Execution Reclaim | `v1 transform editor` |
-| `POST` | `/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions/{execution_id}/reconcile` | V1 Transform Model Execution Reconcile | `v1 transform editor` |
-| `GET` | `/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/handoff` | V1 Transform Model Draft Handoff | `v1 transform editor` |
-| `POST` | `/api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/reclaim` | V1 Transform Model Draft Reclaim | `v1 transform editor` |
-| `GET` | `/api/v1/transform/models/{model_id}/source` | V1 Transform Model Source | `v1 transform editor` |
+| `GET` | `/api/v1/transform/models/{model_id}/source` | V1 Transform Model Source | `v1 changes` |
 | `POST` | `/api/v1/trino/query-completed` | V1 Trino Query Completed | `v1 usage` |
 | `GET` | `/api/v1/uploads/csv` | V1 Csv Upload List | `v1 CSV uploads` |
 | `POST` | `/api/v1/uploads/csv` | V1 Csv Upload | `v1 CSV uploads` |

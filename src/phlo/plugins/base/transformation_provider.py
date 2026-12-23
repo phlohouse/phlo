@@ -108,7 +108,7 @@ class TransformationProviderPlugin(Plugin, ABC):
         return []
 
     def get_model_promotion(self) -> Any | None:
-        """Return how notebook queries become this provider's models, or None.
+        """Return how a query becomes this provider's models, or None.
 
         The object follows ``phlo.capabilities.model_promotion.ModelPromotion``.
         """

@@ -123,7 +123,7 @@ export PHLO_API_TOKENS='{
 |---|---|---|
 | `lakehouse:read` | Read-only inspection | status, logs, traces, assets, schemas, queries |
 | `lakehouse:operate` | Data-plane mutations | materialize, retry, cancel, backfill, schedules, branches, held runs, incidents |
-| `project:write` | Project filesystem authoring | create workflow, validate workflow/schema, lint project, model drafts |
+| `project:write` | Project filesystem authoring | create workflow, validate workflow/schema, lint project, changes to models |
 | `admin` | All scoped operations | operator break-glass and local automation |
 
 Mutation routes also enforce per-subject rate limits, write JSONL audit records to `.phlo/audit/operations.jsonl`, and honour idempotency keys for repeat-safe operation replay.

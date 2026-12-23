@@ -85,7 +85,7 @@ class PhloApiClient:
 
     def change(
         self,
-        method: Literal["POST", "PATCH", "DELETE"],
+        method: Literal["POST", "PUT", "PATCH", "DELETE"],
         path: str,
         env: Environment,
         *,

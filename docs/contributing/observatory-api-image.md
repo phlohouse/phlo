@@ -56,10 +56,8 @@ Installing the API extra alone does not declare models in Dagster. Discovery
 and draft storage do not require a configured query endpoint; compilation and
 preview do.
 
-`phlo services init` and `start` prepare four private authoring directories:
-`.phlo/uploads`, `.phlo/editors` (drafts of editors that packages add, such as
-phlo-transform's), `contracts/uploads`, and
-`workflows/uploads`. They also prepare `inbox` and `workflows/files`, which hold
+`phlo services init` and `start` prepare three private authoring directories:
+`.phlo/uploads`, `contracts/uploads`, and `workflows/uploads`. They also prepare `inbox` and `workflows/files`, which hold
 the CSV files of tables made in Observatory and the description of each table.
 Those two are project source, so anyone who can read the project can read them.
 The API mounts only these subtrees writable in addition to

@@ -92,7 +92,7 @@ class NewHostJob(WireModel):
     details: dict[str, Any] = Field(default_factory=dict)
 
 
-def _wire(job: store.Job) -> dict[str, Any]:
+def job_wire(job: store.Job) -> dict[str, Any]:
     try:
         title = kind_of(job.kind).title
     except UnknownHostJob:
@@ -147,14 +147,12 @@ async def v1_host_jobs(
             "running": bool(state and state.is_there),
             "version": state.version if state else None,
         },
-        "items": [_wire(job) for job in jobs],
+        "items": [job_wire(job) for job in jobs],
     }
 
 
-@router.post("/host-jobs", response_model=HostJob, status_code=202)
-async def v1_host_job_ask(request: Request, body: NewHostJob) -> dict[str, Any]:
-    """Ask the host for something on the list. It starts within a second or so."""
-    auth = require_scope(request, "admin")
+async def ask_host(auth: dict[str, Any], kind: str, details: dict[str, Any]) -> dict[str, Any]:
+    """Ask the host for something on the list, for someone who may."""
     enforce_rate_limit(auth["subject"], "host_jobs.ask")
     root = project_root()
     state = await asyncio.to_thread(store.helper_state, root)
@@ -165,7 +163,7 @@ async def v1_host_job_ask(request: Request, body: NewHostJob) -> dict[str, Any]:
             "Run `phlo helper start` there, then try again."
         )
     try:
-        job = await asyncio.to_thread(store.ask, root, body.kind, body.details, auth["subject"])
+        job = await asyncio.to_thread(store.ask, root, kind, details, auth["subject"])
     except UnknownHostJob as exc:
         raise UnprocessableInputError(str(exc)) from exc
     audit_operation(
@@ -175,7 +173,13 @@ async def v1_host_job_ask(request: Request, body: NewHostJob) -> dict[str, Any]:
         auth=auth,
         payload=job.details,
     )
-    return _wire(job)
+    return job_wire(job)
+
+
+@router.post("/host-jobs", response_model=HostJob, status_code=202)
+async def v1_host_job_ask(request: Request, body: NewHostJob) -> dict[str, Any]:
+    """Ask the host for something on the list. It starts within a second or so."""
+    return await ask_host(require_scope(request, "admin"), body.kind, body.details)
 
 
 @router.get("/host-jobs/{job_id}", response_model=HostJobWithLines)
@@ -188,4 +192,4 @@ async def v1_host_job(
     job = await asyncio.to_thread(store.find, root, job_id) if _ID.fullmatch(job_id) else None
     if job is None:
         raise NotFoundError("There is no such request.")
-    return {**_wire(job), "lines": await asyncio.to_thread(store.lines, root, job.id, last)}
+    return {**job_wire(job), "lines": await asyncio.to_thread(store.lines, root, job.id, last)}

@@ -1,7 +1,7 @@
-"""Commit notebooks (and models promoted from them) to the project's git repository.
+"""Commit notebooks to the project's git repository.
 
-Opt-in with ``PHLO_NOTEBOOK_GIT_COMMIT=1``. Only notebook files and models
-promoted from notebooks (in the transformation provider's notebooks folder) can be committed, only those paths go into the commit
+Opt-in with ``PHLO_NOTEBOOK_GIT_COMMIT=1``. Only notebook files can be
+committed, only those paths go into the commit
 (anything else already staged is left alone), and never on a protected branch
 or a detached HEAD. The commit's author is the signed-in person; the committer
 and any signing follow the repository's own git configuration (the author also
@@ -15,17 +15,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from phlo.capabilities.model_promotion import active_model_promotion
-
 from phlo_api import notebook_files as files
-
-_PROMOTED_NAME = re.compile(r"^[a-z_][a-z0-9_]{0,63}\.[a-z]{1,8}$")
-
-
-def promoted_dir(project: Path) -> str | None:
-    """The folder models promoted from notebooks go to, or None when there is none."""
-    found = active_model_promotion(project)
-    return found.directory if found is not None else None
 
 
 class GitUnavailable(RuntimeError):
@@ -66,16 +56,12 @@ async def _git(project: Path, *args: str, timeout: float = 30) -> str:
     return out.decode(errors="replace")
 
 
-def allowed_path(path: str, models_dir: str | None) -> str:
+def allowed_path(path: str) -> str:
     """A project-relative path that may be committed from Observatory."""
     clean = PurePosixPath(path).as_posix()
     if clean.startswith(f"{files.NOTEBOOK_DIR}/"):
         files.resolve_notebook_path(Path("/"), clean[len(files.NOTEBOOK_DIR) + 1 :])
         return clean
-    if models_dir is not None:
-        parent, _, name = clean.rpartition("/")
-        if parent == models_dir and _PROMOTED_NAME.fullmatch(name):
-            return clean
     raise GitRefused(f"{path} cannot be committed from Observatory.")
 
 
@@ -90,7 +76,6 @@ async def status(project: Path, protected: set[str]) -> GitStatus:
         "--untracked-files=all",
         "--",
         files.NOTEBOOK_DIR,
-        *([models_dir] if (models_dir := promoted_dir(project)) else []),
     )
     prefix = (await _git(project, "rev-parse", "--show-prefix")).strip()
     changed = []
@@ -137,8 +122,7 @@ async def commit(
     """Commit exactly ``paths`` and return ``(branch, commit sha)``."""
     if not paths:
         raise GitRefused("Choose at least one file to commit.")
-    models_dir = promoted_dir(project)
-    targets = sorted({allowed_path(path, models_dir) for path in paths})
+    targets = sorted({allowed_path(path) for path in paths})
     current = await status(project, protected)
     if current.branch is None:
         raise GitRefused("The project is on a detached HEAD. Check out a branch first.")
