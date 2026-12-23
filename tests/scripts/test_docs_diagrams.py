@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 from xml.etree import ElementTree
 
 import pytest
 
-from scripts.docs_diagrams import __main__ as command
-from scripts.docs_diagrams.canvas import WIDTH, Diagram
-from scripts.docs_diagrams.drawings import DRAWINGS
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+
+from docs_diagrams import __main__ as command  # noqa: E402
+from docs_diagrams.canvas import WIDTH, Diagram  # noqa: E402
+from docs_diagrams.drawings import DRAWINGS  # noqa: E402
 
 SVG = "{http://www.w3.org/2000/svg}"
 
