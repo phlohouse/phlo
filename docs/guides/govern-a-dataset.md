@@ -81,5 +81,5 @@ In Observatory, at `http://localhost:3001`, open the table. It now shows the own
 ## Related
 
 - [Governance and datasets](../concepts/governance-and-datasets.md)
-- [Auth and access](../reference/auth-and-access.md)
+- [Sign-in and permissions](../reference/auth-and-access.md)
 - [Configuration tenant scope](../reference/configuration.md#tenant-scope)

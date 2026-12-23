@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -271,7 +272,7 @@ def test_migrated_settings_inventory_is_complete() -> None:
         name
         for row in markdown.splitlines()
         if row.startswith("| `")
-        for name in json.loads(row.split("|")[2].strip().strip("`"))
+        for name in re.findall(r"`([^`]+)`", row.split("|")[1])
     }
     assert not supported - markdown_names
 

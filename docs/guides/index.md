@@ -21,7 +21,7 @@ If you have not used Phlo before, these pages are the wrong place to start. Take
 | I want to | Guide |
 | --- | --- |
 | Stop bad rows | [Add quality checks](add-quality-checks.md) |
-| Build tables with SQL | [Phlo Transform](transform-with-phlo-transform.md) on a puddle or a pond, [dbt](transform-with-dbt.md) on a lake |
+| Build tables with SQL | [Phlo Transform](transform-with-phlo-transform.md), which a puddle and a pond start with, or [dbt](transform-with-dbt.md), which a lake starts with. Both work on every stack |
 | Bring my dbt project | [Adopt a dbt project](adopt-a-dbt-project.md) |
 | See what a change to a model does, before it is live | [In a terminal](try-a-model-change.md), [in the browser](change-a-model.md) |
 | Add, rename or drop a column | [Evolve a schema](evolve-a-schema.md) |

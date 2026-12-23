@@ -20,14 +20,14 @@ description: "{description}"
 #
 # api:
 #   authorization:
-#     backend: opa
+#     backend: default
 #     mode: required
 #   audit: true  # opt in to durable, signed audit of API access decisions
 #
 # services:
 #   phlo-api:
 #     authorization:
-#       backend: opa
+#       backend: default
 #       mode: required
 #
 # Project capability defaults:

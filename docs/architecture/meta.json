@@ -3,6 +3,8 @@
   "pages": [
     "index",
     "service-topology",
+    "write-audit-publish",
+    "operation-journal",
     "regulated-surface-inventory",
     "decisions/index"
   ]

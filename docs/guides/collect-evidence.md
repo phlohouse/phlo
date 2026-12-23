@@ -25,7 +25,7 @@ uv run phlo audit tail --limit 20
 
 The first command shows the last hour, the second the last 20 records. Add `--operation` with a name to see only one kind. The records are in `.phlo/audit/operations.jsonl`.
 
-To also record who ran which SQL query, turn on the [Trino query audit log](../reference/configuration.md#trino-query-audit-log). Then read it with `uv run phlo audit queries --user <name> --since 7d`.
+To also record who ran which SQL query, turn on the [Trino query audit log](../reference/trino-settings.md#trino-query-audit-log). Then read it with `uv run phlo audit queries --user <name> --since 7d`.
 
 ## 3. Make one signed file
 
@@ -57,4 +57,4 @@ The command fails if anything in the file was changed, or if the key is a differ
 
 - [Evidence, audit, and compliance](../concepts/evidence-audit-and-compliance.md)
 - [Run in production](run-in-production.md#which-versions-are-supported)
-- [Auth and access](../reference/auth-and-access.md)
+- [Sign-in and permissions](../reference/auth-and-access.md)

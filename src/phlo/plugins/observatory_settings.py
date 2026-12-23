@@ -44,7 +44,7 @@ class ObservatoryDatabaseSettings(BaseConfig):
     observatory_settings_db_url: str | None = Field(
         default=None,
         validation_alias=AliasChoices("PHLO_OBSERVATORY_SETTINGS_DB_URL"),
-        description="PostgreSQL DSN override shared by Observatory UI and settings storage. Default absent; storage resolves its database fallback at use.",
+        description="PostgreSQL address for Observatory's settings. Without it, Phlo uses the project's database.",
     )
 
 
@@ -59,7 +59,7 @@ class ObservatorySettingsStorageConfig(ObservatoryDatabaseSettings, BaseConfig):
     observatory_settings_backend: Literal["postgres", "memory"] = Field(
         default="postgres",
         validation_alias=AliasChoices("PHLO_OBSERVATORY_SETTINGS_BACKEND"),
-        description="Settings storage backend: 'postgres' (durable, default) or 'memory' (dev/test only)",
+        description="Where Observatory keeps its settings: postgres, or memory for tests, which forgets them.",
     )
 
 

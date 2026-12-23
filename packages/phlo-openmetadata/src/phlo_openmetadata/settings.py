@@ -37,7 +37,7 @@ class OpenMetadataProcessSettings(BaseSettings):
     postgres_mart_schema: str = Field(
         "marts",
         validation_alias="PHLO_POSTGRES_MART_SCHEMA",
-        description="Publish-event schema fallback for unqualified table names; explicit empty string is preserved.",
+        description="The schema of a published table whose name does not say one.",
     )
 
 

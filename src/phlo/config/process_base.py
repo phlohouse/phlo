@@ -77,5 +77,5 @@ class ProjectRootProcessSettings(ProcessOverrides):
     phlo_project_path: str | None = Field(
         None,
         validation_alias="PHLO_PROJECT_PATH",
-        description="Process project-root override. Otherwise use the caller's root or working directory; API deployment defaults may use /app/project.",
+        description="The project's folder. Without it, the folder you are in.",
     )

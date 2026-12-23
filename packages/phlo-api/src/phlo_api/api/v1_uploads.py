@@ -406,6 +406,7 @@ def _audit(auth: dict[str, Any], record: CsvUpload, operation: str) -> None:
 def v1_csv_upload_list(
     request: Request, env: Environment = Query(), include_archived: bool = False
 ) -> CsvUploadPage:
+    """List the CSV files that people uploaded."""
     _target(request, env, allowed_query=frozenset({"env", "include_archived"}))
     principal = get_request_principal(request)
     if principal is None:
@@ -425,7 +426,7 @@ def v1_csv_upload_list(
 async def v1_csv_upload_archive(
     request: Request, upload_id: str, payload: UploadArchive, env: Environment = Query()
 ) -> CsvUpload:
-    """Hide or restore evidence; never remove workflow inputs or mutation fences."""
+    """Put an uploaded CSV file away, or bring it back."""
     _target(request, env)
     auth = _upload_auth(request)
     async with _UPLOAD_LOCK:
@@ -477,6 +478,7 @@ def upload_filename(request: Request) -> str:
 
 @router.post("/uploads/csv", response_model=CsvUploadView, status_code=201)
 async def v1_csv_upload(request: Request, env: Environment = Query()) -> CsvUploadView:
+    """Upload a CSV file."""
     _target(request, env)
     auth = _upload_auth(request)
     enforce_rate_limit(auth["subject"], "csv_upload")
@@ -546,7 +548,7 @@ async def keep_upload(
 async def v1_csv_upload_reclaim(
     request: Request, upload_id: str, payload: UploadReclaim, env: Environment = Query()
 ) -> CsvUpload:
-    """Dispose only archived local CSV bytes, retaining receipts and operation fences."""
+    """Delete the contents of a CSV file that was put away, and keep its record."""
     from phlo_api.api import v1_upload_ingestion as ingestion
 
     _target(request, env)
@@ -622,6 +624,7 @@ async def v1_csv_upload_reclaim(
 def v1_csv_upload_detail(
     request: Request, upload_id: str, env: Environment = Query()
 ) -> CsvUploadView:
+    """Describe one uploaded CSV file: its columns and problems."""
     _target(request, env)
     record = _record(request, env, upload_id)
     return _view(record, _verified_bytes(record))
@@ -631,6 +634,7 @@ def v1_csv_upload_detail(
 def v1_csv_upload_review(
     request: Request, upload_id: str, payload: ColumnReview, env: Environment = Query()
 ) -> CsvUploadView:
+    """Correct the names and types of a CSV file's columns."""
     _target(request, env)
     auth = _upload_auth(request)
     record = _record(request, env, upload_id)

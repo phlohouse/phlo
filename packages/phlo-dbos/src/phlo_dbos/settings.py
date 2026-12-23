@@ -16,19 +16,17 @@ class DbosSettings(BaseConfig):
     phlo_dbos_database_url: str = Field(
         default="",
         description=(
-            "Database that keeps runs, their finished steps and schedules, for example "
-            "postgresql://user:password@host/phlo_runs. Empty means a SQLite file at "
-            ".phlo/dbos/runs.sqlite in the project."
+            "Database that keeps runs and schedules, for example postgresql://user:password@host/phlo_runs. Without it, a file in the project: .phlo/dbos/runs.sqlite."
         ),
     )
     phlo_dbos_max_concurrency: int = Field(
-        default=8, ge=1, description="Assets one launch runs at the same time"
+        default=8, ge=1, description="How many assets one run builds at the same time."
     )
     phlo_dbos_max_launches: int = Field(
-        default=4, ge=1, description="Launches phlo worker runs at the same time"
+        default=4, ge=1, description="How many runs go at the same time."
     )
     phlo_dbos_history_days: int = Field(
-        default=90, ge=1, description="Days finished runs are kept in the run database"
+        default=90, ge=1, description="How many days finished runs are kept."
     )
 
     _root: Path = PrivateAttr(default=Path())
@@ -56,12 +54,12 @@ class DbosProcessSettings(ProcessOverrides):
     phlo_dbos_in_worker: bool = Field(
         False,
         validation_alias="PHLO_DBOS_IN_WORKER",
-        description="Set in the dbos-worker container, where phlo commands run what they are asked to instead of handing it over; default false.",
+        description="Set by Phlo inside the container that runs your assets.",
     )
     phlo_dbos_launched_by: str | None = Field(
         None,
         validation_alias="PHLO_DBOS_LAUNCHED_BY",
-        description="Who ran `phlo materialize` on the host, passed to the command in the dbos-worker container; no default.",
+        description="Set by Phlo: who typed `phlo materialize`.",
     )
 
 

@@ -2,7 +2,7 @@
 
 Complete lakehouse examples live in [`lakehouses/`](lakehouses/). Each project owns its environment and runtime state. Open the [documentation catalogue](../docs/guides/choose-your-stack.md#complete-projects) to choose by use case, or read [`lakehouses/catalog.json`](lakehouses/catalog.json) for machine-readable discovery.
 
-[`online-shop/`](online-shop/) is the finished project of the [Learn course](../docs/learn/index.md). It needs no Docker.
+[`online-shop/`](online-shop/) is the finished project of the [course](../docs/learn/index.md). It needs no Docker.
 
 For a focused runnable demonstration of bounded extraction and historical replay,
 see [`data_intervals.py`](data_intervals.py) and the [data interval guide](../docs/guides/data-intervals.md).

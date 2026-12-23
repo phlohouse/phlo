@@ -81,7 +81,9 @@ class TrinoPublishingSettings(BaseConfig):
     postgres_mart_schema is the default PostgreSQL schema for published marts.
     """
 
-    postgres_mart_schema: str = Field(default="marts", description="Default mart schema")
+    postgres_mart_schema: str = Field(
+        default="marts", description="The schema that published tables go to."
+    )
 
 
 @dataclass(frozen=True)

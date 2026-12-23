@@ -47,7 +47,7 @@ class TrinoSettings(BaseConfig):
     trino_catalog: str = Field(default="iceberg", description="Trino catalog name for Iceberg")
     trino_default_ref: str = Field(
         default="main",
-        description="Default branch/tag suffix",
+        description="The branch that Trino reads.",
     )
     # Query sign-in (query_auth in phlo.yaml). A service of the stack gets its own
     # identity as TRINO_USER and TRINO_PASSWORD; the phlo CLI on the host signs in
@@ -55,8 +55,10 @@ class TrinoSettings(BaseConfig):
     phlo_query_auth: bool = Field(
         default=False, description="Trino accepts only signed-in identities"
     )
-    trino_user: str | None = Field(default=None, description="Identity this process signs in as")
-    trino_password: SecretStr | None = Field(default=None, description="That identity's password")
+    trino_user: str | None = Field(
+        default=None, description="The user that Phlo signs in to Trino as."
+    )
+    trino_password: SecretStr | None = Field(default=None, description="Password of TRINO_USER.")
     trino_admin_password: SecretStr | None = Field(
         default=None, description="Password of the admin identity, for the phlo CLI"
     )

@@ -1,6 +1,7 @@
 """Exercise the repository's Markdown-link and ADR-index checks."""
 
 import importlib.util
+import json
 from pathlib import Path
 
 import pytest
@@ -153,3 +154,19 @@ def test_missing_images_are_reported(tmp_path: Path, monkeypatch: pytest.MonkeyP
     (tmp_path / "images" / "missing.svg").write_text("<svg/>", encoding="utf-8")
 
     assert check_markdown_links.main() == 0
+
+
+def test_every_phlo_yaml_key_is_documented() -> None:
+    from phlo.config_schema import ProjectConfig
+
+    page = (ROOT / "docs/reference/configuration.md").read_text()
+    names = {field.alias or name for name, field in ProjectConfig.model_fields.items()}
+    assert not {name for name in names if f"`{name}" not in page}
+
+
+def test_every_reference_page_is_in_the_menu_and_on_the_front_page() -> None:
+    reference = ROOT / "docs/reference"
+    pages = {path.stem for path in reference.glob("*.md")}
+    assert pages == set(json.loads((reference / "meta.json").read_text())["pages"])
+    front = (reference / "index.md").read_text()
+    assert not {page for page in pages - {"index"} if f"({page}.md)" not in front}

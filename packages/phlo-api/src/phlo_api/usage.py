@@ -273,7 +273,7 @@ def _save_event(
 
 @router.post("/trino/query-completed", status_code=202)
 async def v1_trino_query_completed(request: Request) -> dict[str, int]:
-    """Accept only a pinned Trino coordinator's bounded completion evidence."""
+    """Take a report of a finished query from Trino. Only Trino calls this."""
     source_ids = request.query_params.getlist("source_id")
     if len(source_ids) != 1:
         raise HTTPException(status_code=422, detail="Provide one Trino source_id.")

@@ -394,6 +394,7 @@ async def _state() -> dict[str, Any]:
 
 @router.get("/staging/promotions", name="v1_staging_promotions", response_model=PromotionHistory)
 async def promotions(request: Request, env: StagingEnvironment) -> dict[str, Any]:
+    """List the promotions from staging to production."""
     _promotion_target(request, env)
     require_scope(request, "lakehouse:read")
     return {
@@ -406,6 +407,7 @@ async def promotions(request: Request, env: StagingEnvironment) -> dict[str, Any
     "/staging/promotions/candidate", name="v1_staging_candidate", response_model=PromotionCandidate
 )
 async def candidate(request: Request, env: StagingEnvironment) -> dict[str, Any]:
+    """Say what would be promoted from staging."""
     _promotion_target(request, env)
     require_scope(request, "lakehouse:read")
     state = await _state()
@@ -630,6 +632,7 @@ async def checks(
     env: StagingEnvironment,
     idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
 ) -> dict[str, Any]:
+    """Run the checks on what would be promoted."""
     environment_target = _promotion_target(request, env)
     auth = require_scope(request, "lakehouse:operate")
     state = await _state()
@@ -708,6 +711,7 @@ async def resync(
     env: StagingEnvironment,
     idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
 ) -> dict[str, Any]:
+    """Bring staging back in line with production."""
     auth = require_scope(request, "lakehouse:operate")
     _promotion_target(request, env)
     _, _, prod_ref, staging_ref, _ = _configured()
@@ -765,6 +769,7 @@ async def promote(
     env: StagingEnvironment,
     idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
 ) -> dict[str, Any]:
+    """Promote what is in staging to production."""
     _promotion_target(request, env)
     auth = require_scope(request, "project:write")
     principal = get_request_principal(request)

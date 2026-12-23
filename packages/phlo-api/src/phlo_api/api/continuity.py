@@ -169,7 +169,7 @@ def _reject_unsupported(operation: str) -> HTTPException:
 
 @router.get("/operations")
 def list_continuity_operations(http_request: Request) -> dict[str, Any]:
-    """List the supported continuity operations, one per landed family (read-only)."""
+    """List the maintenance that can be planned here, and what cannot."""
     require_scope(http_request, "lakehouse:read")
     return {
         "operations": list(_INVENTORY_OPERATIONS),
@@ -182,7 +182,7 @@ def list_continuity_operations(http_request: Request) -> dict[str, Any]:
 
 @router.post("/plan")
 def post_continuity_plan(request: ContinuityPlanRequest, http_request: Request) -> dict[str, Any]:
-    """Return an immutable, target-bound dry-run plan (read-only, no mutation)."""
+    """Say what maintenance of one table would do, without doing it."""
     require_scope(http_request, "lakehouse:read")
     try:
         return _plan_operation(request)
@@ -279,7 +279,7 @@ def _maintenance_execution(
 
 @router.post("/apply")
 def post_continuity_apply(request: ContinuityApplyRequest, http_request: Request) -> dict[str, Any]:
-    """Apply one confirmed, authorized, idempotent continuity operation.
+    """Carry out table maintenance that you planned and confirmed.
 
     Every guard runs before any provider invocation: operation allow-list,
     confirmation-token match, idempotency-key binding, and the durable journal
@@ -335,7 +335,7 @@ def post_continuity_apply(request: ContinuityApplyRequest, http_request: Request
 
 @router.get("/verifications/{operation_id:path}")
 def get_continuity_verification(operation_id: str, http_request: Request) -> dict[str, Any]:
-    """Resolve one durable evidence handle to its canonical journal state.
+    """Read the recorded result of maintenance.
 
     Restart-safe: the handle reads the durable operation journal, so the result
     survives process restarts. An ``unknown`` post-submission outcome is

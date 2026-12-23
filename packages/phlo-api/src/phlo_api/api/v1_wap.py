@@ -313,6 +313,7 @@ async def _runs(request: Request, env: Environment) -> WapRunPage:
 
 @router.get("/wap/runs", response_model=WapRunPage)
 async def v1_wap_runs(request: Request, env: Environment = Query()) -> WapRunPage:
+    """List the runs that check rows on a branch before they are published."""
     require_scope(request, "lakehouse:read")
     return await _runs(request, env)
 

@@ -133,7 +133,7 @@ def _rejected(error: PhloApiError) -> MutationRejected:
     "/admin/packages/{package_name}/install-plan", response_model=PackageInstallPlanResponse
 )
 def v1_package_install_plan(request: Request, package_name: str) -> PackageInstallPlanResponse:
-    """Plan a trusted package installation without running the installer."""
+    """Say what installing a package would change, without installing it."""
     require_scope(request, "admin")
     package = _trusted_package(package_name)
     plan = PackageInstallPlan(
@@ -153,7 +153,7 @@ def v1_package_install_plan(request: Request, package_name: str) -> PackageInsta
 def v1_package_install(
     request: Request, package_name: str, payload: PackageInstallApply
 ) -> dict[str, Any]:
-    """Apply one confirmed, still-current package installation plan."""
+    """Install a package, following a plan that you confirmed."""
     auth = require_scope(request, "admin")
     enforce_rate_limit(auth["subject"], "install_package")
     plan = payload.plan

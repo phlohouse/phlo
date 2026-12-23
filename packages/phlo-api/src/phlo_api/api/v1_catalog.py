@@ -222,7 +222,7 @@ def _async_client(timeout: float = 15.0) -> httpx.AsyncClient:
 
 @router.get("/catalog/status", response_model=CatalogStatusResponse)
 async def v1_catalog_status() -> CatalogStatusResponse:
-    """Report whether the phlo-catalog service is configured and healthy."""
+    """Say whether phlo-catalog is set up and healthy."""
     base = _catalog_base_url()
     if not base:
         return CatalogStatusResponse(enabled=False, status="unconfigured")
@@ -330,59 +330,59 @@ async def _proxy(request: Request, subpath: str) -> Response:
 
 @router.get("/catalog/assets", response_model=CatalogSearchResponse)
 async def v1_catalog_search_assets(request: Request) -> Response:
-    """Proxy faceted asset search to phlo-catalog."""
+    """Search the assets in phlo-catalog."""
     return await _proxy(request, "assets")
 
 
 @router.get("/catalog/assets/{asset_id}", response_model=CatalogAssetDetail)
 async def v1_catalog_get_asset(request: Request, asset_id: str) -> Response:
-    """Proxy asset detail lookup to phlo-catalog."""
+    """Read one asset from phlo-catalog."""
     return await _proxy(request, f"assets/{asset_id}")
 
 
 @router.patch("/catalog/assets/{asset_id}", response_model=CatalogAssetDetail)
 async def v1_catalog_patch_asset(request: Request, asset_id: str) -> Response:
-    """Proxy human metadata edits to phlo-catalog."""
+    """Change the description, owner or tags of one asset in phlo-catalog."""
     return await _proxy(request, f"assets/{asset_id}")
 
 
 @router.get("/catalog/assets/{asset_id}/lineage", response_model=CatalogLineageGraph)
 async def v1_catalog_get_lineage(request: Request, asset_id: str) -> Response:
-    """Proxy asset lineage traversal to phlo-catalog."""
+    """Read the lineage of one asset from phlo-catalog."""
     return await _proxy(request, f"assets/{asset_id}/lineage")
 
 
 @router.get("/catalog/changes", response_model=list[CatalogChangeRecord])
 async def v1_catalog_list_changes(request: Request) -> Response:
-    """Proxy change history lookup to phlo-catalog."""
+    """List the latest changes in phlo-catalog."""
     return await _proxy(request, "changes")
 
 
 @router.get("/catalog/terms/tree", response_model=list[CatalogTermTreeNode])
 async def v1_catalog_term_tree(request: Request) -> Response:
-    """Proxy glossary term tree lookup to phlo-catalog."""
+    """Read the glossary of phlo-catalog."""
     return await _proxy(request, "terms/tree")
 
 
 @router.get("/catalog/{subpath:path}", response_model=Any)
 async def v1_catalog_proxy_read(request: Request, subpath: str) -> Response:
-    """Proxy remaining read requests under ``/api/v1/catalog/*`` to phlo-catalog."""
+    """Pass any other read request on to phlo-catalog."""
     return await _proxy(request, subpath)
 
 
 @router.post("/catalog/{subpath:path}", response_model=Any)
 async def v1_catalog_proxy_post(request: Request, subpath: str) -> Response:
-    """Proxy POST requests under ``/api/v1/catalog/*`` to phlo-catalog."""
+    """Pass any other create request on to phlo-catalog."""
     return await _proxy(request, subpath)
 
 
 @router.patch("/catalog/{subpath:path}", response_model=Any)
 async def v1_catalog_proxy_patch(request: Request, subpath: str) -> Response:
-    """Proxy PATCH requests under ``/api/v1/catalog/*`` to phlo-catalog."""
+    """Pass any other change request on to phlo-catalog."""
     return await _proxy(request, subpath)
 
 
 @router.delete("/catalog/{subpath:path}", response_model=Any)
 async def v1_catalog_proxy_delete(request: Request, subpath: str) -> Response:
-    """Proxy DELETE requests under ``/api/v1/catalog/*`` to phlo-catalog."""
+    """Pass any other delete request on to phlo-catalog."""
     return await _proxy(request, subpath)

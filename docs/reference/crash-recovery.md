@@ -1,6 +1,6 @@
 # Crash recovery
 
-Phlo is tested every night for what happens when a service dies in the middle of a write or a publish. The test kills a service at a key point on a live stack, restarts it and checks the data. It runs the default `lakehouse` stack (Iceberg on MinIO, Nessie, Trino, PostgreSQL and Dagster) in a fresh `phlo init` project.
+Phlo is tested every night for what happens when a service dies in the middle of a write or a publish. The test kills a service at a key point on a live stack, restarts it and checks the data. It runs the default stack, a lake (Iceberg on MinIO, Nessie, Trino, PostgreSQL and Dagster) in a fresh `phlo init` project.
 
 The test is [`crash_recovery.py`](../../scripts/benchmarks/crash_recovery.py). It runs nightly, on demand from the **Crash recovery** workflow, and on pull requests that change it. It takes about half an hour, so it does not run on every pull request.
 

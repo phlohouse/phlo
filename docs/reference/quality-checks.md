@@ -1,232 +1,207 @@
-# Quality checks reference
+# Quality checks
 
-Quality checks return `QualityCheckResult` values with a pass state, metric name, metric value, metadata, and an optional failure message. A check can be blocking or advisory through its surrounding provider contract.
+Every check you can attach to a table, with its options. [Add quality checks](../guides/add-quality-checks.md) shows how to write and run your first one, and [Data quality](../concepts/data-quality.md) explains what to check.
 
-## NullCheck
+There are two ways to write a check:
 
-| Field | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `columns` | `list[str]` | required | Columns checked for null values. |
-| `allow_threshold` | `float` | `0.0` | Maximum null fraction. |
+| Way | Use it when |
+| --- | --- |
+| **Rules**, with `@phlo.quality.rules` | A rule in the first table below says what you need. Start here. |
+| **Check classes**, with `@phlo.quality.pandera` | You need more: allow a few bad rows, match a pattern, write SQL, or compare two tables row by row. |
 
-## RangeCheck
+## Rules
 
-| Field | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `column` | `str` | required | Numeric column. |
-| `min_value` | `float \| None` | `None` | Inclusive lower bound. |
-| `max_value` | `float \| None` | `None` | Inclusive upper bound. |
-| `allow_threshold` | `float` | `0.0` | Maximum violating fraction. |
+```python
+import phlo
 
-## FreshnessCheck
 
-| Field | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `timestamp_column` | `str` | required | Timestamp column. |
-| `max_age_hours` | `float` | required | Maximum age. |
-| `reference_time` | `datetime \| None` | `None` | Reference time for evaluation. |
-| `require_timestamps` | `bool` | `False` | Fail when no usable timestamp exists, including an empty query result. Interpret naive data timestamps as UTC. |
+@phlo.quality.rules(
+    table="raw.orders",
+    rules=[
+        phlo.not_null("order_id"),
+        phlo.unique("order_id"),
+        phlo.accepted_values("status", ["open", "closed"]),
+    ],
+)
+def orders_are_valid() -> None: ...
+```
 
-Freshness compares the newest parseable timestamp with the reference time.
-The age limit is inclusive. Without a reference, the check uses the current
-clock. Legacy checks permit a column containing no usable timestamps.
-Missing columns fail in both modes.
+| Rule | Passes when |
+| --- | --- |
+| `not_null("a", "b")` | None of these columns has an empty value. |
+| `unique("a", "b")` | No two rows have the same values in all of these columns. |
+| `grain("a", "b")` | The same as `unique`, and none of the columns is empty. |
+| `accepted_values("a", [...])` | Every value is in the list. |
+| `range_between("a", min_value=0, max_value=10)` | Every value is between the two. Both ends are allowed, and you can leave one out. |
+| `freshness("a", hours=24)` | The newest time in the column is at most this old. |
+| `reconcile_aggregate(...)` | A total is the same in two tables. [Compare a total](#compare-a-total-in-two-tables) lists its options. |
 
-Explicit checks report `freshness_check_<column>` as their metric name when
-`require_timestamps=True`. Legacy checks retain `freshness_check`. Result
-metadata includes the timestamp column, reference mode, reference time,
-threshold, newest timestamp, and observed age. Unavailable timestamps produce
-`missing_timestamp_column` or `no_usable_timestamps` reasons.
+`@phlo.quality.rules` takes these options:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `table` | required | The table to check. |
+| `rules` | required | The rules. |
+| `blocking` | `True` | A failure stops the run. With `False` it is a warning. |
+| `full_table` | `False` | Reads every row. Without it, a table that is loaded by day is checked for the day that was just loaded. |
+| `asset_key` | the asset that writes the table | The asset that the check belongs to. |
+| `provider_name` | `"pandera"` | The package that runs the check. |
+
+### One row for each thing
+
+`grain` states what one row of the table is. `grain("tenant_id", "order_id")` means one row for each order of each tenant. An empty table passes. A missing column fails.
+
+### Compare a total in two tables
+
+`reconcile_aggregate` catches rows that were lost or doubled between two tables:
+
+```python
+phlo.reconcile_aggregate(
+    name="revenue_matches_orders",
+    source="raw.orders",
+    source_column="amount",
+    target_column="revenue",
+    absolute_tolerance=0.01,
+)
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `name` | required | A name for the result. |
+| `source` | required | The table to compare with, or `phlo.ref("asset")`. The other table is the one in the decorator. |
+| `source_column` | required | The number column in the source. |
+| `target_column` | required | The number column in the checked table. |
+| `aggregate` | `"sum"` | `sum`, `avg`, `min`, `max` or `count`. `count` counts values that are not empty. |
+| `source_filters` | none | Only source rows with these values, such as `{"status": "paid"}`. |
+| `target_filters` | none | The same for the checked table. |
+| `source_partition_column` | the decorator's | The day column in the source, if it has another name. |
+| `absolute_tolerance` | `0.0` | How far apart the totals may be. |
+
+Know this before you rely on it:
+
+- Both tables are read for the same day. Without a day, both are read for the last seven days.
+- If a table has no rows, or only empty values, `sum`, `avg`, `min` and `max` have no answer, and the check fails. `count` gives zero, which can pass.
+- A missing table or column fails the check. It is never skipped.
+- Phlo does not work out that the source must be loaded first. Declare that order yourself.
+- Both tables must be in the same catalogue. If you need your own query, make a view and name it.
+
+## Check classes
+
+```python
+import phlo
+from phlo_pandera import NullCheck, RangeCheck
+
+
+@phlo.quality.pandera(
+    table="raw.orders",
+    checks=[
+        NullCheck(columns=["customer_id"], allow_threshold=0.01),
+        RangeCheck(column="amount", min_value=0),
+    ],
+)
+def orders_quality() -> None: ...
+```
+
+`allow_threshold` is the share of rows that may fail: `0.01` is one in a hundred. It is `0.0` unless you change it.
+
+| Check | Options | Passes when |
+| --- | --- | --- |
+| `NullCheck` | `columns`, `allow_threshold` | The columns have no empty values. |
+| `UniqueCheck` | `columns`, `allow_threshold` | No two rows have the same values in these columns. |
+| `RangeCheck` | `column`, `min_value`, `max_value`, `allow_threshold` | Every number is between the two. |
+| `PatternCheck` | `column`, `pattern`, `allow_threshold`, `case_sensitive=True` | Every text matches the regular expression. |
+| `CountCheck` | `min_rows`, `max_rows` | The number of rows is between the two. |
+| `FreshnessCheck` | `timestamp_column`, `max_age_hours`, `reference_time`, `require_timestamps` | The newest time is recent enough. See [Freshness](#freshness). |
+| `SchemaCheck` | `schema`, `lazy=True` | The rows fit a Pandera schema. `lazy` reports every problem and not only the first. |
+| `CustomSQLCheck` | `name_`, `sql`, `expected=True`, `allow_threshold` | Your SQL says so. See below. |
+
+`CustomSQLCheck` runs your query on the rows, in a table called `data`. The query returns one true or false for each row:
+
+```python
+CustomSQLCheck(
+    name_="paid_orders_have_a_date", sql="SELECT status <> 'paid' OR paid_at IS NOT NULL FROM data"
+)
+```
+
+`@phlo.quality.pandera` has more options than `rules`. The [Python API](python-api.md#phloqualitypandera) lists them.
+
+### Compare two tables
+
+These check the decorator's table, the *target*, against a `source_table`.
+
+| Check | What it compares | Options of its own |
+| --- | --- | --- |
+| `ReconciliationCheck` | The number of rows. | `check_type`: `rowcount_parity` for the same number, `rowcount_gte` for at least as many. |
+| `KeyParityCheck` | Which keys exist, so it also finds a lost row that a double row hides. | `key_columns` |
+| `AggregateConsistencyCheck` | One total. | `aggregate_column` in the target, `source_expression` such as `SUM(price)`, `group_by` |
+| `MultiAggregateConsistencyCheck` | Several totals in one query. | `aggregates`, a list of `AggregateSpec(name, expression, target_column)`, and `group_by` |
+| `ChecksumReconciliationCheck` | Every value, row by row. | `target_table`, `key_columns`, `columns`, `hash_algorithm`, `float_precision`, and `sample` or `limit` for big tables |
+
+They share these options:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `source_table` | required | The table to compare with. |
+| `partition_column` | `_phlo_partition_date` | The column that holds the day. |
+| `tolerance` | `0.0` | How much may differ, as a share: `0.05` is 5%. |
+| `absolute_tolerance` | none | How much may differ, as a number. `KeyParityCheck` does not have it. |
+| `where_clause` | none | Only source rows that match this SQL condition. `ChecksumReconciliationCheck` does not have it. |
+
+## Freshness
+
+A freshness check compares the newest time in a column with now. Exactly the limit still passes.
+
+| Option of `FreshnessCheck` | Default | Meaning |
+| --- | --- | --- |
+| `timestamp_column` | required | The column with the time. |
+| `max_age_hours` | required | The oldest that the newest row may be. |
+| `reference_time` | now | Compare with this time instead, to check an old load. |
+| `require_timestamps` | `False` | Fail when the column holds no time at all, or there are no rows. Times without a zone count as UTC. |
+
+It has limits:
+
+- One new row is enough to pass, even if the rest is missing. Add a `CountCheck`.
+- A time in the future passes. Add a `RangeCheck` or a rule of your own.
+- It looks at the data. Dagster's `freshness_hours` looks at when the table was last loaded, which is something else.
 
 ### SLA data freshness
 
-`phlo.SLA` accepts two optional keyword-only fields:
+An *SLA* is a promise about a table. If you already declare one, you can check it instead of repeating the number:
 
-| Field | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `freshness_column` | `str \| None` | `None` | Data timestamp whose newest value defines freshness. |
-| `freshness_reference_time` | `datetime \| None` | `None` | Timezone-aware evaluation reference for historical runs. |
+```python
+import phlo
+from phlo_pandera import NullCheck
 
-An explicit column requires non-negative `freshness_hours`. A reference also
-requires a column. Blank columns and timezone-naive references raise `ValueError`.
-Omitting the reference uses the current clock. Explicit SLA checks convert data
-timestamps to UTC, including timestamps with different offsets. Naive data
-timestamps mean UTC, not the machine's local timezone.
+promise = phlo.SLA(freshness_hours=24, freshness_column="ordered_at")
 
-`@phlo.quality.pandera(..., sla=promise)` generates and executes the explicit
-freshness check alongside the supplied checks. An identical check is not added
-twice. A conflicting same-column check raises `ValueError`. Legacy SLAs without
-`freshness_column` remain metadata-only on this decorator.
 
-`freshness_rule_from_sla` and `freshness_check_from_sla` preserve the column and
-reference. Their column overrides cannot contradict an explicit SLA.
-The provider helper also rejects a conflicting reference override. Legacy core
-rules still default to `_phlo_ingested_at` and the current clock.
+@phlo.quality.pandera(table="raw.orders", checks=[NullCheck(columns=["order_id"])], sla=promise)
+def orders_quality() -> None: ...
+```
 
-`serialize_sla` emits references as ISO 8601 strings with their offset and omits
-unset new fields. To reconstruct an SLA from JSON, parse its
-`freshness_reference_time` with `datetime.fromisoformat` before calling `SLA`.
-The same JSON-safe SLA appears in governance contracts and provider contract tags.
-Existing quality events and durable run evidence retain evaluation metadata.
+- `freshness_column` turns the promise into a check. Without it, the SLA is only information.
+- `freshness_reference_time` compares with another time than now. It must have a time zone.
+- Here, times without a zone count as UTC, and a column without any time fails.
+- `@phlo.contract` and `@phlo.publish` also take an SLA, but only write it down. Give the same SLA to the quality decorator to check it.
+- If you also list a `FreshnessCheck` for the same column with another limit, Phlo refuses both.
 
-`@phlo.contract` and `@phlo.publish` declare governance metadata. They do not
-execute quality checks. An author attaches the same SLA to the quality provider
-to enforce it. Providers without neutral-rule translation reject
-`@phlo.quality.rules` explicitly. Pandera is the workspace's freshness translator.
+The [IoT example](../../examples/lakehouses/iot-telemetry/README.md#check-event-time-freshness-locally) runs this on your computer.
 
-These checks do not prove completeness. Null or invalid values do not contribute
-to the maximum, and one recent row can satisfy freshness despite missing events.
-Use separate null, count, and reconciliation checks for those conditions.
-Future timestamps are not rejected by an age upper bound. Validate them separately.
-Dagster `RunSpec.freshness_hours` still measures materialisation age, not data age.
+## What happens when a check fails
 
-See the [runnable IoT example](../../examples/lakehouses/iot-telemetry/README.md#check-event-time-freshness-locally)
-for a local Parquet, DuckDB, and durable-evidence demonstration.
+| Setting | A failure |
+| --- | --- |
+| `blocking=True` (the default) | Fails the run, and later steps do not start. |
+| `blocking=False` | Is a warning. The run goes on. |
+| `warn_threshold=0.1`, on `@phlo.quality.pandera` | Is a warning while at most 10% of the rows are bad. |
+| A schema passed to `@phlo.ingest.dlt` | Fails the run before the write. |
 
-## UniqueCheck
+These checks run after the rows are written. To keep bad rows from your readers, turn on [write, audit, publish](../concepts/write-audit-publish.md).
 
-| Field | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `columns` | `list[str]` | required | Columns forming the uniqueness key. |
-| `allow_threshold` | `float` | `0.0` | Maximum duplicate fraction. |
+Every result is kept with the run: `uv run phlo logs --run RUN_ID` shows it, and so do Observatory and Dagster. A result says whether the check passed, the number it measured, and a message if it failed.
 
-## CountCheck
+The [failure lab](../../examples/lakehouses/wap-failure-lab/README.md#dataset-constraint-demonstration) is a project whose checks fail on purpose.
 
-| Field | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `min_rows` | `int \| None` | `None` | Minimum row count. |
-| `max_rows` | `int \| None` | `None` | Maximum row count. |
+## Write your own
 
-## SchemaCheck
-
-| Field | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `schema` | `Any` | required | Schema object used for validation. |
-| `lazy` | `bool` | `true` | Collect all validation failures. |
-
-## CustomSQLCheck
-
-| Field | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `name_` | `str` | required | Stable check name. |
-| `sql` | `str` | required | SQL expression or query. |
-| `expected` | `bool` | `true` | Expected SQL result. |
-| `allow_threshold` | `float` | `0.0` | Permitted failure fraction. |
-
-## PatternCheck
-
-| Field | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `column` | `str` | required | String column. |
-| `pattern` | `str` | required | Regular expression. |
-| `allow_threshold` | `float` | `0.0` | Permitted nonmatching fraction. |
-| `case_sensitive` | `bool` | `true` | Regular expression case mode. |
-
-## ReconciliationCheck
-
-| Field | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `source_table` | `str` | required | Comparison table. |
-| `partition_column` | `str` | `_phlo_partition_date` | Partition field. |
-| `check_type` | `str` | `rowcount_parity` | Reconciliation operation. |
-| `tolerance` | `float` | `0.0` | Relative tolerance. |
-| `absolute_tolerance` | `int \| float \| None` | `None` | Absolute tolerance. |
-| `where_clause` | `str \| None` | `None` | Optional source filter. |
-
-## AggregateConsistencyCheck
-
-Compares configured aggregate values between source and target data. Its `aggregates` field contains aggregate specifications with an expression, output name, and tolerance.
-
-## KeyParityCheck
-
-Compares key sets between source and target relations. The configuration identifies source and target tables, key columns, and optional filtering.
-
-## MultiAggregateConsistencyCheck
-
-Evaluates multiple aggregate specifications in one check and reports each aggregate result independently.
-
-## ChecksumReconciliationCheck
-
-Compares checksums for selected columns or rows between source and target relations. Its configuration contains source and target relation details and checksum selection.
-
-## Neutral quality rules
-
-These factories return provider-neutral `QualityRule` values.
-
-| Rule | Signature | Parameters |
-| --- | --- | --- |
-| `not_null` | `not_null(*columns)` | One or more columns. |
-| `unique` | `unique(*columns)` | One or more columns. |
-| `freshness` | `freshness(column, *, hours, reference_time=None, require_timestamps=False)` | Timestamp column, maximum age, optional evaluation reference, and missing-timestamp policy. |
-| `range_between` | `range_between(column, *, min_value=None, max_value=None)` | At least one bound. |
-| `accepted_values` | `accepted_values(column, values)` | Non-empty allowed values. |
-| `grain` | `grain(*columns)` | Non-empty, distinct composite business-key columns. |
-| `reconcile_aggregate` | `reconcile_aggregate(*, name, source, source_column, target_column, ...)` | Named numeric aggregate reconciliation. |
-
-### Dataset grain
-
-`phlo.grain("tenant_id", "order_id")` requires each composite identity to occur
-once, with no SQL NULL component. Individual columns may repeat. An empty
-relation passes; a missing key column fails. Floating-point NaN is not SQL NULL.
-This is stronger than `unique`, which permits a single null identity.
-
-### Aggregate reconciliation
-
-`phlo.reconcile_aggregate` compares one numeric aggregate across a named source
-relation and the quality decorator's target relation. Pandera executes both
-aggregates in SQL through the same runtime-selected connection. Only scalar
-results enter Python. Decimal comparisons preserve numeric precision, and
-evidence stores scalar values as decimal strings.
-
-| Parameter | Default | Meaning |
-| --- | --- | --- |
-| `name` | required | Distinct durable evidence identity. |
-| `source` | required | `schema.table`, `table`, or resolved `phlo.ref(...)`. |
-| `source_column` | required | Numeric source column. |
-| `target_column` | required | Numeric target column. |
-| `aggregate` | `"sum"` | `sum`, `avg`, `min`, `max`, or `count`. `count` counts non-null column values, not rows. |
-| `source_filters` | `None` | Source-only equality predicates as a column-to-value mapping. `None` values mean `IS NULL`. |
-| `target_filters` | `None` | Independent target-only equality predicates. |
-| `source_partition_column` | `None` | Source override for the decorator's partition column. |
-| `absolute_tolerance` | `0.0` | Finite, non-negative, inclusive absolute difference. |
-
-The decorator's exact partition key, rolling window, or explicit `full_table`
-scope applies to both relations, before their independent filters. Source and
-target columns must represent the same daily partition identity when partition
-scoping is enabled. With no key, the existing default is a seven-day window.
-`sum`, `avg`, `min`, and `max` ignore individual null values, following SQL
-semantics. An empty or all-null scope has an undefined aggregate and fails,
-even when both sides are empty. Zero equals zero. Empty `count` scopes produce
-zero and can pass. Missing relations, missing columns, non-numeric aggregates,
-and non-finite aggregate values fail rather than skip.
-
-Constraint relations remain within the selected runtime catalog. A resolved
-logical reference contributes its schema and table, not its physical catalog.
-Trino uses the canonical runtime ref, including `phlo/wap_branch` precedence
-over `phlo/ref`. DuckDB uses the supplied connection and does not implement
-Nessie refs. Explicit catalog-qualified relation strings and custom `query`
-overrides are rejected for these constraints. Define a named view for a custom
-target query instead. Relation strings use simple SQL identifier segments;
-column names and filter values use Phlo's identifier and literal helpers.
-
-Declaration validates rule shape, supported aggregate functions, resolved
-logical references, and evidence-name uniqueness. It does not validate physical
-tables or columns against a live catalog at discovery, infer source asset
-dependencies, or provide a cross-table snapshot lock. Authors must order source
-materialisation before the quality check. SQL execution detects missing physical
-references. Unresolved logical references fail at declaration rather than
-silently falling back to an asset name. Other quality providers must explicitly
-translate these rule kinds; unsupported translation raises an error.
-
-These constraints emit the existing quality-result evidence. Orchestrator
-`blocking` and `warn_threshold` settings do not replace Dataset publication
-policy. `RunReportQualityEvidenceSource` binds the expected checks to an exact
-project, run, and attempt. A blocker policy rejects failed evidence; a warning
-policy reports the finding without refusing publication. Neither declaration
-automatically promotes a physical Nessie ref. The
-[lakehouse demonstration](../../examples/lakehouses/wap-failure-lab/README.md#dataset-constraint-demonstration)
-contains complete declarations and a runnable before-and-after procedure.
-
-## Severity and provider mapping
-
-The Pandera provider reports check results as asset checks. Blocking checks fail the asset evaluation. Observe declarations create advisory checks with warning severity. DLT contract checks use the stable `PANDERA_CONTRACT_CHECK_NAME`. `dbt_check_name` maps a provider-neutral check to a dbt test name.
+A package can add checks of its own, or run the rules above with another tool than Pandera. See [Plugin API](plugin-api.md#quality).

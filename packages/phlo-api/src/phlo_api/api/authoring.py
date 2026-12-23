@@ -275,7 +275,7 @@ def list_workflows(
 
 @router.post("/project/lint")
 def lint_project(http_request: Request) -> dict[str, Any]:
-    """Run lightweight project lint checks for agents."""
+    """Check the project for common mistakes."""
     auth = require_scope(http_request, "project:write")
     enforce_rate_limit(auth["subject"], "lint_project")
     doctor = run_doctor()

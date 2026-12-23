@@ -40,7 +40,7 @@ class PostgrestViewsSettings(BaseConfig):
 
     dbt_manifest_path: str = Field(
         default="workflows/transforms/dbt/target/manifest.json",
-        description="Path to dbt manifest.json",
+        description="Path to dbt's manifest.json, which has the project's models.",
     )
     dbt_api_source_schema: str | None = Field(
         default=None,

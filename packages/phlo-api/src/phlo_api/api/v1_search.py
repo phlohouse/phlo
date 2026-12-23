@@ -59,7 +59,7 @@ async def v1_search(
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     cursor: Annotated[str | None, Query(max_length=4096)] = None,
 ) -> SearchPage:
-    """Search the selected environment; assets precede runs, each in a stable order.
+    """Search the assets and runs of an environment.
 
     ``kind`` is a comma-separated subset of ``asset`` and ``run`` (default both).
     The cursor is bound to ``env``, ``q``, and ``kind``.

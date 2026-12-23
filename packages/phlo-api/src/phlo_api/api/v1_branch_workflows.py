@@ -1134,6 +1134,7 @@ async def _trial_merge_with_resolutions(
 
 @router.get("/branches/refs", response_model=BranchReferencePage)
 async def v1_branch_refs(request: Request, env: Environment = Query()) -> BranchReferencePage:
+    """List every branch and tag that the catalogue knows."""
     target = _target(request, env)
     require_scope(request, "lakehouse:read")
     if not tables_have_branches():
@@ -1165,6 +1166,7 @@ async def v1_branch_commits(
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     after: Annotated[str | None, Query(min_length=1, max_length=1024)] = None,
 ) -> BranchCommitPage:
+    """List the commits of a branch, newest first."""
     target = _target(request, env, allowed_query=frozenset({"env", "limit", "after"}))
     require_scope(request, "lakehouse:read")
     branch = await _scoped_reference(branch_name, env, target, branch_only=True)
@@ -1180,6 +1182,7 @@ async def v1_branch_diff(
     target_ref: Annotated[str, Query(alias="target", min_length=1, max_length=128)],
     env: Environment = Query(),
 ) -> BranchDiff:
+    """List the tables that differ between two branches."""
     target = _target(request, env, allowed_query=frozenset({"env", "target"}))
     require_scope(request, "lakehouse:read")
     _require_table_branches()
@@ -1198,6 +1201,7 @@ async def v1_branch_schema_diff(
     target_hash: Annotated[str, Query(min_length=1, max_length=256)],
     env: Environment = Query(),
 ) -> BranchSchemaComparison:
+    """List the columns that differ between two branches."""
     configured = _target(
         request,
         env,
@@ -1247,6 +1251,7 @@ async def v1_branch_compare(
     target_ref: Annotated[str, Query(alias="target", min_length=1, max_length=128)],
     env: Environment = Query(),
 ) -> BranchComparison:
+    """Say how far a branch is ahead of another, and behind it."""
     target = _target(request, env, allowed_query=frozenset({"env", "target"}))
     require_scope(request, "lakehouse:read")
     source = await _scoped_reference(branch_name, env, target, branch_only=True)
@@ -1258,6 +1263,7 @@ async def v1_branch_compare(
 async def v1_branch_detail(
     request: Request, branch_name: str, env: Environment = Query()
 ) -> BranchReference:
+    """Describe one branch."""
     target = _target(request, env)
     require_scope(request, "lakehouse:read")
     return await _scoped_reference(branch_name, env, target, branch_only=True)
@@ -1265,6 +1271,7 @@ async def v1_branch_detail(
 
 @router.get("/branches", response_model=BranchReferencePage)
 async def v1_branches(request: Request, env: Environment = Query()) -> BranchReferencePage:
+    """List the branches of the tables."""
     page = await v1_branch_refs(request, env)
     return page.model_copy(update={"items": [item for item in page.items if item.type == "BRANCH"]})
 
@@ -1276,6 +1283,7 @@ async def v1_branch_create(
     env: Environment = Query(),
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> BranchActionResult:
+    """Make a branch of the tables."""
     auth = require_scope(request, "lakehouse:operate")
     _require_branch_actions()
     enforce_rate_limit(auth["subject"], "v1_branch_create")
@@ -1337,6 +1345,7 @@ async def v1_branch_delete(
     env: Environment = Query(),
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> BranchActionResult:
+    """Delete a branch."""
     auth = require_scope(request, "lakehouse:operate")
     _require_branch_actions()
     enforce_rate_limit(auth["subject"], "v1_branch_delete")
@@ -1400,6 +1409,7 @@ async def v1_branch_rebase(
     env: Environment = Query(),
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> BranchActionResult:
+    """Bring a branch up to date with another."""
     auth = require_scope(request, "lakehouse:operate")
     _require_branch_actions()
     enforce_rate_limit(auth["subject"], "v1_branch_rebase")
@@ -1559,6 +1569,7 @@ async def v1_branch_checks(
     env: Environment = Query(),
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> BranchCheckPage:
+    """Run the quality checks on a branch."""
     auth = require_scope(request, "lakehouse:operate")
     _require_branch_actions()
     enforce_rate_limit(auth["subject"], "v1_branch_checks")
@@ -1607,6 +1618,7 @@ async def v1_branch_trial_merge(
     env: Environment = Query(),
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> BranchActionResult:
+    """Check whether a merge would work, without merging."""
     auth = require_scope(request, "lakehouse:operate")
     _require_branch_actions()
     enforce_rate_limit(auth["subject"], "v1_branch_trial_merge")
@@ -1701,6 +1713,7 @@ async def v1_branch_merge(
     env: Environment = Query(),
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> BranchActionResult:
+    """Merge a branch into another."""
     auth = require_scope(request, "lakehouse:operate")
     _require_branch_actions()
     enforce_rate_limit(auth["subject"], "v1_branch_merge")

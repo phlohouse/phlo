@@ -114,6 +114,6 @@ On this page, to publish is to make a run's data visible in the real tables. In 
 
 ## Related
 
-- [Write-audit-publish reference](../reference/write-audit-publish.md) for environments, retries, selections and every reason a run can be held.
+- [Write, audit, publish: the rules](../reference/write-audit-publish.md) for selections, retries, environments and why a run can be held.
 - [Add quality checks](../guides/add-quality-checks.md) to write the checks.
 - [Manage catalog branches](../guides/manage-catalog-branches-and-migrations.md) to use a branch by hand.

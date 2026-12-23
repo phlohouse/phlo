@@ -1,116 +1,69 @@
-# Run several API workers
+# Run several copies of the API
 
-For operators who need more than one process or copy of the Phlo API. One is enough for most projects, and it needs none of this. Several need a shared PostgreSQL database to agree on who is doing what. This page also explains the readiness checks of the API.
+One copy of the Phlo API is enough for most projects. Then you need nothing on this page.
 
-## Set up the shared database
+If you need more than one process or copy, they must agree on who is doing what. They do that through a shared PostgreSQL database. Without it, run one copy, with `WEB_CONCURRENCY=1`.
 
-Without shared controls, run exactly one API replica with `WEB_CONCURRENCY=1`.
-Local development retains SQLite idempotency, filesystem exclusion, and a bounded
-in-memory rate limiter. Startup warns when multiple workers use local controls.
-The warning does not discover replicas or make local storage safe to share.
+## Set it up
 
-To coordinate API workers and replicas, set these values in the API's protected
-environment, then render and inspect the Compose configuration again:
+1. **Stop changes, and finish what is running.** Records of unfinished work do not move to the new database. An action whose result nobody knows must be settled first, or it could run twice.
 
-```bash
-PHLO_API_OPERATION_CONTROLS_DB_URL='postgresql://<user>:<password>@postgres:5432/<database>'
-PHLO_API_OPERATION_CONTROLS_NAMESPACE='my-project'
-```
+2. **Set these two for the API**, the same on every copy:
 
-Use the same database and namespace on every replica, regardless of its local
-project path. Use different namespaces for unrelated projects. The DSN can point
-at the same database as `PHLO_RUN_EVIDENCE_DB_URL`; configuring run evidence alone
-does not enable shared operation controls. API startup checks connectivity and
-creates the `phlo_api_*` control tables. Grant the API role schema creation rights
-for first startup, or initialise the tables with the same provider before removing
-those rights. A configured but unavailable store fails closed, never back to SQLite.
-Use a direct PostgreSQL connection or session pooling, not transaction pooling:
-workflow exclusion holds a session advisory lock until its connection closes.
+    ```text
+    PHLO_API_OPERATION_CONTROLS_DB_URL=postgresql://<user>:<password>@postgres:5432/<database>
+    PHLO_API_OPERATION_CONTROLS_NAMESPACE=my-project
+    ```
 
-Before switching from SQLite or changing the namespace, stop mutation traffic and
-drain every old worker. Retain the old journal and resolve every pending or unknown
-operation against provider evidence. There is no automatic journal migration.
-An unresolved operation must not be retried in an empty database or namespace.
-Back up the shared controls with PostgreSQL and test their restore alongside the
-provider state. Do not delete pending or unknown rows to clear a conflict.
+    It can be a database that the project already has. Use a different namespace for each project that shares it. The address holds a password, so keep it with the [secrets](../guides/manage-secrets.md).
 
-With shared controls, job, run, asset-launch, and branch actions no longer require
-the single-replica/process assertions. They still require
-`PHLO_V1_ACTIONS_REF_TAG_CONTRACT=1`, authorisation, confirmation, expected provider
-state, and the existing signature checks where applicable. Claims exclude the
-resource independently of actor and request digest. Completed responses replay
-for 24 hours. Pending and unknown outcomes block a new key until an operator
-records verified success, failure, or `safe_to_retry` evidence through the existing
-resolution service. Drain the original worker before resolving an in-flight claim.
+3. **Let the API make its tables** the first time it starts. They are called `phlo_api_*`. After that you can take the right to create tables away again.
 
-Both rate-limit backends admit at most 4,096 live principal/operation buckets.
-Idle buckets expire after 60 seconds. At capacity, a new principal receives 429
-instead of evicting a live bucket and resetting another principal's allowance.
-PostgreSQL uses its own clock and transaction advisory locks for atomic admission.
-Short control transactions serialize per namespace; provider calls do not hold
-that transaction lock. Session advisory locks also coordinate workflow apply.
+4. **Connect directly, or through a pooler in session mode.** Transaction mode breaks the locks.
 
-Shared controls do not replicate project files. Workflow proposals, integrity
-keys, application receipts, and generated files must use the same durable project
-volume on every writer; otherwise keep one workflow writer. Query workspaces,
-audit proposals, Git publishing, and staging code promotion retain their existing
-single-replica/process gates because their state remains file-backed. Do not set
-those assertions for a multi-replica deployment. Continuity API journals use the
-shared store when configured; the CLI still uses its configured file journal.
-Do not run CLI and API continuity mutations concurrently against the same target.
-Existing PostgreSQL identity and incident stores continue to enforce signature
-consumption, version checks, and signed resolution. The controls database does
-not replace those contracts or make fixture-only restore/upgrade production-ready.
+If the database cannot be reached, the API refuses to make changes. It does not go back to local files.
 
-Durable API audit appends intentionally remain synchronous. Every append waits
-for the filesystem lock, flush, and `fsync`; rotation also synchronises directory
-metadata. This adds storage latency to the response and occupies a worker thread.
-The async replay helper offloads these writes from the event loop and waits for
-durability before returning success. Direct synchronous callers still pay that
-latency. Preserve and collect each replica's audit files, monitor their disk and
-write latency, and size worker capacity accordingly. A failed audit after a
-provider effect reports `mutation_succeeded_audit_failed` and blocks automatic
-re-execution. This implementation chooses the issue's documented synchronous
-audit option, not an asynchronous queue or a cross-replica audit archive.
+## What still needs one copy
 
-The API package can be imported on native Windows, and its audit-operation lock
-has a Windows implementation. The Observatory workflow-wizard apply operation
-is intentionally unsupported on native Windows: it returns HTTP 501 with
-`unsupported_capability` before reading a proposal or changing project files.
-Use Linux or WSL 2 for that operation. This boundary does not apply to
-read-only API routes.
+The database does not share files. These work only with one copy of the API, because they keep something in its memory or in local files:
 
-To verify shared control guarantees on a disposable database, with Docker running:
+- the Query page, which keeps running queries in memory
+- proposed checks, and opening pull requests for them
+- [promoting code from staging](staging-promotions.md)
+
+Creating workflows works with several copies only if they all use the same project folder on a shared disk.
+
+Do not run maintenance from the command line and through the API on the same table at the same time.
+
+## What to expect
+
+| Subject | Behaviour |
+| --- | --- |
+| The same request sent twice | The second gets the first one's answer, for 24 hours |
+| An action whose result is unknown | Blocks a new try until someone records what happened |
+| Too many requests | `429`. At most 4,096 pairs of person and action are counted at once; one that is idle for 60 seconds makes room. |
+| The audit log | Each copy writes its own files, and waits for the disk before it answers. Collect the files of every copy. |
+| The change worked but could not be logged | `mutation_succeeded_audit_failed`. Phlo does not run it again. |
+| Windows without WSL | Creating workflows from Observatory is not possible, and answers `501` |
+
+Back the database up with your other PostgreSQL databases. Do not delete rows of unfinished actions to get rid of a conflict: they are what stops the action from running twice.
+
+## Check what is ready
+
+`/health` says only that the API is running. To see which features work, and what to fix, ask:
 
 ```bash
-uv run --locked pytest packages/phlo-api/tests/test_operation_controls_postgres.py -m integration -q
-uv run --locked pytest packages/phlo-api/tests/test_operation_controls.py -q
+curl 'http://localhost:4000/api/v1/readiness?env=dev'
 ```
 
-## Feature readiness
+Each check has a state, a message, and what to do about it:
 
-Open **Settings → Feature readiness** for the selected configured environment.
-The authenticated `GET /api/v1/readiness?env=<configured-id>` endpoint requires
-`service.read` for that environment. `/health` remains public process liveness.
-An HTTP 200 readiness response means the assessment completed, not that every
-capability is ready.
+| State | Meaning |
+| --- | --- |
+| `configured` | It is set up, but Phlo did not try it |
+| `ready` | Phlo tried it, and it works |
+| `degraded` | Part of it works |
+| `unavailable` | It does not work |
+| `disabled` | You turned it off |
 
-Each capability contains checks with `state`, `reason_code`, `message`, and
-`remediation`. States distinguish `configured`, `ready`, `unavailable`,
-`degraded`, and intentionally `disabled` features. Common reasons are
-`configuration_missing`, `configuration_invalid`, `schema_missing`,
-`code_location_unavailable`, `backend_unavailable`, and `intentionally_disabled`.
-Use the remediation beside the failed check. Schema probes use read-only,
-zero-row statements, not incident or run counts. They never apply migrations.
-
-Preview preflight describes local configuration. When configured, readiness also
-runs a bounded authenticated constant query. `backend_reachable` does not remove
-`enforcement_unverified` or prove deployed catalogue restrictions, write denial,
-or production readiness. Feature readiness does not replace runtime attestation
-or authorise mutations.
-
-After correcting a dependency, select **Check again**. Independent navigation
-and successful observations remain usable when an optional panel fails. Query
-setup skips catalogue calls while preview is disabled or unavailable. Check the
-displayed observation time and use its reference identifier to correlate API
-logs. Do not restart unrelated services to refresh these observations.
+An answer of `200` means that the checks ran, not that they passed. Asking changes nothing.

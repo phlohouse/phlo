@@ -1590,6 +1590,7 @@ async def _assets_with_freshness_evidence(
 async def v1_table_snapshots(
     request: Request, table_name: str, env: Environment = Query(), limit: Limit = 100
 ) -> TableHistory:
+    """List the snapshots of a table: its state after each write."""
     target = _target(request, env, allowed_query=frozenset({"env", "limit"}))
     name = _table_name(table_name)
     try:
@@ -1631,6 +1632,7 @@ async def v1_table_access(
 async def v1_table_rollback(
     request: Request, table_name: str, payload: SnapshotRollback, env: Environment = Query()
 ) -> dict[str, Any]:
+    """Put a table back to an earlier snapshot."""
     from phlo.capabilities import StaleTableRevision
     from phlo.compliance.signatures.step_up import RecentMfaClaimsChallenge
 
@@ -1718,6 +1720,7 @@ async def v1_table_rollback(
 async def v1_table_schema_history(
     request: Request, table_name: str, env: Environment = Query(), limit: Limit = 100
 ) -> SchemaHistory:
+    """List the earlier schemas of a table."""
     target = _target(request, env, allowed_query=frozenset({"env", "limit"}))
     name = _table_name(table_name)
     try:
@@ -1755,6 +1758,7 @@ async def v1_materialization_estimate(
     write_ref: str | None = None,
     rebuild_downstream: bool = False,
 ) -> MaterializationEstimate:
+    """Say what a run of one asset would build, before you start it."""
     allowed = frozenset(
         {
             "env",
@@ -1881,6 +1885,7 @@ async def v1_asset_preview(
     filters: Annotated[str, Query(max_length=16384)] = "[]",
     find: Annotated[str, Query(max_length=200)] = "",
 ) -> AssetPreview:
+    """Read the first rows of one asset."""
     allowed = frozenset({"env", "limit", "filters", "find"})
     target = _target(request, env, allowed_query=allowed)
     if len(request.query_params.getlist("filters")) > 1:
@@ -1971,7 +1976,7 @@ async def v1_asset_audit_proposal(
     payload: AssetAuditProposalRequest,
     env: Environment = Query(),
 ) -> AssetAuditProposal:
-    """Create an idempotent, reviewable Git patch without activating project code."""
+    """Propose a new quality check as a change to review. Nothing is installed."""
     from phlo_api.api.operation_controls import (
         IdempotencyConflict,
         audit_operation,
@@ -2100,7 +2105,7 @@ async def v1_asset_audit_proposal_detail(
     proposal_id: str,
     env: Environment = Query(),
 ) -> AssetAuditProposal:
-    """Read a stored, source-only review proposal in its original environment/ref."""
+    """Read a proposed quality check."""
     from phlo_api.api.operation_controls import project_root, require_scope
 
     require_scope(request, "project:write")
@@ -2139,7 +2144,7 @@ async def v1_asset_audit_proposal_test(
     proposal_id: str,
     env: Environment = Query(),
 ) -> AssetAuditTestResult:
-    """Execute trusted rules against at most 100 real rows, without installing source."""
+    """Try a proposed quality check on at most 100 real rows."""
     from phlo_api.api.operation_controls import audit_operation, enforce_rate_limit, require_scope
 
     auth = require_scope(request, "project:write")
@@ -2199,7 +2204,7 @@ async def v1_asset_audit_proposal_pull_request(
     payload: AssetAuditPublishRequest,
     env: Environment = Query(),
 ) -> AssetAuditDraftPullRequest:
-    """Publish the stored check source as a draft PR in this project repository."""
+    """Open a draft pull request for a proposed quality check."""
     from phlo_api.api.operation_controls import (
         IdempotencyConflict,
         MutationRejected,
@@ -3112,6 +3117,7 @@ async def v1_asset_materialize(
     payload: MaterializeAssetAction,
     env: Environment = Query(),
 ) -> AssetActionResponse:
+    """Start a run that builds one asset."""
     from phlo_api.api.operation_controls import (
         MutationDeferred,
         audit_operation,
@@ -3243,6 +3249,7 @@ async def v1_asset_backfill(
     payload: BackfillAssetAction,
     env: Environment = Query(),
 ) -> AssetActionResponse:
+    """Start runs for past partitions of one asset."""
     from phlo_api.api.operation_controls import (
         audit_operation,
         enforce_rate_limit,
@@ -3498,6 +3505,7 @@ async def _read_model_backfill(
 
 @router.get("/transform", response_model=TransformWorkspaceView)
 async def v1_transform(request: Request, env: Environment = Query()) -> TransformWorkspaceView:
+    """List the SQL models, their tests and their sources."""
     target = _target(request, env)
     nodes = await _asset_nodes(request, env)
     models: list[TransformModelView] = []
@@ -3560,6 +3568,7 @@ async def v1_transform(request: Request, env: Environment = Query()) -> Transfor
 async def v1_assets(
     request: Request, env: Environment = Query(), limit: Limit = 100, cursor: str | None = None
 ) -> AssetPage:
+    """List the assets: tables, files and models that Phlo builds."""
     target = _target(request, env, allowed_query=frozenset({"env", "limit", "cursor"}))
     page = _page(
         env,
@@ -3589,6 +3598,7 @@ async def v1_asset_runs(
     limit: Limit = 100,
     cursor: str | None = None,
 ) -> AssetRuns:
+    """List the runs that built one asset, newest first."""
     asset_id = asset_id.strip("/")
     matches = [
         item
@@ -3652,7 +3662,7 @@ async def v1_asset_query_usage(
     limit: Limit = 100,
     cursor: str | None = None,
 ) -> QueryUsagePage:
-    """Return retained verified Trino table inputs, not a complete access ledger."""
+    """List the Trino queries that read one table. Queries that Trino did not report are missing."""
     target = _target(request, env, allowed_query=frozenset({"env", "limit", "cursor"}))
     asset_id = asset_id.strip("/")
     assets = await _assets(request, env, allowed_query=frozenset({"env", "limit", "cursor"}))
@@ -3695,7 +3705,7 @@ async def v1_asset_usage(
     limit: Limit = 100,
     cursor: str | None = None,
 ) -> AssetUsage:
-    """Expose only this API's retained preview reads, never inferred query usage."""
+    """List the times that this API showed rows of one asset."""
     from phlo_api.api.operation_controls import read_operation_audit
 
     target = _target(request, env, allowed_query=frozenset({"env", "limit", "cursor"}))
@@ -3798,6 +3808,7 @@ def _check_metadata_value(
 async def v1_asset_checks(
     request: Request, asset_id: str, env: Environment = Query(), limit: CheckLimit = 100
 ) -> AssetChecks:
+    """List the quality checks of one asset, with their latest results."""
     target = _target(request, env, allowed_query=frozenset({"env", "limit"}))
     asset_id = asset_id.strip("/")
     key = asset_id.split("/")
@@ -4323,6 +4334,7 @@ def _column_lineage(entries: list[Any]) -> dict[str, list[ColumnLineageDependenc
 async def v1_asset_detail(
     request: Request, asset_id: str, env: Environment = Query()
 ) -> AssetDetail:
+    """Describe one asset: owner, columns, state and latest run."""
     asset_id = asset_id.strip("/")
     target = _target(request, env)
     nodes = await _asset_nodes(request, env)
@@ -4421,6 +4433,7 @@ async def v1_asset_detail(
 async def v1_asset_exact_row_count(
     request: Request, asset_id: str, env: Environment = Query()
 ) -> AssetExactCount:
+    """Count every row of one asset."""
     asset_id = asset_id.strip("/")
     target = _target(request, env)
     nodes = await _asset_nodes(request, env)
@@ -4457,6 +4470,7 @@ async def v1_asset_exact_row_count(
 async def v1_sources(
     request: Request, env: Environment = Query(), limit: Limit = 100, cursor: str | None = None
 ) -> AssetPage:
+    """List the assets that bring data in."""
     assets = await _assets(request, env, allowed_query=frozenset({"env", "limit", "cursor"}))
     return _page(
         env,
@@ -4541,6 +4555,7 @@ def _apply_asset_freshness(
 async def v1_layers(
     request: Request, env: Environment = Query(), limit: Limit = 100, cursor: str | None = None
 ) -> LayerPage:
+    """Count the assets in each group and layer, and say how fresh they are."""
     assets = await _assets(request, env, allowed_query=frozenset({"env", "limit", "cursor"}))
     target = _target(request, env, allowed_query=frozenset({"env", "limit", "cursor"}))
     assets = await _assets_with_freshness_evidence(assets, env, target.nessie_ref)
@@ -4580,6 +4595,7 @@ async def v1_layers(
 
 @router.get("/overview", response_model=OverviewResponse)
 async def v1_overview(request: Request, env: Environment = Query()) -> OverviewResponse:
+    """Count the assets, runs, checks and incidents of an environment."""
     assets = await _assets(request, env)
     from phlo_api.api.v1 import _runs
     from phlo_api.incidents import incident_stats

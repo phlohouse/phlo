@@ -61,5 +61,5 @@ Each plugin says what it can do. If you ask for something it cannot do, Phlo sto
 ## Related
 
 - [Choose your stack](../guides/choose-your-stack.md)
-- [Capabilities and plugins](../reference/capabilities-and-plugins.md) for the full list and the Python interfaces
+- [Plugin API](../reference/plugin-api.md) for the full list and the Python interfaces
 - [Packages](../reference/packages.md) for what exists and how well each is supported

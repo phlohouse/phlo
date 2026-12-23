@@ -450,7 +450,7 @@ async def fetch_log_labels(store: str | None = None) -> LogLabelsResponse:
 
 @router.get("/connection", response_model=LogStoreConnectionStatus)
 async def check_connection(store: StoreParam = None) -> LogStoreConnectionStatus:
-    """Check whether the log store is reachable."""
+    """Say whether the log store can be reached."""
     return await fetch_connection_status(store)
 
 
@@ -468,7 +468,7 @@ async def query_logs(
     limit: int = Query(default=100, le=1000),
     store: StoreParam = None,
 ) -> LogQueryResult:
-    """Query logs with correlation filters.
+    """Search the logs.
 
     Optional filters cover run_id, asset_key, job, partition_key, check_name,
     level and service. Returns entries newest first and a has_more flag.
@@ -500,7 +500,7 @@ async def query_run_logs(
     cursor: str | None = None,
     store: StoreParam = None,
 ) -> LogQueryResult:
-    """Query logs for a run, returning the paginated result."""
+    """Search the logs of one run."""
     return await fetch_run_log_entries(
         run_id=run_id,
         level=level,
@@ -522,7 +522,7 @@ async def stream_run_logs(
     limit: int = Query(default=200, le=2000),
     store: StoreParam = None,
 ) -> StreamingResponse:
-    """Stream bounded Server-Sent Events for run logs.
+    """Stream the logs of one run while it runs.
 
     Initial backend failures use HTTP status; later failures use SSE because
     headers have already been sent.
@@ -565,7 +565,7 @@ async def query_asset_logs(
     limit: int = Query(default=200, le=1000),
     store: StoreParam = None,
 ) -> LogQueryResult:
-    """Query logs for an asset over a lookback window ending now."""
+    """Search the logs of one asset."""
     return await fetch_asset_log_entries(
         asset_key=asset_key,
         partition_key=partition_key,

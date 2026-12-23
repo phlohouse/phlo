@@ -1,70 +1,180 @@
-# Write-audit-publish reference
+# Write, audit, publish: the rules
 
-The rules behind write-audit-publish (WAP) runs: what a launch covers, what a run reads, when it is published, and what holds it back. Read [Write, audit, and publish](../concepts/write-audit-publish.md) first for what it is and how to use it.
+What a run includes, when it is published, and why it can be held. If this is new to you, start with [Write, audit, and publish](../concepts/write-audit-publish.md): it says what it is, when to use it and how to turn it on.
 
-## Launch a selection
+On this page, a **run** is one that goes through write, audit, publish. The **target** is where people read the tables: the Nessie branch `main`, unless you chose another. The run writes to its own branch, called `pipeline-run-` and an id.
 
-A WAP launch can build one asset or a selection of them:
+## Choose what one run builds
 
 ```bash
 uv run phlo materialize dlt_orders --partition 2026-12-15
 uv run phlo materialize --select "group:orders" --partition 2026-12-15
 uv run phlo materialize --select "+fct_orders"
+```
+
+Everything you select is built on one branch, checked, and published together. People never see a new `orders` next to an old `order_items`.
+
+- **Assets with partitions and without can be in one run.** The ones with partitions build the partition you name. The others are built whole.
+- **All partitions must be of the same kind.** Daily and monthly assets cannot share a run. Start one run for each.
+- **An asset without partitions refuses `--partition`** when you name it alone.
+- **A name that Phlo does not know, or a selection with nothing in it, is refused** before anything is written.
+
+`phlo backfill` does the same for each partition in turn. It waits until one is published before it starts the next.
+
+```bash
 uv run phlo backfill --select "group:orders" --start-date 2026-12-01 --end-date 2026-12-07
 ```
 
-The selection uses the same syntax as `--select` without WAP. Before it creates the branch, the launcher resolves the selection against the asset graph of the Dagster endpoint that will run it, counting only materializable assets of the WAP job in the configured code location. An unknown or empty selection is refused before any branch exists.
+## What a run reads
 
-A selection may mix partitioned and unpartitioned assets, as most pipelines do: seeds and reference tables upstream, daily ingestion, staging and marts in the middle, exports and manifests downstream. As without WAP, it runs as one Dagster run: the partitioned assets build `--partition` and the unpartitioned ones are rebuilt whole, so the whole refresh is audited and published as one commit. Only a selection whose partitioned assets differ in partitioning (for example daily and monthly) is refused, since one partition key cannot apply to all of them; launch each partitioning separately. A partition the CLI chose by default is dropped when no selected asset is partitioned; an explicit `--partition` on unpartitioned assets is refused, and so is a selection with partitioned assets and `--no-default-partition`.
+A run reads its own branch, so each step sees the rows that the step before it wrote.
 
-The resolved asset keys are sealed in the launch manifest, together with the partition key and which of the assets build it (`partitioning`). Dagster runs them as one run in dependency order on the one `pipeline-run-*` branch, so downstream assets read their upstreams' new output from the branch, not from the target. The worker refuses a run whose asset selection differs from the sealed one, as promotion does, so a run carrying copied tags cannot build other assets. Both also refuse a run of another partition, and each asset step checks its own partition: a sealed partitioned asset must build the sealed partition and every other asset must build unpartitioned, so a definition whose partitioning changed between launch and run is never published. Every selected asset's checks gate the branch, and the branch publishes as one commit whose `phlo.asset_selection` property lists the keys. Consumers never see a mix of new upstream and old downstream tables. `phlo backfill` does the same per partition: each partition's run also rebuilds the selection's unpartitioned assets, so every publication pairs the new partition with exports and reference tables built from it.
+- **dbt**: a source reads the branch if its `database` is the lake's catalogue, `iceberg`. Phlo writes a macro for this, `macros/phlo/route_sources.sql`. If your project has its own `source` macro, Phlo leaves it alone, and you must send sources to the branch yourself.
+- **Phlo Transform**: sources and models read the branch.
+- **Python**: `query_scalar`, `read_table` and the other readers in `phlo.helpers.io` read the branch if you give them `runtime`.
 
-## What reads the run's branch
+Exported files are written during the run, but they are not delivered until it is published. A run that is never published delivers nothing.
 
-Everything a WAP run builds reads its upstreams from the run's `pipeline-run-*` branch, so a downstream asset sees the rows the same run just wrote and not the published target:
+## Wait until it is published
 
-- **dbt.** phlo runs dbt against the run's catalog and adds a managed `source()` override (`macros/phlo/route_sources.sql`, written by phlo; do not edit it) that sends a source whose `database` names the lakehouse catalog (`database: iceberg`, as most projects declare it) to the run's catalog. A project with its own `source` macro keeps it, and must route sources itself. Seeds load into every WAP run that selects them, even when an earlier, unpublished run loaded the same seed file.
-- **Exports and helpers.** `query_scalar`, `read_table` and the other `phlo.helpers.io` readers given the asset's `runtime` query the run's ref.
-- **phlo-transform.** Models resolve sources and other models in the run's catalog.
+`phlo materialize` ends when the run has been accepted. Publishing comes later, usually within a minute of the last check. If the next step of a script needs the data, add `--wait`:
 
-An export built in a WAP run is written but held until the run is published: its set becomes `current.json`, and its `deliver_to` destinations receive it, only when promotion publishes the run (the report's `export_releases`). A run that fails its checks, is rejected or is discarded never changes what consumers read or receive.
+```bash
+uv run phlo materialize --select "group:orders" --partition 2026-12-15 --wait --timeout 1800
+```
 
-## Retries and reruns
+- The command succeeds only if the run was published. With `--json`, `data.publication.commit_hash` is the commit it made.
+- If the run was held or failed, the command fails and gives [the reason](#why-a-run-is-held).
+- `--timeout` is in seconds. The default is an hour.
+- On DBOS the command always ends after publishing, so `--wait` only matters for a run that is held.
 
-A step that fails and is retried by the orchestrator (`max_retries=`) stays in the same WAP run: the retry writes to the same branch, its evidence is recorded as another try of the step, and the run publishes once the retry succeeds. On Airflow a DAG run builds only the assets its launch names, so selecting one model of a dbt project builds only that model, and a task refuses an asset its launch did not seal.
-
-If reconciling a published run's evidence keeps failing (a store that stays unreachable), the run settles after five promotion ticks with its evidence recorded as incomplete, rather than holding `--wait` and later runs of its assets in the queue indefinitely.
-
-The first run on a brand-new lakehouse gives the empty target branch a first commit before it branches, so later runs share history with it and can be rebased onto it.
-
-WAP needs a catalog with branches. On a catalog without them (DuckLake), a WAP launch is refused before anything is written, with the fix in the error; set `wap.enabled: false` there.
+`phlo backfill` always waits. `--timeout` is then for each partition.
 
 ## Scheduled and watched runs
 
-WAP runs do not need a person. An asset's `cron` and `watch` keep working with `wap.enabled`; each trigger prepares the WAP launch itself (staging ref, sealed launch manifest, operation journal claim, routing tags) and submits it through the same GraphQL path as `phlo materialize`:
+`cron` and `watch` start these runs too. You do not have to change your workflows.
 
-- Assets that share a `cron` form one schedule, `phlo_wap_cron_<hash>`, evaluated in UTC. Each tick launches them as one WAP run: partitioned assets build the latest partition that exists at the tick and unpartitioned ones are rebuilt whole, so a scheduled refresh publishes as one commit. Only when assets on one cron have different partitionings does each partitioning (and the unpartitioned assets) get its own schedule; those runs publish separately.
-- A watched asset's `phlo_watch_<key>` sensor launches the asset and its `with_assets` as one WAP run per distinct change key. Partitioned ones among them build the latest partition when the change is seen (also without WAP); watched assets whose `with_assets` have different partitionings are refused when definitions load.
+- Assets with the same `cron` are built in one run and published together. Those with partitions build the latest one. If their partitions are of different kinds, there is one run for each kind.
+- A `watch` starts one run for each change, with the asset and its `with_assets`.
+- A `cron` is read in UTC.
+- An asset with `isolated_write` cannot be started by a schedule. Use `phlo materialize`.
 
-The tick or sensor log says which logical run it launched. A launch's logical run ID derives from its trigger (the schedule and tick time, or the sensor and change key), so a retried tick or a change seen twice finds the existing report and never launches a second run. The publication commit names `schedule:<name>` or `sensor:<name>` as its author and records `phlo.trigger` (`cron` or `watch`). Under WAP no automation condition is left on cron assets, so no automation sensor can start a run that skips the launch. A failed preparation or submission fails the tick and retains the staging ref and report, as for a CLI launch. Assets with `isolated_write` still launch only from `phlo materialize`. On Airflow the same triggers start batch DAGs; see [Run phlo on Airflow](../guides/run-phlo-on-airflow.md). On DBOS each launch, however it was started, stages and publishes itself; see [Run phlo on DBOS](../guides/run-phlo-on-dbos.md#write-audit-publish-and-approvals).
+If a schedule fires twice for the same moment, the data is still built once.
 
-## Wait for publication
+## When two runs want the same table
 
-`phlo materialize` returns once Dagster accepts a WAP run; the promotion sensor publishes it on a later tick. Scripts, CI jobs and external schedulers that need the data on the target pass `--wait`:
+The second waits in line until the first is published, held or failed. It then starts from what the first one published. Schedule times that pass while it waits do not add more runs.
+
+`phlo materialize` says what it waits for. It gives up after `--timeout` and has then built nothing. Ctrl-C also leaves the line.
+
+Runs that change different tables do not wait for each other.
+
+## Retries
+
+- A step that fails and is tried again (`max_retries`) stays in the same run. The run is published once the step works.
+- To try a whole run again, start a new one with `phlo materialize`. **Re-execute** in Dagster is refused.
+- If the server stops while a run is being published, Phlo looks at the catalogue afterwards and finishes the job, without publishing twice. It asks for a person only if it cannot tell what happened.
+
+## Start runs from the right place
+
+| Start it from | Result |
+| --- | --- |
+| `phlo materialize`, `phlo backfill` | Works |
+| `cron`, `watch` | Works |
+| **Materialize** and **Backfill** in Observatory | Works. The run waits in line like any other. |
+| Dagster's **Materialize**, Airflow's **Trigger DAG** | Fails at once and writes nothing |
+
+## Why a run is held
+
+`uv run phlo wap list` shows the runs that were not published. `--json` and `--wait` give the reason as a code:
+
+| Reason | What happened | What to do |
+| --- | --- | --- |
+| `asset_checks_failed` | A check failed | Fix the data or the code, and start a new run |
+| `dagster_run_failed`, `airflow_run_failed`, `dbos_run_failed` | A step failed | Read `uv run phlo why last-failed`, fix it, and start a new run |
+| `approval_required` | A person must approve it | [Approve or reject it](#approve-before-publishing) |
+| `approval_stale` | The data changed after someone approved it | Look at it and decide again |
+| `approval_rejected` | Someone rejected it | Start a new run once the problem is fixed |
+| `target_hash_drift` | The same table changed in the target after this run started | Start a new run |
+| `audit_candidate_binding_missing` | A check did not say which data it looked at | Fix the check. See [Tie checks to the data](#tie-checks-to-the-data). |
+| `audit_candidate_changed` | The data changed after the checks | Start a new run |
+| `catalog_hash_unavailable` | The catalogue did not answer | Check that it runs. Phlo tries again. |
+| `launch_rejected` | The run never started | Start a new run |
+| `merge_outcome_unknown` | The target changed while Phlo was publishing, and Phlo cannot tell by whom | Look at the catalogue's history before you do anything. Do not publish by hand until you know. |
+| `legacy_launch_context_missing` | The run was made by a much older Phlo | Start a new run |
+| `independent_gold_review_required` | A second person must approve a table in the gold layer | Ask someone who did not start or approve it |
+| `wait_timeout` | `--wait` gave up | The run may still be published. Look at `uv run phlo wap list`. |
+
+If other tables moved in the target and not this run's, the run is not held. Phlo puts it on top of the newer data and publishes it.
+
+If you changed `wap` or `environments` in `phlo.yaml` while a run was going, that run is held too. Put the old settings back, or start a new run.
+
+## Delete what was not published
+
+Phlo keeps the branch of a failed or held run for 24 hours, so that you can look at the rows. To delete it sooner:
 
 ```bash
-uv run phlo materialize --select "group:orders" --partition 2026-12-15 --wait --timeout 1800 --json
+uv run phlo wap discard RUN_ID --reason "Bad extract, loading it again"
 ```
 
-The command then follows the run until it is published, blocked or failed. It exits zero only when the run was published, and prints the target ref and the publication commit hash (`data.publication.commit_hash` in `--json`, with `reason_code` `materialization_published`). Otherwise it exits non-zero and the reason code is the report's failure reason, for example `asset_checks_failed`, `approval_required`, `approval_rejected`, `target_hash_drift` or `dagster_run_failed`, or `wait_timeout` after `--timeout` seconds (an hour by default). A blocked run may still be published later, for example once a person approves it; the wait ends so the caller can act. Without WAP, `phlo materialize` already returns once the run ended, so `--wait` changes nothing. On Airflow, `--wait` follows the batch the same way, bounded by `--timeout`, and a failed Airflow run ends it with `airflow_run_failed`. On DBOS the run publishes itself before the command ends, so `--wait` matters only for a run that is held (`dbos_run_failed` for a failed one).
+It is gone within a minute or so. Phlo keeps a record of who deleted it and why. A run that was published, or is still going, cannot be deleted this way.
 
-`phlo backfill` always waits for each partition to be published before it starts the next; `--timeout` bounds each partition's wait (default `PHLO_WAP_BACKFILL_TIMEOUT_SECONDS`, an hour).
+## Approve before publishing
 
-## Select a WAP publication environment
+A run can wait, after its checks pass, until a person says yes. Turn it on for one asset or for all:
 
-Branch-based WAP uses the selected environment's `nessie_ref` as both the base of its run-specific `pipeline-run-*` audit branch and the publication target. It does not implement cross-environment promotion.
+| For | Write |
+| --- | --- |
+| One Python asset | `approve=True` in its decorator |
+| One dbt or Phlo Transform model | the tag `phlo:approve` |
+| One dbt model, the other way | `meta: {phlo: {approve: true}}` |
+| Every run | `wap.require_approval: true` in `phlo.yaml` |
 
-Configure the target and the one supported WAP code location in `phlo.yaml`:
+```bash
+uv run phlo wap list
+uv run phlo wap approve RUN_ID --candidate HASH --reason "Row counts match the source"
+uv run phlo wap reject RUN_ID --reason "Duplicate customers in the extract"
+```
+
+`HASH` is in the list. It stands for the exact data that waits. If the data changes afterwards, the approval no longer counts.
+
+- You can also decide on the **Branches** page in Observatory, or with [`POST /api/v1/wap/runs/{logical_run_id}/approval`](http-api.md#wap).
+- A rejection needs a reason. A decision cannot be changed.
+- If [permissions](auth-and-access.md) are on, the person needs `lakehouse.approve`, or `lakehouse:operate` through the API.
+- An asset with `approve=True` refuses to run without write, audit, publish.
+- Airbyte and Kafka write to the tables themselves, so they refuse `approve=True`.
+
+## Tie checks to the data
+
+Phlo assumes that nothing else writes to a run's branch between the checks and publishing. To have it prove that, add this to `phlo.yaml`:
+
+```yaml
+wap:
+  enabled: true
+  require_candidate_bound_checks: true
+```
+
+Each check then records exactly which data it looked at, and Phlo publishes only that. In this mode:
+
+- A run without checks is not published.
+- A run is never put on top of newer data. If the target moved, it is held.
+- Phlo's own checks work as they are. A check that you wrote for Dagster must record the data itself:
+
+    ```python
+    from phlo.orchestrators.wap.launch import bind_wap_audit
+
+    with bind_wap_audit(context.run) as metadata:
+        passed = count_bad_rows(context.run.tags["phlo/ref"]) == 0
+    return dg.AssetCheckResult(passed=passed, metadata=metadata)
+    ```
+
+- A check that an asset returns along with its rows cannot be tied to them. Make it a separate check.
+
+Wait until no runs are going before you change this setting.
+
+## Publish somewhere other than main
+
+Name the environments in `phlo.yaml`. The run branches off from the environment's `nessie_ref`, and is published to it:
 
 ```yaml
 default_environment: stage
@@ -80,125 +190,30 @@ wap:
   repository_location_name: warehouse-code
 ```
 
-The promotion and cleanup sensors are registered whenever a compatible catalog is installed. Each tick reads `wap.enabled` from `phlo.yaml` and skips while it is false, so enabling or disabling WAP needs no code-location reload.
-
-From the project directory, use `phlo materialize <asset-name> --environment stage`, or supply `--environment stage` to `phlo backfill`. Omitting the option selects `default_environment`. An explicit selection authorises the configured target; backend availability never selects another environment. An unknown environment is an error, not a fallback to `main`. The selected ref must already exist.
-
-### Supported routing boundary
-
-The launcher, worker and sensors must use the same configured code location, project identity and process backend. Environment selection does not construct another provider. Cross-location routing, run or asset capability overrides, unknown catalog implementations and unverified writer routing are rejected. Nessie supports non-`main` targets with the process Iceberg and Trino providers when their configured endpoints match the catalog. Snapshot WAP remains restricted to `main`.
-
-All three processes must share trusted, durable `.phlo/wap-reports` storage under `PHLO_PROJECT_PATH`. Do not grant untrusted callers write access to this directory. Immutable, content-addressed launch manifests bind the environment, target ref, code location, strategy and backend fingerprint. The fingerprint excludes credentials; credential rotation does not change it. Endpoint aliases are not interchangeable. Configuration changes can block an existing run, but cannot redirect its writes or publication. Changing only the configured default does not redirect an existing run either.
-
-Before running an asset function, the worker validates the launch binding and the run's actual remote origin. It waits up to 30 seconds for the trusted launcher to register the physical run ID returned by Dagster. Copied tags cannot register another run. A missing or lost launch response blocks execution and retains the branch. On backfill resume, the launcher can recover an accepted run through a read-only lookup using the retained operation key and verified execution seal. A missing or ambiguous lookup retains the unresolved identity without resubmitting. Authenticated remote submission requirements still apply.
-
-Keyed materialization claims the shared operation journal before contacting Dagster. The claim binds the endpoint, job, asset selection, configuration, partition, and tags. A repeated key replays its receipt or performs read-only recovery. It cannot submit again after an uncertain response. API replicas use the configured shared operation controls. Standalone launchers require `PHLO_OPERATIONS_JOURNAL_DIR` on persistent storage shared by every launcher for the same endpoint. Separate journal directories do not coordinate. Do not mix file-backed launchers and PostgreSQL-backed API launchers for the same operation keys.
-
-An existing Dagster run without a matching journal receipt blocks a new submission. Matching operation tags alone do not authorise adoption. Restore the shared journal before retrying an uncertain operation. An expired claim that never reached submission returns `NOT_SUBMITTED`; a fresh attempt needs a new operation key. Missing journal configuration rejects a WAP launch before submission. After you configure the journal, backfill resume prepares a new identity for that rejected partition and retains the old branch and rejection report.
-
-One versioned report writer owns launch, publication and cleanup transitions. Acknowledged publication and cleanup receipts cannot regress. Cleanup does not replace the execution outcome. Promotion evidence delivery can resume after publication without repeating the catalog mutation, and pending reports remain discoverable after the sensor's recent-run window expires.
-
-Backfills checkpoint each logical identity before preparation and submission. Only one backfill command can own a project's checkpoint at a time. `phlo backfill --resume` reconciles retained physical runs rather than creating replacement identities for uncertain submissions. Interrupted preparation requires review. Cancellation requests and unresolved publication outcomes retain their in-flight identity.
-
-The `phlo/attempt` tag identifies the logical attempt. Runtime routing and evidence use the same positive-integer validation; physical parent-chain depth and step retry counts do not replace it. Ordinary Dagster re-execution advances the parent's logical attempt and preserves its logical run ID. WAP re-execution requires a new prepared launch because the existing execution seal authorises one physical run only. Start a new WAP materialization rather than copying tags onto a retry.
-
-Publication pins the source hash when promotion begins, proves that it contains the captured target ancestor, then fast-forwards the target with Nessie's conditional reference assignment, with `expectedHash` set to the launch target hash. Ordinary Nessie merge permits conflict-free rebasing even with a target hash in its URL, so it is not a strict publication precondition. Missing or incomplete ancestry proof blocks publication. The report records `publication_method: ref_fast_forward`.
-
-Before the assignment, Phlo merges the pinned source onto the pinned target in a scratch branch (`phlo-publish-<run branch>`) and fast-forwards the target to that merge commit instead of the bare source hash. Its first parent is the pinned target, so the assignment stays a strict fast-forward, and its second parent is the audited source, so its content is exactly what was audited. The commit records who published and why:
-
-- `authors`: the signed-in person who launched the run from the API or Observatory, the person who started its trigger, or the host user of `phlo materialize` (`local:<user>`); then the schedule (`schedule:<name>`) or sensor (`sensor:<name>`) that launched it and the platform principal that ran it. A run with none of these is recorded as `unattributed`.
-- `properties`: `phlo.run_id`, `phlo.dagster_run_id`, `phlo.job`, `phlo.asset_selection`, `phlo.version`, and when known `phlo.code_version`, `phlo.project_id`, `phlo.partition`, `phlo.trigger`, `phlo.approved_by` (the person who approved the candidate) and `phlo.published_source_hash` (the audited hash).
-- `message`: the merge reason, when governance requires one.
-
-Read it with `curl "$NESSIE/api/v2/trees/main/history?max-records=5"` or any Nessie client. The report's `target_hash_after` names the publication commit.
-
-Who changed the data is recorded only for runs that publish through WAP. Without `wap.enabled`, Trino writes straight to the target through Nessie's Iceberg REST catalog, which records a generic message (`Update ICEBERG_TABLE ...`) and, without Nessie authentication, no author. To keep an audit trail of who changed which tables, turn on WAP: every run then publishes through a branch and an attributed commit. Signed branch merges from the API (`POST /api/v1/branches/{name}/merge`) record the person who merged, the signature they consumed (`phlo.signature_id`), the reviewer and incident.
-
-By default, promotion does not bind check results to the hash they inspected. Keep the run-specific audit branch under one writer's control and do not change it after checks finish. Otherwise, a change before promotion pins its source hash can publish using earlier passing checks. Enable candidate-bound checks below to reject that stale evidence.
-
-When the target moved after launch, a run that changed different tables than the target is rebased onto the target's head and published (the report's `rebases` lists each rebase); a run that changed the same table as the target, a run whose audits are candidate-bound, or a catalogue that cannot rebase keeps the run blocked instead of rebasing the audit onto new data ([ADR 0128](../architecture/decisions/0128-rebase-wap-runs-onto-a-moved-target.md)). Runs of the same assets do not race: a schedule tick, watched change, `phlo materialize` or backfill partition whose assets an earlier run is still writing waits in the launch queue (`.phlo/wap-queue`) and launches once that run is published, blocked or failed, so it stages on what the earlier run published. Further ticks or changes for the same assets and partition join the launch already waiting. `phlo materialize` prints what it waits for and gives up after `--timeout` (an hour by default) without launching. Ctrl-C while it waits leaves the line and launches nothing, also when the launch itself runs inside the stack (the command there is linked to yours and stops with it). A launcher that dies while it waits (killed, its container restarted) stops refreshing its place, and later launches of its assets stop waiting for it within a minute. A launch whose launcher died after preparing its branch but before the orchestrator took the run settles as `launch_rejected` (`launch_abandoned`) after ten minutes, and its branch is deleted if nothing was written to it. A temporary catalog read failure is recorded as `catalog_hash_unavailable`; target movement is recorded separately as `target_hash_drift`. Foreign-location runs cannot trigger publication or retention deletion. Acknowledged publication recovery replays evidence and cleanup without publishing again or replacing the recorded publication hash with a later target head. Cleanup is also conditional on the audited source hash, so a changed or recreated source branch is retained for review.
-
-Views a run builds read the run's own query catalog (`iceberg_pipeline-run-<id>` in Trino), which is dropped once the run is published. After the merge and before cleanup, promotion rewrites each published view that names the run catalog to name the target's catalog instead, keeping its comment, security mode and location, and records the rewritten views in the report's `views_rebound`. If the query engine is unavailable the run stays `promotion_pending` with its catalog and branch kept, and the next sensor tick retries. Query engines whose views do not name a catalog do not declare this capability and nothing is rewritten.
-
-Publication records its intent before it touches the catalog. If the process dies between that record and its acknowledgement, for example when the code server or the catalog is killed, the next sensor tick settles the outcome from the catalog instead of waiting for a person. The target at the pinned source hash, or at the publication commit of it, proves the conditional assignment landed, so the run is recorded as published without assigning again. The target still at its pinned hash, with the audit branch unchanged, proves it did not land, so the sensor repeats the same conditional assignment; if an earlier, delayed attempt lands first, the repeat is refused and the target at the source hash is recorded as published. A target anywhere else may belong to another writer, so the run is held with `merge_outcome_unknown`. The nightly [crash recovery test](crash-recovery.md) kills services at this point.
-
-### Require candidate-bound checks
-
-For branch WAP, opt in through `phlo.yaml`:
-
-```yaml
-wap:
-  enabled: true
-  require_candidate_bound_checks: true
+```bash
+uv run phlo materialize dlt_orders --environment stage
 ```
 
-Phlo's standalone callable checks capture the candidate branch and hash before execution and verify that the hash is unchanged afterwards. Their Dagster results include `phlo/wap_candidate` metadata. Promotion requires every executed check to identify the same candidate hash it will publish. Advisory checks retain their warning semantics, but must still identify their candidate. Runs without checks cannot publish in this mode.
+Without `--environment`, Phlo uses `default_environment`. The branch must already exist. A name that is not in `phlo.yaml` is an error.
 
-Custom Dagster checks and in-band checks returned by asset functions must attach their own binding. Import `bind_wap_audit` from `phlo.orchestrators.wap.launch`, enter `with bind_wap_audit(context.run) as metadata` around the read-only check, and include that metadata in its result. Query the run's `phlo/ref` inside the scope. In-band checks are not automatically bound around the asset function because that function also writes data. Do not manufacture a binding after evaluating a check.
+This does not move data from one environment to the other. To move code from staging to production, see [Promote code from staging](staging-promotions.md).
 
-The helper checks branch stability; it does not freeze the branch, inspect arbitrary SQL, or prove the identity of comparison data outside the candidate. Checks must use the candidate ref, and the branch must remain under trusted writer control without concurrent resets. This mode conservatively rejects even unrelated candidate-branch commits after an audit.
+## Who published what
 
-A missing binding blocks publication with `audit_candidate_binding_missing`. A different branch or hash blocks it with `audit_candidate_changed`. Both retain the branch and leave the publication target unchanged, without recording promotion intent. A change during the helper's scope fails the check execution. Re-audit through a new WAP run after a candidate changes; do not edit old check events or reports.
-
-The policy is part of the immutable launch context. Changing it blocks existing runs through configuration-drift validation; it cannot downgrade a run already launched in strict mode. Deploy launchers, workers and sensors together before enabling it. Snapshot WAP rejects this option because this binding covers Nessie branch identity, not Iceberg snapshot-promotion identity. Leaving the option disabled preserves existing custom-check and no-check behaviour.
-
-### Approve before publish
-
-Phlo can hold a WAP run after its checks pass until a person approves the exact candidate it will publish. Approval is off by default. Turn it on per asset with `approve=True`, or for every WAP run in the project:
-
-```python
-@phlo.ingest.dlt(table_name="orders", unique_key="id", group="sales", approve=True)
-def orders(): ...
-
-
-@phlo.publish(table="marts.orders", approve=True)
-def orders_mart(): ...
-```
-
-```yaml
-wap:
-  enabled: true
-  require_approval: true
-```
-
-dbt models and phlo-transform models opt in with the `phlo:approve` tag, or with `meta: {phlo: {approve: true}}` in dbt. `wap.require_approval` needs `wap.enabled`; an asset declared with `approve=True` refuses to run outside a WAP run rather than publishing unreviewed. Ingestion engines that publish their own data directly (Airbyte, Kafka) cannot hold a candidate, so they refuse `approve=True`.
-
-When the checks pass, the promotion sensor records `approval_required` and leaves the staged branch or snapshots unpublished. The candidate is the audit branch hash for branch WAP and the candidate snapshot IDs for snapshot WAP. Review and decide from the CLI, the API or the Observatory **Branches** page:
+Publishing makes one commit in the catalogue. It names the person who started the run, then the schedule if there was one. It also records the run, the tables, the partition, the version of your code if Phlo knows it, and who approved it.
 
 ```bash
-uv run phlo wap list
-uv run phlo wap approve RUN_ID --candidate HASH --reason "Row counts match the source"
-uv run phlo wap reject RUN_ID --reason "Duplicate customers in the extract"
+curl 'http://localhost:10003/api/v2/trees/main/history?max-records=5'
 ```
 
-The API route is `POST /api/v1/wap/runs/{logical_run_id}/approval` with `decision`, `candidate` and `reason`. It needs the `lakehouse:operate` scope and an `Idempotency-Key` header. The CLI commands are authorised as `lakehouse.approve`.
+Without write, audit, publish, the catalogue records only that a table changed, and not who did it.
 
-Each decision is written once to `.phlo/state/wap-approvals` and cannot be changed afterwards. It records who decided, when, through which channel, and which candidate they saw. Publication only proceeds if the candidate still matches when promotion starts. If the candidate changes after approval, the run is held again with `approval_stale` and needs a fresh decision. A rejection needs a reason; the run stops with `approval_rejected`, nothing is published, and the staged data is retained for review. Published runs carry the approval in their promotion evidence.
+## What must be shared
 
-Approval is separate from `second_gold_reviewer` and from candidate-bound checks; when several are on, all of them must pass.
+Skip this if you use the stack that `phlo init` made: it is already so.
 
-### Discard an unpublished run
+The part that starts runs, the part that does the work and the part that publishes must have the same `phlo.yaml` and the same `.phlo/` folder, on a disk that survives a restart. Keep that folder closed to people you do not trust, because Phlo believes what is in it.
 
-A run that failed, was cancelled, never started (`launch_rejected`), failed its checks, was rejected or was held because the same table moved on (`target_hash_drift`) keeps its staging branch for audit until the cleanup sensor's retention period (24 hours) ends; its Trino query catalog is dropped as soon as the run ends, and recreated if something reads the branch again. To delete the branch sooner:
+If you start runs from a computer outside the stack, set `PHLO_OPERATIONS_JOURNAL_DIR` to a folder that every such computer shares. It is what stops the same run from starting twice.
 
-```bash
-uv run phlo wap discard RUN_ID --reason "Bad extract, rerun launched"
-```
-
-The request is written to `.phlo/state/wap-discards`; the promotion sensor (or Airflow's promotion DAG, or the DBOS worker) deletes the branch and catalog on its next tick, after checking again that nothing of the run was published and none of its runs is still going. The report keeps who discarded it and why, and how it ended (a rejected run stays rejected). The command is authorised as `lakehouse.approve`.
-
-### Runs started outside phlo
-
-Under WAP every run must belong to a launch phlo prepared (a staging branch, a sealed manifest, routing tags). The Observatory's **Materialize** and **Backfill** buttons therefore queue WAP launches (`.phlo/wap-queue`) rather than starting runs: on Dagster the queued-launch sensor starts them; on Airflow the API starts a `phlo_wap_requests` DAG run that prepares the launch and triggers the asset's DAG, and the `phlo_wap_request_sweep` DAG (every five minutes) starts any queued request whose start was lost, such as when Airflow restarted part way through a large backfill; on DBOS the worker takes them. A partitioned WAP run on Dagster carries the run configuration Dagster derives for its partition, as its own launches do. They wait in line like any other launch, and the person who clicked is recorded as the publication's author. A run started from the orchestrator's own UI (Dagster's Materialize or Re-execute, Airflow's Trigger DAG) has no such launch: it fails at once, without retries, saying it was not started by phlo, and writes nothing.
-
-### Review blocked or legacy runs
-
-Existing unbound `main` runs are **not** automatically upgraded or published. They remain blocked with `legacy_launch_context_missing`, and their branches and data are retained rather than expired. Newly launched, bound runs targeting `main` remain supported.
-
-1. Preserve the run report, immutable manifests, Dagster run origin and branch history before investigating. Do not edit tags or manifests to bypass the gate.
-2. For a missing physical registration, verify the authenticated launch response and the exact physical run's project, origin and tags. If that identity cannot be independently established, leave the branch retained and launch a new run. There is no automatic registration-repair command.
-3. For configuration drift, restore the reviewed original configuration if appropriate, then retry the same registered run. Otherwise launch a new run against the intended configured target. Do not retarget an old report.
-4. For `target_hash_drift`, the run and the target changed the same table (`rebase_refused_on` names the target hash), which now happens only when a run already launched (for example an approval hold) is published after a later run of its table: audit a new run based on the current target. For `merge_outcome_unknown`, inspect authoritative catalog commit history and obtain an operator-reviewed merge receipt before any manual recovery; target movement alone is not proof that this run merged. The sensor reports `merge_outcome_unknown` only when the target moved somewhere other than the audited hash: see the recovery paragraph above.
-5. For legacy runs, independently review their data and history, then relaunch with a new bound audit branch. Any manual publication or deletion requires a separately authorised operator procedure. Keep the old branch until that review and the applicable retention decision are complete.
-
-Deploy the launcher, workers and sensors together. Restarting a registered worker is safe because registration is durable. A WAP backfill resume also checks its saved environment context; legacy backfill state without routing proof requires review and a new backfill rather than automatic migration.
+[How a run is kept safe](../architecture/write-audit-publish.md) explains the mechanism.

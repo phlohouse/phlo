@@ -268,6 +268,7 @@ async def v1_loads(
     limit: Annotated[int, Query(ge=1, le=MAX_ITEMS)] = 100,
     after: Annotated[str | None, Query(max_length=16384)] = None,
 ) -> LoadPage:
+    """List the loads, newest first."""
     allowed_query = frozenset({"env", "limit", "after"})
     target = _target(request, env, allowed_query=allowed_query)
     principal = get_request_principal(request)

@@ -85,10 +85,10 @@ All the events are `run_failed`, `check_failed`, `approval_waiting`, `backup_fai
 
 ## Send alerts somewhere else
 
-A plugin can add another destination, or another reason to send an alert. In a resource provider, return `AlertDestinationSpec` objects from `get_alert_destinations()`, or `AlertSourceSpec` objects from `get_alert_sources()`. See [Capabilities and plugins](../reference/capabilities-and-plugins.md).
+A plugin can add another destination, or another reason to send an alert. In a resource provider, return `AlertDestinationSpec` objects from `get_alert_destinations()`, or `AlertSourceSpec` objects from `get_alert_sources()`. See [Plugin API](../reference/plugin-api.md).
 
 ## Related
 
 - [Monitor and debug](monitor-and-debug.md)
 - [Back up and restore](back-up-and-restore.md)
-- [Configuration](../reference/configuration.md#alertsconfig)
+- [Configuration](../reference/configuration.md#alerts)

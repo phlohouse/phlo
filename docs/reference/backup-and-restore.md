@@ -111,7 +111,7 @@ Sets are stored inside the project by default. Copy each set, for example with `
 
 ## S3 destination (opt-in)
 
-With a `backup.remote` block in `phlo.yaml` (see [configuration](configuration.md#backupremoteconfig)), `phlo backup create` also uploads the finished set to the bucket. Without it nothing changes: no network access, no extra files. The code is [`phlo.backup.remote`](../../src/phlo/backup/remote.py).
+With a `backup.remote` block in `phlo.yaml` (see [configuration](configuration.md#backup)), `phlo backup create` also uploads the finished set to the bucket. Without it nothing changes: no network access, no extra files. The code is [`phlo.backup.remote`](../../src/phlo/backup/remote.py).
 
 - One object per file under `<prefix>/<backup id>/`, `manifest.json` last. A set without a manifest is an interrupted upload and is not listed.
 - `encryption` sends the server-side encryption header on every upload and the upload then reads the manifest object back; if the store does not report encryption, Phlo warns. `sse-s3` works on AWS S3 and on MinIO with a KMS key configured (`MINIO_KMS_SECRET_KEY`); a store with no key rejects the upload and Phlo says so. `sse-kms` needs `key_id` and an `https` endpoint.

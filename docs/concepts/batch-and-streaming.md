@@ -64,7 +64,7 @@ This runs every ten minutes. `last.last_value` is the highest `order_id` that th
 
 **When a file arrives:** `watch=300` on a [file source](../guides/load-files.md) looks every 300 seconds, and loads the files that changed.
 
-For events in Apache Kafka, the package `phlo-kafka` reads messages in small batches and remembers its place. It is a [preview](../reference/packages.md#phlo-kafka), so try it well before you depend on it.
+For events in Apache Kafka, the package `phlo-kafka` reads messages in small batches and remembers its place. It is a [preview](../reference/packages.md#load-data), so try it well before you depend on it.
 
 ## Many small files
 

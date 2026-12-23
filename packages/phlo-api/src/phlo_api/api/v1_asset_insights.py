@@ -158,7 +158,7 @@ async def v1_quality_checks(
     limit: Annotated[int, Query(ge=1, le=100)] = 100,
     cursor: Annotated[str | None, Query(max_length=4096)] = None,
 ) -> QualityCheckPage:
-    """List every declared asset check with its latest environment-scoped evaluation.
+    """List every quality check, with its latest result.
 
     Items are ordered by asset ID, then check name. Assets whose check
     definitions cannot be bound to the selected code location are listed in
@@ -400,7 +400,7 @@ async def v1_asset_materializations(
     limit: Annotated[int, Query(ge=1, le=100)] = 10,
     cursor: Annotated[str | None, Query(max_length=4096)] = None,
 ) -> AssetMaterializationPage:
-    """List successful materializations recorded on the environment's location and ref.
+    """List the successful builds of one asset.
 
     Dagster reports the newest ``history_window`` materialization events per
     asset; events from other code locations or refs are excluded before
@@ -466,7 +466,7 @@ async def v1_asset_neighbors(
     direction: Direction = "both",
     depth: Annotated[int, Query(ge=1, le=10)] = 1,
 ) -> AssetNeighbors:
-    """Return the asset's upstream and/or downstream lineage within ``depth`` dependency hops.
+    """List what one asset is built from and what is built from it.
 
     ``both`` walks ancestors and descendants separately, so siblings that
     only share an upstream are not included. Edges point from the upstream
