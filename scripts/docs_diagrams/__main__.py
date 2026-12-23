@@ -14,11 +14,11 @@ from .drawings import DRAWINGS
 IMAGES = Path(__file__).resolve().parents[2] / "docs" / "images"
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     """Write every diagram, or with ``--check`` report the ones that differ."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="fail if a file is out of date")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     expected = {IMAGES / f"{name}.svg": draw().render() for name, draw in DRAWINGS.items()}
     if not args.check:
         IMAGES.mkdir(parents=True, exist_ok=True)

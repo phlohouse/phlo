@@ -191,10 +191,13 @@ docs-reference-check:
 	uv run --locked python scripts/check_compatibility_surface.py
 
 # The ADR table is rendered into the index for the site only, then restored.
+# pymdx leaves out images, but the pages import them from ../images.
 docs-generate:
 	python3 scripts/check_adr_index.py --write
 	uv run --locked pymdx generate src/phlo --docs docs --output $(PYMDX_DOCS_DIR); \
 		status=$$?; git checkout -- docs/architecture/decisions/index.md; exit $$status
+	rm -rf $(PYMDX_DOCS_DIR)/content/docs/images
+	cp -R docs/images $(PYMDX_DOCS_DIR)/content/docs/images
 
 docs-dev: docs-generate
 	uv run --locked pymdx dev $(PYMDX_DOCS_DIR) --port $(PYMDX_DOCS_PORT)

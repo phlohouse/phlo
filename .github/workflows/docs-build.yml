@@ -46,6 +46,9 @@ jobs:
           key: pymdx-bun-${{ hashFiles('pymdx.toml') }}
       - name: Generate docs site
         run: pymdx generate src/phlo --docs docs --output docs-site
+      # pymdx leaves out images, but the pages import them from ../images.
+      - name: Copy the diagrams next to the pages
+        run: cp -R docs/images docs-site/content/docs/images
       - name: Set base path
         run: |
           sed -i 's|output: "export",|output: "export",\n  basePath: "/phlo",|' docs-site/next.config.mjs

@@ -139,3 +139,17 @@ def test_markdown_links_find_broken_link_between_separate_fences(
 
     assert check_markdown_links.main() == 1
     assert "missing.md: target does not exist" in capsys.readouterr().err
+
+
+def test_missing_images_are_reported(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    source = tmp_path / "source.md"
+    source.write_text("![A diagram](images/missing.svg)\n", encoding="utf-8")
+    monkeypatch.setattr(check_markdown_links, "ROOT", tmp_path)
+    monkeypatch.setattr(check_markdown_links, "markdown_files", lambda: [source])
+
+    assert check_markdown_links.main() == 1
+
+    (tmp_path / "images").mkdir()
+    (tmp_path / "images" / "missing.svg").write_text("<svg/>", encoding="utf-8")
+
+    assert check_markdown_links.main() == 0

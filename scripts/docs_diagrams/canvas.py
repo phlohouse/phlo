@@ -18,7 +18,6 @@ MONO = "'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
 
 INK = "#eceef1"
 MUTED = "#aeb2ba"
-LINE = "#4a5160"
 
 # tone: (fill, outline, text)
 TONES: dict[str, tuple[str, str, str]] = {
@@ -198,29 +197,6 @@ class Diagram:
         self._shapes.append(
             f'<circle cx="{x:g}" cy="{y:g}" r="{radius:g}" fill="{TONES[tone][1]}"/>'
         )
-
-    def store(
-        self, x: float, y: float, w: float, h: float, label: str, *notes: str, tone: str = "plain"
-    ) -> None:
-        """Draw a database: a cylinder with a label."""
-        self._reach(x, y)
-        self._reach(x + w, y + h)
-        fill, outline, color = TONES[tone]
-        rx, ry = w / 2, 8
-        self._shapes.append(
-            f'<path d="M{x:g} {y + ry:g} a{rx:g} {ry} 0 0 1 {w:g} 0 v{h - 2 * ry:g}'
-            f' a{rx:g} {ry} 0 0 1 {-w:g} 0 z" fill="{fill}" stroke="{outline}" stroke-width="1.5"/>'
-            f'<path d="M{x:g} {y + ry:g} a{rx:g} {ry} 0 0 0 {w:g} 0" fill="none"'
-            f' stroke="{outline}" stroke-width="1.5"/>'
-        )
-        for item in (label, *notes):
-            self._fits(
-                item, text_width(item, 14 if item == label else 13, bold=item == label), w - 8
-            )
-        middle = y + ry + h / 2 + 5 - 8.5 * len(notes)
-        self.text(x + w / 2, middle, label, size=14, color=color, bold=True, anchor="middle")
-        for number, note in enumerate(notes, 1):
-            self.text(x + w / 2, middle + 17 * number, note, size=13, anchor="middle")
 
     def table(
         self,
