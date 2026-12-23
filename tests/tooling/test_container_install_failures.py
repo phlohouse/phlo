@@ -160,13 +160,19 @@ def test_image_steps_that_install_remove_the_uv_cache() -> None:
     assert keep == []
 
 
-@pytest.mark.parametrize("locked", ["true", ""])
-@pytest.mark.parametrize(("dockerfile", "shell", "block"), _install_steps())
+@pytest.mark.parametrize(
+    ("dockerfile", "shell", "block", "locked"),
+    [
+        (*step, locked)
+        for step in _install_steps()
+        for locked in ("true", "")
+        # Leave out the mode in which a step installs nothing.
+        if f'"$PHLO_UV_LOCKED" {"!=" if locked else "="} "true"' not in step[2]
+    ],
+)
 def test_a_failed_install_fails_the_image_build(
     tmp_path: Path, dockerfile: str, shell: str, block: str, locked: str
 ) -> None:
-    if f'"$PHLO_UV_LOCKED" {"!=" if locked else "="} "true"' in block:
-        pytest.skip("this step installs nothing in this mode")
     project = tmp_path / "project"
     project.mkdir()
     for name in ("pyproject.toml", "uv.lock"):
