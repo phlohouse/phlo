@@ -100,7 +100,9 @@ def test_a_check_says_what_adding_changes_and_changes_nothing(project: Path) -> 
 def test_a_check_of_a_locked_project_with_tls_writes_no_build_inputs_or_certificates(
     project: Path,
 ) -> None:
-    (project / "phlo.yaml").write_text("name: shop\ntls: {enabled: true}\nservices:\n  enabled: []\n")
+    (project / "phlo.yaml").write_text(
+        "name: shop\ntls: {enabled: true}\nservices:\n  enabled: []\n"
+    )
     (project / "pyproject.toml").write_text("[project]\nname = 'shop'\n")
     (project / "uv.lock").write_text("version = 1\n")
     before = _files(project)
@@ -111,7 +113,9 @@ def test_a_check_of_a_locked_project_with_tls_writes_no_build_inputs_or_certific
 def test_adding_writes_the_build_inputs_and_certificates_and_undoing_takes_them_away(
     project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    (project / "phlo.yaml").write_text("name: shop\ntls: {enabled: true}\nservices:\n  enabled: []\n")
+    (project / "phlo.yaml").write_text(
+        "name: shop\ntls: {enabled: true}\nservices:\n  enabled: []\n"
+    )
     (project / "pyproject.toml").write_text("[project]\nname = 'shop'\n")
     (project / "uv.lock").write_text("version = 1\n")
     before = _files(project)

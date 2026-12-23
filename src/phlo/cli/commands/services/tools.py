@@ -135,7 +135,9 @@ def tools_of(root: Path) -> list[Tool]:
             needs_containers=not containers
             and not (name in services and services[name].dev.get("command")),
             support=support.get(name),
-            port=_port(services[name], card, overrides.get(name, {}), env) if name in services else None,
+            port=_port(services[name], card, overrides.get(name, {}), env)
+            if name in services
+            else None,
             page=card.opens if card.opens and card.opens.startswith("/") else None,
         )
         for name, card in sorted(cards.items(), key=lambda item: item[1].title.lower())
