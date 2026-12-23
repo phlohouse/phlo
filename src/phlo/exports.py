@@ -37,6 +37,7 @@ from phlo.helpers.artifacts import (
     verify_manifest_checksums,
 )
 from phlo.logging import get_logger
+from phlo.workflow_validation import cron_problems
 
 logger = get_logger(__name__)
 
@@ -295,6 +296,21 @@ def _resolve_delivery_targets(names: tuple[str, ...]) -> list[Any]:
     return resolve_targets(names)
 
 
+def _output_paths(outputs: Mapping[str, str]) -> dict[str, Path]:
+    """Return each promised file as a path inside the set, or say what is wrong with it."""
+    paths = {key: Path(value) for key, value in outputs.items()}
+    if not paths or any(not key for key in paths):
+        raise ValueError("Exports require at least one named output")
+    for path in paths.values():
+        if path.is_absolute() or ".." in path.parts or path == Path():
+            raise ValueError(f"Export output must be a relative file path: {path}")
+        if path.parts[0] == "manifest.json":
+            raise ValueError("manifest.json is reserved for the export manifest")
+    if len(set(paths.values())) != len(paths):
+        raise ValueError("Export outputs must have distinct paths")
+    return paths
+
+
 def export(
     *,
     name: str,
@@ -306,6 +322,7 @@ def export(
     max_retries: int = 0,
     retry_delay_seconds: int = 30,
     deliver_to: Sequence[str] = (),
+    cron: str | None = None,
 ) -> Callable[[Callable[[ExportContext], None]], Callable[[ExportContext], None]]:
     """Register one executable asset for a complete named file export set.
 
@@ -319,19 +336,14 @@ def export(
     resolved before the writer runs, so a missing destination or secret fails
     without doing work; once the set is published locally it is delivered to
     each one, and the run fails if any destination did not accept it.
+
+    ``cron`` writes the set on a schedule, as five fields (``"0 7 * * *"``).
     """
+    if cron is not None and (problems := cron_problems(cron)):
+        raise ValueError(f"Export {name!r}: {' '.join(problems)}")
     root = _export_root(destination, name)
     dependencies = tuple(depends_on)
-    paths = {key: Path(value) for key, value in outputs.items()}
-    if not paths or any(not key for key in paths):
-        raise ValueError("Exports require at least one named output")
-    for path in paths.values():
-        if path.is_absolute() or ".." in path.parts or path == Path():
-            raise ValueError(f"Export output must be a relative file path: {path}")
-        if path.parts[0] == "manifest.json":
-            raise ValueError("manifest.json is reserved for the export manifest")
-    if len(set(paths.values())) != len(paths):
-        raise ValueError("Export outputs must have distinct paths")
+    paths = _output_paths(outputs)
     if isinstance(deliver_to, str):
         raise ValueError("deliver_to takes a list of destination names, not one string")
     destinations = tuple(deliver_to)
@@ -392,7 +404,10 @@ def export(
                     "phlo/export_deliver_to": list(destinations),
                 },
                 run=RunSpec(
-                    fn=run, max_retries=max_retries, retry_delay_seconds=retry_delay_seconds
+                    fn=run,
+                    max_retries=max_retries,
+                    retry_delay_seconds=retry_delay_seconds,
+                    cron=cron,
                 ),
             ),
         )

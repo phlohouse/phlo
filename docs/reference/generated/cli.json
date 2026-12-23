@@ -1,5 +1,5 @@
 {
-  "command_count": 288,
+  "command_count": 289,
   "commands": [
     {
       "capabilities": {
@@ -12353,6 +12353,35 @@
           "required": true,
           "type": "text"
         },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo secrets key",
+      "description": "Show this machine's public age key, and make one if it has none.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
         {
           "default": false,
           "envvar": null,

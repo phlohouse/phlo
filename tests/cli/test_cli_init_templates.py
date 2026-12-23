@@ -8,12 +8,15 @@ current. The discovery guard matches only root-level init invocations.
 import ast
 import importlib
 import json
+import sqlite3
 import subprocess
 import sys
 import tomllib
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
+from importlib.metadata import PackageNotFoundError
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from click.testing import CliRunner
@@ -39,7 +42,10 @@ def test_get_template_rejects_unknown_template() -> None:
 def test_template_discovery_works_without_optional_providers(monkeypatch) -> None:
     monkeypatch.setattr("phlo.cli.templates.registry.entry_points_for_group", lambda _: ())
 
-    assert [template.metadata.name for template in list_templates()] == ["minimal"]
+    assert [template.metadata.name for template in list_templates()] == [
+        "minimal",
+        "online-shop",
+    ]
 
 
 def test_template_discovery_rejects_conflicting_provider_templates(monkeypatch) -> None:
@@ -406,6 +412,54 @@ def test_gallery_templates_generate_expected_files(
     _assert_python_files_parse(project_dir)
     if template_name == "observability-demo":
         _assert_generated_module_imports(project_dir, "workflows.ingestion.observability.events")
+
+
+def test_online_shop_template_brings_a_week_of_data(tmp_path) -> None:
+    project_dir = tmp_path / "shop"
+    result = CliRunner().invoke(cli, ["init", str(project_dir), "--template", "online-shop"])
+
+    assert result.exit_code == 0, result.output
+    files = sorted(file.name for file in (project_dir / "source" / "payments").iterdir())
+    assert files == [f"2025-03-{day:02}.csv" for day in range(3, 10)]
+    with closing(sqlite3.connect(project_dir / "source" / "shop.db")) as database:
+        assert database.execute("select count(*) from orders").fetchone() == (136,)
+    assert "source/" in (project_dir / ".gitignore").read_text(encoding="utf-8").splitlines()
+
+
+@pytest.mark.parametrize(
+    ("record", "expected"),
+    [
+        (None, "phlo[puddle,dbos]"),
+        ({"url": "file:///src/phlo", "dir_info": {"editable": True}}, "phlo[puddle,dbos]"),
+        (
+            {"url": "https://example.com/phlo", "vcs_info": {"vcs": "git", "commit_id": "abc"}},
+            "phlo[puddle,dbos] @ git+https://example.com/phlo",
+        ),
+        (
+            {
+                "url": "https://example.com/phlo",
+                "vcs_info": {"vcs": "git", "commit_id": "abc", "requested_revision": "main"},
+            },
+            "phlo[puddle,dbos] @ git+https://example.com/phlo@main",
+        ),
+    ],
+)
+def test_project_installs_phlo_from_where_it_was_created(
+    tmp_path, monkeypatch, record: dict | None, expected: str
+) -> None:
+    installed = SimpleNamespace(read_text=lambda _name: json.dumps(record) if record else None)
+    monkeypatch.setattr(
+        "phlo.cli.templates.builtin.metadata",
+        SimpleNamespace(
+            distribution=lambda _name: installed, PackageNotFoundError=PackageNotFoundError
+        ),
+    )
+    project_dir = tmp_path / "shop"
+    result = CliRunner().invoke(cli, ["init", str(project_dir), "--stack", "puddle"])
+
+    assert result.exit_code == 0, result.output
+    project = tomllib.loads((project_dir / "pyproject.toml").read_text(encoding="utf-8"))
+    assert project["project"]["dependencies"][0].replace(",transform", "") == expected
 
 
 def test_template_missing_package_prints_install_hint(monkeypatch, tmp_path) -> None:

@@ -15,11 +15,17 @@ uv run phlo materialize --select "*"
 
 The first line of the output names the day, such as `Run 49f52e9b for 2026-12-22: 10 assets`. That is the whole daily job. Now let something else type it.
 
-## 2. Give the models a schedule
+## 2. Say when
 
-Each load in `workflows/ingestion/shop.py` already has the line `cron="0 6 * * *"`. The five fields are minute, hour, day of the month, month and day of the week, so this is every day at 06:00. [crontab.guru](https://crontab.guru) explains any combination.
+A load gets a time with one line. Add to each load in `workflows/ingestion/shop.py`:
 
-The models have no such line yet. Without one, your raw tables would be fresh each morning and your report would still show last week. Add to `phlo.toml`:
+```text
+cron="0 6 * * *",
+```
+
+It goes inside the brackets of `@phlo.ingest.dlt(...)`, as the last line. The five fields are minute, hour, day of the month, month and day of the week, so this is every day at 06:00. [crontab.guru](https://crontab.guru) explains any combination.
+
+The models need a time as well. Without one, your raw tables would be fresh each morning and your report would still show last week. Add to `phlo.toml`:
 
 ```toml
 [phlo_transform.schedules]
@@ -44,7 +50,7 @@ uv run phlo worker
 
 Check two things: the time, which is in UTC, and that all ten assets are in the list. An asset that is not there will never run by itself.
 
-If you do not want to wait until 06:00, change both schedules to a few minutes from now, such as `"20 15 * * *"` for 15:20 UTC. The worker notices the change by itself. Watch it run, then change them back.
+If you do not want to wait until 06:00, change all of them to a few minutes from now, such as `"20 15 * * *"` for 15:20 UTC. The worker notices the change by itself. Watch it run, then change them back.
 
 A few things are good to know:
 
@@ -82,7 +88,24 @@ To stop everything, run `uv run phlo services stop`. To start it again, for exam
 
 A failed run is easy to notice. It is harder to notice that nothing ran at all: no error, only a number that stays the same. So say how old a table may get, and you hear about that too.
 
-You did this in chapter 1. The orders have `freshness_hours=(26, 48)`. A load that runs once a day is at most 24 hours old, and two hours extra allow for a slow morning. After 26 hours you get a warning, and after 48 it is a problem.
+The orders are the table to watch, because there are new ones every day. Change `orders` in `workflows/ingestion/shop.py` to:
+
+```python
+@phlo.ingest.dlt(
+    table_name="orders",
+    unique_key="order_id",
+    validation_schema=Order,
+    group="shop",
+    owner="Sales",
+    cron="0 6 * * *",
+    freshness_hours=(26, 48),
+)
+def orders(partition_date: str):
+    """Orders that were placed or changed on one day."""
+    return ask_shop("select * from orders where date(updated_at) = ?", partition_date)
+```
+
+Only the line with `freshness_hours` is new. A load that runs once a day is at most 24 hours old, and two hours extra allow for a slow morning. After 26 hours you get a warning, and after 48 it is a problem.
 
 Set it only on tables where someone would act on it. For the others it is noise. [Freshness and service levels](../concepts/freshness-and-service-levels.md) helps you choose the numbers.
 

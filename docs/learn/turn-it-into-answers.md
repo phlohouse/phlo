@@ -1,22 +1,37 @@
 # Turn it into answers
 
-You have five raw tables. In this chapter you build the tables that people use, and then answer the owner's question: what does the shop earn, per day, per category and per city?
+You have five raw tables. The owner has one question: what does the shop earn, per day, per category and per city?
 
-You write SQL files. Phlo works out from the table names which one reads which, builds them in the right order, and checks the results.
+You can answer that right now with one query. In this chapter you do that first, and then find out why it is not enough. After that you build tables that give the right answer, also next month and also when somebody else asks.
 
-## 1. Plan the layers
+## 1. Ask the question right away
 
-You could write one large query on the raw tables. The next question would need another large query, and soon two people would have two numbers for the same thing. So you build in steps, and each step has one job:
+```bash
+uv run phlo duckdb query "
+  select c.city, sum(i.quantity * i.unit_price) as revenue
+  from raw.order_items as i
+  join raw.orders as o on o.order_id = i.order_id
+  join raw.customers as c on c.customer_id = o.customer_id
+  where o.status <> 'returned'
+  group by c.city order by revenue desc"
+```
 
-| Layer | Its job | Here |
-| --- | --- | --- |
-| `raw` | The data as it came | What you loaded in chapter 1 |
-| `silver` | The same rows, but every column means one thing and has the right type | Orders and items |
-| `gold` | Shaped for questions | Sales, customers, products |
+```text
+city	revenue
+Leeds	1279.5
+Cardiff	1026.0
+Bristol	948.0
+Glasgow	898.5
+York	851.5
+```
 
-Many people say bronze where Phlo says raw. [Bronze, silver and gold](../concepts/bronze-silver-and-gold.md) explains the idea.
+There is your answer, and it is right. At the end of this chapter you run the same query again, after another week of orders, and it is wrong.
 
-## 2. Clean the orders
+There are other things you can see already. The query has to know how three tables fit together, that an amount is a quantity times a price, and that returned orders do not count. The next person who asks has to know all of that too, or gets another number.
+
+So write each of those things down once, in tables that others can use.
+
+## 2. Build a clean table of orders
 
 The raw orders have their times as text, and nothing says on which *day* an order was placed. Create `transforms/silver/orders.sql`:
 
@@ -32,14 +47,30 @@ select
 from raw.orders
 ```
 
+Build it and look:
+
+```bash
+uv run phlo materialize orders
+uv run phlo duckdb query "select order_id, status, ordered_at, ordered_on from silver.orders order by order_id limit 3"
+```
+
+```text
+order_id	status	ordered_at	ordered_on
+6101	paid	2025-03-03 09:54:00	2025-03-03
+6102	paid	2025-03-03 18:38:00	2025-03-03
+6103	paid	2025-03-03 08:36:00	2025-03-03
+```
+
 This is a *model*: a query whose result Phlo saves as a table. The folder and the file name give the table its name, so this one is `silver.orders`.
 
 The lines that start with `-- @` are for Phlo:
 
-- `@key order_id` says that there is one row per `order_id`. Phlo tests this each time it builds the table: the column may not be empty, and no value may appear twice.
+- `@key order_id` says that there is one row per `order_id`. Phlo tests this each time it builds the table: the column may not be empty, and no value may appear twice. Those are the 2 checks in the output.
 - `@owner Sales` names the team to ask about it.
 
-The items need one more thing, the amount. Create `transforms/silver/order_items.sql`:
+## 3. Give each item an amount
+
+Now the items. Create `transforms/silver/order_items.sql`:
 
 ```sql
 -- @key item_id
@@ -53,37 +84,21 @@ select
 from raw.order_items
 ```
 
-`decimal(12, 2)` keeps exactly two digits after the point. Prices from the shop's database are floating-point numbers, and adding up many of those gives results such as 609.4999999. Use decimals for money.
-
-## 3. Connect the models to the loads
-
-Phlo knows that `silver.orders` reads `raw.orders`. It does not know yet which *load* writes that table. Add to `phlo.toml`:
-
-```toml
-[phlo_transform.sources]
-"raw.products" = "dlt_products"
-"raw.customers" = "dlt_customers"
-"raw.orders" = "dlt_orders"
-"raw.order_items" = "dlt_order_items"
-"raw.payments" = "dlt_payments"
-```
-
-On the left is the table, on the right the asset that writes it. Now "build this table and everything it needs" includes the load. Check that everything fits, then build:
+From now on, nobody has to know how to work out an amount. `decimal(12, 2)` keeps exactly two digits after the point. The prices in the shop's database are floating-point numbers, and adding up many of those gives results such as 609.4999999. Use decimals for money.
 
 ```bash
-uv run phlo transform check
-uv run phlo materialize --select "group:silver"
+uv run phlo materialize order_items
 ```
 
-```text
-Run c33a8dcb: 2 assets
-  orders, order_items: started
-  orders, order_items: done (4 checks)
+You are building in layers, and each has one job:
 
-Successfully materialized group:silver
-```
+| Layer | Its job | Here |
+| --- | --- | --- |
+| `raw` | The data as it came | What you loaded in chapter 1 |
+| `silver` | The same rows, but every column means one thing and has the right type | Orders and items |
+| `gold` | Shaped for questions | Sales, customers and products, in a moment |
 
-The four checks come from the two `@key` lines. The folder of a model is its group, which is why `group:silver` finds both.
+Many people say bronze where Phlo says raw. [Bronze, silver and gold](../concepts/bronze-silver-and-gold.md) explains the idea.
 
 ## 4. Check the sales against the money
 
@@ -190,7 +205,7 @@ Successfully materialized group:gold
 
 Phlo built the dimensions first, because `fct_sales` reads one of them. You never told it the order.
 
-## 6. Ask the question
+## 6. Ask the question again
 
 ```bash
 uv run phlo duckdb query "
@@ -210,11 +225,52 @@ Glasgow	898.50
 York	851.50
 ```
 
-There is your first answer. It also has a trap in it. The line `where not s.returned` decides what revenue *means*, and it is in your query and nowhere else. A colleague who forgets it gets another number, and both of you will be sure.
+The same numbers as at the start, from a query that is easier to write. One trap is left. The line `where not s.returned` decides what revenue *means*, and it is in your query and nowhere else. A colleague who forgets it gets another number, and both of you will be sure.
 
 ## 7. Define revenue once
 
-A *metric* is a number with one definition that everyone uses. Create `semantic/shop.yml`:
+A *metric* is a number with one definition that everyone uses. Start with the smallest one that works. Create `semantic/shop.yml`:
+
+```yaml
+semantic_models:
+  - name: sales
+    table: gold.fct_sales
+    entities:
+      - {name: item, type: primary, expr: item_id}
+    dimensions:
+      - {name: ordered_on, type: time, type_params: {time_granularity: day}}
+      - {name: returned}
+    measures:
+      - {name: amount_kept, agg: sum, expr: amount}
+
+metrics:
+  - name: revenue
+    description: What customers paid, without the orders they sent back.
+    type: simple
+    type_params: {measure: amount_kept}
+    filter: "not returned"
+```
+
+It has two parts. `semantic_models` describes a table: what one row is (`entities`), what you can split by (`dimensions`) and what you can add up (`measures`). `metrics` gives a name to a number that people ask for. The rule about returned orders is now part of `revenue`.
+
+Ask for the metric by name, and Phlo writes the SQL:
+
+```bash
+uv run phlo semantic query --metric revenue --by ordered_on
+```
+
+```text
+ordered_on	revenue
+2025-03-03 00:00:00	609.50
+2025-03-04 00:00:00	774.50
+2025-03-05 00:00:00	895.50
+2025-03-06 00:00:00	752.00
+2025-03-07 00:00:00	754.00
+2025-03-08 00:00:00	662.50
+2025-03-09 00:00:00	555.50
+```
+
+That is the revenue per day. For the category and the city, Phlo has to know about the other two tables. Describe them as well, and add a second metric. Change `semantic/shop.yml` to:
 
 ```yaml
 semantic_models:
@@ -260,9 +316,9 @@ metrics:
     type_params: {measure: orders}
 ```
 
-It has two parts. `semantic_models` describes your three tables: how they connect (`entities`), what you can split by (`dimensions`) and what you can add up (`measures`). `metrics` gives names to the numbers people ask for. The rule about returned orders is now part of `revenue`.
+Under `entities`, `product` and `customer` are now in two places each. That is how Phlo knows which tables to join, and on what.
 
-Ask for a metric and what to split it by. Phlo writes the SQL, with the joins:
+Now split by something from another table:
 
 ```bash
 uv run phlo semantic query --metric revenue --metric orders --by category
@@ -279,16 +335,71 @@ If you add up the orders you get 230, although the shop had 136. An order with a
 
 `uv run phlo semantic compile --metric revenue --by city` prints the SQL, for the day you do not believe the number. [Metrics and the semantic layer](../concepts/metrics-and-the-semantic-layer.md) explains the idea behind this, and [Define metrics](../guides/define-metrics.md) lists everything you can write in the file.
 
-## 8. Let a customer move
+## 8. Let a week go by
 
-Everything about versions was preparation for this. Let the shop trade for another week. On 11 March, Ada moves to York:
+Until now you built each table yourself, in the right order. From now on you want to say "load the new days and rebuild everything". Phlo can see that `silver.orders` reads `raw.orders`. It cannot see which *load* writes that table, so tell it. Add to `phlo.toml`:
+
+```toml
+[phlo_transform.sources]
+"raw.products" = "dlt_products"
+"raw.customers" = "dlt_customers"
+"raw.orders" = "dlt_orders"
+"raw.order_items" = "dlt_order_items"
+"raw.payments" = "dlt_payments"
+```
+
+On the left is the table, on the right the asset that writes it. Check that everything fits:
+
+```bash
+uv run phlo transform check
+```
+
+Now use the program that plays the shop, and let it trade for another week. On 11 March, Ada moves from Leeds to York:
 
 ```bash
 uv run python shop.py trade 2025-03-10 2025-03-16
 uv run phlo materialize --select "*" --partition-range 2025-03-10..2025-03-16
 ```
 
-`"*"` means everything: the loads first, then the models that read them. Look at Ada:
+`"*"` means everything: first the loads, then the models that read them. When it is done, run the query from the start of this chapter again:
+
+```bash
+uv run phlo duckdb query "
+  select c.city, sum(i.quantity * i.unit_price) as revenue
+  from raw.order_items as i
+  join raw.orders as o on o.order_id = i.order_id
+  join raw.customers as c on c.customer_id = o.customer_id
+  where o.status <> 'returned'
+  group by c.city order by revenue desc"
+```
+
+```text
+city	revenue
+Leeds	2716.5
+York	2409.5
+Bristol	2158.5
+Cardiff	2126.5
+Glasgow	1769.0
+```
+
+And ask for the metric:
+
+```bash
+uv run phlo semantic query --metric revenue --by city
+```
+
+```text
+city	revenue
+Bristol	2158.50
+Cardiff	2126.50
+Glasgow	1769.00
+Leeds	2427.50
+York	1967.50
+```
+
+The two do not agree about Leeds and York, and the metric is right. The first query gives York 442.00 too much. The table `raw.customers` now has two rows for Ada, one for each address. The first query finds both and counts everything she ever bought twice, once in each city. It gave the right answer last week, and nobody changed it.
+
+Your model knows better. Look at Ada in it:
 
 ```bash
 uv run phlo duckdb query "
@@ -302,23 +413,7 @@ C01 2025-03-01T09:00:00	Leeds	2025-03-01 09:00:00	2025-03-11 08:30:00
 C01 2025-03-11T08:30:00	York	2025-03-11 08:30:00
 ```
 
-And at what she bought:
-
-```bash
-uv run phlo duckdb query "
-  select c.city, count(distinct s.order_id) as orders, sum(s.amount) as revenue
-  from gold.fct_sales as s
-  join gold.dim_customers as c on c.version_id = s.customer_version_id
-  where c.name = 'Ada' group by 1"
-```
-
-```text
-city	orders	revenue
-Leeds	9	442.00
-York	7	289.00
-```
-
-What she bought while she lived in Leeds stays with Leeds. If you had kept one row per customer, last week's report for Leeds would have become 442 lower overnight, and nobody would have known why.
+Each sale points to the version that was true when the order was placed. What she bought while she lived in Leeds stays with Leeds, and what she bought later counts for York.
 
 One thing about the past *should* change. Ask for the revenue per day:
 
@@ -346,7 +441,7 @@ All of it is text in one folder, so you can put it in git and see who changed wh
 git init && git add . && git commit -m "Lakehouse for the shop"
 ```
 
-The project already has a `.gitignore` that leaves out the tables and the secrets. Add the line `source/` to it, since the shop's data does not belong there either.
+The project already has a `.gitignore` that leaves out the tables, the shop's data and anything readable that is secret.
 
 So far, nothing happens unless you type a command. That changes next.
 

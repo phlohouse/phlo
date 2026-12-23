@@ -370,8 +370,10 @@ def _no_key_message(
 ) -> str:
     message = (
         f"This project's secrets are encrypted in {_relative(phlo_dir, path)} and no age key "
-        "on this machine opens them. Copy the project's age key (an AGE-SECRET-KEY-1... line) "
-        f"into {age_keys.key_file()}, or point SOPS_AGE_KEY_FILE at a file that holds it. "
+        "on this machine opens them. Run `phlo secrets key` here, and have somebody who can "
+        "read them run `phlo secrets recipients add` with that key. Or copy a key that opens "
+        f"them (an AGE-SECRET-KEY-1... line) into {age_keys.key_file()}, or point "
+        "SOPS_AGE_KEY_FILE at a file that holds it. "
         f"The file is encrypted to: {', '.join(recipients) or 'no age recipients'}."
     )
     return f"{message} ({detail})" if detail else message

@@ -7,6 +7,7 @@
 | Template | Packages | Purpose |
 | --- | --- | --- |
 | `minimal` | `phlo` | Empty project skeleton |
+| `online-shop` | `phlo` | The start of the [Learn course](../learn/index.md) |
 | `basic` | `phlo`, `phlo-dbt` | dbt-ready project |
 | `csv-batch` | `phlo`, `phlo-dlt`, `phlo-pandera` | Local CSV ingestion with validation |
 | `dbt-medallion` | `phlo`, `phlo-dbt` | Bronze, silver, and gold dbt models |
@@ -23,12 +24,17 @@ csv-batch            Local CSV batch pipeline             phlo, phlo-dlt, phlo-p
 dbt-medallion        Bronze/silver/gold dbt project       phlo, phlo-dbt
 minimal              Empty Phlo project                   phlo
 observability-demo   Pipeline with telemetry wiring       phlo, phlo-dlt, phlo-pandera, phlo-otel
+online-shop          A shop's data to learn with           phlo
 sling-replication    Sling replication starter            phlo, phlo-sling
 ```
 
 ## minimal
 
 The built-in template writes `phlo.yaml`, `pyproject.toml`, `.env.example`, `.gitignore`, `.phlo/.gitignore`, `README.md`, `AGENTS.md`, `contracts/`, `data/`, `plugins/`, a workflow package skeleton, and a test package skeleton. Run `phlo services init` first, then use `phlo workflow create` to add a workflow.
+
+## online-shop
+
+Builds on `minimal`. It adds `shop.py`, a small program that plays an online shop, and `source/` with the first week of what it sold: a SQLite database and one payment file per day. Start it with `phlo init shop --stack puddle --template online-shop` and follow [Load the shop's data](../learn/load-the-shop.md).
 
 ## basic
 

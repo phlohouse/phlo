@@ -58,10 +58,10 @@ To use the newest version, let uv take Phlo from GitHub. Put the extras you need
 ```bash
 uvx --from "phlo[puddle,dbos,transform] @ git+https://github.com/phlohouse/phlo" phlo init shop --stack puddle
 cd shop
-uv add "phlo[puddle,dbos,transform] @ git+https://github.com/phlohouse/phlo"
+uv sync
 ```
 
-The last command is needed because `phlo init` writes the name of the released package in `pyproject.toml`. `uv add` replaces it, and `uv.lock` then holds the exact version you got. To move to a later one, run `uv lock --upgrade-package phlo` and `uv sync`.
+A project that you create this way gets Phlo from GitHub too, and `uv.lock` holds the exact version. To move to a later one, run `uv lock --upgrade-package phlo` and `uv sync`.
 
 Use a release for anything that matters. The version on GitHub changes several times a day.
 

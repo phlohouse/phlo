@@ -25,6 +25,8 @@ The shop is a small Python script, so you can let it trade for a day, a week or 
 | 2. [Turn it into answers](turn-it-into-answers.md) | Clean tables, a star schema that remembers where customers lived, and one definition of revenue |
 | 3. [Run it every day](run-it-every-day.md) | A project that loads and rebuilds itself each morning, with a web page to watch it |
 | 4. [When the data goes wrong](when-the-data-goes-wrong.md) | Five real failures found, understood and repaired |
+| 5. [Put it on a server](put-it-on-a-server.md) | The same project on a machine that is always on, with backups and a safe way to change it |
+| 6. [Share it with others](share-it-with-others.md) | A table others can rely on, a file for finance each morning, and one number for every dashboard |
 
 Do them in order. Each one continues with the project from the one before.
 

@@ -1189,3 +1189,39 @@ def a_day_that_failed() -> Diagram:
     d.path((150, 298), (150, 327))
     d.box(20, 330, 400, 52, "The report", "still complete and right up to 16 March", tone="violet")
     return d
+
+
+@drawing("shop-shared")
+def shop_shared() -> Diagram:
+    d = Diagram("One shared table between the shop's own tables and the people who use them")
+    d.box(20, 24, 400, 66, "Your own tables", "you may change them at any time", tone="plain")
+    d.path((135, 90), (135, 129))
+    d.box(20, 132, 230, 84, "gold.daily_sales", "five columns, promised", tone="green")
+    d.path((135, 216), (135, 281))
+    d.text(145, 254, "a file each morning", size=13)
+    d.box(20, 284, 230, 60, "Finance", "opens a spreadsheet", tone="blue", size=14)
+    d.path((345, 90), (345, 281))
+    d.text(335, 178, "revenue", size=13, anchor="end")
+    d.box(270, 284, 150, 60, "A dashboard", "asks a question", tone="violet", size=14)
+    d.text(20, 376, "A change that breaks the promise is not built.", size=13)
+    return d
+
+
+@drawing("shop-on-a-server")
+def shop_on_a_server() -> Diagram:
+    d = Diagram("What moves to the server through git, what is copied, and what stays")
+    d.box(20, 40, 176, 56, "Your computer", "you change the code", tone="blue", size=14)
+    d.box(264, 40, 156, 56, "git", "code, locked secrets", tone="plain", size=14)
+    d.path((196, 60), (261, 60))
+    d.text(228, 50, "push", size=12, anchor="middle")
+    d.path((342, 96), (342, 173))
+    d.text(350, 140, "a version", size=13)
+    d.path((108, 96), (108, 173), dashed=True)
+    d.text(116, 140, "tables, copied once", size=13)
+    d.box(20, 176, 400, 76, "The server", "loads and builds every morning", tone="green")
+    d.path((220, 252), (220, 301))
+    d.text(230, 282, "every night", size=13)
+    d.box(20, 304, 400, 52, "Backup", "a copy on another machine", tone="violet", size=14)
+    d.text(20, 386, "Each machine has a key of its own for the secrets.", size=13)
+    d.text(20, 404, "The key never travels.", size=13)
+    return d

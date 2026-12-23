@@ -8,6 +8,8 @@ never values.
 
 from __future__ import annotations
 
+import json
+from importlib import metadata
 from pathlib import Path
 
 from phlo.cli.python_support import PROJECT_REQUIRES_PYTHON
@@ -71,12 +73,30 @@ constraint-dependencies = ["orjson<3.12"]
 """
 
 
-def _pyproject_toml(project_name: str, required_packages: tuple[str, ...]) -> str:
+def _requirement(package: str) -> str:
+    """What a new project depends on for ``package``: the same one that is installed here.
+
+    A phlo installed from a git repository is newer than the one on PyPI, and may
+    know things that one does not, so the project comes from that repository too.
+    """
     # A generated project runs the default stack, so it depends on phlo[defaults]
     # rather than bare phlo; otherwise `uv sync` installs no service plugins.
-    packages = dict.fromkeys(
-        "phlo[defaults]" if package == "phlo" else package for package in required_packages
-    )
+    name = "phlo[defaults]" if package == "phlo" else package
+    try:
+        record = metadata.distribution(package).read_text("direct_url.json")
+    except metadata.PackageNotFoundError:
+        return name
+    source = json.loads(record) if record else {}
+    git = source.get("vcs_info") or {}
+    if git.get("vcs") != "git":
+        return name
+    revision = f"@{git['requested_revision']}" if git.get("requested_revision") else ""
+    folder = f"#subdirectory={source['subdirectory']}" if source.get("subdirectory") else ""
+    return f"{name} @ git+{source['url']}{revision}{folder}"
+
+
+def _pyproject_toml(project_name: str, required_packages: tuple[str, ...]) -> str:
+    packages = dict.fromkeys(_requirement(package) for package in required_packages)
     dependencies = "\n".join(f'    "{package}",' for package in packages)
     return f"""[project]
 name = "{project_name}"
