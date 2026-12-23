@@ -1,0 +1,34 @@
+name: macOS, ask again
+
+# GitHub cancels a job that waits 15 minutes for a Mac. Each hour, ask again for
+# the jobs of the latest macOS run on main that never got one.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "35 * * * *"
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  rerun:
+    name: ask again for a Mac
+    if: github.repository == 'phlohouse/phlo' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # Rerunning a job needs write.
+      actions: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Rerun the jobs that no Mac picked up
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/macos_runs.py rerun
