@@ -15,6 +15,7 @@ import select_ci
 _SCANS_THE_REPOSITORY = re.compile(r"\.r?glob\(")
 
 OBSERVATORY = "packages/phlo-observatory/src/phlo_observatory"
+EXAMPLE_LOCKS = ["make", "check-example-locks"]
 
 
 def module_names(path: str) -> set[str]:
@@ -75,6 +76,7 @@ def commands(selection: dict[str, object]) -> list[list[str]]:
                 "check_ci_package_groups",
             )
         )
+        checks.append(EXAMPLE_LOCKS)
         if "all" in selection["reasons"]:
             checks.append(
                 [
@@ -119,6 +121,9 @@ def quick_commands(selection: dict[str, object], paths: set[str]) -> list[list[s
     checks: list[list[str]] = []
     if selection["python"]:
         checks.append(["make", "lint-python", "format-python", "typecheck-python"])
+        # The examples lock every package, so one new requirement or extra stales them all.
+        if any(path.endswith(("pyproject.toml", "uv.lock")) for path in paths):
+            checks.append(EXAMPLE_LOCKS)
     if selection["frontend"]:
         checks.append(["make", "lint-ts", "format-ts", "typecheck-ts"])
         checks.append(["npm", "--prefix", OBSERVATORY, "run", "test"])

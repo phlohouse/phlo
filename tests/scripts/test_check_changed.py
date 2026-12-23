@@ -182,3 +182,12 @@ def test_dry_run_does_not_execute_and_failures_stop(monkeypatch) -> None:
     with pytest.raises(subprocess.CalledProcessError):
         check_changed.main()
     assert len(calls) == 1
+
+
+def test_a_changed_requirement_checks_the_example_locks() -> None:
+    manifest = {"packages/phlo-traefik/pyproject.toml"}
+    source = {"packages/phlo-traefik/src/phlo_traefik/plugin.py"}
+    check = ["make", "check-example-locks"]
+    assert check in check_changed.quick_commands(select_ci.select(manifest), manifest)
+    assert check not in check_changed.quick_commands(select_ci.select(source), source)
+    assert check in check_changed.commands(select_ci.select(source))
