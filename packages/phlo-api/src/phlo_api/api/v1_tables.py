@@ -15,34 +15,34 @@ from typing import Annotated, Any, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from phlo.logging import get_logger
 from phlo.plugins.observatory_settings import StorageCorruptionError
 from pydantic import AwareDatetime, Field, ValidationError, field_validator
 
 from phlo_api import activity, engine_columns, lookup
 from phlo_api.activity import (
+    LOADS_HOURS,
     Layer,
     RunState,
     Scene,
     SeenRun,
     Table,
+    TableLoad,
     TableStanding,
     downstream,
+    latest_loads,
     read_scene,
 )
 from phlo_api.api.operation_controls import audit_operation, project_root
 from phlo_api.api.v1 import _target
 from phlo_api.api.v1_activity import next_load
 from phlo_api.api.v1_query import _actor
-from phlo_api.errors import BackendUnavailableError, BadGatewayError, NotFoundError
+from phlo_api.errors import NotFoundError
 from phlo_api.observatory_api.observatory_durable_state import load_collection, mutate_collection
 from phlo_api.v1_contract import Environment, WireModel
 
-logger = get_logger(__name__)
 router = APIRouter(tags=["v1 tables"])
 
 _HOURS = 24
-_HISTORY_HOURS = 168
 _LATEST_RUNS = 50
 _COLUMNS_WAIT = 6.0
 _LISTS = "v1_table_lists"
@@ -74,6 +74,8 @@ class ListedTable(WireModel):
     updated_at: AwareDatetime | None
     # Times it was queried or opened in Observatory in the last seven days.
     uses: int = Field(ge=0)
+    # Its latest tries in the last seven days, oldest first.
+    loads: list[TableLoad]
     # The column that a search found it by, when its name and description do not say why.
     column: str | None = None
 
@@ -118,6 +120,11 @@ class TeamOfTables(WireModel):
     attention: int = Field(ge=0)
 
 
+class LayerOfTables(WireModel):
+    layer: Layer
+    tables: int = Field(ge=1)
+
+
 class TablePage(WireModel):
     env: Environment
     observed_at: AwareDatetime
@@ -126,6 +133,7 @@ class TablePage(WireModel):
     attention: int = Field(ge=0)
     never_loaded: int = Field(ge=0)
     teams: list[TeamOfTables]
+    layers: list[LayerOfTables]
     # What was asked for.
     matched: int = Field(ge=0)
     offset: int = Field(ge=0)
@@ -229,7 +237,13 @@ class TableListChange(WireModel):
 # -- finding ------------------------------------------------------------------------------
 
 
-def _listed(scene: Scene, uses: Counter[str], asset: str, column: str | None) -> ListedTable:
+def _listed(
+    scene: Scene,
+    uses: Counter[str],
+    loads: Mapping[str, list[TableLoad]],
+    asset: str,
+    column: str | None = None,
+) -> ListedTable:
     table = scene.tables[asset]
     return ListedTable(
         asset_id=asset,
@@ -241,6 +255,7 @@ def _listed(scene: Scene, uses: Counter[str], asset: str, column: str | None) ->
         state=scene.standing(asset),
         updated_at=scene.updated_at(asset),
         uses=uses[asset],
+        loads=loads.get(asset, []),
         column=column,
     )
 
@@ -296,16 +311,17 @@ async def v1_tables(
     q: Annotated[str, Query(max_length=200)] = "",
     team: Annotated[str | None, Query(max_length=512)] = None,
     state: Standing | None = None,
+    layer: Layer | None = None,
     list_id: Annotated[str | None, Query(alias="list", max_length=64)] = None,
     sort: Sort = "used",
     offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
     limit: Annotated[int, Query(ge=1, le=1000)] = 25,
 ) -> TablePage:
     """Search every table by name, column and description, and narrow them by team and state."""
-    allowed = frozenset({"env", "q", "team", "state", "list", "sort", "offset", "limit"})
+    allowed = frozenset({"env", "q", "team", "state", "layer", "list", "sort", "offset", "limit"})
     target = _target(request, env, allowed_query=allowed)
     scene = await read_scene(request, env, target, _HOURS, allowed)
-    uses = await lookup.uses(scene.tables, env, target)
+    uses, loads = await asyncio.gather(lookup.uses(scene.tables, env, target), latest_loads(target))
     words = q.lower().split()
     columns: dict[str, tuple[str, ...]] = {}
     complete = True
@@ -319,6 +335,7 @@ async def v1_tables(
     for asset, table in scene.tables.items():
         if (
             (team is not None and table.team != team)
+            or (layer is not None and table.layer != layer)
             or (state is not None and scene.standing(asset) not in STANDINGS[state])
             or (kept is not None and asset not in kept)
         ):
@@ -335,10 +352,17 @@ async def v1_tables(
         attention=sum(row.attention for row in teams),
         never_loaded=sum(scene.standing(asset) == "never_loaded" for asset in scene.tables),
         teams=teams,
+        layers=[
+            LayerOfTables(layer=name, tables=count)
+            for name, count in Counter(
+                table.layer for table in scene.tables.values() if table.layer
+            ).items()
+        ],
         matched=len(ordered),
         offset=offset,
         items=[
-            _listed(scene, uses, asset, found[asset]) for asset in ordered[offset : offset + limit]
+            _listed(scene, uses, loads, asset, found[asset])
+            for asset in ordered[offset : offset + limit]
         ],
         columns_searched=complete,
         did_you_mean=lookup.did_you_mean(q, _sayings(scene.tables, columns.values()))
@@ -365,17 +389,6 @@ def _table_run(seen: SeenRun, asset: str) -> TableRun:
     )
 
 
-async def _next_load(
-    request: Request, env: Environment, asset: str, allowed: frozenset[str]
-) -> datetime | None:
-    try:
-        return await next_load(request, env, asset, allowed)
-    except (BackendUnavailableError, BadGatewayError, NotFoundError):
-        # Not every orchestrator says when it starts what. How the table is doing still counts.
-        logger.info("next_load_not_known", table=asset, exc_info=True)
-        return None
-
-
 @router.get("/tables/about", response_model=AboutTable)
 async def v1_table_about(
     request: Request,
@@ -386,23 +399,23 @@ async def v1_table_about(
     allowed = frozenset({"env", "table"})
     target = _target(request, env, allowed_query=allowed)
     scene, next_at = await asyncio.gather(
-        read_scene(request, env, target, _HISTORY_HOURS, allowed),
-        _next_load(request, env, table, allowed),
+        read_scene(request, env, target, LOADS_HOURS, allowed),
+        next_load(request, env, {table}, allowed),
     )
     if table not in scene.tables:
         # It may be newer than the list of tables that is kept between requests.
         activity.forget_tables()
-        scene = await read_scene(request, env, target, _HISTORY_HOURS, allowed)
+        scene = await read_scene(request, env, target, LOADS_HOURS, allowed)
     if table not in scene.tables:
         raise NotFoundError("Table was not found.")
-    uses = await lookup.uses(scene.tables, env, target)
+    uses, loads = await asyncio.gather(lookup.uses(scene.tables, env, target), latest_loads(target))
     stop = scene.stops.get(table)
     tried = [seen for seen in scene.runs if table in seen.tables]
     tried.sort(key=lambda seen: seen.moment, reverse=True)
     return AboutTable(
         env=env,
         observed_at=scene.observed_at,
-        table=_listed(scene, uses, table, None),
+        table=_listed(scene, uses, loads, table),
         stopped_by=StoppedBy(
             reason_id=stop.reason.id,
             title=stop.reason.title,

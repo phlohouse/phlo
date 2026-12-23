@@ -64,13 +64,32 @@ class HostJobWithLines(HostJob):
     lines: list[str]
 
 
+class ServicePoint(WireModel):
+    """Half an hour of one service: its worst state and the most it used."""
+
+    at: AwareDatetime
+    mark: usage.ServiceMark
+    memory_bytes: int | None
+    cpu_percent: float | None
+
+
 class ServiceUsage(WireModel):
     service: str
     running: bool
+    # Working, with problems, not working, or not meant to run now.
+    mark: usage.ServiceMark
     about: str | None
     since: AwareDatetime | None
     memory_bytes: int | None
     memory_limit_bytes: int | None
+    # Little of the memory it may use is left.
+    close_to_limit: bool
+    # Of one processor core, so two busy cores are 200.
+    cpu_percent: float | None
+    # The services beside it that it cannot work without.
+    needs: list[str]
+    # The last 24 hours, oldest first. A half hour nobody looked at is left out.
+    history: list[ServicePoint]
 
 
 class HostServices(WireModel):
@@ -102,17 +121,25 @@ def job_wire(job: store.Job) -> dict[str, Any]:
 
 @router.get("/host-services", response_model=HostServices)
 async def v1_host_services(request: Request) -> dict[str, Any]:
-    """How long each service has been up and the memory it uses.
-
-    The host reads this only while someone looks, so the first answer can be empty.
-    """
+    """How each service is and what it uses, now and over the last 24 hours."""
     require_scope(request, "lakehouse:read")
     root = project_root()
     await asyncio.to_thread(usage.someone_looks, root)
     seen = await asyncio.to_thread(usage.last_seen, root)
     if seen is None or datetime.now(UTC) - seen.seen_at > _SEEN_WITHIN:
         return {"seen_at": None, "items": []}
-    return {"seen_at": seen.seen_at, "items": [item.model_dump() for item in seen.services]}
+    past = await asyncio.to_thread(usage.last_day, root)
+    return {
+        "seen_at": seen.seen_at,
+        "items": [
+            {
+                **item.model_dump(),
+                "close_to_limit": item.close_to_limit,
+                "history": [point.model_dump() for point in past.get(item.service, [])],
+            }
+            for item in seen.services
+        ],
+    }
 
 
 @router.get("/alerts", response_model=Alerts)

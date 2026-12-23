@@ -84,7 +84,7 @@ def tables(airflowish, monkeypatch):
         monkeypatch.setattr(module, "resolve_read_only_query", lambda: ("any", engine))
     activity.forget()
     lookup.forget()
-    yield SimpleNamespace(http=http, asked=asked, engine=engine)
+    yield SimpleNamespace(http=http, asked=asked, engine=engine, model=model)
     activity.forget()
     lookup.forget()
 
@@ -305,3 +305,37 @@ def test_about_a_table_says_what_stopped_it_and_how_each_try_went(lakehouse) -> 
     assert about["runs"][0]["reason_id"] == about["stopped_by"]["reason_id"]
     assert _get(http, "tables/about?table=shop_1")["stopped_by"] is None
     assert http.get("/api/v1/tables/about?env=prod&table=nowhere").status_code == 404
+
+
+def test_each_table_shows_its_latest_loads(lakehouse) -> None:
+    http, lake = lakehouse
+    lake.ran("days-ago", "shop_0", 3 * 24 * 60)
+    lake.ran("bad", "shop_0", 30, failed=activity_api.DOWN.format("orders"))
+    for number in range(activity.LATEST_LOADS + 1):
+        lake.ran(f"often-{number}", "shop_1", 100 - number)
+
+    listed = {item["asset_id"]: item["loads"] for item in _get(http, "tables")["items"]}
+
+    assert [(load["run_id"], load["state"]) for load in listed["shop_0"]] == [
+        ("days-ago", "worked"),
+        ("bad", "failed"),
+    ]
+    assert len(listed["shop_1"]) == activity.LATEST_LOADS
+    assert (listed["shop_1"][0]["run_id"], listed["shop_1"][-1]["run_id"]) == (
+        "often-1",
+        "often-24",
+    )
+    assert listed["shop_2"] == []
+    assert _get(http, "tables/about?table=shop_0")["table"]["loads"] == listed["shop_0"]
+
+
+def test_tables_are_narrowed_to_a_layer(tables, monkeypatch) -> None:
+    gold = _table("orders", "shop", **{"phlo/layer": "gold"})
+
+    async def list_assets() -> list[OrchestratorAsset]:
+        return [gold, *TABLES[1:]]
+
+    monkeypatch.setattr(tables.model, "list_assets", list_assets)
+    page = _get(tables.http, "tables?layer=gold")
+    assert _names(page) == ["orders"]
+    assert {"layer": "gold", "tables": 1} in page["layers"]

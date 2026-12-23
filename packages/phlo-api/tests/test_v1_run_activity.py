@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections import Counter
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -15,7 +16,7 @@ from phlo.capabilities.orchestrator_reads import OrchestratorAsset, Orchestrator
 from phlo.runs import journal
 
 from phlo_api import activity
-from phlo_api.api import v1_activity_logs, v1_jobs
+from phlo_api.api import v1_activity, v1_activity_logs, v1_jobs
 from phlo_api.kept import Kept
 from phlo_api.run_history import RunHistory
 
@@ -209,6 +210,51 @@ def test_a_table_that_loaded_since_is_not_held_up_any_more(lakehouse) -> None:
         "shop_1": "failed",
     }
     assert detail["retry_run_ids"] == ["s1"]
+
+
+def test_a_reason_says_when_it_failed_and_what_is_used_the_most(lakehouse, monkeypatch) -> None:
+    http, house = lakehouse
+
+    async def uses(*_: Any) -> Counter[str]:
+        return Counter(shop_1=7)
+
+    async def job_data(*_: Any) -> Any:
+        return None, [], {("lake", "every_minute"): [["shop_1"]], ("lake", "off"): [["shop_0"]]}
+
+    def schedule(job: str, cron: str, status: str = "RUNNING") -> Any:
+        return SimpleNamespace(
+            id=job, kind="schedule", job_id=job, cron=cron, timezone=None, status=status, assets=[]
+        )
+
+    schedules = [schedule("every_minute", "* * * * *"), schedule("off", "* * * * *", "STOPPED")]
+    monkeypatch.setattr(v1_activity.lookup, "uses", uses)
+    monkeypatch.setattr(v1_activity.v1_jobs, "_job_data", job_data)
+    monkeypatch.setattr(v1_activity.v1_jobs, "_schedules", lambda _: schedules)
+    house.ran("good", "shop_0", 10 * 60)
+    house.ran("s0", "shop_0", 5 * 60, failed=DOWN.format("0"))
+    house.ran("s1", "shop_1", 30, failed=DOWN.format("1"))
+    house.ran("other", "finance_0", 30)
+    found = _get(http, "run-activity")
+    [reason] = found["reasons"]
+
+    def total(buckets: list[dict[str, int]]) -> tuple[int, int]:
+        return sum(b["runs"] for b in buckets), sum(b["failed"] for b in buckets)
+
+    assert total(reason["buckets"]) == (3, 2)
+    assert total(found["buckets"]) == (4, 2)
+    assert len(reason["buckets"]) == len(found["buckets"])
+    detail = _get(http, f"run-activity/reasons/{reason['id']}")
+    assert [(table["asset_id"], table["uses"]) for table in detail["tables"]] == [
+        ("shop_1", 7),
+        ("shop_0", 0),
+    ]
+    assert detail["buckets_since"] == found["buckets_since"]
+    assert datetime.fromisoformat(detail["next_at"]) - datetime.now(UTC) < timedelta(minutes=1)
+
+    coming = _get(http, "run-activity/upcoming")
+    assert (coming["count"], coming["paused"]) == (60, 1) or coming["count"] == 59
+    assert len(coming["turns"]) == 10
+    assert coming["turns"][0]["names"] == ["every_minute"]
 
 
 def test_running_them_all_again_says_what_happened_to_each(lakehouse) -> None:

@@ -1,5 +1,6 @@
 """Administrators ask the host for what is on its list, and see how it went."""
 
+import json
 from collections import OrderedDict
 from datetime import UTC, datetime, timedelta
 
@@ -120,11 +121,18 @@ def test_the_services_are_read_once_someone_looks(root):
     assert client.get("/api/v1/host-services").json() == {"seen_at": None, "items": []}
     assert (root / usage._MARK).exists()
     now = datetime.now(UTC)
-    service = usage.ServiceUsage(service="trino", running=True, since=now, memory_bytes=5)
+    service = usage.ServiceUsage(
+        service="trino", running=True, mark="ok", since=now, memory_bytes=5
+    )
     seen = usage.Usage(seen_at=now, services=[service])
     file = root / store.RECORDS / "services.json"
     store.write_private(file, seen.model_dump_json())
-    assert client.get("/api/v1/host-services").json()["items"][0]["memory_bytes"] == 5
+    reading = {"at": now.isoformat(), "services": {"trino": ["bad", 5, 1.5]}}
+    store.write_private(root / store.RECORDS / "services-history.jsonl", json.dumps(reading))
+    [trino] = client.get("/api/v1/host-services").json()["items"]
+    assert (trino["memory_bytes"], trino["close_to_limit"]) == (5, False)
+    [point] = trino["history"]
+    assert (point["mark"], point["memory_bytes"], point["cpu_percent"]) == ("bad", 5, 1.5)
     seen.seen_at = now - timedelta(hours=1)
     store.write_private(file, seen.model_dump_json())
     assert client.get("/api/v1/host-services").json()["items"] == []
