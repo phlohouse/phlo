@@ -127,7 +127,7 @@ def test_a_refused_workflow_can_be_created_by_the_next_attempt(
         _FakeWorkflowResult("ingestion", "dlt", "demo", "orders", ["orders.py"], []),
     ]
 
-    def provider(**_kwargs):  # noqa: ANN003, ANN202
+    def provider(**_kwargs):
         outcome = outcomes.pop(0)
         if isinstance(outcome, Exception):
             raise outcome
@@ -136,7 +136,7 @@ def test_a_refused_workflow_can_be_created_by_the_next_attempt(
     monkeypatch.setattr(authoring, "create_workflow_with_provider", provider)
     client = authenticated_client("operator")
 
-    def create():  # noqa: ANN202
+    def create():
         return client.post(
             "/api/v1/authoring/workflows",
             json={"domain": "demo", "table": "orders", "unique_key": "id"},

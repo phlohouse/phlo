@@ -654,7 +654,7 @@ def test_write_tools_need_the_gate_and_no_token() -> None:
 class _Api:
     """Answers GET routes from a table and records every request."""
 
-    def __init__(self, monkeypatch, replies: dict[str, object]) -> None:  # noqa: ANN001
+    def __init__(self, monkeypatch, replies: dict[str, object]) -> None:
         self.replies = replies
         self.seen: list[tuple[str, str, dict | None, dict | None]] = []
         self.headers: list[dict[str, str]] = []
@@ -667,13 +667,13 @@ class _Api:
             lambda url, params=None, json=None, **_: self.answer("POST", url, params, json),
         )
 
-        def request(method, url, *, params, json, headers, timeout):  # noqa: ANN001
+        def request(method, url, *, params, json, headers, timeout):
             self.headers.append(headers)
             return self.answer(method, url, params, json)
 
         monkeypatch.setattr("phlo_mcp.api_client.httpx.request", request)
 
-    def answer(self, method: str, url: str, params, json) -> httpx.Response:  # noqa: ANN001
+    def answer(self, method: str, url: str, params, json) -> httpx.Response:
         path = httpx.URL(url).raw_path.decode().removeprefix("/api/v1")
         self.seen.append((method, path, params, json))
         reply = self.replies.get(path, {})
