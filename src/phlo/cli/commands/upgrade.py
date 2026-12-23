@@ -166,7 +166,7 @@ def plan_cmd(
     to_version: str | None, allow_untested_path: bool = False, output_json: bool = False
 ) -> None:
     """Review an upgrade without changing anything."""
-    from phlo.upgrade.engine import DriverMismatch, UpgradeError, NothingNewer, plan_upgrade
+    from phlo.upgrade.engine import DriverMismatch, NothingNewer, UpgradeError, plan_upgrade
     from phlo.upgrade.overview import note_newest
 
     context = _context(output_json)
