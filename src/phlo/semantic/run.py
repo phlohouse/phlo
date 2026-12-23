@@ -123,7 +123,7 @@ async def run_sql(
     return statement, await _run(engine, statement, row_limit, None)
 
 
-async def list_tables(engine: SemanticEngine) -> dict[str, Any]:
+async def list_tables(engine: SemanticEngine, *, row_limit: int = MAX_ROW_LIMIT) -> dict[str, Any]:
     """The tables a query can name: rows of ``table_schema`` and ``table_name``.
 
     Raises: ReadOnlyQueryUnavailable when the engine cannot list its tables.
@@ -138,7 +138,7 @@ async def list_tables(engine: SemanticEngine) -> dict[str, Any]:
         engine,
         f"SELECT table_schema, table_name FROM ({relations.tables}) AS phlo_catalog "
         "ORDER BY table_schema, table_name",
-        MAX_ROW_LIMIT,
+        row_limit,
         None,
     )
 

@@ -838,7 +838,9 @@ def _observe_local_dashboard(
     if (
         page.status_code != 200
         or "text/html" not in page.headers.get("content-type", "")
-        or "Home · phlo" not in page.text
+        # Any page title of the dashboard: the image can be another version than
+        # this CLI, and versions name their first page differently.
+        or " · phlo</title>" not in page.text
     ):
         return None
     return capabilities

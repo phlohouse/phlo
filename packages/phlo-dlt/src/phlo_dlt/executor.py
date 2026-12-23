@@ -735,7 +735,8 @@ class DltIngester(BaseIngester):
     ) -> dict[str, int]:
         """Write the rejected rows, then the good ones, to the same branch.
 
-        In that order a failure in between loses nothing: the retry writes both again.
+        In that order a failure in between loses nothing: the retry writes both again,
+        and updates the rejected rows it finds.
         """
         if rejected is not None:
             store_rejected_rows(

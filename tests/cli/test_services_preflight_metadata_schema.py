@@ -76,10 +76,14 @@ def test_check_that_cannot_run_says_so_and_uses_the_api_process_path(
     assert "/proc/1/environ" in seen[0][exec_at + 2]
 
 
+@pytest.mark.parametrize("title", ["Home · phlo", "Overview · phlo"])
 def test_each_dashboard_request_gets_the_time_left_before_the_deadline(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, title: str
 ) -> None:
-    """A slow page may use the time left, and no request runs past the deadline."""
+    """A slow page may use the time left, and no request runs past the deadline.
+
+    The image can be older than the CLI, so its first page can have another name.
+    """
     clock = iter([100.0, 160.0, 200.0, 279.5, 400.0])
     monkeypatch.setattr(preflight, "monotonic", lambda: next(clock))
     timeouts: list[float] = []
@@ -87,7 +91,7 @@ def test_each_dashboard_request_gets_the_time_left_before_the_deadline(
     class _Response:
         status_code = 200
         headers = {"content-type": "text/html"}
-        text = "<title>Home · phlo</title>"
+        text = f"<title>{title}</title>"
 
         def __init__(self, body: dict) -> None:
             self._body = body

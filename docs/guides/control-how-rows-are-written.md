@@ -143,7 +143,7 @@ Loading the same bad row for the same partition again updates its entry instead 
 
 Before you turn it on, check these:
 
-- The rejected table holds copies of source rows. If `access_policies` protects the table, phlo refuses to run until the rejected table has an entry too. `pii` columns are pseudonymised before rows are checked, so they are in the rejected table as well.
+- The rejected table holds copies of source rows. If `access_policies` protects the table, phlo refuses to run until an entry for the rejected table masks its `rejected_row` column for the same users. `pii` columns are pseudonymised before rows are checked, so they are in the rejected table as well.
 - `retention` on the asset does not cover the rejected table. Give `raw.orders_rejected` its own entry under `retention:` in `phlo.yaml`.
 - It cannot be combined with `soft_delete`, because a rejected row would look like one the source no longer has.
 
