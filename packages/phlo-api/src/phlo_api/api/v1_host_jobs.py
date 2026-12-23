@@ -13,6 +13,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter, Query, Request
+from phlo.alerts import ALERTS_REFERENCE, alerts_setting
 from phlo.hostjobs import store, usage
 from phlo.hostjobs.kinds import UnknownHostJob, kind_of
 from pydantic import AwareDatetime, Field
@@ -78,6 +79,14 @@ class HostServices(WireModel):
     items: list[ServiceUsage]
 
 
+class Alerts(WireModel):
+    on: bool
+    # Where they go, without what is secret in it. Known when they were turned on from here.
+    to: str | None
+    # phlo.yaml has a setting of its own, which these pages leave alone.
+    by_hand: bool
+
+
 class NewHostJob(WireModel):
     kind: str = Field(min_length=1, max_length=64)
     details: dict[str, Any] = Field(default_factory=dict)
@@ -104,6 +113,23 @@ async def v1_host_services(request: Request) -> dict[str, Any]:
     if seen is None or datetime.now(UTC) - seen.seen_at > _SEEN_WITHIN:
         return {"seen_at": None, "items": []}
     return {"seen_at": seen.seen_at, "items": [item.model_dump() for item in seen.services]}
+
+
+@router.get("/alerts", response_model=Alerts)
+async def v1_alerts(request: Request) -> dict[str, Any]:
+    """Whether phlo tells someone when something goes wrong, and where."""
+    require_scope(request, "admin")
+    root = project_root()
+    setting = await asyncio.to_thread(alerts_setting, root)
+    by_hand = setting is not None and setting.to != [ALERTS_REFERENCE]
+    done = await asyncio.to_thread(store.latest, root, "alerts.on", "done")
+    result = done.result if done and isinstance(done.result, dict) else {}
+    label = result.get("label")
+    return {
+        "on": setting is not None,
+        "by_hand": by_hand,
+        "to": label if setting is not None and not by_hand and isinstance(label, str) else None,
+    }
 
 
 @router.get("/host-jobs", response_model=HostJobs)

@@ -12,10 +12,12 @@ import {
 import { Heading } from '@/components/ui/heading'
 import { Notice, Said } from '@/components/ui/notice'
 import { isOver } from '@/lib/data/api/host'
+import { sentence } from '@/lib/words'
 import { useHostJob } from '@/lib/use-host-job'
 import type { HostJobWithLines } from '@/lib/data/api/host'
 import type { HostAsk } from '@/lib/use-host-job'
 import type { Env } from '@/lib/data/types'
+import type * as React from 'react'
 
 export type HostChange = HostAsk & {
   title: string
@@ -33,16 +35,22 @@ export function HostChangeDialog({
   env,
   change,
   helperRuns,
+  ready = true,
   onClose,
   onDone,
+  children,
 }: {
   env: Env
   change: HostChange
   helperRuns: boolean
+  /** Whether what the change needs to know is filled in. */
+  ready?: boolean
   onClose: () => void
   onDone: () => void
+  /** What the change needs to know first. */
+  children?: React.ReactNode
 }) {
-  const { job, busy, away, error, ask } = useHostJob(env, onDone)
+  const { job, busy, away, error, ask, startOver } = useHostJob(env, onDone)
   const finished = job !== null && isOver(job)
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
@@ -55,26 +63,10 @@ export function HostChangeDialog({
             <Progress job={job} away={away} change={change} />
           ) : (
             <>
+              {children}
               <Points title="What will change" points={change.changes} />
               <Points title="What stays the same" points={change.stays} />
-              {helperRuns ? (
-                <div className="flex flex-col gap-1.5">
-                  <Heading level={3} size="label">
-                    The same from a terminal
-                  </Heading>
-                  <CommandLine command={change.command} />
-                </div>
-              ) : (
-                <Notice tone="warn" className="flex flex-col gap-2">
-                  <span>
-                    phlo cannot do this from here now: its helper on the
-                    lakehouse’s computer is not running. Start it in the
-                    project’s folder there, or make the change there yourself.
-                  </span>
-                  <CommandLine command="phlo helper start" />
-                  <CommandLine command={change.command} />
-                </Notice>
-              )}
+              <FromATerminal command={change.command} helperRuns={helperRuns} />
               {error ? <Said tone="bad">{error}</Said> : null}
             </>
           )}
@@ -85,17 +77,53 @@ export function HostChangeDialog({
           </Button>
           {finished && job.state === 'done' ? null : (
             <Button
-              disabled={busy || !helperRuns}
+              disabled={busy || !helperRuns || !ready}
               onClick={() =>
-                void ask({ kind: change.kind, details: change.details })
+                // Something was filled in, and that may be what was wrong.
+                finished && children
+                  ? startOver()
+                  : void ask({ kind: change.kind, details: change.details })
               }
             >
-              {busy ? change.doing : finished ? 'Try again' : change.action}
+              {busy
+                ? change.doing
+                : finished
+                  ? children
+                    ? 'Change it'
+                    : 'Try again'
+                  : change.action}
             </Button>
           )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function FromATerminal({
+  command,
+  helperRuns,
+}: {
+  command: string
+  helperRuns: boolean
+}) {
+  return helperRuns ? (
+    <div className="flex flex-col gap-1.5">
+      <Heading level={3} size="label">
+        The same from a terminal
+      </Heading>
+      <CommandLine command={command} />
+    </div>
+  ) : (
+    <Notice tone="warn" className="flex flex-col gap-2">
+      <span>
+        phlo cannot do this from here now: its helper on the lakehouse’s
+        computer is not running. Start it in the project’s folder there, or make
+        the change there yourself.
+      </span>
+      <CommandLine command="phlo helper start" />
+      <CommandLine command={command} />
+    </Notice>
   )
 }
 
@@ -140,7 +168,7 @@ function Progress({
         <Said tone={job?.state === 'done' ? 'ok' : 'quiet'}>{said}</Said>
       ) : (
         <Notice tone="bad" className="whitespace-pre-line">
-          {job?.said ?? 'It did not work.'}
+          {sentence(job?.said ?? 'It did not work.')}
         </Notice>
       )}
       {job?.lines.length ? (

@@ -4,7 +4,7 @@
     "title": "Phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 286,
+  "endpoint_count": 292,
   "endpoints": [
     {
       "deprecated": false,
@@ -184,6 +184,16 @@
       "summary": "V1 Admin Settings Put",
       "tags": [
         "v1 admin identity"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_alerts_api_v1_alerts_get",
+      "path": "/api/v1/alerts",
+      "summary": "V1 Alerts",
+      "tags": [
+        "v1 host jobs"
       ]
     },
     {
@@ -998,6 +1008,16 @@
     },
     {
       "deprecated": false,
+      "method": "PUT",
+      "operation_id": "v1_file_table_expectation_api_v1_file_tables__table__expectation_put",
+      "path": "/api/v1/file-tables/{table}/expectation",
+      "summary": "V1 File Table Expectation",
+      "tags": [
+        "v1 file tables"
+      ]
+    },
+    {
+      "deprecated": false,
       "method": "POST",
       "operation_id": "v1_file_table_file_api_v1_file_tables__table__files_post",
       "path": "/api/v1/file-tables/{table}/files",
@@ -1044,6 +1064,46 @@
       "summary": "V1 File Table Set Aside",
       "tags": [
         "v1 file tables"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_host_jobs_api_v1_host_jobs_get",
+      "path": "/api/v1/host-jobs",
+      "summary": "V1 Host Jobs",
+      "tags": [
+        "v1 host jobs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "POST",
+      "operation_id": "v1_host_job_ask_api_v1_host_jobs_post",
+      "path": "/api/v1/host-jobs",
+      "summary": "V1 Host Job Ask",
+      "tags": [
+        "v1 host jobs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_host_job_api_v1_host_jobs__job_id__get",
+      "path": "/api/v1/host-jobs/{job_id}",
+      "summary": "V1 Host Job",
+      "tags": [
+        "v1 host jobs"
+      ]
+    },
+    {
+      "deprecated": false,
+      "method": "GET",
+      "operation_id": "v1_host_services_api_v1_host_services_get",
+      "path": "/api/v1/host-services",
+      "summary": "V1 Host Services",
+      "tags": [
+        "v1 host jobs"
       ]
     },
     {

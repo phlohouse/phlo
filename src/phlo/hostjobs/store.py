@@ -129,6 +129,11 @@ def recent(root: Path, limit: int = 50) -> list[Job]:
     return sorted(jobs, key=lambda job: job.asked_at, reverse=True)[:limit]
 
 
+def latest(root: Path, kind: str, state: State) -> Job | None:
+    """The newest job of a kind that ended this way."""
+    return next((job for job in recent(root, 300) if (job.kind, job.state) == (kind, state)), None)
+
+
 def lines(root: Path, job_id: str, last: int = 200) -> list[str]:
     """The end of what the command printed while it worked."""
     try:

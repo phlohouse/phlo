@@ -1312,7 +1312,7 @@ DEV_PLATFORM_READS = (
     # What installing a package would change, shown before anything is installed.
     ("admin.read", "package", ("package_name=*",)),
     # Restarting and changing the services of this lakehouse from its pages.
-    ("service.manage", "service", ("project",)),
+    ("admin.manage", "host", ("project",)),
 )
 
 

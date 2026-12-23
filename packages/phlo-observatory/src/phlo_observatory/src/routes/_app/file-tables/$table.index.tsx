@@ -39,6 +39,7 @@ import {
   errorWords,
 } from '@/components/file-tables/path'
 import { useAnswer } from '@/components/file-tables/use-answer'
+import { FilesLate } from '@/components/file-tables/late'
 import { useLoad } from '@/components/file-tables/use-load'
 import { later } from '@/components/assets/overview'
 import { RowsGrid } from '@/components/assets/rows'
@@ -379,6 +380,7 @@ function Loaded({
         >
           {fileTableSummary(file)}
         </PageTitle>
+        <FilesLate file={file} />
       </div>
       {rows ? <FirstRows file={file} rows={rows} /> : null}
       {kinds ? <Kinds env={env} {...kinds} /> : null}

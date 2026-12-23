@@ -61,5 +61,9 @@ export function useHostJob(env: Env, onOver?: (job: HostJob) => void) {
       setAsking(false)
     }
   }
-  return { job, busy: asking || id !== null, away, error, ask }
+  const startOver = () => {
+    setJob(null)
+    setError(null)
+  }
+  return { startOver, job, busy: asking || id !== null, away, error, ask }
 }

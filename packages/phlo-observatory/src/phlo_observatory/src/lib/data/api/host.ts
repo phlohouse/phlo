@@ -54,6 +54,13 @@ const servicesSchema = z.object({
 })
 export type HostServices = z.infer<typeof servicesSchema>
 
+const alertsSchema = z.object({
+  on: z.boolean(),
+  to: z.string().nullable(),
+  by_hand: z.boolean(),
+})
+export type Alerts = z.infer<typeof alertsSchema>
+
 const inEnv = z.object({ env: environmentSchema })
 
 export const isOver = (job: HostJob) =>
@@ -69,18 +76,30 @@ export const getHostServices = createServerFn({ method: 'GET' })
     return read.state === 'available' ? read.data : { seen_at: null, items: [] }
   })
 
+/** The answer, or null for someone who may not see it. */
+async function forAdmins<T>(answer: Promise<T>): Promise<T | null> {
+  try {
+    return await answer
+  } catch (error) {
+    if (error instanceof PhloApiError && [401, 403].includes(error.status))
+      return null
+    throw error
+  }
+}
+
 /** What the computer did lately, or null for someone who may not ask it for anything. */
 export const getHostJobs = createServerFn({ method: 'GET' })
   .validator(inEnv)
-  .handler(async ({ data: { env } }): Promise<HostJobs | null> => {
-    try {
-      return await phloApi('api/v1/host-jobs', jobsSchema, { env })
-    } catch (error) {
-      if (error instanceof PhloApiError && [401, 403].includes(error.status))
-        return null
-      throw error
-    }
-  })
+  .handler(({ data: { env } }) =>
+    forAdmins(phloApi('api/v1/host-jobs', jobsSchema, { env })),
+  )
+
+/** Whether phlo tells someone when something goes wrong, or null for who may not see it. */
+export const getAlerts = createServerFn({ method: 'GET' })
+  .validator(inEnv)
+  .handler(({ data: { env } }) =>
+    forAdmins(phloApi('api/v1/alerts', alertsSchema, { env })),
+  )
 
 export const askHost = createServerFn({ method: 'POST' })
   .validator(

@@ -161,7 +161,7 @@ const restart = ({ id }: Service): HostChange => ({
   command: `phlo services restart --service ${id}`,
   action: `Restart ${id}`,
   doing: `Restarting ${id}`,
-  done: `${id} restarted and is up again.`,
+  done: `${id} restarted. The list shows how it is doing.`,
 })
 
 const says = (service: Service) => {

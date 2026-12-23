@@ -38,6 +38,9 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         "failed = 'broken' in words\n"
         "data = {'words': words, 'given': given, 'job': os.environ['UNDER_PHLO_HOST_JOB'],\n"
         "        'started': started, 'ended': time.time()}\n"
+        "if 'refused' in words:\n"
+        "    answer = {'data': None, 'errors': ['It is refused.'], 'warnings': ['Trying...']}\n"
+        "    sys.exit(json.dumps(answer))\n"
         "print('Something said first')\n"
         "print(json.dumps({'data': data, 'errors': ['It is broken.'] if failed else []}, indent=2))\n"
         "sys.exit(failed)\n"
@@ -52,7 +55,6 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             title="Say",
             details=kinds.Services,
             command=lambda details: kinds.Command(["say", *details.services]),
-            permission="services.start",
             alone=False,
         ),
     )
@@ -66,7 +68,6 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             command=lambda details: kinds.Command(
                 ["secret"], secret_input=details.password.get_secret_value()
             ),
-            permission="services.start",
         ),
     )
     return tmp_path
@@ -113,6 +114,14 @@ def test_a_command_that_fails_says_why(root: Path) -> None:
     _work(root)
     job = _done(root, asked)
     assert (job.state, job.said) == ("failed", "It is broken.")
+
+
+def test_an_answer_among_the_lines_is_taken_out_of_them(root: Path) -> None:
+    asked = store.ask(root, "say", {"services": ["refused"]}, "dana")
+    _work(root)
+    job = _done(root, asked)
+    assert (job.state, job.said) == ("failed", "It is refused.")
+    assert store.lines(root, job.id) == ["working on it", "Trying..."]
 
 
 def test_a_secret_reaches_the_command_and_is_kept_nowhere(root: Path) -> None:

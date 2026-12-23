@@ -169,6 +169,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_signatures",
             "v1_host_jobs",
             "v1_host_job",
+            "v1_alerts",
         ),
         action=CanonicalAction.ADMIN_READ.value,
         resource_type="admin",
@@ -185,8 +186,8 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
     ),
     *_specs(
         ("v1_host_job_ask",),
-        action=CanonicalAction.SERVICE_MANAGE.value,
-        resource_type="service",
+        action=CanonicalAction.ADMIN_MANAGE.value,
+        resource_type="host",
     ),
     *_specs(
         ("v1_admin_member_roles",),
@@ -585,6 +586,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_file_table_load",
             "v1_file_table_checks",
             "v1_file_table_schedule",
+            "v1_file_table_expectation",
             "v1_file_table_set_aside",
             "v1_csv_candidate_plan",
             "v1_csv_candidate_load",

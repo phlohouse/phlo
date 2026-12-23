@@ -1,8 +1,7 @@
 """CLI authorization table for the phlo-alerting surface.
 
-Alerting is read-only: every declared command (list, status, test) is a
-read; no command maps away from the default "alerting" action/resource
-prefixes. The adapter is built once at import time and served through
+The commands declared here (list, status, test) are reads; turning alerts on or
+off changes the stack, so core authorizes it as ``alerts.configure``. The adapter is built once at import time and served through
 get_alerting_adapter().
 """
 

@@ -1,6 +1,7 @@
 """A CSV file becomes a table, with checks, a schedule, a way to fix a bad row and a way back."""
 
 import asyncio
+import os
 from collections import OrderedDict
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -210,6 +211,22 @@ def test_a_schedule_is_a_time_and_goes_back_when_the_project_cannot_be_read(lake
     lake.reload.side_effect = file_tables.BackendUnavailableError("It is away.")
     assert lake.client.put(_url("/schedule"), json={"schedule": None}).status_code == 503
     assert lake.client.get(_url()).json()["schedule"] == "0 7 * * *"
+
+
+def test_a_new_file_is_expected_and_the_page_says_when_it_is_late(lake):
+    _create(lake)
+    before = lake.client.get(_url()).json()
+    assert (before["expect_within_hours"], before["files_late"]) == (None, False)
+    for hours in (0, 10**6):
+        refused = lake.client.put(_url("/expectation"), json={"within_hours": hours})
+        assert refused.status_code == 422
+    saved = lake.client.put(_url("/expectation"), json={"within_hours": 24}).json()
+    assert (saved["expect_within_hours"], saved["files_late"]) == (24, False)
+    [file] = (lake.root / saved["folder"]).glob("*.csv")
+    os.utime(file, (0, 0))
+    assert lake.client.get(_url()).json()["files_late"] is True
+    lake.client.put(_url("/expectation"), json={"within_hours": None})
+    assert lake.client.get(_url()).json()["files_late"] is False
 
 
 def _add(lake, name, data, more=""):

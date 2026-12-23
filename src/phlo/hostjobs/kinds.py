@@ -26,6 +26,16 @@ class Services(_Details):
     services: list[_NAME] = Field(min_length=1, max_length=50)
 
 
+class AlertAddress(_Details):
+    """Where alerts go. It holds a password or is one, so it is a secret."""
+
+    url: SecretStr = Field(min_length=1, max_length=2000)
+
+
+class Nothing(_Details):
+    """For what needs no details."""
+
+
 @dataclass(frozen=True, slots=True)
 class Command:
     """What to run after ``phlo``. A secret goes in on standard input, never as an argument."""
@@ -42,8 +52,6 @@ class HostJobKind:
     title: str
     details: type[_Details]
     command: Callable[[Any], Command]
-    # The CLI command whose permission it needs.
-    permission: str
     # Changes the services, so nothing else runs beside it.
     alone: bool = True
 
@@ -61,7 +69,27 @@ KINDS: dict[str, HostJobKind] = {
             title="Restart services",
             details=Services,
             command=_restart,
-            permission="services.restart",
+        ),
+        HostJobKind(
+            name="alerts.on",
+            title="Turn alerts on",
+            details=AlertAddress,
+            command=lambda details: Command(
+                ["alerts", "on", "--stdin", "--json"], secret_input=details.url.get_secret_value()
+            ),
+        ),
+        HostJobKind(
+            name="alerts.off",
+            title="Turn alerts off",
+            details=Nothing,
+            command=lambda _details: Command(["alerts", "off", "--json"]),
+        ),
+        HostJobKind(
+            name="alerts.test",
+            title="Send a test alert",
+            details=Nothing,
+            command=lambda _details: Command(["alerts", "test", "--json"]),
+            alone=False,
         ),
     )
 }

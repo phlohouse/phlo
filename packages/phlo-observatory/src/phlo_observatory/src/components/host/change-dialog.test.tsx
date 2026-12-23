@@ -84,7 +84,7 @@ it('says why it failed and lets someone try again', async () => {
   })
   show()
   await userEvent.click(screen.getByRole('button', { name: 'Restart trino' }))
-  await screen.findByText('trino did not start.', {}, { timeout: 5000 })
+  await screen.findByText('Trino did not start.', {}, { timeout: 5000 })
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
   await waitFor(() => expect(api.askHost).toHaveBeenCalledTimes(2))
 })
@@ -97,4 +97,15 @@ it('gives the command when nothing takes requests', () => {
     'disabled',
     true,
   )
+})
+
+it('goes back to what was filled in when that did not work', async () => {
+  api.getHostJob.mockResolvedValue({ ...job, state: 'failed', said: 'No.' })
+  show({ children: <input aria-label="Address" /> })
+  await userEvent.click(screen.getByRole('button', { name: 'Restart trino' }))
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Change it' }),
+  )
+  expect(screen.getByLabelText('Address')).toBeTruthy()
+  expect(api.askHost).toHaveBeenCalledTimes(1)
 })

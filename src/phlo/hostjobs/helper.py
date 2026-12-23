@@ -168,7 +168,7 @@ class Helper:
             self._running.remove(running)
             running.log.close()
             job = running.job
-            answer = _answer(running.answer)
+            answer = _answer(running.answer) or self._answer_among_the_lines(job)
             job.finished_at = datetime.now(UTC)
             job.state = "done" if code == 0 else "failed"
             job.result = answer.get("data")
@@ -178,6 +178,18 @@ class Helper:
             store.keep(self.root, job)
             running.answer.unlink(missing_ok=True)
             logger.info("host_job_finished", job=job.id, kind=job.kind, state=job.state)
+
+    def _answer_among_the_lines(self, job: store.Job) -> dict[str, Any]:
+        """A command that fails prints its answer with what it says: take it out of there."""
+        path = self.root / store.RECORDS / f"{job.id}.log"
+        answer = _answer(path)
+        if "errors" not in answer:
+            return {}
+        text = path.read_text("utf-8", errors="replace")
+        before = "" if text.startswith("{") else text[: text.find("\n{") + 1]
+        said = "".join(f"{line}\n" for line in answer.get("warnings") or [])
+        path.write_text(before + said, encoding="utf-8")
+        return answer
 
 
 def _private(path: Path) -> IO[bytes]:

@@ -434,14 +434,14 @@ def test_reader_on_brings_a_reconfigured_stack_up_to_date_first(
         running_services=lambda: ("nessie", "trino"), created_services=lambda: created
     )
     calls: list[tuple[list[str], bool]] = []
-    monkeypatch.setattr(connect_cli, "_regenerate", lambda config: True)
-    monkeypatch.setattr(connect_cli, "_stack", lambda: stack)
+    monkeypatch.setattr(connect_cli, "regenerate", lambda config: True)
+    monkeypatch.setattr(connect_cli, "stack", lambda: stack)
     monkeypatch.setattr(
         "phlo.connect.context.load_context", lambda root: SimpleNamespace(services=services)
     )
     monkeypatch.setattr(
         connect_cli,
-        "_bring_up",
+        "bring_up",
         lambda names, *, output_json, new=False: calls.append((names, new)),
     )
 

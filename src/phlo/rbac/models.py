@@ -60,6 +60,8 @@ class ResourceType(StrEnum):
 
     PROJECT = "project"
     PACKAGE = "package"
+    # The computer the services run on.
+    HOST = "host"
     DATASET = "dataset"
     ASSET = "asset"
     SERVICE = "service"

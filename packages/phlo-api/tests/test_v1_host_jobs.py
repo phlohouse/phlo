@@ -77,12 +77,32 @@ def test_only_what_is_on_the_list_can_be_asked_for(root, body):
     assert not list(store.requests(root))
 
 
+def test_alerts_say_where_they_go_without_the_secret(root):
+    client = authenticated_client("admin")
+    file = root / "phlo.yaml"
+    file.write_text("name: demo\n")
+    off = {"on": False, "to": None, "by_hand": False}
+    assert client.get("/api/v1/alerts").json() == off
+    file.write_text("name: demo\nalerts: ${ALERTS_URL}\n")
+    now = datetime.now(UTC)
+    job = store.Job(
+        id="a" * 32, kind="alerts.on", details={"url": None}, asked_by="x", asked_at=now
+    )
+    job.state, job.result = "done", {"label": "slack (https://hooks.slack.com)"}
+    store.keep(root, job)
+    on = {"on": True, "to": "slack (https://hooks.slack.com)", "by_hand": False}
+    assert client.get("/api/v1/alerts").json() == on
+    file.write_text("name: demo\nalerts: https://example.org/hook\n")
+    assert client.get("/api/v1/alerts").json() == {"on": True, "to": None, "by_hand": True}
+
+
 @pytest.mark.parametrize("who", ["viewer", "operator"])
 def test_only_an_administrator_asks_or_looks(root, who):
     _helper(root)
     client = authenticated_client(who)
     assert client.post("/api/v1/host-jobs", json=ASK).status_code == 403
     assert client.get("/api/v1/host-jobs").status_code == 403
+    assert client.get("/api/v1/alerts").status_code == 403
     assert client.get(f"/api/v1/host-jobs/{'0' * 32}").status_code == 403
 
 
