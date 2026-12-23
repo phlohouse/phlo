@@ -12,6 +12,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from phlo.plugins.base.plugin import Plugin, PluginMetadata
@@ -99,8 +100,15 @@ class TransformationProviderPlugin(Plugin, ABC):
         """
         return None
 
+    def get_model_folders(self, project: Path) -> list[Path]:
+        """Return the folders of ``project`` that hold its models' SQL and descriptions.
+
+        A change made in Observatory can only write there (``phlo.changes``).
+        """
+        return []
+
     def get_model_promotion(self) -> Any | None:
-        """Return how notebook queries become this provider's models, or None.
+        """Return how a query becomes this provider's models, or None.
 
         The object follows ``phlo.capabilities.model_promotion.ModelPromotion``.
         """

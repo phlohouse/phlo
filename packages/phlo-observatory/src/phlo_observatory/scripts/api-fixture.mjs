@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { fileTableAnswers } from './file-table-fixture.mjs'
+import { modelAnswers } from './models-fixture.mjs'
 import { tableAnswer } from './tables-fixture.mjs'
 
 const sqlCell = (id, name, source, engine = 'trino') => ({
@@ -476,13 +477,8 @@ function publishFixture(method, url, body, env, ref, state) {
         enabled: true,
         branch: 'analysis/autoimmune',
         protected: false,
-        changed: [
-          'notebooks/market/autoimmune-car-t.ipynb',
-          'workflows/transforms/dbt/models/notebooks/trial_starts_by_modality.sql',
-          'workflows/transforms/dbt/models/notebooks/trial_starts_by_modality.yml',
-        ],
+        changed: ['notebooks/market/autoimmune-car-t.ipynb'],
         message: null,
-        models_dir: 'workflows/transforms/dbt/models/notebooks',
       },
     }
   if (url.pathname === '/api/v1/notebooks/git/commit')
@@ -490,35 +486,6 @@ function publishFixture(method, url, body, env, ref, state) {
       status: 200,
       body: { branch: 'analysis/autoimmune', commit: 'a1b2c3d4e5f6a7b8c9d0' },
     }
-  if (url.pathname === '/api/v1/notebooks/promote') {
-    const input = JSON.parse(body)
-    const cell = file?.cells.find((item) => item.id === input.cell_id)
-    const sql = (cell?.source ?? '').replace(
-      'gold.cgt_trial_starts',
-      "{{ source('gold', 'cgt_trial_starts') }}",
-    )
-    return {
-      status: 200,
-      body: {
-        applied: input.apply,
-        label: 'dbt',
-        notes:
-          'Tables become ref() when the project has a dbt model of that name, source() when a source declares them, and stay as schema.table otherwise.',
-        files: [
-          {
-            path: `workflows/transforms/dbt/models/notebooks/${input.model}.sql`,
-            content: `-- Promoted from notebooks/${path}, cell ${cell?.name}.\n{{ config(materialized='table') }}\n\n${sql}\n`,
-            exists: false,
-          },
-          {
-            path: `workflows/transforms/dbt/models/notebooks/${input.model}.yml`,
-            content: `version: 2\nmodels:\n- name: ${input.model}\n  description: Promoted from notebooks/${path}, cell ${cell?.name} in Observatory.\n`,
-            exists: false,
-          },
-        ],
-      },
-    }
-  }
   return null
 }
 
@@ -751,6 +718,7 @@ export function startApiFixture({
     },
   }
   const fileTableAnswer = fileTableAnswers()
+  const modelAnswer = modelAnswers()
   const controls = { delayMs: 0, overrides: new Map() }
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://fixture')
@@ -903,6 +871,15 @@ export function startApiFixture({
             'v1_saved_query_update',
             'v1_saved_query_delete',
             'v1_notebook_save',
+            'v1_change_create',
+            'v1_change_edit',
+            'v1_change_try',
+            'v1_change_try_delete',
+            'v1_change_comment',
+            'v1_change_throw_away',
+            'v1_change_ask',
+            'v1_change_live',
+            'v1_change_undo',
           ].map((operation) => [operation, { allowed: true, reason: null }]),
         ),
       },
@@ -1165,6 +1142,7 @@ export function startApiFixture({
     const response =
       responses[url.pathname] ??
       fileTableAnswer(req.method, url, env) ??
+      modelAnswer(req.method, url, env, body) ??
       tableAnswer(url, env, ref)
     if (!response) {
       res

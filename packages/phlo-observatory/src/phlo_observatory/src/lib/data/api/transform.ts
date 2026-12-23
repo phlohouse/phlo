@@ -1,7 +1,6 @@
-/** Reads the Phlo Transform workspace inventory declared by transform assets. */
-import { createServerFn } from '@tanstack/react-start'
+/** The models of the project and where each one's file is. */
 import { z } from 'zod'
-import { environmentSchema, phloApi } from './client'
+import { environmentSchema, phloApi, query } from './client'
 
 export const transformRunSchema = z.object({
   status: z.string().nullable().optional(),
@@ -25,7 +24,6 @@ const transformModelSchema = z.object({
   materialization: z.string().nullable().optional(),
   version: z.string().nullable().optional(),
   path: z.string().nullable().optional(),
-  editable: z.boolean(),
   tags: z.array(z.string()).optional(),
   dependencies: z.array(z.array(z.string())),
   sources: z.array(z.string()).optional(),
@@ -47,14 +45,28 @@ const transformWorkspaceSchema = z.object({
 })
 
 export type TransformModel = z.infer<typeof transformModelSchema>
-export type TransformWorkspace = z.infer<typeof transformWorkspaceSchema>
 
-export const getTransformWorkspace = createServerFn({ method: 'GET' })
-  .validator(environmentSchema)
-  .handler(async ({ data: env }) => {
-    return phloApi(
-      `api/v1/transform?env=${encodeURIComponent(env)}`,
-      transformWorkspaceSchema,
-      { env },
-    )
+export const readTransformWorkspace = (env: string) =>
+  phloApi(`api/v1/transform?${query({ env })}`, transformWorkspaceSchema, {
+    env,
+    timeoutMs: 30_000,
   })
+
+const sourceSchema = z.object({
+  env: environmentSchema,
+  model: z.string(),
+  path: z.string(),
+  sql: z.string(),
+  digest: z.string(),
+  /** Why it can't be changed from here. */
+  fixed_because: z.string().nullable(),
+})
+export type ModelSource = z.infer<typeof sourceSchema>
+
+/** A model's file as it is live. */
+export const readModelSource = (env: string, model: string) =>
+  phloApi(
+    `api/v1/transform/models/${encodeURIComponent(model)}/source?${query({ env })}`,
+    sourceSchema,
+    { env },
+  )

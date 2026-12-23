@@ -70,9 +70,11 @@ def compose_project_name(name: str) -> str:
     return slug or "phlo"
 
 
+def stack_name(name: str | None, root: Path) -> str:
+    """The Compose project of the lakehouse at ``root``, called after its folder without a name."""
+    return compose_project_name(name or root.name.replace("_", "-"))
+
+
 def get_project_name() -> str:
     """Get the project name for Docker Compose."""
-    config = get_project_config()
-    return compose_project_name(
-        config.get("name") or Path.cwd().name.lower().replace(" ", "-").replace("_", "-")
-    )
+    return stack_name(get_project_config().get("name"), Path.cwd())

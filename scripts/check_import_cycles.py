@@ -41,7 +41,6 @@ KNOWN_LEGACY_CYCLES: frozenset[tuple[str, ...]] = frozenset(
         ),
         ("phlo_ducklake.resource", "phlo_ducklake.revisions"),
         ("phlo_superset.hooks", "phlo_superset.semantic"),
-        ("phlo_transform.editor", "phlo_transform.editor_execution"),
     }
 )
 KNOWN_LEGACY_INWARD: frozenset[tuple[str, str]] = frozenset(

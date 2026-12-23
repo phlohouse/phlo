@@ -130,6 +130,50 @@ async function makeTable() {
   await browser('wait', '--text', '5 of 7 up to date')
 }
 
+/** Changes a model, sees what it does on a copy, puts it live and undoes it. */
+async function changeModel() {
+  const press = (name) =>
+    browser('find', 'role', 'button', 'click', '--name', name, '--exact')
+  await browser('open', `${base}/models?env=staging`)
+  await browser('wait', '--text', '2 tables made with SQL')
+  await browser('open', `${base}/models?env=staging&model=orders_7`)
+  await browser('wait', '.cm-content')
+  await capture('01k-model')
+  await browser('click', '.cm-content')
+  await browser('press', 'Control+A')
+  await browser('press', 'Backspace')
+  await browser('type', '.cm-content', 'select id, note from raw.orders')
+  await press('Try it')
+  await browser('wait', '--text', 'Is this what you expected?')
+  assert.match((await browser('get', 'url')).url, /\/changes\/orders_7-1/)
+  assert.match((await browser('get', 'text', 'main')).text, /orders_8/)
+  await capture('01l-tried')
+  await press('Put it live')
+  await browser('wait', '--text', 'What stays the same')
+  await capture('01m-put-live')
+  await browser(
+    'eval',
+    `Array.from(document.querySelectorAll('[role=dialog] button')).find((button) => button.textContent.trim() === 'Put it live').click()`,
+  )
+  await browser('wait', '--text', 'It is live')
+  await press('Undo it')
+  await browser('wait', '--text', 'What stays the same')
+  await browser(
+    'eval',
+    `Array.from(document.querySelectorAll('[role=dialog] button')).find((button) => button.textContent.trim() === 'Undo it').click()`,
+  )
+  await browser('wait', '--text', 'Undone')
+  await capture('01n-undone')
+  const steps = fixture.requests
+    .filter(
+      ({ method, path }) => method === 'POST' && path.includes('/changes'),
+    )
+    .map(({ path }) => path.split('/').at(-1))
+  assert.deepEqual(steps, ['changes', 'try', 'live', 'undo'])
+  await browser('open', `${base}/?env=staging`)
+  await browser('wait', '--text', '5 of 7 up to date')
+}
+
 try {
   let ready = false
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -157,6 +201,7 @@ try {
   await followFailure()
   await findTable()
   await makeTable()
+  await changeModel()
   const before = fixture.requests.length
   // Navigate through the real application link, not a direct route load.
   fixture.controls.delayMs = 1_500
@@ -309,7 +354,7 @@ try {
     },
   })
   await browser('open', `${base}/query?env=staging`)
-  await browser('wait', '--text', 'Query setup')
+  await browser('wait', '--text', 'Queries can’t run here yet')
   assert.equal(
     catalogRequests(),
     beforeSetup,
@@ -394,6 +439,7 @@ try {
           'built startup',
           'navigation preserving staging',
           'finding one table among hundreds',
+          'a model changed, tried, put live and undone',
           'query result',
           'permission failure without stale results',
           'Node bearer identity',

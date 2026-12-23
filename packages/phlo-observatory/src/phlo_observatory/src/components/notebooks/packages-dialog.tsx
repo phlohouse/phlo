@@ -1,11 +1,11 @@
 /** The notebook's own Python packages, and what the running kernel can import. */
 import * as React from 'react'
-import { Loader2Icon, SearchIcon } from 'lucide-react'
+import { Loader2Icon } from 'lucide-react'
 import { getKernelPackages } from '@/lib/data/api/notebooks'
 import { parsePackages } from '@/lib/notebook'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input, Textarea } from '@/components/ui/input'
+import { SearchInput, Textarea } from '@/components/ui/input'
 import {
   Dialog,
   DialogBody,
@@ -77,16 +77,12 @@ function Installed({ env, kernel }: { env: string; kernel: string | null }) {
     )
   return (
     <div className="flex flex-col gap-2">
-      <div className="relative">
-        <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-faint" />
-        <Input
-          aria-label="Find an installed package"
-          placeholder={`Find among ${state.data.items.length} packages`}
-          value={find}
-          onChange={(event) => setFind(event.target.value)}
-          className="h-8 pl-8"
-        />
-      </div>
+      <SearchInput
+        aria-label="Find an installed package"
+        placeholder={`Search ${state.data.items.length} packages`}
+        value={find}
+        onChange={(event) => setFind(event.target.value)}
+      />
       <ul className="max-h-[200px] overflow-auto rounded-lg border border-line text-[12.5px]">
         {items.slice(0, 300).map((item) => (
           <li

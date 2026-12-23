@@ -92,7 +92,7 @@ uv run phlo materialize orders
 
 Each model is one asset, named after its file. Each file in the `tests/` folder becomes a check on the model it tests. The run fails when a model or a test fails.
 
-In Observatory, the **Transform** page lists every model with its sources, its tests and its last run, and says whether the model was built or skipped and why.
+In Observatory, the **Models** page lists every model by team, with its SQL, its columns, its checks and what depends on it. You can [change a model there](change-a-model.md).
 
 To say which team owns a model, put `-- @owner sales` at the top of its file. Phlo records the owner on the asset.
 

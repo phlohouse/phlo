@@ -67,7 +67,7 @@ _COLUMN = re.compile(
     re.IGNORECASE,
 )
 _TABLE = re.compile(
-    r"\b(?:table|relation|view)(?: with name)? [\"'`]?(?P<a>[\w.$-]*\w)[\"'`]? "
+    r"\b(?:table|relation|view)(?: with name)? [\"'`]?(?:\"[^\"\n]+\"\.)?(?P<a>[\w.$-]*\w)[\"'`]? "
     r"(?:is missing|(?:was |could )?not (?:be )?found|does not exist)"
     r"|\b(?:no such|unknown|missing) (?:table|relation|view|source):? [\"'`]?(?P<b>[\w.$-]*\w)"
     r"|\btable (?:does not exist|not found): [\"'`]?(?P<c>[\w.$-]*\w)",

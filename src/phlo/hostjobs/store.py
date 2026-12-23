@@ -12,7 +12,7 @@ import contextlib
 import json
 import os
 import uuid
-from collections.abc import Generator, Iterator
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
@@ -20,6 +20,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from phlo.hostjobs.kinds import checked, shown, written
+from phlo.hostjobs.shared_folder import held_folder, read_file
 
 REQUESTS = Path(".phlo") / "state" / "host-jobs"
 RECORDS = Path(".phlo") / "host-jobs"
@@ -175,44 +176,12 @@ def _waiting(path: Path) -> Job | None:
 # -- answering, on the host -------------------------------------------------------
 
 
-_NO_LINKS = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
-
-
-@contextlib.contextmanager
-def _request_folder(root: Path) -> Generator[tuple[Path, int | None]]:
-    """The folder of requests, held open so that nobody can swap it for another.
-
-    A container can write to it, and to the folder above it. With a link in their
-    place the host would read, and delete, files of the container's choosing.
-    """
-    if os.open not in os.supports_dir_fd:
-        at = root
-        for part in REQUESTS.parts:
-            at = at / part
-            if at.is_symlink() or at.is_junction():
-                raise NotADirectoryError(at)
-        yield at, None
-        return
-    handle = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        for part in REQUESTS.parts:
-            inner = os.open(part, _NO_LINKS | os.O_DIRECTORY, dir_fd=handle)
-            os.close(handle)
-            handle = inner
-        yield Path(), handle
-    finally:
-        os.close(handle)
-
-
 def read_request(path: Path, *, folder: int | None = None) -> Request | None:
     """A request, or None when the file is not one. A link is never followed."""
+    content = read_file(path, folder=folder, limit=_MAX_REQUEST_BYTES)
     try:
-        with os.fdopen(os.open(path, _NO_LINKS, dir_fd=folder), "rb") as file:
-            content = file.read(_MAX_REQUEST_BYTES + 1)
-        if len(content) > _MAX_REQUEST_BYTES:
-            return None
-        request = Request.model_validate(json.loads(content))
-    except (OSError, ValueError):
+        request = Request.model_validate(json.loads(content or b""))
+    except ValueError:
         return None
     return request if request.id == path.stem else None
 
@@ -222,7 +191,7 @@ def requests(root: Path) -> Iterator[tuple[str, Request | None]]:
     found: list[tuple[str, Request | None]] = []
     with (
         contextlib.suppress(OSError),
-        _request_folder(root) as (base, folder),
+        held_folder(root, REQUESTS) as (base, folder),
         os.scandir(base if folder is None else folder) as entries,
     ):
         found = [
@@ -236,7 +205,7 @@ def requests(root: Path) -> Iterator[tuple[str, Request | None]]:
 
 def discard(root: Path, name: str) -> None:
     """Delete a request that was taken, or that is none."""
-    with contextlib.suppress(OSError), _request_folder(root) as (base, folder):
+    with contextlib.suppress(OSError), held_folder(root, REQUESTS) as (base, folder):
         os.unlink(base / name, dir_fd=folder)
 
 

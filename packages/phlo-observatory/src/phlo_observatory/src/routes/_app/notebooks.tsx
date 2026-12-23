@@ -3,10 +3,7 @@ import * as React from 'react'
 import { createFileRoute, useBlocker, useRouter } from '@tanstack/react-router'
 import { z } from 'zod'
 import { FilesIcon, PlusIcon } from 'lucide-react'
-import {
-  QueryEngineContext,
-  engineLabelFor,
-} from '@/components/notebooks/engine-label'
+import { QueryEngineContext } from '@/components/notebooks/engine-label'
 import {
   deleteNotebook,
   duplicateNotebook,
@@ -21,7 +18,6 @@ import {
   startNotebookRun,
 } from '@/lib/data/api/notebook-publish'
 import {
-  cellLabel,
   freeName,
   newCell,
   newCellId,
@@ -40,27 +36,26 @@ import {
   withTab,
   writeTabs,
 } from '@/lib/notebook-tabs'
+import { firstRows } from '@/lib/pick-tables'
 import { useKernel } from '@/components/notebooks/use-kernel'
 import { NotebookCellView } from '@/components/notebooks/cell'
 import { NotebookExplorer } from '@/components/notebooks/explorer'
 import { CatalogBrowser } from '@/components/notebooks/catalog-browser'
 import { NewNotebookDialog } from '@/components/notebooks/new-notebook'
 import { NotebookFileDialog } from '@/components/notebooks/file-dialogs'
-import { NotebookTabs } from '@/components/notebooks/notebook-tabs'
 import {
   NotebookHeader,
-  NotebookSubheader,
+  NotebookNotices,
 } from '@/components/notebooks/notebook-header'
 import {
-  KernelNotice,
-  KernelTools,
-  NotebookOutline,
+  NotebookSide,
   useNotebookRuns,
-} from '@/components/notebooks/notebook-panels'
+} from '@/components/notebooks/notebook-side'
 import { PackagesDialog } from '@/components/notebooks/packages-dialog'
 import { ScheduleDialog } from '@/components/notebooks/schedule-dialog'
 import { GitDialog } from '@/components/notebooks/git-dialog'
-import { PromoteDialog } from '@/components/notebooks/promote-dialog'
+import { useActionPermission } from '@/components/phlo/action-availability'
+import { MakeTable } from '@/components/models/make-table'
 import {
   pythonCompletion,
   sqlCompletion,
@@ -70,8 +65,8 @@ import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/toggle-group'
 import { Heading } from '@/components/ui/heading'
 import { SideList } from '@/components/ui/side'
+import type { PickTable } from '@/lib/pick-tables'
 import type { QueryEngines } from '@/components/notebooks/engine-label'
-import type { HistoryEntry } from '@/components/notebooks/notebook-panels'
 import type { FileAction } from '@/components/notebooks/file-dialogs'
 import type { CellWork } from '@/components/notebooks/use-kernel'
 import type { CellState, NotebookCell } from '@/lib/notebook'
@@ -288,7 +283,6 @@ function EmptyPage({
             active={notebook.state === 'unreadable' ? notebook.path : undefined}
             dirty={false}
             truncated={workspace.list.truncated}
-            reads={[]}
             onNew={onNew}
             onAction={onFile}
           />
@@ -511,9 +505,7 @@ function useCellRuns({
   kernel,
   cellsRef,
   initial,
-  engines,
 }: {
-  engines: QueryEngines
   env: string
   kernel: ReturnType<typeof useKernel>
   cellsRef: React.RefObject<Array<NotebookCell>>
@@ -521,7 +513,6 @@ function useCellRuns({
 }) {
   const [states, setStates] = React.useState<Record<string, CellState>>(initial)
   const [variables, setVariables] = React.useState<Array<KernelVariable>>([])
-  const [history, setHistory] = React.useState<Array<HistoryEntry>>([])
   const [runningAll, setRunningAll] = React.useState(false)
   const seq = React.useRef(0)
   const stopAll = React.useRef(false)
@@ -536,6 +527,14 @@ function useCellRuns({
       // Variables are a convenience; a failed refresh keeps the last list.
     }
   }, [env, kernel])
+
+  // Python may still hold what an earlier visit put there.
+  const asked = React.useRef(false)
+  React.useEffect(() => {
+    if (asked.current || kernel.phase !== 'idle') return
+    asked.current = true
+    void refreshVariables()
+  }, [kernel.phase, refreshVariables])
 
   const runCell = async (id: string): Promise<boolean> => {
     const cell = cellsRef.current.find((item) => item.id === id)
@@ -568,19 +567,6 @@ function useCellRuns({
             capped: capped(outcome),
           }
     set(next)
-    setHistory((current) =>
-      [
-        {
-          key: mySeq,
-          cell: id,
-          label: cell.name ?? cellLabel(cell, engineLabelFor(engines, cell)),
-          status: next.status,
-          ms: next.run?.duration_ms,
-          at,
-        },
-        ...current,
-      ].slice(0, 100),
-    )
     void refreshVariables()
     return next.status === 'ok'
   }
@@ -604,7 +590,6 @@ function useCellRuns({
   return {
     states,
     variables,
-    history,
     runningAll,
     runCell,
     runAll,
@@ -633,12 +618,7 @@ function derive(
         .flatMap((cell) => sqlReads(cell.source)),
     ),
   ]
-  const producedBy = new Map(
-    cells
-      .filter((cell) => cell.name && states[cell.id]?.status === 'ok')
-      .map((cell) => [cell.name as string, cell]),
-  )
-  return { stale: staleCells(cells, states), reads, producedBy }
+  return { stale: staleCells(cells, states), reads }
 }
 
 /** Whether cells can run, and why not. Missing kernels come before a missing permission. */
@@ -675,12 +655,13 @@ function NotebookWorkspace({
   const router = useRouter()
   const path = document.path
   const access = document.access
+  const canMakeTables = useActionPermission('v1_change_new_model').allowed
   const [initial] = React.useState(() => savedStates(outputs, document.cells))
   const notebook = useDraft(env, document, initial)
   const { cells, setCells, cellsRef, dirty } = notebook
   const [schedule, setSchedule] = React.useState(document.schedule)
   const [dialog, setDialog] = React.useState<Dialog>(null)
-  const [promoting, setPromoting] = React.useState<NotebookCell | null>(null)
+  const [kept, setKept] = React.useState<NotebookCell | null>(null)
   const [selected, setSelected] = React.useState<string | null>(
     cells.find((cell) => cell.kind !== 'markdown')?.id ?? null,
   )
@@ -706,7 +687,6 @@ function NotebookWorkspace({
     kernel,
     cellsRef,
     initial: notebook.draft.states,
-    engines,
   })
   resetRef.current = runs.reset
   const notebookRuns = useNotebookRuns(env, path)
@@ -749,7 +729,7 @@ function NotebookWorkspace({
   }, [dirty, access.edit, notebook])
 
   const { canRun, runBlocked } = runState(access.run, kernel)
-  const { stale, reads, producedBy } = derive(cells, runs.states)
+  const { stale, reads } = derive(cells, runs.states)
   const completions = React.useMemo(
     () => ({
       sql: sqlCompletion(env, () =>
@@ -796,16 +776,16 @@ function NotebookWorkspace({
     setSelected(cell.id)
     focusCell(cell.id, true)
   }
-  const queryTable = (name: string, table: string) => {
+  const queryTable = (table: PickTable) => {
     if (!access.edit) return
-    const stem = table
+    const stem = table.name
       .toLowerCase()
       .replace(/[^a-z0-9_]/g, '_')
       .replace(/^[^a-z_]/, '_$&')
     const cell: NotebookCell = {
       id: newCellId(),
       kind: 'sql',
-      source: `SELECT *\nFROM ${name}\nLIMIT 100`,
+      source: firstRows(table),
       name: freeName(cellsRef.current, stem.slice(0, 56) || 'table'),
       engine: 'lakehouse',
     }
@@ -863,7 +843,6 @@ function NotebookWorkspace({
           active={path}
           dirty={dirty}
           truncated={workspace.list.truncated}
-          reads={reads}
           onNew={onNew}
           onAction={onFile}
           editable={access.edit}
@@ -873,7 +852,11 @@ function NotebookWorkspace({
         <CatalogPanel
           engine={workspace.list.query_engine}
           env={env}
-          environments={environments}
+          blocked={
+            access.edit
+              ? undefined
+              : 'You can read this notebook, not change it'
+          }
           onQuery={queryTable}
         />
       }
@@ -885,7 +868,7 @@ function NotebookWorkspace({
       <>
         <NotebookHeader
           path={path}
-          nessieRef={document.nessie_ref}
+          known={workspace.list.items.map((item) => item.path)}
           dirty={dirty}
           access={access}
           sidebar={sidebar}
@@ -909,36 +892,26 @@ function NotebookWorkspace({
           onDialog={setDialog}
           onFile={onFile}
         />
-        <NotebookTabs
-          env={env}
-          active={path}
-          known={workspace.list.items.map((item) => item.path)}
-        />
-        <NotebookSubheader
-          path={path}
-          access={access}
+        <NotebookNotices
           saveState={notebook.saveState}
           saveError={notebook.saveError}
-          dirty={dirty}
+          runBlocked={runBlocked}
+          message={kernel.message}
           onReload={() => {
             dropDraft(env, path)
             void router.invalidate()
           }}
         />
-        <KernelNotice
-          message={kernel.message}
-          disabled={kernel.phase === 'disabled'}
-        />
         <div className="flex min-h-0 flex-1">
           <SideList hides aria-label="Notebook files" className="lg:w-[240px]">
             {sidebar}
           </SideList>
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex min-w-0 flex-1 flex-col overflow-y-auto xl:flex-row xl:overflow-hidden">
             <section
               aria-label={`Notebook ${fileName(path)}`}
-              className="min-h-0 flex-1 overflow-y-auto"
+              className="min-w-0 xl:flex-1 xl:overflow-y-auto"
             >
-              <div className="mx-auto flex max-w-[880px] flex-col gap-3 px-3 py-5 sm:px-6">
+              <div className="mx-auto flex max-w-[960px] flex-col gap-3 px-3 py-5 sm:px-6">
                 {cells.map((cell, index) => (
                   <NotebookCellView
                     key={cell.id}
@@ -966,8 +939,8 @@ function NotebookWorkspace({
                           current.filter((item) => item.id !== cell.id),
                         ),
                       select: () => setSelected(cell.id),
-                      promote: access.publish
-                        ? () => setPromoting(cell)
+                      makeTable: canMakeTables
+                        ? () => setKept(cell)
                         : undefined,
                     }}
                   />
@@ -975,33 +948,32 @@ function NotebookWorkspace({
                 {access.edit ? <AddCells onAdd={addCell} /> : null}
               </div>
             </section>
-            <KernelTools
+            <NotebookSide
               env={env}
-              variables={runs.variables}
-              producedBy={producedBy}
-              history={runs.history}
+              path={path}
               reads={reads}
-              runs={{
+              variables={runs.variables}
+              contents={{
+                cells,
+                states: runs.states,
+                stale,
+                selected,
+                onSelect: setSelected,
+              }}
+              schedule={{
+                schedule,
                 runs: notebookRuns.runs,
                 cells,
-                schedule,
-                canRun: access.run && !notebookRuns.running,
+                can: {
+                  run: access.run && !notebookRuns.running,
+                  schedule: access.schedule,
+                },
                 dirty,
                 onRun: () => void runInBackground(),
+                onChange: () => setDialog('schedule'),
               }}
             />
           </div>
-          <NotebookOutline
-            cells={cells}
-            states={runs.states}
-            stale={stale}
-            selected={selected}
-            onSelect={setSelected}
-            nessieRef={document.nessie_ref}
-            reads={reads}
-            packages={notebook.packages}
-            schedule={schedule}
-          />
         </div>
         <NotebookDialogs
           env={env}
@@ -1017,8 +989,8 @@ function NotebookWorkspace({
           schedulerOn={notebookRuns.runs?.schedules_enabled ?? false}
           onSaveSchedule={saveSchedule}
           dirty={dirty}
-          promoting={promoting}
-          onPromoted={() => setPromoting(null)}
+          kept={kept}
+          onKept={() => setKept(null)}
         />
       </>
     </QueryEngineContext.Provider>
@@ -1039,8 +1011,8 @@ function NotebookDialogs({
   schedulerOn,
   onSaveSchedule,
   dirty,
-  promoting,
-  onPromoted,
+  kept,
+  onKept,
 }: {
   env: string
   path: string
@@ -1055,8 +1027,8 @@ function NotebookDialogs({
   schedulerOn: boolean
   onSaveSchedule: React.ComponentProps<typeof ScheduleDialog>['onSave']
   dirty: boolean
-  promoting: NotebookCell | null
-  onPromoted: () => void
+  kept: NotebookCell | null
+  onKept: () => void
 }) {
   return (
     <>
@@ -1085,12 +1057,16 @@ function NotebookDialogs({
         path={path}
         dirty={dirty}
       />
-      <PromoteDialog
+      <MakeTable
         env={env}
-        path={path}
-        cell={promoting}
-        unsaved={dirty}
-        onClose={onPromoted}
+        query={
+          kept && {
+            title: kept.name ?? path.replace(/^.*\/|\.ipynb$/g, ''),
+            sql: kept.source,
+            origin: `notebook ${path}`,
+          }
+        }
+        onClose={onKept}
       />
     </>
   )
@@ -1098,15 +1074,15 @@ function NotebookDialogs({
 
 function AddCells({ onAdd }: { onAdd: (kind: NotebookCell['kind']) => void }) {
   return (
-    <div className="flex justify-center gap-2 py-2">
-      <Button variant="outline" size="sm" onClick={() => onAdd('sql')}>
-        + SQL
+    <div className="flex gap-2 py-1">
+      <Button variant="outline" onClick={() => onAdd('sql')}>
+        <PlusIcon /> SQL
       </Button>
-      <Button variant="outline" size="sm" onClick={() => onAdd('python')}>
-        + Python
+      <Button variant="outline" onClick={() => onAdd('python')}>
+        <PlusIcon /> Python
       </Button>
-      <Button variant="outline" size="sm" onClick={() => onAdd('markdown')}>
-        + Text
+      <Button variant="outline" onClick={() => onAdd('markdown')}>
+        <PlusIcon /> Text
       </Button>
     </div>
   )
@@ -1129,7 +1105,7 @@ function NotebookSidebar({
         onValueChange={setTab}
         options={[
           { value: 'files', label: 'Files' },
-          { value: 'catalog', label: 'Catalog' },
+          { value: 'catalog', label: 'Tables' },
         ]}
       />
       {tab === 'files' ? files : catalog}

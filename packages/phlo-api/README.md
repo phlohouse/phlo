@@ -124,8 +124,6 @@ All paths below have the `/api/v1` prefix and require `env`:
 | `/metric-models/{model_id}/reclaim` | `expected_version` | Full draft definition |
 | `/data-products/{product_id}/reclaim` | `expected_version` | Full draft definition |
 | `/uploads/csv/{upload_id}/reclaim` | `expected_checksum` | Raw retained CSV bytes |
-| `/transform/models/{model_id}/drafts/{draft_id}/{revision}/reclaim` | `expected_revision_digest` | Copied workspace inputs |
-| `/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions/{execution_id}/reclaim` | `expected_revision_digest` | Local execution workspace |
 
 Metric and product definitions become compact permanent tombstones. Their IDs
 cannot be reused, and later definition reads, exports, or restores return 410.

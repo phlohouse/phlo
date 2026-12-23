@@ -587,3 +587,27 @@ export const getKernel = createServerFn({ method: 'GET' })
   )
 
 export { outcome, notebookSchema, scheduleSchema, pathInput, digestSchema }
+
+export const listNotebooks = createServerFn({ method: 'GET' })
+  .validator(envInput)
+  .handler(async ({ data: { env } }) => {
+    const { items } = await phloApi(
+      `/api/v1/notebooks?env=${env}`,
+      listSchema,
+      {
+        env,
+      },
+    )
+    return items.map((item) => item.path)
+  })
+
+/** A notebook as it is on disk, without what its cells said last time. */
+export const getNotebook = createServerFn({ method: 'GET' })
+  .validator(pathInput)
+  .handler(({ data: { env, path } }) =>
+    phloApi(
+      `/api/v1/notebooks/content?env=${env}&path=${encodeURIComponent(path)}`,
+      notebookSchema,
+      { env },
+    ),
+  )

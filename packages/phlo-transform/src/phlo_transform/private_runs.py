@@ -73,9 +73,19 @@ def refuse_without_copy(
         )
 
 
+def _leads_back(folder: Path, name: str) -> bool:
+    """Whether a link in ``folder`` goes to a folder around it, and so never ends."""
+    link = folder / name
+    return link.is_symlink() and folder.resolve().is_relative_to(link.resolve())
+
+
 def _copy_inputs(source: Path, target: Path) -> None:
-    """Copy what the engine reads: SQL, workspace files and seeds."""
-    for folder, folders, files in os.walk(source):
+    """Copy what the engine reads: SQL, workspace files and seeds.
+
+    Links are followed, as the engine does: a project with an unsaved change in
+    it (``phlo.changes``) is a folder of links to the real one.
+    """
+    for folder, folders, files in os.walk(source, followlinks=True):
         here = Path(folder)
         relative = here.relative_to(source)
         # A folder with an environment in it (its marker names it) holds no models.
@@ -85,11 +95,12 @@ def _copy_inputs(source: Path, target: Path) -> None:
             if not name.startswith(".")
             and name not in _SKIPPED
             and not (here / name / "pyvenv.cfg").is_file()
+            and not _leads_back(here, name)
         ]
         suffixes = {".sql", ".toml"} | ({".csv"} if relative.parts[:1] == ("seeds",) else set())
         for name in files:
             path = here / name
-            if path.suffix.lower() in suffixes and not path.is_symlink():
+            if path.suffix.lower() in suffixes and path.is_file():
                 (target / relative).mkdir(parents=True, exist_ok=True)
                 shutil.copy2(path, target / relative / name)
 

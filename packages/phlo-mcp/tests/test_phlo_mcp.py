@@ -610,6 +610,8 @@ def test_create_server_registers_expected_tools() -> None:
         "get_table_access",
         "list_models",
         "get_model_source",
+        "list_model_changes",
+        "get_model_change",
     ]
 
 
@@ -646,8 +648,9 @@ def test_write_tools_need_the_gate_and_no_token() -> None:
         "delete_branch",
         "create_incident",
         "update_incident",
-        "save_model_draft",
-        "check_model_draft",
+        "save_model_change",
+        "try_model_change",
+        "ask_for_model_review",
     }
 
 
@@ -1237,7 +1240,7 @@ def test_canonical_unreachable_api_is_not_empty_inventory(monkeypatch) -> None:
         ("get_table_history", False),
         ("decide_held_run", True),
         ("delete_branch", True),
-        ("save_model_draft", True),
+        ("save_model_change", True),
     ],
 )
 def test_environment_scoped_tools_require_a_valid_env(name, write_tool) -> None:
@@ -1349,3 +1352,31 @@ def test_run_query_reports_a_refusal_and_cancels_a_slow_query(monkeypatch) -> No
     slow = client.run_query("prod", "select slow", timeout=-1)
     assert slow["error"]["code"] == "phlo.query.timeout"
     assert calls[-1][0] == "/queries/q1/cancel"
+
+
+def test_a_change_to_a_model_is_written_again_against_the_text_it_had(monkeypatch) -> None:
+    path = "/changes/orders-1"
+    kept = {"contents": [{"path": "models/orders.yml"}, {"path": "models/orders.sql"}]}
+    api = _Api(monkeypatch, {path: kept})
+    tool = _tools(McpConfig(enable_write_tools=True))["save_model_change"]
+
+    tool.fn(env="dev", model="orders", sql="select 2", note="Why", change_id="orders-1", digest="d")
+
+    method, url, _, body = api.seen[-1]
+    assert (method, url) == ("PUT", path)
+    assert body == {"digest": "d", "note": "Why", "contents": {"models/orders.sql": "select 2"}}
+
+
+@pytest.mark.parametrize(
+    ("new_model", "route", "name"),
+    [(False, "/changes", "model"), (True, "/changes/new-model", "name")],
+)
+def test_a_change_starts_from_a_model_or_a_query(monkeypatch, new_model, route, name) -> None:
+    api = _Api(monkeypatch, {route: {"id": "orders-1"}})
+    tool = _tools(McpConfig(enable_write_tools=True))["save_model_change"]
+
+    tool.fn(env="dev", model="orders", sql="select 1", note="Why", new_model=new_model)
+
+    method, url, _, body = api.seen[-1]
+    assert (method, url) == ("POST", route)
+    assert body == {name: "orders", "sql": "select 1", "note": "Why"}

@@ -46,6 +46,10 @@ A table's page first says whether the table is up to date, whether it is right a
 
 **Map** shows the tables around one table. Use it before you change something, to see who depends on it.
 
+### Change a model
+
+Open **Models** to read a model's SQL, change it, see on a private copy which rows would change, and put it live. [Change a model from Observatory](change-a-model.md) shows the steps.
+
 ### Turn a file into a table
 
 You need a CSV file and nothing else. In a new project, **Home** offers it. Later, open **Data → Sources** and choose **Upload a CSV**.
@@ -89,8 +93,10 @@ By default there is no sign-in. Only programs on your own machine can reach Obse
 - create and merge branches
 - upload CSV files
 - edit queries, notebooks and metrics
+- change models, try them and put them live
+- restart services, and turn alerts on or off
 
-It cannot manage services, settings or other people's access.
+It cannot change settings or other people's access.
 
 The rules are in `.phlo/authorization/roles.yaml` and `policies.yaml`. Phlo writes these files once and does not overwrite your changes.
 
@@ -133,6 +139,8 @@ This account is for one person on their own machine. For a team, connect your co
 ## Query page
 
 The Query page and the SQL cells in notebooks can read your data but never change it. They work without any setup.
+
+The list on the left shows every table by the team that looks after it. Open a table to see its columns, and choose a column to see what it holds. An answer shows at most 1,000 rows. **Add to a notebook** keeps a query with its answer, and **Download** saves the answer as a CSV file.
 
 With the default services, they use a separate copy of Trino called `trino-preview`, so a heavy query does not slow down your loads. A query stops after 20 seconds, or when it has read 256 MB. In a project that uses DuckDB, queries run on DuckDB instead.
 

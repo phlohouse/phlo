@@ -2,7 +2,7 @@
 import * as React from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { loadFileTable } from '@/lib/data/api/file-tables'
-import { errorWords } from './path'
+import { errorWords } from '@/lib/words'
 import type { Env } from '@/lib/data/types'
 
 const pause = 1500

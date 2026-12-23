@@ -1,0 +1,327 @@
+"""``phlo change``: put a change made in Observatory live, and undo it.
+
+A change is written on a model's page and tried with ``phlo try run --change``.
+These commands write its files into the project and build what it changes. The
+page runs the same commands through the helper on the host.
+
+Wired into the phlo CLI command tree by src/phlo/cli/main.py.
+"""
+
+from __future__ import annotations
+
+import difflib
+import getpass
+import json
+import subprocess
+import sys
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+import click
+
+from phlo.cli.authorization_wrappers import require_mutation_authorization
+from phlo.cli.contract import PhloCommand, PhloGroup
+from phlo.cli.output import confirm_action, echo_json, json_envelope, json_option
+from phlo.exceptions import PhloConfigError
+from phlo.logging import get_logger
+
+if TYPE_CHECKING:
+    from phlo.changes.records import Change, ChangedFile, Outcome, PutLive
+
+logger = get_logger(__name__)
+
+_WORDS = {
+    "draft": "being written",
+    "review": "waits for a review",
+    "approved": "approved",
+    "sent_back": "sent back by the reviewer",
+    "live": "live",
+    "undone": "undone",
+    "thrown_away": "thrown away",
+}
+
+
+@click.group("change", cls=PhloGroup)
+def change_group() -> None:
+    """Put a change to a model live, or undo it."""
+
+
+def _root() -> Path:
+    from phlo.config.env import resolve_project_root
+
+    return Path(resolve_project_root(None))
+
+
+def _who(root: Path) -> str:
+    """Who asked: the person on the page when a page did, or else whoever is at the terminal."""
+    from phlo.hostjobs import store
+    from phlo.hostjobs.helper import job_at_hand
+
+    asked = job_at_hand()
+    job = store.find(root, asked) if asked else None
+    return job.asked_by if job else getpass.getuser()
+
+
+def _phlo(*arguments: str) -> tuple[int, dict[str, Any]]:
+    """Run another phlo command and return its structured answer. What it says is passed on."""
+    done = subprocess.run(
+        [sys.executable, "-m", "phlo", *arguments, "--json"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    answer: dict[str, Any] = {}
+    for text in (done.stdout, done.stderr):
+        start = 0 if text.startswith("{") else text.find("\n{") + 1
+        try:
+            found = json.loads(text[start:])
+        except ValueError:
+            click.echo(text, nl=False, err=True)
+            continue
+        click.echo(text[:start], nl=False, err=True)
+        answer = answer or found
+    return done.returncode, answer
+
+
+def _errors(answer: dict[str, Any], otherwise: str) -> str:
+    return "\n".join(map(str, answer.get("errors") or [])) or otherwise
+
+
+def _what_to_build(root: Path, change: Change) -> tuple[list[str], list[str]]:
+    """What the change's try built, or would build; also shows that the project still loads."""
+    from phlo.tries.records import list_records
+
+    for tried in list_records():
+        if (tried.change, tried.digest) == (change.id, change.digest) and tried.assets:
+            return [asset["key"] for asset in tried.assets], tried.not_run
+    click.echo("Checking that the project loads with the change in it", err=True)
+    code, answer = _phlo("try", "run", change.model, "--change", change.id, "--dry-run")
+    if code:
+        raise PhloConfigError(
+            message=f"{change.id} cannot go live",
+            suggestions=[_errors(answer, "The project does not load with it"), "Nothing changed"],
+        )
+    return answer["data"]["assets"], answer["data"]["left_out"]
+
+
+def _reload() -> None:
+    """Have the orchestrator use the new files for its schedules too."""
+    from phlo.capabilities.interfaces import CodeReloadOrchestrator
+    from phlo.cli.commands.exports import run_in_orchestrator
+    from phlo.orchestrators.selection import get_active_orchestrator
+
+    orchestrator = get_active_orchestrator()
+    if isinstance(orchestrator, CodeReloadOrchestrator) and run_in_orchestrator(
+        list(orchestrator.reload_command())
+    ):
+        raise PhloConfigError(
+            message="The files are written, but the orchestrator could not load them",
+            suggestions=["Look at `phlo logs` for the reason"],
+        )
+
+
+def _build(root: Path, outcome: Outcome, step: PutLive, *, build: bool) -> None:
+    """Load the files where the runs are, build the tables, and write down how it went."""
+    from phlo.changes import records
+
+    step.build, step.said = "failed", "It was cut off before the tables were built."
+    try:
+        _reload()
+        if build and step.assets:
+            click.echo(f"Building {len(step.assets)} tables", err=True)
+            code, answer = _phlo("materialize", "--select", ",".join(step.assets))
+            if code:
+                raise PhloConfigError(message=_errors(answer, "The tables could not be built"))
+        step.build, step.said = "done", None
+    except PhloConfigError as exc:
+        step.said = exc.message
+    finally:
+        records.keep(root, outcome)
+
+
+def _commit(root: Path, outcome: Outcome, step: PutLive, files: list[ChangedFile], message: str):
+    from phlo.changes import live, records
+    from phlo.config.project import load_project_model
+
+    if not load_project_model(root).changes.commit:
+        return
+    try:
+        step.commit = live.commit(root, files, message)
+    except PhloConfigError as exc:
+        click.echo(f"Warning: the files are written but not committed: {exc.message}", err=True)
+    records.keep(root, outcome)
+
+
+def _answer(outcome: Outcome, step: PutLive, done: str, output_json: bool) -> None:
+    failed = step.build == "failed"
+    if output_json:
+        text = json_envelope(
+            data=outcome.model_dump(mode="json", exclude={"live": {"files"}, "undone": {"files"}}),
+            status="error" if failed else "success",
+            errors=[step.said or "the tables could not be built"] if failed else None,
+            reason_code="build_failed" if failed else None,
+        )
+        click.echo(text)
+    else:
+        click.echo(done)
+        if failed:
+            click.echo(f"The tables are not up to date: {step.said}", err=True)
+    if failed:
+        sys.exit(1)
+
+
+@change_group.command("list", cls=PhloCommand)
+@json_option
+def list_cmd(output_json: bool) -> None:
+    """List the changes, the last one first.
+
+    Examples:
+        phlo change list
+    """
+    from phlo.changes import records
+
+    root = _root()
+    found = [
+        (change, records.state_of(change, records.outcome(root, change.id)))
+        for change in records.everything(root)
+    ]
+    if output_json:
+        echo_json(
+            {
+                "changes": [
+                    {
+                        **change.model_dump(mode="json", include={"id", "model", "note", "by"}),
+                        "state": state,
+                        "updated_at": change.updated_at.isoformat(),
+                    }
+                    for change, state in found
+                ]
+            }
+        )
+        return
+    if not found:
+        click.echo("There are no changes. Make one on a model's page in Observatory.")
+        return
+    width = max(len(change.id) for change, _ in found)
+    for change, state in found:
+        note = change.note.splitlines()[0] if change.note else ""
+        click.echo(f"{change.id.ljust(width)}  {_WORDS[state]}  {note}".rstrip())
+
+
+@change_group.command("show", cls=PhloCommand)
+@click.argument("change_id", metavar="CHANGE")
+@json_option
+def show_cmd(change_id: str, output_json: bool) -> None:
+    """Show what a change does to the files.
+
+    Examples:
+        phlo change show orders_clean-1
+    """
+    from phlo.changes import records
+
+    root = _root()
+    change = records.get(root, change_id)
+    outcome = records.outcome(root, change_id)
+    state = records.state_of(change, outcome)
+    if output_json:
+        echo_json(
+            {
+                "change": change.model_dump(mode="json"),
+                "state": state,
+                "outcome": outcome.model_dump(mode="json") if outcome else None,
+            }
+        )
+        return
+    click.echo(f"{change.id} by {change.by}: {_WORDS[state]}")
+    if change.note:
+        click.echo(change.note)
+    for file in change.files:
+        lines = difflib.unified_diff(
+            (file.before or "").splitlines(),
+            file.content.splitlines(),
+            file.path if file.before is not None else "/dev/null",
+            file.path,
+            lineterm="",
+        )
+        click.echo("\n" + "\n".join(lines))
+
+
+@change_group.command("live", cls=PhloCommand)
+@click.argument("change_id", metavar="CHANGE")
+@click.option("--no-build", is_flag=True, help="Write the files, and build at the next run.")
+@click.option("--yes", "-y", is_flag=True, help="Do not ask first.")
+@json_option
+@require_mutation_authorization("change.live")
+def live_cmd(change_id: str, no_build: bool, yes: bool, output_json: bool) -> None:
+    """Write a change's files into the project and build the tables it changes.
+
+    It stops before writing anything when a file changed in the meantime, or
+    when the project does not load with the change in it.
+
+    \b
+    Examples:
+      phlo change live orders_clean-1
+      phlo change live orders_clean-1 --no-build
+    """
+    from phlo.changes import live, records
+    from phlo.config.project import load_project_model
+
+    root = _root()
+    change = records.get(root, change_id)
+    required = load_project_model(root).changes.review == "required"
+    live.check_ready(root, change, review_required=required)
+    assets, left_out = _what_to_build(root, change)
+    if not yes and not output_json:
+        click.echo("Files:  " + ", ".join(file.path for file in change.files))
+        click.echo("Builds: " + ("nothing now" if no_build else ", ".join(assets)))
+    confirm_action(f"Put {change.id} live?", yes=yes or output_json, abort=True)
+    # The files may have changed while the project was checked or the question was open.
+    live.check_ready(root, change, review_required=required)
+    outcome = live.put_live(root, change, by=_who(root))
+    outcome.live.assets, outcome.live.left_out = assets, left_out
+    records.keep(root, outcome)
+    logger.info("change_put_live", change=change.id, by=outcome.live.by)
+    subject = change.note.splitlines()[0] if change.note else f"Change {change.model}"
+    _commit(root, outcome, outcome.live, change.files, f"{subject}\n\nChange {change.id}")
+    _build(root, outcome, outcome.live, build=not no_build)
+    _answer(
+        outcome,
+        outcome.live,
+        f"{change.id} is live. To undo it: phlo change undo {change.id}",
+        output_json,
+    )
+
+
+@change_group.command("undo", cls=PhloCommand)
+@click.argument("change_id", metavar="CHANGE")
+@click.option("--no-build", is_flag=True, help="Write the files, and build at the next run.")
+@click.option("--yes", "-y", is_flag=True, help="Do not ask first.")
+@json_option
+@require_mutation_authorization("change.undo")
+def undo_cmd(change_id: str, no_build: bool, yes: bool, output_json: bool) -> None:
+    """Write back what the files said before a change, and build the tables again.
+
+    \b
+    Examples:
+      phlo change undo orders_clean-1
+    """
+    from phlo.changes import live, records
+
+    root = _root()
+    outcome = live.check_undo(root, records.outcome(root, change_id), change_id)
+    if not yes and not output_json:
+        click.echo("Files: " + ", ".join(file.path for file in outcome.live.files))
+    confirm_action(f"Undo {change_id}?", yes=yes or output_json, abort=True)
+    outcome = live.undo(root, live.check_undo(root, outcome, change_id), by=_who(root))
+    step = outcome.undone
+    if step is None:
+        raise AssertionError("undo() says when it was undone")
+    # A table that only the change made has no model any more.
+    new = {Path(file.path).stem for file in outcome.live.files if file.before is None}
+    step.assets = [
+        key for key in outcome.live.assets if key.replace("/", ".").split(".")[-1] not in new
+    ]
+    logger.info("change_undone", change=change_id, by=step.by)
+    _commit(root, outcome, step, outcome.live.files, f"Undo change {change_id}")
+    _build(root, outcome, step, build=not no_build)
+    _answer(outcome, step, f"{change_id} is undone.", output_json)

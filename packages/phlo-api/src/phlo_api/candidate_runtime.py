@@ -57,7 +57,7 @@ class CandidateReleaseHandoff(WireModel):
 
 class CandidateHandoff(WireModel):
     env: Environment
-    kind: Literal["csv_candidate", "transform_revision"]
+    kind: Literal["csv_candidate"]
     source_review_required: Literal[True]
     automatic_promotion: Literal[False]
     files: list[CandidateHandoffFile]

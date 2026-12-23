@@ -1927,6 +1927,218 @@
       ]
     },
     {
+      "command": "phlo change",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "non_interactive",
+          "nargs": 1,
+          "options": [
+            "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo change list",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo change live",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "change_id",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "no_build",
+          "nargs": 1,
+          "options": [
+            "--no-build"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "yes",
+          "nargs": 1,
+          "options": [
+            "--yes",
+            "-y"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo change show",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "change_id",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo change undo",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "change_id",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "no_build",
+          "nargs": 1,
+          "options": [
+            "--no-build"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "yes",
+          "nargs": 1,
+          "options": [
+            "--yes",
+            "-y"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
       "command": "phlo commands",
       "package": "phlo",
       "parameters": [
@@ -12143,6 +12355,51 @@
           "type": "text"
         },
         {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "change",
+          "nargs": 1,
+          "options": [
+            "--change"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "dry_run",
+          "nargs": 1,
+          "options": [
+            "--dry-run"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "holds",
+          "nargs": 1,
+          "options": [
+            "--holds"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
           "default": false,
           "envvar": null,
           "is_flag": true,
@@ -12877,11 +13134,11 @@
     }
   ],
   "counts": {
-    "cli_commands": 228,
+    "cli_commands": 233,
     "entry_point_groups": 14,
     "entry_points": 66,
     "hook_event_types": 11,
-    "http_routes": 292,
+    "http_routes": 290,
     "python_api_names": 60
   },
   "entry_points": {
@@ -13071,6 +13328,20 @@
     "GET /api/v1/catalog/{subpath}",
     "PATCH /api/v1/catalog/{subpath}",
     "POST /api/v1/catalog/{subpath}",
+    "GET /api/v1/changes",
+    "POST /api/v1/changes",
+    "POST /api/v1/changes/new-model",
+    "GET /api/v1/changes/{change_id}",
+    "PUT /api/v1/changes/{change_id}",
+    "POST /api/v1/changes/{change_id}/ask",
+    "POST /api/v1/changes/{change_id}/comments",
+    "POST /api/v1/changes/{change_id}/live",
+    "POST /api/v1/changes/{change_id}/review",
+    "POST /api/v1/changes/{change_id}/throw-away",
+    "DELETE /api/v1/changes/{change_id}/tries/{name}",
+    "GET /api/v1/changes/{change_id}/tries/{name}/rows",
+    "POST /api/v1/changes/{change_id}/try",
+    "POST /api/v1/changes/{change_id}/undo",
     "GET /api/v1/config",
     "GET /api/v1/connect",
     "POST /api/v1/continuity/apply",
@@ -13168,7 +13439,6 @@
     "GET /api/v1/notebooks/kernels/{kernel_id}/variables",
     "POST /api/v1/notebooks/move",
     "GET /api/v1/notebooks/outputs",
-    "POST /api/v1/notebooks/promote",
     "GET /api/v1/notebooks/runs",
     "POST /api/v1/notebooks/runs",
     "PUT /api/v1/notebooks/schedule",
@@ -13254,21 +13524,6 @@
     "GET /api/v1/tables/{table_name}/schema-history",
     "GET /api/v1/tables/{table_name}/snapshots",
     "GET /api/v1/transform",
-    "GET /api/v1/transform/models/{model_id}/drafts",
-    "POST /api/v1/transform/models/{model_id}/drafts",
-    "GET /api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}",
-    "POST /api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/archive",
-    "GET /api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/compare",
-    "POST /api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/compile",
-    "GET /api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions",
-    "POST /api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions",
-    "GET /api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions/{execution_id}",
-    "POST /api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions/{execution_id}/archive",
-    "GET /api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions/{execution_id}/preview",
-    "POST /api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions/{execution_id}/reclaim",
-    "POST /api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions/{execution_id}/reconcile",
-    "GET /api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/handoff",
-    "POST /api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/reclaim",
     "GET /api/v1/transform/models/{model_id}/source",
     "POST /api/v1/trino/query-completed",
     "GET /api/v1/uploads/csv",

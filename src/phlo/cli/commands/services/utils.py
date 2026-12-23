@@ -21,7 +21,6 @@ from uuid import uuid4
 import click
 
 from phlo.application.access_policies import check_access_policies
-from phlo.capabilities.model_promotion import NOTEBOOK_MODELS_ENV, active_model_promotion
 from phlo.cli.infrastructure.command import run_command
 from phlo.cli.infrastructure.container_backend import (
     ContainerRuntimeUnavailable,
@@ -1102,12 +1101,6 @@ def apply_notebook_defaults(
     result = dict(env_overrides)
     if "PHLO_API_EXTRAS" not in result and any(service.name == "phlo-api" for service in services):
         result["PHLO_API_EXTRAS"] = api_extras(services, config)
-    if NOTEBOOK_MODELS_ENV not in result and any(
-        service.name == "phlo-api" for service in services
-    ):
-        promotion = active_model_promotion(resolve_project_root(None))
-        if promotion is not None:
-            result[NOTEBOOK_MODELS_ENV] = promotion.directory
     if NOTEBOOK_GIT_ENV not in result and any(service.name == "phlo-api" for service in services):
         _apply_notebook_git_dir(result)
     if not any(service.name == "phlo-notebook-kernels" for service in services):

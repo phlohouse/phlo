@@ -1,13 +1,9 @@
 /** Keeps query drafts in this browser session without writing SQL or rows to storage. */
 import { restoreQueryView } from './data/api/query-view'
+import { firstRows } from './pick-tables'
+import type { PickTable } from './pick-tables'
 import type { QueryView } from './data/api/query-view'
 import type { QuerySession, SavedQuery } from './data/api/query'
-
-export type QueryTable = {
-  catalog: string
-  schema: string
-  table: string
-}
 
 export type QueryTab = {
   id: string
@@ -21,13 +17,13 @@ export type QueryTab = {
   error?: string
   pinnedIncident?: string
   dirty?: boolean
-  previewTable?: QueryTable
+  /** The table it was opened to look at, as "raw.orders". */
+  table?: string
 }
 
 export type QueryWorkspace<T> = {
   tabs: Array<T>
   activeId: string
-  selected: QueryTable | null
 }
 
 const workspaces = new Map<
@@ -39,29 +35,13 @@ export function queryWorkspaceKey(env: string, actor: string) {
   return JSON.stringify([env, actor])
 }
 
-export function queryTableName(table: QueryTable) {
-  return `${table.catalog}.${table.schema}.${table.table}`
-}
-
-export function queryTableSql(table: QueryTable) {
-  const quoteIdentifier = (identifier: string) =>
-    `"${identifier.replaceAll('"', '""')}"`
-  return `SELECT *\nFROM ${[table.catalog, table.schema, table.table]
-    .map(quoteIdentifier)
-    .join('.')}\nLIMIT 100`
-}
-
-export function openQueryTablePreview(
+/** Goes to the tab that looks at the table, or opens one. */
+export function openQueryTable(
   workspace: QueryWorkspace<QueryTab>,
-  table: QueryTable,
+  table: PickTable,
   id: string,
-) {
-  const existing = workspace.tabs.find(
-    (tab) =>
-      tab.previewTable?.catalog === table.catalog &&
-      tab.previewTable.schema === table.schema &&
-      tab.previewTable.table === table.table,
-  )
+): QueryWorkspace<QueryTab> {
+  const existing = workspace.tabs.find((tab) => tab.table === table.sql)
   return {
     tabs: existing
       ? workspace.tabs
@@ -69,14 +49,13 @@ export function openQueryTablePreview(
           ...workspace.tabs,
           {
             id,
-            name: `Query · ${queryTableName(table)}`,
-            sql: queryTableSql(table),
-            mode: 'results' as const,
-            previewTable: table,
+            name: table.name,
+            sql: firstRows(table),
+            mode: 'results',
+            table: table.sql,
           },
         ],
     activeId: existing?.id ?? id,
-    selected: table,
   }
 }
 
@@ -118,13 +97,6 @@ export function clearQueryWorkspacesForOtherActors(actor: string) {
 export function clearQueryWorkspaces() {
   if (typeof window === 'undefined') return
   workspaces.clear()
-}
-
-export function queryInitialSql(
-  supplied: string | undefined,
-  fallback: string,
-) {
-  return supplied ?? fallback
 }
 
 export function renameQueryTab(

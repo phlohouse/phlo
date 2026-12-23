@@ -25,7 +25,7 @@ uv pip install -e packages/phlo-mcp
 | Check quality and contracts | `get_quality_results`, `search_contracts`, `diff_schema`, `get_lineage` |
 | Query data and metrics | `list_metrics`, `query_metrics`, `list_query_tables`, `describe_query_table`, `run_query` |
 | See branches, held runs and access | `list_branches`, `diff_branch`, `list_checked_runs`, `get_table_access` |
-| Read SQL models | `list_models`, `get_model_source` |
+| Read SQL models and their changes | `list_models`, `get_model_source`, `list_model_changes`, `get_model_change` |
 | Follow incidents and schedules | `list_incidents`, `get_incident`, `list_schedules` |
 | Check the platform | `get_platform_health`, `get_service_status`, `get_recent_alerts`, `get_dashboard_links`, `get_logs_query_link`, `get_metrics_query_link`, `list_operations`, `get_operation_context`, `run_doctor`, `lint_project` |
 | Read traces | `get_run_trace_spans`, `get_trace_spans`, `render_trace_spans_tree`, `get_asset_materialization_trace`, `render_materialization_trace_tree`, `render_run_trace_tree` |
@@ -44,12 +44,12 @@ These tools change things. They are off until you
 | Approve or reject a held run | `decide_held_run` |
 | Work on branches | `create_branch`, `delete_branch` |
 | Record incidents | `create_incident`, `update_incident` |
-| Write workflows and models | `create_workflow`, `validate_workflow`, `validate_schema`, `save_model_draft`, `check_model_draft` |
+| Write workflows and models | `create_workflow`, `validate_workflow`, `validate_schema`, `save_model_change`, `try_model_change`, `ask_for_model_review` |
 | Add a package | `install_plugin` |
 
-Merging a branch, resolving an incident and rolling a table back have no tool.
-Each needs a person's signature or a recent second sign-in factor, so a person
-does it in Observatory.
+Merging a branch, resolving an incident, rolling a table back, and approving a
+change to a model or putting it live have no tool. A person does those in
+Observatory.
 
 Resources:
 
@@ -195,9 +195,8 @@ returns what it did as `audit_context`.
   available.
 - When `idempotency_key` is omitted, the client generates a new key for each
   call. Pass your own key so that a repeated call replays the first result.
-- `save_model_draft` keeps a draft next to the model and does not change the file.
-- `check_model_draft` needs a project whose models run on Trino. On a puddle or a
-  pond, change the model's file and run `phlo try run`.
+- `save_model_change` keeps new SQL as a [change](../../docs/guides/change-a-model.md)
+  and leaves the model's file alone. `try_model_change` builds it on a copy.
 - `install_plugin` plans the install, then applies exactly that plan.
 
 HTTP and SSE transports accept loopback binds only (`127.0.0.1` or `::1`).
@@ -211,7 +210,7 @@ authenticated reverse proxy in front of it.
 |---|---|
 | Every tool that only reads | `lakehouse:read` |
 | `materialize_asset`, `backfill_asset`, `retry_failed_run`, `cancel_run`, `set_schedule`, `decide_held_run`, `create_branch`, `delete_branch`, `create_incident`, `update_incident` | `lakehouse:operate` |
-| `create_workflow`, `validate_workflow`, `validate_schema`, `lint_project`, `save_model_draft`, `check_model_draft` | `project:write` |
+| `create_workflow`, `validate_workflow`, `validate_schema`, `lint_project`, `save_model_change`, `try_model_change`, `ask_for_model_review` | `project:write` |
 | `install_plugin` | `admin` |
 
 Claude Code example:

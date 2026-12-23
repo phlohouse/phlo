@@ -8,7 +8,6 @@ import {
   engineChoices,
   freeName,
   mentions,
-  modelName,
   newCell,
   notebookFileName,
   notebookTree,
@@ -190,15 +189,6 @@ describe('notebook settings helpers', () => {
   it('hashes source the way the API does', async () => {
     expect(await sourceHash('SELECT 1')).toBe(
       'e004ebd5b5532a4b85984a62f8ad48a81aa3460c1ca07701f386135d72cdecf5',
-    )
-  })
-
-  it('names a promoted model from the cell result name', () => {
-    expect(modelName(cell('a', 'sql', 'SELECT 1', 'Trial_Starts'))).toBe(
-      'trial_starts',
-    )
-    expect(modelName(cell('b', 'sql', 'SELECT 1', '2024_view'))).toBe(
-      '_2024_view',
     )
   })
 })

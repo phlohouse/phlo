@@ -27,7 +27,7 @@ export const reconciliationSchema = z.object({
 })
 export const sourceHandoffSchema = z.object({
   env: environmentSchema,
-  kind: z.enum(['csv_candidate', 'transform_revision']),
+  kind: z.literal('csv_candidate'),
   source_review_required: z.literal(true),
   automatic_promotion: z.literal(false),
   files: z.array(

@@ -2,9 +2,13 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { environmentSchema, phloApi } from './client'
+import { readReadable } from './catalog'
 import { getIncidentList, updateIncident } from './incidents'
 import { readinessSchema } from './readiness'
 import { queryViewSchema, savedQueryMetadata } from './query-view'
+
+/** The most rows a query brings back. */
+export const queryRows = 1000
 
 const columnSchema = z.object({ name: z.string(), type: z.string().nullable() })
 const resultSchema = z.object({
@@ -123,33 +127,10 @@ export const getQueryWorkspace = createServerFn({ method: 'GET' })
       { env },
     )
     const browsable = engines.items.some((engine) => engine.can_browse)
-    const emptyCatalog = {
-      env,
-      nessie_ref: '',
-      engine: engines.items[0]?.id ?? '',
-      catalogs: [],
-    }
-    const [catalog, refs, saved] = await Promise.all([
+    const [picks, refs, saved] = await Promise.all([
       browsable
-        ? phloApi(
-            `/api/v1/query/catalog?env=${env}`,
-            z.object({
-              env: environmentSchema,
-              nessie_ref: z.string(),
-              engine: z.string(),
-              catalogs: z.array(
-                z.object({
-                  name: z.string(),
-                  truncated: z.boolean(),
-                  schemas: z.array(
-                    z.object({ name: z.string(), tables: z.array(z.string()) }),
-                  ),
-                }),
-              ),
-            }),
-            { env },
-          )
-        : Promise.resolve(emptyCatalog),
+        ? readReadable(env)
+        : Promise.resolve({ schemas: [], known: [], truncated: false }),
       phloApi(
         `/api/v1/query/refs?env=${env}`,
         z.object({
@@ -174,7 +155,7 @@ export const getQueryWorkspace = createServerFn({ method: 'GET' })
       state: 'available' as const,
       readiness,
       data: {
-        catalog,
+        readable: picks,
         refs: refs.items,
         engines: engines.items,
         saved: saved.items,
@@ -188,7 +169,7 @@ export const submitQuery = createServerFn({ method: 'POST' })
     phloApi(`/api/v1/queries?env=${data.env}`, sessionSchema, {
       env: data.env,
       method: 'POST',
-      body: { sql: data.sql, row_limit: 100, engine: data.engine },
+      body: { sql: data.sql, row_limit: queryRows, engine: data.engine },
     }),
   )
 export const explainQuery = createServerFn({ method: 'POST' })
@@ -197,7 +178,7 @@ export const explainQuery = createServerFn({ method: 'POST' })
     phloApi(`/api/v1/queries/explain?env=${data.env}`, sessionSchema, {
       env: data.env,
       method: 'POST',
-      body: { sql: data.sql, row_limit: 100, engine: data.engine },
+      body: { sql: data.sql, row_limit: queryRows, engine: data.engine },
     }),
   )
 

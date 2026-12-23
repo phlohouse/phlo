@@ -328,6 +328,8 @@ def test_grouped_runs_attribute_model_and_test_evidence(
     checks = [item for item in result.outcomes["orders"] if isinstance(item, CheckResult)]
     assert len(checks) == 1 and checks[0].asset_key == "orders"
     assert checks[0].passed == (test_status == "passed")
+    built = model_status in {"passed", "cached", "skipped"}
+    assert checks[0].metadata.get("not_run", False) is not built
 
 
 def test_grouped_subset_ignores_extra_dependency_reports(

@@ -40,3 +40,10 @@ export function memory(bytes: number, limit: number | null) {
   const used = (bytes / unit).toFixed(small ? 0 : 1)
   return `${used}${limit ? ` of ${Number((limit / unit).toFixed(1))}` : ''} ${small ? 'MB' : 'GB'}`
 }
+
+/** Why something did not work, for the person who asked for it. */
+export const errorWords = (error: unknown) =>
+  error instanceof Error
+    ? // The explanation is enough here; an error without one keeps its reference.
+      error.message.replace(/(?<!\(\d+\)\.) Reference: \S+$/, '')
+    : 'It did not work. Try it again.'

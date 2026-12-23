@@ -124,9 +124,3 @@ export function InOrder({
     </ol>
   )
 }
-
-export const errorWords = (error: unknown) =>
-  error instanceof Error
-    ? // The explanation is enough here; an error without one keeps its reference.
-      error.message.replace(/(?<!\(\d+\)\.) Reference: \S+$/, '')
-    : 'It did not work. Try it again.'

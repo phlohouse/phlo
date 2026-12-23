@@ -53,6 +53,27 @@ export function newCell(
   return { id: newCellId(), kind, source: '', name: null, engine: null }
 }
 
+/** A question and the SQL that answers it, for the end of a notebook. */
+export function questionCells(
+  cells: ReadonlyArray<NotebookCell>,
+  { title, sql }: { title: string; sql: string },
+): Array<NotebookCell> {
+  return [
+    {
+      ...newCell(cells, 'markdown'),
+      source: `${cells.length ? '##' : '#'} ${title}`,
+    },
+    { ...newCell(cells, 'sql'), source: sql, name: freeName(cells, 'answer') },
+  ]
+}
+
+/** The name, or the first of "name-2", "name-3" that no notebook has. */
+export function freeFile(paths: ReadonlyArray<string>, name: string) {
+  if (!paths.includes(`${name}.ipynb`)) return name
+  for (let n = 2; ; n++)
+    if (!paths.includes(`${name}-${n}.ipynb`)) return `${name}-${n}`
+}
+
 export function starterCells(): Array<NotebookCell> {
   return [
     {
@@ -329,13 +350,4 @@ export function describeCron(cron: string): string {
   if (dow === '1-5') return `Weekdays at ${time}`
   if (/^[0-6]$/.test(dow)) return `${DAYS[Number(dow)]} at ${time}`
   return cron
-}
-
-/** The model name a cell would promote to by default. */
-export function modelName(cell: NotebookCell) {
-  const stem = (cell.name ?? 'notebook_model')
-    .toLowerCase()
-    .replace(/[^a-z0-9_]/g, '_')
-    .replace(/^[^a-z_]/, '_$&')
-  return stem.slice(0, 64)
 }

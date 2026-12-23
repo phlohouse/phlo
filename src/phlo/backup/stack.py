@@ -19,7 +19,7 @@ from phlo.infrastructure.container_backend import (
     select_container_backend,
     wait_for_healthy_services,
 )
-from phlo.infrastructure.utils import compose_project_name
+from phlo.infrastructure.utils import stack_name
 from phlo.yaml_reader import load_yaml
 
 POSTGRES_SERVICE = "postgres"
@@ -69,7 +69,7 @@ def _read_project_name(project_dir: Path) -> str:
         loaded = load_yaml(config_path.read_text(encoding="utf-8")) or {}
         if isinstance(loaded, dict):
             name = loaded.get("name")
-    return compose_project_name(name or project_dir.name)
+    return stack_name(name, project_dir)
 
 
 def _read_backend_name(project_dir: Path) -> str | None:

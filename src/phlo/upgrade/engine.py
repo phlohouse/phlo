@@ -1393,10 +1393,10 @@ class ComposeStack:
         return select_project_container_backend()
 
     def _project_name(self) -> str:
-        from phlo.infrastructure.utils import compose_project_name
+        from phlo.infrastructure.utils import stack_name
 
         config = load_yaml((self.root / "phlo.yaml").read_text(encoding="utf-8")) or {}
-        return compose_project_name(config.get("name") or self.root.name)
+        return stack_name(config.get("name"), self.root)
 
     def _containers(self):
         return self._backend().list_project_containers(self._project_name())

@@ -273,6 +273,21 @@ def test_catalog_hides_trino_role_tables_without_probing(query_api, monkeypatch)
     assert "table_name IN ('roles', 'applicable_roles', 'enabled_roles')" in sql
 
 
+def test_a_query_may_ask_for_a_thousand_rows_and_the_catalog_lists_thousands_of_tables(
+    query_api,
+):
+    client, calls = query_api
+    ask = {"sql": "SELECT id FROM analytics.orders", "row_limit": 1000}
+    response = client.post("/api/v1/queries?env=prod", json=ask)
+    assert response.status_code == 202, response.text
+    _wait_for_result(client, response.json()["id"])
+    assert calls[-1][2] == 1000
+    ask["row_limit"] = 1001
+    assert client.post("/api/v1/queries?env=prod", json=ask).status_code == 422
+    assert client.get("/api/v1/query/catalog?env=prod").status_code == 200
+    assert calls[-1][0].endswith("LIMIT 5001")
+
+
 def test_query_result_is_bounded_owner_scoped_exportable_and_audited(
     query_api, tmp_path, monkeypatch
 ):

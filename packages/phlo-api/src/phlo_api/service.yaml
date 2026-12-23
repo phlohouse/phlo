@@ -156,11 +156,6 @@ compose:
           bind:
               create_host_path: false
         - type: bind
-          source: ../.phlo/editors
-          target: /app/.phlo/editors
-          bind:
-              create_host_path: false
-        - type: bind
           source: ../contracts/uploads
           target: /app/contracts/uploads
           bind:
@@ -214,13 +209,6 @@ compose:
           target: /app/.phlo/notebook-runs
           bind:
               create_host_path: false
-        # Models promoted from notebooks: the transformation provider's folder,
-        # recorded by `phlo services init` (an empty placeholder without one).
-        - type: bind
-          source: ../${PHLO_NOTEBOOK_MODELS_DIR:-.phlo/notebook-models}
-          target: /app/${PHLO_NOTEBOOK_MODELS_DIR:-.phlo/notebook-models}
-          bind:
-              create_host_path: false
         # The project's .git, writable, only with PHLO_NOTEBOOK_GIT_COMMIT=1 in
         # phlo.yaml env (`phlo services init` records it; a placeholder otherwise).
         - type: bind
@@ -252,9 +240,6 @@ env_vars:
     PHLO_NOTEBOOK_GIT_DIR:
         default: ""
         description: Set to .git by phlo services init when PHLO_NOTEBOOK_GIT_COMMIT=1, so Observatory can commit notebooks (empty otherwise)
-    PHLO_NOTEBOOK_MODELS_DIR:
-        default: ""
-        description: Project folder models promoted from notebooks are written to; set by phlo services init from the transformation provider (empty when it takes none)
     PHLO_API_TRINO_HOST:
         default: trino
         description: Writable coordinator hostname reachable from the API container
@@ -538,8 +523,8 @@ secret_env:
             TRINO_USER: ${PHLO_API_TRINO_USER:-phlo-api}
             TRINO_PASSWORD: ${PHLO_API_TRINO_PASSWORD:?Run phlo services init to generate PHLO_API_TRINO_PASSWORD}
 
-# With query sign-in on, Trino accepts the API (Query page, transform editor
-# candidates) as this identity. Candidates create catalogs, so it needs write.
+# With query sign-in on, Trino accepts the API (Query page, checks of
+# a model's SQL) as this identity. Candidates create catalogs, so it needs write.
 query_identity:
     user: ${PHLO_API_TRINO_USER:-phlo-api}
     access: write

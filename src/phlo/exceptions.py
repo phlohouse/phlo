@@ -142,6 +142,8 @@ class PhloError(Exception):
         cause, and a documentation link.
         """
         self.code = code
+        # The sentence itself, for a page that has its own heading and buttons.
+        self.message = message
         self.suggestions = suggestions or []
         self.cause = cause
         self.doc_url = docs_url("guides/troubleshoot-errors", code.value.lower())

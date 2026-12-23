@@ -82,7 +82,9 @@ def summarise(keys: Sequence[str], rows: Sequence[Mapping[str, Any]]) -> list[di
                 ),
                 "error": (row["error"] or "the run did not say why") if failed else None,
                 "failed_checks": sorted(
-                    check["check"] for check in result.get("checks", ()) if not check["passed"]
+                    check["check"]
+                    for check in result.get("checks", ())
+                    if not check["passed"] and not (check.get("metadata") or {}).get("not_run")
                 ),
             }
         )

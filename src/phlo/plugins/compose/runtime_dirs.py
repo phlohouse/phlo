@@ -11,11 +11,6 @@ from __future__ import annotations
 from collections.abc import Iterable
 from pathlib import Path
 
-from phlo.capabilities.model_promotion import (
-    NO_NOTEBOOK_MODELS_DIR,
-    NOTEBOOK_MODELS_ENV,
-    check_directory,
-)
 from phlo.config.layout import env_defaults_path
 
 # Commits from Observatory (opt-in PHLO_NOTEBOOK_GIT_COMMIT=1) write the
@@ -37,18 +32,6 @@ def _generated_default(phlo_dir: Path, name: str) -> str:
         if key.strip() == name:
             return value.strip().strip("'\"")
     return ""
-
-
-def notebook_models_dir(phlo_dir: Path) -> str:
-    """Return the folder the API mounts for promoted notebook models.
-
-    ``phlo services init`` writes it to the generated defaults env file (from
-    the project's transformation provider); an empty placeholder otherwise.
-    """
-    value = _generated_default(phlo_dir, NOTEBOOK_MODELS_ENV)
-    if not value or value == NO_NOTEBOOK_MODELS_DIR:
-        return NO_NOTEBOOK_MODELS_DIR
-    return check_directory(value)
 
 
 def notebook_git_dir(phlo_dir: Path) -> str:
@@ -84,8 +67,6 @@ def prepare_runtime_directories(phlo_dir: Path, service_names: Iterable[str]) ->
         (".phlo/wap-queue", 0o700),
         (".phlo/observatory", 0o700),
         (".phlo/uploads", 0o700),
-        # Editors that packages add to Observatory keep their drafts here.
-        (".phlo/editors", 0o700),
         ("contracts/uploads", 0o700),
         ("workflows/uploads", 0o700),
         # Tables made from CSV files: the files, and what the project says about them.
@@ -95,13 +76,10 @@ def prepare_runtime_directories(phlo_dir: Path, service_names: Iterable[str]) ->
         ("workflows/ingestion", 0o755),
         ("workflows/schemas", 0o755),
         ("tests", 0o755),
-        # Observatory notebooks: the files, their saved outputs and run history,
-        # and the dbt models promoted from them. Project source, so readable.
+        # Observatory notebooks: the files, their saved outputs and run history.
         (".phlo/notebook-outputs", 0o700),
         (".phlo/notebook-runs", 0o700),
         ("notebooks", 0o755),
-        # Models promoted from notebooks go to the transformation provider's folder.
-        (notebook_models_dir(phlo_dir), 0o755),
         # The project's git directory, bound writable only for notebook commits.
         *(
             [(NO_NOTEBOOK_GIT_DIR, 0o700)]

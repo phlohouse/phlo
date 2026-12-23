@@ -24,9 +24,7 @@ LOCAL_SIGN_IN_EMAIL = "admin@phlo.localhost"
 # The Dex user ID of the generated account and the connector it signs in with.
 LOCAL_USER_ID = "local-admin"
 _LOCAL_CONNECTOR = "local"
-# Without sign-in (the default; `phlo services init --auth` adds it) every
-# request is this user.
-NO_AUTH_USER = "dev_user"
+# How the API lets everyone in as phlo.capabilities.authentication.NO_AUTH_USER.
 NO_AUTH_AUTHENTICATION = {"provider": "static", "static": {"enabled": True, "dev_mode": True}}
 
 

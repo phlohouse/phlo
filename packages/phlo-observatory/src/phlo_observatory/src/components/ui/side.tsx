@@ -1,5 +1,6 @@
 /** What stands beside a page. On a small screen it goes above or below it. */
 import { cn } from '@/lib/utils'
+import { Heading } from '@/components/ui/heading'
 import type * as React from 'react'
 
 type SideProps = React.ComponentProps<'aside'> & {
@@ -23,6 +24,22 @@ export function SidePanel({ from = 'lg', className, ...props }: SideProps) {
       )}
       {...props}
     />
+  )
+}
+
+/** One subject in the panel on the right. */
+export function SideSection({
+  title,
+  children,
+}: {
+  title: React.ReactNode
+  children: React.ReactNode
+}) {
+  return (
+    <section className="flex min-w-0 flex-col gap-2.5">
+      <Heading level={3}>{title}</Heading>
+      {children}
+    </section>
   )
 }
 

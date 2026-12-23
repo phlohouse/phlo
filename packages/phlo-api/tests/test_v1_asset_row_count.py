@@ -150,7 +150,7 @@ def test_exact_count_budget_failure_is_not_a_zero_total(monkeypatch):
 
     assert session.status == "failed"
     assert session.result is None
-    assert session.error == "Query exceeded the configured row, time, or response limit."
+    assert "too big to show" in session.error
 
 
 def test_asset_without_current_snapshot_is_unavailable_not_zero(monkeypatch: MonkeyPatch):

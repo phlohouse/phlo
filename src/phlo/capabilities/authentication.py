@@ -42,6 +42,11 @@ from phlo.security.oidc_identity import OIDCIdentityValidator
 
 logger = get_logger(__name__)
 
+# Without sign-in (the default; `phlo services init --auth` adds it) every
+# request is this user.
+NO_AUTH_USER = "dev_user"
+NO_AUTH_EMAIL = "dev@localhost"
+
 
 def _authentication_subconfig(name: str) -> dict[str, Any]:
     """Return a provider-specific authentication config block from phlo.yaml."""
@@ -210,9 +215,9 @@ class StaticAuthenticationProvider(AuthenticationProvider):
 
         if self._dev_mode:
             dev_principal = AuthPrincipal(
-                subject="dev_user",
+                subject=NO_AUTH_USER,
                 principal_type="user",
-                email="dev@localhost",
+                email=NO_AUTH_EMAIL,
                 groups=("admin",),
                 attributes={"mode": "development"},
             )

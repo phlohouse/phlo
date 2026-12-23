@@ -1274,8 +1274,8 @@ def test_a_migration_container_gets_the_new_release_writable_binds(monkeypatch, 
     """A release can bind a directory the old one never created; the one-off run makes it."""
     stack = engine.ComposeStack(project, lambda argv, **kw: CommandResult(0, "", ""))
     monkeypatch.setattr(stack, "_compose", lambda profiles, *args: list(args))
-    assert not (project / ".phlo/editors").exists()
+    assert not (project / ".phlo/uploads").exists()
 
     assert stack.run_oneoff("phlo-api", ["phlo-api", "migrate"], ()).returncode == 0
 
-    assert (project / ".phlo/editors").is_dir()
+    assert (project / ".phlo/uploads").is_dir()

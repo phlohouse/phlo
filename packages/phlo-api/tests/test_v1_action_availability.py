@@ -149,53 +149,26 @@ def test_availability_fails_closed_without_exposing_backend_errors(configured, m
     assert "private backend detail" not in response.text
 
 
-def test_native_and_csv_preflights_require_exact_preview_binding_and_candidate_runtime(
-    configured, monkeypatch, tmp_path
-):
-    monkeypatch.setenv("PHLO_TRANSFORMATION_PROVIDER", "transform")
-    monkeypatch.setenv("PHLO_TRANSFORM_ADAPTER", "trino")
-    monkeypatch.setenv("PHLO_TRANSFORM_TRINO_CATALOG", "preview_prod")
-    monkeypatch.setenv("PHLO_TRANSFORM_TRINO_ENDPOINT", "https://preview:8443")
-    monkeypatch.setenv("PHLO_TRANSFORM_TRINO_USER", "phlo_api_preview_prod")
+def test_csv_preflights_require_the_candidate_runtime(configured, monkeypatch, tmp_path):
     monkeypatch.setenv("TRINO_CATALOG", "iceberg")
-    binary = tmp_path / "native-engine"
-    monkeypatch.setenv("PHLO_TRANSFORM_BIN", str(binary))
     client = authenticated_client("operator")
     path = "/api/v1/action-availability?env=prod"
     actions = client.get(path).json()["actions"]
-    assert actions["v1_transform_model_compile"]["allowed"] is False
     assert actions["v1_csv_candidate_load"]["allowed"] is False
     assert actions["v1_csv_upload"]["allowed"] is True
     # This actor has object.write, but no asset.manage grant for CSV lifecycle mutations.
     assert actions["v1_csv_upload_archive"]["allowed"] is False
     assert actions["v1_csv_upload_reclaim"]["allowed"] is False
     assert actions["v1_csv_candidate_reconcile"]["allowed"] is False
-    for operation in (
-        "v1_transform_model_draft_archive",
-        "v1_transform_model_draft_reclaim",
-        "v1_transform_model_execution_archive",
-        "v1_transform_model_execution_reclaim",
-    ):
-        assert actions[operation]["allowed"] is True
-    for operation in ("v1_csv_candidate_reconcile", "v1_transform_model_execution_reconcile"):
-        assert actions[operation]["allowed"] is False
-    # Availability checks presence only; it must not execute the binary or contact providers.
-    binary.touch()
-    actions = client.get(path).json()["actions"]
-    assert actions["v1_transform_model_compile"]["allowed"] is True
-    assert actions["v1_transform_model_execute"]["allowed"] is False
     catalog = tmp_path / ".phlo/trino/catalog/iceberg.properties"
     catalog.parent.mkdir(parents=True)
     catalog.write_text("connector.name=iceberg\niceberg.catalog.type=rest\n")
     actions = client.get(path).json()["actions"]
-    assert actions["v1_transform_model_execute"]["allowed"] is True
     assert actions["v1_csv_candidate_load"]["allowed"] is True
     assert actions["v1_csv_candidate_reconcile"]["allowed"] is False
-    assert actions["v1_transform_model_execution_reconcile"]["allowed"] is True
     with monkeypatch.context() as multiple_processes:
         multiple_processes.setenv("PHLO_V1_ACTIONS_SINGLE_PROCESS", "0")
         actions = client.get(path).json()["actions"]
-        assert actions["v1_transform_model_execution_reconcile"]["allowed"] is True
     with monkeypatch.context() as asset_manager:
         asset_manager.setitem(
             security_test_support._ACTIONS_BY_PRINCIPAL,
@@ -215,11 +188,7 @@ def test_native_and_csv_preflights_require_exact_preview_binding_and_candidate_r
         assert actions["v1_csv_candidate_load"]["allowed"] is False
         assert "phlo-api[dagster]" in actions["v1_csv_candidate_load"]["reason"]
         assert actions["v1_csv_destination"]["allowed"] is True
-        assert actions["v1_transform_model_execute"]["allowed"] is True
-    monkeypatch.setenv("PHLO_TRANSFORM_TRINO_USER", "primary_writer")
     actions = client.get(path).json()["actions"]
-    assert actions["v1_transform_model_compile"]["allowed"] is False
-    assert actions["v1_transform_model_execute"]["allowed"] is False
     assert actions["v1_csv_candidate_load"]["allowed"] is True
     catalog.write_text(catalog.read_text() + "iceberg.security=READ_ONLY\n")
     assert client.get(path).json()["actions"]["v1_csv_candidate_load"]["allowed"] is False

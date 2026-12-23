@@ -39,6 +39,11 @@ _SIDE_BY_SIDE = 3
 _KEPT_JOBS = 300
 
 
+def job_at_hand() -> str | None:
+    """The job that this process runs for, or None for a command someone typed."""
+    return os.environ.get(JOB_ENV)
+
+
 @dataclass
 class _Running:
     job: store.Job
@@ -221,7 +226,7 @@ def _version() -> str:
 
 def ensure_running(root: Path) -> bool:
     """Start the helper unless it is there. Returns whether it is there, or on its way."""
-    if os.environ.get(JOB_ENV):
+    if job_at_hand():
         return True
     state = store.helper_state(root)
     if state and state.is_there and not lock_is_free(root / store.RECORDS / "helper.lock"):
@@ -247,7 +252,7 @@ def ensure_running(root: Path) -> bool:
 
 def ask_to_leave(root: Path) -> bool:
     """Ask the helper to go once its work is done. Returns whether there was one."""
-    if os.environ.get(JOB_ENV):
+    if job_at_hand():
         return False
     state = store.helper_state(root)
     if state is None or lock_is_free(root / store.RECORDS / "helper.lock"):

@@ -25,10 +25,11 @@ from phlo_mcp.tracing import get_tracer
 
 _PROJECT_WRITE_TOOLS = frozenset(
     {
-        "check_model_draft",
+        "ask_for_model_review",
         "create_workflow",
         "lint_project",
-        "save_model_draft",
+        "save_model_change",
+        "try_model_change",
         "validate_schema",
         "validate_workflow",
     }

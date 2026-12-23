@@ -423,7 +423,7 @@ async def _collect_pages(
         rows: list[list[Any]] = []
         while True:
             if result.get("error"):
-                raise _rejection(result["error"])
+                raise _rejection(result["error"], sql)
             if not columns and isinstance(result.get("columns"), list):
                 columns = result["columns"]
             data = result.get("data") or []
@@ -458,27 +458,52 @@ async def _collect_pages(
         raise
 
 
+# What is said when the engine points at a word of the SQL, and when it does not.
 _REJECTIONS = {
-    "NOT_SUPPORTED": "This table or operation is not supported by the query engine.",
-    "SYNTAX_ERROR": "The query contains invalid SQL syntax.",
-    "COLUMN_NOT_FOUND": "A query column does not exist or is not accessible.",
-    "TABLE_NOT_FOUND": "A query table does not exist or is not accessible.",
-    "PERMISSION_DENIED": "The query engine denied access to this table or operation.",
+    "NOT_SUPPORTED": ("", "This table or operation is not supported by the query engine."),
+    "SYNTAX_ERROR": (
+        "The SQL is not valid near {word}.",
+        "The query contains invalid SQL syntax.",
+    ),
+    "COLUMN_NOT_FOUND": (
+        "There is no column called {word}, or you may not read it.",
+        "A query column does not exist or is not accessible.",
+    ),
+    "TABLE_NOT_FOUND": (
+        "There is no table called {word}, or you may not read it.",
+        "A query table does not exist or is not accessible.",
+    ),
+    "PERMISSION_DENIED": ("", "The query engine denied access to this table or operation."),
 }
+_WORD = re.compile(r"""(?:"[^"]*"|[^\s"(),;.]+)(?:\.(?:"[^"]*"|[^\s"(),;.]+))*""")
 
 
-def _rejection(error: object) -> PreviewQueryRejected:
-    """Name the failure and where it is in the SQL, never the engine's own message."""
+def _word_at(sql: str, location: object) -> str | None:
+    """The word of the submitted SQL that the engine points at."""
+    if not isinstance(location, dict):
+        return None
+    place = cast(dict[str, Any], location)
+    line, column = place.get("lineNumber"), place.get("columnNumber")
+    lines = sql.split("\n")
+    if not isinstance(line, int) or not isinstance(column, int) or not 0 < line <= len(lines):
+        return None
+    found = _WORD.match(lines[line - 1], max(column - 1, 0))
+    return found.group()[:200] if found else None
+
+
+def _rejection(error: object, sql: str) -> PreviewQueryRejected:
+    """Name the failure and the word it is about, never the engine's own message.
+
+    The SQL is rewritten before it is sent, so its line numbers mean nothing to the reader.
+    """
     details: dict[str, Any] = cast(dict[str, Any], error) if isinstance(error, dict) else {}
     error_name = details.get("errorName")
     name = error_name if isinstance(error_name, str) else None
-    message = _REJECTIONS.get(name or "", "The query engine rejected the query.")
-    location = details.get("errorLocation")
-    if isinstance(location, dict):
-        line, column = location.get("lineNumber"), location.get("columnNumber")
-        if isinstance(line, int) and isinstance(column, int):
-            message = f"{message[:-1]} (line {line}, column {column})."
-    return PreviewQueryRejected(message, error_name=name)
+    about, plain = _REJECTIONS.get(name or "", ("", "The query engine rejected the query."))
+    word = _word_at(sql, details.get("errorLocation"))
+    return PreviewQueryRejected(
+        about.format(word=word) if about and word else plain, error_name=name
+    )
 
 
 def _preview_payload(

@@ -43,6 +43,7 @@ def test_the_model_itself_must_declare_support() -> None:
 
 def test_a_short_name_finds_a_namespaced_asset_but_never_guesses_between_two() -> None:
     assert plan_try([model("shop.clean")], "clean").model == "shop.clean"
+    assert plan_try([model("shop.clean"), model("web.clean")], "shop/clean").model == "shop.clean"
     with pytest.raises(PhloConfigError, match="shop.clean, web.clean"):
         plan_try([model("shop.clean"), model("web.clean")], "clean")
     with pytest.raises(PhloConfigError, match="no asset called 'nope'"):

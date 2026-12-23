@@ -1,7 +1,7 @@
 /** Asks the lakehouse's computer for something and follows it to the end. */
 import * as React from 'react'
 import { askHost, getHostJob, isOver } from '@/lib/data/api/host'
-import { errorWords } from '@/components/file-tables/path'
+import { errorWords } from './words'
 import type { HostJob, HostJobWithLines } from '@/lib/data/api/host'
 import type { Env } from '@/lib/data/types'
 

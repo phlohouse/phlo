@@ -154,10 +154,24 @@ def _register_record_tools(
     def get_model_source(env: Environment, model: str) -> dict[str, Any]:
         """Get a model's SQL and file, by the model name in list_models.
 
-        editable says whether save_model_draft takes it.
+        fixed_because says why save_model_change does not take it, if so.
         """
         with tracer.start_as_current_span("phlo.transform.source"):
             return answer(client.read(f"/api/v1/transform/models/{_part(model)}/source", env))
+
+    @mcp.tool()
+    @trace_tool
+    def list_model_changes(env: Environment) -> dict[str, Any]:
+        """List the changes people and agents wrote for models, and how far each one is."""
+        with tracer.start_as_current_span("phlo.changes.list"):
+            return answer(client.read("/api/v1/changes", env))
+
+    @mcp.tool()
+    @trace_tool
+    def get_model_change(env: Environment, change_id: str) -> dict[str, Any]:
+        """Get a change: its text, what trying it gave, and what reviewers said."""
+        with tracer.start_as_current_span("phlo.changes.get"):
+            return answer(client.read(f"/api/v1/changes/{_part(change_id)}", env))
 
 
 def _register_lakehouse_change_tools(
@@ -330,48 +344,55 @@ def _register_model_tools(
 ) -> None:
     @mcp.tool()
     @trace_tool
-    def save_model_draft(
+    def save_model_change(
         env: Environment,
         model: str,
         sql: str,
-        source_digest: str,
-        workspace_digest: str,
-        draft_id: str | None = None,
-        expected_revision: Annotated[int, Field(ge=0)] = 0,
+        note: str,
+        new_model: bool = False,
+        change_id: str | None = None,
+        digest: str | None = None,
     ) -> dict[str, Any]:
-        """Save new SQL for a model as a draft, leaving the project's file alone.
+        """Keep new SQL for a model as a change, leaving the project's file alone.
 
-        Take both digests from get_model_source. To change a draft again, pass
-        its draft_id and its current revision.
+        note says in a sentence what it is for. new_model makes a model called
+        model from a query. To write a change again, pass its change_id and the
+        digest in get_model_change. A person puts it live.
         """
-        audit_context = record("save_model_draft", env=env, model=model, draft_id=draft_id)
-        body = {
-            "sql": sql,
-            "source_digest": source_digest,
-            "workspace_digest": workspace_digest,
-            "draft_id": draft_id,
-            "expected_revision": expected_revision,
-        }
-        path = f"/api/v1/transform/models/{_part(model)}/drafts"
-        return {
-            "audit_context": audit_context,
-            "payload": client.change("POST", path, env, json=body),
-        }
+        audit_context = record("save_model_change", env=env, model=model, change_id=change_id)
+        if change_id is None:
+            path, name = ("/new-model", "name") if new_model else ("", "model")
+            body = {name: model, "sql": sql, "note": note}
+            payload = client.change("POST", f"/api/v1/changes{path}", env, json=body)
+        else:
+            path = f"/api/v1/changes/{_part(change_id)}"
+            kept = client.read(path, env)
+            if "error" in kept:
+                return {"audit_context": audit_context, "payload": kept}
+            files = [item["path"] for item in kept["contents"] if item["path"].endswith(".sql")]
+            body = {
+                "digest": digest or "",
+                "note": note,
+                "contents": dict.fromkeys(files[:1], sql),
+            }
+            payload = client.change("PUT", path, env, json=body)
+        return {"audit_context": audit_context, "payload": payload}
 
     @mcp.tool()
     @trace_tool
-    def check_model_draft(
-        env: Environment, model: str, draft_id: str, revision: int
-    ) -> dict[str, Any]:
-        """Compile a draft and get its SQL or its errors. Builds nothing.
+    def try_model_change(env: Environment, change_id: str) -> dict[str, Any]:
+        """Build a change and what depends on it on a copy of the lakehouse.
 
-        Only where the project's models run on Trino. Elsewhere, change the
-        model's file and run ``phlo try run``.
+        It takes a while. get_model_change then says what would be different.
         """
-        audit_context = record(
-            "check_model_draft", True, env=env, model=model, draft_id=draft_id, revision=revision
-        )
-        path = (
-            f"/api/v1/transform/models/{_part(model)}/drafts/{_part(draft_id)}/{revision}/compile"
-        )
+        audit_context = record("try_model_change", env=env, change_id=change_id)
+        path = f"/api/v1/changes/{_part(change_id)}/try"
+        return {"audit_context": audit_context, "payload": client.change("POST", path, env)}
+
+    @mcp.tool()
+    @trace_tool
+    def ask_for_model_review(env: Environment, change_id: str) -> dict[str, Any]:
+        """Ask people to look at a change. They approve it and put it live."""
+        audit_context = record("ask_for_model_review", env=env, change_id=change_id)
+        path = f"/api/v1/changes/{_part(change_id)}/ask"
         return {"audit_context": audit_context, "payload": client.change("POST", path, env)}

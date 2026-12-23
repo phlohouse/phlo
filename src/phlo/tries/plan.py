@@ -38,8 +38,13 @@ def short_name(key: str) -> str:
 
 
 def find_asset(assets: Sequence[AssetSpec], name: str) -> AssetSpec:
-    """Return the asset called ``name``: its key, or the key's last part."""
-    exact = [asset for asset in assets if asset.key == name]
+    """Return the asset called ``name``: its key, or the key's last part.
+
+    Some orchestrators write ``sales/orders`` for ``sales.orders``.
+    """
+    exact = [asset for asset in assets if asset.key == name] or [
+        asset for asset in assets if asset.key.replace("/", ".") == name.replace("/", ".")
+    ]
     if exact:
         return exact[0]
     matches = [asset for asset in assets if short_name(asset.key) == name]

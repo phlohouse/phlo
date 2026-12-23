@@ -39,6 +39,9 @@ class TryRecord:
     not_run: list[str] = field(default_factory=list)
     comparisons: list[TableComparison] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    # The change it tried (phlo.changes) and exactly which text of it.
+    change: str | None = None
+    digest: str | None = None
 
     @property
     def expires_at(self) -> datetime:

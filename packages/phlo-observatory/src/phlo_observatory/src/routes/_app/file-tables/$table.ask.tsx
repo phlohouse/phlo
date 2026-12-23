@@ -5,17 +5,13 @@ import { getFileTable } from '@/lib/data/api/file-tables'
 import { saveQuery } from '@/lib/data/api/query'
 import { dateWords, questionsFor } from '@/lib/file-tables'
 import { inSql } from '@/lib/table-facts'
+import { errorWords } from '@/lib/words'
 import { cn } from '@/lib/utils'
 import { Panel } from '@/components/activity/panel'
-import { Bars } from '@/components/file-tables/bars'
-import {
-  Beside,
-  NextCard,
-  Quiet,
-  StepOf,
-  errorWords,
-} from '@/components/file-tables/path'
-import { useAnswer } from '@/components/file-tables/use-answer'
+import { Bars } from '@/components/ui/bars'
+import { Beside, NextCard, Quiet, StepOf } from '@/components/file-tables/path'
+import { AddToNotebook } from '@/components/notebooks/add-to-notebook'
+import { useAnswer } from '@/components/query/use-answer'
 import { PageHeader } from '@/components/phlo/page'
 import { EmptyState, PageSkeleton } from '@/components/phlo/states'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -57,7 +53,12 @@ function AskPage() {
         actions={<StepOf step={3} />}
       />
       {relation && about?.table.updated_at && can ? (
-        <Ask env={env} file={file} relation={relation} />
+        <Ask
+          env={env}
+          file={file}
+          relation={relation}
+          notebooks={workspaceFeatures?.notebooks !== false}
+        />
       ) : (
         <EmptyState
           className="m-6"
@@ -89,10 +90,12 @@ function Ask({
   env,
   file,
   relation,
+  notebooks,
 }: {
   env: Env
   file: FileTable
   relation: string
+  notebooks: boolean
 }) {
   const questions = React.useMemo(
     () => questionsFor(file, relation),
@@ -132,7 +135,12 @@ function Ask({
           Write your own
         </Link>
       </nav>
-      <Answered key={question.id} env={env} question={question} />
+      <Answered
+        key={question.id}
+        env={env}
+        question={question}
+        notebooks={notebooks}
+      />
       <SidePanel aria-label="How it was worked out">
         <Beside title="How it was worked out">
           <pre className="m-0 w-full overflow-x-auto rounded-lg bg-sunken p-3 font-mono text-[12px] leading-relaxed">
@@ -171,7 +179,14 @@ function Ask({
   )
 }
 
-function Answered({ env, question }: { env: Env; question: Question }) {
+type Asked = {
+  env: Env
+  question: Question
+  /** Whether there are notebooks here to keep it in. */
+  notebooks: boolean
+}
+
+function Answered({ env, question, notebooks }: Asked) {
   const answer = useAnswer(env, question.sql)
   const rows = answer?.result?.rows
   const said = rows ? question.says(rows) : null
@@ -232,12 +247,15 @@ function Answered({ env, question }: { env: Env; question: Question }) {
           )}
         </Panel>
       ) : null}
-      {rows ? <SaveQuestion env={env} question={question} /> : null}
+      {rows ? (
+        <KeepQuestion env={env} question={question} notebooks={notebooks} />
+      ) : null}
     </section>
   )
 }
 
-function SaveQuestion({ env, question }: { env: Env; question: Question }) {
+function KeepQuestion({ env, question, notebooks }: Asked) {
+  const [adding, setAdding] = React.useState(false)
   const [state, setState] = React.useState<'no' | 'saving' | 'saved'>('no')
   const [error, setError] = React.useState<string | null>(null)
   const save = async () => {
@@ -260,23 +278,35 @@ function SaveQuestion({ env, question }: { env: Env; question: Question }) {
   }
   return (
     <div className="flex flex-col items-start gap-2">
-      {state === 'saved' ? (
-        <Said tone="info">
-          Saved. It is on the{' '}
-          <Link to="/query" search={{ env }}>
-            Query page
-          </Link>
-          , under its question.
-        </Said>
-      ) : (
-        <Button
-          variant="outline"
-          disabled={state === 'saving'}
-          onClick={() => void save()}
-        >
-          {state === 'saving' ? 'Saving…' : 'Save this question'}
-        </Button>
-      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {state === 'saved' ? (
+          <Said tone="info">
+            Saved. It is on the{' '}
+            <Link to="/query" search={{ env }}>
+              Query page
+            </Link>
+            , under its question.
+          </Said>
+        ) : (
+          <Button
+            variant="outline"
+            disabled={state === 'saving'}
+            onClick={() => void save()}
+          >
+            {state === 'saving' ? 'Saving…' : 'Save this question'}
+          </Button>
+        )}
+        {notebooks ? (
+          <Button variant="outline" onClick={() => setAdding(true)}>
+            Add to a notebook
+          </Button>
+        ) : null}
+      </div>
+      <AddToNotebook
+        env={env}
+        query={adding ? { title: question.ask, sql: question.sql } : null}
+        onClose={() => setAdding(false)}
+      />
       <Notice tone="bad">{error}</Notice>
     </div>
   )

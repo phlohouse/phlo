@@ -12,6 +12,10 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr, StringConstraints
 _NAME = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")]
 
 
+# An asset's key, or its last part.
+_ASSET = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_][A-Za-z0-9_./-]{0,511}$")]
+
+
 class UnknownHostJob(ValueError):
     """Someone asked for work that is not on the list, or with details that do not fit."""
 
@@ -30,6 +34,25 @@ class AlertAddress(_Details):
     """Where alerts go. It holds a password or is one, so it is a secret."""
 
     url: SecretStr = Field(min_length=1, max_length=2000)
+
+
+class ATry(_Details):
+    """A model to try with a change in it, on a copy of the lake."""
+
+    model: _ASSET
+    change: _NAME
+
+
+class AChange(_Details):
+    """A change made in Observatory."""
+
+    change: _NAME
+
+
+class ATryName(_Details):
+    """A try that exists."""
+
+    name: _NAME
 
 
 class Nothing(_Details):
@@ -52,7 +75,7 @@ class HostJobKind:
     title: str
     details: type[_Details]
     command: Callable[[Any], Command]
-    # Changes the services, so nothing else runs beside it.
+    # Changes the services or the project's files, so nothing else runs beside it.
     alone: bool = True
 
 
@@ -89,6 +112,34 @@ KINDS: dict[str, HostJobKind] = {
             title="Send a test alert",
             details=Nothing,
             command=lambda _details: Command(["alerts", "test", "--json"]),
+            alone=False,
+        ),
+        HostJobKind(
+            name="changes.try",
+            title="Try a change on a copy",
+            details=ATry,
+            command=lambda details: Command(
+                ["try", "run", details.model, "--change", details.change, "--json"]
+            ),
+            alone=False,
+        ),
+        HostJobKind(
+            name="changes.live",
+            title="Put a change live",
+            details=AChange,
+            command=lambda details: Command(["change", "live", details.change, "--json"]),
+        ),
+        HostJobKind(
+            name="changes.undo",
+            title="Undo a change",
+            details=AChange,
+            command=lambda details: Command(["change", "undo", details.change, "--json"]),
+        ),
+        HostJobKind(
+            name="tries.discard",
+            title="Delete a try's copy",
+            details=ATryName,
+            command=lambda details: Command(["try", "discard", details.name, "--yes", "--json"]),
             alone=False,
         ),
     )

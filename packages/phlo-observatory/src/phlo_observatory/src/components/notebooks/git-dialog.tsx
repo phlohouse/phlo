@@ -1,4 +1,4 @@
-/** Commit saved notebooks, and models promoted from them, to the project's git branch. */
+/** Commit saved notebooks to the project's git branch. */
 import * as React from 'react'
 import { GitBranchIcon, Loader2Icon } from 'lucide-react'
 import {
@@ -97,14 +97,7 @@ function CommitForm({
   onClose: () => void
 }) {
   const [chosen, setChosen] = React.useState<Set<string>>(
-    () =>
-      new Set(
-        git.changed.filter(
-          (item) =>
-            item === `notebooks/${path}` ||
-            (!!git.models_dir && item.startsWith(`${git.models_dir}/`)),
-        ),
-      ),
+    () => new Set(git.changed.filter((item) => item === `notebooks/${path}`)),
   )
   const [message, setMessage] = React.useState(
     `Update notebook ${path.replace(/\.ipynb$/, '')}`,
@@ -207,7 +200,7 @@ function ChangedFiles({
   if (changed.length === 0)
     return (
       <p className="text-[13px] text-muted-foreground">
-        No notebook or promoted model has changes to commit.
+        No notebook has changes to commit.
       </p>
     )
   return (

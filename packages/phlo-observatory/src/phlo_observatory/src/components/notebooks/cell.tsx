@@ -7,8 +7,8 @@ import {
   Loader2Icon,
   PencilIcon,
   PlayIcon,
+  TableIcon,
   Trash2Icon,
-  WorkflowIcon,
 } from 'lucide-react'
 import {
   RESULT_NAME,
@@ -16,7 +16,6 @@ import {
   engineChange,
   engineChoice,
   engineChoices,
-  sqlReads,
 } from '@/lib/notebook'
 import { CellEditor } from '@/components/notebooks/cell-editor'
 import { Markdown } from '@/components/notebooks/markdown'
@@ -37,7 +36,9 @@ import {
 } from '@/components/ui/menu'
 import { Segmented } from '@/components/ui/toggle-group'
 import { Dot } from '@/components/phlo/status'
+import { moment, span, useTimeZone } from '@/lib/time'
 import { cn } from '@/lib/utils'
+import { counted } from '@/lib/words'
 import { Notice } from '@/components/ui/notice'
 import { Input } from '@/components/ui/input'
 import {
@@ -50,11 +51,6 @@ import type { CellRun, CellTable } from '@/lib/data/api/notebooks'
 import type { QueryResult } from '@/lib/data/api/query'
 import type { CompletionSource } from '@codemirror/autocomplete'
 
-const clock = new Intl.DateTimeFormat(undefined, {
-  hour: '2-digit',
-  minute: '2-digit',
-})
-
 function asResult(table: CellTable): QueryResult {
   return {
     columns: table.columns,
@@ -63,14 +59,10 @@ function asResult(table: CellTable): QueryResult {
   }
 }
 
-function duration(ms: number) {
-  return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`
-}
-
 const verbs: Record<Exclude<CellState['status'], 'running'>, string> = {
   ok: 'Ran',
-  timeout: 'Timed out',
-  cancelled: 'Interrupted',
+  timeout: 'Took too long',
+  cancelled: 'Stopped',
   error: 'Failed',
 }
 
@@ -80,23 +72,19 @@ function statusTone(status: CellState['status']) {
   return 'warn' as const
 }
 
-const day = new Intl.DateTimeFormat(undefined, {
-  day: 'numeric',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-})
-
 function RunStatus({ state }: { state?: CellState }) {
+  const zone = useTimeZone()
   if (!state) return null
+  const took = state.run ? span(state.run.duration_ms / 1000) : null
   if (state.status === 'running')
     return (
       <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
         <Loader2Icon className="size-3 animate-spin" /> Running
-        {state.run ? ` · ${duration(state.run.duration_ms)}` : ''}
+        {took ? `, ${took}` : ''}
       </span>
     )
-  const at = state.saved ? day.format(state.at) : clock.format(state.at)
+  const at = moment(new Date(state.at).toISOString(), zone, Date.now())
+  const worked = state.status === 'ok'
   return (
     <span
       className="inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground"
@@ -106,10 +94,13 @@ function RunStatus({ state }: { state?: CellState }) {
     >
       <Dot tone={statusTone(state.status)} />
       {state.saved ? 'Last run' : verbs[state.status]} {at}
-      {state.run ? ` · ${duration(state.run.duration_ms)}` : ''}
+      {worked && took ? `, ${took}` : ''}
     </span>
   )
 }
+
+/** A query engine's own code, such as COLUMN_NOT_FOUND. The text already says it. */
+const engineCode = /^[A-Z][A-Z_]+$/
 
 function Outputs({ run }: { run: CellRun }) {
   const shown = run.outputs.filter(
@@ -133,12 +124,18 @@ function Outputs({ run }: { run: CellRun }) {
         if (output.type === 'error')
           return (
             <Notice tone="bad" key={index}>
-              <div className="text-[12.5px] font-medium text-bad-text">
-                {output.ename ?? 'Error'}
-              </div>
-              <pre className="m-0 mt-1 max-h-72 overflow-auto font-mono text-[12px] leading-5 whitespace-pre-wrap text-text-2">
-                {output.text}
-              </pre>
+              {engineCode.test(output.ename ?? '') ? (
+                output.text
+              ) : (
+                <>
+                  <strong className="font-medium">
+                    {output.ename ?? 'Error'}
+                  </strong>
+                  <pre className="m-0 mt-1 max-h-72 overflow-auto font-mono text-[12px] leading-5 whitespace-pre-wrap text-text-2">
+                    {output.text}
+                  </pre>
+                </>
+              )}
             </Notice>
           )
         return (
@@ -180,11 +177,11 @@ function TableOutput({
     <div className="border-t border-line-soft">
       <div className="flex flex-wrap items-center gap-2 px-3 py-2">
         <Segmented
-          aria-label="Result view"
+          aria-label="Show the answer as"
           value={view}
           onValueChange={setView}
           options={[
-            { value: 'results', label: `Results · ${total}` },
+            { value: 'results', label: counted(total, 'row') },
             { value: 'chart', label: 'Chart' },
             { value: 'pivot', label: 'Pivot' },
           ]}
@@ -224,8 +221,8 @@ export type CellActions = {
   move: (by: -1 | 1) => void
   remove: () => void
   select: () => void
-  /** Turn this lakehouse SQL cell into a pipeline model */
-  promote?: () => void
+  /** Keep this SQL cell's answer as a table of the project */
+  makeTable?: () => void
 }
 
 type CellProps = {
@@ -259,12 +256,12 @@ function CellMenu({
 }) {
   const engines = useQueryEngines()
   // Pipeline models run on the selected engine, so only its cells can become one.
-  const promotable =
+  const keepable =
     cell.kind === 'sql' &&
     cell.engine !== 'duckdb' &&
     onSelectedEngine(engines, cell) &&
-    !!actions.promote
-  if (!editable && !promotable) return null
+    !!actions.makeTable
+  if (!editable && !keepable) return null
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -274,9 +271,9 @@ function CellMenu({
         <EllipsisIcon className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent>
-        {promotable ? (
-          <DropdownMenuItem onClick={actions.promote}>
-            <WorkflowIcon /> Promote to model
+        {keepable ? (
+          <DropdownMenuItem onClick={actions.makeTable}>
+            <TableIcon /> Make it a table
           </DropdownMenuItem>
         ) : null}
         {editable ? <EditItems {...{ index, count, actions, onEdit }} /> : null}
@@ -400,7 +397,8 @@ function NameField({
       aria-invalid={!valid}
       value={draft}
       readOnly={readOnly}
-      placeholder={cell.kind === 'sql' ? 'name' : 'result name'}
+      className="h-7 w-44 border-transparent bg-transparent px-1.5 font-mono text-[12.5px] hover:border-border focus:border-border"
+      placeholder={cell.kind === 'sql' ? 'name' : 'name the answer'}
       maxLength={64}
       onChange={(event) => setDraft(event.target.value)}
       onBlur={() => {
@@ -413,24 +411,6 @@ function NameField({
         if (event.key === 'Enter') event.currentTarget.blur()
       }}
     />
-  )
-}
-
-function ReadsStrip({ reads }: { reads: Array<string> }) {
-  if (!reads.length) return null
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line-soft bg-raised px-3.5 py-1.5 text-xs text-muted-foreground">
-      <span>Reads</span>
-      {reads.map((table) => (
-        <span
-          key={table}
-          className="inline-flex items-center gap-1.5 font-mono text-[12px] text-text-2"
-        >
-          <span aria-hidden className="size-2 rounded-[2px] bg-gold" />
-          {table}
-        </span>
-      ))}
-    </div>
   )
 }
 
@@ -514,10 +494,6 @@ function RunButton({
   )
 }
 
-function ExecutionCount({ count }: { count?: number | null }) {
-  return <span className="font-mono text-xs text-faint">[{count ?? ' '}]</span>
-}
-
 function CellBadges({ stale, edited }: { stale: boolean; edited: boolean }) {
   return (
     <>
@@ -589,21 +565,34 @@ function CodeCell(props: CellProps) {
   const engine = useEngineLabel(cell)
   const running = state?.status === 'running'
   const label = cell.name ?? `cell ${index + 1}`
-  const reads =
-    cell.kind === 'sql' && cell.engine !== 'duckdb' ? sqlReads(cell.source) : []
   return (
     <section
       id={`cell-${cell.id}`}
       aria-label={`${cellLabel(cell, engine)} cell ${label}`}
       onFocusCapture={actions.select}
       className={cn(
-        'scroll-mt-4 overflow-hidden rounded-[10px] border bg-card',
+        'scroll-mt-4 overflow-hidden rounded-xl border bg-card',
         selected
           ? 'border-primary shadow-[0_0_0_3px_var(--primary-soft)]'
           : 'border-border',
       )}
     >
-      <header className="flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 border-b border-line-soft px-2 py-1.5">
+      <header className="flex min-h-10 flex-wrap items-center gap-x-2 gap-y-1 border-b border-line-soft py-1.5 pr-2 pl-3">
+        <EngineBadge
+          cell={cell}
+          label={label}
+          editable={editable}
+          onChange={actions.change}
+        />
+        <NameField
+          cell={cell}
+          index={index}
+          readOnly={!editable}
+          onChange={(name) => actions.change({ name })}
+        />
+        <CellBadges stale={!!staleFrom} edited={!!edited && !running} />
+        <span className="ml-auto" />
+        <RunStatus state={state} />
         <RunButton
           label={label}
           canRun={canRun}
@@ -611,22 +600,6 @@ function CodeCell(props: CellProps) {
           running={running}
           onRun={actions.run}
         />
-        <ExecutionCount count={state?.run?.execution_count} />
-        <NameField
-          cell={cell}
-          index={index}
-          readOnly={!editable}
-          onChange={(name) => actions.change({ name })}
-        />
-        <EngineBadge
-          cell={cell}
-          label={label}
-          editable={editable}
-          onChange={actions.change}
-        />
-        <CellBadges stale={!!staleFrom} edited={!!edited && !running} />
-        <span className="ml-auto" />
-        <RunStatus state={state} />
         <CellMenu {...props} />
       </header>
       <CellEditor
@@ -638,7 +611,6 @@ function CodeCell(props: CellProps) {
         complete={complete}
         readOnly={!editable}
       />
-      <ReadsStrip reads={reads} />
       {staleFrom ? (
         <StaleNote
           from={staleFrom}

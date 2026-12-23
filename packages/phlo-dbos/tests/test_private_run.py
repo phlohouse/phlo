@@ -182,3 +182,21 @@ def test_models_built_together_report_their_own_time() -> None:
     [timed] = private_run.summarise(["orders"], [row])
     [whole] = private_run.summarise(["orders"], [{**row, "result": None}])
     assert (timed["duration_seconds"], whole["duration_seconds"]) == (0.25, 9.0)
+
+
+def test_a_check_without_a_table_to_look_at_is_not_named() -> None:
+    row = {
+        "asset": "orders",
+        "state": "failed",
+        "started_at": 1.0,
+        "finished_at": 2.0,
+        "error": "Table with name order does not exist",
+        "result": {
+            "checks": [
+                {"check": "unique", "passed": False, "metadata": {"not_run": True}},
+                {"check": "not_null", "passed": False, "metadata": {}},
+            ]
+        },
+    }
+    [orders] = private_run.summarise(["orders"], [row])
+    assert orders["failed_checks"] == ["not_null"]

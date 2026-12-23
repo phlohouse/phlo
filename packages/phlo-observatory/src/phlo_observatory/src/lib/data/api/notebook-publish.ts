@@ -1,4 +1,4 @@
-/** Notebook schedules, background runs, git commits, promotion to pipeline models and lineage. */
+/** Notebook schedules, background runs, git commits and lineage. */
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { environmentSchema, phloApi } from './client'
@@ -32,24 +32,14 @@ const gitSchema = z.object({
   protected: z.boolean(),
   changed: z.array(z.string()),
   message: z.string().nullable(),
-  /** Where models promoted from notebooks go; null when the project's transformation provider takes none */
-  models_dir: z.string().nullable().optional(),
-})
-const promoteSchema = z.object({
-  files: z.array(
-    z.object({ path: z.string(), content: z.string(), exists: z.boolean() }),
-  ),
-  applied: z.boolean(),
-  /** The transformation provider that picks the model up, such as dbt */
-  label: z.string(),
-  /** How the provider rewrote the SQL */
-  notes: z.string(),
 })
 const assetSchema = z.object({
   id: z.string(),
   key: z.array(z.string()),
   relation: z.string().nullable(),
   compute_kind: z.string().nullable(),
+  /** The model that makes it, for a table made with SQL. */
+  transform: z.object({ model: z.string() }).nullable().optional(),
 })
 const assetPageSchema = z.object({
   env: environmentSchema,
@@ -60,7 +50,6 @@ const assetPageSchema = z.object({
 export type NotebookRun = z.infer<typeof runSchema>
 export type NotebookRuns = z.infer<typeof runsSchema>
 export type GitState = z.infer<typeof gitSchema>
-export type PromotePlan = z.infer<typeof promoteSchema>
 export type LineageAsset = z.infer<typeof assetSchema>
 
 /** Sets or clears the cron schedule. Scheduled runs act as the person who set it. */
@@ -149,35 +138,6 @@ export const commitNotebookFiles = createServerFn({ method: 'POST' })
           },
         ),
       'The commit was refused.',
-    ),
-  )
-
-/** Previews, or with `apply` writes, a pipeline model made from a lakehouse SQL cell. */
-export const promoteNotebookCell = createServerFn({ method: 'POST' })
-  .validator(
-    pathInput.extend({
-      cell_id: z.string().min(1).max(64),
-      model: z.string().regex(/^[a-z_][a-z0-9_]{0,63}$/),
-      apply: z.boolean(),
-    }),
-  )
-  .handler(({ data }) =>
-    outcome(
-      () =>
-        phloApi(
-          `/api/v1/notebooks/promote?env=${data.env}&path=${encodeURIComponent(data.path)}`,
-          promoteSchema,
-          {
-            env: data.env,
-            method: 'POST',
-            body: {
-              cell_id: data.cell_id,
-              model: data.model,
-              apply: data.apply,
-            },
-          },
-        ),
-      'This cell cannot become a model.',
     ),
   )
 

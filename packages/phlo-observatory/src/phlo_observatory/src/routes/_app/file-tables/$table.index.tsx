@@ -26,9 +26,9 @@ import {
 import { forgetRecent } from '@/lib/recent'
 import { ago, span } from '@/lib/time'
 import { useRefresh } from '@/lib/use-refresh'
-import { counted, number, sentence } from '@/lib/words'
+import { counted, errorWords, number, sentence } from '@/lib/words'
 import { PageTitle } from '@/components/activity/panel'
-import { Bars } from '@/components/file-tables/bars'
+import { Bars } from '@/components/ui/bars'
 import {
   Beside,
   InOrder,
@@ -36,9 +36,8 @@ import {
   Quiet,
   StepOf,
   WithNext,
-  errorWords,
 } from '@/components/file-tables/path'
-import { useAnswer } from '@/components/file-tables/use-answer'
+import { useAnswer } from '@/components/query/use-answer'
 import { FilesLate } from '@/components/file-tables/late'
 import { useLoad } from '@/components/file-tables/use-load'
 import { later } from '@/components/assets/overview'

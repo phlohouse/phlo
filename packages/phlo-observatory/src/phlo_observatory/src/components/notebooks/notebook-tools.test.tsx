@@ -3,16 +3,20 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CatalogBrowser, qualifiedName, sqlIdentifier } from './catalog-browser'
+import { CatalogBrowser } from './catalog-browser'
 import { KernelMenu } from './kernel-menu'
 import { NewNotebookDialog } from './new-notebook'
 
-const { objects, kernels, control } = vi.hoisted(() => ({
+const { objects, readable, kernels, control } = vi.hoisted(() => ({
   objects: vi.fn(),
+  readable: vi.fn(),
   kernels: vi.fn(),
   control: vi.fn(),
 }))
-vi.mock('@/lib/data/api/catalog', () => ({ getCatalogObjects: objects }))
+vi.mock('@/lib/data/api/catalog', () => ({
+  getCatalogObjects: objects,
+  getReadable: readable,
+}))
 vi.mock('@/lib/data/api/notebooks', () => ({
   listKernels: kernels,
   controlKernel: control,
@@ -22,97 +26,56 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-const item = (name: string, kind: string, data_type: string | null = null) => ({
+const column = (name: string, data_type: string) => ({
   name,
-  kind,
+  kind: 'column',
   data_type,
-  nullable: data_type ? true : null,
-})
-const page = (
-  items: Array<ReturnType<typeof item>>,
-  next: number | null = null,
-) => ({
-  state: 'available',
-  page: {
-    env: 'prod',
-    nessie_ref: 'main',
-    catalog: 'lake',
-    schema_name: null,
-    table: null,
-    items,
-    next_offset: next,
-  },
+  nullable: true,
 })
 
-describe('catalog browser', () => {
-  it('quotes identifiers only when it has to', () => {
-    expect(sqlIdentifier('trials')).toBe('trials')
-    expect(sqlIdentifier('Trial "Starts"')).toBe('"Trial ""Starts"""')
-    expect(qualifiedName('lake', 'market', 'Q1')).toBe('lake.market."Q1"')
-  })
-
-  it('loads schemas, then tables and views, then columns as they open', async () => {
-    objects.mockImplementation(({ data }) =>
-      Promise.resolve(
-        data.table
-          ? page([item('nct_id', 'column', 'varchar')])
-          : data.schema
-            ? page([item('trials', 'table'), item('share', 'view')])
-            : page([item('market', 'schema')]),
-      ),
-    )
-    const onQuery = vi.fn()
-    render(
-      <CatalogBrowser env="prod" environments={['prod']} onQuery={onQuery} />,
-    )
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Schema market' }),
-    )
-    expect(
-      await screen.findByRole('button', { name: 'View market.share' }),
-    ).toBeTruthy()
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Table market.trials' }),
-    )
-    expect(await screen.findByText('nct_id')).toBeTruthy()
-    expect(screen.getByText('varchar')).toBeTruthy()
-    expect(screen.getByText('main')).toBeTruthy()
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Query market.trials in a new cell' }),
-    )
-    expect(onQuery).toHaveBeenCalledWith('lake.market.trials', 'trials')
-    expect(objects).toHaveBeenCalledWith({
-      data: { env: 'prod', schema: 'market', table: 'trials', offset: 0 },
+describe('tables beside a notebook', () => {
+  it('opens a table to its columns and reads it in a new cell', async () => {
+    readable.mockResolvedValue({
+      schemas: [{ name: 'market', tables: ['trials', 'share'] }],
+      known: [],
+      truncated: false,
     })
-  })
-
-  it('pages with Show more and says once when the catalog is unreachable', async () => {
-    objects
-      .mockResolvedValueOnce(page([item('a', 'schema')], 100))
-      .mockResolvedValueOnce(page([item('b', 'schema')]))
-    render(
-      <CatalogBrowser env="prod" environments={['prod']} onQuery={vi.fn()} />,
-    )
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Show more' }),
-    )
-    expect(await screen.findByRole('button', { name: 'Schema b' })).toBeTruthy()
-    expect(objects).toHaveBeenLastCalledWith({
-      data: { env: 'prod', schema: undefined, table: undefined, offset: 100 },
-    })
-
-    cleanup()
-    objects.mockReset()
     objects.mockResolvedValue({
-      state: 'unavailable',
-      message: 'Not reachable',
+      state: 'available',
+      page: {
+        env: 'prod',
+        nessie_ref: 'main',
+        catalog: 'lake',
+        schema_name: 'market',
+        table: 'trials',
+        items: [column('_phlo_row_id', 'varchar'), column('nct_id', 'bigint')],
+        next_offset: null,
+      },
     })
-    render(
-      <CatalogBrowser env="prod" environments={['prod']} onQuery={vi.fn()} />,
+    const onQuery = vi.fn()
+    render(<CatalogBrowser env="prod" onQuery={onQuery} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'trials' }))
+    expect(await screen.findByText('nct_id')).toBeTruthy()
+    expect(screen.getByText('Whole number')).toBeTruthy()
+    expect(screen.queryByText('_phlo_row_id')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: /1 more column/ }))
+    expect(screen.getByText('_phlo_row_id')).toBeTruthy()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Read it in a new cell' }),
     )
-    expect((await screen.findByRole('alert')).textContent).toBe('Not reachable')
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(objects).toHaveBeenCalledTimes(1)
+    expect(onQuery).toHaveBeenCalledWith(
+      expect.objectContaining({ sql: 'market.trials' }),
+    )
+  })
+
+  it('says when the tables cannot be read and tries again', async () => {
+    readable.mockRejectedValueOnce(new Error('Not reachable'))
+    readable.mockResolvedValue({ schemas: [], known: [], truncated: false })
+    render(<CatalogBrowser env="prod" onQuery={vi.fn()} />)
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Try again' }),
+    )
+    await waitFor(() => expect(readable).toHaveBeenCalledTimes(2))
   })
 })
 

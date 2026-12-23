@@ -174,6 +174,26 @@ def test_a_private_run_works_in_a_copy_of_the_workspace(workspace: TransformWork
     assert _runs(other.root / ".phlo/transform/state.db") == ["live"]
 
 
+def test_a_folder_of_links_to_the_project_is_copied_as_the_project(
+    workspace: TransformWorkspace, tmp_path: Path
+) -> None:
+    """``phlo try run --change`` works in such a folder. Without ``phlo.toml`` tables became views."""
+    linked = tmp_path / "linked"
+    linked.mkdir()
+    for entry in workspace.root.iterdir():
+        (linked / entry.name).symlink_to(entry)
+    (linked / "back").symlink_to(linked)
+
+    copy = private_runs.isolated_workspace(
+        replace(workspace, root=linked), f"{REF}-linked", (), TransformSettings()
+    )
+
+    assert (copy.root / "phlo.toml").is_file()
+    assert (copy.root / "transforms/shop/orders.sql").is_file()
+    assert (copy.root / "seeds/countries.csv").is_file()
+    assert not (copy.root / "back").exists()
+
+
 def test_state_kept_elsewhere_is_copied_from_there(
     workspace: TransformWorkspace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

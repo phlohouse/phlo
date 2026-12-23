@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 from phlo.config.project import clear_config_cache
+from phlo.infrastructure.utils import stack_name
 from phlo.plugins import observatory_settings as storage
 from phlo_alerting import alert_sink, manager
 from phlo_alerting.manager import Alert, AlertDestination, AlertManager
@@ -938,6 +939,10 @@ def test_the_services_of_a_stack_without_containers_are_its_processes(monkeypatc
     clear_config_cache()
     named = target.model_copy(update={"compose_project": "my-shop"})
     assert set(v1._process_snapshots(named)) == {"web", "worker"}
+    file.write_text("infrastructure:\n  container_backend: none\n")
+    clear_config_cache()
+    unnamed = target.model_copy(update={"compose_project": stack_name(None, tmp_path)})
+    assert set(v1._process_snapshots(unnamed)) == {"web", "worker"}
     file.write_text("name: shop\n")
     clear_config_cache()
     assert v1._process_snapshots(target) == {}

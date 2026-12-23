@@ -1,0 +1,220 @@
+"""Changes to models over HTTP: written, reviewed, and handed to the host."""
+
+from __future__ import annotations
+
+import copy
+import json
+from collections import OrderedDict
+from datetime import UTC, datetime
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+import security_test_support
+from phlo.capabilities.authentication import NO_AUTH_EMAIL
+from phlo.capabilities.model_promotion import PromotedFile
+from phlo.changes import live, model_files, records
+from phlo.hostjobs import store
+from phlo.rbac.models import CanonicalAction
+from phlo.tries.compare import TableComparison
+from phlo.tries.records import TryRecord, reserve_name, write_record
+from security_test_support import authenticated_client
+from test_v1_transform import _node
+
+from phlo_api.api import operation_controls, v1_assets, v1_changes
+
+MODEL = "customer_dimension"
+FILE = "workflows/transforms/native/transforms/customer_dimension.sql"
+BEFORE = "select 1 as id\n"
+AFTER = "select 2 as id\n"
+
+
+@pytest.fixture
+def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    file = tmp_path / FILE
+    file.parent.mkdir(parents=True)
+    file.write_text(BEFORE)
+    node = copy.deepcopy(_node())
+    for entry in node["metadataEntries"]:
+        if entry["label"] == "transform_workspace":
+            entry["text"] = str(tmp_path / "workflows/transforms/native")
+
+    async def nodes(request, env, **kwargs):
+        return [node]
+
+    monkeypatch.setattr(v1_assets, "_asset_nodes", nodes)
+    monkeypatch.setattr(model_files, "model_folders", lambda root: [file.parent.resolve()])
+    monkeypatch.setattr(operation_controls, "_RATE_LIMITS", OrderedDict())
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.setenv(
+        "PHLO_V1_ENVIRONMENTS",
+        json.dumps({"dev": {"dagster_location": "phlo", "nessie_ref": "main"}}),
+    )
+    monkeypatch.setitem(
+        security_test_support._ACTIONS_BY_PRINCIPAL,
+        "admin",
+        security_test_support._ADMIN_ACTIONS | {CanonicalAction.ASSET_MANAGE.value},
+    )
+    return tmp_path
+
+
+def _helper(root: Path) -> None:
+    state = store.HelperState(seen_at=datetime.now(UTC), version="1", process=1)
+    store.write_private(root / store.RECORDS / "helper.json", state.model_dump_json())
+
+
+def _write(client, **more):
+    body = {"model": MODEL, "sql": AFTER, **more}
+    answer = client.post("/api/v1/changes?env=dev", json=body)
+    assert answer.status_code == 201, answer.text
+    return answer.json()
+
+
+def test_a_change_is_written_beside_the_model(root: Path) -> None:
+    client = authenticated_client("operator")
+    source = client.get(f"/api/v1/transform/models/{MODEL}/source?env=dev").json()
+    assert (source["path"], source["sql"], source["fixed_because"]) == (FILE, BEFORE, None)
+
+    same = client.post("/api/v1/changes?env=dev", json={"model": MODEL, "sql": BEFORE})
+    assert same.status_code == 422
+    change = _write(client, note="Count refunds")
+    assert (change["state"], change["added"], change["removed"]) == ("draft", 1, 1)
+    assert (root / FILE).read_text() == BEFORE
+
+    listed = client.get(f"/api/v1/changes?env=dev&model={MODEL}").json()
+    assert [item["id"] for item in listed["items"]] == [change["id"]]
+    assert client.get("/api/v1/changes?env=dev&model=other").json()["items"] == []
+    viewer = authenticated_client("viewer")
+    assert viewer.get(f"/api/v1/changes/{change['id']}?env=dev").status_code == 200
+    refused = viewer.post("/api/v1/changes?env=dev", json={"model": MODEL, "sql": AFTER})
+    assert refused.status_code == 403
+
+
+def test_two_people_do_not_overwrite_each_other(root: Path) -> None:
+    client = authenticated_client("operator")
+    change = _write(client)
+    url = f"/api/v1/changes/{change['id']}?env=dev"
+    refused = client.put(url, json={"digest": "0" * 64, "note": "x"})
+    assert refused.status_code == 409
+    elsewhere = client.put(url, json={"digest": change["digest"], "contents": {"phlo.yaml": "x"}})
+    assert elsewhere.status_code == 422
+
+    (root / FILE).write_text("select 9 as id\n")
+    assert client.get(url).json()["contents"][0]["moved"] is True
+    taken = client.put(url, json={"digest": change["digest"], "take_live": True}).json()
+    assert taken["contents"][0]["before"] == "select 9 as id\n"
+    assert taken["contents"][0]["moved"] is False
+
+    # Too large to keep: refused, and the change stays as it was.
+    (root / FILE).write_text("-- " + "x" * records.MAX_FILE_BYTES)
+    large = client.put(url, json={"digest": taken["digest"], "take_live": True})
+    assert large.status_code in (409, 422), large.text
+    assert client.get(url).json()["contents"][0]["before"] == "select 9 as id\n"
+
+
+def test_someone_else_approves_exactly_what_they_saw(root: Path) -> None:
+    author = authenticated_client("admin")
+    change = _write(author)
+    base = f"/api/v1/changes/{change['id']}"
+    asked = author.post(f"{base}/ask?env=dev").json()
+    assert asked["state"] == "review"
+    assert asked["cannot_approve"]
+    yes = {"approved": True, "digest": asked["digest"]}
+    assert author.post(f"{base}/review?env=dev", json=yes).status_code == 409
+
+    ben = {"x-test-subject": "ben"}
+    approved = author.post(f"{base}/review?env=dev", json=yes, headers=ben).json()
+    assert (approved["state"], approved["decision"]["by"]) == ("approved", "ben")
+    said = author.post(f"{base}/comments?env=dev", json={"text": "Nice"}, headers=ben).json()
+    assert said["comments"][0]["text"] == "Nice"
+    edited = author.put(
+        f"{base}?env=dev",
+        json={"digest": said["digest"], "contents": {FILE: "select 3 as id\n"}},
+    ).json()
+    assert (edited["state"], edited["decision"]["outdated"]) == ("review", True)
+
+
+def test_without_sign_in_nobody_waits_for_someone_else(root: Path) -> None:
+    client = authenticated_client("admin")
+    everyone = {"x-test-subject": NO_AUTH_EMAIL}
+    body = {"model": MODEL, "sql": AFTER}
+    change = client.post("/api/v1/changes?env=dev", json=body, headers=everyone).json()
+    base = f"/api/v1/changes/{change['id']}"
+    asked = client.post(f"{base}/ask?env=dev", headers=everyone).json()
+    assert asked["cannot_approve"] is None
+    yes = {"approved": True, "digest": asked["digest"]}
+    approved = client.post(f"{base}/review?env=dev", json=yes, headers=everyone)
+    assert approved.json()["state"] == "approved"
+
+
+def test_the_host_is_asked_and_its_answer_shown(root: Path) -> None:
+    client = authenticated_client("admin")
+    change = _write(client)
+    base = f"/api/v1/changes/{change['id']}"
+    assert client.post(f"{base}/try?env=dev").status_code == 409
+    _helper(root)
+    asked = client.post(f"{base}/try?env=dev")
+    assert asked.status_code == 202, asked.text
+    assert asked.json()["details"] == {"change": change["id"], "model": MODEL}
+    assert client.get(f"{base}?env=dev").json()["job"]["state"] == "waiting"
+    # One thing at a time for one change.
+    assert client.post(f"{base}/live?env=dev").status_code == 409
+    [(name, _)] = store.requests(root)
+    store.discard(root, name)
+
+    kept = records.get(root, change["id"])
+    live.put_live(root, kept, by="ben")
+    shown = client.get(f"{base}?env=dev").json()
+    # The host is not at it, and never said that it was finished.
+    assert (shown["state"], shown["live"]["build"]) == ("live", "failed")
+    assert client.post(f"{base}/ask?env=dev").status_code == 409
+    assert client.post(f"{base}/undo?env=dev").status_code == 202
+
+
+def test_a_try_is_shown_with_its_change(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    client = authenticated_client("operator")
+    change = _write(client)
+    digest = records.get(root, change["id"]).digest
+    record = TryRecord(
+        name=reserve_name("customer_dimension"),
+        model=MODEL,
+        ref="try",
+        base_ref="base",
+        created_at=records.now(),
+        status="success",
+        comparisons=[TableComparison(table="gold.customers", rows_before=2, rows_after=3, added=1)],
+        change=change["id"],
+        digest=digest,
+    )
+    write_record(record)
+    base = f"/api/v1/changes/{change['id']}"
+    shown = client.get(f"{base}?env=dev").json()
+    assert shown["tried"] == "success"
+    assert shown["tries"][0]["tables"][0]["same"] is False
+
+    rows = {"added": [{"id": 3}], "removed": [], "changed": []}
+    monkeypatch.setattr(v1_changes, "sample_try", lambda *_, **__: {"gold.customers": rows})
+    url = f"{base}/tries/{record.name}/rows?env=dev&table=gold.customers"
+    assert client.get(url).json()["added"] == [{"id": 3}]
+    other = _write(client)
+    assert client.get(url.replace(change["id"], other["id"])).status_code == 404
+
+
+def test_a_query_becomes_a_new_model_in_a_change(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = "workflows/transforms/native/transforms/top.sql"
+
+    class Provider:
+        def plan(self, project, *, origin, sql, model, catalog, dialect, about):
+            return [PromotedFile(path=path, content=f"-- {origin}\n{sql}\n", exists=False)]
+
+    engine = SimpleNamespace(display_name="Trino", sql_dialect="trino")
+    monkeypatch.setattr(v1_changes, "query_engine", lambda env: ("trino", engine, "lake"))
+    monkeypatch.setattr(v1_changes, "active_model_promotion", lambda root: Provider())
+    client = authenticated_client("operator")
+    url = "/api/v1/changes/new-model?env=dev"
+    change = client.post(url, json={"name": "top", "sql": "select 1"}).json()
+    assert change["new_model"] is True
+    assert change["contents"][0]["before"] is None
+    assert not (root / path).exists()

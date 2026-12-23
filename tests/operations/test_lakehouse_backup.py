@@ -331,6 +331,7 @@ def test_state_paths_cover_secrets_env_layers_and_writable_project_binds(tmp_pat
     assert paths == [
         ".phlo/.env",
         ".phlo/.env.local",
+        ".phlo/changes",
         ".phlo/compose.local.yaml",
         ".phlo/overrides/.env",
         ".phlo/overrides/compose.yaml",

@@ -12,6 +12,7 @@
     "add-quality-checks",
     "transform-with-dbt",
     "try-a-model-change",
+    "change-a-model",
     "adopt-a-dbt-project",
     "transform-with-phlo-transform",
     "evolve-a-schema",

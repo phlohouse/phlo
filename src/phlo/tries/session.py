@@ -167,11 +167,13 @@ def run_try(
     *,
     partition: str | None = None,
     key: Sequence[str] = (),
+    change: tuple[str, str] | None = None,
     say: Callable[[str], None] = lambda _: None,
 ) -> TryRecord:
     """Run ``plan`` on a private copy of the lake and compare it with the live tables.
 
-    ``key`` overrides the model's own unique key. A failed model is reported in
+    ``key`` overrides the model's own unique key, and ``change`` names the change
+    the project's files hold, with its digest. A failed model is reported in
     the record; anything that stops the try before the models ran is raised,
     and leaves no copy behind.
     """
@@ -188,6 +190,8 @@ def run_try(
         # The refs carry whole seconds, and both must expire together.
         created_at=now.replace(microsecond=0),
         not_run=list(plan.not_run),
+        change=change[0] if change else None,
+        digest=change[1] if change else None,
     )
     finished = False
     try:
@@ -317,11 +321,7 @@ def sample_try(record: TryRecord, tables: Sequence[str] | None = None, *, limit:
     lake = _resolve_lake()
     before, after = lake.catalog(record.base_ref), lake.catalog(record.ref)
     policies = parse_access_policies(load_project_config())
-    wanted = [
-        item
-        for item in record.comparisons
-        if (tables is None or item.table in tables) and item.rows_before is not None
-    ]
+    wanted = [item for item in record.comparisons if tables is None or item.table in tables]
     return {
         item.table: sample_table(
             lake.engine,

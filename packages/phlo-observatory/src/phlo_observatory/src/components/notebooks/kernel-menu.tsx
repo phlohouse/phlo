@@ -80,7 +80,7 @@ export function KernelMenu({
     >
       <DropdownMenuTrigger
         aria-label={`Kernel: ${labels[phase]}`}
-        className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
+        className={cn(buttonVariants({ variant: 'outline' }))}
       >
         <Dot tone={tone(phase)} />
         {labels[phase]}
