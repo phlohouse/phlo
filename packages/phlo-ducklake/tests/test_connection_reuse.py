@@ -121,7 +121,7 @@ def test_an_object_a_borrower_left_does_not_reach_the_next_one(
 ) -> None:
     with lake_connection(lake_settings) as conn:
         if "SECRET" in statement:
-            conn.load_extension("httpfs")
+            connection.load_extensions(conn, ["httpfs"])
         conn.execute(statement)
     with lake_connection(lake_settings):
         pass
