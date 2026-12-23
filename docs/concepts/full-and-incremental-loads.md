@@ -25,6 +25,31 @@ A full load once a week, or a [longer look back](late-data.md), repairs most of 
 
 Databases keep a log of every change they make. *Change data capture* reads that log, so you get each insert, update and delete in order, without a query on the source's tables. It is the most complete and the most work: the source's administrator has to turn it on, and a program has to keep reading.
 
+## An example from the shop
+
+The shop in the [Learn course](../learn/index.md) has three tables that need three different answers.
+
+**Products: a full load.** There are 8 rows. Copying them all every night takes less than a second, and a product that is taken off the list disappears from the copy too.
+
+**Orders: only what changed that day.** This is what each night's load of `raw.orders` brings in:
+
+```text
+changed_on  rows  of which placed on an earlier day
+2025-03-05  19    1
+2025-03-06  20    2
+2025-03-07  16    2
+2025-03-08  17    4
+2025-03-09  20    4
+```
+
+The last column is why the load asks what *changed*, and not what was *placed*. On 9 March, four older orders were sent back to the shop. A load that reads only new orders would never see that, and they would count as sold for ever.
+
+After the first week there are 136 orders, and the load reads 20 of them. After a year there are about 7,000, and it still reads 20. A full load would read all 7,000 every night to find the same 20.
+
+**Customers: only what changed, and keep the old row.** When Ada moves house, the shop overwrites her address. The load adds a row and leaves the old one. [Slowly changing dimensions](slowly-changing-dimensions.md) shows what that is good for.
+
+[Load the shop's data](../learn/load-the-shop.md) builds all three.
+
 ## How Phlo does it
 
 | You want | Set | Works with |

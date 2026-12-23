@@ -11,6 +11,44 @@ You have clean tables. How should you arrange them, so that people can answer qu
 
 A question then almost writes itself. *Revenue by product category per month* is: add up `amount` from sales, grouped by `category` from product and `month` from day.
 
+## An example from the shop
+
+On 10 March, Ada buys three kettles and a notebook from the shop in the [Learn course](../learn/index.md). In the fact table that is two rows, almost all of it keys and numbers:
+
+```text
+item_id  ordered_on  customer_version_id      product_id  quantity  amount
+6811-1   2025-03-10  C01 2025-03-01T09:00:00  P03         3         126.00
+6811-2   2025-03-10  C01 2025-03-01T09:00:00  P07         1         7.00
+```
+
+The words are in the dimensions, once each:
+
+```text
+gold.dim_products
+product_id  name      category
+P03         Kettle    Kitchen
+P07         Notebook  Paper
+
+gold.dim_customers
+version_id               name  city
+C01 2025-03-01T09:00:00  Ada   Leeds
+```
+
+Put them together, and you can group by any of those words:
+
+```sql
+select p.category, c.city, sum(s.amount) as revenue
+from gold.fct_sales as s
+join gold.dim_products as p using (product_id)
+join gold.dim_customers as c on c.version_id = s.customer_version_id
+where not s.returned
+group by 1, 2
+```
+
+Put `p.name` or `s.ordered_on` in the place of `c.city`, and you have another report from the same three tables. If the shop moves the notebook to a category "Gifts", it changes one row and every report follows.
+
+[Chapter 2](../learn/turn-it-into-answers.md#5-build-a-star) builds this star.
+
 ## Say what one row is
 
 Before you write any SQL, finish this sentence: *one row in this table is one ...* This is called the *grain*.

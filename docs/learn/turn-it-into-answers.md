@@ -17,12 +17,12 @@ uv run phlo duckdb query "
 ```
 
 ```text
-city	revenue
-Leeds	1279.5
-Cardiff	1026.0
-Bristol	948.0
-Glasgow	898.5
-York	851.5
+city     revenue
+Leeds    1279.5
+Cardiff  1026.0
+Bristol  948.0
+Glasgow  898.5
+York     851.5
 ```
 
 There is your answer, and it is right. At the end of this chapter you run the same query again, after another week of orders, and it is wrong.
@@ -55,10 +55,10 @@ uv run phlo duckdb query "select order_id, status, ordered_at, ordered_on from s
 ```
 
 ```text
-order_id	status	ordered_at	ordered_on
-6101	paid	2025-03-03 09:54:00	2025-03-03
-6102	paid	2025-03-03 18:38:00	2025-03-03
-6103	paid	2025-03-03 08:36:00	2025-03-03
+order_id  status  ordered_at           ordered_on
+6101      paid    2025-03-03 09:54:00  2025-03-03
+6102      paid    2025-03-03 18:38:00  2025-03-03
+6103      paid    2025-03-03 08:36:00  2025-03-03
 ```
 
 This is a *model*: a query whose result Phlo saves as a table. The folder and the file name give the table its name, so this one is `silver.orders`.
@@ -217,12 +217,12 @@ uv run phlo duckdb query "
 ```
 
 ```text
-city	revenue
-Leeds	1279.50
-Cardiff	1026.00
-Bristol	948.00
-Glasgow	898.50
-York	851.50
+city     revenue
+Leeds    1279.50
+Cardiff  1026.00
+Bristol  948.00
+Glasgow  898.50
+York     851.50
 ```
 
 The same numbers as at the start, from a query that is easier to write. One trap is left. The line `where not s.returned` decides what revenue *means*, and it is in your query and nowhere else. A colleague who forgets it gets another number, and both of you will be sure.
@@ -260,14 +260,14 @@ uv run phlo semantic query --metric revenue --by ordered_on
 ```
 
 ```text
-ordered_on	revenue
-2025-03-03 00:00:00	609.50
-2025-03-04 00:00:00	774.50
-2025-03-05 00:00:00	895.50
-2025-03-06 00:00:00	752.00
-2025-03-07 00:00:00	754.00
-2025-03-08 00:00:00	662.50
-2025-03-09 00:00:00	555.50
+ordered_on           revenue
+2025-03-03 00:00:00  609.50
+2025-03-04 00:00:00  774.50
+2025-03-05 00:00:00  895.50
+2025-03-06 00:00:00  752.00
+2025-03-07 00:00:00  754.00
+2025-03-08 00:00:00  662.50
+2025-03-09 00:00:00  555.50
 ```
 
 That is the revenue per day. For the category and the city, Phlo has to know about the other two tables. Describe them as well, and add a second metric. Change `semantic/shop.yml` to:
@@ -325,10 +325,10 @@ uv run phlo semantic query --metric revenue --metric orders --by category
 ```
 
 ```text
-category	revenue	orders
-Kitchen	3586.00	80
-Paper	643.00	66
-Tea	774.50	84
+category  revenue  orders
+Kitchen   3586.00  80
+Paper     643.00   66
+Tea       774.50   84
 ```
 
 If you add up the orders you get 230, although the shop had 136. An order with a mug and a notebook counts in two categories. That is correct, and it is a good reason to say in the description what a number counts.
@@ -374,12 +374,12 @@ uv run phlo duckdb query "
 ```
 
 ```text
-city	revenue
-Leeds	2716.5
-York	2409.5
-Bristol	2158.5
-Cardiff	2126.5
-Glasgow	1769.0
+city     revenue
+Leeds    2716.5
+York     2409.5
+Bristol  2158.5
+Cardiff  2126.5
+Glasgow  1769.0
 ```
 
 And ask for the metric:
@@ -389,12 +389,12 @@ uv run phlo semantic query --metric revenue --by city
 ```
 
 ```text
-city	revenue
-Bristol	2158.50
-Cardiff	2126.50
-Glasgow	1769.00
-Leeds	2427.50
-York	1967.50
+city     revenue
+Bristol  2158.50
+Cardiff  2126.50
+Glasgow  1769.00
+Leeds    2427.50
+York     1967.50
 ```
 
 The two do not agree about Leeds and York, and the metric is right. The first query gives York 442.00 too much. The table `raw.customers` now has two rows for Ada, one for each address. The first query finds both and counts everything she ever bought twice, once in each city. It gave the right answer last week, and nobody changed it.
@@ -408,9 +408,9 @@ uv run phlo duckdb query "
 ```
 
 ```text
-version_id	city	valid_from	valid_to
-C01 2025-03-01T09:00:00	Leeds	2025-03-01 09:00:00	2025-03-11 08:30:00
-C01 2025-03-11T08:30:00	York	2025-03-11 08:30:00
+version_id               city   valid_from           valid_to
+C01 2025-03-01T09:00:00  Leeds  2025-03-01 09:00:00  2025-03-11 08:30:00
+C01 2025-03-11T08:30:00  York   2025-03-11 08:30:00
 ```
 
 Each sale points to the version that was true when the order was placed. What she bought while she lived in Leeds stays with Leeds, and what she bought later counts for York.

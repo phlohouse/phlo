@@ -22,6 +22,17 @@ A lakehouse keeps the files and adds what was missing. A *table format* records 
 
 Because the files and the format are open, more than one program can use the same table. One team can query it with Trino while another reads it with DuckDB, without a copy.
 
+## An example from the shop
+
+You can measure the difference between a lake and a lakehouse. The shop in the [Learn course](../learn/index.md) keeps its sales in a folder with nine Parquet files. Count the rows twice, first as a lake and then as a lakehouse:
+
+```bash
+uv run phlo duckdb query "select count(*) from read_parquet('.phlo/ducklake/data/gold/fct_sales/*.parquet')"
+uv run phlo duckdb query "select count(*) from gold.fct_sales"
+```
+
+The first says 5,508 and the second 723. The files are the same. Eight of them are older versions of the table, and only the table format knows that. Someone who just reads the folder gets a number that is more than seven times too high.
+
 ## How Phlo does it
 
 Phlo builds a lakehouse on your machine or your server. There are three sizes, and your code is the same on each:

@@ -15,6 +15,28 @@ An orchestrator knows what depends on what. It starts the model when the load ha
 - tries again when the cause is probably temporary
 - keeps a record of every run.
 
+## An example from the shop
+
+On the night of 17 March, two things go wrong at the shop from the [Learn course](../learn/index.md): an item has a quantity of -1, and the payment company's file is missing. In the morning, `phlo status` shows:
+
+```text
+ASSET            STATE
+dim_customers    success
+dim_products     success
+dlt_customers    success
+dlt_order_items  failed
+dlt_orders       success
+dlt_payments     failed
+dlt_products     success
+fct_sales        skipped
+order_items      skipped
+orders           success
+```
+
+`skipped` is the useful word. `order_items` and `fct_sales` need what failed, so they were not started. The report still ends on 16 March, and every number in it is right. The customers do not need what failed, so they were loaded as usual.
+
+With jobs at fixed times, the report would have been built from the orders of 17 March without their items. The day would be there with no revenue in it, and it would look like a bad day for the shop.
+
 ## The graph
 
 Draw each table as a box, and an arrow to each table that needs it. You get a graph without loops, since a table cannot be made from itself. The full name is *directed acyclic graph*, and people say DAG.

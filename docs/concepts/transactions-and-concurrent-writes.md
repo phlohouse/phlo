@@ -14,6 +14,19 @@ A load first writes its new files where nobody looks. Then it commits: it makes 
 
 A change that happens completely or not at all is called *atomic*. A query that has started keeps reading the version it started with, so its numbers agree with each other.
 
+## An example from the shop
+
+The shop in the [Learn course](../learn/index.md) loads 44 items for 17 March, and one of them has a quantity of -1. How many of the 44 are in the table after that load?
+
+None. The 43 good ones are not there either, and `phlo why` says so in its last line:
+
+```text
+Cause     Pandera contract validation failed: 1 of 44 rows failed: quantity fails greater_than(0)
+Effect    dlt_order_items: no table commit was recorded in this run
+```
+
+That is easier to work with than 43 rows. The table has all of 16 March and nothing of 17 March, so every day in it is complete. After the shop has corrected the row, you load the day again and all 44 arrive at once. There is nothing to clean up first.
+
 ## Two writers at once
 
 Say two loads both start from version 7. The first commits version 8. The second then finds that version 7 is no longer the newest, so its commit is refused.

@@ -15,6 +15,20 @@ Data starts in places that were not built to answer your questions: a shop's dat
 
 The step before all of these is the source. You usually do not control it. It can be slow, change its columns or go down, and most of the work in the first step is being ready for that.
 
+## An example from the shop
+
+The [Learn course](../learn/index.md) takes one small shop through all four steps:
+
+| Step | What happens there |
+| --- | --- |
+| Source | A database with orders, and a file with payments each day |
+| Ingest | Five loads copy what is new every morning at 06:00 |
+| Store | Five raw tables, with every address a customer has had |
+| Transform | Two clean tables, then one with a row for each item sold |
+| Serve | A file for finance, and a dashboard that asks for the revenue |
+
+One question goes through all of it: how much does the shop earn in each city? Today you could answer that with one query. The steps keep the answer right next month, when a customer has moved, an order came in late and a file was sent twice. All three happen in the course.
+
 ## What applies to every step
 
 Three jobs are not steps of their own, because each step needs them:

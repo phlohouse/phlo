@@ -38,10 +38,10 @@ uv run phlo duckdb query "select * from gold.daily_sales order by 1, 2, 3 limit 
 ```
 
 ```text
-sold_on	city	category	orders	revenue
-2025-03-03	Bristol	Kitchen	1	28.50
-2025-03-03	Bristol	Paper	2	11.00
-2025-03-03	Bristol	Tea	3	28.00
+sold_on     city     category  orders  revenue
+2025-03-03  Bristol  Kitchen   1       28.50
+2025-03-03  Bristol  Paper     2       11.00
+2025-03-03  Bristol  Tea       3       28.00
 ```
 
 One row is one day, one city and one category. Behind it you can still change everything, as long as this table stays the same. It works like the front of a shop: customers see the window, and you can move the shelves in the back.

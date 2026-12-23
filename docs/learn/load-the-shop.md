@@ -94,9 +94,9 @@ uv run phlo duckdb query "select method, count(*) as payments, sum(amount) as am
 ```
 
 ```text
-method	payments	amount
-card	14	539.5
-wallet	3	70.0
+method  payments  amount
+card    14        539.5
+wallet  3         70.0
 ```
 
 You have a lakehouse with one table in it. Look at the code again, now that you have seen what it does. It has three parts:
@@ -135,8 +135,8 @@ uv run phlo duckdb query "select payment_id, amount from raw.payments where amou
 ```
 
 ```text
-payment_id	amount
-PAY-6201	-52.0
+payment_id  amount
+PAY-6201    -52.0
 ```
 
 Nothing failed. You now have a payment of less than nothing, and it makes your total too low. Phlo did what you asked: you said that an amount is a number, and this is a number.
@@ -173,8 +173,8 @@ uv run phlo duckdb query "select count(*) as payments, min(amount) as smallest f
 ```
 
 ```text
-payments	smallest
-39	5.0
+payments  smallest
+39        5.0
 ```
 
 Write a rule only for what must *always* be true. "An amount is above zero" is such a rule. "There are at least ten payments a day" is not, because one quiet Tuesday would stop your loads.
@@ -189,8 +189,8 @@ uv run phlo duckdb query "select count(*) as payments, sum(amount) as amount fro
 ```
 
 ```text
-payments	amount
-136	5584.0
+payments  amount
+136       5584.0
 ```
 
 Loading days that are in the past is called a *backfill*. Two of these days were there already, and as you now know, that does no harm.
@@ -257,10 +257,10 @@ uv run phlo duckdb query "select order_id, status, ordered_at, updated_at from r
 ```
 
 ```text
-order_id	status	ordered_at	updated_at
-6212	returned	2025-03-04T20:07:00	2025-03-05T07:45:00
-6301	paid	2025-03-05T12:25:00	2025-03-05T12:25:00
-6302	paid	2025-03-05T15:14:00	2025-03-05T15:14:00
+order_id  status    ordered_at           updated_at
+6212      returned  2025-03-04T20:07:00  2025-03-05T07:45:00
+6301      paid      2025-03-05T12:25:00  2025-03-05T12:25:00
+6302      paid      2025-03-05T15:14:00  2025-03-05T15:14:00
 ```
 
 The first order was placed on 4 March and came back on the 5th. That is exactly the one you would have missed. Because of `unique_key`, it replaces the paid version if you had loaded that already.
@@ -317,10 +317,10 @@ uv run phlo duckdb query "select customer_id, name, email, city from raw.custome
 ```
 
 ```text
-customer_id	name	email	city
-C01	Ada	e2464355f1d5c0f9e4548c58e8af231f...	Leeds
-C02	Ben	d8736b509aad8da11ac191aa191cc8f4...	Cardiff
-C03	Cem	6a6bd6f8651f8c888c7a6614ac623a1c...	Leeds
+customer_id  name  email                                city
+C01          Ada   e2464355f1d5c0f9e4548c58e8af231f...  Leeds
+C02          Ben   d8736b509aad8da11ac191aa191cc8f4...  Cardiff
+C03          Cem   6a6bd6f8651f8c888c7a6614ac623a1c...  Leeds
 ```
 
 Your codes will differ, because your key does. The same address always gives the same code, so you can still see that two rows are the same person, but not who. [Privacy and access](../concepts/privacy-and-access.md) has more on this.
@@ -406,8 +406,8 @@ uv run python -c "import sqlite3; print(sqlite3.connect('source/shop.db').execut
 ```
 
 ```text
-orders	returned
-136	13
+orders  returned
+136     13
 (136,)
 ```
 

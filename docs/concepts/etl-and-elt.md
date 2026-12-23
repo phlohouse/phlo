@@ -16,6 +16,21 @@ Store the data as it came, then build useful tables from it with SQL. Storage is
 
 When the rules change, you change the SQL and build the table again from the raw rows. Nothing has to be fetched a second time.
 
+## An example from the shop
+
+On 4 March, the shop in the [Learn course](../learn/index.md) sells for 999.50. A week later the owner says that orders which were sent back should not count.
+
+**With ETL**, the program added up the day before it stored it. The table has one row: 4 March, 999.50. How much of that came back? The table cannot say. You have to fetch the old orders again, if the shop still has them.
+
+**With ELT**, the orders themselves are there, each with its status. You add one line to the model, `where not returned`, and build it again:
+
+```text
+sold_on     before  after
+2025-03-04  999.50  774.50
+```
+
+Every other day is corrected in the same run, and the shop's database was not asked for anything.
+
 ## Some changes still come first
 
 A few things should happen before the data is stored:

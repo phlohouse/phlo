@@ -9,6 +9,24 @@ A number in a report looks wrong. Where does it come from? You want to change a 
 - **Upstream** is everything a table is made from. Go this way to find the cause of a wrong number. Check each table on the way, and stop at the first one that is wrong.
 - **Downstream** is everything made from a table. Go this way before you change something, or to find out who to warn.
 
+## An example from the shop
+
+One night, the shop in the [Learn course](../learn/index.md) gets an item with a quantity of -1, and the load refuses it. Go downstream from that load, and you have the list of what cannot be built:
+
+```text
+dlt_order_items                      failed
+└── order_items                      waits
+    └── fct_sales                    waits
+        └── daily_sales              waits
+            └── daily_sales_file     waits: the file for finance
+```
+
+The last line matters to somebody outside your team, so now you know whom to tell. You also know that the customer and product tables are fine, because they are not in the list.
+
+Go upstream when it starts at the other end. Finance says that the revenue of 17 March is 42.00 too low. `daily_sales` reads `fct_sales`, which reads `orders` and `order_items`. The missing order is in the first of those two and not in the second. So the mistake is in how the items are loaded, and you did not have to read the rest of the project to find it.
+
+Both happen in [When the data goes wrong](../learn/when-the-data-goes-wrong.md).
+
 ## Tables and columns
 
 Lineage between tables tells you that `daily_revenue` uses `orders_clean`. Lineage between columns tells you that `revenue` comes from `amount`, and that nobody uses `discount`. The second answers "can I delete this column?".

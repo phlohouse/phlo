@@ -14,6 +14,28 @@ Most tables are steps on the way to something else, and nobody outside your team
 - which columns will stay
 - whether they may use it, and how.
 
+## An example from the shop
+
+Finance asks the shop in the [Learn course](../learn/index.md) for the sales. There are two tables it could give them:
+
+| | `gold.fct_sales` | `gold.daily_sales` |
+| --- | --- | --- |
+| One row is | One item in an order | One day, one city, one category |
+| You need to know | To leave out returned orders, and what `customer_version_id` is | Nothing |
+| Two people who add it up | May get two numbers | Get the same number |
+| The shop may change it | At any time | Only after asking finance |
+
+The second is the product. It has an owner, five columns that are promised, and a line that says who uses it. When somebody at the shop renames `city` to `town`, Phlo keeps the promise for them:
+
+```text
+Nothing was built, because the transform workspace has errors:
+gold.daily_sales: contract column `city` is missing
+```
+
+The table stays as it was, and finance does not notice. `fct_sales` can still change every week. One table is held still so that the others can move.
+
+[Share it with others](../learn/share-it-with-others.md) builds this table, its contract and the file that finance gets.
+
 ## Who should own it
 
 The team that knows the data best. The sales team knows what a cancelled order is, and a central data team has to ask. So let the sales team own `orders`, and let a central team look after the tools that everyone uses. This idea is the heart of what is called *data mesh*.

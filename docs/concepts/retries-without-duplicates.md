@@ -4,6 +4,21 @@ Loads fail. The network drops, a server restarts, someone presses the button twi
 
 ![The first try writes orders 1 and 2 and then fails. If the second try adds every row, orders 1 and 2 are counted twice. If it matches on the key, each order is there once.](../images/load-twice-safely.svg)
 
+## An example from the shop
+
+On 3 March the shop in the [Learn course](../learn/index.md) receives 17 payments, together 609.50. The load runs, and then somebody runs it again because they are not sure that it worked.
+
+| The load says | Payments in the table | Total |
+| --- | --- | --- |
+| "Add these 17 rows" | 34 | 1,219.00 |
+| "These are the payments with these 17 numbers" | 17 | 609.50 |
+
+The first result looks like a good day. No error appears anywhere, and that is what makes it dangerous.
+
+The second load uses `payment_id`. When a payment arrives with a number that is already there, it takes the place of the old one. The same line also helps when the payment company sends every row twice in one file, and when it sends a corrected amount a day later.
+
+[Load the shop's data](../learn/load-the-shop.md#3-load-it-again) lets you try it.
+
 ## What makes a step safe to repeat
 
 | Step | Safe to repeat? |

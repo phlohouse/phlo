@@ -12,6 +12,36 @@ Your tables may hold names, addresses, salaries or medical results. The law, and
 
 **When it is old.** Decide how long you need it, and delete it after that. Old data costs money, and it can leak.
 
+## An example from the shop
+
+The database of the shop in the [Learn course](../learn/index.md) knows each customer's email address. The lakehouse does not need it, so the load turns it into a code. This is Ada in both places:
+
+```text
+the shop's database
+customer_id  name  email
+C01          Ada   ada@example.com
+
+raw.customers
+customer_id  name  email
+C01          Ada   4116fec221ee9db9ecde3cf0bccaa3f41d9d6d5b5a92addaf15e364ee1d0de83
+```
+
+The same address always gives the same code. So you can still see that two rows belong to one person, and if the lakehouse's files leak, her address is not in them.
+
+Then the shop shares a table with other teams, `gold.daily_sales`. It has no names: only day, city, category, number of orders and revenue. Is that anonymous? Count the rows that are about a single order:
+
+```sql
+select count(*) filter (where orders = 1) as one_order, count(*) as all_rows
+from gold.daily_sales
+```
+
+```text
+one_order  all_rows
+93         250
+```
+
+Somebody who knows that Ivo was the only one in Glasgow to buy paper that day now knows what he paid. Leaving out the name was not enough. For people outside the company, the shop could show weeks and not days, or leave out rows about only a few orders.
+
 ## How Phlo does it
 
 On the way in, on the asset:

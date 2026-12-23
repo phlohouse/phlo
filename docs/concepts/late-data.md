@@ -4,6 +4,29 @@ Every event has two times: when it happened and when it reached you. They are of
 
 ![Order 104 is made at 22:30 on 14 January and arrives at 08:00 the next day. A run that reads only 15 January misses it. A run that also reads the two hours before finds it.](../images/late-data.svg)
 
+## An example from the shop
+
+On Monday 17 March, a customer of the shop in the [Learn course](../learn/index.md) orders a kettle for 42.00 on a phone without a signal. The phone sends the order on Wednesday:
+
+```text
+order_id  ordered_at           updated_at
+7799      2025-03-17T16:20:00  2025-03-19T09:05:00
+```
+
+Three loads look for it in three ways:
+
+| The load for 19 March asks for | Does it find the order? | The revenue of 17 March |
+| --- | --- | --- |
+| Orders *placed* on the 19th | No, and no later load will | 42.00 too low, for ever |
+| Orders *changed* on the 19th | Yes | Goes up by 42.00 |
+| Orders placed in the last three days | Yes | Goes up by 42.00 |
+
+The first kind ran every night without an error. The shop noticed only because a payment arrived for an order that had no items.
+
+With the other two, a number that people have already seen changes. That is right, and it is why a report should say that the last few days are not final.
+
+[When the data goes wrong](../learn/when-the-data-goes-wrong.md#3-an-order-that-arrives-two-days-late) lets you find and repair it.
+
 ## Which time to use
 
 - **When it happened** is what people mean. "Sales on 14 January" should include the order made at 22:30, whenever it arrived.

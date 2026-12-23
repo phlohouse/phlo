@@ -11,6 +11,21 @@ A table that is right but three days old can do as much harm as a wrong one, bec
 
 Check for both. The first looks at when the table was last written. The second looks at the newest date inside it.
 
+## An example from the shop
+
+The shop in the [Learn course](../learn/index.md) loads its orders every morning at 06:00. It wants a warning after 26 hours and a failure after 48. One Tuesday the load does not work:
+
+| When | Age of the table | What happens |
+| --- | --- | --- |
+| Monday 06:00 | 0 hours | The table has everything up to Sunday |
+| Tuesday 06:00 | 24 hours | The load fails. Sunday is still the last day. |
+| Tuesday 08:00 | 26 hours | A warning, before most people look |
+| Wednesday 06:00 | 48 hours | A failure. Two days are missing. |
+
+Without the check, the report on Tuesday looks the same as on Monday. The totals are right, for Sunday.
+
+The other way to be late happened to the same shop. A phone without a signal sent an order two days after it was made. The load ran on time every night and the table was fresh, and still a sale was missing. [Late data](late-data.md) is about that one.
+
 ## How Phlo does it
 
 For the first, set `freshness_hours`. The numbers are hours until a warning and hours until a failure:

@@ -20,6 +20,36 @@ Finding and changing one row is slow, because its values are spread out and file
 
 This kind of work is called OLAP, *online analytical processing*.
 
+## An example from the shop
+
+This is how much room each column takes in one file of `fct_sales`, the sales table of the shop in the [Learn course](../learn/index.md):
+
+| Column | Bytes |
+| --- | --- |
+| `item_id` | 2,616 |
+| `order_id` | 1,945 |
+| `amount` | 652 |
+| `customer_version_id` | 539 |
+| `product_id` | 380 |
+| `quantity` | 263 |
+| `ordered_on` | 197 |
+| `returned` | 102 |
+
+To add up the revenue, the query engine needs `amount` and `returned`. That is 754 of 6,694 bytes, so it can leave almost nine tenths of the file alone. A database that stores by row would read all of it.
+
+Look at `returned` too. It has a yes or a no for hundreds of sales, and it fits in 102 bytes, because long rows of the same value are easy to write down short. `item_id` is different in every row, so it takes the most room.
+
+You can ask the same of your own files:
+
+```bash
+uv run phlo duckdb query "
+  select path_in_schema as col, sum(total_compressed_size) as bytes
+  from parquet_metadata('.phlo/ducklake/data/gold/fct_sales/*.parquet')
+  group by 1 order by 2 desc"
+```
+
+This adds up all the files in the folder, so your numbers are higher. The proportions are about the same.
+
 ## Why not use one for both
 
 A heavy query on the shop's own database can slow down the shop. That is the first reason to copy the data elsewhere before you analyse it. The second is that you want last year's data too, and the shop may have deleted it.

@@ -4,6 +4,32 @@ Ask three people for last month's revenue and you may get three numbers. One cou
 
 ![Three tools with their own rules show 1,240, 1,310 and 1,198. With one shared rule for revenue, all three show 1,240.](../images/one-metric-definition.svg)
 
+## An example from the shop
+
+What did the shop in the [Learn course](../learn/index.md) earn in March? Its sales table gives two answers:
+
+```sql
+select sum(amount) as sold,
+       sum(amount) filter (where not returned) as kept
+from gold.fct_sales
+where ordered_on < '2025-04-01'
+```
+
+```text
+sold      kept
+15227.50  13595.00
+```
+
+The payments of that month add up to 15,227.50 as well. So finance, who look at the money that came in, say 15,227.50. Sales, who leave out what was sent back, say 13,595.00. Both queries are correct, and they are 1,632.50 apart.
+
+The shop writes its choice down once: *revenue is what customers paid, without the orders they sent back*. After that nobody has to remember `where not returned`:
+
+```bash
+uv run phlo semantic query --metric revenue --by category
+```
+
+[Chapter 2](../learn/turn-it-into-answers.md#7-define-revenue-once) defines it, and [chapter 6](../learn/share-it-with-others.md#4-let-a-dashboard-ask-for-the-revenue) lets a dashboard use it.
+
 ## What a semantic layer is
 
 A semantic layer is a list of your metrics with their exact rules, in one place. Tools ask it for "revenue by region", and it writes the SQL. Nobody types the rule again.

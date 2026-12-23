@@ -148,11 +148,11 @@ uv run phlo services status
 ```
 
 ```text
-SERVICE	STATUS
-dbos-worker	Up (native, pid 437)
-observatory	Up (native, pid 438)
-phlo-api	Up (native, pid 414)
-postgres	Up (native, pid 401)
+SERVICE      STATUS
+dbos-worker  Up (native, pid 437)
+observatory  Up (native, pid 438)
+phlo-api     Up (native, pid 414)
+postgres     Up (native, pid 401)
 ```
 
 If the machine was off at 06:00, the worker loads yesterday as soon as it is back.
