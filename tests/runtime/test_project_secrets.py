@@ -360,6 +360,18 @@ def test_secrets_cli_round_trip(key_file, phlo_dir, monkeypatch):
     assert runner.invoke(secrets_group, ["recipients"]).output.endswith("(this machine)\n")
 
 
+def test_secrets_key_makes_a_key_once_and_never_shows_the_private_part(key_file):
+    from phlo.cli.commands.secrets import secrets_group
+
+    first = CliRunner().invoke(secrets_group, ["key"])
+    assert first.exit_code == 0, first.output
+    assert first.stdout.startswith("age1")
+    assert "Back it up" in first.stderr
+    assert "AGE-SECRET-KEY" not in first.output
+    again = CliRunner().invoke(secrets_group, ["key"])
+    assert again.output == first.stdout
+
+
 def test_encrypt_refuses_a_compose_file_that_reads_the_plaintext_file(
     key_file, phlo_dir, monkeypatch
 ):

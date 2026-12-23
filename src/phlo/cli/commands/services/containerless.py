@@ -195,12 +195,16 @@ def start(names: Iterable[str] = (), *, detach: bool = True, timeout: float | No
 
 
 def _is_set_up(root: Path, services: list[ServiceDefinition]) -> bool:
-    """Whether the project has every credential its services generate."""
+    """Whether this copy of the project has its settings and generated credentials.
+
+    A clone has the encrypted secrets, which are committed, and not the settings.
+    """
+    from phlo.config.layout import env_defaults_path
     from phlo.config.project_secrets import read_project_secrets
     from phlo.plugins.compose.env import missing_generated_secrets
 
     phlo_dir = root / ".phlo"
-    if not (phlo_dir / ".gitignore").exists():
+    if not env_defaults_path(phlo_dir).exists():
         return False
     return not missing_generated_secrets(services, read_project_secrets(phlo_dir))
 

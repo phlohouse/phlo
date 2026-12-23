@@ -10,6 +10,7 @@ The finished project of the course [Learn Phlo by building a lakehouse for a sho
 | `transforms/` | The silver and gold tables |
 | `tests/payments_match_orders.sql` | The check that the payments agree with the orders |
 | `semantic/shop.yml` | What revenue means |
+| `backup.sh` | The nightly backup on a server |
 | `phlo.toml` | Which load writes which table, and when the models are built |
 
 To run it without following the course, make a new project and copy these files over it:

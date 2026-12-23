@@ -85,7 +85,13 @@ If you have the `sops` program, `sops edit .phlo/secrets.sops.env` works too.
 
 ## Give a teammate or a server access
 
-This needs [encryption](#turn-encryption-on). Ask them for their public key (`age1...`). They can create one with `age-keygen`, or by running `phlo services init` in any project on their machine and then `phlo secrets status`, which lists this machine's key. Then:
+This needs [encryption](#turn-encryption-on). On their machine, in a clone of the project, this shows its public key, and makes one if it has none:
+
+```bash
+uv run phlo secrets key
+```
+
+The key starts with `age1` and is safe to send. Add it on a machine that can already read the secrets:
 
 ```bash
 uv run phlo secrets recipients add age1...

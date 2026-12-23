@@ -188,6 +188,17 @@ def test_stopped_services_are_listed_and_start_again(project: Path) -> None:
     assert listed["store"] == "running" and "boxed" not in listed
 
 
+def test_a_clone_starts_from_what_git_keeps(project: Path) -> None:
+    """The secrets are committed encrypted; the settings beside them are not."""
+    _phlo("services", "add", "screen", "--no-start")
+    for path in sorted((project / ".phlo" / "overrides").rglob("*"), reverse=True):
+        path.unlink()
+    (project / ".phlo" / "overrides").rmdir()
+    started = _phlo("services", "start")
+    assert started.exit_code == 0, started.output
+    assert _running() == {"store", "screen", "runner"}
+
+
 def _json(*args: str) -> list[dict]:
     return json.loads(_phlo(*args, "--json").stdout)["data"]
 

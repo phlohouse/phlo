@@ -349,7 +349,7 @@ These five are typical. When a run fails, ask the same questions in the same ord
 
 The last one matters most. Phlo finds only what you told it to look for. Each problem that you turn into a check is one that nobody has to find twice.
 
-## What you have built
+## What you have now
 
 You started with an empty folder. Now there is a project of about 250 lines that:
 
@@ -359,11 +359,11 @@ You started with an empty folder. Now there is a project of about 250 lines that
 - has one definition of revenue, compared with what was really paid
 - keeps its report right when a night goes wrong, and tells you about it
 
-The finished project is in [`examples/online-shop`](../../examples/online-shop/).
+It does all this on your own computer. The last step is to move it to a machine that is always on.
+
+**Next:** [Put it on a server](put-it-on-a-server.md)
 
 ## Go further
 
 - [Load your own data](../guides/ingest-data.md) in place of the shop's
-- [Move to a larger stack](../guides/move-between-stacks.md), when more people need the tables at the same time
-- [Run in production](../guides/run-in-production.md) on a server
 - [Work out what went wrong](../guides/monitor-and-debug.md), with more commands to look into a failure

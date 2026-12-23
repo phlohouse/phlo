@@ -1189,3 +1189,23 @@ def a_day_that_failed() -> Diagram:
     d.path((150, 298), (150, 327))
     d.box(20, 330, 400, 52, "The report", "still complete and right up to 16 March", tone="violet")
     return d
+
+
+@drawing("shop-on-a-server")
+def shop_on_a_server() -> Diagram:
+    d = Diagram("What moves to the server through git, what is copied, and what stays")
+    d.box(20, 40, 176, 56, "Your computer", "you change the code", tone="blue", size=14)
+    d.box(264, 40, 156, 56, "git", "code, locked secrets", tone="plain", size=14)
+    d.path((196, 60), (261, 60))
+    d.text(228, 50, "push", size=12, anchor="middle")
+    d.path((342, 96), (342, 173))
+    d.text(350, 140, "a version", size=13)
+    d.path((108, 96), (108, 173), dashed=True)
+    d.text(116, 140, "tables, copied once", size=13)
+    d.box(20, 176, 400, 76, "The server", "loads and builds every morning", tone="green")
+    d.path((220, 252), (220, 301))
+    d.text(230, 282, "every night", size=13)
+    d.box(20, 304, 400, 52, "Backup", "a copy on another machine", tone="violet", size=14)
+    d.text(20, 386, "Each machine has a key of its own for the secrets.", size=13)
+    d.text(20, 404, "The key never travels.", size=13)
+    return d
