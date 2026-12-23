@@ -9,6 +9,7 @@ requires = [
 dependencies = [
     "confluent-kafka>=2.0",
     "phlo>=0.20.0,<0.21",
+    "pyarrow>=21.0.0",
 ]
 description = "Kafka ingestion service plugin for Phlo"
 name = "phlo-kafka"

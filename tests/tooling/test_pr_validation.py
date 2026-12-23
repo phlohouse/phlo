@@ -171,14 +171,7 @@ def test_merge_queue_executes_full_selection(tmp_path) -> None:
     subprocess.run(["bash", "-c", step["run"]], cwd=ROOT, env=env, check=True)
     values = dict(line.split("=", 1) for line in output.read_text().splitlines())
     selection = json.loads(values["selection"])
-    assert {entry["group"] for entry in selection["groups"]} == {
-        "platform",
-        "orchestrators",
-        "data",
-        "api",
-        "runtime",
-        "interfaces",
-    }
+    assert "phlo-api" in selection["packages"]
     assert all(
         selection[lane] for lane in ("python", "frontend", "integration", "docs", "mutation")
     )
@@ -538,20 +531,6 @@ def test_slow_files_listed_for_balance_still_exist() -> None:
 def test_supported_python_versions_run_on_prs_or_nightly() -> None:
     ci = workflow("ci.yml")["jobs"]
     assert "python-core-tests" not in ci
-    assert ci["python-package-tests"]["strategy"]["matrix"] == {
-        "include": "${{ fromJSON(inputs.selection).groups }}"
-    }
-    selection_spec = importlib.util.spec_from_file_location(
-        "select_ci", ROOT / "scripts/select_ci.py"
-    )
-    assert selection_spec and selection_spec.loader
-    selector = importlib.util.module_from_spec(selection_spec)
-    selection_spec.loader.exec_module(selector)
-    groups = selector.select(set())["groups"]
-    assert {(entry["group"], entry["python-version"]) for entry in groups} == {
-        (group, "3.12")
-        for group in ("platform", "orchestrators", "data", "api", "runtime", "interfaces")
-    }
     nightly = workflow("nightly.yml")["jobs"]
     newer_python = nightly["newer-python"]
     setup = next(
@@ -582,7 +561,7 @@ def test_only_main_writes_the_compiled_packages_and_python_can_check_them() -> N
     assert "--invalidation-mode checked-hash" in compiled["run"]
 
 
-def test_nightly_runs_every_isolated_package_group_through_ci(tmp_path) -> None:
+def test_nightly_runs_every_package_alone(tmp_path) -> None:
     nightly = workflow("nightly.yml")["jobs"]
     step = nightly["package-selection"]["steps"][-1]
     output = tmp_path / "output"
@@ -592,23 +571,13 @@ def test_nightly_runs_every_isolated_package_group_through_ci(tmp_path) -> None:
         env=dict(os.environ, GITHUB_OUTPUT=str(output)),
         check=True,
     )
-    selection = json.loads(output.read_text().split("=", 1)[1])
-    assert {entry["group"] for entry in selection["groups"]} == {
-        "platform",
-        "orchestrators",
-        "data",
-        "api",
-        "runtime",
-        "interfaces",
-    }
-    assert not any(
-        selection[lane] for lane in ("python", "frontend", "integration", "docs", "mutation")
-    )
+    groups = json.loads(output.read_text().split("=", 1)[1])
+    configured = json.loads((ROOT / ".github/ci-package-groups.json").read_text())
+    assert {entry["group"]: entry["packages"] for entry in groups} == configured
     package_tests = nightly["package-tests"]
-    assert package_tests["uses"] == "./.github/workflows/ci.yml"
-    assert package_tests["with"]["selection"] == (
-        "${{ needs.package-selection.outputs.selection }}"
-    )
+    assert package_tests["strategy"]["matrix"] == {
+        "include": "${{ fromJSON(needs.package-selection.outputs.groups) }}"
+    }
     status = nightly["nightly-status"]
     assert "package-tests" in status["needs"]
     assert "$PACKAGE_TESTS" in status["steps"][-1]["run"]
@@ -640,6 +609,7 @@ def test_rescan_attempts_every_image_before_reporting_failure(tmp_path, mode) ->
             ]
         )
     )
+    (tmp_path / "scripts").symlink_to(ROOT / "scripts")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     for name in ("docker", "uv"):
@@ -656,6 +626,7 @@ def test_rescan_attempts_every_image_before_reporting_failure(tmp_path, mode) ->
         os.environ,
         RUNNER_TEMP=str(tmp_path),
         MODE=mode,
+        RETRY_DELAY_SECONDS="0",
         PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
     )
     result = subprocess.run(["bash", "-c", step["run"]], cwd=tmp_path, env=env, capture_output=True)
@@ -669,17 +640,13 @@ def _select_step(job: dict) -> dict:
     return next(step for step in job["steps"] if step.get("id") == "select")
 
 
-@pytest.mark.parametrize("package_tests_reused", ["false", "true"])
-def test_a_reused_queue_entry_runs_the_isolated_tests_and_the_cheap_lanes(
-    tmp_path, package_tests_reused
-) -> None:
+def test_a_reused_queue_entry_runs_only_the_cheap_lanes(tmp_path) -> None:
     pr = workflow("pr.yml")
     changes = pr["jobs"]["changes"]
     output = tmp_path / "output"
     env = dict(
         os.environ,
         REUSED="true",
-        PACKAGE_TESTS_REUSED=package_tests_reused,
         EVENT_NAME="merge_group",
         GITHUB_OUTPUT=str(output),
         GITHUB_STEP_SUMMARY=str(tmp_path / "summary"),
@@ -687,12 +654,6 @@ def test_a_reused_queue_entry_runs_the_isolated_tests_and_the_cheap_lanes(
     subprocess.run(["bash", "-c", _select_step(changes)["run"]], cwd=ROOT, env=env, check=True)
     values = dict(line.split("=", 1) for line in output.read_text().splitlines())
     selection = json.loads(values["selection"])
-    # Most PRs leave the isolated package tests to the queue; only those a PR
-    # passed itself on the same bytes are not repeated.
-    every_group = {"platform", "orchestrators", "data", "api", "runtime", "interfaces"}
-    assert {entry["group"] for entry in selection["groups"]} == (
-        set() if package_tests_reused == "true" else every_group
-    )
     assert not any(
         selection[lane] for lane in ("python", "frontend", "integration", "docs", "mutation")
     )

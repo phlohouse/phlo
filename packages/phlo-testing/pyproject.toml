@@ -40,6 +40,7 @@ dlt = ["phlo-dlt>=0.1.0"]
 iceberg = ["phlo-iceberg>=0.1.0"]
 nessie = ["phlo-nessie>=0.1.0"]
 trino = ["phlo-trino>=0.1.0"]
+warehouses = ["databricks-sql-connector>=4.0", "thrift>=0.16.0"]
 
 [project.readme]
 content-type = "text/plain"

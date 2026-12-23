@@ -92,33 +92,15 @@ def commands(selection: dict[str, object]) -> list[list[str]]:
                 ]
             )
         else:
-            # Groups repeat once per CI Python version; local checks use one interpreter.
-            packages = dict.fromkeys(
-                package for group in selection["groups"] for package in group["packages"].split()
+            suites = [
+                f"packages/{package}/tests"
+                for package in selection["packages"]
+                if (select_ci.ROOT / "packages" / package / "tests").is_dir()
+            ]
+            checks.append(
+                ["uv", "run", "--locked", "pytest", "-m", "not integration", "-n", "auto"]
+                + ["--dist", "worksteal", "--timeout=300", "--tb=short", *suites]
             )
-            for package in packages:
-                checks.append(
-                    [
-                        "uv",
-                        "run",
-                        "--locked",
-                        "--package",
-                        package,
-                        # uv 0.13 syncs only the package's own groups with --package;
-                        # package tests rely on the workspace dev group.
-                        "--group",
-                        "dev",
-                        "--with-editable",
-                        "./packages/phlo-testing",
-                        "--with",
-                        "pytest",
-                        "pytest",
-                        "-m",
-                        "not integration",
-                        "--tb=short",
-                        f"packages/{package}/tests",
-                    ]
-                )
     if selection["frontend"]:
         checks.append(["make", "lint-ts", "format-ts", "typecheck-ts"])
         checks.extend(

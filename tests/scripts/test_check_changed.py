@@ -100,14 +100,12 @@ def test_main_executes_only_selected_commands(
     assert "Remaining required CI contracts" in output
 
 
-def test_package_commands_follow_selected_groups_and_full_diff() -> None:
-    selection = select_ci.select({"packages/phlo-traefik/pyproject.toml"})
+def test_package_commands_follow_selected_packages_and_full_diff() -> None:
+    selection = select_ci.select({"packages/phlo-traefik/src/phlo_traefik/plugin.py"})
     commands = check_changed.commands(selection)
-    expected_packages = selection["groups"][0]["packages"].split()
-    tests = [command for command in commands if "--package" in command]
-    assert [command[4] for command in tests] == expected_packages
-    assert all(command[-1] == f"packages/{command[4]}/tests" for command in tests)
-    assert all("not integration" in command for command in tests)
+    tests = [command for command in commands if "pytest" in command]
+    assert [command[-1] for command in tests] == ["packages/phlo-traefik/tests"]
+    assert "not integration" in tests[0]
     assert not any(command[0] in {"npm", "node", "docker"} for command in commands)
     full = check_changed.commands(select_ci.select(set()))
     assert [

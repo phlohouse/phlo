@@ -3019,6 +3019,7 @@ source = { editable = "../../../packages/phlo-clickhouse" }
 dependencies = [
     { name = "clickhouse-connect" },
     { name = "pandas" },
+    { name = "pandera", extra = ["pandas"] },
     { name = "phlo" },
     { name = "pyarrow" },
     { name = "sqlglot" },
@@ -3030,6 +3031,7 @@ requires-dist = [
     { name = "dbt-clickhouse", marker = "extra == 'dbt'", specifier = ">=1.8" },
     { name = "dbt-core", marker = "extra == 'dbt'", specifier = ">=1.8" },
     { name = "pandas", specifier = ">=2.0.0" },
+    { name = "pandera", extras = ["pandas"], specifier = ">=0.26.1" },
     { name = "phlo", editable = "../../../" },
     { name = "pyarrow", specifier = ">=12.0.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
@@ -3133,6 +3135,7 @@ requires-dist = [
     { name = "cryptography", specifier = ">=48.0.1" },
     { name = "dagster", specifier = ">=1.13,<1.14" },
     { name = "dagster-graphql", specifier = ">=1.13,<1.14" },
+    { name = "dagster-postgres", marker = "extra == 'postgres'", specifier = ">=0.29.30,<0.30" },
     { name = "dagster-webserver", specifier = ">=1.13,<1.14" },
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "phlo", editable = "../../../" },
@@ -3147,7 +3150,7 @@ requires-dist = [
     { name = "requests", specifier = ">=2.32.5" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
 ]
-provides-extras = ["alerting", "dev", "iceberg", "nessie", "observatory"]
+provides-extras = ["alerting", "dev", "iceberg", "postgres", "nessie", "observatory"]
 
 [[package]]
 name = "phlo-dbt"
@@ -3192,6 +3195,7 @@ requires-dist = [
     { name = "dlt", specifier = ">=1.30.0" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "pandas", specifier = ">=2.3.3" },
+    { name = "pandera", extras = ["pandas"], marker = "extra == 'pandera'", specifier = ">=0.26.1" },
     { name = "phlo", editable = "../../../" },
     { name = "pyarrow", specifier = ">=26.0.0,<27" },
     { name = "pyiceberg", specifier = ">=0.12,<0.13" },
@@ -3199,7 +3203,7 @@ requires-dist = [
     { name = "python-ulid", specifier = ">=2.0.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
 ]
-provides-extras = ["dev"]
+provides-extras = ["dev", "pandera"]
 
 [[package]]
 name = "phlo-iceberg"
@@ -3413,6 +3417,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "click", specifier = ">=8.3.0" },
+    { name = "dlt", marker = "extra == 'dlt'", specifier = ">=1.30.0" },
     { name = "duckdb", specifier = ">=1.1" },
     { name = "pandas", specifier = ">=2.3.3" },
     { name = "pandera", specifier = ">=0.26.1" },
@@ -3424,7 +3429,7 @@ requires-dist = [
     { name = "rich", specifier = ">=14.2.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
 ]
-provides-extras = ["dev", "observatory", "trino"]
+provides-extras = ["dev", "dlt", "observatory", "trino"]
 
 [[package]]
 name = "phlo-postgres"

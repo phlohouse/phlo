@@ -19,16 +19,12 @@ from pathlib import Path
 import container_security
 import dependency_delta
 import github_api as github
-import select_ci
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ".github/workflows/pr.yml"
 SCHEMA = "phlo.merge-validation/v1"
 AGGREGATE = "pr / required"
-# Most PRs leave these to the merge queue, which runs them unless the PR run it
-# reuses passed every group.
-ISOLATED_PREFIX = "ci / python / package tests ("
 
 
 def policy_digest(root: Path = ROOT) -> str:
@@ -49,7 +45,6 @@ def policy_digest(root: Path = ROOT) -> str:
 
 def expected_jobs(root: Path = ROOT) -> set[str]:
     """Expand the full workflow graph, including every configured matrix entry."""
-    groups = select_ci.select(set(), root)["groups"]
     targets = container_security.affected_images({"pyproject.toml"}, root)["include"]
 
     def expand(path: str, prefix: str = "") -> set[str]:
@@ -64,16 +59,11 @@ def expected_jobs(root: Path = ROOT) -> set[str]:
             if not matrix:
                 names.add(name)
                 continue
-            if "include" in matrix:
-                if matrix["include"] != "${{ fromJSON(inputs.selection).groups }}":
-                    raise ValueError("Unknown dynamic matrix; cannot prove full coverage")
-                entries = groups
-            else:
-                keys = list(matrix)
-                values = [targets if key == "target" else matrix[key] for key in keys]
-                if any(not isinstance(value, list) for value in values):
-                    raise ValueError("Unknown dynamic matrix; cannot prove full coverage")
-                entries = [dict(zip(keys, row, strict=True)) for row in itertools.product(*values)]
+            keys = list(matrix)
+            values = [targets if key == "target" else matrix[key] for key in keys]
+            if any(not isinstance(value, list) for value in values) or "include" in matrix:
+                raise ValueError("Unknown dynamic matrix; cannot prove full coverage")
+            entries = [dict(zip(keys, row, strict=True)) for row in itertools.product(*values)]
             for entry in entries:
 
                 def substitute(match: re.Match, values: dict = entry) -> str:
@@ -86,14 +76,6 @@ def expected_jobs(root: Path = ROOT) -> set[str]:
         return names
 
     return expand(WORKFLOW)
-
-
-def queue_only_jobs(expected: set[str]) -> set[str]:
-    """The isolated package tests, which the queue runs itself unless the PR did."""
-    isolated = {name for name in expected if name.startswith(ISOLATED_PREFIX)}
-    if not isolated:
-        raise ValueError("No isolated package tests are configured")
-    return isolated
 
 
 def validate_producer(run: dict, workflow: dict, sha: str) -> None:
@@ -127,15 +109,6 @@ def successful_jobs(jobs: list[dict], expected: set[str], sha: str) -> dict[str,
     ):
         raise ValueError("Required job did not complete successfully at the exact SHA")
     return {job["name"]: "success" for job in matching}
-
-
-def passed(jobs: list[dict], expected: set[str], sha: str) -> bool:
-    """Whether every expected job succeeded; a PR may rightly have skipped them."""
-    try:
-        successful_jobs(jobs, expected, sha)
-    except ValueError:
-        return False
-    return True
 
 
 def validate_manifest(
@@ -386,13 +359,10 @@ def tree_reuse(output: Path, *, now: datetime | None = None) -> None:
         if record != {"tree": tree, "head": head, "run_id": run["id"]}:
             raise ValueError("The PR run tested a different tree")
         expected = expected_jobs()
-        isolated = queue_only_jobs(expected)
-        expected -= isolated
         jobs = settled_jobs(run, expected)
         successful_jobs(jobs, expected, head)
         decision.update(
             reused=True,
-            package_tests=passed(jobs, isolated, head),
             pull_request=number,
             head=head,
             run_id=run["id"],
@@ -405,8 +375,6 @@ def tree_reuse(output: Path, *, now: datetime | None = None) -> None:
     if "GITHUB_OUTPUT" in os.environ:
         with Path(os.environ["GITHUB_OUTPUT"]).open("a") as stream:
             stream.write(f"reused={str(decision['reused']).lower()}\n")
-            package_tests = decision.get("package_tests") is True
-            stream.write(f"package_tests={str(package_tests).lower()}\n")
 
 
 def reused_queue_entry(run: dict, destination: Path) -> dict | None:
@@ -427,8 +395,7 @@ def reused_pull_run(queue: dict, workflow: dict, sha: str, destination: Path) ->
 
     The queue run itself must be complete and green (dependency risk and container
     policy ran there against the queue base) and the PR run it named must still
-    be the fresh, complete, green run of the identical tree. The isolated package
-    tests must have passed in the run that the decision says ran them.
+    be the fresh, complete, green run of the identical tree.
     """
     decision = reused_queue_entry(queue, destination / "queue")
     if decision is None:
@@ -447,12 +414,7 @@ def reused_pull_run(queue: dict, workflow: dict, sha: str, destination: Path) ->
     if record != {"tree": tree, "head": run["head_sha"], "run_id": run["id"]}:
         raise ValueError("The PR run tested a different tree")
     expected = expected_jobs()
-    isolated = queue_only_jobs(expected)
-    if decision.get("package_tests") is True:
-        successful_jobs(run_jobs(run), expected, run["head_sha"])
-    else:
-        successful_jobs(run_jobs(run), expected - isolated, run["head_sha"])
-        successful_jobs(run_jobs(queue), isolated, sha)
+    successful_jobs(run_jobs(run), expected, run["head_sha"])
     assessment_record(queue, destination / "assessment")
     return run["id"]
 
