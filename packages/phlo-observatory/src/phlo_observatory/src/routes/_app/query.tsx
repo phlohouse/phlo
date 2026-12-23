@@ -86,6 +86,7 @@ import {
 import { Notice, Said } from '@/components/ui/notice'
 import { Heading } from '@/components/ui/heading'
 import { SideList } from '@/components/ui/side'
+import { Fold } from '@/components/ui/fold'
 import type { IncidentRecord } from '@/lib/data/api/incidents'
 import type { QuerySession } from '@/lib/data/api/query'
 import type { ErrorComponentProps } from '@tanstack/react-router'
@@ -817,7 +818,7 @@ function QueryPage() {
         <Heading level={1} size="page" className="mb-4">
           Query setup
         </Heading>
-        <p className="mb-4 text-sm text-muted-foreground">
+        <p className="mb-4 text-[13px] text-muted-foreground">
           The Query page runs read-only SQL on the lakehouse&apos;s selected
           query engine. It is optional; the dashboard does not require it. Fix
           the checks below, then check again.
@@ -926,11 +927,11 @@ function PinQueryDialog({
           <DialogTitle>Pin query to incident</DialogTitle>
         </DialogHeader>
         <DialogBody>
-          <p className="m-0 text-sm text-muted-foreground">
+          <p className="m-0 text-[13px] text-muted-foreground">
             Pins the completed {session?.engine} execution in {env}. Incident
             readers see execution identity, not confidential SQL or result rows.
           </p>
-          <label className="text-sm" htmlFor="pin-incident">
+          <label className="text-[13px]" htmlFor="pin-incident">
             Incident
           </label>
           <Select
@@ -946,7 +947,7 @@ function PinQueryDialog({
             ]}
           />
           {!busy && !targets.length && !error ? (
-            <p className="text-sm">No incidents in this environment.</p>
+            <p className="text-[13px]">No incidents in this environment.</p>
           ) : null}
           {error ? <Said tone="bad">{error}</Said> : null}
         </DialogBody>
@@ -1304,12 +1305,9 @@ function QueryWorkspace({
           still run.
         </p>
       ) : null}
-      <details className="mt-3 border-t border-line pt-3">
-        <summary className="cursor-pointer px-2 text-xs text-primary">
-          All query history
-        </summary>
+      <Fold title="All query history" className="mt-3 border-t pt-3">
         <QueryHistory key={env} env={env} />
-      </details>
+      </Fold>
     </>
   )
 

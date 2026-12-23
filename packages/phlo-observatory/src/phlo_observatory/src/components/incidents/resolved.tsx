@@ -24,6 +24,8 @@ import { SideList } from '@/components/ui/side'
 import { Heading } from '@/components/ui/heading'
 import { Said } from '@/components/ui/notice'
 import { Facts } from '@/components/ui/facts'
+import { Fold } from '@/components/ui/fold'
+import { Labelled } from '@/components/ui/field'
 import { incidentEvidence, incidentEvidenceValue } from './evidence'
 import { IncidentSignals } from './signals'
 import type { Env } from '@/lib/data/types'
@@ -199,7 +201,7 @@ function IncidentSummary({
         <Heading level={2} size="page">
           {incident.title}
         </Heading>
-        <p className="m-0 text-sm leading-relaxed text-text-3">
+        <p className="m-0 text-[13px] leading-relaxed text-text-3">
           {incident.description ||
             (incident.status === 'resolved'
               ? 'This incident is resolved. Persisted evidence and the audit trail are shown here.'
@@ -209,13 +211,17 @@ function IncidentSummary({
       <div className="hidden border-t border-line-soft px-4 py-4 lg:block lg:px-6">
         {metadata}
       </div>
-      <details className="border-t border-line-soft px-4 py-2 text-xs lg:hidden">
-        <summary className="cursor-pointer text-muted-foreground">
-          {incident.owner ?? 'Unassigned'} · {timeline.length} events · Incident
-          details
-        </summary>
+      <Fold
+        title={
+          <>
+            {incident.owner ?? 'Unassigned'} · {timeline.length} events ·
+            Incident details
+          </>
+        }
+        className="border-t px-4 lg:hidden"
+      >
         <div className="pt-3 pb-2">{metadata}</div>
-      </details>
+      </Fold>
       <div className="hidden grid-cols-2 gap-2.5 border-t border-line-soft px-4 py-4 lg:grid lg:px-6">
         <Stat label="Activity" value={timeline.length} sub="persisted events" />
         <Stat
@@ -225,20 +231,15 @@ function IncidentSummary({
           tone={followUps.some((item) => !item.completed_at) ? 'warn' : 'ok'}
         />
       </div>
-      <details className="border-t border-line px-4 py-4 lg:px-6">
-        <summary className="cursor-pointer text-sm font-medium">
-          Update incident
-        </summary>
+      <Fold title="Update incident" className="border-t px-4 py-4">
         <div className="mt-3 flex flex-col gap-3">
-          <label className="text-sm">
-            Owner
+          <Labelled label="Owner">
             <Input
-              className="mt-1.5"
               value={owner}
               maxLength={512}
               onChange={(event) => onOwnerChange(event.target.value)}
             />
-          </label>
+          </Labelled>
           <Button
             variant="outline"
             disabled={pending || owner === (incident.owner ?? '')}
@@ -246,21 +247,19 @@ function IncidentSummary({
           >
             Save owner
           </Button>
-          <label className="text-sm">
-            Comment
+          <Labelled label="Comment">
             <Textarea
-              className="mt-1.5"
               rows={3}
               value={comment}
               onChange={(event) => onCommentChange(event.target.value)}
             />
-          </label>
+          </Labelled>
           <Button disabled={pending || !comment.trim()} onClick={onAddComment}>
             Add comment
           </Button>
           {error ? <Said tone="bad">{error}</Said> : null}
         </div>
-      </details>
+      </Fold>
     </SideList>
   )
 }
@@ -312,7 +311,7 @@ function ColumnHistory({
           />
         </div>
       ))}
-      <p className="m-0 text-sm text-muted-foreground">
+      <p className="m-0 text-[13px] text-muted-foreground">
         Branch schema decisions remain bound to source and target hashes. Merge
         requires checks, a fresh signature, and MFA.
       </p>
@@ -322,7 +321,7 @@ function ColumnHistory({
           env,
           branch: evidenceValue(timeline, ['source_ref', 'branch']),
         }}
-        className="text-sm"
+        className="text-[13px]"
       >
         Compare and resolve in Branches
       </Link>
@@ -386,7 +385,7 @@ function FreshnessInvestigation({
           ]}
         />
       </Card>
-      <p className="m-0 text-sm text-text-3">
+      <p className="m-0 text-[13px] text-text-3">
         Check ingestion failures against the freshness SLA before retrying. A
         recent success does not erase the original breach evidence.
       </p>
@@ -506,12 +505,12 @@ function IncidentInvestigation({
               no execution evidence was returned.
             </EmptyState>
           )}
-          <p className="m-0 text-sm text-text-3">
+          <p className="m-0 text-[13px] text-text-3">
             Query contributing data, then pin the completed execution to retain
             its statement and result identity without exposing rows to incident
             readers.
           </p>
-          <Link to="/query" search={{ env }} className="text-sm">
+          <Link to="/query" search={{ env }} className="text-[13px]">
             Open Query
           </Link>
         </>
@@ -524,7 +523,7 @@ function IncidentInvestigation({
               to="/pipelines/$jobName"
               params={{ jobName: job.id }}
               search={{ env }}
-              className="text-sm"
+              className="text-[13px]"
             >
               Open {job.id} in Jobs
             </Link>
@@ -549,7 +548,7 @@ function IncidentInvestigation({
             </Card>
           ))}
         {!timeline.some((event) => event.kind === 'query_evidence') ? (
-          <p className="m-0 text-sm text-muted-foreground">
+          <p className="m-0 text-[13px] text-muted-foreground">
             No completed query executions pinned.
           </p>
         ) : null}
@@ -643,14 +642,11 @@ function IncidentEventBody({ event }: { event: IncidentTimelineEvent }) {
   if (typeof event.payload.text === 'string') return event.payload.text
   if (typeof event.payload.comment === 'string') return event.payload.comment
   return (
-    <details>
-      <summary className="cursor-pointer text-xs text-muted-foreground">
-        View recorded evidence
-      </summary>
+    <Fold title="View recorded evidence">
       <pre className="mt-2 overflow-x-auto whitespace-pre-wrap rounded-lg bg-sunken p-3 text-xs">
         {payloadText(event.payload)}
       </pre>
-    </details>
+    </Fold>
   )
 }
 
@@ -665,7 +661,7 @@ function IncidentAssetLineage({
     <>
       {'asset' in investigation ? (
         <div className="space-y-4">
-          <p className="text-sm text-muted-foreground">
+          <p className="text-[13px] text-muted-foreground">
             Observed dependencies for this asset in {env}.
           </p>
           {[
@@ -696,7 +692,7 @@ function IncidentAssetLineage({
                   ))}
                 </ul>
               ) : (
-                <p className="text-sm text-muted-foreground">
+                <p className="text-[13px] text-muted-foreground">
                   No {String(label).toLowerCase()} assets returned.
                 </p>
               )}
@@ -903,7 +899,7 @@ export function IncidentDetail({
               className="flex flex-col gap-2 rounded-lg border border-border-card p-3"
             >
               {incident.effects.map((effect) => (
-                <p key={effect.id} className="m-0 text-sm">
+                <p key={effect.id} className="m-0 text-[13px]">
                   {effect.kind === 'pause'
                     ? 'Downstream pause'
                     : 'Notification'}{' '}
@@ -973,14 +969,14 @@ export function IncidentDetail({
                   {timeline.map((event) => (
                     <li key={event.id} className="relative pb-5 last:pb-0">
                       <span className="absolute top-1 -left-[24.5px] size-2 rounded-full bg-primary" />
-                      <div className="flex flex-wrap gap-x-2 text-sm">
+                      <div className="flex flex-wrap gap-x-2 text-[13px]">
                         <strong>{event.kind.replaceAll('_', ' ')}</strong>
                         <span className="text-muted-foreground">
                           {event.actor} · {formatDate(event.occurred_at)}
                         </span>
                       </div>
                       {payloadText(event.payload) ? (
-                        <div className="mt-2 text-sm leading-relaxed text-text-2">
+                        <div className="mt-2 text-[13px] leading-relaxed text-text-2">
                           <IncidentEventBody event={event} />
                         </div>
                       ) : null}
@@ -1027,7 +1023,7 @@ export function IncidentDetail({
                           run(() => changeFollowUp(item.id, checked === true))
                         }
                       />
-                      <span className="min-w-0 flex-1 text-sm">
+                      <span className="min-w-0 flex-1 text-[13px]">
                         <span
                           className={
                             item.completed_at
@@ -1047,7 +1043,7 @@ export function IncidentDetail({
                   ))}
                 </ul>
               ) : (
-                <p className="text-sm text-muted-foreground">
+                <p className="text-[13px] text-muted-foreground">
                   No follow-ups recorded.
                 </p>
               )}
@@ -1091,7 +1087,7 @@ export function IncidentDetail({
           {tab === 'snapshots' ? (
             <section className="space-y-3">
               <Heading level={2}>Iceberg snapshots</Heading>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-[13px] text-muted-foreground">
                 Inspect retained table versions and their recorded
                 materializations.
               </p>
@@ -1099,7 +1095,7 @@ export function IncidentDetail({
                 to="/assets/$assetId"
                 params={{ assetId: incident.asset_id }}
                 search={{ env, tab: 'history' }}
-                className="inline-flex items-center gap-2 text-sm"
+                className="inline-flex items-center gap-2 text-[13px]"
               >
                 <ExternalLinkIcon className="size-4" /> Open asset snapshots
               </Link>

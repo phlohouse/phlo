@@ -9,7 +9,7 @@ import {
   runStagingChecks,
   stagingChecksPassed,
 } from '@/lib/data/api/staging'
-import { Eyebrow, PageBody, PageHeader } from '@/components/phlo/page'
+import { PageBody, PageHeader } from '@/components/phlo/page'
 import { KpiCard } from '@/components/phlo/kpi'
 import { EmptyState } from '@/components/phlo/states'
 import { Mono } from '@/components/phlo/status'
@@ -262,7 +262,9 @@ function StagingOverview({
               <span className="text-[13px] text-muted-foreground">
                 Each promotion is checked, confirmed and signed
               </span>
-              <Eyebrow className="ml-auto">Candidate</Eyebrow>
+              <Heading level={3} size="label" className="ml-auto">
+                Candidate
+              </Heading>
               <Mono className="max-w-full truncate text-xs">{candidateId}</Mono>
             </div>
             <FactGrid
@@ -351,7 +353,7 @@ function StagingOverview({
                   {checks.items.map((item) => (
                     <li
                       key={item.name}
-                      className="border-t border-line-soft py-2 text-sm"
+                      className="border-t border-line-soft py-2 text-[13px]"
                     >
                       <Badge
                         variant={
@@ -381,7 +383,7 @@ function StagingOverview({
                   {candidate.check_readiness.map((item) => (
                     <li
                       key={item.name}
-                      className="border-t border-line-soft py-2 text-sm"
+                      className="border-t border-line-soft py-2 text-[13px]"
                     >
                       <Badge variant={checkStatusVariant(item.status)}>
                         {item.status.replaceAll('_', ' ')}
@@ -454,7 +456,7 @@ function StagingOverview({
               ]}
             />
           ) : (
-            <p className="mb-0 text-sm text-muted-foreground">
+            <p className="mb-0 text-[13px] text-muted-foreground">
               No promotion operations are recorded.
             </p>
           )}
@@ -650,7 +652,7 @@ function Inventory({
             {items.map((item) => (
               <li
                 key={`${item.note}:${item.name}`}
-                className="flex gap-2 border-t border-line-soft py-2 text-sm"
+                className="flex gap-2 border-t border-line-soft py-2 text-[13px]"
               >
                 <Badge variant="outline">{item.note}</Badge>
                 <Mono className="break-all text-xs">{item.name}</Mono>
@@ -659,7 +661,7 @@ function Inventory({
           </ul>
         </div>
       ) : (
-        <p className="mb-0 text-sm text-muted-foreground">{empty}</p>
+        <p className="mb-0 text-[13px] text-muted-foreground">{empty}</p>
       )}
     </Card>
   )

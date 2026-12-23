@@ -55,15 +55,22 @@ export function Said({
 export function Notice({
   tone = 'info',
   as = 'div',
+  strip = false,
   className,
   ...props
-}: SaidProps) {
+}: SaidProps & {
+  /** Runs from edge to edge, above or below what it is about. */
+  strip?: boolean
+}) {
   const Tag = as as 'div'
   return isSaid(props.children) ? (
     <Tag
       role={tone === 'bad' ? 'alert' : 'status'}
       className={cn(
-        'm-0 rounded-lg px-3 py-2 text-[13px] leading-normal [overflow-wrap:anywhere]',
+        'm-0 text-[13px] leading-normal [overflow-wrap:anywhere]',
+        strip
+          ? 'shrink-0 border-y border-line px-4 py-2 lg:px-5'
+          : 'rounded-lg px-3 py-2',
         boxes[tone],
         className,
       )}

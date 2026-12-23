@@ -283,7 +283,9 @@ function ReasonRow({
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line py-3.5 first:border-t-0">
       <ReasonTile kind={reason.kind} fixed={fixed} />
       <div className="min-w-0 flex-1 basis-[220px]">
-        <div className="text-sm font-medium break-words">{reason.title}</div>
+        <div className="text-[13px] font-medium break-words">
+          {reason.title}
+        </div>
         <div className="text-[12.5px] text-muted-foreground">
           {fixed
             ? `Working again since. It first failed at ${since}.`

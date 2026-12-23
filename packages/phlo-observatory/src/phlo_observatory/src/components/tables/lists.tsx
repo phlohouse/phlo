@@ -150,7 +150,7 @@ export function ListButton({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-[420px]">
           <DialogHeader>
-            <DialogTitle className="text-sm font-medium">
+            <DialogTitle className="text-[13px] font-medium">
               Your lists
             </DialogTitle>
             <DialogDescription>
@@ -196,7 +196,7 @@ export function ListActions({
             }}
           >
             <DialogHeader>
-              <DialogTitle className="text-sm font-medium">
+              <DialogTitle className="text-[13px] font-medium">
                 {list.name}
               </DialogTitle>
               <DialogDescription>

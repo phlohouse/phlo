@@ -1,11 +1,12 @@
 /** Shows the Phlo Transform workspace declared by the active transform provider. */
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { SparklesIcon } from 'lucide-react'
+import { Heading } from '@/components/ui/heading'
 import { TransformEditor } from '@/components/transform/editor'
 import { TransformSourceView } from '@/components/transform/source-view'
 import { transformSearchSchema } from '@/components/transform/search'
 import { getTransformWorkspace } from '@/lib/data/api/transform'
-import { Eyebrow, PageBody, PageHeader } from '@/components/phlo/page'
+import { PageBody, PageHeader } from '@/components/phlo/page'
 import { EmptyState } from '@/components/phlo/states'
 import { Mono } from '@/components/phlo/status'
 import { Stat } from '@/components/phlo/kpi'
@@ -276,7 +277,9 @@ function TransformPage() {
           className="flex flex-col gap-2.5"
         >
           <div className="flex items-baseline gap-2">
-            <Eyebrow>Models</Eyebrow>
+            <Heading level={3} size="label">
+              Models
+            </Heading>
             <span className="text-xs text-muted-foreground">
               {data.model_count} compiled{' '}
               {data.model_count === 1 ? 'model' : 'models'} · versions are
@@ -297,7 +300,9 @@ function TransformPage() {
             className="flex flex-col gap-2.5"
           >
             <div className="flex items-baseline gap-2">
-              <Eyebrow>Tests</Eyebrow>
+              <Heading level={3} size="label">
+                Tests
+              </Heading>
               <span className="text-xs text-muted-foreground">
                 {data.test_count} blocking asset checks
               </span>
@@ -336,7 +341,9 @@ function TransformPage() {
             aria-label="Transform sources"
             className="flex flex-col gap-2.5"
           >
-            <Eyebrow>Sources</Eyebrow>
+            <Heading level={3} size="label">
+              Sources
+            </Heading>
             <div className="flex flex-col gap-1.5 rounded-lg border border-line px-3 py-2.5">
               {sources.length ? (
                 sources.map((source) => (

@@ -3,6 +3,9 @@ import { AlertTriangleIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Heading } from '@/components/ui/heading'
 import { Input } from '@/components/ui/input'
+import { Fold } from '@/components/ui/fold'
+import { Labelled } from '@/components/ui/field'
+import { Notice } from '@/components/ui/notice'
 import type { CsvUpload, UploadColumn } from '@/lib/data/api/uploads'
 
 type ColumnProfile = NonNullable<CsvUpload['column_assistance']>[number]
@@ -76,8 +79,8 @@ function DateAssistance({
   const dates = profile.dates!
   const selected = column.type === 'date' ? column.date_format : null
   return (
-    <div className="min-w-0 space-y-3 rounded-xl border border-warn-line bg-warn-wash p-3 text-warn-ink">
-      <p className="flex items-start gap-2 text-sm">
+    <Notice tone="warn" className="min-w-0 space-y-3">
+      <p className="flex items-start gap-2 text-[13px]">
         <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
         <span>
           <code>{profile.column}</code> contains{' '}
@@ -150,7 +153,7 @@ function DateAssistance({
           ))}
         </ul>
       ) : null}
-    </div>
+    </Notice>
   )
 }
 function derivedNames(column: UploadColumn, columns: Array<UploadColumn>) {
@@ -190,8 +193,8 @@ function QualifierAssistance({
   const found = profile.qualifiers!
   const suggested = column.qualifiers ?? derivedNames(column, columns)
   return (
-    <div className="min-w-0 space-y-3 rounded-xl border border-warn-line bg-warn-wash p-3 text-warn-ink">
-      <p className="flex items-start gap-2 text-sm">
+    <Notice tone="warn" className="min-w-0 space-y-3">
+      <p className="flex items-start gap-2 text-[13px]">
         <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
         <span>
           <code>{profile.column}</code> has {found.numbers.toLocaleString()}{' '}
@@ -234,13 +237,9 @@ function QualifierAssistance({
             a null value and a flag. The original text stays in{' '}
             <code>{column.name}</code>; other text raises a validation error.
           </p>
-          <details className="min-w-0">
-            <summary className="cursor-pointer text-xs font-medium">
-              Edit derived column names
-            </summary>
+          <Fold title="Edit derived column names">
             <div className="mt-2 grid min-w-0 gap-2 sm:grid-cols-2">
-              <label className="min-w-0 space-y-1 text-xs">
-                Numeric column
+              <Labelled label="Numeric column">
                 <Input
                   aria-label={`Numeric column for ${profile.column}`}
                   value={column.qualifiers.value_name}
@@ -255,9 +254,8 @@ function QualifierAssistance({
                   }
                   className="w-full min-w-0 font-mono"
                 />
-              </label>
-              <label className="min-w-0 space-y-1 text-xs">
-                Flag column
+              </Labelled>
+              <Labelled label="Flag column">
                 <Input
                   aria-label={`Flag column for ${profile.column}`}
                   value={column.qualifiers.flag_name}
@@ -272,11 +270,11 @@ function QualifierAssistance({
                   }
                   className="w-full min-w-0 font-mono"
                 />
-              </label>
+              </Labelled>
             </div>
-          </details>
+          </Fold>
         </>
       ) : null}
-    </div>
+    </Notice>
   )
 }

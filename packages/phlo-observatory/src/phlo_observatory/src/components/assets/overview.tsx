@@ -18,7 +18,6 @@ import { cn } from '@/lib/utils'
 import { are, counted, number, tableName, teamName } from '@/lib/words'
 import { ExactRowCount } from '@/components/assets/exact-count'
 import { HiddenNotice, SampleRows } from '@/components/assets/rows'
-import { Eyebrow } from '@/components/phlo/page'
 import { Dot, LayerSwatch, Mono } from '@/components/phlo/status'
 import { Skeleton } from '@/components/ui/separator'
 import { Heading } from '@/components/ui/heading'
@@ -104,7 +103,7 @@ function Answer({
       <Heading level={2} size="label">
         {question}
       </Heading>
-      <div className="flex items-center gap-2 text-sm font-medium">
+      <div className="flex items-center gap-2 text-[13px] font-medium">
         <Dot tone={fact.tone} className="shrink-0" />
         <span className="min-w-0 [overflow-wrap:anywhere]">{fact.words}</span>
       </div>
@@ -195,7 +194,9 @@ export function OverviewTab({
         <Owner about={about} />
         <section className="flex flex-col gap-1.5">
           <div className="flex items-baseline justify-between gap-2">
-            <Eyebrow>Checks</Eyebrow>
+            <Heading level={3} size="label">
+              Checks
+            </Heading>
             {onAddCheck ? (
               <Button variant="link" onClick={onAddCheck}>
                 Add a check
@@ -215,7 +216,9 @@ export function OverviewTab({
         <Files env={env} files={extras.files} />
         <WhoCanSee asset={asset} extras={extras} env={env} />
         <section className="flex flex-col gap-2.5">
-          <Eyebrow>Details</Eyebrow>
+          <Heading level={3} size="label">
+            Details
+          </Heading>
           <Details
             asset={asset}
             loaded={about.table.state !== 'never_loaded'}
@@ -480,7 +483,9 @@ function Card({
 function Owner({ about: { table } }: { about: TableAbout }) {
   return (
     <section className="flex flex-col gap-1.5">
-      <Eyebrow>Owner</Eyebrow>
+      <Heading level={3} size="label">
+        Owner
+      </Heading>
       {table.owned ? (
         <p className="m-0 text-[13px]">{teamName(table.team)}</p>
       ) : (
@@ -559,7 +564,9 @@ function Files({ env, files }: { env: Env; files: OverviewExtras['files'] }) {
         {({ value: table }) =>
           table ? (
             <section className="flex flex-col gap-1.5 text-[13px]">
-              <Eyebrow>Its files</Eyebrow>
+              <Heading level={3} size="label">
+                Its files
+              </Heading>
               <Link
                 to="/file-tables/$table/keep"
                 params={{ table }}
@@ -601,7 +608,9 @@ function WhoCanSee({
   if (!extras.access) return null
   return (
     <section className="flex flex-col gap-1.5">
-      <Eyebrow>Who can see it</Eyebrow>
+      <Heading level={3} size="label">
+        Who can see it
+      </Heading>
       <Ready from={extras.access} lines={1}>
         {({ value, error }) => {
           if (!value) return <Trouble>{error}</Trouble>

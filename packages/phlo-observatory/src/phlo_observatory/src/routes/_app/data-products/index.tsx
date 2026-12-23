@@ -1,7 +1,7 @@
 /** Lists actual draft product declarations, never table aliases or simulated shares. */
 import * as React from 'react'
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
-import { PlusIcon, SearchIcon } from 'lucide-react'
+import { PlusIcon } from 'lucide-react'
 import { z } from 'zod'
 import { SidePanel } from '@/components/ui/side'
 import { Heading } from '@/components/ui/heading'
@@ -11,7 +11,7 @@ import { NewProduct } from '@/components/data-products/new-product'
 import { PageHeader } from '@/components/phlo/page'
 import { ActionButton } from '@/components/phlo/action-button'
 import { Badge } from '@/components/ui/badge'
-import { Input } from '@/components/ui/input'
+import { SearchInput } from '@/components/ui/input'
 
 export const Route = createFileRoute('/_app/data-products/')({
   validateSearch: z.object({ archived: z.boolean().default(false) }),
@@ -95,15 +95,12 @@ function ProductsPage() {
               }}
             />
           ) : null}
-          <label className="flex items-center gap-2">
-            <SearchIcon className="size-4 text-muted-foreground" />
-            <span className="sr-only">Find a product, Dataset or owner</span>
-            <Input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Find a product, Dataset or owner"
-            />
-          </label>
+          <SearchInput
+            aria-label="Find a product, Dataset or owner"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Find a product, Dataset or owner"
+          />
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {filtered.map((product) => (
               <Link
@@ -136,7 +133,7 @@ function ProductsPage() {
             ))}
           </div>
           {!filtered.length ? (
-            <p className="rounded-xl border border-line p-6 text-sm text-muted-foreground">
+            <p className="rounded-xl border border-line p-6 text-[13px] text-muted-foreground">
               {data.items.length
                 ? 'No products match this search.'
                 : 'No data products declared in this environment. Create a draft collection from the actual asset inventory.'}

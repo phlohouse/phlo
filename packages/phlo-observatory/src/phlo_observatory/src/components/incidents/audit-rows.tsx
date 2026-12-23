@@ -181,7 +181,7 @@ function AuditRowsResult({
   if (!result) return null
   if (!result.rows.length)
     return (
-      <p className="rounded-lg border border-line p-4 text-sm">
+      <p className="rounded-lg border border-line p-4 text-[13px]">
         No rows currently fail this predicate. The original incident evidence
         remains unchanged.
       </p>

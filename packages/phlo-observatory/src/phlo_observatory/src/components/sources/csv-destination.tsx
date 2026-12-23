@@ -18,6 +18,8 @@ import { Input } from '@/components/ui/input'
 import { CheckLine } from '@/components/ui/checkbox'
 import { FactGrid } from '@/components/ui/facts'
 import { Mono } from '@/components/phlo/status'
+import { Labelled } from '@/components/ui/field'
+import { Fold } from '@/components/ui/fold'
 import type { Column } from '@/components/ui/table'
 import type {
   UploadCandidate,
@@ -261,7 +263,7 @@ function CandidateStage({
   if (isLoaded(receipt) && receipt)
     return (
       <div className="space-y-2">
-        <p className="text-sm">
+        <p className="text-[13px]">
           <strong>{receipt.row_count?.toLocaleString()} actual rows</strong> in{' '}
           <span className="break-all font-mono">{receipt.relation}</span>.
         </p>
@@ -298,13 +300,12 @@ function DestinationSetup({
   const { table, setTable, busy, receipt, action } = state
   return (
     <div className="space-y-4">
-      <p className="max-w-prose text-sm text-muted-foreground">
+      <p className="max-w-prose text-[13px] text-muted-foreground">
         Prepare a new bronze table on a separate candidate branch. Your saved
         column review will be locked for this load. The base reference stays
         separate; nothing is scheduled or merged.
       </p>
-      <label className="block max-w-lg space-y-1.5 text-sm">
-        <span>New table in bronze</span>
+      <Labelled label="New table in bronze" className="max-w-lg">
         <Input
           aria-label="New bronze table"
           value={table}
@@ -313,7 +314,7 @@ function DestinationSetup({
           pattern="[a-z][a-z0-9_]{0,62}"
           className="w-full font-mono"
         />
-      </label>
+      </Labelled>
       <ActionButton
         operation="v1_csv_destination"
         disabled={!valid || busy || !/^[a-z][a-z0-9_]{0,62}$/.test(table)}
@@ -333,7 +334,7 @@ function DestinationSetup({
         {busy ? 'Preparing…' : 'Prepare candidate destination'}
       </ActionButton>
       {!valid ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-[13px] text-muted-foreground">
           Save a valid column review before preparing a destination.
         </p>
       ) : null}
@@ -343,7 +344,7 @@ function DestinationSetup({
 
 function BaseReference({ receipt }: { receipt: UploadCandidate }) {
   return (
-    <p className="text-sm text-muted-foreground">
+    <p className="text-[13px] text-muted-foreground">
       Base reference {receipt.base_ref}{' '}
       {receipt.main_unchanged === true
         ? 'is unchanged from preparation.'
@@ -388,12 +389,12 @@ function CandidateProgress({
           Check its status to read the candidate rows after the run succeeds.
         </Said>
       ) : receipt.status === 'failed' ? (
-        <p className="max-w-prose text-sm text-bad-ink">
+        <p className="max-w-prose text-[13px] text-bad-ink">
           The previous run failed. Prepare a new verified plan, then confirm the
           retry. No retry starts automatically.
         </p>
       ) : (
-        <p className="max-w-prose text-sm text-muted-foreground">
+        <p className="max-w-prose text-[13px] text-muted-foreground">
           {receipt.plan_hash
             ? 'The load plan is ready for your confirmation.'
             : 'The destination is prepared. Estimate the one-off load before confirming it.'}{' '}
@@ -409,7 +410,7 @@ function CandidateProgress({
         action={action}
       />
       {receipt.status === 'planned' && receipt.plan_hash ? (
-        <p className="text-sm">
+        <p className="text-[13px]">
           One unpartitioned asset
           {upload.row_count !== null
             ? ` · ${upload.row_count.toLocaleString()} reviewed source rows`
@@ -417,7 +418,7 @@ function CandidateProgress({
         </p>
       ) : null}
       {!valid && receipt.status === 'planned' ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-[13px] text-muted-foreground">
           Save a valid column review before confirming the load.
         </p>
       ) : null}
@@ -519,22 +520,16 @@ function CandidateEvidence({
   ]
   return (
     <div className="space-y-3 border-t border-line pt-4 text-xs">
-      <details>
-        <summary className="w-fit cursor-pointer rounded text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
-          Evidence
-        </summary>
+      <Fold title="Evidence">
         <FactGrid
           className="mt-4 sm:grid-cols-2"
           items={fields
             .filter(([, value]) => value !== null && value !== undefined)
             .map(([label, value]) => [label, <Mono>{value}</Mono>] as const)}
         />
-      </details>
+      </Fold>
       {receipt.attempts.length ? (
-        <details>
-          <summary className="w-fit cursor-pointer rounded text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
-            Prior attempts ({receipt.attempts.length})
-          </summary>
+        <Fold title={<>Prior attempts ({receipt.attempts.length})</>}>
           <ul className="mt-4 space-y-4">
             {receipt.attempts.map((attempt) => (
               <li key={attempt.run_id} className="space-y-2">
@@ -554,7 +549,7 @@ function CandidateEvidence({
               </li>
             ))}
           </ul>
-        </details>
+        </Fold>
       ) : null}
     </div>
   )
@@ -619,7 +614,7 @@ function CandidatePreview({
           )}
         />
       ) : (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-[13px] text-muted-foreground">
           No reviewed user columns are available in this preview. Show technical
           columns to inspect the returned fields.
         </p>

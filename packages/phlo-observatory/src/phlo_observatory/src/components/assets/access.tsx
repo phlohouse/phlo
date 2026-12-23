@@ -8,7 +8,6 @@ import {
   restrictedReaders,
 } from '@/lib/table-access'
 import { moment, useTimeZone } from '@/lib/time'
-import { Eyebrow } from '@/components/phlo/page'
 import { Mono } from '@/components/phlo/status'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -18,6 +17,7 @@ import { Heading } from '@/components/ui/heading'
 import { Notice } from '@/components/ui/notice'
 import { SidePanel } from '@/components/ui/side'
 import { Facts } from '@/components/ui/facts'
+import { Labelled } from '@/components/ui/field'
 import type { ColumnAccess } from '@/lib/table-access'
 import type {
   ApiAssetDetail,
@@ -56,7 +56,9 @@ function Surfaces({ data }: { data: TableAccess }) {
   )
   return (
     <div className="flex flex-col gap-3">
-      <Eyebrow>Where this holds</Eyebrow>
+      <Heading level={3} size="label">
+        Where this holds
+      </Heading>
       {enforcers.map((enforcer) => (
         <div
           key={enforcer.engine}
@@ -97,7 +99,7 @@ function Surfaces({ data }: { data: TableAccess }) {
         </span>
       ) : null}
       {data.unenforced_engines.length ? (
-        <div className="flex flex-col gap-1.5 rounded-[10px] bg-warn-soft p-3 text-[12.5px] text-warn-ink">
+        <Notice tone="warn" className="flex flex-col gap-1.5">
           <span className="font-medium">Not hidden everywhere</span>
           <span>
             {data.unenforced_engines.join(', ')}{' '}
@@ -105,7 +107,7 @@ function Surfaces({ data }: { data: TableAccess }) {
             anything. Whoever reads this data there, such as from a published
             copy, sees all of it.
           </span>
-        </div>
+        </Notice>
       ) : null}
     </div>
   )
@@ -119,9 +121,10 @@ function UserCheck({ policy, data }: { policy: Policy; data: TableAccess }) {
   )
   return (
     <div className="flex flex-col gap-2.5">
-      <Eyebrow>See what one person gets</Eyebrow>
-      <label className="flex flex-col gap-1.5 text-[13px] text-muted-foreground">
-        <span>Their user name</span>
+      <Heading level={3} size="label">
+        See what one person gets
+      </Heading>
+      <Labelled label="Their user name">
         <Input
           value={user}
           onChange={(event) => setUser(event.target.value)}
@@ -129,7 +132,7 @@ function UserCheck({ policy, data }: { policy: Policy; data: TableAccess }) {
           className="max-w-[320px] font-mono"
           aria-label="Their user name"
         />
-      </label>
+      </Labelled>
       {name ? (
         <DataTable
           label={`What ${name} sees`}
@@ -273,7 +276,9 @@ function ColumnTable({ rows }: { rows: Array<ColumnAccess> }) {
 function RowFilter({ policy }: { policy: Policy }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <Eyebrow>Rows</Eyebrow>
+      <Heading level={3} size="label">
+        Rows
+      </Heading>
       {policy.row_filter ? (
         <span className="text-[13.5px]">
           Those people only see rows where{' '}
@@ -294,7 +299,9 @@ function RowFilter({ policy }: { policy: Policy }) {
 function PolicyUsers({ policy }: { policy: Policy }) {
   return (
     <div className="flex flex-col gap-2">
-      <Eyebrow>{policy.users ? 'Hidden from' : 'Who sees everything'}</Eyebrow>
+      <Heading level={3} size="label">
+        {policy.users ? 'Hidden from' : 'Who sees everything'}
+      </Heading>
       <div className="flex flex-wrap gap-1.5">
         {(policy.users ?? policy.except_users ?? []).map((user) => (
           <Badge key={user} variant="outline">
@@ -339,7 +346,9 @@ function AllowLists({ data }: { data: TableAccess }) {
     ) : null
   return (
     <div className="flex flex-col gap-2">
-      <Eyebrow>Who can read it at all</Eyebrow>
+      <Heading level={3} size="label">
+        Who can read it at all
+      </Heading>
       {group('Can read this table', data.allow_listed_readers)}
       {group('Cannot read this table', data.allow_listed_denied)}
       <span className="text-[12.5px] text-muted-foreground">
@@ -372,7 +381,9 @@ function Use({
       : 'Not known'
   return (
     <div className="flex flex-col gap-2">
-      <Eyebrow>How much it’s used</Eyebrow>
+      <Heading level={3} size="label">
+        How much it’s used
+      </Heading>
       <Facts
         keyWidth={150}
         className="text-[13px]"

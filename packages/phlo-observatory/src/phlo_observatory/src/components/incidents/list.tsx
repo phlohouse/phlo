@@ -1,10 +1,10 @@
 /** Filters and renders grouped incident records. */
 import { Link } from '@tanstack/react-router'
 import { CheckIcon, PlusIcon, XIcon } from 'lucide-react'
+import { Heading } from '@/components/ui/heading'
 import { shortIncidentId } from '@/lib/incident-id'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
-import { Eyebrow } from '@/components/phlo/page'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,6 +14,7 @@ import {
 import { DataTable, rowLinkClass } from '@/components/ui/table'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/select'
+import { Labelled } from '@/components/ui/field'
 import type { Column } from '@/components/ui/table'
 import type { IncidentRecord } from '@/lib/data/api/incidents'
 
@@ -209,7 +210,9 @@ export function IncidentGroup({
   return (
     <section className="flex flex-col gap-2.5 px-4 pt-4 lg:px-5">
       <div className="flex items-baseline gap-2">
-        <Eyebrow>{title}</Eyebrow>
+        <Heading level={3} size="label">
+          {title}
+        </Heading>
         {note ? (
           <span className="ml-auto text-[12.5px] text-muted-foreground">
             {note}
@@ -239,8 +242,7 @@ export function FilterSelect({
   onChange: (value?: string) => void
 }) {
   return (
-    <label className="flex items-center gap-2 text-[13px] text-muted-foreground">
-      <span>{label}</span>
+    <Labelled label={label} beside>
       <Select
         aria-label={label}
         size="sm"
@@ -252,6 +254,6 @@ export function FilterSelect({
           ...options.map((option) => ({ value: option, label: cap(option) })),
         ]}
       />
-    </label>
+    </Labelled>
   )
 }

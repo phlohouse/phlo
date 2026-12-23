@@ -13,6 +13,7 @@ import { axe } from 'vitest-axe'
 import { brokenFileTable, fileTable } from '@/lib/file-table.fixture'
 import { ReadFile } from '@/components/file-tables/read-file'
 import { Start } from '@/components/file-tables/start'
+import { choose } from '@/test/choose'
 import { Route as Ask } from './_app/file-tables/$table.ask'
 import { Route as Checks } from './_app/file-tables/$table.checks'
 import { Route as Fix } from './_app/file-tables/$table.fix'
@@ -310,11 +311,8 @@ describe('Checks', () => {
     )
     open(Checks, { file: fileTable() })
     await userEvent.click(button('Write your own'))
-    await userEvent.selectOptions(screen.getByLabelText('Column'), 'amount')
-    await userEvent.selectOptions(
-      screen.getByLabelText('What must be true'),
-      'maximum',
-    )
+    await choose('Column', 'amount')
+    await choose('What must be true', 'is never above')
     await userEvent.type(screen.getByLabelText('The number'), '250')
     await userEvent.click(button('Add it'))
     expect(await screen.findByText('1 row breaks it')).toBeTruthy()
@@ -337,10 +335,7 @@ describe('Keeping it up to date', () => {
   it('turns on the time that was chosen', async () => {
     const { container } = open(Keep, { page: page(fileTable()) })
     expect(await axe(container)).toHaveProperty('violations', [])
-    await userEvent.selectOptions(
-      screen.getByLabelText('Look for new files'),
-      'Every hour',
-    )
+    await choose('Look for new files', 'Every hour')
     await userEvent.click(button('Turn it on'))
     expect(api.saveFileTableSchedule).toHaveBeenCalledWith({
       data: { env: 'prod', table: 'orders', schedule: '0 * * * *' },

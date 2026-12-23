@@ -13,6 +13,8 @@ import { Input } from '@/components/ui/input'
 import { FactGrid } from '@/components/ui/facts'
 import { Mono } from '@/components/phlo/status'
 import { Select } from '@/components/ui/select'
+import { Labelled } from '@/components/ui/field'
+import { Fold } from '@/components/ui/fold'
 import type { LoadObservation, LoadsPage } from '@/lib/data/api/loads'
 
 function statusLabel(status: string) {
@@ -125,8 +127,7 @@ function PagedLoadsInventory({ initial }: { initial: LoadsPage }) {
     <div className="grid min-h-0 min-w-0 flex-1 overflow-y-auto xl:grid-cols-[minmax(0,1fr)_340px]">
       <section aria-label="Load inventory" className="min-w-0 space-y-4 p-5">
         <div className="flex flex-wrap items-end gap-3">
-          <label className="grid gap-1 text-xs text-muted-foreground">
-            Source
+          <Labelled label="Source">
             <Select
               aria-label="Source"
               value={source}
@@ -136,9 +137,8 @@ function PagedLoadsInventory({ initial }: { initial: LoadsPage }) {
                 ...sources.map((value) => ({ value, label: value })),
               ]}
             />
-          </label>
-          <label className="grid gap-1 text-xs text-muted-foreground">
-            Status
+          </Labelled>
+          <Labelled label="Status">
             <Select
               aria-label="Status"
               value={status}
@@ -151,15 +151,17 @@ function PagedLoadsInventory({ initial }: { initial: LoadsPage }) {
                 })),
               ]}
             />
-          </label>
-          <label className="grid min-w-0 flex-1 basis-48 gap-1 text-xs text-muted-foreground">
-            Find a file, table or run
+          </Labelled>
+          <Labelled
+            label="Find a file, table or run"
+            className="flex-1 basis-48"
+          >
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="min-w-0"
             />
-          </label>
+          </Labelled>
           <Button
             variant="outline"
             onClick={() => exportObservations(data, items, pages)}
@@ -251,7 +253,7 @@ function PagedLoadsInventory({ initial }: { initial: LoadsPage }) {
             ]}
           />
         ) : (
-          <p className="rounded-lg border border-line p-6 text-sm">
+          <p className="rounded-lg border border-line p-6 text-[13px]">
             No authorized observations match these filters.
           </p>
         )}
@@ -280,10 +282,7 @@ function PagedLoadsInventory({ initial }: { initial: LoadsPage }) {
           </Said>
         )}
         {error ? <Said tone="bad">{error}</Said> : null}
-        <details className="text-xs text-muted-foreground">
-          <summary className="cursor-pointer">
-            Evidence coverage and limits
-          </summary>
+        <Fold title="Evidence coverage and limits">
           <ul className="mt-3 list-disc space-y-2 pl-4">
             {data.limitations.map((text) => (
               <li key={text}>{text}</li>
@@ -292,13 +291,13 @@ function PagedLoadsInventory({ initial }: { initial: LoadsPage }) {
           <p className="mt-3">
             Inventory read at {new Date(data.observed_at).toLocaleString()}.
           </p>
-        </details>
+        </Fold>
       </section>
       <SidePanel from="xl" aria-label="Selected load evidence">
         {selected ? (
           <LoadEvidence item={selected} env={data.env} />
         ) : (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-[13px] text-muted-foreground">
             Choose an observation to inspect its recorded evidence.
           </p>
         )}

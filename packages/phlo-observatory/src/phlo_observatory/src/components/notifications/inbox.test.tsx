@@ -122,7 +122,7 @@ describe('notification inbox', () => {
     expect(getNotifications).toHaveBeenLastCalledWith({
       data: { env: 'sandbox', view: 'for_you', after: 'opaque+/cursor=' },
     })
-    fireEvent.click(screen.getByLabelText('Unread only'))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Unread only' }))
     await screen.findByText(/Newest incident activity/)
     expect(getNotifications).toHaveBeenLastCalledWith({
       data: { env: 'sandbox', view: 'for_you', unread_only: true },

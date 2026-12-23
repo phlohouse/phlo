@@ -13,7 +13,7 @@ import {
   signAndMerge,
   trialMerge,
 } from '@/lib/data/api/branches'
-import { Eyebrow, PageHeader } from '@/components/phlo/page'
+import { PageHeader } from '@/components/phlo/page'
 import { ActionGroup } from '@/components/ui/action-group'
 import { EmptyState } from '@/components/phlo/states'
 import { Mono } from '@/components/phlo/status'
@@ -30,6 +30,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { cn } from '@/lib/utils'
 import { Heading } from '@/components/ui/heading'
 import { Said } from '@/components/ui/notice'
+import { Fold } from '@/components/ui/fold'
+import { DataTable } from '@/components/ui/table'
+import { dayAndClock, useTimeZone } from '@/lib/time'
+import type { Column } from '@/components/ui/table'
 import type { BranchAction, BranchCheck } from '@/lib/data/api/branches'
 import type { Env } from '@/lib/data/types'
 
@@ -63,6 +67,42 @@ type BranchPage = Awaited<ReturnType<typeof getBranchesPage>>
 type Branch = BranchPage['branches'][number]
 type BranchDetail = Awaited<ReturnType<typeof getBranchDetail>>
 
+type BranchCommit = Awaited<
+  ReturnType<typeof getBranchDetail>
+>['commits']['items'][number]
+
+const commitColumns = (zone: string): ReadonlyArray<Column<BranchCommit>> => [
+  {
+    key: 'message',
+    head: 'What changed',
+    heads: true,
+    cell: (commit) => commit.message ?? 'No commit message',
+    title: (commit) => commit.message ?? undefined,
+  },
+  {
+    key: 'who',
+    head: 'Who',
+    width: '150px',
+    cell: (commit) => commit.author || commit.committer || 'Not recorded',
+  },
+  {
+    key: 'when',
+    head: 'When',
+    width: '170px',
+    cell: (commit) =>
+      commit.committed_at ? dayAndClock(commit.committed_at, zone) : 'Unknown',
+  },
+  {
+    key: 'hash',
+    head: 'Commit',
+    kind: 'code',
+    width: '130px',
+    cell: (commit) => commit.hash.slice(0, 12),
+    title: (commit) =>
+      `${commit.hash}, after ${commit.parent_hashes.join(', ') || 'nothing'}`,
+  },
+]
+
 function BranchReferences({
   data,
   env,
@@ -77,15 +117,12 @@ function BranchReferences({
       aria-label="References"
       className="shrink-0 border-b border-line p-3 lg:w-[340px] lg:overflow-y-auto lg:border-r lg:border-b-0"
     >
-      <details className="px-4 pt-1 pb-3 text-sm text-muted-foreground">
-        <summary className="cursor-pointer hover:text-foreground">
-          Which branches are shown?
-        </summary>
+      <Fold title="Which branches are shown?" className="px-4 pt-1 pb-3">
         <p className="mt-2 mb-0">
           The configured {env} reference and branches named {env}-*. Open the
           WAP tab for temporary staging references and their run observations.
         </p>
-      </details>
+      </Fold>
       {data.branches.map((branch) => (
         <Link
           key={branch.name}
@@ -110,7 +147,9 @@ function BranchReferences({
           </Mono>
         </Link>
       ))}
-      <Eyebrow className="px-4 pt-5">Tags</Eyebrow>
+      <Heading level={3} size="label" className="px-4 pt-5">
+        Tags
+      </Heading>
       {data.tags.map((tag) => (
         <div key={tag.name} className="flex flex-col px-4 py-2">
           <Mono>{tag.name}</Mono>
@@ -140,8 +179,11 @@ function BranchEvidence({
   env: Env
   after?: string
 }) {
+  const zone = useTimeZone()
   if (!detail)
-    return <p className="text-sm text-muted-foreground">Loading branch data…</p>
+    return (
+      <p className="text-[13px] text-muted-foreground">Loading branch data…</p>
+    )
   const baseIndex = detail.commits.items.findIndex(
     (commit) => commit.hash === detail.comparison.merge_base,
   )
@@ -178,8 +220,10 @@ function BranchEvidence({
       </div>
       <div className="grid gap-7 pt-3 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-3">
-          <Eyebrow>Comparison with {target.name}</Eyebrow>
-          <p className="text-sm">
+          <Heading level={3} size="label">
+            Comparison with {target.name}
+          </Heading>
+          <p className="text-[13px]">
             Ahead: {detail.comparison.ahead ?? 'unknown'} · Behind:{' '}
             {detail.comparison.behind ?? 'unknown'} · Merge base:{' '}
             <Mono>
@@ -195,41 +239,19 @@ function BranchEvidence({
             />
           ) : null}
         </div>
-        <div className="min-w-0 space-y-5">
-          <BranchTableChanges env={env} diff={detail.diff} />
-          <Eyebrow>Commit history</Eyebrow>
-          {detail.commits.items.length ? (
-            <div
-              aria-label="Commit history"
-              className="mt-2 overflow-hidden rounded-[10px] border border-border-card"
-            >
-              {detail.commits.items.map((commit) => (
-                <div
-                  key={commit.hash}
-                  data-commit-hash={commit.hash}
-                  className="grid min-w-0 gap-1 border-b border-line-soft px-3.5 py-3 last:border-0 sm:grid-cols-[112px_minmax(0,1fr)] sm:gap-x-3"
-                >
-                  <Mono className="block truncate text-xs text-branch">
-                    {commit.hash.slice(0, 12)}
-                  </Mono>
-                  <div className="min-w-0 break-words text-sm">
-                    {commit.message ?? 'No commit message'}
-                  </div>
-                  <div className="break-all text-xs text-muted-foreground sm:col-start-2">
-                    {commit.author ?? commit.committer ?? 'Unknown author'} ·{' '}
-                    {commit.committed_at ?? 'Unknown time'} · parents:{' '}
-                    {commit.parent_hashes.length
-                      ? commit.parent_hashes.join(', ')
-                      : 'none'}
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <EmptyState title="No commit history" className="mt-2">
-              No commits were returned.
-            </EmptyState>
-          )}
+        <BranchTableChanges env={env} diff={detail.diff} />
+        <div className="flex min-w-0 flex-col gap-3 lg:col-span-2">
+          <Heading level={3} size="label">
+            Commit history
+          </Heading>
+          <DataTable
+            label="Commit history"
+            rows={detail.commits.items}
+            rowKey={(commit) => commit.hash}
+            columns={commitColumns(zone)}
+            empty="No commits were returned."
+            stacks
+          />
           <nav aria-label="Commit history pages" className="mt-3 flex gap-3">
             {after ? (
               <Link

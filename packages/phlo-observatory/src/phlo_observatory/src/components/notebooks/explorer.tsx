@@ -278,7 +278,7 @@ export function NotebookExplorer({
       </nav>
       {reads.length ? (
         <div className="border-t border-line-soft pt-2.5">
-          <div className="px-2 pb-1.5 text-[11px] font-medium tracking-wide text-faint uppercase">
+          <div className="px-2 pb-1.5 text-[12.5px] text-muted-foreground">
             Tables this notebook reads
           </div>
           <ul className="flex flex-col gap-1">

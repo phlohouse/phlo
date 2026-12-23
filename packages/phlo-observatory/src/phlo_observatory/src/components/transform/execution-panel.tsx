@@ -23,6 +23,7 @@ import { DataTable } from '@/components/ui/table'
 import { Said } from '@/components/ui/notice'
 import { Button } from '@/components/ui/button'
 import { CheckLine } from '@/components/ui/checkbox'
+import { Fold } from '@/components/ui/fold'
 import type { Column } from '@/components/ui/table'
 import type {
   TransformCompilation,
@@ -284,14 +285,11 @@ function ExecutionEvidence({
         </p>
       ) : null}
       {diagnostics && report ? (
-        <details>
-          <summary className="cursor-pointer text-muted-foreground">
-            Native run events and model results
-          </summary>
+        <Fold title="Native run events and model results">
           <pre className="max-h-64 overflow-auto rounded-lg bg-background p-3 whitespace-pre-wrap">
             {JSON.stringify(report, null, 2)}
           </pre>
-        </details>
+        </Fold>
       ) : null}
     </div>
   )

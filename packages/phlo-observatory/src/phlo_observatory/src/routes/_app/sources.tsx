@@ -318,7 +318,7 @@ function SourcesPage() {
                   })}
                 </div>
               ) : (
-                <div className="rounded-xl border border-line p-6 text-sm text-muted-foreground">
+                <div className="rounded-xl border border-line p-6 text-[13px] text-muted-foreground">
                   No source or ingestion assets are registered in this
                   environment. Existing tables appear in{' '}
                   <Link to="/assets" search={{ env: data.env }}>

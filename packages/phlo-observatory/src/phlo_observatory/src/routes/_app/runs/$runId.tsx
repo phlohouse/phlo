@@ -33,6 +33,7 @@ import { DataTable } from '@/components/ui/table'
 import { Heading } from '@/components/ui/heading'
 import { Said } from '@/components/ui/notice'
 import { FactGrid } from '@/components/ui/facts'
+import { Fold } from '@/components/ui/fold'
 import type { RunStory } from '@/lib/data/api/activity'
 import type { Env } from '@/lib/data/types'
 
@@ -227,16 +228,13 @@ function Fixes({ env, story }: { env: Env; story: RunStory }) {
           </p>
         ) : null}
         {probably.length ? (
-          <details className="text-[12.5px] text-text-2">
-            <summary className="cursor-pointer">
-              What else was different
-            </summary>
+          <Fold title="What else was different">
             <ul className="mt-1 mb-0 pl-5">
               {probably.map((guess) => (
                 <li key={guess}>{guess}</li>
               ))}
             </ul>
-          </details>
+          </Fold>
         ) : null}
       </Panel>
       {(fixes.length
@@ -516,7 +514,7 @@ function CancelButton({ env, story }: { env: Env; story: RunStory }) {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-[440px]">
           <DialogHeader>
-            <DialogTitle className="text-sm font-medium">
+            <DialogTitle className="text-[13px] font-medium">
               Cancel this run?
             </DialogTitle>
           </DialogHeader>

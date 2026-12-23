@@ -38,7 +38,7 @@ export function EmptyState({
       <span className="inline-flex size-[22px] items-center justify-center rounded-md bg-soft text-muted-foreground">
         {icon ?? <CircleCheckIcon className="size-3" />}
       </span>
-      <div className="text-sm font-medium">{title}</div>
+      <div className="text-[13px] font-medium">{title}</div>
       {children ? (
         <div className="max-w-sm text-[12.5px] text-muted-foreground">
           {children}
@@ -57,10 +57,10 @@ function SlowNote() {
     return () => clearTimeout(timer)
   }, [])
   return slow ? (
-    <p className="flex items-center gap-2.5 rounded-[10px] bg-info-soft px-4 py-3 text-[13px]">
+    <Notice tone="info" className="flex items-center gap-2.5">
       <HourglassIcon className="size-4 shrink-0" aria-hidden />
       This is slower than usual. You can carry on: the menu still works.
-    </p>
+    </Notice>
   ) : null
 }
 
@@ -132,11 +132,11 @@ export function PanelUnavailable({
   const router = useRouter()
   const [retrying, setRetrying] = React.useState(false)
   return (
-    <Notice tone="warn">
-      <div className="font-medium">
+    <Notice tone="warn" className="grid justify-items-start gap-1.5 py-3">
+      <div className="font-medium first-letter:uppercase">
         {title} {status}
       </div>
-      <p className="text-xs whitespace-pre-wrap">{message}</p>
+      <p className="m-0 whitespace-pre-wrap">{message}</p>
       <Button
         variant="outline"
         size="sm"

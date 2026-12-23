@@ -24,6 +24,8 @@ import { Heading } from '@/components/ui/heading'
 import { SidePanel } from '@/components/ui/side'
 import { FactGrid } from '@/components/ui/facts'
 import { Mono } from '@/components/phlo/status'
+import { Fold } from '@/components/ui/fold'
+import { Labelled } from '@/components/ui/field'
 import type { Column } from '@/components/ui/table'
 import type { CsvUpload, UploadColumn } from '@/lib/data/api/uploads'
 
@@ -202,10 +204,7 @@ export function CsvUploadReview({
                   busy={busy}
                   onChange={update}
                 />
-                <details className="min-w-0 max-w-full rounded-lg border border-line">
-                  <summary className="cursor-pointer px-3 py-2 text-xs font-medium hover:bg-raised">
-                    Edit all columns
-                  </summary>
+                <Fold title="Edit all columns" framed className="max-w-full">
                   <DataTable
                     label="Column choices"
                     frameless
@@ -285,7 +284,7 @@ export function CsvUploadReview({
                       },
                     ]}
                   />
-                </details>
+                </Fold>
                 <UploadValidationErrors upload={upload} />
                 <UploadPreview upload={upload} />
                 <CsvDestination env={env} upload={upload} dirty={dirty} />
@@ -545,8 +544,10 @@ function RetainCsvForm({
       }}
     >
       <FileSpreadsheetIcon className="size-5 text-muted-foreground" />
-      <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-sm">
-        <span>{upload ? 'Replace retained file' : 'Choose a CSV file'}</span>
+      <Labelled
+        label={upload ? 'Replace retained file' : 'Choose a CSV file'}
+        className="flex-1"
+      >
         <FileInput
           shown
           name="file"
@@ -554,7 +555,7 @@ function RetainCsvForm({
           required
           disabled={busy}
         />
-      </label>
+      </Labelled>
       <ActionButton operation="v1_csv_upload" type="submit" disabled={busy}>
         {busy ? 'Working…' : upload ? 'Retain replacement' : 'Retain file'}
       </ActionButton>

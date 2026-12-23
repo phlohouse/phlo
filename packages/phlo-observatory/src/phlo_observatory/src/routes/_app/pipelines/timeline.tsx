@@ -11,7 +11,7 @@ import { z } from 'zod'
 import { Heading } from '@/components/ui/heading'
 import { SidePanel } from '@/components/ui/side'
 import { getRunTimeline } from '@/lib/data/api/pipelines'
-import { Eyebrow, PageHeader } from '@/components/phlo/page'
+import { PageHeader } from '@/components/phlo/page'
 import { EmptyState } from '@/components/phlo/states'
 import {
   ViewSwitch,
@@ -274,7 +274,9 @@ function TimelinePage() {
           </div>
         </section>
         <SidePanel aria-labelledby="patterns-h" className="lg:w-[300px]">
-          <Eyebrow id="patterns-h">Patterns across jobs</Eyebrow>
+          <Heading level={3} size="label" id="patterns-h">
+            Patterns across jobs
+          </Heading>
           {correlations.map((group) => (
             <div
               key={`${group.source}:${group.runs[0].run_id}`}
@@ -304,7 +306,9 @@ function TimelinePage() {
               No coincident cross-job failures with a declared common source.
             </p>
           ) : null}
-          <Eyebrow>History coverage</Eyebrow>
+          <Heading level={3} size="label">
+            History coverage
+          </Heading>
           <p className="m-0">
             {inRange.length} recorded runs in this range, from {runs.length}{' '}
             paginated environment-scoped records.

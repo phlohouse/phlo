@@ -48,7 +48,7 @@ export function FactPanel({
           label
         )}
       </Heading>
-      <div className="text-sm font-medium break-words">{fact}</div>
+      <div className="text-[13px] font-medium break-words">{fact}</div>
       {children}
     </Panel>
   )

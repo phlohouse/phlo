@@ -1,9 +1,9 @@
 /** Draws what a table is built from and what uses it, one step to each side. */
 import { Link, useNavigate } from '@tanstack/react-router'
+import { Heading } from '@/components/ui/heading'
 import { useTimeZone } from '@/lib/time'
 import { are, counted } from '@/lib/words'
 import { MapDrawing } from '@/components/tables/map'
-import { Eyebrow } from '@/components/phlo/page'
 import type { ApiAssetDetail } from '@/lib/data/api/assets'
 import type { TableMap } from '@/lib/data/api/tables'
 import type { Env } from '@/lib/data/types'
@@ -59,7 +59,9 @@ export function WhereFromTab({
       />
       {reports.length ? (
         <section className="flex flex-col gap-1.5">
-          <Eyebrow>Reports made from it</Eyebrow>
+          <Heading level={3} size="label">
+            Reports made from it
+          </Heading>
           <ul className="m-0 list-none p-0 text-[13px]">
             {reports.map((report) => (
               <li

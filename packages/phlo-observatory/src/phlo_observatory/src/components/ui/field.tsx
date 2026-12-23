@@ -65,4 +65,34 @@ function Label({ className, ...props }: React.ComponentProps<'label'>) {
   )
 }
 
-export { Field, FieldLabel, FieldDescription, Label }
+/** The name of a control, and the control: above it, or beside it in a toolbar. */
+function Labelled({
+  label,
+  beside = false,
+  className,
+  children,
+  ...props
+}: React.ComponentProps<'label'> & {
+  label: React.ReactNode
+  beside?: boolean
+}) {
+  return (
+    // reason: Its children hold the control.
+
+    <label
+      className={cn(
+        'flex min-w-0 text-[13px]',
+        beside
+          ? 'items-center gap-2 text-muted-foreground'
+          : 'flex-col gap-1.5 text-foreground',
+        className,
+      )}
+      {...props}
+    >
+      <span>{label}</span>
+      {children}
+    </label>
+  )
+}
+
+export { Labelled, Field, FieldLabel, FieldDescription, Label }

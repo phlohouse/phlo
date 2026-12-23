@@ -14,13 +14,14 @@ import { PageSkeleton, RouteError } from '@/components/phlo/states'
 import { Badge } from '@/components/ui/badge'
 import { ActionButton } from '@/components/phlo/action-button'
 import { DataTable } from '@/components/ui/table'
-import { SideList } from '@/components/ui/side'
+import { SideList, SidePanel } from '@/components/ui/side'
 import { Heading } from '@/components/ui/heading'
 import { Said } from '@/components/ui/notice'
 import { Button } from '@/components/ui/button'
 import { CheckLine } from '@/components/ui/checkbox'
 import { SearchInput } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/toggle-group'
+import { Fold } from '@/components/ui/fold'
 import type { SemanticCatalog } from '@/lib/data/api/semantic'
 import type { MetricModel } from '@/lib/data/api/metrics'
 
@@ -212,7 +213,7 @@ function MetricsPage() {
               </Button>
             ))}
             {!models.length ? (
-              <p className="px-2 text-sm text-muted-foreground">
+              <p className="px-2 text-[13px] text-muted-foreground">
                 No draft models yet. Create a model from an observed asset.
               </p>
             ) : null}
@@ -238,7 +239,7 @@ function MetricsPage() {
               className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto"
             >
               <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
-                <span className="text-sm">All metrics · {count}</span>
+                <span className="text-[13px]">All metrics · {count}</span>
                 <SearchInput
                   aria-label="Find a metric"
                   placeholder="Find a metric or model"
@@ -328,7 +329,7 @@ function MetricDefinitionView({
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto xl:flex-row">
       <section aria-label="Model definition" className="min-w-0 flex-1 p-5">
-        <p className="mb-5 mt-0 text-sm leading-relaxed text-text-2">
+        <p className="mb-5 mt-0 text-[13px] leading-relaxed text-text-2">
           {model.description}
         </p>
         <div className="mb-6 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -375,21 +376,18 @@ function MetricDefinitionView({
           Default time dimension: {model.time_dimension ?? 'None'}. Updated{' '}
           {new Date(model.updated_at).toLocaleString()}.
         </p>
-        <details className="mt-5">
-          <summary className="cursor-pointer text-xs text-link">
-            Definition JSON
-          </summary>
+        <Fold title="Definition JSON" className="mt-5">
           <pre className="overflow-auto rounded-lg bg-background p-4 font-mono text-xs">
             {JSON.stringify(model, null, 2)}
           </pre>
-        </details>
+        </Fold>
       </section>
       {model.status === 'archived' ? (
-        <aside className="p-5 text-sm text-muted-foreground">
+        <SidePanel className="lg:w-[320px]">
           Archived definition retained for review and export. Restore it before
           editing or running a preview. No historical revision snapshots or
           publication are implied.
-        </aside>
+        </SidePanel>
       ) : (
         <MetricModelPreview model={model} env={env} />
       )}
@@ -452,7 +450,7 @@ function SemanticPage({
       ) : semantic.catalog?.configured ? (
         <SemanticLayerView key={env} catalog={semantic.catalog} env={env} />
       ) : (
-        <p className="m-5 max-w-2xl text-sm text-muted-foreground">
+        <p className="m-5 max-w-2xl text-[13px] text-muted-foreground">
           This project has no semantic layer yet. Define semantic models and
           metrics in <code>semantic/*.yml</code> in the project; the phlo API,
           the Query page, notebooks and BI tools then compute them the same way.

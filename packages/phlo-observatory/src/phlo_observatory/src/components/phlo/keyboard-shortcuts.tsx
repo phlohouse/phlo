@@ -113,7 +113,7 @@ export function KeyboardShortcuts({ env }: { env: Env }) {
       >
         <DialogContent className="max-w-[760px]">
           <DialogHeader className="flex-row items-center justify-between gap-4">
-            <DialogTitle className="text-sm font-medium">
+            <DialogTitle className="text-[13px] font-medium">
               Keyboard shortcuts
             </DialogTitle>
             <Input

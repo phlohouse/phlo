@@ -12,6 +12,8 @@ import { Said } from '@/components/ui/notice'
 import { CheckLine, Checkbox } from '@/components/ui/checkbox'
 import { Select } from '@/components/ui/select'
 import { Input, Textarea } from '@/components/ui/input'
+import { Labelled } from '@/components/ui/field'
+import { Fold } from '@/components/ui/fold'
 import type { SemanticCatalog, SemanticResult } from '@/lib/data/api/semantic'
 
 const GRAINS = ['', 'day', 'week', 'month', 'quarter', 'year'] as const
@@ -210,15 +212,14 @@ export function SemanticLayerView({
               </span>
             ))}
             {!usable.length ? (
-              <span className="text-sm text-muted-foreground">
+              <span className="text-[13px] text-muted-foreground">
                 The selected metrics share no dimension.
               </span>
             ) : null}
           </div>
         </fieldset>
         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_200px_110px]">
-          <label className="grid gap-1.5 text-xs text-muted-foreground">
-            Filters (one per line, on dimensions)
+          <Labelled label="Filters (one per line, on dimensions)">
             <Textarea
               value={filters}
               onChange={(event) => setFilters(event.target.value)}
@@ -226,9 +227,8 @@ export function SemanticLayerView({
               placeholder="status = 'complete'"
               className="font-mono"
             />
-          </label>
-          <label className="grid content-start gap-1.5 text-xs text-muted-foreground">
-            Order by
+          </Labelled>
+          <Labelled label="Order by">
             <Select
               aria-label="Order by"
               value={orderBy}
@@ -241,9 +241,8 @@ export function SemanticLayerView({
                 ]),
               ]}
             />
-          </label>
-          <label className="grid content-start gap-1.5 text-xs text-muted-foreground">
-            Rows
+          </Labelled>
+          <Labelled label="Rows">
             <Input
               type="number"
               min={1}
@@ -255,7 +254,7 @@ export function SemanticLayerView({
                 )
               }
             />
-          </label>
+          </Labelled>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ActionButton
@@ -308,14 +307,17 @@ export function SemanticLayerView({
                 }}
               />
             </div>
-            <details>
-              <summary className="cursor-pointer text-xs text-link">
-                SQL run on {result.engine} ({result.dialect})
-              </summary>
+            <Fold
+              title={
+                <>
+                  SQL run on {result.engine} ({result.dialect})
+                </>
+              }
+            >
               <pre className="max-h-72 overflow-auto rounded-lg bg-background p-3 font-mono text-xs whitespace-pre-wrap">
                 {result.sql}
               </pre>
-            </details>
+            </Fold>
           </>
         ) : null}
       </section>

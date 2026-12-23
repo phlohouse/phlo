@@ -11,6 +11,7 @@ export function ThemeSwitch({ className }: { className?: string }) {
   return (
     <Segmented
       aria-label="Theme"
+      fills
       className={className}
       value={theme === 'dark' ? 'dark' : 'light'}
       onValueChange={setTheme}

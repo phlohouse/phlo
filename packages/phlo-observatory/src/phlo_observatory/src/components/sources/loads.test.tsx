@@ -10,6 +10,7 @@ import {
 } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getLoads } from '@/lib/data/api/loads'
+import { choose } from '@/test/choose'
 import { LoadsInventory } from './loads'
 import type { LoadObservation, LoadsPage } from '@/lib/data/api/loads'
 
@@ -176,11 +177,9 @@ describe('Loads inventory', () => {
       screen.getByText(/their row counts are not added together/),
     ).toBeTruthy()
   })
-  it('filters by status and source, showing absent failure counts as unknown', () => {
+  it('filters by status and source, showing absent failure counts as unknown', async () => {
     render(<LoadsInventory data={data} />)
-    fireEvent.change(screen.getByLabelText('Status'), {
-      target: { value: 'run_failure' },
-    })
+    await choose('Status', 'run failure')
     expect(screen.getByText(/1 visible observations/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: /lims.csv/ })).toBeNull()
     const aside = screen.getByRole('complementary', {
@@ -189,9 +188,7 @@ describe('Loads inventory', () => {
     expect(within(aside).getByText('failed-run')).toBeTruthy()
     expect(within(aside).getAllByText('Not recorded').length).toBeGreaterThan(0)
     expect(within(aside).getByRole('link', { name: 'Open run' })).toBeTruthy()
-    fireEvent.change(screen.getByLabelText('Source'), {
-      target: { value: 'Reviewed CSV' },
-    })
+    await choose('Source', 'Reviewed CSV')
     expect(
       screen.getByText('No authorized observations match these filters.'),
     ).toBeTruthy()

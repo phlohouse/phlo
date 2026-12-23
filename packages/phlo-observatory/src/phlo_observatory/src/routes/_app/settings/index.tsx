@@ -44,6 +44,8 @@ import { Notice } from '@/components/ui/notice'
 import { Heading } from '@/components/ui/heading'
 import { FactGrid } from '@/components/ui/facts'
 import { Switch } from '@/components/ui/checkbox'
+import { Fold } from '@/components/ui/fold'
+import { Badge } from '@/components/ui/badge'
 import type { Settings, WorkspaceFeatures } from '@/lib/data/api/settings'
 import type { InstalledExtension } from '@/lib/data/api/extensions'
 
@@ -163,7 +165,9 @@ function ToggleRow({
         ) : null}
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-medium text-foreground">{title}</span>
+            <span className="text-[13px] font-medium text-foreground">
+              {title}
+            </span>
             {badge}
           </div>
           {description ? (
@@ -182,29 +186,6 @@ function ToggleRow({
         />
       </div>
     </div>
-  )
-}
-
-function StatusPill({
-  tone,
-  children,
-}: {
-  tone: 'ok' | 'neutral' | 'warn' | 'bad'
-  children: React.ReactNode
-}) {
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11.5px] font-medium',
-        tone === 'ok' && 'border-ok/30 bg-ok/10 text-ok-text',
-        tone === 'warn' && 'border-warn/40 bg-warn-soft text-warn-text',
-        tone === 'bad' && 'border-bad/40 bg-bad/10 text-bad-text',
-        tone === 'neutral' && 'border-border bg-soft text-muted-foreground',
-      )}
-    >
-      <Dot tone={tone} />
-      {children}
-    </span>
   )
 }
 
@@ -611,9 +592,9 @@ function FeaturesTab({
                 icon={<Icon className="size-4" strokeWidth={1.7} />}
                 title={title}
                 badge={
-                  <StatusPill tone={enabled ? 'ok' : 'neutral'}>
+                  <Badge variant={enabled ? 'ok' : 'neutral'}>
                     {enabled ? 'Enabled' : 'Hidden'}
-                  </StatusPill>
+                  </Badge>
                 }
                 description={
                   <>
@@ -640,7 +621,7 @@ function FeaturesTab({
           description="Packaged UI plugins discovered from phlo-api. Toggle an extension off to remove it from the sidebar and Quick Actions."
         >
           {uiExtensions.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+            <div className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-[13px] text-muted-foreground">
               No packaged UI extensions are installed in this stack.
             </div>
           ) : (
@@ -661,9 +642,9 @@ function FeaturesTab({
                         <Mono className="rounded border border-border bg-soft px-1.5 py-px text-[11px] text-muted-foreground">
                           v{ext.manifest.version}
                         </Mono>
-                        <StatusPill tone={enabled ? 'ok' : 'neutral'}>
+                        <Badge variant={enabled ? 'ok' : 'neutral'}>
                           {enabled ? 'Active' : 'Disabled'}
-                        </StatusPill>
+                        </Badge>
                       </>
                     }
                     description={
@@ -682,10 +663,15 @@ function FeaturesTab({
           )}
 
           {backendExtensions.length > 0 ? (
-            <details className="border-t border-line-soft pt-3 text-xs text-muted-foreground">
-              <summary className="cursor-pointer hover:text-foreground">
-                {backendExtensions.length} service extensions without UI modules
-              </summary>
+            <Fold
+              title={
+                <>
+                  {backendExtensions.length} service extensions without UI
+                  modules
+                </>
+              }
+              className="border-t pt-3"
+            >
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {backendExtensions.map((ext) => (
                   <span
@@ -697,7 +683,7 @@ function FeaturesTab({
                   </span>
                 ))}
               </div>
-            </details>
+            </Fold>
           ) : null}
         </SettingsCard>
 
@@ -710,7 +696,7 @@ function FeaturesTab({
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-lg border border-line-soft bg-soft/60 px-3 py-2.5">
               <div className="text-xs text-muted-foreground">Nessie branch</div>
-              <div className="mt-0.5 font-mono text-sm font-medium text-foreground">
+              <div className="mt-0.5 font-mono text-[13px] font-medium text-foreground">
                 {environmentBinding.nessieRef ?? '—'}
               </div>
             </div>
@@ -718,7 +704,7 @@ function FeaturesTab({
               <div className="text-xs text-muted-foreground">
                 Services healthy
               </div>
-              <div className="mt-0.5 flex items-center gap-1.5 text-sm font-medium text-foreground">
+              <div className="mt-0.5 flex items-center gap-1.5 text-[13px] font-medium text-foreground">
                 <Dot
                   tone={
                     totalServices > 0 && healthyServices === totalServices
@@ -927,14 +913,12 @@ function ReadinessAlertBanner({
   return (
     <div className="flex flex-col gap-2">
       {issues.map(({ name, check }, index) => (
-        <div key={`${name}:${index}`} className="flex flex-col gap-1">
-          <Heading level={3}>{name.replaceAll('_', ' ')}</Heading>
-          <PanelUnavailable
-            title={name.replaceAll('_', ' ')}
-            status={check.state}
-            message={`${check.message} ${check.remediation}\nReason: ${check.reason_code}.`}
-          />
-        </div>
+        <PanelUnavailable
+          key={`${name}:${index}`}
+          title={name.replaceAll('_', ' ')}
+          status={check.state}
+          message={`${check.message} ${check.remediation}\nReason: ${check.reason_code}.`}
+        />
       ))}
     </div>
   )
@@ -975,8 +959,8 @@ function FeatureReadinessCard({
                         <Heading level={3} className="capitalize">
                           {name.replaceAll('_', ' ')}
                         </Heading>
-                        <StatusPill
-                          tone={
+                        <Badge
+                          variant={
                             checks.every((c) => c.state === 'ready')
                               ? 'ok'
                               : 'warn'
@@ -985,7 +969,7 @@ function FeatureReadinessCard({
                           {checks.every((c) => c.state === 'ready')
                             ? 'Ready'
                             : 'Attention'}
-                        </StatusPill>
+                        </Badge>
                       </div>
                       {checks.map((check, index) =>
                         check.state === 'ready' ? (
@@ -1056,17 +1040,14 @@ function EnvironmentBindingCard({
           ]}
         />
       </div>
-      <details className="border-t border-line-soft pt-3 text-sm">
-        <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
-          Deployment details
-        </summary>
+      <Fold title="Deployment details" className="border-t pt-3">
         <p className="mt-2 mb-0 text-muted-foreground">
           Environments and their default selection come from{' '}
           <code>environments</code> and <code>default_environment</code> in the
           project&apos;s <code>phlo.yaml</code>. This page cannot create
           environments or provision containers.
         </p>
-      </details>
+      </Fold>
     </SettingsCard>
   )
 }
@@ -1148,7 +1129,10 @@ function TextRow({
   return (
     <Field className="flex-row items-center gap-2.5">
       <FieldLabel
-        className={cn('shrink-0 text-sm font-normal text-text-2', labelWidth)}
+        className={cn(
+          'shrink-0 text-[13px] font-normal text-text-2',
+          labelWidth,
+        )}
       >
         {label}
       </FieldLabel>

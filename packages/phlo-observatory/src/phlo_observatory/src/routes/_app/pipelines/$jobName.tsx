@@ -7,6 +7,7 @@ import {
   useRouter,
 } from '@tanstack/react-router'
 import { z } from 'zod'
+import { Labelled } from '@/components/ui/field'
 import { Heading } from '@/components/ui/heading'
 import { FactGrid } from '@/components/ui/facts'
 import {
@@ -14,7 +15,7 @@ import {
   getPipelineJob,
   launchJob,
 } from '@/lib/data/api/pipelines'
-import { Eyebrow, PageHeader } from '@/components/phlo/page'
+import { PageHeader } from '@/components/phlo/page'
 import { Mono } from '@/components/phlo/status'
 import { Badge } from '@/components/ui/badge'
 import { ActionButton } from '@/components/phlo/action-button'
@@ -41,7 +42,8 @@ import {
   scheduleConfirmation,
 } from '@/components/pipelines/schedules'
 import { formatRunLogTimestamp } from '@/components/pipelines/run-logs'
-import { DataTable } from '@/components/ui/table'
+import { DataTable, rowLinkClass } from '@/components/ui/table'
+import { dayAndClock, span, useTimeZone } from '@/lib/time'
 
 export const Route = createFileRoute('/_app/pipelines/$jobName')({
   validateSearch: pipelineSearchSchema.extend({
@@ -108,7 +110,7 @@ function JobSummary({ data }: { data: PipelineData }) {
         <Heading level={2} size="page" code>
           {job.id}
         </Heading>
-        <p className="m-0 text-sm text-muted-foreground">
+        <p className="m-0 text-[13px] text-muted-foreground">
           {job.description ?? 'No description supplied.'}
         </p>
       </div>
@@ -125,6 +127,7 @@ function PipelinePage() {
   const { job, runs, schedules, env } = data
   const navigate = Route.useNavigate()
   const router = useRouter()
+  const zone = useTimeZone()
   const [partitionKey, setPartitionKey] = React.useState('')
   const [controlsOpen, setControlsOpen] = React.useState<
     'launch' | 'schedule' | null
@@ -194,8 +197,7 @@ function PipelinePage() {
                 <DialogBody className="gap-4">
                   {controlsOpen === 'launch' ? (
                     <>
-                      <label className="flex flex-col gap-1 text-sm">
-                        Partition key
+                      <Labelled label="Partition key">
                         <Input
                           value={partitionKey}
                           onChange={(event) =>
@@ -208,7 +210,7 @@ function PipelinePage() {
                           Required for partitioned jobs. Leave empty for
                           unpartitioned jobs.
                         </span>
-                      </label>
+                      </Labelled>
                       <ConfirmedAction
                         operation="v1_job_launch"
                         actionContext={{ job_id: job.id }}
@@ -284,7 +286,9 @@ function PipelinePage() {
             </Dialog>
             <div className="flex flex-col gap-2.5">
               <div className="flex items-baseline gap-2">
-                <Eyebrow>Recent runs</Eyebrow>
+                <Heading level={3} size="label">
+                  Recent runs
+                </Heading>
                 <span className="text-[12.5px] text-muted-foreground">
                   oldest on the left · pick one to inspect it
                 </span>
@@ -339,30 +343,61 @@ function PipelinePage() {
             aria-label="Run history"
             className="flex flex-col gap-3 border-b border-line px-4 py-5 lg:px-6"
           >
-            <Eyebrow>Run history · {runs.length}</Eyebrow>
-            <div className="max-h-80 overflow-y-auto">
-              {runs.slice(0, historyLimit).map((run) => (
-                <Link
-                  key={run.run_id}
-                  to="/runs/$runId"
-                  params={{ runId: run.run_id }}
-                  search={{ env }}
-                  className="flex min-h-11 w-full items-center gap-3 border-b border-line-soft px-2 text-left text-xs hover:bg-primary-soft"
-                >
-                  <span
-                    className={cn(
-                      'size-2 shrink-0 rounded-sm',
-                      runColor(run.status),
-                    )}
-                  />
-                  <span className="min-w-0 flex-1 truncate font-mono">
-                    {run.run_id}
-                  </span>
-                  <time className="hidden sm:inline">{run.created_at}</time>
-                  <span>{run.status}</span>
-                </Link>
-              ))}
-            </div>
+            <Heading level={3} size="label">
+              Run history · {runs.length}
+            </Heading>
+            <DataTable
+              label="Run history"
+              rows={runs.slice(0, historyLimit)}
+              rowKey={(run) => run.run_id}
+              empty="It has not run yet."
+              stacks
+              columns={[
+                {
+                  key: 'when',
+                  head: 'When',
+                  heads: true,
+                  cell: (run) => (
+                    <Link
+                      to="/runs/$runId"
+                      params={{ runId: run.run_id }}
+                      search={{ env }}
+                      className={rowLinkClass}
+                    >
+                      {dayAndClock(run.created_at, zone)}
+                    </Link>
+                  ),
+                },
+                {
+                  key: 'status',
+                  head: 'Status',
+                  width: '160px',
+                  cell: (run) => (
+                    <Badge size="sm" variant={runBadge(run.status)}>
+                      {run.status}
+                    </Badge>
+                  ),
+                },
+                {
+                  key: 'took',
+                  head: 'Took',
+                  kind: 'number',
+                  width: '110px',
+                  cell: (run) =>
+                    run.duration_seconds === null
+                      ? '–'
+                      : span(run.duration_seconds),
+                },
+                {
+                  key: 'run',
+                  head: 'Run',
+                  kind: 'code',
+                  width: '120px',
+                  title: (run) => run.run_id,
+                  cell: (run) => run.run_id.slice(0, 8),
+                },
+              ]}
+            />
             {historyLimit < runs.length ? (
               <ActionButton
                 variant="outline"
@@ -371,8 +406,10 @@ function PipelinePage() {
                 Show older runs
               </ActionButton>
             ) : null}
-            <Eyebrow>Summary · latest {data.summary.scanned_runs} runs</Eyebrow>
-            <p className="m-0 text-sm text-muted-foreground">
+            <Heading level={3} size="label">
+              Summary · latest {data.summary.scanned_runs} runs
+            </Heading>
+            <p className="m-0 text-[13px] text-muted-foreground">
               {Object.entries(data.summary.counts_by_status)
                 .map(([status, count]) => `${count} ${status.toLowerCase()}`)
                 .join(' · ') || 'No recorded runs'}
@@ -384,7 +421,7 @@ function PipelinePage() {
                 .join(' · ')}
             </p>
             {data.patterns.items.map((pattern) => (
-              <div key={pattern.kind} className="space-y-2 text-sm">
+              <div key={pattern.kind} className="space-y-2 text-[13px]">
                 <p className="m-0">
                   {pattern.count}{' '}
                   {pattern.kind === 'failure' ? 'failed runs' : 'slow runs'} in
@@ -430,7 +467,7 @@ function PipelinePage() {
                 params={{ jobName: sibling.id }}
                 search={{ env }}
                 aria-current={sibling.id === job.id ? 'page' : undefined}
-                className="min-h-10 border-b border-line-soft px-6 py-2 font-mono text-sm"
+                className="min-h-10 border-b border-line-soft px-6 py-2 font-mono text-[13px]"
               >
                 {sibling.id}
               </Link>

@@ -498,7 +498,7 @@ function EditorContent({
         draft={state.draft}
       />
     ) : (
-      <p className="p-5 text-sm text-muted-foreground">
+      <p className="p-5 text-[13px] text-muted-foreground">
         Save a SQL revision before comparing it with workspace source.
       </p>
     )

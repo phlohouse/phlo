@@ -11,6 +11,7 @@ import { Said } from '@/components/ui/notice'
 import { Facts } from '@/components/ui/facts'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Select } from '@/components/ui/select'
+import { Labelled } from '@/components/ui/field'
 import type {
   SourceKind,
   SourceKindField,
@@ -123,7 +124,7 @@ export function SourceKindForm({
           Close
         </Button>
       </div>
-      <p className="mb-4 text-sm text-muted-foreground">
+      <p className="mb-4 text-[13px] text-muted-foreground">
         {kind.description} Files are written by {kind.package} into this
         deployment's project and need project:write permission. Loading data,
         scheduling and branch review are separate steps.
@@ -166,7 +167,7 @@ export function SourceKindForm({
           </ol>
         </Said>
       ) : review ? (
-        <div className="space-y-4 text-sm">
+        <div className="space-y-4 text-[13px]">
           <Heading level={3}>Review project changes</Heading>
           <Facts
             keyWidth={140}
@@ -229,11 +230,15 @@ export function SourceKindForm({
           }}
         >
           {kind.fields.map((field) => (
-            <label key={field.name} className="flex flex-col gap-1.5 text-sm">
-              <span>
-                {field.label}
-                {field.required ? '' : ' (optional)'}
-              </span>
+            <Labelled
+              key={field.name}
+              label={
+                <>
+                  {field.label}
+                  {field.required ? '' : ' (optional)'}
+                </>
+              }
+            >
               <FieldControl field={field} />
               {field.description ? (
                 <span
@@ -243,7 +248,7 @@ export function SourceKindForm({
                   {field.description}
                 </span>
               ) : null}
-            </label>
+            </Labelled>
           ))}
           <div className="flex items-end">
             <Button type="submit">Review workflow files</Button>

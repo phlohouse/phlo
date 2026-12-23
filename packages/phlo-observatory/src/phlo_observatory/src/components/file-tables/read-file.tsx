@@ -17,6 +17,7 @@ import { DataTable } from '@/components/ui/table'
 import { Select } from '@/components/ui/select'
 import { Heading } from '@/components/ui/heading'
 import { Notice } from '@/components/ui/notice'
+import { Labelled } from '@/components/ui/field'
 import { Beside, InOrder, NextCard, Quiet, WithNext } from './path'
 import { PickFile } from './pick-file'
 import { useNewFile } from './start'
@@ -281,8 +282,7 @@ function LoadIt({
           onLoad()
         }}
       >
-        <label className="flex flex-col gap-1.5">
-          <span className="font-medium">Call the table</span>
+        <Labelled label="Call the table">
           <Input
             value={name}
             aria-invalid={wrongName !== null}
@@ -292,7 +292,7 @@ function LoadIt({
             spellCheck={false}
             onChange={(event) => onName(event.target.value)}
           />
-        </label>
+        </Labelled>
         <Quiet id="table-name-help">
           {wrongName ?? 'Short and plain is best. People will search for it.'}
         </Quiet>

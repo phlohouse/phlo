@@ -47,7 +47,7 @@ export function CompactPipelines({
     <div className="flex min-h-0 flex-1 flex-col overflow-auto xl:flex-row xl:overflow-hidden">
       <section
         aria-label="Pipeline run history"
-        className="min-h-0 min-w-0 flex-1 p-4 lg:p-6 xl:overflow-y-auto"
+        className="min-w-0 shrink-0 p-4 lg:p-6 xl:min-h-0 xl:flex-1 xl:shrink xl:overflow-y-auto"
       >
         <DataTable
           label="Jobs and their last 24 runs"
@@ -58,10 +58,12 @@ export function CompactPipelines({
           rowKey={({ job }) => job.id}
           isSelected={({ job }) => selected?.job.id === job.id}
           empty="No jobs match these filters."
+          stacks
           columns={[
             {
               key: 'job',
               head: 'Job',
+              className: 'max-lg:flex-1',
               cell: ({ job, history: [latest] }) => (
                 <>
                   <Button
@@ -92,9 +94,10 @@ export function CompactPipelines({
             {
               key: 'runs',
               head: 'Last 24 observed runs',
+              phone: 'line',
               cell: ({ job, history }) => (
                 <div
-                  className="flex min-w-0 flex-wrap gap-0.5"
+                  className="flex min-w-0 flex-wrap gap-0.5 p-1"
                   aria-label={`Recent runs for ${job.id}`}
                 >
                   {history.toReversed().map((run) => (
@@ -246,7 +249,7 @@ function RunInspector({
         more={more}
       />
       {failures.length ? (
-        <div className="border-t border-line px-5 py-4">
+        <div className="border-t border-line pt-5">
           <Heading level={3} size="label" className="mb-3">
             Error
           </Heading>
@@ -260,12 +263,8 @@ function RunInspector({
           ))}
         </div>
       ) : null}
-      {error ? (
-        <Said tone="bad" className="mx-5">
-          {error}
-        </Said>
-      ) : null}
-      <div className="mt-auto flex flex-wrap gap-2 border-t border-line px-5 py-4">
+      {error ? <Said tone="bad">{error}</Said> : null}
+      <div className="mt-auto flex flex-wrap gap-2 border-t border-line pt-5">
         <Button
           variant="outline"
           render={
@@ -307,7 +306,7 @@ function RunSummary({
   const { job, run } = selection
   return (
     <>
-      <div className="flex items-center gap-2 px-5 pt-5">
+      <div className="flex items-center gap-2">
         <Badge variant={run ? runBadge(run.status) : 'neutral'}>
           {run?.status ?? 'No run'}
         </Badge>
@@ -327,12 +326,11 @@ function RunSummary({
           <XIcon />
         </Button>
       </div>
-      <Heading level={2} code className="mx-5 my-3">
+      <Heading level={2} code>
         <span title={job.id}>{formatJobLabel(job.id)}</span>
       </Heading>
       <Facts
         keyWidth={80}
-        className="mx-5 mb-5"
         items={[
           ['Duration', runDuration(run?.duration_seconds ?? null)],
           [
@@ -382,7 +380,7 @@ function StepDiagnostics({
 }) {
   const maximum = Math.max(1, ...steps.map((step) => step.duration ?? 0))
   return (
-    <div className="border-t border-line px-5 py-4">
+    <div className="border-t border-line pt-5">
       <Heading level={3} size="label" className="mb-4">
         Steps
       </Heading>

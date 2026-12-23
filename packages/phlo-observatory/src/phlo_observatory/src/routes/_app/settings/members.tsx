@@ -10,7 +10,7 @@ import {
   getAdminIdentity,
   revokeServiceAccount,
 } from '@/lib/data/api/admin'
-import { Eyebrow, PageHeader } from '@/components/phlo/page'
+import { PageHeader } from '@/components/phlo/page'
 import { SettingsFrame } from '@/components/settings/frame'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -24,7 +24,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Field, FieldLabel } from '@/components/ui/field'
+import { Field, FieldLabel, Labelled } from '@/components/ui/field'
 import { Input, Textarea } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/menu'
 import { Select } from '@/components/ui/select'
@@ -33,6 +33,7 @@ import { DataTable } from '@/components/ui/table'
 import { Heading } from '@/components/ui/heading'
 import { SidePanel } from '@/components/ui/side'
 import { Said } from '@/components/ui/notice'
+import { Fold } from '@/components/ui/fold'
 import type {
   AdminMember,
   AdminRole,
@@ -159,7 +160,9 @@ function MembersPage() {
             </div>
           </section>
           <SidePanel from="xl" aria-label="Roles" className="xl:w-[300px]">
-            <Eyebrow className="pb-1">Access model</Eyebrow>
+            <Heading level={3} size="label" className="pb-1">
+              Access model
+            </Heading>
             <p className="text-xs text-muted-foreground">
               Supported assignment roles below show candidate policy rules, not
               guaranteed access. Resource and attribute conditions must match;
@@ -428,7 +431,7 @@ function InviteButton({ onDone }: { onDone: () => void }) {
       >
         {token ? (
           <div className="flex flex-col gap-3">
-            <p className="m-0 text-sm font-medium">
+            <p className="m-0 text-[13px] font-medium">
               Copy the invitation token now
             </p>
             <p className="m-0 text-xs text-muted-foreground">
@@ -481,8 +484,7 @@ function InviteButton({ onDone }: { onDone: () => void }) {
                 onChange={(event) => setEmail(event.target.value)}
               />
             </Field>
-            <label className="text-[13.5px] font-medium">
-              Role
+            <Labelled label="Role">
               <Select
                 value={role}
                 onValueChange={setRole}
@@ -490,7 +492,7 @@ function InviteButton({ onDone }: { onDone: () => void }) {
                   (option) => option.value !== 'service',
                 )}
               />
-            </label>
+            </Labelled>
             <ApprovalFields
               justification={justification}
               setJustification={setJustification}
@@ -549,7 +551,7 @@ function ServiceAccountButton({ onDone }: { onDone: () => void }) {
       >
         {token ? (
           <div className="flex flex-col gap-3">
-            <p className="m-0 text-sm font-medium">Copy this token now</p>
+            <p className="m-0 text-[13px] font-medium">Copy this token now</p>
             <p className="m-0 text-xs text-muted-foreground">
               It will not be shown again.
             </p>
@@ -596,14 +598,13 @@ function ServiceAccountButton({ onDone }: { onDone: () => void }) {
                 onChange={(event) => setName(event.target.value)}
               />
             </Field>
-            <label className="text-[13.5px] font-medium">
-              Role
+            <Labelled label="Role">
               <Select
                 value={role}
                 onValueChange={setRole}
                 options={roleOptions}
               />
-            </label>
+            </Labelled>
             <ApprovalFields
               justification={justification}
               setJustification={setJustification}
@@ -786,13 +787,18 @@ function RolePolicies({ selected }: { selected?: Array<AdminRole> }) {
       {catalog.items
         .filter((role) => !selected || selected.includes(role.name))
         .map((role) => (
-          <details key={role.name} className="border-b border-line-soft py-2">
-            <summary className="cursor-pointer font-medium">
-              {role.name} ·{' '}
-              {catalog.policy_status === 'available'
-                ? `${role.policies.length} candidate rules`
-                : 'policies unavailable'}
-            </summary>
+          <Fold
+            key={role.name}
+            title={
+              <>
+                {role.name} ·{' '}
+                {catalog.policy_status === 'available'
+                  ? `${role.policies.length} candidate rules`
+                  : 'policies unavailable'}
+              </>
+            }
+            className="border-b"
+          >
             {role.policies.map((policy) => (
               <p
                 key={policy.policy_id}
@@ -811,7 +817,7 @@ function RolePolicies({ selected }: { selected?: Array<AdminRole> }) {
             role.policies.length === 0 ? (
               <p>No candidate rules. This role alone grants no access.</p>
             ) : null}
-          </details>
+          </Fold>
         ))}
     </div>
   )
@@ -821,10 +827,7 @@ function PermissionCheck() {
   const [error, setError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
   return (
-    <details className="my-4 text-xs">
-      <summary className="cursor-pointer font-medium">
-        Check my effective access
-      </summary>
+    <Fold title="Check my effective access" className="my-4">
       <p>
         Evaluates your current session for this resource identity without
         resource attributes. This is not another member's access or approval to
@@ -859,25 +862,22 @@ function PermissionCheck() {
           }
         }}
       >
-        <label>
-          Action
+        <Labelled label="Action">
           <Input name="action" required placeholder="dataset.query" />
-        </label>
-        <label>
-          Resource type
+        </Labelled>
+        <Labelled label="Resource type">
           <Input name="resourceType" required placeholder="dataset" />
-        </label>
-        <label>
-          Resource ID
+        </Labelled>
+        <Labelled label="Resource ID">
           <Input name="resourceId" required placeholder="sales.orders" />
-        </label>
+        </Labelled>
         <Button type="submit" disabled={busy}>
           {busy ? 'Checking…' : 'Check access'}
         </Button>
         {result ? <Said tone="info">{result}</Said> : null}
         {error ? <Said tone="bad">{error}</Said> : null}
       </form>
-    </details>
+    </Fold>
   )
 }
 function message(error: unknown) {

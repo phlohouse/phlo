@@ -12,6 +12,7 @@ import { DraftLifecycleActions } from '@/components/phlo/draft-lifecycle'
 import { Heading } from '@/components/ui/heading'
 import { SidePanel } from '@/components/ui/side'
 import { Facts } from '@/components/ui/facts'
+import { Fold } from '@/components/ui/fold'
 import type { ListedTable } from '@/lib/data/api/tables'
 import type { DataProduct } from '@/lib/data/api/data-products'
 
@@ -108,7 +109,7 @@ function ProductPage() {
               }}
             />
           ) : null}
-          <p className="max-w-[75ch] text-sm leading-relaxed">
+          <p className="max-w-[75ch] text-[13px] leading-relaxed">
             {product.purpose}
           </p>
           <section aria-labelledby="product-review-title">
@@ -297,16 +298,13 @@ function MemberGovernance({
         <p className="text-xs text-warn-ink">{member.reason}</p>
       ) : null}
       {canonical?.readiness.reasons.length ? (
-        <details className="text-xs text-muted-foreground">
-          <summary className="cursor-pointer">
-            Canonical readiness reasons
-          </summary>
+        <Fold title="Canonical readiness reasons">
           <ul className="mt-2 list-disc space-y-1 pl-4">
             {canonical.readiness.reasons.map((reason) => (
               <li key={reason}>{reason}</li>
             ))}
           </ul>
-        </details>
+        </Fold>
       ) : null}
     </>
   )

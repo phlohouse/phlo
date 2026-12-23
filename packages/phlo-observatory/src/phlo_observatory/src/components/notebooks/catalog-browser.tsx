@@ -490,7 +490,7 @@ function SearchHits({
       aria-label="Catalog search"
       className="border-t border-line-soft pt-2"
     >
-      <div className="px-2 pb-1 text-[11px] font-medium tracking-wide text-faint uppercase">
+      <div className="px-2 pb-1 text-[12.5px] text-muted-foreground">
         Across the catalog
       </div>
       {hits.state === 'loading' ? (

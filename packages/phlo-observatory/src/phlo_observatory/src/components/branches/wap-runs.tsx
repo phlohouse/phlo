@@ -165,7 +165,7 @@ export function ApprovalDialog({
           </DialogTitle>
         </DialogHeader>
         <DialogBody>
-          <p className="m-0 text-sm text-muted-foreground">
+          <p className="m-0 text-[13px] text-muted-foreground">
             Checks passed on <Mono>{run.staging_ref}</Mono>. Publishing is held
             until someone approves this exact candidate. If it changes, it is
             held again.
@@ -231,7 +231,7 @@ export function WapObservations({
 }) {
   return (
     <>
-      <p className="mt-0 mb-5 max-w-3xl text-sm text-muted-foreground">
+      <p className="mt-0 mb-5 max-w-3xl text-[13px] text-muted-foreground">
         Temporary staging references for {data.env} runs. Branch-based WAP uses
         a Nessie branch; snapshot-based WAP uses a candidate namespace. Run
         success does not establish that data was published.
@@ -253,7 +253,7 @@ export function WapObservations({
           <Heading level={3} className="mb-2">
             No WAP runs observed
           </Heading>
-          <p className="m-0 max-w-2xl text-sm text-muted-foreground">
+          <p className="m-0 max-w-2xl text-[13px] text-muted-foreground">
             No matching launches were found in {data.scanned_runs} available
             orchestrator runs. References without verified environment identity
             are not included. This does not prove that no temporary branches
@@ -275,7 +275,7 @@ export function WapObservations({
               cell: (run) => (
                 <>
                   {' '}
-                  <Mono className="block break-all text-sm">
+                  <Mono className="block break-all text-[13px]">
                     {run.staging_ref}
                   </Mono>
                   <div className="mt-1 text-xs text-muted-foreground">
@@ -360,7 +360,7 @@ export function WapObservations({
                     to="/pipelines/$jobName"
                     params={{ jobName: run.job_id }}
                     search={{ env: data.env }}
-                    className="block break-all text-sm text-primary underline-offset-4 hover:underline"
+                    className="block break-all text-[13px] text-primary underline-offset-4 hover:underline"
                   >
                     {run.job_id}
                   </Link>

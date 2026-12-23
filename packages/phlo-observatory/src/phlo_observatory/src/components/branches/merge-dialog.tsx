@@ -14,7 +14,7 @@ import {
 import { Label } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/input'
 import { Mono } from '@/components/phlo/status'
-import { Said } from '@/components/ui/notice'
+import { Notice, Said } from '@/components/ui/notice'
 import type {
   BranchAction,
   BranchCheck,
@@ -24,13 +24,7 @@ import type {
 function ChecksSummary({ checks }: { checks?: Array<BranchCheck> }) {
   const passed = checks?.every((check) => check.status === 'passed')
   return (
-    <div
-      className={
-        passed
-          ? 'flex items-start gap-2.5 rounded-[10px] border border-ok-line bg-ok-wash px-3 py-2.5 text-[13.5px] text-ok-ink'
-          : 'flex items-start gap-2.5 rounded-[10px] bg-warn-soft px-3 py-2.5 text-[13.5px] text-warn-ink'
-      }
-    >
+    <Notice tone={passed ? 'ok' : 'warn'} className="flex items-start gap-2.5">
       {passed ? (
         <CircleCheckIcon className="mt-0.5 size-4 shrink-0" />
       ) : (
@@ -47,7 +41,7 @@ function ChecksSummary({ checks }: { checks?: Array<BranchCheck> }) {
             ))
           : 'Checks have not been run for this pinned revision.'}
       </div>
-    </div>
+    </Notice>
   )
 }
 
@@ -94,7 +88,7 @@ export function MergeDialog({
           </DialogTitle>
         </DialogHeader>
         <DialogBody>
-          <p className="m-0 text-sm text-muted-foreground">
+          <p className="m-0 text-[13px] text-muted-foreground">
             Pinned to {branch.hash.slice(0, 12)} → {target.hash.slice(0, 12)}.
             Reload if either head changes.
           </p>
@@ -137,7 +131,7 @@ export function MergeDialog({
             <legend className="px-1.5 text-[13.5px] font-medium">
               Electronic signature
             </legend>
-            <p className="m-0 text-sm">
+            <p className="m-0 text-[13px]">
               The authenticated signer, date, justification and pinned target
               version will be recorded by the signing service.
             </p>
@@ -147,7 +141,7 @@ export function MergeDialog({
             </p>
           </fieldset>
           {trial ? (
-            <p className="m-0 text-sm">
+            <p className="m-0 text-[13px]">
               Trial: <strong>{trial.status}</strong>
               {Array.isArray(trial.details.conflicts) &&
               trial.details.conflicts.length

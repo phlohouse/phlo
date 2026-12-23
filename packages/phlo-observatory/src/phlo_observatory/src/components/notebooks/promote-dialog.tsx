@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Said } from '@/components/ui/notice'
+import { Labelled } from '@/components/ui/field'
 import type { NotebookCell } from '@/lib/notebook'
 import type { PromotePlan } from '@/lib/data/api/notebook-publish'
 
@@ -86,8 +87,7 @@ function PromoteForm({
   return (
     <>
       <DialogBody className="flex flex-col gap-3">
-        <label className="flex flex-col gap-1 text-[13px]">
-          Model name
+        <Labelled label="Model name">
           <div className="flex gap-2">
             <Input
               aria-label="Model name"
@@ -107,7 +107,7 @@ function PromoteForm({
               Preview
             </Button>
           </div>
-        </label>
+        </Labelled>
         {unsaved ? (
           <p className="text-[12.5px] text-warn-ink">
             The notebook has unsaved changes. The model is made from the saved

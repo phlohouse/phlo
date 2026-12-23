@@ -29,7 +29,7 @@ function StatesPage() {
           <Heading level={2} size="page">
             When things aren’t normal
           </Heading>
-          <p className="m-0 text-sm text-muted-foreground md:hidden">
+          <p className="m-0 text-[13px] text-muted-foreground md:hidden">
             How each part of the app behaves when it’s busy, broken, empty or
             not allowed
           </p>

@@ -33,6 +33,7 @@ import { Said } from '@/components/ui/notice'
 import { Heading } from '@/components/ui/heading'
 import { CheckLine } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import { Labelled } from '@/components/ui/field'
 import type { Column } from '@/components/ui/table'
 import type { ResultAggregation } from '@/lib/query-results'
 import type { QueryView } from '@/lib/data/api/query-view'
@@ -127,18 +128,16 @@ function BuilderFields({
   }))
   return (
     <>
-      <label className="grid gap-1.5 text-[13px]">
-        {pivot ? 'Rows' : 'X axis'}
+      <Labelled label={pivot ? 'Rows' : 'X axis'}>
         <Select
           aria-label={pivot ? 'Pivot rows' : 'X axis'}
           value={builder.x}
           onValueChange={builder.setX}
           options={[{ value: '', label: 'Row number' }, ...fieldOptions]}
         />
-      </label>
+      </Labelled>
       {builder.temporal ? (
-        <label className="grid gap-1.5 text-[13px]">
-          Time bucket
+        <Labelled label="Time bucket">
           <Select
             aria-label="Time bucket"
             value={builder.bucket}
@@ -150,7 +149,7 @@ function BuilderFields({
               { value: 'day', label: 'Day (UTC)' },
             ]}
           />
-        </label>
+        </Labelled>
       ) : null}
       <div className="grid gap-1.5 text-[13px]">
         <span>{pivot ? 'Values' : 'Y axis'}</span>
@@ -173,15 +172,14 @@ function BuilderFields({
           />
         </div>
       </div>
-      <label className="grid gap-1.5 text-[13px]">
-        {pivot ? 'Columns' : 'Group by / colour'}
+      <Labelled label={pivot ? 'Columns' : 'Group by / colour'}>
         <Select
           aria-label={pivot ? 'Pivot columns' : 'Group by / colour'}
           value={builder.group}
           onValueChange={builder.setGroup}
           options={[{ value: '', label: 'No grouping' }, ...fieldOptions]}
         />
-      </label>
+      </Labelled>
     </>
   )
 }
@@ -265,7 +263,7 @@ export function ResultsChart({
     Number(lower) < Number(upper)
   if (!builder.y)
     return (
-      <p className="p-5 text-sm text-muted-foreground">
+      <p className="p-5 text-[13px] text-muted-foreground">
         No numeric columns are available to chart.
       </p>
     )
@@ -436,7 +434,7 @@ export function ResultsPivot({
   const builder = useResultBuilder(result, config, update)
   if (!builder.y)
     return (
-      <p className="p-5 text-sm text-muted-foreground">
+      <p className="p-5 text-[13px] text-muted-foreground">
         No numeric columns are available to pivot.
       </p>
     )

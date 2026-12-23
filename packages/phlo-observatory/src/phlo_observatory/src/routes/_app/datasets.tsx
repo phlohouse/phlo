@@ -2,6 +2,7 @@
  * Renders project-governed Dataset inventory and explicit unavailable evidence.
  */
 import { createFileRoute } from '@tanstack/react-router'
+import { Fold } from '@/components/ui/fold'
 import { FactGrid } from '@/components/ui/facts'
 import { Said } from '@/components/ui/notice'
 import { Heading } from '@/components/ui/heading'
@@ -35,7 +36,7 @@ function DatasetsPage() {
         crumbs={[{ label: 'Tables', to: '/assets' }]}
       />
       <div className="min-h-0 overflow-y-auto p-4 lg:p-7">
-        <p className="text-sm text-muted-foreground">
+        <p className="text-[13px] text-muted-foreground">
           Project-scoped declarations and canonical core Dataset authority. The
           environment selector does not remap governance state. Materialisation
           does not establish publication. Stored candidates outside the
@@ -46,7 +47,7 @@ function DatasetsPage() {
         ) : (
           <>
             {!result.data.items.length ? (
-              <p>No governed Dataset declarations.</p>
+              <Said>No governed Dataset declarations.</Said>
             ) : null}
             {result.data.truncated ? (
               <Said tone="info">
@@ -86,19 +87,16 @@ function DatasetsPage() {
                       ],
                     ]}
                   />
-                  <ul className="text-sm">
+                  <ul className="text-[13px]">
                     {dataset.readiness.reasons.map((reason) => (
                       <li key={reason}>{reason}</li>
                     ))}
                   </ul>
-                  <details>
-                    <summary className="cursor-pointer text-sm">
-                      Canonical controls and evidence
-                    </summary>
+                  <Fold title="Canonical controls and evidence">
                     <pre className="overflow-x-auto text-xs">
                       {JSON.stringify(dataset, null, 2)}
                     </pre>
-                  </details>
+                  </Fold>
                 </article>
               ))}
             </div>

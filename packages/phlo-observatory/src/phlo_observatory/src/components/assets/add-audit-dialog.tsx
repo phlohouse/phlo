@@ -21,7 +21,8 @@ import {
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
-import { Said } from '@/components/ui/notice'
+import { Notice, Said } from '@/components/ui/notice'
+import { Fold } from '@/components/ui/fold'
 import type {
   AuditProposal,
   AuditRule,
@@ -489,18 +490,16 @@ function AuditProposalReview({
       <div>
         Digest: <Mono className="break-all">{proposal.source_digest}</Mono>
       </div>
-      <details>
-        <summary>Generated source</summary>
+      <Fold title="Generated source">
         <pre className="overflow-auto rounded-lg bg-sunken p-3 text-xs">
           {proposal.source}
         </pre>
-      </details>
-      <details>
-        <summary>Patch</summary>
+      </Fold>
+      <Fold title="Patch">
         <pre className="overflow-auto rounded-lg bg-sunken p-3 text-xs">
           {proposal.patch}
         </pre>
-      </details>
+      </Fold>
       <div className="flex flex-wrap gap-2">
         <ActionButton
           type="button"
@@ -565,13 +564,7 @@ function AuditProposalReview({
 
 function AuditTestEvidence({ result }: { result: AuditTestResult }) {
   return (
-    <div
-      className={
-        result.passed
-          ? 'rounded-[10px] border border-ok-line bg-ok-wash p-3 text-ok-ink'
-          : 'rounded-[10px] border border-bad-line bg-bad-wash p-3 text-bad-ink'
-      }
-    >
+    <Notice tone={result.passed ? 'ok' : 'bad'}>
       <div>
         {result.rows_checked === 0
           ? 'Dry-run skipped: empty relation.'
@@ -594,6 +587,6 @@ function AuditTestEvidence({ result }: { result: AuditTestResult }) {
       <div className="mt-1 text-xs">
         Rules executed for this dry-run only. The check is not installed.
       </div>
-    </div>
+    </Notice>
   )
 }

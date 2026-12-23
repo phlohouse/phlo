@@ -55,7 +55,7 @@ export function SourceKindPicker({
                 aria-pressed={selected?.id === kind.id}
                 className="min-h-28 flex-col items-start rounded-xl border border-line p-3.5"
               >
-                <span className="flex items-center gap-2 text-sm">
+                <span className="flex items-center gap-2 text-[13px]">
                   {kind.flow !== 'fields' ? (
                     <FileIcon className="size-4 text-muted-foreground" />
                   ) : (
@@ -73,7 +73,7 @@ export function SourceKindPicker({
             ))}
           </div>
         ) : (
-          <div className="rounded-xl border border-line p-6 text-sm text-muted-foreground">
+          <div className="rounded-xl border border-line p-6 text-[13px] text-muted-foreground">
             No installed package adds sources from Observatory. Run{' '}
             <code>phlo plugin search ingestion</code> to find one, add it to the
             project and restart services.

@@ -132,7 +132,7 @@ export function BranchTableChanges({
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-[13px] text-muted-foreground">
           No table changes against {diff.target}.
         </p>
       )}

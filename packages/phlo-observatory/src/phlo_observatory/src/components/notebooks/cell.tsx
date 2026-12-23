@@ -368,7 +368,7 @@ function TextCell(props: CellProps) {
             {cell.source.trim() ? (
               <Markdown source={cell.source} />
             ) : (
-              <span className="text-sm text-faint">Empty text cell</span>
+              <span className="text-[13px] text-faint">Empty text cell</span>
             )}
           </Button>
           <div className="opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
@@ -444,7 +444,7 @@ function StaleNote({
   onRun: () => void
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t border-warn-soft bg-warn-wash px-3.5 py-2 text-[12.5px] text-warn-ink">
+    <Notice tone="warn" strip className="flex flex-wrap items-center gap-2">
       <span className="min-w-0 flex-1">
         <code className="font-mono">{from.name}</code> ran again after this
         result was made. The result below may be out of date.
@@ -452,7 +452,7 @@ function StaleNote({
       <Button size="sm" variant="outline" disabled={disabled} onClick={onRun}>
         Run this cell
       </Button>
-    </div>
+    </Notice>
   )
 }
 

@@ -13,7 +13,6 @@ import {
 import { SearchInput } from '@/components/ui/input'
 import { Heading } from '@/components/ui/heading'
 import { Notice, Said } from '@/components/ui/notice'
-import { Eyebrow } from '@/components/phlo/page'
 import { EmptyState } from '@/components/phlo/states'
 import { Dot, Mono } from '@/components/phlo/status'
 import { Avatar } from '@/components/ui/avatar'
@@ -246,7 +245,7 @@ export function QueryFailed() {
         </Notice>
       )}
       <div className="flex flex-col gap-3 p-4">
-        <div className="text-sm font-medium">
+        <div className="text-[13px] font-medium">
           Column <Mono className="text-[13px]">do_pct</Mono> doesn’t exist on
           this branch
         </div>
@@ -335,7 +334,7 @@ export function NotAllowed() {
     <>
       <div className="flex flex-col gap-1 border-b border-line px-[18px] py-4">
         <div className="text-[15px] font-semibold">
-          Merge into <Mono className="text-sm">main</Mono>
+          Merge into <Mono className="text-[13px]">main</Mono>
         </div>
         <div className="text-[13px] text-muted-foreground">
           <Mono className="text-xs">fix/elisa-dilution-factor</Mono> · 1 commit
@@ -350,7 +349,7 @@ export function NotAllowed() {
             <LockIcon className="size-4" aria-hidden />
           </span>
           <div className="flex flex-col gap-1">
-            <div className="text-sm font-medium">
+            <div className="text-[13px] font-medium">
               You can’t sign merges into main
             </div>
             <div className="text-[13px] leading-normal text-muted-foreground">
@@ -464,7 +463,9 @@ export function CatalogDown() {
               !s.live && 'opacity-55',
             )}
           >
-            <Eyebrow>{s.label}</Eyebrow>
+            <Heading level={3} size="label">
+              {s.label}
+            </Heading>
             <div className="text-xl font-medium">{s.value}</div>
             <Badge variant={s.live ? 'ok' : 'neutral'} size="sm">
               {s.live ? 'live' : '4 min old'}
@@ -473,7 +474,9 @@ export function CatalogDown() {
         ))}
       </div>
       <div className="flex flex-col gap-2 px-3.5 pb-3.5">
-        <Eyebrow>Services</Eyebrow>
+        <Heading level={3} size="label">
+          Services
+        </Heading>
         {services.map((s) => (
           <div key={s.name} className="flex items-center gap-2 text-[13.5px]">
             <Dot tone={s.tone} />

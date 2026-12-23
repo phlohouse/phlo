@@ -80,7 +80,7 @@ function Node({
       onClick={onPick}
       style={{ left: node.x, top: node.y, width, height: nodeHeight }}
       className={cn(
-        'absolute flex cursor-pointer flex-col justify-center gap-1 rounded-[10px] border border-border px-3 text-left text-foreground outline-none hover:border-border-strong focus-visible:ring-3 focus-visible:ring-primary-soft',
+        'absolute flex-col items-stretch justify-center gap-1 rounded-[10px] border border-border px-3 text-left text-foreground outline-none hover:border-border-strong focus-visible:ring-3 focus-visible:ring-primary-soft',
         node.kind === 'group' ? 'bg-raised' : 'bg-card',
         centre && 'bg-primary-soft',
         (picked || centre) && 'border-primary',

@@ -10,6 +10,7 @@ import { ActionButton } from '@/components/phlo/action-button'
 import { Heading } from '@/components/ui/heading'
 import { Said } from '@/components/ui/notice'
 import { CheckLine } from '@/components/ui/checkbox'
+import { Labelled } from '@/components/ui/field'
 import type { DataProduct } from '@/lib/data/api/data-products'
 import type { ListedTable } from '@/lib/data/api/tables'
 
@@ -79,12 +80,12 @@ export function NewProduct({
       <Heading level={2} id="new-product-title" className="mb-3">
         {product ? 'Edit draft product' : 'New data product'}
       </Heading>
-      <p className="mb-4 text-sm text-muted-foreground">
+      <p className="mb-4 text-[13px] text-muted-foreground">
         Declare a curated set of real tables with an owner and purpose. It
         remains a draft and grants no access.
       </p>
       {reviewing && review ? (
-        <div className="space-y-3 text-sm">
+        <div className="space-y-3 text-[13px]">
           <Heading level={3}>Review draft collection</Heading>
           <p>
             {review.name} · {review.owner}
@@ -182,8 +183,7 @@ export function NewProduct({
               value: values.classifications.join(', '),
             },
           ].map((field) => (
-            <label key={field.name} className="flex flex-col gap-1.5 text-sm">
-              <span>{field.label}</span>
+            <Labelled key={field.name} label={field.label}>
               <Input
                 name={field.name}
                 placeholder={field.placeholder}
@@ -191,19 +191,18 @@ export function NewProduct({
                 disabled={Boolean(product) && field.name === 'product_id'}
                 required
               />
-            </label>
+            </Labelled>
           ))}
-          <label className="flex flex-col gap-1.5 text-sm sm:col-span-2">
-            <span>Purpose and scope</span>
+          <Labelled label="Purpose and scope" className="sm:col-span-2">
             <Textarea
               name="purpose"
               defaultValue={values.purpose}
               required
               className="min-h-20"
             />
-          </label>
+          </Labelled>
           <fieldset className="space-y-2 rounded-lg border border-line p-3 sm:col-span-2">
-            <legend className="px-1 text-sm">Included Datasets</legend>
+            <legend className="px-1 text-[13px]">Included Datasets</legend>
             {relations.length ? (
               relations.map((relation) => (
                 <CheckLine
@@ -216,7 +215,7 @@ export function NewProduct({
                 </CheckLine>
               ))
             ) : (
-              <p className="text-sm text-muted-foreground">
+              <p className="text-[13px] text-muted-foreground">
                 There are no tables here yet.
               </p>
             )}

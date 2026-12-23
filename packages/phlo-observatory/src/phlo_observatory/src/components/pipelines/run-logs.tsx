@@ -12,6 +12,8 @@ import { Heading } from '@/components/ui/heading'
 import { Said } from '@/components/ui/notice'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
+import { Fold } from '@/components/ui/fold'
+import { Labelled } from '@/components/ui/field'
 import type { Column } from '@/components/ui/table'
 import type { InfiniteData, QueryFunctionContext } from '@tanstack/react-query'
 import type { getPipelineJob } from '@/lib/data/api/pipelines'
@@ -95,7 +97,7 @@ function ErrorDetails({
           Caused by {error.class_name ?? 'error'}: {error.message}
         </p>
       ) : (
-        <p className="m-0 break-words font-mono text-sm font-medium text-bad-text">
+        <p className="m-0 break-words font-mono text-[13px] font-medium text-bad-text">
           {error.class_name ?? 'Run error'}: {error.message}
         </p>
       )}
@@ -124,7 +126,7 @@ function CapturedOutput({ capture }: { capture: CapturedLog }) {
   const label = capture.step_keys.join(', ') || capture.file_key
   if (!capture.available)
     return (
-      <p className="m-0 text-sm text-muted-foreground">
+      <p className="m-0 text-[13px] text-muted-foreground">
         Captured stdout/stderr for {label} is unavailable from this orchestrator
         provider.
       </p>
@@ -299,16 +301,13 @@ function CapturedSection({
 }) {
   if (!captures.length)
     return unavailable ? (
-      <p className="m-0 text-sm text-muted-foreground">
+      <p className="m-0 text-[13px] text-muted-foreground">
         The orchestrator reported captured logs, but its provider could not
         return their contents.
       </p>
     ) : null
   return (
-    <details className="rounded-md border border-line px-3 py-2">
-      <summary className="cursor-pointer text-sm font-medium focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-        Captured stdout/stderr ({captures.length})
-      </summary>
+    <Fold title={<>Captured stdout/stderr ({captures.length})</>} framed>
       <div className="mt-3 flex flex-col gap-3">
         {captures.map((capture) => (
           <div
@@ -322,7 +321,7 @@ function CapturedSection({
           </div>
         ))}
       </div>
-    </details>
+    </Fold>
   )
 }
 
@@ -612,8 +611,7 @@ export function RunLogsPanel({
           onChange={(event) => setSearchText(event.currentTarget.value)}
           className="col-span-2 min-w-0 xl:col-span-2"
         />
-        <label className="flex min-w-0 items-center gap-2 text-xs">
-          Level
+        <Labelled label="Level" beside>
           <Select
             aria-label="Filter run logs by level"
             value={level}
@@ -624,9 +622,8 @@ export function RunLogsPanel({
             ]}
             className="min-w-0 flex-1"
           />
-        </label>
-        <label className="flex min-w-0 items-center gap-2 text-xs">
-          Event
+        </Labelled>
+        <Labelled label="Event" beside>
           <Select
             aria-label="Filter run logs by event"
             value={eventType}
@@ -637,9 +634,8 @@ export function RunLogsPanel({
             ]}
             className="min-w-0 flex-1"
           />
-        </label>
-        <label className="flex min-w-0 items-center gap-2 text-xs">
-          Step
+        </Labelled>
+        <Labelled label="Step" beside>
           <Select
             aria-label="Filter run logs by step"
             value={step}
@@ -650,9 +646,8 @@ export function RunLogsPanel({
             ]}
             className="min-w-0 flex-1"
           />
-        </label>
-        <label className="flex min-w-0 items-center gap-2 text-xs">
-          Sort
+        </Labelled>
+        <Labelled label="Sort" beside>
           <Select
             aria-label="Sort run logs"
             className="min-w-0 flex-1"
@@ -660,7 +655,7 @@ export function RunLogsPanel({
             onValueChange={setSort}
             options={sortings}
           />
-        </label>
+        </Labelled>
       </div>
       {events?.truncated && !canLoadMore ? (
         <p className="m-0 text-xs text-muted-foreground">

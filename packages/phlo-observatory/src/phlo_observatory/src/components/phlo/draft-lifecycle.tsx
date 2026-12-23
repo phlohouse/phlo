@@ -159,7 +159,7 @@ export function DraftLifecycleActions({
             </DialogTitle>
           </DialogHeader>
           <DialogBody>
-            <p className="text-sm">
+            <p className="text-[13px]">
               {status === 'archived'
                 ? 'Restore this definition to the active draft inventory. Its source and policy checks still apply; this does not publish it.'
                 : 'Remove this definition from the active inventory without deleting its metadata. You can inspect, export and restore the archived definition.'}

@@ -10,6 +10,7 @@ import { SidePanel } from '@/components/ui/side'
 import { Heading } from '@/components/ui/heading'
 import { Said } from '@/components/ui/notice'
 import { CheckLine } from '@/components/ui/checkbox'
+import { Fold } from '@/components/ui/fold'
 import type { QuerySession } from '@/lib/data/api/query'
 import type { MetricModel } from '@/lib/data/api/metrics'
 
@@ -130,14 +131,11 @@ export function MetricModelPreview({
       ) : null}
       {sql ? (
         <>
-          <details>
-            <summary className="cursor-pointer text-xs text-link">
-              Show SQL
-            </summary>
+          <Fold title="Show SQL">
             <pre className="max-h-72 overflow-auto rounded-lg bg-background p-3 font-mono text-xs whitespace-pre-wrap">
               {sql}
             </pre>
-          </details>
+          </Fold>
           <ActionButton
             variant="outline"
             render={<Link to="/query" search={{ env, sql }} />}

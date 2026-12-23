@@ -36,7 +36,7 @@ export function PageHeader({
             <Link
               to={c.to}
               search={(previous) => ({ env: previous.env })}
-              className="text-sm whitespace-nowrap text-muted-foreground hover:text-foreground"
+              className="text-[13px] whitespace-nowrap text-muted-foreground hover:text-foreground"
             >
               {c.label}
             </Link>
@@ -70,18 +70,6 @@ export function PageBody({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       className={cn(
         'flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 lg:p-6',
-        className,
-      )}
-      {...props}
-    />
-  )
-}
-
-export function Eyebrow({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      className={cn(
-        'text-[11.5px] tracking-[0.06em] text-muted-foreground uppercase',
         className,
       )}
       {...props}

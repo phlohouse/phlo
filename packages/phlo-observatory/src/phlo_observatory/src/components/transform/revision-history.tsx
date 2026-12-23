@@ -90,7 +90,7 @@ export function RevisionHistory({
             value: `${item.draft_id}:${item.revision}`,
             label: (
               <>
-                Revision {item.revision}· {item.draft_id.slice(0, 8)}·{' '}
+                Revision {item.revision} · {item.draft_id.slice(0, 8)} ·{' '}
                 {new Date(item.created_at).toLocaleString()}
                 {item.archived_at ? ' · Archived' : ''}
               </>

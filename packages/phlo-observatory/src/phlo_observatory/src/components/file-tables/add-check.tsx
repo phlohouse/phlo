@@ -78,7 +78,7 @@ export function AddCheck({
             aria-label="Column"
             className="w-auto min-w-[150px]"
             value={name}
-            onValueChange={(picked) => setName(picked)}
+            onValueChange={setName}
             options={[
               ...columns.map((item) => ({
                 value: item.name,
@@ -90,7 +90,7 @@ export function AddCheck({
             aria-label="What must be true"
             className="w-auto min-w-[170px]"
             value={rule}
-            onValueChange={(picked) => setRule(picked)}
+            onValueChange={setRule}
             options={[
               ...rules.map((item) => ({ value: item, label: ruleNames[item] })),
             ]}

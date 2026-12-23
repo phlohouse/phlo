@@ -171,7 +171,7 @@ export function PackagesDialog({
           </p>
           {error ? <Said tone="bad">{error}</Said> : null}
           <div className="border-t border-line-soft pt-3">
-            <div className="pb-2 text-[11px] font-medium tracking-wide text-faint uppercase">
+            <div className="pb-2 text-[12.5px] text-muted-foreground">
               In the running kernel
             </div>
             {open ? <Installed env={env} kernel={kernel} /> : null}

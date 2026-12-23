@@ -1,6 +1,6 @@
 /** One reason that loads failed: what it stopped, what to do, and starting all of it again. */
 import { Link, createFileRoute, getRouteApi } from '@tanstack/react-router'
-import { CheckIcon, ChevronRightIcon, XIcon } from 'lucide-react'
+import { CheckIcon, XIcon } from 'lucide-react'
 import { z } from 'zod'
 import { getReason, rangeSchema } from '@/lib/data/api/activity'
 import { fixesFor } from '@/lib/fixes'
@@ -26,6 +26,7 @@ import { EmptyState, PageSkeleton } from '@/components/phlo/states'
 import { Badge } from '@/components/ui/badge'
 import { Heading } from '@/components/ui/heading'
 import { SidePanel } from '@/components/ui/side'
+import { Fold } from '@/components/ui/fold'
 import type * as React from 'react'
 import type { ReasonDetail } from '@/lib/data/api/activity'
 import type { Env } from '@/lib/data/types'
@@ -409,36 +410,34 @@ function Tables({ env, reason }: { env: Env; reason: ReasonDetail }) {
           .toSorted((a, b) => Number(loadedAgain(a)) - Number(loadedAgain(b)))
           .map((table) => table.asset_id)
         return (
-          <details
+          <Fold
             key={team}
             open={index === 0}
-            className="group border-t border-line"
-          >
-            <summary className="grid h-12 cursor-pointer list-none grid-cols-[14px_minmax(0,120px)_minmax(0,1fr)_auto] items-center gap-3 text-[13px] [&::-webkit-details-marker]:hidden">
-              <ChevronRightIcon
-                aria-hidden
-                className="size-3.5 text-muted-foreground transition-transform group-open:rotate-90"
-              />
-              <span className="truncate" title={team}>
-                {teamName(team)}
-              </span>
-              <span
-                aria-hidden
-                className="flex h-1.5 max-w-[440px] overflow-hidden rounded-full bg-soft"
-              >
+            title={
+              <span className="grid grid-cols-[minmax(0,120px)_minmax(0,1fr)_auto] items-center gap-3">
+                <span className="truncate text-foreground" title={team}>
+                  {teamName(team)}
+                </span>
                 <span
-                  className="bg-ok-bar"
-                  style={{ width: `${(100 * done) / tables.length}%` }}
-                />
+                  aria-hidden
+                  className="flex h-1.5 max-w-[440px] overflow-hidden rounded-full bg-soft"
+                >
+                  <span
+                    className="bg-ok-bar"
+                    style={{ width: `${(100 * done) / tables.length}%` }}
+                  />
+                </span>
+                <span className="text-muted-foreground">
+                  {left ? `${number(left)} waiting` : 'All loaded'}
+                </span>
               </span>
-              <span className="text-muted-foreground">
-                {left ? `${number(left)} waiting` : 'All loaded'}
-              </span>
-            </summary>
-            <div className="pb-4 pl-[26px]">
+            }
+            className="border-t border-line py-2"
+          >
+            <div className="pb-2 pl-5">
               <TableLinks tables={names} env={env} first={24} />
             </div>
-          </details>
+          </Fold>
         )
       })}
     </Panel>

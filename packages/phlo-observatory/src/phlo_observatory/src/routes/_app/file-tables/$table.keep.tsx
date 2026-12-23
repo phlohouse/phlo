@@ -30,6 +30,7 @@ import { RadioDot, RadioGroup } from '@/components/ui/checkbox'
 import { Heading } from '@/components/ui/heading'
 import { Notice, Said } from '@/components/ui/notice'
 import { Select } from '@/components/ui/select'
+import { Labelled } from '@/components/ui/field'
 import type { FileTable, FileTablePage } from '@/lib/data/api/file-tables'
 import type { Env } from '@/lib/data/types'
 
@@ -212,8 +213,7 @@ function Folder({
   const known = schedules.some((item) => item.value === schedule)
   return (
     <NextCard title={isOn ? 'It is turned on' : 'What will happen'}>
-      <label className="flex flex-col gap-1.5">
-        <span>Look for new files</span>
+      <Labelled label="Look for new files">
         <Select
           aria-label="Look for new files"
           value={schedule}
@@ -229,7 +229,7 @@ function Folder({
             })),
           ]}
         />
-      </label>
+      </Labelled>
       {here ? <Quiet>That is UTC. Where you are it is {here}.</Quiet> : null}
       {isOn && !changed ? (
         <>

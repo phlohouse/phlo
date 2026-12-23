@@ -14,6 +14,8 @@ import {
 import { Said } from '@/components/ui/notice'
 import { Textarea } from '@/components/ui/input'
 import { FactGrid } from '@/components/ui/facts'
+import { Fold } from '@/components/ui/fold'
+import { Labelled } from '@/components/ui/field'
 import type {
   CandidateEvidence,
   SourceHandoff,
@@ -45,8 +47,7 @@ export function EvidenceStatus({
             : 'Candidate is not eligible for release.'}{' '}
         {evidence.reason}
       </p>
-      <details>
-        <summary className="cursor-pointer">Pinned reference evidence</summary>
+      <Fold title="Pinned reference evidence">
         <FactGrid
           className="mt-2"
           items={Object.entries(evidence)
@@ -56,7 +57,7 @@ export function EvidenceStatus({
                 [key.replaceAll('_', ' '), value ?? 'Not recorded'] as const,
             )}
         />
-      </details>
+      </Fold>
     </div>
   )
 }
@@ -118,7 +119,7 @@ export function ArchiveEvidenceAction({
             </DialogTitle>
           </DialogHeader>
           <DialogBody>
-            <p className="text-sm">
+            <p className="text-[13px]">
               {archived
                 ? 'Return this record to the active inventory.'
                 : 'Hide this record from the active inventory without deleting its bytes, source or receipts.'}{' '}
@@ -130,15 +131,14 @@ export function ArchiveEvidenceAction({
                 Previous archive reason: {reason}
               </p>
             ) : null}
-            <label className="grid gap-2 text-sm">
-              Reason
+            <Labelled label="Reason">
               <Textarea
                 value={note}
                 maxLength={1000}
                 onChange={(event) => setNote(event.target.value)}
                 className="min-h-24"
               />
-            </label>
+            </Labelled>
             {error ? <Said tone="bad">{error}</Said> : null}
           </DialogBody>
           <DialogFooter>
@@ -235,10 +235,7 @@ export function SourceHandoffPanel({
           <ul className="m-0 grid min-w-0 list-none gap-2 p-0">
             {handoff.files.map((file) => (
               <li key={file.path}>
-                <details>
-                  <summary className="cursor-pointer break-all font-mono">
-                    {file.path}
-                  </summary>
+                <Fold title={file.path}>
                   <p className="break-all text-muted-foreground">
                     SHA-256 {file.sha256}
                   </p>
@@ -250,7 +247,7 @@ export function SourceHandoffPanel({
                   >
                     {file.content}
                   </pre>
-                </details>
+                </Fold>
               </li>
             ))}
           </ul>

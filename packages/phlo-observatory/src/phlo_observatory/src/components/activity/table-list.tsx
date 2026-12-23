@@ -98,7 +98,9 @@ export function TableListButton({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-[720px]">
           <DialogHeader>
-            <DialogTitle className="text-sm font-medium">{title}</DialogTitle>
+            <DialogTitle className="text-[13px] font-medium">
+              {title}
+            </DialogTitle>
           </DialogHeader>
           <DialogBody className="flex max-h-[65vh] flex-col gap-4 overflow-y-auto">
             <Input

@@ -19,6 +19,7 @@ import { Badge } from '@/components/ui/badge'
 import { Said } from '@/components/ui/notice'
 import { Heading } from '@/components/ui/heading'
 import { CheckLine } from '@/components/ui/checkbox'
+import { Fold } from '@/components/ui/fold'
 import type { UploadCandidateReview } from '@/lib/data/api/upload-candidate'
 import type { CsvUpload, CsvUploadSummary } from '@/lib/data/api/uploads'
 
@@ -59,12 +60,14 @@ export function UploadInventory({
             >
               <div className="flex flex-wrap items-center gap-2">
                 {upload.reclaimed_at || upload.reclaim_started_at ? (
-                  <span className="break-all text-sm">{upload.filename}</span>
+                  <span className="break-all text-[13px]">
+                    {upload.filename}
+                  </span>
                 ) : (
                   <Link
                     to="/sources"
                     search={{ env, tab: 'upload', upload: upload.upload_id }}
-                    className="break-all text-sm text-link"
+                    className="break-all text-[13px] text-link"
                   >
                     {upload.filename}
                   </Link>
@@ -83,15 +86,14 @@ export function UploadInventory({
                 Uploaded {new Date(upload.created_at).toLocaleString()} by{' '}
                 {upload.actor} · {upload.byte_count.toLocaleString()} bytes
               </p>
-              <details className="text-xs">
-                <summary className="cursor-pointer">File provenance</summary>
+              <Fold title="File provenance">
                 <p className="break-all font-mono">SHA-256 {upload.checksum}</p>
                 <p>
                   {upload.archived_at
                     ? `Archived ${new Date(upload.archived_at).toLocaleString()} by ${upload.archived_by}: ${upload.archive_reason}`
                     : 'Original bytes retained'}
                 </p>
-              </details>
+              </Fold>
               {upload.reclaimed_at || upload.reclaim_started_at ? (
                 <>
                   <p className="m-0 text-xs text-muted-foreground">
@@ -117,7 +119,7 @@ export function UploadInventory({
           ))}
         </ul>
       ) : (
-        <p className="rounded-lg border border-line p-6 text-sm text-muted-foreground">
+        <p className="rounded-lg border border-line p-6 text-[13px] text-muted-foreground">
           No retained uploads in this view.
         </p>
       )}
@@ -294,10 +296,11 @@ export function HistoricalUploadReview({
             </Said>
           ) : null}
           {review.preview ? (
-            <details>
-              <summary className="cursor-pointer">
-                Pinned snapshot preview · {review.preview.row_count} rows
-              </summary>
+            <Fold
+              title={
+                <>Pinned snapshot preview · {review.preview.row_count} rows</>
+              }
+            >
               <pre
                 role="region"
                 aria-label="Historical snapshot rows"
@@ -306,7 +309,7 @@ export function HistoricalUploadReview({
               >
                 {JSON.stringify(review.preview.rows, null, 2)}
               </pre>
-            </details>
+            </Fold>
           ) : (
             <p className="m-0 text-muted-foreground">
               No verified historical snapshot preview is available. No current

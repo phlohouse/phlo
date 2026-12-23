@@ -17,8 +17,9 @@ import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
 import { DataTable } from '@/components/ui/table'
-import { Said } from '@/components/ui/notice'
+import { Notice, Said } from '@/components/ui/notice'
 import { Facts } from '@/components/ui/facts'
+import { SidePanel } from '@/components/ui/side'
 import { engineLabelFor, useQueryEngines } from './engine-label'
 import type { CellState, NotebookCell } from '@/lib/notebook'
 import type {
@@ -487,13 +488,12 @@ export function NotebookOutline({
     ],
   ]
   return (
-    <aside
+    <SidePanel
+      from="xl"
       aria-label="Outline"
-      className="hidden w-[200px] shrink-0 overflow-y-auto border-l border-line px-3 py-4 xl:block"
+      className="hidden gap-0 xl:flex xl:w-[200px] xl:px-3"
     >
-      <div className="pb-2 text-[11px] font-medium tracking-wide text-faint uppercase">
-        Outline
-      </div>
+      <div className="pb-2 text-[12.5px] text-muted-foreground">Outline</div>
       <ul className="flex flex-col gap-0.5">
         {outline(cells).map((item, index) => (
           <li key={`${item.id}-${index}`}>
@@ -517,11 +517,11 @@ export function NotebookOutline({
           </li>
         ))}
       </ul>
-      <div className="mt-5 pb-2 text-[11px] font-medium tracking-wide text-faint uppercase">
+      <div className="mt-5 pb-2 text-[12.5px] text-muted-foreground">
         This notebook
       </div>
       <Facts items={facts.map(([label, value]) => [label, value] as const)} />
-    </aside>
+    </SidePanel>
   )
 }
 
@@ -565,17 +565,9 @@ export function KernelNotice({
 }) {
   if (!message) return null
   return (
-    <div
-      role="status"
-      className={cn(
-        'shrink-0 border-b px-4 py-2 text-[12.5px] lg:pl-5',
-        disabled
-          ? 'border-warn-soft bg-warn-wash text-warn-ink'
-          : 'border-line bg-raised text-text-2',
-      )}
-    >
+    <Notice strip tone={disabled ? 'warn' : 'quiet'}>
       {/* The reason is next to Run all; this says what still works. */}
       {disabled ? 'You can still read, edit and save notebooks.' : message}
-    </div>
+    </Notice>
   )
 }

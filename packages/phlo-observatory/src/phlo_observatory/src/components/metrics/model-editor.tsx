@@ -7,6 +7,7 @@ import { Input, Textarea } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Heading } from '@/components/ui/heading'
 import { Said } from '@/components/ui/notice'
+import { Labelled } from '@/components/ui/field'
 import type {
   MetricDefinition,
   MetricModel,
@@ -171,14 +172,13 @@ export function MetricModelEditor({
         </ActionButton>
       </div>
       <div className="grid gap-5 p-5">
-        <p className="m-0 max-w-[75ch] text-sm text-muted-foreground">
+        <p className="m-0 max-w-[75ch] text-[13px] text-muted-foreground">
           Draft definitions are stored in this environment and ref. Saving does
           not publish a semantic provider, approve a model, or change Ask.
         </p>
         <SourceRepairNotice model={model} />
         <div className="grid gap-4 md:grid-cols-2">
-          <label className="grid gap-1.5 text-sm">
-            Model ID
+          <Labelled label="Model ID">
             <Input
               required
               pattern="[a-z][a-z0-9_-]{0,62}"
@@ -186,19 +186,17 @@ export function MetricModelEditor({
               value={definition.model_id}
               onChange={(event) => patch({ model_id: event.target.value })}
             />
-          </label>
-          <label className="grid gap-1.5 text-sm">
-            Owner
+          </Labelled>
+          <Labelled label="Owner">
             <Input
               required
               maxLength={160}
               value={definition.owner}
               onChange={(event) => patch({ owner: event.target.value })}
             />
-          </label>
+          </Labelled>
         </div>
-        <label className="grid gap-1.5 text-sm">
-          Description
+        <Labelled label="Description">
           <Textarea
             required
             maxLength={4000}
@@ -206,9 +204,8 @@ export function MetricModelEditor({
             value={definition.description}
             onChange={(event) => patch({ description: event.target.value })}
           />
-        </label>
-        <label className="grid gap-1.5 text-sm">
-          Built on
+        </Labelled>
+        <Labelled label="Built on">
           <Select
             aria-label="Source asset"
             value={definition.asset_id}
@@ -222,14 +219,13 @@ export function MetricModelEditor({
             }
             options={sourceOptions(sources, definition.asset_id)}
           />
-        </label>
+        </Labelled>
         <p className="m-0 text-xs text-muted-foreground">
           Changing source clears column mappings so they can be verified against
           the replacement schema. For an asset outside the inventory page, enter
           its exact authorized ID below.
         </p>
-        <label className="grid gap-1.5 text-sm">
-          Source asset ID
+        <Labelled label="Source asset ID">
           <Input
             key={definition.asset_id}
             defaultValue={definition.asset_id}
@@ -250,7 +246,7 @@ export function MetricModelEditor({
                 })
             }}
           />
-        </label>
+        </Labelled>
         {sourceError ? <Said tone="bad">{sourceError}</Said> : null}
         {definition.asset_id && !source && !sourceError ? (
           <Said>Loading source columns…</Said>
@@ -260,8 +256,7 @@ export function MetricModelEditor({
           columns={columns}
           patch={patch}
         />
-        <label className="grid gap-1.5 text-sm">
-          Default time dimension
+        <Labelled label="Default time dimension">
           <Select
             aria-label="Default time dimension"
             value={definition.time_dimension ?? ''}
@@ -276,7 +271,7 @@ export function MetricModelEditor({
                 })),
             ]}
           />
-        </label>
+        </Labelled>
         {error ? <Said tone="bad">{error}</Said> : null}
         <div className="flex gap-2">
           <ActionButton

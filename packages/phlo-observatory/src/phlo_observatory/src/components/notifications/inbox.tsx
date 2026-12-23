@@ -267,7 +267,7 @@ function NotificationList({
                 ? 'from watched incidents'
                 : 'in this environment'}
           </Heading>
-          <p className="m-0 text-sm leading-relaxed text-muted-foreground">
+          <p className="m-0 text-[13px] leading-relaxed text-muted-foreground">
             {view === 'for_you'
               ? 'For you includes incidents whose owner exactly matches your authenticated identity.'
               : view === 'watching'
@@ -355,7 +355,7 @@ function InboxBody({ env, onOpen }: { env: string; onOpen: () => void }) {
       <div className="min-h-0 flex-1 overflow-y-auto">
         {error ? (
           <Said tone="bad" as="div" className="space-y-3 p-5">
-            <p className="m-0 text-sm text-bad-text">{error}</p>
+            <p className="m-0 text-[13px] text-bad-text">{error}</p>
             <Button variant="outline" size="sm" onClick={refresh}>
               Retry
             </Button>
@@ -428,7 +428,7 @@ export function NotificationsButton({ env }: { env: string }) {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="top-0 left-0 h-dvh max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-r border-line lg:top-2 lg:left-[248px] lg:h-[calc(100dvh-1rem)] lg:w-[450px] lg:max-w-[calc(100vw-256px)] lg:rounded-xl">
           <DialogHeader className="px-5 pt-4 pb-3">
-            <DialogTitle className="flex items-center gap-2 text-sm">
+            <DialogTitle className="flex items-center gap-2 text-[13px]">
               <BellIcon className="size-4 text-muted-foreground" />
               Notifications<Badge variant="outline">{env}</Badge>
             </DialogTitle>

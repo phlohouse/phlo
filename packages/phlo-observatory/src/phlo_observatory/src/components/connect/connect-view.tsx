@@ -9,11 +9,11 @@ import {
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
 import { SideList } from '@/components/ui/side'
 import { Heading } from '@/components/ui/heading'
 import { Facts } from '@/components/ui/facts'
 import { Mono } from '@/components/phlo/status'
+import { Notice } from '@/components/ui/notice'
 import type {
   ConnectClient,
   ConnectEndpoint,
@@ -89,17 +89,12 @@ function Callout({
   children: React.ReactNode
 }) {
   return (
-    <div
-      className={cn(
-        'flex gap-2 rounded-lg px-3 py-2 text-[13px]',
-        tone === 'warn' ? 'bg-warn-soft text-warn-ink' : 'bg-soft text-text-2',
-      )}
-    >
+    <Notice tone={tone} className="flex gap-2">
       {tone === 'warn' ? (
         <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
       ) : null}
       <span>{children}</span>
-    </div>
+    </Notice>
   )
 }
 
@@ -212,7 +207,9 @@ function ToolDetail({
             </a>
           ) : null}
         </div>
-        <p className="text-sm text-muted-foreground">{client.description}</p>
+        <p className="text-[13px] text-muted-foreground">
+          {client.description}
+        </p>
       </div>
       {!recipe ? (
         <Callout tone="info">
@@ -337,7 +334,7 @@ export function ConnectView({
           <ToolDetail client={client} endpoint={endpoint} />
         </div>
       ) : (
-        <section className="p-5 text-sm text-muted-foreground">
+        <section className="p-5 text-[13px] text-muted-foreground">
           No tool can connect to this stack.
         </section>
       )}

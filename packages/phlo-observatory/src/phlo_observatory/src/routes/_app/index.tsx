@@ -35,7 +35,7 @@ import {
 } from '@/components/activity/reason'
 import { TableListButton } from '@/components/activity/table-list'
 import { servicesDown } from '@/components/phlo/nav-badges'
-import { Eyebrow, PageBody, PageHeader } from '@/components/phlo/page'
+import { PageBody, PageHeader } from '@/components/phlo/page'
 import { Start } from '@/components/file-tables/start'
 import { FixRowLink } from '@/components/file-tables/fix-link'
 import { EmptyState, PanelUnavailable } from '@/components/phlo/states'
@@ -43,9 +43,10 @@ import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/toggle-group'
 import { Heading } from '@/components/ui/heading'
+import { Fold } from '@/components/ui/fold'
 import type * as React from 'react'
 import type { LucideIcon } from 'lucide-react'
-import type { HomeView } from '@/lib/home'
+import type { HomeView, Problem } from '@/lib/home'
 import type { Activity } from '@/lib/data/api/activity'
 import type { ObservatoryServiceList } from '@/lib/data/api/client'
 import type { Env } from '@/lib/data/types'
@@ -229,14 +230,14 @@ function Home({
           />
           <Later env={env} activity={activity} view={view} teams={shownTeams} />
         </div>
-        <aside
+        <section
           aria-label="The rest of the lakehouse"
           className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1"
         >
           <TablesPanel env={env} view={view} />
           <RunsPanel env={env} activity={activity} />
           <ServicesPanel env={env} services={services} />
-        </aside>
+        </section>
       </div>
     </>
   )
@@ -255,15 +256,15 @@ function TeamChoice({
 }) {
   const names = known.toSorted((a, b) => a.localeCompare(b))
   return (
-    <details
+    <Fold
       open={open || undefined}
-      className="rounded-xl border border-border-card px-4 py-3 text-[13px]"
-    >
-      <summary className="cursor-pointer text-text-2">
-        {chosen.length
+      title={
+        chosen.length
           ? `Your teams: ${chosen.map(teamName).join(', ')}`
-          : 'Choose your teams. This browser remembers them.'}
-      </summary>
+          : 'Choose your teams. This browser remembers them.'
+      }
+      framed
+    >
       <div className="mt-3 flex flex-wrap gap-2">
         {names.map((team) => {
           const on = chosen.includes(team)
@@ -286,7 +287,7 @@ function TeamChoice({
           )
         })}
       </div>
-    </details>
+    </Fold>
   )
 }
 
@@ -525,11 +526,9 @@ function Later({
   if (!unowned && !view.late) return null
   return (
     <section aria-labelledby="later-heading" className="flex flex-col gap-2">
-      <Eyebrow>
-        <Heading level={2} id="later-heading">
-          When you have a minute
-        </Heading>
-      </Eyebrow>
+      <Heading level={2} size="label" id="later-heading">
+        When you have a minute
+      </Heading>
       <Panel className="px-4">
         <ul className="m-0 list-none p-0">
           {view.late ? (

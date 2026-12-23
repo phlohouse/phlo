@@ -1,5 +1,6 @@
 /** Rename, move, duplicate and delete dialogs for notebook files. */
 import * as React from 'react'
+import { Labelled } from '@/components/ui/field'
 import { Said } from '@/components/ui/notice'
 import { notebookFileName } from '@/lib/notebook'
 import { Button } from '@/components/ui/button'
@@ -73,8 +74,7 @@ function PathForm({
       }}
     >
       <DialogBody className="flex flex-col gap-3">
-        <label className="flex flex-col gap-1 text-[13px]">
-          Path in notebooks/
+        <Labelled label="Path in notebooks/">
           <Input
             aria-label="New path"
             value={value}
@@ -84,7 +84,7 @@ function PathForm({
             }}
             className="font-mono text-[12.5px]"
           />
-        </label>
+        </Labelled>
         <p className="text-xs text-muted-foreground">
           {text.note} New path:{' '}
           <code className="font-mono text-text-2">

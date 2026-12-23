@@ -1,10 +1,10 @@
 /** Lists a table's columns, what each holds, where it comes from, and how they have changed. */
 import { Link } from '@tanstack/react-router'
 import { EyeOffIcon } from 'lucide-react'
+import { Heading } from '@/components/ui/heading'
 import { isBookkeeping, schemaChanges, typeWords } from '@/lib/table-facts'
 import { counted, tableName } from '@/lib/words'
 import { HiddenNotice } from '@/components/assets/rows'
-import { Eyebrow } from '@/components/phlo/page'
 import { EmptyState } from '@/components/phlo/states'
 import { DataTable } from '@/components/ui/table'
 import { SidePanel } from '@/components/ui/side'
@@ -50,6 +50,7 @@ const columnTable = (
     kind: 'code',
     heads: true,
     wrap: true,
+    className: 'max-lg:flex-1',
     cell: (column) => (
       <>
         {column.name}
@@ -79,6 +80,7 @@ const columnTable = (
   {
     key: 'about',
     head: 'What it is',
+    phone: 'line',
     wrap: true,
     cell: (column) =>
       column.description ?? (
@@ -88,6 +90,7 @@ const columnTable = (
   {
     key: 'from',
     head: 'Comes from',
+    phone: 'line',
     cell: (column) => (
       <Origins origins={asset.column_lineage?.[column.name] ?? []} env={env} />
     ),
@@ -122,6 +125,7 @@ export function ColumnsTab({
         {hidden?.masks.size ? <HiddenNotice hidden={hidden} /> : null}
         <DataTable
           label="Columns"
+          stacks
           columns={columnTable(asset, hidden, env)}
           rowKey={(column) => column.name}
           groups={[
@@ -139,7 +143,9 @@ export function ColumnsTab({
         />
       </div>
       <SidePanel>
-        <Eyebrow>How they changed</Eyebrow>
+        <Heading level={3} size="label">
+          How they changed
+        </Heading>
         {changes.length ? (
           <ol className="m-0 list-none p-0">
             {changes.map((change) => (

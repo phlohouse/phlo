@@ -211,7 +211,7 @@ function PickedTable({
               updatedWords({ ...table, state: table.state }, zone, now),
             ],
             ['Team', teamName(table.team)],
-            ['Used', <>{counted(table.uses, 'time')}in the last 7 days</>],
+            ['Used', <>{counted(table.uses, 'time')} in the last 7 days</>],
           ]}
         />
       ) : null}

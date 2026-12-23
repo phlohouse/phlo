@@ -14,7 +14,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Said } from '@/components/ui/notice'
+import { Notice, Said } from '@/components/ui/notice'
+import { Labelled } from '@/components/ui/field'
 import type { NotebookSchedule } from '@/lib/data/api/notebooks'
 
 export type ScheduleChange = {
@@ -72,11 +73,11 @@ export function ScheduleDialog({
         </DialogHeader>
         <DialogBody className="flex flex-col gap-3.5">
           {schedulerOn ? null : (
-            <p className="rounded-lg border border-warn-soft bg-warn-wash px-3 py-2 text-[12.5px] text-warn-ink">
+            <Notice tone="warn">
               The scheduler is off on this Phlo API, so nothing will run until
               an operator sets PHLO_NOTEBOOK_SCHEDULES=1. You can still save a
               schedule.
-            </p>
+            </Notice>
           )}
           <div className="flex flex-wrap gap-1.5">
             {CRON_PRESETS.map((preset) => (
@@ -90,8 +91,7 @@ export function ScheduleDialog({
               </Button>
             ))}
           </div>
-          <label className="flex flex-col gap-1 text-[13px]">
-            Cron, in UTC
+          <Labelled label="Cron, in UTC">
             <Input
               aria-label="Cron expression"
               value={cron}
@@ -105,9 +105,8 @@ export function ScheduleDialog({
               {describeCron(cron)} (UTC). Minute, hour, day of month, month, day
               of week.
             </span>
-          </label>
-          <label className="flex flex-col gap-1 text-[13px]">
-            Environment
+          </Labelled>
+          <Labelled label="Environment">
             <Select
               aria-label="Run in environment"
               value={runEnv}
@@ -117,7 +116,7 @@ export function ScheduleDialog({
                 label: item,
               }))}
             />
-          </label>
+          </Labelled>
           <label className="flex items-center gap-2.5 text-[13px]">
             <Switch
               checked={enabled}

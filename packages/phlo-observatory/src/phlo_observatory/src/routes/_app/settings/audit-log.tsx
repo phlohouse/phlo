@@ -27,6 +27,7 @@ import { DataTable, RowButton } from '@/components/ui/table'
 import { SidePanel } from '@/components/ui/side'
 import { Said } from '@/components/ui/notice'
 import { Input } from '@/components/ui/input'
+import { Labelled } from '@/components/ui/field'
 import type { AuditRecord } from '@/lib/data/api/admin'
 
 export const Route = createFileRoute('/_app/settings/audit-log')({
@@ -371,19 +372,17 @@ function AuditLogFilters({
             setCustomDates(false)
           }}
         >
-          <label className="flex flex-col gap-1 text-xs">
-            From (UTC)
+          <Labelled label="From (UTC)">
             <Input
               name="from"
               type="date"
               defaultValue={search.from}
               required
             />
-          </label>
-          <label className="flex flex-col gap-1 text-xs">
-            Through (UTC)
+          </Labelled>
+          <Labelled label="Through (UTC)">
             <Input name="to" type="date" defaultValue={search.to} required />
-          </label>
+          </Labelled>
           <Button type="submit" variant="outline">
             Apply dates
           </Button>
