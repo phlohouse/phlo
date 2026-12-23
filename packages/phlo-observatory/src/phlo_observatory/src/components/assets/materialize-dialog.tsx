@@ -23,7 +23,8 @@ import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Segmented } from '@/components/ui/toggle-group'
-import { Stat } from '@/components/phlo/kpi'
+import { FactGrid } from '@/components/ui/facts'
+import { number } from '@/lib/words'
 import { Mono } from '@/components/phlo/status'
 import { Said } from '@/components/ui/notice'
 import type { BranchRef } from '@/lib/data/api/branches'
@@ -523,21 +524,13 @@ function EstimatePanel({ operation: op }: { operation: Materialization }) {
   return (
     <>
       {op.ready ? (
-        <div
-          className="grid grid-cols-2 gap-2.5"
-          aria-label="Verified materialization plan"
-        >
-          <Stat
-            label="Runs"
-            value={op.ready.partition_count}
-            className="[&>span:first-of-type]:text-[15px]"
-          />
-          <Stat
-            label="Tables"
-            value={op.ready.selected_assets.length}
-            className="[&>span:first-of-type]:text-[15px]"
-          />
-        </div>
+        <FactGrid
+          className="grid-cols-2"
+          items={[
+            ['Runs', number(op.ready.partition_count)],
+            ['Tables', number(op.ready.selected_assets.length)],
+          ]}
+        />
       ) : null}
       <ActionButton
         type="button"

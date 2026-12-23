@@ -8,7 +8,7 @@ afterEach(cleanup)
 it('does not infer green checks before executions exist', () => {
   const onChecks = vi.fn()
   render(<BranchReadiness busy={false} onChecks={onChecks} />)
-  expect(screen.getAllByText('· not run')).toHaveLength(3)
+  expect(screen.getAllByText('not run yet')).toHaveLength(3)
   fireEvent.click(screen.getByRole('button', { name: 'Run checks' }))
   expect(onChecks).toHaveBeenCalledOnce()
 })
@@ -27,9 +27,9 @@ it('shows the actual failed check result and its explanation', () => {
       ]}
     />,
   )
-  expect(screen.getByText('· failed')).toBeTruthy()
+  expect(screen.getByText('failed')).toBeTruthy()
   expect(
     screen.getByText('Schema contract rejected the source export'),
   ).toBeTruthy()
-  expect(screen.getAllByText('· not run')).toHaveLength(2)
+  expect(screen.getAllByText('not run yet')).toHaveLength(2)
 })

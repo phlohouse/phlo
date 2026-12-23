@@ -40,10 +40,6 @@ const incidentPageSchema = z.object({
   items: z.array(incidentSchema),
   next_cursor: z.string().nullable(),
 })
-const statsSchema = z.object({
-  env: environmentSchema,
-  counts: z.record(z.string(), z.number().int().nonnegative()),
-})
 const timelineSchema = z.object({
   items: z.array(
     z.object({
@@ -172,15 +168,13 @@ export const recordSchemaDecision = createServerFn({ method: 'POST' })
 export const getIncidentList = createServerFn({ method: 'GET' })
   .validator(environmentSchema)
   .handler(async ({ data: env }) => {
-    const [page, stats] = await Promise.all([
-      phloApi(`api/v1/incidents?env=${env}&limit=500`, incidentPageSchema, {
-        env,
-      }),
-      phloApi(`api/v1/incidents/stats?env=${env}`, statsSchema, { env }),
-    ])
+    const page = await phloApi(
+      `api/v1/incidents?env=${env}&limit=500`,
+      incidentPageSchema,
+      { env },
+    )
     return {
       incidents: page.items,
-      stats: stats.counts,
       truncated: page.next_cursor !== null,
     }
   })

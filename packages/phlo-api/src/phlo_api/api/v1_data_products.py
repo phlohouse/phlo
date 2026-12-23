@@ -101,7 +101,7 @@ class ProductView(ProductRecord):
     members: list[ProductMember]
     sharing_status: Literal["unavailable"] = "unavailable"
     sharing_reason: str = (
-        "Client shares, access requests and signatures are not implemented for draft products."
+        "A data product can’t be shared from here yet. It gives nobody access to its tables."
     )
 
 

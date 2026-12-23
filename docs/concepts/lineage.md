@@ -36,9 +36,9 @@ Lineage between tables tells you that `daily_revenue` uses `orders_clean`. Linea
 
 You do not draw the map. Phlo works it out from your code: `ref()` and `source()` in dbt, the tables that a Phlo Transform model reads, and `depends_on` in Python. So the map cannot be out of date.
 
-In Observatory, **Data → Map** draws it. You do not have to set anything up. Here the load of `orders` has failed, and the map says who will notice:
+In Observatory, **Data → Map** draws it. You do not have to set anything up. Here `order_items` has failed, and the map says who will notice:
 
-![Observatory's map: orders feeds orders_clean, which feeds two tables of Finance and one of Marketing. If orders broke, three teams would see old numbers.](../images/observatory-map.png)
+![Observatory's map: order_items is built from dlt_order_items and feeds fct_sales. If order_items broke, two teams would see old numbers, and Finance would notice first.](../images/observatory-map.png)
 
 On a lake you can also ask in the terminal. That needs one more package, which records what each run reads and writes from then on:
 

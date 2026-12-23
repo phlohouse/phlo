@@ -80,29 +80,25 @@ describe('audit failing-row query', () => {
   })
   it('runs only on request, shows eight actual rows, and groups the returned failures', async () => {
     vi.mocked(submitQuery).mockResolvedValue(completed as never)
-    render(<AuditRows env="sandbox" sql={sql} />)
+    render(<AuditRows env="sandbox" sql={sql} zone="UTC" />)
     expect(submitQuery).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Load failing rows' }))
-    await waitFor(() =>
-      expect(screen.getByText('9 rows · showing 8')).toBeTruthy(),
-    )
+    fireEvent.click(screen.getByRole('button', { name: 'Look for them' }))
+    await waitFor(() => expect(screen.getByText('8 of 9')).toBeTruthy())
     expect(submitQuery).toHaveBeenCalledWith({ data: { env: 'sandbox', sql } })
     expect(screen.getAllByRole('row')).toHaveLength(9)
     expect(screen.queryByText('S-8')).toBeNull()
     expect(screen.getByText('5')).toBeTruthy()
     expect(screen.getByText('4')).toBeTruthy()
-    expect(screen.getByText(/actual-query/)).toBeTruthy()
-    expect(
-      screen.getByText(/may differ from the rows at incident/),
-    ).toBeTruthy()
+    expect(screen.getByText(/Read at 12:00/)).toBeTruthy()
+    expect(screen.getByText(/can have changed since the incident/)).toBeTruthy()
     expect(getQuerySession).not.toHaveBeenCalled()
   })
   it('keeps permission errors visible without substituting fixture rows', async () => {
     vi.mocked(submitQuery).mockRejectedValue(
       new Error('dataset.query permission required'),
     )
-    render(<AuditRows env="sandbox" sql={sql} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Load failing rows' }))
+    render(<AuditRows env="sandbox" sql={sql} zone="UTC" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Look for them' }))
     await waitFor(() =>
       expect(screen.getByRole('alert').textContent).toContain(
         'dataset.query permission required',

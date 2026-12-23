@@ -59,14 +59,15 @@ describe('new product review', () => {
         onCreated={saved}
       />,
     )
-    expect(screen.getByLabelText<HTMLInputElement>('Product ID').disabled).toBe(
-      true,
-    )
+    expect(
+      screen.getByLabelText<HTMLInputElement>('Short name for addresses')
+        .disabled,
+    ).toBe(true)
     fireEvent.change(screen.getByLabelText('Owner'), {
       target: { value: 'New owner' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Review draft' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Go back' }))
     expect(screen.getByLabelText<HTMLInputElement>('Owner').value).toBe(
       'New owner',
     )
@@ -75,10 +76,8 @@ describe('new product review', () => {
         .getByRole('checkbox', { name: 'gold.batch_release_metrics' })
         .getAttribute('aria-checked'),
     ).toBe('true')
-    fireEvent.click(screen.getByRole('button', { name: 'Review draft' }))
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Save draft product' }),
-    )
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(updateDataProduct).toHaveBeenCalledWith({
       data: {
         env: 'sandbox',
@@ -108,24 +107,22 @@ describe('new product review', () => {
       />,
     )
     for (const [label, value] of [
-      ['Product name', 'Batch record'],
-      ['Product ID', 'batch-record'],
+      ['Name', 'Batch record'],
+      ['Short name for addresses', 'batch-record'],
       ['Owner', 'QC Analytics'],
-      ['Classification', 'internal'],
-      ['Purpose and scope', 'Synthetic fixture scope.'],
+      ['Data class', 'internal'],
+      ['What it is for', 'Synthetic fixture scope.'],
     ])
       fireEvent.change(screen.getByLabelText(label), { target: { value } })
     fireEvent.click(
       screen.getByRole('checkbox', { name: 'gold.batch_release_metrics' }),
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Review draft' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
     expect(createDataProduct).not.toHaveBeenCalled()
     expect(
-      screen.getByText(/This creates only the collection declaration/),
+      screen.getByRole('heading', { name: 'Check it before you save it' }),
     ).toBeTruthy()
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Create draft product' }),
-    )
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect((await screen.findByRole('alert')).textContent).toContain(
       'does not have permission',
     )
@@ -152,7 +149,7 @@ describe('new product review', () => {
       />,
     )
     expect(
-      screen.getByRole<HTMLButtonElement>('button', { name: 'Review draft' })
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Continue' })
         .disabled,
     ).toBe(true)
   })

@@ -25,17 +25,8 @@ const pipelineData = {
   },
   runs: [],
   schedules: [],
-  summary: {
-    scanned_runs: 0,
-    counts_by_status: {},
-    duration_histogram_seconds: {},
-  },
-  patterns: { scanned_runs: 0, items: [] },
-  siblings: [],
-  maintenance: { env: 'prod', status: 'configured', items: [] },
-  selected: null,
-  events: null,
   env: 'prod',
+  observed_at: '2026-10-02T12:00:00Z',
 }
 
 vi.mock('@tanstack/react-router', () => ({
@@ -59,6 +50,7 @@ vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, children }: { to?: string; children: React.ReactNode }) => (
     <a href={to ?? '/'}>{children}</a>
   ),
+  useNavigate: () => () => Promise.resolve(),
   useRouter: () => ({ invalidate: () => Promise.resolve() }),
 }))
 
@@ -72,15 +64,17 @@ describe('the current pipeline launch dialog', () => {
       throw new Error('PipelinePage is not registered on the route.')
     render(<PipelinePage />)
 
-    const opener = screen.getByRole('button', { name: 'Launch run' })
+    const opener = screen.getByRole('button', { name: 'Run' })
     await user.click(opener)
-    const dialog = await screen.findByRole('dialog', { name: 'Launch run' })
-    expect(screen.getByRole('textbox', { name: /^Partition key/ })).toBeTruthy()
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Run this job',
+    })
+    expect(screen.getByRole('textbox', { name: /^Partition/ })).toBeTruthy()
     await waitFor(() =>
       expect(dialog.contains(document.activeElement)).toBe(true),
     )
     const partitionInput = screen.getByRole('textbox', {
-      name: /^Partition key/,
+      name: /^Partition/,
     })
     await user.tab()
     expect(dialog.contains(document.activeElement)).toBe(true)

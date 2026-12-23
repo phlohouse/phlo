@@ -53,7 +53,7 @@ export function IncidentActions({
           setError(
             caught instanceof Error
               ? caught.message
-              : 'Subscription unavailable.',
+              : 'phlo could not see if you follow it.',
           )
       })
       .finally(() => {
@@ -70,7 +70,7 @@ export function IncidentActions({
       await action()
       await router.invalidate()
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Action failed.')
+      setError(caught instanceof Error ? caught.message : 'That did not work.')
     } finally {
       setPending(false)
     }
@@ -96,7 +96,6 @@ export function IncidentActions({
     <>
       <Button
         variant="outline"
-        className="h-10 lg:h-8"
         disabled={pending || subscriptionLoading}
         aria-pressed={subscribed}
         onClick={() =>
@@ -135,29 +134,12 @@ export function IncidentActions({
           })
         }
       >
-        {subscribed === true ? (
-          <BellIcon />
-        ) : subscribed === false ? (
-          <BellOffIcon />
-        ) : (
-          <BellIcon />
-        )}
-        <span className="lg:hidden">
-          {subscriptionLoading
-            ? 'Loading…'
-            : subscribed
-              ? 'Subscribed'
-              : 'Subscribe'}
-        </span>
-        <span className="hidden lg:inline">
-          {subscribed === undefined
-            ? subscriptionLoading
-              ? 'Loading subscription…'
-              : 'Retry subscription'
-            : subscribed
-              ? 'Subscribed'
-              : 'Not subscribed · Subscribe'}
-        </span>
+        {subscribed ? <BellIcon /> : <BellOffIcon />}
+        {subscribed === undefined && !subscriptionLoading
+          ? 'Try again'
+          : subscribed
+            ? 'Following'
+            : 'Follow'}
       </Button>
       {incident.status === 'open' ? (
         <Button disabled={pending} onClick={() => updateStatus('acknowledged')}>
@@ -167,13 +149,7 @@ export function IncidentActions({
       {incident.status === 'resolved' ? (
         <Popover open={reopen} onOpenChange={setReopen}>
           <PopoverTrigger
-            render={
-              <Button
-                variant="outline"
-                className="h-10 lg:h-8"
-                disabled={pending}
-              />
-            }
+            render={<Button variant="outline" disabled={pending} />}
           >
             Reopen
           </PopoverTrigger>
@@ -181,12 +157,9 @@ export function IncidentActions({
             align="end"
             className="flex w-[300px] flex-col gap-3 p-4"
           >
-            <div className="text-[13px] font-medium">
-              Reopen #{incident.id}?
-            </div>
+            <div className="text-[13px] font-medium">Open it again?</div>
             <p className="m-0 text-[13px] leading-snug text-muted-foreground">
-              The incident returns to Open. Persisted evidence and follow-ups
-              remain attached.
+              It goes back to Open. Everything that was written stays with it.
             </p>
             <div className="flex justify-end gap-2">
               <Button
@@ -213,7 +186,7 @@ export function IncidentActions({
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label="More actions"
-          className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg border border-border bg-raised text-text-3 hover:bg-soft lg:size-8"
+          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-border bg-raised text-text-3 hover:bg-soft lg:size-7"
         >
           <EllipsisIcon className="size-4" />
         </DropdownMenuTrigger>
@@ -238,7 +211,7 @@ export function IncidentActions({
             align="end"
             className="flex w-[340px] flex-col gap-3 p-4"
           >
-            <Labelled label="Resolution comment">
+            <Labelled label="How was it resolved?">
               <Textarea
                 rows={3}
                 value={comment}
@@ -246,8 +219,8 @@ export function IncidentActions({
               />
             </Labelled>
             <p className="m-0 text-xs text-muted-foreground">
-              Resolution creates an action-bound electronic signature. Recent
-              MFA is required.
+              You sign this with your name. You must have signed in with a
+              second step not long ago.
             </p>
             <Button
               disabled={!comment.trim() || pending}

@@ -4,12 +4,13 @@ import { z } from 'zod'
 import { getChanges } from '@/lib/data/api/changes'
 import { isOpen } from '@/lib/models'
 import { useRefresh } from '@/lib/use-refresh'
-import { counted } from '@/lib/words'
-import { PageTitle } from '@/components/activity/panel'
+import { counted, number } from '@/lib/words'
 import { ChangeTable } from '@/components/changes/change-table'
-import { PageBody, PageHeader } from '@/components/phlo/page'
+import { PageHeader } from '@/components/phlo/page'
 import { PageSkeleton } from '@/components/phlo/states'
 import { buttonVariants } from '@/components/ui/button'
+import { Said } from '@/components/ui/notice'
+import { Pane } from '@/components/ui/split'
 import { Segmented } from '@/components/ui/toggle-group'
 
 export const Route = createFileRoute('/_app/changes/')({
@@ -35,6 +36,30 @@ function ChangesPage() {
     <>
       <PageHeader
         title="Changes"
+        meta={
+          waiting
+            ? `${counted(waiting, 'change')} ${waiting === 1 ? 'waits' : 'wait'} for a review`
+            : undefined
+        }
+        views={
+          <Segmented
+            aria-label="Which changes"
+            value={show}
+            onValueChange={(next) =>
+              void navigate({
+                search: (previous) => ({ ...previous, show: next }),
+                replace: true,
+              })
+            }
+            options={[
+              { value: 'open', label: `Not live yet ${number(open.length)}` },
+              {
+                value: 'finished',
+                label: `Finished ${number(finished.length)}`,
+              },
+            ]}
+          />
+        }
         actions={
           <Link
             to="/models"
@@ -45,35 +70,7 @@ function ChangesPage() {
           </Link>
         }
       />
-      <PageBody>
-        <PageTitle
-          title={
-            waiting
-              ? `${counted(waiting, 'change')} ${waiting === 1 ? 'waits' : 'wait'} for a review`
-              : open.length
-                ? `${counted(open.length, 'change')} not live yet`
-                : 'Nothing waits to go live'
-          }
-        >
-          A change is new SQL for a model. It is tried on a private copy first,
-          and {required ? 'someone else approves it' : 'someone can review it'}{' '}
-          before it goes live.
-        </PageTitle>
-        <Segmented
-          aria-label="Which changes"
-          className="self-start"
-          value={show}
-          onValueChange={(next) =>
-            void navigate({
-              search: (previous) => ({ ...previous, show: next }),
-              replace: true,
-            })
-          }
-          options={[
-            { value: 'open', label: `Not live yet (${open.length})` },
-            { value: 'finished', label: `Finished (${finished.length})` },
-          ]}
-        />
+      <Pane>
         <ChangeTable
           env={env}
           changes={show === 'open' ? open : finished}
@@ -83,7 +80,12 @@ function ChangesPage() {
               : 'No change has gone live yet.'
           }
         />
-      </PageBody>
+        <Said className="px-3 py-2">
+          A change is new SQL for a model. It is tried on a private copy first,
+          and {required ? 'someone else approves it' : 'someone can review it'}{' '}
+          before it goes live.
+        </Said>
+      </Pane>
     </>
   )
 }

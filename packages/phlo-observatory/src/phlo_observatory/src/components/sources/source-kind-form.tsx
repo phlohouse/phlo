@@ -6,9 +6,9 @@ import {
 } from '@/lib/data/api/sources'
 import { Button } from '@/components/ui/button'
 import { Input, Textarea } from '@/components/ui/input'
-import { Heading } from '@/components/ui/heading'
 import { Said } from '@/components/ui/notice'
 import { Facts } from '@/components/ui/facts'
+import { Block } from '@/components/ui/split'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Select } from '@/components/ui/select'
 import { Labelled } from '@/components/ui/field'
@@ -82,13 +82,7 @@ function FieldControl({ field }: { field: SourceKindField }) {
   )
 }
 
-export function SourceKindForm({
-  kind,
-  onClose,
-}: {
-  kind: SourceKind
-  onClose: () => void
-}) {
+export function SourceKindForm({ kind }: { kind: SourceKind }) {
   const [review, setReview] = React.useState<SourceWorkflowInput | null>(null)
   const [error, setError] = React.useState('')
   const [busy, setBusy] = React.useState(false)
@@ -105,33 +99,21 @@ export function SourceKindForm({
       setError(
         cause instanceof Error
           ? cause.message
-          : 'Workflow creation failed. Inspect existing project files before retrying.',
+          : 'phlo could not write the files. Look at the project before you try again.',
       )
     } finally {
       setBusy(false)
     }
   }
+  const title = result
+    ? 'The files are written'
+    : review
+      ? 'Check it before phlo writes the files'
+      : 'What to load'
   return (
-    <section
-      className="rounded-xl border border-line bg-card p-5"
-      aria-labelledby="source-form-title"
-    >
-      <div className="mb-3 flex items-center justify-between gap-4">
-        <Heading level={2} id="source-form-title">
-          {kind.label}
-        </Heading>
-        <Button variant="ghost" onClick={onClose}>
-          Close
-        </Button>
-      </div>
-      <p className="mb-4 text-[13px] text-muted-foreground">
-        {kind.description} Files are written by {kind.package} into this
-        deployment's project and need project:write permission. Loading data,
-        scheduling and branch review are separate steps.
-      </p>
+    <Block title={title}>
       {result ? (
-        <Said tone="info" as="div" className="space-y-3">
-          <Heading level={3}>Workflow files created</Heading>
+        <div className="flex flex-col gap-2 text-[13px]">
           <ul className="list-disc space-y-1 pl-5">
             {result.files.map((file) => (
               <li key={file} className="font-mono text-xs break-all">
@@ -141,34 +123,33 @@ export function SourceKindForm({
           </ul>
           {result.validations.length ? null : (
             <p>
-              Not validated: {kind.package} names no files for an installed
-              validator to check.
+              phlo could not check them: {kind.package} does not say which files
+              to check.
             </p>
           )}
           {result.validations.map((item) => (
             <p key={item.file}>
-              {item.valid ? 'Validation passed' : 'Validation failed'}:{' '}
+              {item.valid ? 'Checked, and right' : 'Checked, and not right'}:{' '}
               <code>{item.file}</code>
-              {item.errors.length ? ` · ${item.errors.join('; ')}` : ''}
+              {item.errors.length ? `. ${item.errors.join('; ')}` : ''}
               {item.warnings.length
-                ? ` · Review: ${item.warnings.join('; ')}`
+                ? `. Have a look at: ${item.warnings.join('; ')}`
                 : ''}
             </p>
           ))}
           <p className="text-muted-foreground">
-            These files are not active yet. Review the generated source,
-            configure credentials in the secret store, and reload the repository
-            before materializing.
+            Nothing is loaded yet. Read the files, put any passwords in the
+            project’s secrets, and restart the services. The table is then in
+            Tables, ready to load.
           </p>
           <ol className="list-decimal space-y-1 pl-5">
             {result.next_steps.map((step) => (
               <li key={step}>{step}</li>
             ))}
           </ol>
-        </Said>
+        </div>
       ) : review ? (
-        <div className="space-y-4 text-[13px]">
-          <Heading level={3}>Review project changes</Heading>
+        <div className="flex flex-col gap-3 text-[13px]">
           <Facts
             keyWidth={140}
             items={[
@@ -183,8 +164,8 @@ export function SourceKindForm({
             ]}
           />
           <p className="text-muted-foreground">
-            The API writes the files the package generates. Existing targets are
-            rejected. No data is loaded by this action.
+            phlo writes new files in the project and never replaces a file that
+            is there. It does not load anything yet.
           </p>
           <div className="flex gap-2">
             <Button
@@ -195,7 +176,7 @@ export function SourceKindForm({
               Edit
             </Button>
             <Button disabled={busy} onClick={() => void create()}>
-              {busy ? 'Creating files…' : 'Create workflow files'}
+              {busy ? 'Writing the files…' : 'Write the files'}
             </Button>
           </div>
         </div>
@@ -251,7 +232,7 @@ export function SourceKindForm({
             </Labelled>
           ))}
           <div className="flex items-end">
-            <Button type="submit">Review workflow files</Button>
+            <Button type="submit">Continue</Button>
           </div>
         </form>
       )}
@@ -260,6 +241,6 @@ export function SourceKindForm({
           {error}
         </Said>
       ) : null}
-    </section>
+    </Block>
   )
 }

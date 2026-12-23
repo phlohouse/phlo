@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Source options are exactly what installed packages declare, with no placeholders. */
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SourceKindPicker } from './source-kinds'
@@ -30,19 +30,17 @@ describe('source kind picker', () => {
         onUpload={onUpload}
       />,
     )
-    const options = screen.getAllByRole('button')
+    const list = screen.getByRole('list', { name: 'Kinds of source' })
+    const options = within(list).getAllByRole('button')
     expect(options.map((option) => option.textContent)).toEqual([
-      expect.stringContaining('Kind upload'),
-      expect.stringContaining('Kind rest'),
+      'Kind upload',
+      'Kind rest',
     ])
-    expect(options.every((option) => !option.hasAttribute('disabled'))).toBe(
-      true,
-    )
-    expect(screen.queryByText(/not available/i)).toBeNull()
-    await userEvent.click(options[0])
-    expect(onUpload).toHaveBeenCalledOnce()
+    await userEvent.click(screen.getByRole('button', { name: 'Choose a file' }))
+    expect(onUpload).toHaveBeenCalledExactlyOnceWith('file-upload')
     await userEvent.click(options[1])
     expect(screen.getByRole('heading', { name: 'Kind rest' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy()
   })
   it('says how to add a package when none is installed', () => {
     render(

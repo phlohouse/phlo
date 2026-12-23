@@ -3,11 +3,13 @@ import { expect, it } from 'vitest'
 import { collectRunPages } from '@/lib/data/api/pipelines'
 import {
   correlatedFailures,
+  countStates,
+  jobRows,
   overlappingMaintenance,
-  pipelineGroupName,
   pipelineMatches,
 } from './evidence'
-import { pipelineSearchSchema } from './bits'
+import { NOT_SAID } from './bits'
+import type { PipelineSearch } from './bits'
 import type { ApiRun } from '@/lib/data/api/pipelines'
 
 function run(id: string, job: string, minute = 0): ApiRun {
@@ -95,68 +97,55 @@ it('annotates actual policy intervals, excluding touching but non-overlapping bo
   expect(overlappingMaintenance(windows, 180_000, 240_000)).toEqual([])
 })
 
-it('combines retained predicates using declared owner, source, release and latest state', () => {
-  const job = {
-    ...jobs[0],
-    owners: ['fleet-operations'],
-    feeds_batch_release: true,
-  }
-  const identity = {
-    subject: 'fleet-operations',
-    email: 'operator@example.test',
-  }
-  const search = pipelineSearchSchema.parse({
+it('narrows the jobs by name, owner, source, release and how they went', () => {
+  const job = { ...jobs[0], owners: ['fleet'], feeds_batch_release: true }
+  const row = { job, runs: [run('a', 'one')] }
+  const me = { subject: 'fleet', email: 'operator@example.test' }
+  const search: PipelineSearch = {
     q: ' ONE ',
-    by: 'owner',
-    owners: ['fleet-operations'],
-    sources: ['declared-source'],
-    states: ['failed'],
-    saved: ['mine', 'release'],
-  })
-  expect(pipelineMatches(job, run('a', 'one'), search, identity)).toBe(true)
-  expect(pipelineGroupName(job, search.by)).toBe('fleet-operations')
+    owner: 'fleet',
+    source: 'declared-source',
+    last: 'failed',
+  }
+  expect(pipelineMatches(row, search, me)).toBe(true)
+  expect(pipelineMatches(row, { saved: 'mine' }, me)).toBe(true)
   expect(
-    pipelineMatches(job, run('a', 'one'), search, {
-      subject: 'another',
-      email: null,
-    }),
+    pipelineMatches(row, { saved: 'mine' }, { subject: 'other', email: null }),
   ).toBe(false)
+  expect(pipelineMatches(row, { saved: 'release' }, me)).toBe(true)
+  for (const next of [
+    { q: 'two' },
+    { owner: NOT_SAID },
+    { source: 'other' },
+    { last: 'worked' },
+  ] satisfies Array<PipelineSearch>)
+    expect(pipelineMatches(row, { ...search, ...next }, me)).toBe(false)
   expect(
     pipelineMatches(
-      { ...job, feeds_batch_release: false },
-      run('a', 'one'),
-      search,
-      identity,
-    ),
-  ).toBe(false)
-  expect(
-    pipelineMatches(
-      { ...job, source: 'different' },
-      run('a', 'one'),
-      search,
-      identity,
-    ),
-  ).toBe(false)
-  expect(
-    pipelineMatches(
-      job,
-      { ...run('a', 'one'), status: 'SUCCESS' },
-      search,
-      identity,
-    ),
-  ).toBe(false)
-  const unknown = { ...jobs[2], domain: null }
-  expect(
-    pipelineMatches(
-      unknown,
-      undefined,
-      pipelineSearchSchema.parse({
-        owners: [''],
-        sources: [''],
-        states: ['unknown'],
-      }),
-      identity,
+      { job: jobs[2], runs: [] },
+      { owner: NOT_SAID, source: NOT_SAID, last: 'never' },
+      me,
     ),
   ).toBe(true)
-  expect(pipelineGroupName(unknown, 'domain')).toBe('Unknown domain')
+})
+
+it('puts the jobs that failed last time first, each with its newest run first', () => {
+  const rows = jobRows(jobs, [
+    run('old', 'two', 1),
+    { ...run('new', 'two', 5), status: 'SUCCESS' },
+    run('c', 'unknown', 3),
+  ])
+  expect(rows.map(({ job }) => job.id)).toEqual([
+    'unknown',
+    'different',
+    'one',
+    'two',
+  ])
+  expect(rows[3].runs.map(({ run_id }) => run_id)).toEqual(['new', 'old'])
+  expect(countStates(rows)).toEqual({
+    failed: 1,
+    worked: 1,
+    other: 0,
+    never: 2,
+  })
 })

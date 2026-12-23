@@ -128,7 +128,7 @@ describe('semantic layer explorer', () => {
         limit: 100,
       },
     })
-    expect(await screen.findByText('1 rows on trino')).toBeTruthy()
+    expect(await screen.findByText('1 row from trino')).toBeTruthy()
     expect(screen.getByText('12.5')).toBeTruthy()
   })
 })

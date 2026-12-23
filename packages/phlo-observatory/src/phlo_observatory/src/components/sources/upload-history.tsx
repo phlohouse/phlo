@@ -15,11 +15,23 @@ import { archiveCsvUpload, reclaimCsvUpload } from '@/lib/data/api/uploads'
 import { ActionButton } from '@/components/phlo/action-button'
 import { ReclaimAction } from '@/components/phlo/reclaim-action'
 import { ActionGroup } from '@/components/ui/action-group'
-import { Badge } from '@/components/ui/badge'
+import {
+  Block,
+  ListPad,
+  PickHeader,
+  Split,
+  usePicked,
+} from '@/components/ui/split'
+import { buttonVariants } from '@/components/ui/button'
+import { DataTable, RowButton } from '@/components/ui/table'
+import { Facts } from '@/components/ui/facts'
+import { dayAndClock, useTimeZone } from '@/lib/time'
+import { counted, number, sentence } from '@/lib/words'
 import { Said } from '@/components/ui/notice'
-import { Heading } from '@/components/ui/heading'
 import { CheckLine } from '@/components/ui/checkbox'
 import { Fold } from '@/components/ui/fold'
+import type { Column } from '@/components/ui/table'
+import type { Steps } from '@/components/activity/cause'
 import type { UploadCandidateReview } from '@/lib/data/api/upload-candidate'
 import type { CsvUpload, CsvUploadSummary } from '@/lib/data/api/uploads'
 
@@ -38,92 +50,197 @@ export function UploadInventory({
   onArchived: (value: boolean) => void
   onReclaimed: () => void
 }) {
+  const [pick, setPick] = React.useState<string>()
+  const zone = useTimeZone()
+  const picking = usePicked(items, (item) => item.upload_id, pick, setPick)
   return (
-    <section
-      aria-label="Retained uploads"
-      className="min-h-0 space-y-4 overflow-auto p-5"
-    >
-      <CheckLine checked={archived} onCheckedChange={(on) => onArchived(on)}>
-        Include archived uploads
-      </CheckLine>
-      <p className="text-xs text-muted-foreground">
-        {items.length} of {total} private retained files. Upload time is not
-        load time. Archiving retains payloads; explicit reclamation removes only
-        local payloads, not provider data.
-      </p>
-      {items.length ? (
-        <ul className="grid list-none gap-3 p-0">
-          {items.map((upload) => (
-            <li
-              key={upload.upload_id}
-              className="grid min-w-0 gap-2 rounded-lg border border-line p-4"
+    <Split
+      side="detail"
+      picked={pick !== undefined && picking.row !== undefined}
+      list={
+        <>
+          <ListPad className="border-b border-line">
+            <CheckLine
+              checked={archived}
+              onCheckedChange={(on) => onArchived(on)}
             >
-              <div className="flex flex-wrap items-center gap-2">
-                {upload.reclaimed_at || upload.reclaim_started_at ? (
-                  <span className="break-all text-[13px]">
-                    {upload.filename}
-                  </span>
-                ) : (
-                  <Link
-                    to="/sources"
-                    search={{ env, tab: 'upload', upload: upload.upload_id }}
-                    className="break-all text-[13px] text-link"
-                  >
-                    {upload.filename}
-                  </Link>
-                )}
-                <Badge variant="neutral">
-                  {upload.reclaimed_at
-                    ? 'Payload reclaimed'
-                    : upload.reclaim_started_at
-                      ? 'Reclamation started'
-                      : upload.archived_at
-                        ? 'Archived'
-                        : upload.status}
-                </Badge>
-              </div>
-              <p className="m-0 text-xs text-muted-foreground">
-                Uploaded {new Date(upload.created_at).toLocaleString()} by{' '}
-                {upload.actor} · {upload.byte_count.toLocaleString()} bytes
-              </p>
-              <Fold title="File provenance">
-                <p className="break-all font-mono">SHA-256 {upload.checksum}</p>
-                <p>
-                  {upload.archived_at
-                    ? `Archived ${new Date(upload.archived_at).toLocaleString()} by ${upload.archived_by}: ${upload.archive_reason}`
-                    : 'Original bytes retained'}
-                </p>
-              </Fold>
-              {upload.reclaimed_at || upload.reclaim_started_at ? (
-                <>
-                  <p className="m-0 text-xs text-muted-foreground">
-                    {upload.reclaimed_at
-                      ? `${upload.reclaimed_bytes ?? 0} local bytes reclaimed by ${upload.reclaimed_by}. ${upload.reclaim_reason}`
-                      : 'Reclamation started. Original file review and restoration are unavailable.'}{' '}
-                    Identity, hashes, source handoff and operation receipts
-                    remain. Provider data is unchanged.
-                  </p>
-                  <UploadReclamation
-                    upload={upload}
-                    env={env}
-                    disabled={false}
-                    onReclaimed={onReclaimed}
-                  />
-                  <HistoricalUploadReview
-                    env={env}
-                    uploadId={upload.upload_id}
-                  />
-                </>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="rounded-lg border border-line p-6 text-[13px] text-muted-foreground">
-          No retained uploads in this view.
-        </p>
-      )}
-    </section>
+              Show archived files too
+            </CheckLine>
+          </ListPad>
+          <DataTable
+            label="Uploaded files"
+            frameless
+            stacks
+            rows={items}
+            rowKey={(item) => item.upload_id}
+            isSelected={(item) => item.upload_id === picking.id}
+            columns={uploadColumns(zone, picking.id, setPick)}
+            empty="You have not uploaded a file here."
+          />
+          <Said className="px-3 py-2">
+            {number(items.length)} of {counted(total, 'file')}. Only you see
+            them.
+          </Said>
+        </>
+      }
+      detail={
+        picking.row ? (
+          <UploadPane
+            key={picking.row.upload_id}
+            env={env}
+            upload={picking.row}
+            zone={zone}
+            onReclaimed={onReclaimed}
+            previous={picking.previous}
+            next={picking.next}
+            onBack={() => setPick(undefined)}
+          />
+        ) : undefined
+      }
+    />
+  )
+}
+
+function uploadState(upload: CsvUploadSummary) {
+  if (upload.reclaimed_at) return 'File deleted'
+  if (upload.reclaim_started_at) return 'Being deleted'
+  if (upload.archived_at) return 'Archived'
+  return upload.status === 'retained'
+    ? 'Kept'
+    : sentence(upload.status.replaceAll('_', ' '))
+}
+
+const uploadColumns = (
+  zone: string,
+  picked: string | undefined,
+  onPick: (id: string) => void,
+): Array<Column<CsvUploadSummary>> => [
+  {
+    key: 'file',
+    head: 'File',
+    title: (upload) => upload.filename,
+    className: 'max-lg:flex-1',
+    cell: (upload) => (
+      <RowButton
+        onClick={() => onPick(upload.upload_id)}
+        aria-current={upload.upload_id === picked ? 'true' : undefined}
+        className="font-mono text-[12.5px]"
+      >
+        {upload.filename}
+      </RowButton>
+    ),
+  },
+  {
+    key: 'state',
+    head: 'State',
+    width: '112px',
+    className: 'text-muted-foreground',
+    cell: uploadState,
+  },
+  {
+    key: 'size',
+    head: 'Bytes',
+    width: '96px',
+    kind: 'number',
+    phone: 'hide',
+    className: 'text-muted-foreground',
+    cell: (upload) => number(upload.byte_count),
+  },
+  {
+    key: 'when',
+    head: 'Uploaded',
+    width: '116px',
+    className: 'text-muted-foreground',
+    cell: (upload) => dayAndClock(upload.created_at, zone),
+  },
+]
+
+function UploadPane({
+  env,
+  upload,
+  zone,
+  onReclaimed,
+  ...steps
+}: Steps & {
+  env: string
+  upload: CsvUploadSummary
+  zone: string
+  onReclaimed: () => void
+}) {
+  const gone = Boolean(upload.reclaimed_at || upload.reclaim_started_at)
+  return (
+    <>
+      <PickHeader
+        title={upload.filename}
+        code
+        {...steps}
+        actions={
+          gone ? null : (
+            <Link
+              to="/sources"
+              search={{ env, tab: 'upload', upload: upload.upload_id }}
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              Open
+            </Link>
+          )
+        }
+      >
+        {upload.reclaimed_at
+          ? 'The file is deleted. What phlo wrote down about it is kept, and the tables are as they were.'
+          : gone
+            ? 'phlo started to delete the file, so it can’t be opened or put back.'
+            : 'phlo keeps the file as you uploaded it.'}
+      </PickHeader>
+      <Block title="About it">
+        <Facts
+          keyWidth={104}
+          items={[
+            ['State', uploadState(upload)],
+            ['Uploaded', dayAndClock(upload.created_at, zone)],
+            ['By', upload.actor],
+            ['Size', `${number(upload.byte_count)} bytes`],
+            ...(upload.archived_at
+              ? ([
+                  [
+                    'Archived',
+                    `${dayAndClock(upload.archived_at, zone)} by ${upload.archived_by}. ${upload.archive_reason ?? ''}`,
+                  ],
+                ] as const)
+              : []),
+            ...(upload.reclaimed_at
+              ? ([
+                  [
+                    'Deleted',
+                    `${dayAndClock(upload.reclaimed_at, zone)} by ${upload.reclaimed_by}. ${upload.reclaim_reason ?? ''}`,
+                  ],
+                ] as const)
+              : []),
+            [
+              'Checksum',
+              <span key="checksum" className="font-mono text-[12px]">
+                {upload.checksum}
+              </span>,
+            ],
+          ]}
+        />
+      </Block>
+      {gone ? (
+        <>
+          {upload.archived_at && !upload.reclaimed_at ? (
+            <ListPad>
+              <UploadReclamation
+                upload={upload}
+                env={env}
+                disabled={false}
+                onReclaimed={onReclaimed}
+              />
+            </ListPad>
+          ) : null}
+          <HistoricalUploadReview env={env} uploadId={upload.upload_id} />
+        </>
+      ) : null}
+    </>
   )
 }
 
@@ -144,10 +261,10 @@ function UploadReclamation({
       identity={upload.upload_id}
       label={
         upload.reclaim_started_at
-          ? 'Retry payload reclamation'
-          : 'Reclaim file payload'
+          ? 'Finish deleting the file'
+          : 'Delete the file'
       }
-      description="Permanently remove this archived upload's local CSV bytes and saved row payload. Identity, hashes, source handoff and operation receipts remain. This does not delete provider tables or catalogs, or release mutation fences."
+      description="This deletes the file and the rows phlo kept from it, for good. phlo keeps the file’s name, its checksum and what was done with it. Tables that were loaded from it stay as they are."
       operation="v1_csv_upload_reclaim"
       disabled={disabled}
       onReclaim={async (reason) => {
@@ -243,23 +360,18 @@ export function HistoricalUploadReview({
       setError(
         cause instanceof Error
           ? cause.message
-          : 'Retained candidate evidence is unavailable.',
+          : 'phlo could not read what it kept.',
       )
     } finally {
       setBusy(false)
     }
   }
   return (
-    <section
-      aria-label="Historical candidate evidence"
-      className="grid min-w-0 gap-3 rounded-lg border border-line p-4 text-xs"
-    >
-      <Heading level={2}>Historical candidate evidence</Heading>
-      <p className="m-0 text-muted-foreground">
-        Read immutable receipts, including after reference drift. Reconciliation
-        verifies durable evidence only: it never retries a load or changes
-        provider data.
-      </p>
+    <Block title="What was loaded from it" className="grid gap-2">
+      <Said>
+        Read what phlo wrote down about loading this file. Neither button loads
+        anything or changes a table.
+      </Said>
       <ActionGroup>
         <ActionButton
           variant="outline"
@@ -267,7 +379,7 @@ export function HistoricalUploadReview({
           disabled={busy}
           onClick={() => void read(false)}
         >
-          Review recorded candidate
+          Read what was kept
         </ActionButton>
         <ActionButton
           variant="outline"
@@ -275,7 +387,7 @@ export function HistoricalUploadReview({
           disabled={busy}
           onClick={() => void read(true)}
         >
-          Reconcile evidence
+          Check it again
         </ActionButton>
       </ActionGroup>
       {error ? <Said tone="bad">{error}</Said> : null}
@@ -288,17 +400,16 @@ export function HistoricalUploadReview({
           <EvidenceStatus evidence={review.evidence} />
           {review.reconciliation ? (
             <Said>
-              Reconciliation:{' '}
               {review.reconciliation.resolution === 'verified_success'
-                ? 'verified success'
-                : 'unresolved'}
-              . {review.reconciliation.reason}
+                ? 'It was loaded.'
+                : 'phlo can’t tell whether it was loaded.'}{' '}
+              {review.reconciliation.reason}
             </Said>
           ) : null}
           {review.preview ? (
             <Fold
               title={
-                <>Pinned snapshot preview · {review.preview.row_count} rows</>
+                <>The rows it loaded, {number(review.preview.row_count)}</>
               }
             >
               <pre
@@ -312,8 +423,7 @@ export function HistoricalUploadReview({
             </Fold>
           ) : (
             <p className="m-0 text-muted-foreground">
-              No verified historical snapshot preview is available. No current
-              rows are substituted.
+              phlo can’t show the rows that were loaded from it.
             </p>
           )}
           <SourceHandoffPanel
@@ -324,6 +434,6 @@ export function HistoricalUploadReview({
           />
         </>
       ) : null}
-    </section>
+    </Block>
   )
 }

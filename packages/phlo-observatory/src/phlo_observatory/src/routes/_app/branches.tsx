@@ -1,7 +1,13 @@
-/** Defines the branch workspace for comparisons, checks, and lifecycle actions. */
+/** The branches of a lakehouse: what each one changes, its checks, and the way into the live tables. */
 import * as React from 'react'
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
-import { GitMergeIcon, PlusIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react'
+import {
+  GitBranchIcon,
+  GitMergeIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  Trash2Icon,
+} from 'lucide-react'
 import { z } from 'zod'
 import {
   createBranch,
@@ -14,7 +20,6 @@ import {
   trialMerge,
 } from '@/lib/data/api/branches'
 import { PageHeader } from '@/components/phlo/page'
-import { ActionGroup } from '@/components/ui/action-group'
 import { EmptyState } from '@/components/phlo/states'
 import { Mono } from '@/components/phlo/status'
 import { MergeDialog } from '@/components/branches/merge-dialog'
@@ -23,14 +28,24 @@ import { BranchGraph } from '@/components/branches/branch-graph'
 import { WapRuns } from '@/components/branches/wap-runs'
 import { BranchTableChanges } from '@/components/branches/table-changes'
 import { BranchReadiness } from '@/components/branches/readiness'
-import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
 import { ActionButton } from '@/components/phlo/action-button'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { cn } from '@/lib/utils'
-import { Heading } from '@/components/ui/heading'
+import { FactStrip } from '@/components/ui/facts'
+import { Segmented } from '@/components/ui/toggle-group'
+import {
+  Block,
+  BlockPair,
+  Line,
+  Lines,
+  ListPad,
+  ListStrip,
+  PickHeader,
+  PickLine,
+  PickLines,
+  Split,
+} from '@/components/ui/split'
+import { number } from '@/lib/words'
 import { Said } from '@/components/ui/notice'
-import { Fold } from '@/components/ui/fold'
 import { DataTable } from '@/components/ui/table'
 import { dayAndClock, useTimeZone } from '@/lib/time'
 import type { Column } from '@/components/ui/table'
@@ -74,23 +89,25 @@ type BranchCommit = Awaited<
 const commitColumns = (zone: string): ReadonlyArray<Column<BranchCommit>> => [
   {
     key: 'message',
-    head: 'What changed',
+    head: 'Change',
     heads: true,
-    cell: (commit) => commit.message ?? 'No commit message',
+    cell: (commit) => commit.message ?? 'Nobody said what changed',
     title: (commit) => commit.message ?? undefined,
   },
   {
     key: 'who',
     head: 'Who',
     width: '150px',
-    cell: (commit) => commit.author || commit.committer || 'Not recorded',
+    cell: (commit) => commit.author || commit.committer || 'Not known',
   },
   {
     key: 'when',
     head: 'When',
     width: '170px',
     cell: (commit) =>
-      commit.committed_at ? dayAndClock(commit.committed_at, zone) : 'Unknown',
+      commit.committed_at
+        ? dayAndClock(commit.committed_at, zone)
+        : 'Not known',
   },
   {
     key: 'hash',
@@ -103,62 +120,82 @@ const commitColumns = (zone: string): ReadonlyArray<Column<BranchCommit>> => [
   },
 ]
 
-function BranchReferences({
+function BranchList({
   data,
-  env,
-  selected,
+  picked,
+  onPick,
 }: {
   data: BranchPage
-  env: Env
-  selected?: Branch
+  picked?: string
+  onPick: (name: string) => void
 }) {
+  if (!data.branches.length)
+    return (
+      <EmptyState title="There are no branches" className="m-3">
+        A branch is a copy of all tables to work in. phlo has them when its
+        catalog can keep them, as Nessie does.
+      </EmptyState>
+    )
   return (
-    <section
-      aria-label="References"
-      className="shrink-0 border-b border-line p-3 lg:w-[340px] lg:overflow-y-auto lg:border-r lg:border-b-0"
-    >
-      <Fold title="Which branches are shown?" className="px-4 pt-1 pb-3">
-        <p className="mt-2 mb-0">
-          The configured {env} reference and branches named {env}-*. Open the
-          WAP tab for temporary staging references and their run observations.
-        </p>
-      </Fold>
-      {data.branches.map((branch) => (
-        <Link
-          key={branch.name}
-          to="/branches"
-          search={{ env, branch: branch.name }}
-          className={cn(
-            'flex min-w-0 flex-col gap-1 rounded-[10px] px-4 py-3 text-foreground hover:bg-sunken',
-            selected?.name === branch.name && 'bg-soft',
-          )}
-        >
-          <span className="flex gap-2">
-            <Mono className="min-w-0 break-all">{branch.name}</Mono>
-            {branch.protected ? (
-              <Badge variant="outline">protected</Badge>
-            ) : null}
-          </span>
-          <Mono
-            className="truncate text-xs text-muted-foreground"
-            title={branch.hash}
+    <>
+      {data.branches.some((branch) => branch.protected) ? null : (
+        <Said tone="warn" className="border-b border-line px-3 py-1.5">
+          phlo could not find the branch that holds the live tables of{' '}
+          {data.env}.
+        </Said>
+      )}
+      <PickLines label="Branches">
+        {data.branches.map((branch) => (
+          <PickLine
+            key={branch.name}
+            mark={
+              <GitBranchIcon
+                aria-hidden
+                className="size-3.5 text-muted-foreground"
+              />
+            }
+            title={branch.name}
+            when={
+              <Mono className="text-[12px]" title={branch.hash}>
+                {branch.hash.slice(0, 8)}
+              </Mono>
+            }
+            picked={branch.name === picked}
+            onPick={() => onPick(branch.name)}
           >
-            {branch.hash.slice(0, 12)}
-          </Mono>
-        </Link>
-      ))}
-      <Heading level={3} size="label" className="px-4 pt-5">
-        Tags
-      </Heading>
-      {data.tags.map((tag) => (
-        <div key={tag.name} className="flex flex-col px-4 py-2">
-          <Mono>{tag.name}</Mono>
-          <Mono className="text-xs text-muted-foreground">{tag.hash}</Mono>
-        </div>
-      ))}
-    </section>
+            {branch.protected ? 'The live tables' : 'A copy to work in'}
+          </PickLine>
+        ))}
+      </PickLines>
+      {data.tags.length ? (
+        <>
+          <ListStrip title="Tags">{number(data.tags.length)}</ListStrip>
+          <Lines label="Tags" lined>
+            {data.tags.map((tag) => (
+              <Line
+                key={tag.name}
+                aside={
+                  <Mono className="text-[12px]" title={tag.hash}>
+                    {tag.hash.slice(0, 8)}
+                  </Mono>
+                }
+              >
+                <Mono className="text-[12.5px]">{tag.name}</Mono>
+              </Line>
+            ))}
+          </Lines>
+        </>
+      ) : null}
+      <Said className="px-3 py-2">
+        Names start with {data.env}. The copies that runs make for themselves
+        are under Checked first.
+      </Said>
+    </>
   )
 }
+
+const known = (count: number | null) =>
+  count === null ? 'Not known' : number(count)
 
 function BranchEvidence({
   detail,
@@ -173,112 +210,163 @@ function BranchEvidence({
   checks?: Array<BranchCheck>
   busy: boolean
   onChecks: () => void
-  detail?: BranchDetail
+  detail: BranchDetail
   target: Branch
   selected: Branch
   env: Env
   after?: string
 }) {
   const zone = useTimeZone()
-  if (!detail)
-    return (
-      <p className="text-[13px] text-muted-foreground">Loading branch data…</p>
-    )
-  const baseIndex = detail.commits.items.findIndex(
-    (commit) => commit.hash === detail.comparison.merge_base,
+  const { comparison, commits } = detail
+  const base = commits.items.findIndex(
+    (commit) => commit.hash === comparison.merge_base,
   )
   return (
-    <div>
-      <div className="pt-5 pb-2">
-        {baseIndex >= 0 &&
-        detail.comparison.merge_base !== null &&
-        detail.comparison.behind !== null ? (
+    <>
+      {selected.protected ? null : (
+        <FactStrip
+          items={[
+            ['New here', known(comparison.ahead)],
+            [`New on ${target.name}`, known(comparison.behind)],
+            [
+              'Split off at',
+              <Mono key="base">
+                {comparison.merge_base?.slice(0, 8) ?? 'Not known'}
+              </Mono>,
+            ],
+            ['Is now at', <Mono key="head">{selected.hash.slice(0, 8)}</Mono>],
+          ]}
+        />
+      )}
+      {base >= 0 &&
+      comparison.merge_base !== null &&
+      comparison.behind !== null &&
+      !selected.protected ? (
+        <Block title={`Next to ${target.name}`}>
           <BranchGraph
             name={selected.name}
             targetName={target.name}
             graph={{
-              base: detail.comparison.merge_base,
-              commits: detail.commits.items
-                .slice(0, baseIndex)
+              base: comparison.merge_base,
+              commits: commits.items
+                .slice(0, base)
                 .map((commit) => commit.hash)
                 .toReversed(),
-              behind: detail.comparison.behind,
+              behind: comparison.behind,
               mergeable: false,
             }}
-            commits={detail.commits.items.map((commit) => ({
+            commits={commits.items.map((commit) => ({
               id: commit.hash,
-              message: commit.message ?? 'No commit message',
-              who: commit.author ?? commit.committer ?? 'Unknown author',
-              ago: commit.committed_at ?? 'Unknown time',
+              message: commit.message ?? 'Nobody said what changed',
+              who: commit.author ?? commit.committer ?? 'Not known',
+              ago: commit.committed_at ?? 'Not known',
             }))}
           />
-        ) : (
-          <div className="flex h-[132px] items-center justify-center rounded-lg border border-dashed border-line text-[13px] text-muted-foreground">
-            Branch graph unavailable: no verified fork and comparison history.
-          </div>
-        )}
-      </div>
-      <div className="grid gap-7 pt-3 lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-3">
-          <Heading level={3} size="label">
-            Comparison with {target.name}
-          </Heading>
-          <p className="text-[13px]">
-            Ahead: {detail.comparison.ahead ?? 'unknown'} · Behind:{' '}
-            {detail.comparison.behind ?? 'unknown'} · Merge base:{' '}
-            <Mono>
-              {(detail.comparison.merge_base ?? 'unknown').slice(0, 12)}
-            </Mono>
-          </p>
-          {!selected.protected ? (
-            <BranchReadiness
-              branchName={selected.name}
-              checks={checks}
-              busy={busy}
-              onChecks={onChecks}
-            />
-          ) : null}
-        </div>
-        <BranchTableChanges env={env} diff={detail.diff} />
-        <div className="flex min-w-0 flex-col gap-3 lg:col-span-2">
-          <Heading level={3} size="label">
-            Commit history
-          </Heading>
-          <DataTable
-            label="Commit history"
-            rows={detail.commits.items}
-            rowKey={(commit) => commit.hash}
-            columns={commitColumns(zone)}
-            empty="No commits were returned."
-            stacks
+        </Block>
+      ) : null}
+      {selected.protected ? null : (
+        <BlockPair>
+          <BranchReadiness
+            branchName={selected.name}
+            checks={checks}
+            busy={busy}
+            onChecks={onChecks}
           />
-          <nav aria-label="Commit history pages" className="mt-3 flex gap-3">
+          <BranchTableChanges env={env} diff={detail.diff} />
+        </BlockPair>
+      )}
+      <Block title="What changed" flush>
+        <DataTable
+          label="What changed"
+          frameless
+          rows={commits.items}
+          rowKey={(commit) => commit.hash}
+          columns={commitColumns(zone)}
+          empty="Nothing has changed yet."
+          stacks
+        />
+        {after || commits.next_cursor ? (
+          <ListPad className="flex gap-1.5">
             {after ? (
               <Link
                 to="/branches"
                 search={{ env, branch: selected.name }}
-                className={buttonVariants({ variant: 'outline' })}
+                className={buttonVariants({ variant: 'outline', size: 'sm' })}
               >
-                First history page
+                Back to the newest
               </Link>
             ) : null}
-            {detail.commits.next_cursor ? (
+            {commits.next_cursor ? (
               <Link
                 to="/branches"
                 search={{
                   env,
                   branch: selected.name,
-                  after: detail.commits.next_cursor,
+                  after: commits.next_cursor,
                 }}
-                className={buttonVariants({ variant: 'outline' })}
+                className={buttonVariants({ variant: 'outline', size: 'sm' })}
               >
-                Next history page
+                Older
               </Link>
             ) : null}
-          </nav>
-        </div>
-      </div>
-    </div>
+          </ListPad>
+        ) : null}
+      </Block>
+    </>
+  )
+}
+
+function BranchPane({
+  detail,
+  after,
+  checks,
+  onChecks,
+  onBack,
+  error,
+  ...actions
+}: React.ComponentProps<typeof BranchActions> & {
+  detail?: BranchDetail
+  after?: string
+  checks?: Array<BranchCheck>
+  onChecks: () => void
+  onBack: () => void
+  error?: string
+}) {
+  const { selected, target, env, busy } = actions
+  return (
+    <>
+      <PickHeader
+        title={selected.name}
+        code
+        onBack={onBack}
+        actions={<BranchActions {...actions} />}
+      >
+        {selected.protected
+          ? 'These are the live tables. A branch changes them when someone merges it.'
+          : `A copy of the tables. ${target.name} stays as it is until someone merges this.`}
+      </PickHeader>
+      {error ? (
+        <Said tone="bad" className="border-b border-line px-3 py-1.5">
+          {error}
+        </Said>
+      ) : null}
+      {detail ? (
+        <BranchEvidence
+          detail={detail}
+          target={target}
+          selected={selected}
+          env={env}
+          after={after}
+          checks={checks}
+          busy={busy}
+          onChecks={onChecks}
+        />
+      ) : error ? null : (
+        <ListPad>
+          <Said>Reading the branch…</Said>
+        </ListPad>
+      )}
+    </>
   )
 }
 
@@ -302,7 +390,7 @@ function BranchActions({
 }) {
   if (selected.protected) return null
   return (
-    <ActionGroup>
+    <>
       <ActionButton
         operation="v1_branch_rebase"
         actionContext={{ branch_name: selected.name }}
@@ -375,25 +463,33 @@ function BranchActions({
       >
         <Trash2Icon /> Delete
       </ActionButton>
-    </ActionGroup>
+    </>
   )
 }
 
 function BranchHeader({
   data,
   view,
+  onView,
 }: {
   data: BranchPage
   view: 'references' | 'wap'
+  onView: (view: 'references' | 'wap') => void
 }) {
   const { promotionSource } = Route.useRouteContext()
   return (
     <PageHeader
       title="Branches"
-      meta={
-        view === 'wap'
-          ? `${data.env} · WAP staging observations`
-          : `Nessie catalog · ${data.branches.length} branches, ${data.tags.length} tags`
+      views={
+        <Segmented
+          aria-label="Which copies"
+          value={view}
+          onValueChange={onView}
+          options={[
+            { value: 'references', label: 'Branches' },
+            { value: 'wap', label: 'Checked first' },
+          ]}
+        />
       }
       actions={
         <>
@@ -401,16 +497,14 @@ function BranchHeader({
             <Link
               to="/staging"
               search={{ env: promotionSource }}
-              className="text-xs text-link"
+              className={buttonVariants({ variant: 'outline' })}
             >
-              Review release from {promotionSource}
+              Bring in {promotionSource}
             </Link>
           ) : null}
           {view === 'wap' ? null : (
             <ActionButton
               operation="v1_branch_create"
-              variant="outline"
-              className="h-10 lg:h-8"
               render={
                 <Link
                   to="/branches"
@@ -461,7 +555,7 @@ function BranchesPage() {
             setError(
               caught instanceof Error
                 ? caught.message
-                : 'Could not load branch.',
+                : 'phlo could not read the branch.',
             )
         })
     return () => {
@@ -484,13 +578,11 @@ function BranchesPage() {
       const result = await work()
       if (result && result.status !== 'succeeded')
         throw new Error(
-          `Branch operation reported ${result.status}. Reload branch evidence before retrying.`,
+          `The branch did not change: ${result.status}. Load the page again before you retry.`,
         )
       await done?.()
     } catch (caught) {
-      setError(
-        caught instanceof Error ? caught.message : 'Branch operation failed.',
-      )
+      setError(caught instanceof Error ? caught.message : 'That did not work.')
     } finally {
       setBusy(false)
     }
@@ -519,93 +611,50 @@ function BranchesPage() {
 
   return (
     <>
-      <BranchHeader data={data} view={view} />
-      <Tabs
-        value={view}
-        className="flex-1"
-        onValueChange={(value) => {
-          if (value === 'references' || value === 'wap')
-            navigate({
-              search: (current) => ({
-                ...current,
-                view: value,
-                dialog: undefined,
-              }),
-            })
-        }}
-      >
-        <TabsList aria-label="Branch views">
-          <TabsTrigger value="references">References</TabsTrigger>
-          <TabsTrigger value="wap">WAP</TabsTrigger>
-        </TabsList>
-        <TabsContent value="wap" className="overflow-y-auto">
-          <WapRuns key={env} env={env} />
-        </TabsContent>
-        <TabsContent value="references" className="flex min-h-0 flex-col">
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
-            <BranchReferences data={data} env={env} selected={selected} />
-            {!selected || !target ? (
-              <EmptyState title="No configured branches" className="m-6">
-                No protected environment ref was returned by the API.
-              </EmptyState>
-            ) : (
-              <section className="min-w-0 flex-1 overflow-y-auto">
-                <div className="flex flex-wrap items-start gap-3 border-b border-line px-3 py-3 lg:px-4">
-                  <div className="mr-auto min-w-0">
-                    <Heading level={2} size="page" code>
-                      {selected.name}
-                    </Heading>
-                    <Mono
-                      className="block max-w-full truncate text-xs text-muted-foreground"
-                      title={selected.hash}
-                    >
-                      {selected.hash.slice(0, 12)}
-                    </Mono>
-                    <div className="mt-1 text-[13px] text-muted-foreground">
-                      {selected.protected
-                        ? 'Protected environment reference'
-                        : `Compared with ${target.name}`}{' '}
-                      · exact revision pinned
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <ActionButton
-                      variant="outline"
-                      size="sm"
-                      render={<Link to="/query" search={{ env }} />}
-                    >
-                      Query branch
-                    </ActionButton>
-                    <BranchActions
-                      selected={selected}
-                      target={target}
-                      busy={busy}
-                      env={env}
-                      run={run}
-                      refresh={refresh}
-                    />
-                  </div>
-                </div>
-                <div className="px-4 pb-6 lg:px-4">
-                  <BranchEvidence
-                    detail={detail}
-                    target={target}
-                    selected={selected}
-                    env={env}
-                    after={after}
-                    checks={checks}
-                    busy={busy}
-                    onChecks={() => void run(checkBranch)}
-                  />
-                </div>
-                {error && dialog !== 'merge' ? (
-                  <Said tone="bad">{error}</Said>
-                ) : null}
-              </section>
-            )}
-          </div>
-        </TabsContent>
-      </Tabs>
+      <BranchHeader
+        data={data}
+        view={view}
+        onView={(next) =>
+          void navigate({ search: { env, view: next }, replace: true })
+        }
+      />
+      {view === 'wap' ? (
+        <WapRuns key={env} env={env} />
+      ) : (
+        <Split
+          picked={selectedName !== undefined}
+          list={
+            <BranchList
+              data={data}
+              picked={selected?.name}
+              onPick={(name) =>
+                void navigate({
+                  search: { env, branch: name },
+                  replace: selectedName !== undefined,
+                })
+              }
+            />
+          }
+          detail={
+            selected && target ? (
+              <BranchPane
+                selected={selected}
+                target={target}
+                env={env}
+                busy={busy}
+                error={dialog === 'merge' ? undefined : error}
+                detail={detail}
+                after={after}
+                checks={checks}
+                run={run}
+                refresh={refresh}
+                onBack={() => void navigate({ search: { env }, replace: true })}
+                onChecks={() => void run(checkBranch)}
+              />
+            ) : undefined
+          }
+        />
+      )}
       <NewBranchDialog
         open={dialog === 'new-branch'}
         env={env}

@@ -1,7 +1,7 @@
-/** Defines staging comparison, resynchronisation, checking, and promotion workflows. */
+/** What differs between staging and the live environment, its checks, and the way to bring it live. */
 import * as React from 'react'
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
-import { ArrowRightIcon, Loader2Icon, RefreshCwIcon } from 'lucide-react'
+import { RefreshCwIcon } from 'lucide-react'
 import {
   getStagingOverview,
   promoteStaging,
@@ -9,13 +9,11 @@ import {
   runStagingChecks,
   stagingChecksPassed,
 } from '@/lib/data/api/staging'
-import { PageBody, PageHeader } from '@/components/phlo/page'
-import { KpiCard } from '@/components/phlo/kpi'
+import { dayAndClock, useTimeZone } from '@/lib/time'
+import { number, sentence } from '@/lib/words'
+import { PageHeader } from '@/components/phlo/page'
 import { EmptyState } from '@/components/phlo/states'
-import { Mono } from '@/components/phlo/status'
-import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { CheckLine } from '@/components/ui/checkbox'
 import {
   Dialog,
@@ -26,12 +24,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { FactStrip, Facts } from '@/components/ui/facts'
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/input'
+import { StateMark } from '@/components/ui/marks'
+import { Said } from '@/components/ui/notice'
+import { Block, BlockPair, Line, Lines, Pane } from '@/components/ui/split'
 import { DataTable } from '@/components/ui/table'
-import { Notice, Said } from '@/components/ui/notice'
-import { Heading } from '@/components/ui/heading'
-import { FactGrid } from '@/components/ui/facts'
+import type { MarkTone } from '@/components/ui/marks'
 import type { StagingCandidate, StagingChecks } from '@/lib/data/api/staging'
 
 export const Route = createFileRoute('/_app/staging')({
@@ -56,25 +56,24 @@ function StagingPage() {
     return (
       <>
         <PageHeader title="Staging" />
-        <PageBody>
-          <EmptyState
-            title="Promotion controls are not available for this environment"
-            action={
-              data.source ? (
-                <Link
-                  to="/staging"
-                  search={{ env: data.source }}
-                  className={buttonVariants()}
-                >
-                  Switch to {data.source}
-                </Link>
-              ) : undefined
-            }
-          >
-            Configure explicit source and target environments to enable
-            promotion. No promotion request was made.
-          </EmptyState>
-        </PageBody>
+        <EmptyState
+          title="Nothing goes live from here"
+          className="m-3"
+          action={
+            data.source ? (
+              <Link
+                to="/staging"
+                search={{ env: data.source }}
+                className={buttonVariants()}
+              >
+                Go to {data.source}
+              </Link>
+            ) : undefined
+          }
+        >
+          This page brings changes from one environment to another. The
+          project’s settings say which two.
+        </EmptyState>
       </>
     )
   return (
@@ -82,20 +81,23 @@ function StagingPage() {
   )
 }
 
+type History = Array<{
+  timestamp: string
+  operation: string
+  target: string
+  subject: string
+  result: { status?: string }
+}>
+
 function StagingOverview({
   candidate,
   history,
 }: {
   candidate: StagingCandidate
-  history: Array<{
-    timestamp: string
-    operation: string
-    target: string
-    subject: string
-    result: { status?: string }
-  }>
+  history: History
 }) {
   const router = useRouter()
+  const zone = useTimeZone()
   const [checks, setChecks] = React.useState<StagingChecks>()
   const [busy, setBusy] = React.useState<'checks' | 'promote' | 'resync'>()
   const [error, setError] = React.useState<string>()
@@ -117,11 +119,7 @@ function StagingOverview({
     try {
       await work()
     } catch (caught) {
-      setError(
-        caught instanceof Error
-          ? caught.message
-          : 'The staging operation failed.',
-      )
+      setError(caught instanceof Error ? caught.message : 'That did not work.')
     } finally {
       setBusy(undefined)
     }
@@ -143,24 +141,6 @@ function StagingOverview({
     sessionStorage.removeItem(`phlo:staging:checks:${candidateId}`)
     setChecks(result)
   }
-  const codeChanges = candidate.code_changes.map((entry, index) => {
-    const separator = entry.indexOf('\t')
-    return {
-      status: separator < 0 ? '?' : entry.slice(0, separator),
-      path:
-        separator < 0
-          ? (candidate.code_paths[index] ?? entry)
-          : entry.slice(separator + 1),
-    }
-  })
-  const jobInventory = environmentInventory(
-    candidate.jobs.prod,
-    candidate.jobs.staging,
-  )
-  const copyInventory = environmentInventory(
-    candidate.copy_inventory.prod,
-    candidate.copy_inventory.staging,
-  )
   const checksPassed = stagingChecksPassed(
     candidate.candidate_id,
     candidate.check_readiness,
@@ -170,12 +150,7 @@ function StagingOverview({
   return (
     <>
       <PageHeader
-        title={
-          <span className="flex items-center gap-2.5">
-            Overview <Badge variant="warn">staging</Badge>
-          </span>
-        }
-        meta={`Observed ${formatTime(candidate.observed_at)} · changes here never reach prod until promoted`}
+        title="Staging"
         actions={
           <>
             <Button
@@ -183,14 +158,14 @@ function StagingOverview({
               disabled={Boolean(busy)}
               onClick={() => void refresh()}
             >
-              <RefreshCwIcon /> Refresh evidence
+              <RefreshCwIcon /> Look again
             </Button>
             <Button
               variant="outline"
               disabled={Boolean(busy)}
               onClick={() => setDialog('resync')}
             >
-              Re-sync data…
+              Copy the live data again…
             </Button>
             <Button
               variant={checksPassed ? 'default' : 'outline'}
@@ -199,269 +174,53 @@ function StagingOverview({
               }
               onClick={() => setDialog('promote')}
             >
-              Promote code…
+              Bring it live…
             </Button>
           </>
         }
       />
-      <PageBody className="gap-4">
+      <Pane>
         {error ? (
-          <Notice tone="bad">
-            {error}{' '}
-            <Button
-              variant="outline"
-              size="sm"
-              className="ml-2"
-              onClick={() => void refresh()}
-            >
-              Reload current evidence
-            </Button>
-          </Notice>
+          <Said tone="bad" className="border-b border-line px-3 py-1.5">
+            {error}
+          </Said>
         ) : null}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-3.5">
-          <KpiCard
-            label="Differs from prod"
-            value={candidate.code_changes.length}
-            qualifier="code changes"
-            footer={`${candidate.prod_ref} → ${candidate.staging_ref}`}
-          />
-          <KpiCard
-            label="Candidate checks"
-            value={
+        <FactStrip
+          items={[
+            [
+              'Files that differ',
+              candidate.code_changes.length
+                ? number(candidate.code_changes.length)
+                : 'None',
+            ],
+            [
+              'Checks',
               checks
-                ? checks.items.filter((item) => item.status === 'passed').length
-                : candidate.check_readiness.filter(
-                    (item) => item.status === 'ready',
-                  ).length
-            }
-            qualifier={
-              checks ? `of ${checks.items.length} passing` : 'of 3 passing'
-            }
-            footer="Tests, contracts and audits"
+                ? `${checks.items.filter((item) => item.status === 'passed').length} of ${checks.items.length} passed`
+                : `${candidate.check_readiness.filter((item) => item.status === 'ready').length} of ${candidate.check_readiness.length} ready to run`,
+            ],
+            [
+              'From and to',
+              `${candidate.staging_ref} to ${candidate.prod_ref}`,
+            ],
+            ['Seen', dayAndClock(candidate.observed_at, zone)],
+          ]}
+        />
+        <BlockPair>
+          <Differences candidate={candidate} />
+          <Checks
+            candidate={candidate}
+            checks={checks}
+            busy={busy}
+            onRun={() => void run('checks', checkCandidate)}
           />
-          <KpiCard
-            label="Orchestrator jobs"
-            value={candidate.jobs.staging.length}
-            qualifier="in staging"
-            footer={`${candidate.jobs.prod.length} in prod`}
-          />
-          <KpiCard
-            label="Data copy"
-            value={candidate.copy_inventory.staging.length}
-            qualifier="tables"
-            footer="Latest observed inventory"
-          />
-        </div>
-        <div className="grid shrink-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-          <Card
-            id="promote"
-            className="scroll-mt-4 px-4 py-4 lg:col-start-2 lg:px-5"
-          >
-            <div className="flex flex-wrap items-center gap-2">
-              <Heading level={2}>Promote to prod</Heading>
-              <span className="text-[13px] text-muted-foreground">
-                Each promotion is checked, confirmed and signed
-              </span>
-              <Heading level={3} size="label" className="ml-auto">
-                Candidate
-              </Heading>
-              <Mono className="max-w-full truncate text-xs">{candidateId}</Mono>
-            </div>
-            <FactGrid
-              className="mt-3"
-              items={[
-                [
-                  'Git',
-                  <React.Fragment key="Git">
-                    <Mono className="break-all text-xs">
-                      {candidate.prod_git_revision}
-                    </Mono>
-                    <ArrowRightIcon className="inline size-3 mx-2" />
-                    <Mono className="break-all text-xs">
-                      {candidate.staging_git_revision}
-                    </Mono>
-                  </React.Fragment>,
-                ],
-                [
-                  'Nessie',
-                  <React.Fragment key="Nessie">
-                    <Mono>{candidate.prod_ref}</Mono> @{' '}
-                    <Mono className="break-all text-xs">
-                      {candidate.prod_hash}
-                    </Mono>
-                    <br />
-                    <Mono>{candidate.staging_ref}</Mono> @{' '}
-                    <Mono className="break-all text-xs">
-                      {candidate.staging_hash}
-                    </Mono>
-                  </React.Fragment>,
-                ],
-                [
-                  'Code locations',
-                  <React.Fragment key="Code locations">
-                    prod: <Mono>{candidate.dagster_location}</Mono>
-                    <br />
-                    staging: <Mono>{candidate.staging_location}</Mono>
-                  </React.Fragment>,
-                ],
-                [
-                  'Scope',
-                  <React.Fragment key="Scope">
-                    Promotion advances Git/code/config and reloads the prod
-                    orchestrator. Nessie data is not promoted.
-                  </React.Fragment>,
-                ],
-              ]}
-            />
-          </Card>
-
-          <div className="contents">
-            <Inventory
-              className="lg:col-start-1 lg:row-start-1 lg:row-span-4"
-              title={`Differences from prod (${codeChanges.length})`}
-              items={codeChanges.map((item) => ({
-                name: item.path,
-                note: gitStatus(item.status),
-              }))}
-              empty="No code paths differ."
-            />
-            <Card className="p-4 lg:p-5">
-              <div className="flex items-center gap-3">
-                <div>
-                  <Heading level={2}>Candidate checks</Heading>
-                  <p className="m-0 text-xs text-muted-foreground">
-                    Tests, contracts and audits run against this exact
-                    candidate.
-                  </p>
-                </div>
-                <Button
-                  className="ml-auto"
-                  variant="outline"
-                  disabled={
-                    Boolean(busy) || !candidate.check_configuration_ready
-                  }
-                  onClick={() => void run('checks', checkCandidate)}
-                >
-                  {busy === 'checks' ? (
-                    <Loader2Icon className="animate-spin" />
-                  ) : null}
-                  Run checks
-                </Button>
-              </div>
-              {checks ? (
-                <ul className="mt-3 list-none p-0">
-                  {checks.items.map((item) => (
-                    <li
-                      key={item.name}
-                      className="border-t border-line-soft py-2 text-[13px]"
-                    >
-                      <Badge
-                        variant={
-                          item.status === 'passed'
-                            ? 'ok'
-                            : item.status === 'failed'
-                              ? 'bad'
-                              : 'warn'
-                        }
-                      >
-                        {item.status}
-                      </Badge>{' '}
-                      <span className="ml-2">{item.name}</span>
-                      {item.run_id ? (
-                        <Mono className="ml-2 text-xs">{item.run_id}</Mono>
-                      ) : null}
-                      {item.message ? (
-                        <div className="text-xs text-muted-foreground">
-                          {item.message}
-                        </div>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <ul className="mt-3 list-none p-0">
-                  {candidate.check_readiness.map((item) => (
-                    <li
-                      key={item.name}
-                      className="border-t border-line-soft py-2 text-[13px]"
-                    >
-                      <Badge variant={checkStatusVariant(item.status)}>
-                        {item.status.replaceAll('_', ' ')}
-                      </Badge>{' '}
-                      <span className="ml-2">{item.name}</span>
-                      {item.job_name ? (
-                        <Mono className="ml-2 text-xs">{item.job_name}</Mono>
-                      ) : null}
-                      {item.run_id ? (
-                        <Mono className="ml-2 text-xs">{item.run_id}</Mono>
-                      ) : null}
-                      <div className="text-xs text-muted-foreground">
-                        {item.message}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {!candidate.check_configuration_ready ? (
-                <p className="mb-0 mt-2 text-xs text-muted-foreground">
-                  Add the three executable check jobs to the staging
-                  orchestrator location and set
-                  PHLO_PROMOTION_DAGSTER_CHECK_JOBS in tests,contracts,audits
-                  order before running checks.
-                </p>
-              ) : null}
-            </Card>
-            <Inventory
-              title={`Orchestrator job inventory (${candidate.jobs.prod.length} prod / ${candidate.jobs.staging.length} staging)`}
-              items={jobInventory}
-              empty="No jobs were returned."
-            />
-            <Inventory
-              title={`Where staging data comes from (${candidate.copy_inventory.prod.length} prod / ${candidate.copy_inventory.staging.length} staging tables)`}
-              items={copyInventory}
-              empty="No data-copy inventory was returned."
-            />
-          </div>
-        </div>
-
-        <Card className="p-4 lg:p-5">
-          <Heading level={2}>Recent activity</Heading>
-          {history.length ? (
-            <DataTable
-              label="Recent activity"
-              className="mt-3"
-              rows={history.toReversed()}
-              columns={[
-                {
-                  key: 'when',
-                  head: 'When',
-                  cell: (item) => formatTime(item.timestamp),
-                },
-                { key: 'who', head: 'Subject', cell: (item) => item.subject },
-                {
-                  key: 'target',
-                  head: 'Target',
-                  kind: 'code',
-                  wrap: true,
-                  cell: (item) => item.target,
-                },
-                {
-                  key: 'status',
-                  head: 'Status',
-                  cell: (item) =>
-                    typeof item.result.status === 'string'
-                      ? item.result.status
-                      : 'recorded',
-                },
-              ]}
-            />
-          ) : (
-            <p className="mb-0 text-[13px] text-muted-foreground">
-              No promotion operations are recorded.
-            </p>
-          )}
-        </Card>
-      </PageBody>
+        </BlockPair>
+        <BlockPair>
+          <WhereEachIs candidate={candidate} />
+          <OnlyInOne candidate={candidate} />
+        </BlockPair>
+        <Before history={history} zone={zone} />
+      </Pane>
       <ConfirmDialog
         kind="resync"
         open={dialog === 'resync'}
@@ -560,19 +319,19 @@ function ConfirmDialog({
           <DialogHeader>
             <DialogTitle>
               {promote
-                ? 'Promote staging code to prod'
-                : 'Destructively re-sync staging data'}
+                ? 'Bring these files live?'
+                : 'Copy the live data again?'}
             </DialogTitle>
             <DialogDescription className="break-all">
               {promote
-                ? `Advance ${candidate.prod_ref} to staging Git revision and reload the prod orchestrator. Nessie data stays unchanged.`
-                : `Move ${candidate.staging_ref} from ${candidate.staging_hash} to prod hash ${candidate.prod_hash}. Staging-only data changes may be lost.`}
+                ? `${candidate.prod_ref} gets the files of ${candidate.staging_ref}, and its jobs start to use them. Its tables stay as they are.`
+                : `${candidate.staging_ref} gets the tables of ${candidate.prod_ref} as they are now. Data that is only in ${candidate.staging_ref} is lost.`}
             </DialogDescription>
           </DialogHeader>
           <DialogBody>
             {promote ? (
               <Field>
-                <FieldLabel>Justification</FieldLabel>
+                <FieldLabel>Why?</FieldLabel>
                 <Textarea
                   required
                   maxLength={1000}
@@ -587,8 +346,8 @@ function ConfirmDialog({
               onCheckedChange={(value) => setConfirmed(value === true)}
             >
               {promote
-                ? 'I confirm this signed promotion of the displayed candidate.'
-                : 'I confirm this destructive Nessie staging re-sync.'}
+                ? 'I sign this with my name.'
+                : 'I know that this data is lost.'}
             </CheckLine>
             {error ? <Said tone="bad">{error}</Said> : null}
           </DialogBody>
@@ -611,8 +370,8 @@ function ConfirmDialog({
               {busy
                 ? 'Working…'
                 : promote
-                  ? 'Sign and promote'
-                  : 'Re-sync staging data'}
+                  ? 'Sign and bring live'
+                  : 'Copy it again'}
             </Button>
           </DialogFooter>
         </form>
@@ -621,67 +380,245 @@ function ConfirmDialog({
   )
 }
 
-function checkStatusVariant(status: string): 'ok' | 'bad' | 'warn' {
-  if (status === 'ready') return 'ok'
-  if (status === 'failed') return 'bad'
-  return 'warn'
+const statuses: Record<string, string> = {
+  A: 'New',
+  M: 'Changed',
+  D: 'Gone',
+  R: 'Renamed',
 }
 
-function Inventory({
-  className,
-  title,
-  items,
-  empty,
-}: {
-  className?: string
-  title: string
-  items: Array<{ name: string; note: string }>
-  empty: string
-}) {
+function Differences({ candidate }: { candidate: StagingCandidate }) {
+  const changes = candidate.code_changes.map((entry, index) => {
+    const at = entry.indexOf('\t')
+    return at < 0
+      ? { status: '', path: candidate.code_paths[index] ?? entry }
+      : { status: entry.slice(0, at), path: entry.slice(at + 1) }
+  })
   return (
-    <Card className={`p-4 lg:p-5 ${className ?? ''}`}>
-      <Heading level={2}>{title}</Heading>
-      {items.length ? (
-        <div
-          role="region"
-          aria-label={title}
-          tabIndex={0}
-          className="mt-2 max-h-64 overflow-y-auto focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring"
-        >
-          <ul className="m-0 list-none p-0">
-            {items.map((item) => (
-              <li
-                key={`${item.note}:${item.name}`}
-                className="flex gap-2 border-t border-line-soft py-2 text-[13px]"
-              >
-                <Badge variant="outline">{item.note}</Badge>
-                <Mono className="break-all text-xs">{item.name}</Mono>
-              </li>
+    <Block title="Files that differ">
+      {changes.length ? (
+        <div className="max-h-64 overflow-y-auto">
+          <Lines label="Files that differ">
+            {changes.map(({ status, path }) => (
+              <Line key={path} aside={statuses[status.charAt(0)]}>
+                <span className="font-mono text-[12.5px]" title={path}>
+                  {path}
+                </span>
+              </Line>
             ))}
-          </ul>
+          </Lines>
         </div>
       ) : (
-        <p className="mb-0 text-[13px] text-muted-foreground">{empty}</p>
+        <Said>
+          Nothing differs, so there is nothing to bring live. Tables are not
+          part of this: only the project’s files are.
+        </Said>
       )}
-    </Card>
+    </Block>
   )
 }
-function environmentInventory(prod: Array<string>, staging: Array<string>) {
-  return [
-    ...prod.map((name) => ({ name, note: 'prod' })),
-    ...staging.map((name) => ({ name, note: 'staging' })),
-  ]
+
+const checkNames: Record<string, string> = {
+  tests: 'Tests',
+  contracts: 'Columns are what they should be',
+  audits: 'Tables that use it',
 }
-function gitStatus(status: string) {
-  return status === 'A'
-    ? 'added'
-    : status === 'M'
-      ? 'modified'
-      : status === 'D'
-        ? 'deleted'
-        : `Git ${status}`
+const readiness: Record<
+  StagingCandidate['check_readiness'][number]['status'],
+  { says: string; tone: MarkTone }
+> = {
+  ready: { says: 'Ready', tone: 'ok' },
+  unconfigured: { says: 'Not set up', tone: 'warn' },
+  missing_job: { says: 'Its job is gone', tone: 'warn' },
+  missing_evidence: { says: 'Not run yet', tone: 'none' },
+  stale_evidence: { says: 'Ran on older files', tone: 'warn' },
+  failed: { says: 'Failed', tone: 'bad' },
+  running: { says: 'Running', tone: 'now' },
+  unavailable: { says: 'Not known', tone: 'warn' },
 }
-function formatTime(value: string) {
-  const date = new Date(value)
-  return Number.isNaN(date.valueOf()) ? value : date.toLocaleString('en-GB')
+const results: Record<
+  StagingChecks['items'][number]['status'],
+  { says: string; tone: MarkTone }
+> = {
+  passed: { says: 'Passed', tone: 'ok' },
+  failed: { says: 'Failed', tone: 'bad' },
+  unavailable: { says: 'Could not run', tone: 'warn' },
+}
+
+function Checks({
+  candidate,
+  checks,
+  busy,
+  onRun,
+}: {
+  candidate: StagingCandidate
+  checks?: StagingChecks
+  busy?: string
+  onRun: () => void
+}) {
+  const rows = checks
+    ? checks.items.map((item) => ({ ...item, ...results[item.status] }))
+    : candidate.check_readiness.map((item) => ({
+        ...item,
+        ...readiness[item.status],
+      }))
+  return (
+    <Block
+      title="Checks"
+      aside={
+        <Button
+          variant="link"
+          disabled={Boolean(busy) || !candidate.check_configuration_ready}
+          onClick={onRun}
+        >
+          {busy === 'checks' ? 'Running…' : 'Run checks'}
+        </Button>
+      }
+    >
+      <ul className="m-0 flex list-none flex-col gap-1 p-0">
+        {rows.map(({ name, says, tone, message, run_id: runId }) => (
+          <li key={name}>
+            <span className="flex items-center gap-2">
+              <StateMark tone={tone} />
+              <span className="min-w-0 flex-1">{checkNames[name] ?? name}</span>
+              {runId ? (
+                <Link
+                  to="/runs/$runId"
+                  params={{ runId }}
+                  search={{ env: candidate.env }}
+                >
+                  Open the run
+                </Link>
+              ) : null}
+              <span className="text-text-3">{says}</span>
+            </span>
+            {message && tone !== 'ok' ? (
+              <Said className="ml-4 text-[12.5px]">{message}</Said>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {candidate.check_configuration_ready ? null : (
+        <Said className="mt-1.5">
+          To set them up, name one job for each in{' '}
+          <span className="font-mono text-[12px]">
+            PHLO_PROMOTION_DAGSTER_CHECK_JOBS
+          </span>
+          , in the order tests, contracts, audits.
+        </Said>
+      )}
+    </Block>
+  )
+}
+
+function WhereEachIs({ candidate }: { candidate: StagingCandidate }) {
+  const commit = (value: string) => (
+    <span className="font-mono text-[12.5px]" title={value}>
+      {value.slice(0, 12)}
+    </span>
+  )
+  return (
+    <Block title="Where each of them is">
+      <Facts
+        keyWidth={110}
+        items={[
+          ['Files here', commit(candidate.staging_git_revision)],
+          ['Files live', commit(candidate.prod_git_revision)],
+          ['Tables here', commit(candidate.staging_hash)],
+          ['Tables live', commit(candidate.prod_hash)],
+          ['Runs here in', candidate.staging_location],
+          ['Runs live in', candidate.dagster_location],
+        ]}
+      />
+    </Block>
+  )
+}
+
+/** The jobs and tables that one of the two has and the other does not. */
+function OnlyInOne({ candidate }: { candidate: StagingCandidate }) {
+  const parts = [
+    ['Jobs', candidate.jobs],
+    ['Tables', candidate.copy_inventory],
+  ] as const
+  return (
+    <Block title="Jobs and tables">
+      <div className="flex max-h-64 flex-col gap-2 overflow-y-auto">
+        {parts.map(([name, { prod, staging }]) => {
+          const live = new Set(prod)
+          const here = new Set(staging)
+          const only = [
+            ...staging
+              .filter((item) => !live.has(item))
+              .map((item) => ({ item, where: 'Only here' })),
+            ...prod
+              .filter((item) => !here.has(item))
+              .map((item) => ({ item, where: 'Only live' })),
+          ]
+          return (
+            <div key={name}>
+              <Said>
+                {name}: {number(here.size)} here, {number(live.size)} live
+                {only.length ? '.' : ', and they are the same.'}
+              </Said>
+              {only.length ? (
+                <Lines label={`${name} that only one has`}>
+                  {only.map(({ item, where }) => (
+                    <Line key={`${where}:${item}`} aside={where}>
+                      <span className="font-mono text-[12.5px]" title={item}>
+                        {item}
+                      </span>
+                    </Line>
+                  ))}
+                </Lines>
+              ) : null}
+            </div>
+          )
+        })}
+      </div>
+    </Block>
+  )
+}
+
+function Before({ history, zone }: { history: History; zone: string }) {
+  return (
+    <Block title="What was done before" flush={history.length > 0}>
+      {history.length ? (
+        <DataTable
+          label="What was done before"
+          frameless
+          stacks
+          rows={history.toReversed()}
+          columns={[
+            {
+              key: 'what',
+              head: 'What',
+              cell: (item) => sentence(item.operation.replaceAll('_', ' ')),
+            },
+            { key: 'who', head: 'Who', cell: (item) => item.subject },
+            {
+              key: 'target',
+              head: 'On',
+              kind: 'code',
+              title: (item) => item.target,
+              cell: (item) => item.target,
+            },
+            {
+              key: 'status',
+              head: 'Went',
+              width: '120px',
+              cell: (item) => sentence(item.result.status ?? 'recorded'),
+            },
+            {
+              key: 'when',
+              head: 'When',
+              width: '120px',
+              cell: (item) => dayAndClock(item.timestamp, zone),
+            },
+          ]}
+        />
+      ) : (
+        <Said>Nothing was brought live from here yet.</Said>
+      )}
+    </Block>
+  )
 }

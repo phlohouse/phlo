@@ -169,12 +169,15 @@ def test_incident_mutation_openapi_matches_nullable_and_replayed_http_results(mo
             "POST",
             f"{base}/follow-ups",
             "/api/v1/incidents/{incident_id}/follow-ups",
-            {"description": "Review contract", "due_at": None},
+            {"description": "Review contract", "due_at": "2026-12-30T00:00:00.000Z"},
             "follow-up",
             201,
         )
         assert follow_up["incident_id"] == incident_id
-        assert follow_up["due_at"] is None and follow_up["completed_at"] is None
+        assert (
+            follow_up["due_at"].startswith("2026-12-30T00:00:00")
+            and follow_up["completed_at"] is None
+        )
         completed = mutation(
             "PATCH",
             f"{base}/follow-ups/{follow_up['id']}",
@@ -184,7 +187,7 @@ def test_incident_mutation_openapi_matches_nullable_and_replayed_http_results(mo
             200,
         )
         assert completed["id"] == follow_up["id"]
-        assert completed["due_at"] is None and completed["completed_at"] is not None
+        assert completed["due_at"] == follow_up["due_at"] and completed["completed_at"] is not None
 
 
 @pytest.mark.integration

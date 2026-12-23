@@ -405,3 +405,15 @@ def test_observatory_client_response_schemas_are_documented() -> None:
     ]["schema"]
     assert csv_schema["type"] == "string"
     assert audit_schema["type"] == "string"
+
+
+def test_a_follow_up_takes_the_date_a_page_sends() -> None:
+    """A date arrives as text, and strict models turn text down unless told otherwise."""
+    from phlo_api.incidents import FollowUpInput
+
+    asked = FollowUpInput.model_validate(
+        {"description": "Load customers first", "due_at": "2026-12-30T00:00:00.000Z"}
+    )
+
+    assert asked.due_at is not None
+    assert asked.due_at.isoformat() == "2026-12-30T00:00:00+00:00"

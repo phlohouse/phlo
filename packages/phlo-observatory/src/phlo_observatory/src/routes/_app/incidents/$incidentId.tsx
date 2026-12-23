@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { shortIncidentId } from '@/lib/incident-id'
 import { getIncidentDetail } from '@/lib/data/api/incidents'
 import { PageHeader } from '@/components/phlo/page'
-import { IncidentDetail } from '@/components/incidents/resolved'
+import { IncidentDetail } from '@/components/incidents/detail'
 import { IncidentActions } from '@/components/incidents/header-actions'
 
 export const Route = createFileRoute('/_app/incidents/$incidentId')({

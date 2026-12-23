@@ -1,12 +1,18 @@
-/** Environment-scoped Write-Audit-Publish observations and approval before publish. */
+/** Runs that write to a private copy and are checked before they change the live tables. */
 import * as React from 'react'
-import { Link } from '@tanstack/react-router'
-import { RefreshCwIcon, ShieldCheckIcon } from 'lucide-react'
+import { Link, useRouter } from '@tanstack/react-router'
+import { ShieldCheckIcon } from 'lucide-react'
 import { decideWapApproval, getWapRuns } from '@/lib/data/api/branches'
-import { Button } from '@/components/ui/button'
+import { dayAndClock, useTimeZone } from '@/lib/time'
+import { useRead } from '@/lib/use-read'
+import { formatJobLabel } from '@/lib/utils'
+import { counted, number, sentence } from '@/lib/words'
+import { stateLabel } from '@/components/activity/run-list'
 import { ActionButton } from '@/components/phlo/action-button'
+import { Mono } from '@/components/phlo/status'
+import { stateOf } from '@/components/pipelines/jobs'
 import { ActionGroup } from '@/components/ui/action-group'
-import { Badge } from '@/components/ui/badge'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Dialog,
   DialogBody,
@@ -15,93 +21,63 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { FactStrip, Facts } from '@/components/ui/facts'
 import { Label } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/input'
-import { Mono } from '@/components/phlo/status'
-import { DataTable } from '@/components/ui/table'
+import { StateMark } from '@/components/ui/marks'
 import { Said } from '@/components/ui/notice'
-import { Heading } from '@/components/ui/heading'
-import { Facts } from '@/components/ui/facts'
+import { Ready } from '@/components/ui/ready'
+import {
+  Block,
+  ListPad,
+  PickHeader,
+  Split,
+  usePicked,
+} from '@/components/ui/split'
+import { DataTable, RowButton } from '@/components/ui/table'
+import type { Steps } from '@/components/activity/cause'
+import type { MarkTone } from '@/components/ui/marks'
+import type { Column } from '@/components/ui/table'
 import type { Env } from '@/lib/data/types'
 
 type WapPage = Awaited<ReturnType<typeof getWapRuns>>
 type WapRun = WapPage['items'][number]
 type Approval = NonNullable<WapRun['approval']>
-type LoadState =
-  | { status: 'loading' }
-  | { status: 'ready'; data: WapPage }
-  | { status: 'error'; message: string }
-
-const timestamps = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  timeZone: 'UTC',
-})
-const branchLabels = {
-  present: 'Present in Nessie',
-  absent: 'Not present in Nessie',
-  unknown: 'Branch state not observed',
-  not_applicable: 'Candidate namespace · no Nessie branch',
+const copies = {
+  present: 'It is still there',
+  absent: 'It is gone',
+  unknown: 'phlo could not look',
+  not_applicable: 'Kept as a snapshot, not as a branch',
 }
 
 function requirement(item: string) {
-  if (item === 'wap.require_approval') return 'project policy'
-  if (item === 'approval_policy_unavailable') return 'asset policy unreadable'
+  if (item === 'wap.require_approval') return 'the whole project'
+  if (item === 'approval_policy_unavailable')
+    return 'a table whose rules phlo can’t read'
   return item.replace(/^asset:/, '')
 }
 
-function ApprovalSummary({
-  approval,
-  onReview,
-}: {
-  approval: Approval
-  onReview?: () => void
-}) {
-  if (approval.state === 'awaiting')
-    return (
-      <div className="mt-2 flex flex-col items-start gap-1.5">
-        <Badge variant="warn">
-          {approval.stale
-            ? 'Changed since approval · waiting again'
-            : 'Waiting for approval'}
-        </Badge>
-        <span className="text-xs text-muted-foreground">
-          Required by {approval.required_by.map(requirement).join(', ')}
-        </span>
-        {onReview ? (
-          <ActionButton
-            operation="v1_wap_approval"
-            size="sm"
-            variant="outline"
-            onClick={onReview}
-          >
-            <ShieldCheckIcon /> Review
-          </ActionButton>
-        ) : null}
-      </div>
-    )
-  return (
-    <div className="mt-2 flex flex-col items-start gap-1">
-      <Badge variant={approval.state === 'approved' ? 'ok' : 'bad'}>
-        {approval.state === 'approved' ? 'Approved' : 'Rejected'}
-      </Badge>
-      <span className="text-xs text-muted-foreground">
-        by {approval.decided_by}
-        {approval.decided_at
-          ? ` · ${timestamps.format(new Date(approval.decided_at))} UTC`
-          : ''}
-      </span>
-      {approval.reason ? (
-        <span className="text-xs text-muted-foreground">
-          “{approval.reason}”
-        </span>
-      ) : null}
-    </div>
-  )
+/** How far a run got on its way to the live tables, and how sure phlo is of it. */
+function standing(run: WapRun): { says: string; tone: MarkTone } {
+  if (run.report_state === 'invalid')
+    return { says: 'Report can’t be trusted', tone: 'bad' }
+  if (run.report_state === 'missing')
+    return {
+      says: 'No report',
+      tone: run.status === 'FAILURE' ? 'bad' : 'none',
+    }
+  const { approval } = run
+  if (approval?.state === 'awaiting')
+    return {
+      says: approval.stale ? 'Waits for approval again' : 'Waits for approval',
+      tone: 'warn',
+    }
+  if (approval?.state === 'rejected') return { says: 'Rejected', tone: 'bad' }
+  if (approval?.state === 'approved') return { says: 'Approved', tone: 'ok' }
+  return {
+    says: sentence((run.lifecycle_status ?? 'not known').replaceAll('_', ' ')),
+    tone: run.status === 'FAILURE' ? 'bad' : 'ok',
+  }
 }
 
 function decisionKey(env: string, run: WapRun, decision: string) {
@@ -113,7 +89,7 @@ function decisionKey(env: string, run: WapRun, decision: string) {
   return key
 }
 
-export function ApprovalDialog({
+function ApprovalDialog({
   env,
   run,
   onClose,
@@ -161,25 +137,28 @@ export function ApprovalDialog({
         <DialogHeader>
           <DialogTitle>
             <ShieldCheckIcon className="mr-2 inline size-4" />
-            Approve publication of <Mono>{run.logical_run_id}</Mono>
+            Change the live tables?
           </DialogTitle>
         </DialogHeader>
         <DialogBody>
           <p className="m-0 text-[13px] text-muted-foreground">
-            Checks passed on <Mono>{run.staging_ref}</Mono>. Publishing is held
-            until someone approves this exact candidate. If it changes, it is
-            held again.
+            The checks passed on <Mono>{run.staging_ref}</Mono>. The live tables
+            change once someone approves this copy. If it changes, someone has
+            to approve it again.
           </p>
           <Facts
             items={[
-              ['Candidate', <Mono>{candidate}</Mono>],
-              ['Required by', approval.required_by.map(requirement).join(', ')],
+              ['The copy', <Mono>{candidate}</Mono>],
+              [
+                'Asked for by',
+                approval.required_by.map(requirement).join(', '),
+              ],
               ['Job', run.job_id],
             ]}
           />
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="wap-approval-reason">
-              Reason (required to reject)
+              Why? You have to say it to reject.
             </Label>
             <Textarea
               id="wap-approval-reason"
@@ -190,8 +169,7 @@ export function ApprovalDialog({
             />
           </div>
           <p className="m-0 text-xs text-muted-foreground">
-            Your name, the time and this reason are kept with the run's
-            evidence.
+            phlo keeps your name, the time and what you wrote with the run.
           </p>
           {error ? <Said tone="bad">{error}</Said> : null}
         </DialogBody>
@@ -213,7 +191,7 @@ export function ApprovalDialog({
               disabled={busy}
               onClick={() => decide('approved')}
             >
-              Approve and publish
+              Approve
             </ActionButton>
           </ActionGroup>
         </DialogFooter>
@@ -222,225 +200,266 @@ export function ApprovalDialog({
   )
 }
 
+const columns = (
+  zone: string,
+  picked: string | undefined,
+  onPick: (id: string) => void,
+): Array<Column<WapRun>> => [
+  {
+    key: 'copy',
+    head: 'Private copy',
+    title: (run) => run.staging_ref,
+    className: 'max-lg:w-full',
+    cell: (run) => (
+      <span className="flex min-w-0 items-center gap-2">
+        <StateMark tone={standing(run).tone} />
+        <RowButton
+          onClick={() => onPick(run.run_id)}
+          aria-current={run.run_id === picked ? 'true' : undefined}
+          className="font-mono text-[12.5px]"
+        >
+          {run.staging_ref}
+        </RowButton>
+      </span>
+    ),
+  },
+  {
+    key: 'job',
+    head: 'Job',
+    width: '18%',
+    kind: 'code',
+    phone: 'hide',
+    className: 'text-muted-foreground',
+    title: (run) => run.job_id,
+    cell: (run) => formatJobLabel(run.job_id),
+  },
+  {
+    key: 'state',
+    head: 'How far it is',
+    width: '150px',
+    className: 'text-muted-foreground',
+    cell: (run) => standing(run).says,
+  },
+  {
+    key: 'when',
+    head: 'Started',
+    width: '106px',
+    className: 'text-muted-foreground',
+    cell: (run) => dayAndClock(run.created_at, zone),
+  },
+]
+
 export function WapObservations({
   data,
+  zone,
   onReview,
 }: {
   data: WapPage
+  zone: string
   onReview?: (run: WapRun) => void
 }) {
+  const [pick, setPick] = React.useState<string>()
+  const picking = usePicked(data.items, (run) => run.run_id, pick, setPick)
+  return (
+    <Split
+      side="detail"
+      picked={pick !== undefined}
+      list={
+        <>
+          {data.catalog_available ? null : (
+            <Said tone="warn" className="border-b border-line px-3 py-1.5">
+              phlo could not read the list of branches, so it can’t say which
+              copies are gone.
+            </Said>
+          )}
+          <DataTable
+            label="Runs that are checked first"
+            frameless
+            stacks
+            rows={data.items}
+            rowKey={(run) => run.run_id}
+            isSelected={(run) => run.run_id === picking.id}
+            columns={columns(zone, picking.id, setPick)}
+            empty={`None of the last ${counted(data.scanned_runs, 'run')} wrote to a private copy first.`}
+          />
+          <Said className="px-3 py-2">
+            These runs write to a private copy, check it, and only then change
+            the live tables. A run that worked has not always changed them: look
+            at how far it is.
+            {data.scan_limited
+              ? ` phlo looked at the last ${number(data.scan_limit)} runs, so older ones are not here.`
+              : ''}
+          </Said>
+        </>
+      }
+      detail={
+        picking.row ? (
+          <RunPane
+            key={picking.row.run_id}
+            env={data.env}
+            run={picking.row}
+            zone={zone}
+            onReview={onReview}
+            previous={picking.previous}
+            next={picking.next}
+            onBack={() => setPick(undefined)}
+          />
+        ) : undefined
+      }
+    />
+  )
+}
+
+function RunPane({
+  env,
+  run,
+  zone,
+  onReview,
+  ...steps
+}: Steps & {
+  env: string
+  run: WapRun
+  zone: string
+  onReview?: (run: WapRun) => void
+}) {
+  const { says, tone } = standing(run)
   return (
     <>
-      <p className="mt-0 mb-5 max-w-3xl text-[13px] text-muted-foreground">
-        Temporary staging references for {data.env} runs. Branch-based WAP uses
-        a Nessie branch; snapshot-based WAP uses a candidate namespace. Run
-        success does not establish that data was published.
-      </p>
-      {!data.catalog_available ? (
-        <Said tone="warn" className="mb-4">
-          The complete Nessie reference list is unavailable. Missing branches
-          cannot be confirmed. Run observations remain visible.
-        </Said>
+      <PickHeader
+        mark={<StateMark tone={tone} />}
+        title={run.staging_ref}
+        code
+        {...steps}
+        actions={
+          <>
+            <Link
+              to="/runs/$runId"
+              params={{ runId: run.run_id }}
+              search={{ env }}
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              Open the run
+            </Link>
+            {run.approval?.state === 'awaiting' && onReview ? (
+              <ActionButton
+                operation="v1_wap_approval"
+                onClick={() => onReview(run)}
+              >
+                <ShieldCheckIcon /> Decide
+              </ActionButton>
+            ) : null}
+          </>
+        }
+      />
+      <FactStrip
+        items={[
+          ['How far it is', says],
+          ['The run', stateLabel[stateOf(run)]],
+          ['Started', dayAndClock(run.created_at, zone)],
+          [
+            'Reported',
+            run.reported_at ? dayAndClock(run.reported_at, zone) : 'Not yet',
+          ],
+        ]}
+      />
+      {run.report_state === 'verified' && run.approval ? (
+        <Decision approval={run.approval} zone={zone} />
       ) : null}
-      {data.scan_limited ? (
-        <Said tone="warn" className="mb-4">
-          Showing matches within the {data.scan_limit} most recent orchestrator
-          runs. Older WAP runs and uncorrelated branches may not appear.
-        </Said>
-      ) : null}
-      {data.items.length === 0 ? (
-        <div className="border-y border-line py-8">
-          <Heading level={3} className="mb-2">
-            No WAP runs observed
-          </Heading>
-          <p className="m-0 max-w-2xl text-[13px] text-muted-foreground">
-            No matching launches were found in {data.scanned_runs} available
-            orchestrator runs. References without verified environment identity
-            are not included. This does not prove that no temporary branches
-            exist.
-          </p>
-        </div>
-      ) : (
-        <DataTable
-          label={`${data.env} WAP observations`}
-          stacks
-          rows={data.items}
-          rowKey={(run) => run.run_id}
-          columns={[
-            {
-              key: 'Staging reference',
-              head: 'Staging reference',
-              wrap: true,
-              className: 'align-top',
-              cell: (run) => (
-                <>
-                  {' '}
-                  <Mono className="block break-all text-[13px]">
-                    {run.staging_ref}
-                  </Mono>
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    {run.strategy === 'unknown'
-                      ? 'Strategy not observed'
-                      : `${run.strategy} WAP`}
-                    {run.catalog_system ? ` · ${run.catalog_system}` : ''}
-                  </div>
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    {branchLabels[run.branch_state]}
-                  </div>
-                  {run.branch_hash ? (
-                    <Mono
-                      className="mt-1 block text-xs text-muted-foreground"
-                      title={run.branch_hash}
-                    >
+      <Block title="Its private copy">
+        <Facts
+          keyWidth={96}
+          items={[
+            ['Now', copies[run.branch_state]],
+            ...(run.catalog_system
+              ? [['Kept in', run.catalog_system] as const]
+              : []),
+            ...(run.branch_hash
+              ? [
+                  [
+                    'Commit',
+                    <Mono key="commit" title={run.branch_hash}>
                       {run.branch_hash.slice(0, 12)}
-                    </Mono>
-                  ) : null}
-                </>
-              ),
-            },
-            {
-              key: 'Run status',
-              head: 'Run status',
-              wrap: true,
-              className: 'align-top',
-              cell: (run) => (
-                <>
-                  <Badge variant={run.status === 'FAILURE' ? 'bad' : 'outline'}>
-                    {run.status.toLowerCase().replaceAll('_', ' ')}
-                  </Badge>
-                  <time
-                    className="mt-1 block text-xs text-muted-foreground"
-                    dateTime={run.created_at}
-                    title={run.created_at}
-                  >
-                    {timestamps.format(new Date(run.created_at))} UTC
-                  </time>
-                </>
-              ),
-            },
-            {
-              key: 'Reported lifecycle',
-              head: 'Reported lifecycle',
-              wrap: true,
-              className: 'align-top',
-              cell: (run) => (
-                <>
-                  {run.report_state === 'verified'
-                    ? run.lifecycle_status?.replaceAll('_', ' ')
-                    : run.report_state === 'invalid'
-                      ? 'Report could not be verified'
-                      : 'Report not available'}
-                  {run.reported_at ? (
-                    <time
-                      className="mt-1 block text-xs text-muted-foreground"
-                      dateTime={run.reported_at}
-                      title={run.reported_at}
-                    >
-                      {timestamps.format(new Date(run.reported_at))} UTC
-                    </time>
-                  ) : null}
-                  {run.report_state === 'verified' && run.approval ? (
-                    <ApprovalSummary
-                      approval={run.approval}
-                      onReview={onReview ? () => onReview(run) : undefined}
-                    />
-                  ) : null}
-                </>
-              ),
-            },
-            {
-              key: 'Job / run',
-              head: 'Job / run',
-              wrap: true,
-              className: 'align-top',
-              cell: (run) => (
-                <>
-                  {' '}
-                  <Link
-                    to="/pipelines/$jobName"
-                    params={{ jobName: run.job_id }}
-                    search={{ env: data.env }}
-                    className="block break-all text-[13px] text-primary underline-offset-4 hover:underline"
-                  >
-                    {run.job_id}
-                  </Link>
-                  <Mono
-                    className="mt-1 block break-all text-xs text-muted-foreground"
-                    title={`Run ${run.run_id}`}
-                  >
-                    {run.run_id}
-                  </Mono>
-                </>
-              ),
-            },
+                    </Mono>,
+                  ] as const,
+                ]
+              : []),
+            [
+              'Made by',
+              <Link
+                key="job"
+                to="/pipelines/$jobName"
+                params={{ jobName: run.job_id }}
+                search={{ env }}
+                className="font-mono text-[12.5px]"
+              >
+                {formatJobLabel(run.job_id)}
+              </Link>,
+            ],
           ]}
         />
-      )}
-      <p className="mt-4 mb-0 max-w-3xl text-xs text-muted-foreground">
-        Observations matched by orchestrator code location and WAP launch tags.
-        Lifecycle reports require a matching digest-verified launch manifest.
-        Promotion and cleanup stay with the WAP workflow; runs held for approval
-        publish once someone approves them.
-      </p>
+      </Block>
     </>
   )
 }
 
-export function WapRuns({ env }: { env: Env }) {
-  const [state, setState] = React.useState<LoadState>({ status: 'loading' })
-  const [reviewing, setReviewing] = React.useState<WapRun>()
-  const [revision, refresh] = React.useReducer((value: number) => value + 1, 0)
-  React.useEffect(() => {
-    let current = true
-    setState({ status: 'loading' })
-    getWapRuns({ data: { env } })
-      .then((data) => {
-        if (current) setState({ status: 'ready', data })
-      })
-      .catch((error: unknown) => {
-        if (current)
-          setState({
-            status: 'error',
-            message:
-              error instanceof Error
-                ? error.message
-                : 'WAP observations could not be loaded.',
-          })
-      })
-    return () => {
-      current = false
-    }
-  }, [env, revision])
+function Decision({ approval, zone }: { approval: Approval; zone: string }) {
+  const waits = approval.state === 'awaiting'
   return (
-    <section aria-label="Write-Audit-Publish" className="px-3 py-3 lg:p-4">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <Heading level={2} size="page">
-          Write-Audit-Publish
-        </Heading>
-        <Button
-          variant="outline"
-          disabled={state.status === 'loading'}
-          onClick={refresh}
-        >
-          <RefreshCwIcon />
-          {state.status === 'error' ? 'Retry' : 'Refresh'}
-        </Button>
-      </div>
-      {state.status === 'loading' ? (
-        <Said>Loading WAP observations…</Said>
-      ) : state.status === 'error' ? (
-        <Said tone="bad">{state.message}</Said>
+    <Block title="Approval">
+      <Facts
+        keyWidth={96}
+        items={[
+          ['Asked for by', approval.required_by.map(requirement).join(', ')],
+          ...(waits
+            ? approval.stale
+              ? [
+                  [
+                    'Why again',
+                    'It changed after someone approved it.',
+                  ] as const,
+                ]
+              : []
+            : [
+                [
+                  approval.state === 'approved' ? 'Approved by' : 'Rejected by',
+                  `${approval.decided_by}${approval.decided_at ? `, ${dayAndClock(approval.decided_at, zone)}` : ''}`,
+                ] as const,
+              ]),
+          ...(approval.reason ? [['Why', approval.reason] as const] : []),
+        ]}
+      />
+    </Block>
+  )
+}
+
+export function WapRuns({ env }: { env: Env }) {
+  const read = useRead(['wap-runs', env], () => getWapRuns({ data: { env } }))
+  const [reviewing, setReviewing] = React.useState<WapRun>()
+  const router = useRouter()
+  const zone = useTimeZone()
+  return (
+    <>
+      {read.value ? (
+        <WapObservations
+          data={read.value}
+          zone={zone}
+          onReview={setReviewing}
+        />
       ) : (
-        <WapObservations data={state.data} onReview={setReviewing} />
+        <ListPad>
+          <Ready read={read} lines={6}>
+            {() => null}
+          </Ready>
+        </ListPad>
       )}
       {reviewing ? (
         <ApprovalDialog
           env={env}
           run={reviewing}
           onClose={() => setReviewing(undefined)}
-          onDecided={refresh}
+          onDecided={() => void router.invalidate()}
         />
       ) : null}
-    </section>
+    </>
   )
 }

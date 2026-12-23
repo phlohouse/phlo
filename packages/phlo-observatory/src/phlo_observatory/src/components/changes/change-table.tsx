@@ -22,6 +22,7 @@ export function ChangeTable({
   return (
     <DataTable
       label="Changes"
+      frameless
       stacks
       rows={changes}
       rowKey={(change) => change.id}

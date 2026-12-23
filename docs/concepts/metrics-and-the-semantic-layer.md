@@ -76,9 +76,9 @@ uv run phlo semantic query -m revenue -b region
 
 Notebooks, Observatory's **Metrics** page, the API, Superset and [coding agents](../getting-started/coding-agents.md) use the same definition. [Define metrics](../guides/define-metrics.md) goes through all of it.
 
-On the Metrics page you pick a metric and what to group it by. Nobody has to know the SQL:
+On the Metrics page you pick a metric and what to split it by. Nobody has to know the SQL:
 
-![Observatory's Metrics page: revenue grouped by day, with one row for each of three days.](../images/observatory-metric.png)
+![Observatory's Metrics page: revenue split by category, with one row each for kitchen, paper and tea.](../images/observatory-metric.png)
 
 ## Agree first, then write
 

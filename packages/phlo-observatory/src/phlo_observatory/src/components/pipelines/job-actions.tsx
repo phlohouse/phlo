@@ -1,0 +1,188 @@
+/** Starts a job, or pauses and resumes what starts it. Each asks to be confirmed. */
+import * as React from 'react'
+import { Link, useNavigate, useRouter } from '@tanstack/react-router'
+import { PlayIcon } from 'lucide-react'
+import { changeSchedule, launchJob } from '@/lib/data/api/pipelines'
+import { ActionButton } from '@/components/phlo/action-button'
+import { Mono } from '@/components/phlo/status'
+import { ConfirmedAction } from '@/components/pipelines/controls'
+import {
+  scheduleActionLabel,
+  scheduleConfirmation,
+} from '@/components/pipelines/schedules'
+import { buttonVariants } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Labelled } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import type { getPipelineJob } from '@/lib/data/api/pipelines'
+
+type JobPage = Awaited<ReturnType<typeof getPipelineJob>>
+type Asked = 'run' | 'schedule' | null
+
+export function JobActions({
+  page,
+  alone,
+}: {
+  page: JobPage
+  /** It has a page to itself, so there is nothing to open. */
+  alone: boolean
+}) {
+  const [asked, setAsked] = React.useState<Asked>(null)
+  const { job, schedules, env } = page
+  return (
+    <>
+      {alone ? null : (
+        <Link
+          to="/pipelines/$jobName"
+          params={{ jobName: job.id }}
+          search={{ env }}
+          className={buttonVariants({ variant: 'outline' })}
+        >
+          Open
+        </Link>
+      )}
+      {schedules.length ? (
+        <ActionButton variant="outline" onClick={() => setAsked('schedule')}>
+          {schedules.every((schedule) => schedule.status === 'STOPPED')
+            ? 'Resume schedule'
+            : 'Pause schedule'}
+        </ActionButton>
+      ) : null}
+      <ActionButton
+        operation="v1_job_launch"
+        actionContext={{ job_id: job.id }}
+        onClick={() => setAsked('run')}
+      >
+        <PlayIcon /> Run
+      </ActionButton>
+      <Dialog
+        open={asked !== null}
+        onOpenChange={(open) => {
+          if (!open) setAsked(null)
+        }}
+      >
+        <DialogContent className="max-w-[560px]">
+          <DialogHeader>
+            <DialogTitle>
+              {asked === 'schedule' ? 'What starts it' : 'Run this job'}
+            </DialogTitle>
+            <DialogDescription>
+              <Mono>{job.id}</Mono> in {env}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody className="gap-4">
+            {asked === 'run' ? (
+              <Launch page={page} onDone={() => setAsked(null)} />
+            ) : asked === 'schedule' ? (
+              <Schedules page={page} />
+            ) : null}
+          </DialogBody>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
+function Launch({
+  page: { job, env },
+  onDone,
+}: {
+  page: JobPage
+  onDone: () => void
+}) {
+  const navigate = useNavigate()
+  const [text, setText] = React.useState('')
+  const partition = text.trim()
+  return (
+    <>
+      <Labelled label="Partition">
+        <Input
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          placeholder="For example, 2026-08-20"
+          maxLength={256}
+        />
+        <span className="text-xs text-muted-foreground">
+          Needed for a job that loads one part at a time, such as a day. Leave
+          it empty for any other job.
+        </span>
+      </Labelled>
+      <ConfirmedAction
+        operation="v1_job_launch"
+        actionContext={{ job_id: job.id }}
+        key={`launch:${env}:${job.id}:${partition}`}
+        storageKey={`phlo:launch:${env}:${job.id}:${partition}`}
+        confirmation={`I confirm a new run of ${job.id} in ${env}${partition ? ` for partition ${partition}` : ''}.`}
+        actionLabel="Run"
+        acceptedMessage="It is starting. Opening the run…"
+        execute={async (idempotencyKey) => {
+          const result = await launchJob({
+            data: {
+              env,
+              job_id: job.id,
+              idempotency_key: idempotencyKey,
+              confirmed: true,
+              partition_key: partition || undefined,
+            },
+          })
+          onDone()
+          await navigate({
+            to: '/runs/$runId',
+            params: { runId: result.run_id },
+            search: { env },
+          })
+        }}
+      />
+    </>
+  )
+}
+
+function Schedules({ page: { schedules, env } }: { page: JobPage }) {
+  const router = useRouter()
+  return schedules.map((schedule) => {
+    const { id, status } = schedule
+    if (status !== 'RUNNING' && status !== 'STOPPED')
+      return (
+        <ActionButton
+          key={id}
+          variant="outline"
+          disabled
+          title={`phlo does not know the state ${status}`}
+        >
+          {id} can’t be changed here
+        </ActionButton>
+      )
+    const pauses = status === 'RUNNING'
+    return (
+      <ConfirmedAction
+        key={`${env}:${id}:${status}`}
+        storageKey={`phlo:schedule:${env}:${id}:${status}`}
+        confirmation={scheduleConfirmation(schedule, env)}
+        actionLabel={scheduleActionLabel(schedule)}
+        acceptedMessage={
+          pauses ? 'It is paused.' : 'It starts by itself again.'
+        }
+        execute={async (idempotencyKey) => {
+          await changeSchedule({
+            data: {
+              env,
+              schedule_id: id,
+              action: pauses ? 'pause' : 'resume',
+              expected_status: status,
+              idempotency_key: idempotencyKey,
+              confirmed: true,
+            },
+          })
+          await router.invalidate()
+        }}
+      />
+    )
+  })
+}

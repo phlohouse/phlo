@@ -101,7 +101,8 @@ class IncidentUpdate(WireModel):
 
 class FollowUpInput(WireModel):
     description: str = Field(min_length=1, max_length=4000)
-    due_at: datetime | None = None
+    # A date arrives as text, which a strict field would turn down.
+    due_at: datetime | None = Field(default=None, strict=False)
 
 
 class FollowUpUpdate(WireModel):
