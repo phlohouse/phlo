@@ -24,7 +24,7 @@ A Python terminal UI framework could not match that finish without rebuilding th
 ## Consequences
 
 - The monitor redraws at 20 frames a second without loading the Python process that reads the sources.
-- Contributors who change the screen need Go 1.24 or newer; the Go code has its own `go test` and `go vet` in the package tests.
+- Contributors who change the screen need Go 1.24 or newer; the Go code has its own `go test` and `go vet` steps in CI.
 - The phlo-monitor wheel is about 7 MB, as it holds six binaries.
 - Anything a later screen (a web view, an editor panel) needs can come from the same feed.
 

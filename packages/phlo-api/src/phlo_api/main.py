@@ -65,7 +65,7 @@ async def _lifespan(application: FastAPI):
     try:
         initialize_operation_controls()
         store.initialize()
-        if get_process_settings().get("PHLO_RUN_EVIDENCE_DB_URL"):
+        if get_process_settings().api_database_url:
             from phlo_api.incidents import initialize_incidents
             from phlo_api.usage import initialize_usage
 

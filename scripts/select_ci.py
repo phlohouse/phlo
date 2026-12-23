@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Select PR test groups from changed paths and workspace dependencies."""
+"""Select PR lanes from changed paths and workspace dependencies."""
 
 from __future__ import annotations
 
@@ -12,16 +12,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DEPENDENCY_PATTERN = re.compile(r"^(phlo(?:-[a-z0-9-]+)?)\b")
-# Supported Python versions; every package test group runs on each one.
-# Images and the runtime baseline ship 3.12 (ADR 0059). 3.13 runs nightly.
-PYTHON_VERSIONS = ("3.12",)
-# Files that can break the isolated tests of any package.
-EVERY_GROUP_INPUTS = {
-    "pyproject.toml",
-    "uv.lock",
-    ".github/ci-package-groups.json",
-    ".github/workflows/ci.yml",
-}
 
 
 def inert_doc(path: str) -> bool:
@@ -38,11 +28,10 @@ def inert_doc(path: str) -> bool:
 def select(paths: set[str], root: Path = ROOT) -> dict[str, object]:
     """Fail open for unrecognised paths; expand package changes to their dependents.
 
-    Workspace coverage runs every package's tests on each PR. The isolated
-    package groups add a check of each package's declared dependencies. They
-    run for an empty diff (the merge queue, manual runs and nightly) and when a
-    PR changes a dependency manifest or the groups themselves. The merge queue
-    runs them unless it reuses a PR run that passed every group.
+    ``packages`` names the changed packages and everything that depends on them.
+    Workspace coverage runs every package's tests on each pull request, and
+    ``tests/plugins/test_package_dependency_declarations.py`` checks that each
+    package declares what it imports. Nightly also runs each package alone.
     """
     groups = {
         group: packages.split()
@@ -56,7 +45,7 @@ def select(paths: set[str], root: Path = ROOT) -> dict[str, object]:
     docs = all(inert_doc(path) for path in paths) and bool(paths)
     if docs:
         return {
-            "groups": [],
+            "packages": [],
             "python": False,
             "frontend": False,
             "integration": False,
@@ -93,54 +82,21 @@ def select(paths: set[str], root: Path = ROOT) -> dict[str, object]:
                 pending.append(dependent)
         return affected
 
-    def package_groups(packages_to_test: set[str]) -> list[dict[str, str]]:
-        return [
-            {"group": group, "packages": " ".join(packages), "python-version": version}
-            for version in PYTHON_VERSIONS
-            for group, packages in groups.items()
-            if packages_to_test.intersection(packages)
-        ]
-
-    manifests = {
-        path.split("/")[1]
-        for path in paths
-        if path.startswith("packages/")
-        and path.count("/") == 2
-        and path.endswith("/pyproject.toml")
-    } & package_names
     broad = (
         not paths
         or bool(package_changes - package_names)
         or any(path.startswith("packages/") and len(path.split("/")) < 3 for path in paths)
         or any(not path.startswith("packages/") and not inert_doc(path) for path in paths)
     )
-    if not paths or EVERY_GROUP_INPUTS & paths:
-        isolated = package_groups(package_names)
-        isolated_reason = (
-            "empty diff (merge queue, manual or nightly), workspace dependency manifest, "
-            "or a change to the package groups"
-        )
-    else:
-        isolated = package_groups(with_dependents(manifests))
-        isolated_reason = (
-            "dependency manifests and reverse dependencies: "
-            + ", ".join(sorted(with_dependents(manifests)))
-            if manifests
-            else "no dependency manifest changes; the merge queue runs the isolated groups"
-        )
-
     if broad:
         return {
-            "groups": isolated,
+            "packages": sorted(package_names),
             "python": True,
             "frontend": True,
             "integration": True,
             "docs": True,
             "mutation": True,
-            "reasons": {
-                "all": "empty diff or unrecognised path requires full validation",
-                "packages": isolated_reason,
-            },
+            "reasons": {"all": "empty diff or unrecognised path requires full validation"},
         }
 
     affected = with_dependents(package_changes)
@@ -148,7 +104,7 @@ def select(paths: set[str], root: Path = ROOT) -> dict[str, object]:
         path.startswith("packages/phlo-observatory/") for path in paths
     )
     return {
-        "groups": isolated,
+        "packages": sorted(affected),
         "python": bool(package_changes),
         "frontend": frontend,
         "integration": bool(package_changes),
@@ -156,7 +112,6 @@ def select(paths: set[str], root: Path = ROOT) -> dict[str, object]:
         "mutation": "phlo-api" in affected,
         "reasons": {
             "python": "changed packages and reverse dependencies: " + ", ".join(sorted(affected)),
-            "packages": isolated_reason,
             "frontend": "Observatory or authoritative API inputs"
             if frontend
             else "no client/API changes",

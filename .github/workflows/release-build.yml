@@ -94,6 +94,10 @@ jobs:
         with:
           go-version-file: packages/phlo-monitor/go/go.mod
           cache-dependency-path: packages/phlo-monitor/go/go.sum
+      # Observatory's built web server goes into its wheel, for projects without containers.
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238
+        with:
+          node-version: "24"
       - name: Build the release set once
         env:
           CANDIDATE_SHA: ${{ steps.sha.outputs.sha }}
@@ -103,8 +107,10 @@ jobs:
           export SOURCE_DATE_EPOCH
           mkdir -p "$RUNNER_TEMP/tree"
           git archive "$CANDIDATE_SHA" | tar -x -C "$RUNNER_TEMP/tree"
+          make -C "$RUNNER_TEMP/tree" observatory-server
           uv build --directory "$RUNNER_TEMP/tree" --all-packages --out-dir "$RUNNER_TEMP/distributions"
           python3 scripts/check_monitor_wheel.py "$RUNNER_TEMP/distributions"
+          python3 scripts/check_observatory_wheel.py "$RUNNER_TEMP/distributions"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: distributions-${{ steps.sha.outputs.sha }}

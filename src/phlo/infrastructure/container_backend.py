@@ -879,6 +879,11 @@ def select_container_backend(
         return DockerBackend()
     if selected == "podman":
         return PodmanBackend()
+    if selected == "none":
+        raise ContainerRuntimeUnavailable(
+            "This project runs without containers (infrastructure.container_backend is none in "
+            "phlo.yaml), and this needs one. Set it to docker, podman or auto to use containers."
+        )
     raise ValueError(f"Unsupported container backend: {selected}")
 
 

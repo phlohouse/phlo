@@ -398,7 +398,7 @@ def durable_audit_sink() -> PostgresAuditSink | None:
     from phlo.config.process import get_process_settings
 
     settings = get_process_settings()
-    dsn = (settings.phlo_run_evidence_db_url or "").strip()
+    dsn = (settings.api_database_url or "").strip()
     if not dsn:
         return None
     key = (settings.phlo_audit_hmac_key or "").strip()

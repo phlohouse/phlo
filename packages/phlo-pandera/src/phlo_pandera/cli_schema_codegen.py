@@ -279,12 +279,15 @@ def _infer_dlt_table(
     import datetime as _dt
     import tempfile
 
-    import dlt
-
     try:
+        import dlt
         from dlt.extract.resource import DltResource
         from dlt.extract.source import DltSource
-    # reason: dlt is a required dependency; this only reports a broken install.
+    except ModuleNotFoundError as exc:
+        raise click.ClickException(
+            "Reading a schema from data needs dlt: uv add 'phlo-pandera[dlt]'"
+        ) from exc
+    # reason: anything else dlt raises while importing is a broken install.
     except Exception as exc:  # pragma: no cover
         logger.exception(
             "schema_codegen_dlt_import_failed",

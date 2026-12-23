@@ -406,6 +406,9 @@ def _run(
     # process would make the run differ from a user's.
     for leaked in (
         "PHLO_DEFAULT_CAPABILITIES",
+        # Set for unit tests; services that run as processes would inherit them.
+        "PHLO_ENV",
+        "PHLO_OBSERVATORY_SETTINGS_BACKEND",
         "COMPOSE_PROJECT_NAME",
         # A developer's or runner's cloud credentials are not the project's.
         "AWS_ACCESS_KEY_ID",

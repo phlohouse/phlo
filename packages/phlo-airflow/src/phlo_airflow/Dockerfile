@@ -82,7 +82,8 @@ COPY --from=phlo-build-context /opt/phlo-build-context/pyproject.toml \
 # alternative dependency graph. `--no-install-project` keeps the project source
 # out of the image because the project is bind-mounted at /app at runtime; the
 # entrypoint installs the mounted project into this venv.
-RUN if [ "$PHLO_UV_LOCKED" = "true" ]; then \
+RUN set -e; \
+    if [ "$PHLO_UV_LOCKED" = "true" ]; then \
         test -s /tmp/project/pyproject.toml || { \
             echo "PHLO_UV_LOCKED=true but pyproject.toml is missing or empty in the build context; run 'phlo services init' to stage project lock metadata" >&2; \
             exit 1; \
@@ -94,13 +95,16 @@ RUN if [ "$PHLO_UV_LOCKED" = "true" ]; then \
         UV_PROJECT_ENVIRONMENT=/opt/phlo-project-venv \
             UV_PYTHON=/usr/local/bin/python \
             uv sync --locked --no-dev --no-install-project --directory /tmp/project; \
+        rm -rf /root/.cache/uv /root/.cache/puccinialin /root/.cargo/registry; \
     fi
 
 # Lock-aware builds take Airflow itself from the project lock (the project
 # depends on phlo[...,airflow]); only the PostgreSQL metadata driver is an image
 # requirement rather than a project dependency.
-RUN if [ "$PHLO_UV_LOCKED" = "true" ]; then \
+RUN set -e; \
+    if [ "$PHLO_UV_LOCKED" = "true" ]; then \
         uv pip install --python /opt/phlo-project-venv/bin/python "apache-airflow-providers-postgres>=6.0" "psycopg2-binary>=2.9"; \
+        rm -rf /root/.cache/uv /root/.cache/puccinialin /root/.cargo/registry; \
     fi
 
 ENV PATH="/opt/phlo-project-venv/bin:${PATH}"
@@ -111,6 +115,8 @@ ENV PATH="/opt/phlo-project-venv/bin:${PATH}"
 # uv requires transitive URL dependencies to be repeated as direct inputs, so
 # the non-lock path reads those requirements from the installed Phlo wheel.
 # Keep install conditionals outside && chains so set -e applies inside them.
+# Each step that installs also removes what uv cached. uv links installed files to the
+# cache, so removing the cache in a later step hides them from vulnerability scanners.
 # Airflow's OpenTelemetry pins name beta releases (opentelemetry-semantic-
 # conventions 0.x bN), which "explicit" alone would refuse.
 RUN set -e; \
@@ -130,11 +136,8 @@ RUN set -e; \
     if [ -n "$PHLO_WHEELHOUSE" ] && [ -n "$PHLO_AIRFLOW_VERSION" ] && [ "$PHLO_DEV_MODE" != "true" ]; then \
         uv pip install --system --no-index --no-deps --reinstall --find-links /opt/phlo-wheelhouse "phlo-airflow==$PHLO_AIRFLOW_VERSION"; \
     fi; \
-    fi
-
-# Build caches contain package manifests that vulnerability scanners treat as runtime
-# dependencies. They are unnecessary after installation and must not ship in the image.
-RUN rm -rf /root/.cache/uv /root/.cache/puccinialin /root/.cargo/registry
+    fi; \
+    rm -rf /root/.cache/uv /root/.cache/puccinialin /root/.cargo/registry
 
 # Ship compiled bytecode. Airflow's processes drop to the host user on Linux,
 # which cannot write __pycache__ into site-packages, so without this every

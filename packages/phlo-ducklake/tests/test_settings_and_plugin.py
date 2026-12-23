@@ -324,6 +324,14 @@ def test_enabling_a_store_over_data_on_disk_is_refused_until_it_is_settled(
     (data / "a.parquet").write_bytes(b"x")
     with pytest.raises(PhloConfigError, match="tables are in .*but phlo.yaml's object store"):
         DuckLakeResource(_settings(tmp_path)).engine_attachment("duckdb")
+    # The files of a puddle this project moved away from belong to its own catalogue.
+    moved = _settings(tmp_path, ducklake_catalog=f"sqlite:{tmp_path / 'new.sqlite'}")
+    with pytest.raises(PhloConfigError, match="tables are in"):
+        moved.refuse_data_left_on_disk()  # nothing says whose files these are
+    (tmp_path / ".phlo/ducklake/catalog.sqlite").touch()
+    moved.refuse_data_left_on_disk()
+    with pytest.raises(PhloConfigError, match="tables are in"):
+        _settings(tmp_path).refuse_data_left_on_disk()
     kept = _settings(tmp_path, ducklake_data_path=".phlo/ducklake/data")
     attachment = DuckLakeResource(kept).engine_attachment("duckdb")
     assert attachment is not None and attachment.secrets == ()

@@ -34,6 +34,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
 
+from phlo.config.project import clear_config_cache, runs_without_containers
 from phlo.operations.run_history import history_dir
 from phlo.yaml_reader import load_yaml
 
@@ -74,6 +75,8 @@ class Commands(Protocol):
     def sync(self, *, frozen: bool) -> None: ...
 
     def running(self) -> list[str]: ...
+
+    def without_containers(self) -> bool: ...
 
     def has_containers(self, service: str) -> bool: ...
 
@@ -205,6 +208,9 @@ class StackMove:
         record.status, record.copied_at = "copied", _now()
         self._save(record)
         if service is None:
+            if record.was_running and self.commands.without_containers():
+                self.progress("Starting the services that run without containers")
+                self.commands.phlo(*_START)
             return
         self._stop()
         self.progress(f"Starting the {record.target} stack")
@@ -312,6 +318,7 @@ class StackMove:
                 shutil.copy2(kept / name, self.root / name)
             else:
                 (self.root / name).unlink(missing_ok=True)
+        clear_config_cache()
         self.commands.sync(frozen=True)
         self._write_services(wanted=record.had_services)
         if record.was_running:
@@ -324,6 +331,7 @@ class StackMove:
 
     def _write(self, name: str, text: str) -> None:
         (self.root / name).write_text(text, encoding="utf-8")
+        clear_config_cache()
 
     def _folder(self, record: MoveRecord) -> Path:
         return move_folder(self.root, record.id)
@@ -398,8 +406,15 @@ class ProjectCommands:
     def sync(self, *, frozen: bool) -> None:
         self._checked([self.uv, "sync", *(["--frozen"] if frozen else [])], "Installing packages")
 
+    def without_containers(self) -> bool:
+        """Whether the project's services are processes, as phlo.yaml says now."""
+        return runs_without_containers(self.root)
+
     def running(self) -> list[str]:
-        return list(self._stack.running_services())
+        if not self.without_containers():
+            return list(self._stack.running_services())
+        services = json.loads(self.phlo("services", "status", "--json"))["data"]
+        return [item["service"] for item in services if item["state"] == "running"]
 
     def has_containers(self, service: str) -> bool:
         return service in self._stack.created_services()

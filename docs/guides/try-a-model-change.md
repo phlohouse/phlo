@@ -59,7 +59,14 @@ models:
             combination_of_columns: [day, country]
 ```
 
-For a Phlo Transform model, or a dbt model with neither, name the columns when you try it. This applies to the model you try, not to the ones downstream:
+In Phlo Transform, it uses the model's `@key`, or the `key` of an incremental model:
+
+```sql
+-- @key day, country
+select day, country, sum(amount) as revenue from raw.orders_clean group by day, country
+```
+
+When a model has neither, name the columns when you try it. This applies to the model you try, not to the ones downstream:
 
 ```bash
 uv run phlo try run daily_revenue --key day --key country

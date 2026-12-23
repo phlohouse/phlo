@@ -112,3 +112,10 @@ def test_the_service_is_off_until_a_project_enables_it():
     service = service if isinstance(service, dict) else yaml.safe_load(service)
     assert service["name"] == "dbos-worker" and service["default"] is False
     assert service["orchestrator"] == "dbos"
+
+
+def test_a_worker_beside_the_project_leaves_commands_where_they_are(worker, tmp_path):
+    """Without containers `phlo materialize` runs here, whether or not the worker is up."""
+    with (tmp_path / "phlo.yaml").open("a", encoding="utf-8") as settings:
+        settings.write("infrastructure:\n  container_backend: none\n")
+    assert stack.worker_service() is None and not stack.handed_to_worker()

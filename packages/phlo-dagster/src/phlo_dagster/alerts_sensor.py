@@ -5,6 +5,7 @@ moment it loads. Each tick it reads what changed since the last one:
 
 * failed runs (Dagster ``RUN_FAILURE`` events),
 * failed asset checks (``ASSET_CHECK_EVALUATION`` events that did not pass),
+* assets older than their ``freshness_hours``, once per late spell,
 * runs waiting for approval and every installed alert source (such as
   service health), through :func:`phlo.alerts.collect_source_events`.
 
@@ -23,7 +24,9 @@ import dagster as dg
 from dagster._core.definitions.asset_checks.asset_check_evaluation import AssetCheckEvaluation
 from dagster._core.event_api import RunShardedEventsCursor
 from phlo.alerts import AlertEvent, collect_source_events, notify
+from phlo.capabilities.registry import get_capability_registry
 from phlo.logging import get_logger
+from phlo.orchestrators.platform_jobs import freshness_events
 
 logger = get_logger(__name__)
 
@@ -131,10 +134,28 @@ def _check_failure_event(instance: Any, record: Any) -> AlertEvent | None:
     )
 
 
+def _late_assets(instance: Any, now: datetime) -> tuple[list[AlertEvent], set[str]]:
+    """Alerts for assets past their freshness window, and which assets are late.
+
+    Dagster keeps a freshness policy's state to itself: it is not a check, so
+    no check event reports it.
+    """
+    from phlo_dagster.adapter import asset_key_from_string
+    from phlo_dagster.load_history import newest_visible_writes
+
+    assets = [
+        spec
+        for spec in get_capability_registry().list("asset")
+        if spec.run is not None and spec.run.freshness_hours
+    ]
+    written = newest_visible_writes(instance, [asset_key_from_string(spec.key) for spec in assets])
+    return freshness_events(assets, now, lambda key: written.get(asset_key_from_string(key)))
+
+
 @dg.sensor(
     name="phlo_alerts",
-    description="Send the alerts phlo.yaml asks for (failed runs and checks, held "
-    "approvals, unhealthy services).",
+    description="Send the alerts phlo.yaml asks for (failed runs and checks, late tables, "
+    "held approvals, unhealthy services).",
     minimum_interval_seconds=60,
     default_status=dg.DefaultSensorStatus.RUNNING,
 )
@@ -175,6 +196,11 @@ def phlo_alerts_sensor(context: dg.SensorEvaluationContext) -> dg.SensorResult:
             last = max(last, int(record.storage_id))
         next_cursor[name] = last
     next_cursor["seen"] = seen[-_SEEN_LIMIT:]
+
+    late_events, late = _late_assets(instance, now)
+    already = set(cursor.get("late") or [])
+    events.extend(event for event in late_events if event.subject not in already)
+    next_cursor["late"] = sorted(late)
 
     source_events, next_cursor["sources"] = collect_source_events(cursor.get("sources") or {})
     events.extend(source_events)

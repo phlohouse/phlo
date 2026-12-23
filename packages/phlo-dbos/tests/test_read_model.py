@@ -82,14 +82,25 @@ def test_a_project_no_worker_loaded_yet_says_so(model):
         ask(model.list_assets())
 
 
-def test_runs_kept_in_a_file_are_out_of_reach(monkeypatch, tmp_path):
+def test_runs_kept_in_a_file_this_process_cannot_write_are_out_of_reach(monkeypatch, tmp_path):
+    from phlo_dbos.settings import get_settings
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.delenv("PHLO_DBOS_DATABASE_URL", raising=False)
+    # As in an API container, which has the project read-only.
+    monkeypatch.setattr("phlo_dbos.read_model.os.access", lambda _path, _mode: False)
+    get_settings.cache_clear()
+    with pytest.raises(OrchestratorUnavailable, match="PHLO_DBOS_DATABASE_URL"):
+        ask(DbosReadModel().locations())
+
+
+def test_runs_kept_in_a_file_are_read_on_the_same_machine(monkeypatch, tmp_path):
     from phlo_dbos.settings import get_settings
 
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     monkeypatch.delenv("PHLO_DBOS_DATABASE_URL", raising=False)
     get_settings.cache_clear()
-    with pytest.raises(OrchestratorUnavailable, match="PHLO_DBOS_DATABASE_URL"):
-        ask(DbosReadModel().locations())
+    assert ask(DbosReadModel().locations())
 
 
 def test_assets_and_jobs_come_from_the_description(published):

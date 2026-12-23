@@ -46,6 +46,8 @@ class RecordedCommands:
         self.on_init: Callable[[], Any] = lambda: None
         # The container the assets run in on the new stack.
         self.service: str | None = "runner"
+        # Whether the new stack's services are processes on this machine.
+        self.processes = False
 
     def _step(self, step: str) -> None:
         packages = (self.root / "pyproject.toml").read_text()
@@ -53,6 +55,9 @@ class RecordedCommands:
         if step == self.fail_at and self.times:
             self.times -= 1
             raise StackMoveError(f"{step} broke")
+
+    def without_containers(self) -> bool:
+        return self.processes
 
     def phlo(self, *args: str) -> str:
         if args[:2] in {("migrate", "stack-export"), ("migrate", "stack-import")}:
@@ -354,6 +359,18 @@ def test_a_stack_with_services_moves_to_this_machine_and_back(root: Path) -> Non
     assert commands.up
     assert _compose(root).exists()
     assert _service_env(root).read_text() == "PORT=1"
+
+
+@pytest.mark.parametrize("up", [True, False])
+def test_services_that_need_no_containers_run_after_the_move_when_the_stack_did(
+    root: Path, up: bool
+) -> None:
+    commands = RecordedCommands(root, up=up)
+    commands.service, commands.processes = None, True
+    move = StackMove(root, commands, exec_service="runner")
+    move.move(_record(root), EDIT, replace=False, local=False)
+    assert commands.up is up
+    assert not _compose(root).exists()
 
 
 def test_only_images_with_the_projects_packages_are_built(

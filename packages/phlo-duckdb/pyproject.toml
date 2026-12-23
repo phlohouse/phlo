@@ -9,6 +9,7 @@ requires = [
 dependencies = [
     "phlo>=0.20.0,<0.21",
     "duckdb>=1.4.0,<3",
+    "fsspec>=2024.6.0",
     "pandas>=2.0.0",
     "pyarrow>=14.0.0",
     "sqlglot>=30.2.1,<31",

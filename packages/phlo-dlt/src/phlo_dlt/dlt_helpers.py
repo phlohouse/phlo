@@ -36,7 +36,9 @@ See Also:
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import os
+import tempfile
 import time
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
@@ -58,6 +60,7 @@ from phlo.capabilities.history import HistoryPolicy
 from phlo.capabilities.interfaces import ChangeMergeTableStore, HistoryTableStore, TableStore
 from phlo.capabilities.runtime import DataInterval
 from phlo.capabilities.table_store import schema_policy_kwargs
+from phlo.config.env import resolve_project_root
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo.operations.parquet_validation import align_datetime_series
@@ -467,11 +470,25 @@ def validate_with_pandera(
         return False
 
 
+def _staging_folder() -> Path:
+    """The temporary folder for this user's loads of this project.
+
+    Runs of several projects can share a machine, and pipelines are named after the
+    table and partition alone: a folder they all used would mix their files.
+    """
+    user = f"-{os.getuid()}" if hasattr(os, "getuid") else ""
+    root = resolve_project_root(None).resolve()
+    project = f"{root.name}-{hashlib.sha256(str(root).encode()).hexdigest()[:12]}"
+    owner = Path(tempfile.gettempdir()) / f"phlo{user}"
+    owner.mkdir(mode=0o700, exist_ok=True)
+    return owner / project / "dlt"
+
+
 def setup_dlt_pipeline(
     pipeline_name: str,
     dataset_name: str,
 ) -> tuple[Any, Path]:
-    """Create a DLT pipeline with a filesystem destination under /tmp/phlo/dlt.
+    """Create a DLT pipeline with a filesystem destination in a temporary folder.
 
     The pipeline stages extracted data as Parquet files before table store
     loading. Returns the pipeline and its working directory.
@@ -487,7 +504,7 @@ def setup_dlt_pipeline(
         ```
 
     """
-    pipelines_dir = Path("/tmp/phlo/dlt")
+    pipelines_dir = _staging_folder()
     pipelines_dir.mkdir(parents=True, exist_ok=True)
     bucket_url = str((pipelines_dir / "bucket").resolve())
     Path(bucket_url).mkdir(parents=True, exist_ok=True)

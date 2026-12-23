@@ -83,6 +83,23 @@ def load_workflow_specs(workflows_path: Path | str, *, clear: bool = True) -> Wo
     )
 
 
+def import_project_workflows(project_root: Path | str | None = None) -> bool:
+    """Import the project's own workflows, for a command that reads what they declare.
+
+    Returns False when the project has no workflows folder. An import that
+    fails raises: a command must not answer from half of the declarations.
+    """
+    from phlo.config.env import load_project_env, resolve_project_root
+
+    root = resolve_project_root(project_root)
+    env = load_project_env(root)
+    folder = root / (env.get("PHLO_WORKFLOWS_PATH") or env.get("WORKFLOWS_PATH") or "workflows")
+    if not folder.is_dir():
+        return False
+    import_workflow_modules(folder)
+    return True
+
+
 def import_workflow_modules(workflows_path: Path) -> list[Any]:
     """Import every workflow module or raise diagnostics for all import failures."""
     parent_dir = str(workflows_path.parent.resolve())

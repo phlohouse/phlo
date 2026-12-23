@@ -64,6 +64,14 @@ jobs:
           go-version-file: packages/phlo-monitor/go/go.mod
           cache-dependency-path: packages/phlo-monitor/go/go.sum
 
+      - name: Test phlo-monitor's screen
+        if: fromJSON(inputs.selection).python
+        working-directory: packages/phlo-monitor/go
+        run: |
+          test -z "$(gofmt -l .)" || { gofmt -l .; echo "::error::run gofmt -w"; exit 1; }
+          go vet ./...
+          go test ./...
+
       - name: Build wheels and export locked external constraints once
         if: fromJSON(inputs.selection).python
         run: |
@@ -122,6 +130,10 @@ jobs:
       - name: Verify installed provider artifacts
         id: installed_provider_artifacts
         shell: bash
+        env:
+          # Compose would build in the container the MinIO step set up, and then copy
+          # every image out of it: over a minute each. Docker's own builder keeps them.
+          BUILDX_BUILDER: default
         run: |
           mkdir -p provider-artifacts
           python3 scripts/verify_installed_provider_artifacts.py \
@@ -217,92 +229,6 @@ jobs:
           else
             echo "Skipping sqlfluff: no workflows/transforms/dbt directory."
           fi
-
-  python-package-tests:
-    name: python / package tests (${{ matrix.group }}, ${{ matrix.python-version }})
-    if: toJSON(fromJSON(inputs.selection).groups) != '[]'
-    timeout-minutes: 15
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(inputs.selection).groups }}
-    steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        with:
-          persist-credentials: false
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
-        with:
-          version: "0.14.0"
-          cache-suffix: package-tests-${{ matrix.group }}-${{ matrix.python-version }}-${{ matrix.packages }}
-
-      - name: Set up Python
-        run: uv python install ${{ matrix.python-version }}
-
-      - if: contains(matrix.packages, 'phlo-monitor')
-        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
-        with:
-          go-version-file: packages/phlo-monitor/go/go.mod
-          cache-dependency-path: packages/phlo-monitor/go/go.sum
-
-      - name: Test phlo-monitor's screen
-        if: contains(matrix.packages, 'phlo-monitor')
-        working-directory: packages/phlo-monitor/go
-        run: |
-          test -z "$(gofmt -l .)" || { gofmt -l .; echo "::error::run gofmt -w"; exit 1; }
-          go vet ./...
-          go test ./...
-
-      - name: Run package test group
-        env:
-          PACKAGES: ${{ matrix.packages }}
-          # phlo-api is a single large package and fills a four-core runner. In
-          # the other groups each package would pay the start of more workers.
-          PYTEST_WORKERS: ${{ matrix.group == 'api' && '4' || '2' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          failed_count=0
-          for package in ${PACKAGES}; do
-            test_dir="packages/${package}/tests"
-            if [ ! -d "${test_dir}" ]; then
-              echo "::error::Package test directory missing: ${test_dir}"
-              failed_count=$((failed_count + 1))
-              continue
-            fi
-
-            echo "::group::${package}"
-            set +e
-            # uv 0.13 syncs only the package's own groups with --package; the
-            # package tests rely on the workspace dev group (e.g. Airflow itself).
-            COVERAGE_FILE="test-results/.coverage.${package}" \
-              uv run --python ${{ matrix.python-version }} --locked --package "${package}" --group dev --with-editable ./packages/phlo-testing --with pytest --with pytest-xdist --with pytest-timeout --with pytest-cov==7.1.0 \
-              pytest -m "not integration" -n "${PYTEST_WORKERS}" --dist worksteal --timeout=300 --tb=short "${test_dir}" --junitxml="test-results/${package}.xml" --cov="${package//-/_}" --cov-report=
-            exit_code=$?
-            set -e
-            echo "::endgroup::"
-
-            if [ "${exit_code}" -ne 0 ]; then
-              echo "::error::${package} tests failed with exit ${exit_code}"
-              failed_count=$((failed_count + 1))
-            fi
-          done
-
-          if [ "${failed_count}" -ne 0 ]; then
-            exit 1
-          fi
-
-      - name: Upload package contract results
-        if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: package-results-${{ matrix.group }}-${{ matrix.python-version }}
-          path: test-results/
-          if-no-files-found: error
-          include-hidden-files: true
 
   python-coverage-workspace:
     name: python / workspace coverage (shard ${{ matrix.shard }})

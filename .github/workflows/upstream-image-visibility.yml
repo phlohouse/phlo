@@ -97,7 +97,7 @@ jobs:
       - name: Download one pinned Trivy database snapshot
         run: |
           set -euo pipefail
-          docker run --rm \
+          scripts/retry.sh docker run --rm \
             -v "$PWD/upstream-trivy-cache:/cache" \
             ghcr.io/aquasecurity/trivy@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c \
             image --cache-dir /cache --download-db-only < /dev/null
@@ -107,7 +107,7 @@ jobs:
           set -euo pipefail
           while IFS=$'\t' read -r base candidate base_report candidate_report; do
             echo "Scanning base $base"
-            docker run --rm \
+            scripts/retry.sh docker run --rm \
               -v "$PWD:/work" \
               -v "$PWD/upstream-trivy-cache:/cache" \
               -w /work \
@@ -115,7 +115,7 @@ jobs:
               image --cache-dir /cache --skip-db-update --timeout 10m --scanners vuln --format json \
               --output "/work/base-reports/$base_report" "$base" < /dev/null
             echo "Scanning candidate $candidate"
-            docker run --rm \
+            scripts/retry.sh docker run --rm \
               -v "$PWD:/work" \
               -v "$PWD/upstream-trivy-cache:/cache" \
               -w /work \
@@ -234,7 +234,7 @@ jobs:
           set -euo pipefail
           while IFS=$'\t' read -r reference report; do
             echo "Scanning $reference"
-            docker run --rm \
+            scripts/retry.sh docker run --rm \
               -v "$PWD:/work" \
               -v "$PWD/upstream-trivy-cache:/cache" \
               -w /work \

@@ -174,29 +174,84 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      selection: ${{ steps.select.outputs.selection }}
+      groups: ${{ steps.select.outputs.groups }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
-      - name: Select every isolated package group
+      - name: Select every package group
         id: select
         run: |
           set -euo pipefail
-          # PRs run these groups only when a dependency manifest changes.
-          selection="$(python3 scripts/select_ci.py --base HEAD --head HEAD | jq -c '
-            {groups, python: false, frontend: false, integration: false,
-             docs: false, mutation: false,
-             reasons: {packages: "nightly isolated package dependency check"}}')"
-          test "$(jq '.groups | length' <<< "$selection")" -gt 0
-          echo "selection=$selection" >> "$GITHUB_OUTPUT"
+          groups="$(jq -c 'to_entries | map({group: .key, packages: .value})' .github/ci-package-groups.json)"
+          test "$(jq length <<< "$groups")" -gt 0
+          echo "groups=$groups" >> "$GITHUB_OUTPUT"
 
+  # Workspace coverage runs these tests on every PR, mixed across packages. Here
+  # each package runs alone, so a test that only passes after another package's
+  # tests have run is found. Both use the complete workspace environment.
   package-tests:
-    name: nightly / isolated package tests
+    name: nightly / package tests alone (${{ matrix.group }})
     needs: package-selection
-    uses: ./.github/workflows/ci.yml
-    with:
-      selection: ${{ needs.package-selection.outputs.selection }}
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.package-selection.outputs.groups) }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/python-workspace
+        with:
+          python-version: "3.12"
+
+      - name: Run package test group
+        env:
+          PACKAGES: ${{ matrix.packages }}
+          # phlo-api is a single large package and fills a four-core runner. In
+          # the other groups each package would pay the start of more workers.
+          PYTEST_WORKERS: ${{ matrix.group == 'api' && '4' || '2' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          failed_count=0
+          for package in ${PACKAGES}; do
+            test_dir="packages/${package}/tests"
+            if [ ! -d "${test_dir}" ]; then
+              echo "::error::Package test directory missing: ${test_dir}"
+              failed_count=$((failed_count + 1))
+              continue
+            fi
+
+            echo "::group::${package}"
+            set +e
+            uv run --locked python -m pytest -m "not integration" -n "${PYTEST_WORKERS}" --dist worksteal \
+              --timeout=300 --tb=short "${test_dir}" --junitxml="test-results/${package}.xml"
+            exit_code=$?
+            set -e
+            echo "::endgroup::"
+
+            if [ "${exit_code}" -ne 0 ]; then
+              echo "::error::${package} tests failed with exit ${exit_code}"
+              failed_count=$((failed_count + 1))
+            fi
+          done
+
+          if [ "${failed_count}" -ne 0 ]; then
+            exit 1
+          fi
+
+      - name: Upload package contract results
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: package-results-${{ matrix.group }}
+          path: test-results/
+          if-no-files-found: error
 
   windows-portability:
     name: nightly / Windows compose portability

@@ -59,6 +59,8 @@ COPY --from=phlo-build-context /opt/phlo-build-context/wheelhouse /opt/phlo-whee
 # Keep the if block outside an && chain, which would disable set -e inside it.
 # Dependencies resolve with if-necessary-or-explicit: some extras pull in
 # packages that only publish pre-releases (OpenTelemetry semantic conventions).
+# uv's cache goes in the same step: installed files are linked to it, so removing it in a
+# later step hides them from vulnerability scanners.
 RUN set -eux; \
     PHLO_REQUIREMENT="phlo"; \
     if [ -n "$PHLO_VERSION" ]; then PHLO_REQUIREMENT="phlo==$PHLO_VERSION"; fi; \
@@ -79,7 +81,8 @@ RUN set -eux; \
         uv pip install --system --no-deps phlo; \
         python -c 'import importlib.metadata as md; print("\n".join(r.split(";", 1)[0].strip() for r in (md.metadata("phlo").get_all("Requires-Dist") or []) if " @ " in r))' > /tmp/phlo-url-requirements.txt; \
         uv pip install --system --requirement /tmp/phlo-url-requirements.txt phlo "$PHLO_API_REQUIREMENT"; \
-    fi
+    fi; \
+    rm -rf /root/.cache/uv
 
 # Fail on any requested extra the installed phlo-api does not publish: uv
 # installs nothing for it, so its provider would be missing from the image. A
@@ -87,12 +90,11 @@ RUN set -eux; \
 # the released one lacks, and the entrypoint installs those from the workspace.
 RUN python -c 'import importlib.metadata as md, os, re, sys; norm = lambda name: re.sub(r"[-_.]+", "-", name).lower(); known = {norm(extra) for extra in md.metadata("phlo-api").get_all("Provides-Extra") or []}; missing = sorted({norm(extra) for extra in os.environ["PHLO_API_EXTRAS"].split(",") if extra.strip()} - known); dev = os.environ.get("PHLO_DEV_MODE") == "true"; missing and print("phlo-api", md.version("phlo-api"), "has no extras", missing, "; the workspace installs them at start" if dev else "; build with a phlo-api that publishes them or remove them from PHLO_API_EXTRAS", file=sys.stderr); sys.exit(1 if missing and not dev else 0)'
 
-# Do not retain uv's downloaded archives in the runtime image; they are not needed to run Phlo.
 # Observatory commits notebooks to the project's git checkout (opt-in). The
 # project is mounted from the host, often owned by another user than the API.
 RUN git config --system --add safe.directory /app \
     && apt-get purge -y --auto-remove gcc libc6-dev \
-    && rm -rf /var/lib/apt/lists/* /root/.cache/uv
+    && rm -rf /var/lib/apt/lists/*
 
 # Ship compiled bytecode. The API runs as a non-root user (999, or the host
 # user on Linux) that cannot write __pycache__ into site-packages, so without

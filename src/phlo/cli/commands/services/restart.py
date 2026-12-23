@@ -29,6 +29,7 @@ from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.container_backend import select_project_container_backend
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import json_option, report
+from phlo.config.project import runs_without_containers
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
@@ -81,6 +82,17 @@ def restart_cmd(
         phlo services restart --service postgres
         phlo services restart --build
     """
+    if runs_without_containers(Path.cwd()):
+        from phlo.cli.commands.services import containerless, processes
+
+        processes.refuse_container_options(
+            {"--build": build, "--dev": dev, "--profile": profile, "--backend": backend_name}
+        )
+        restarted = parse_service_args(service)
+        processes.stop(restarted)
+        containerless.start(restarted)
+        report("Restarted.", output_json=output_json, restarted=restarted)
+        return
     require_container_backend(backend_name)
     if dev:
         logger.warning("services_restart_dev_mode_not_supported")

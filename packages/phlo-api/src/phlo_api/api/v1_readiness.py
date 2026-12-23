@@ -64,7 +64,7 @@ def _storage_readiness() -> dict[str, list[ReadinessCheck]]:
         ),
     }
     result: dict[str, list[ReadinessCheck]] = {}
-    dsn = get_process_settings().phlo_run_evidence_db_url
+    dsn = get_process_settings().api_database_url
     if not dsn:
         return {
             name: [
@@ -72,7 +72,7 @@ def _storage_readiness() -> dict[str, list[ReadinessCheck]]:
                     state="unavailable",
                     reason_code="configuration_missing",
                     message="Durable storage is not configured.",
-                    remediation="Configure PHLO_RUN_EVIDENCE_DB_URL and apply the documented API schema migrations.",
+                    remediation="Configure PHLO_API_DB_URL or PHLO_RUN_EVIDENCE_DB_URL and apply the documented API schema migrations.",
                 )
             ]
             for name in queries

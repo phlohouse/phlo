@@ -34,6 +34,34 @@ If some of your loads have a schedule, keep this command running. Schedules only
 uv run phlo worker
 ```
 
+## Add Observatory to a puddle
+
+Observatory is Phlo's web page. It shows your tables and runs, starts loads, and has a page to write queries in. A new puddle does not have it. This adds it, without Docker:
+
+```bash
+uv run phlo services add observatory
+```
+
+After about half a minute, open [localhost:3001](http://localhost:3001). Only this machine can open the page, and there is no sign-in.
+
+The command starts four programs: the web page, the API behind it, a PostgreSQL database and `phlo worker`. The worker runs your schedules, so you do not have to start it yourself any more. The programs stop when you restart the machine. These commands stop them, start them, and show whether they run:
+
+```bash
+uv run phlo services stop
+uv run phlo services start
+uv run phlo services status
+```
+
+To take Observatory out again, run `uv run phlo services remove observatory`. Your tables and runs stay.
+
+| If | Then |
+| --- | --- |
+| Another program uses the port | Set `OBSERVATORY_PORT`, `PHLO_API_PORT` or `POSTGRES_PORT` under `env:` in `phlo.yaml`, then start again |
+| Something does not start | Read its log: `uv run phlo services logs phlo-api` |
+| You made the puddle with Phlo 0.20 or older | First put `container_backend: none` under `infrastructure:` in `phlo.yaml` |
+
+Observatory keeps its own records, such as incidents and settings, in `.phlo/postgres/`.
+
 ## Start a pond
 
 1. Start Docker, then create the project:

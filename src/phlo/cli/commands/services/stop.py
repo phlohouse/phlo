@@ -17,10 +17,9 @@ from phlo.cli.commands.services.common import (
     parse_service_args,
     run_compose,
 )
+from phlo.cli.commands.services.processes import _stop_native_services
 from phlo.cli.commands.services.utils import (
     _emit_service_lifecycle_events,
-    _load_native_state,
-    _stop_native_processes,
     ensure_compose_project,
     get_profile_service_names,
     require_container_backend,
@@ -29,6 +28,7 @@ from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.container_backend import select_project_container_backend
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import confirm_action, json_option, report
+from phlo.config.project import runs_without_containers
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDiscovery
 
@@ -101,6 +101,20 @@ def stop_cmd(
         phlo services stop --service postgres,minio
     """
     project_root = Path.cwd()
+    if runs_without_containers(project_root):
+        from phlo.cli.commands.services import processes
+
+        processes.refuse_container_options(
+            {"--volumes": volumes, "--profile": profile, "--backend": backend_name}
+        )
+        stopped = processes.stop(parse_service_args(service))
+        report(
+            f"Stopped {', '.join(stopped)}." if stopped else "No services were running.",
+            output_json=output_json,
+            project=get_project_name(),
+            stopped=stopped,
+        )
+        return
     if volumes:
         if parse_service_args(service):
             # Compose only deletes volumes when it takes the whole project down.
@@ -142,47 +156,6 @@ def stop_cmd(
 
     _stop_compose_services(
         volumes, profile, service, backend_name, project_root, lifecycle_request_id, output_json
-    )
-
-
-def _stop_native_services(
-    project_root: Path, service: tuple[str, ...], lifecycle_request_id: str
-) -> None:
-    native_services = parse_service_args(service)
-    native_targets = native_services or list(_load_native_state(project_root).keys())
-    if not native_targets:
-        _stop_native_processes(project_root, native_services or None)
-        return
-    project_name = get_project_name()
-    logger.info(
-        "services_stop_native_started",
-        project_name=project_name,
-        service_count=len(native_targets),
-        service_names=native_targets,
-    )
-    _emit_service_lifecycle_events(
-        "pre_stop",
-        native_targets,
-        project_name=project_name,
-        project_root=project_root,
-        request_id=lifecycle_request_id,
-        metadata={"native": True},
-    )
-    _stop_native_processes(project_root, native_services or None)
-    logger.info(
-        "services_stop_native_completed",
-        project_name=project_name,
-        service_count=len(native_targets),
-        service_names=native_targets,
-    )
-    _emit_service_lifecycle_events(
-        "post_stop",
-        native_targets,
-        project_name=project_name,
-        project_root=project_root,
-        request_id=lifecycle_request_id,
-        status="success",
-        metadata={"native": True},
     )
 
 

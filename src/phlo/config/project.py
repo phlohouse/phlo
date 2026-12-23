@@ -236,6 +236,22 @@ def load_infrastructure_config(project_root: Path) -> InfrastructureConfig:
 
 
 @project_root_cached
+def runs_without_containers(project_root: Path | None = None) -> bool:
+    """Whether the project's services are processes on this machine, not containers.
+
+    A file that cannot be read says nothing about this; whoever needs the rest of it
+    reports what is wrong.
+    """
+    root = _default_project_root() if project_root is None else project_root
+    try:
+        config = load_yaml((root / "phlo.yaml").read_text(encoding="utf-8"))
+    except (OSError, ValueError, yaml.YAMLError):
+        return False
+    infrastructure = config.get("infrastructure") if isinstance(config, dict) else None
+    return isinstance(infrastructure, dict) and infrastructure.get("container_backend") == "none"
+
+
+@project_root_cached
 def load_wap_config(project_root: Path | None = None) -> WapConfig:
     """Load the project-level WAP policy from ``phlo.yaml``.
 
@@ -487,6 +503,7 @@ def clear_config_cache() -> None:
     load_project_config.cache_clear()
     load_infrastructure_config.cache_clear()
     load_wap_config.cache_clear()
+    runs_without_containers.cache_clear()
 
 
 def _clean_service_name(value: object) -> str | None:

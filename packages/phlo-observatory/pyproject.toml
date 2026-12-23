@@ -25,6 +25,7 @@ name = "Phlo Team"
 observatory = "phlo_observatory.plugin:ObservatoryServicePlugin"
 
 [project.optional-dependencies]
+native = ["nodejs-wheel-binaries>=24.19,<25"]
 dev = [
     "pytest>=7.0",
     "ruff>=0.1.0",
@@ -60,6 +61,8 @@ phlo_observatory = [
     "public/**",
     "src/**",
     "scripts/**",
+    # The built server (`make observatory-server`), which runs without containers.
+    ".output/**",
 ]
 
 [tool.setuptools.package-dir]

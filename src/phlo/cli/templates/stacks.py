@@ -152,7 +152,17 @@ def switch_config(
         _services_of(source, orchestrator),
         _services_of(target, orchestrator),
     )
-    for block, entries in (("env", env), ("services", services)):
+    infrastructure = _switched(
+        changed.get("infrastructure") or {},
+        _infrastructure_of(source, orchestrator),
+        _infrastructure_of(target, orchestrator),
+        source.name,
+    )
+    for block, entries in (
+        ("env", env),
+        ("infrastructure", infrastructure),
+        ("services", services),
+    ):
         if entries:
             changed[block] = entries
         elif changed.get(block):  # Only the stack's own entries were in it.
@@ -176,6 +186,11 @@ def _switched(
         else:
             switched[name] = value
     return {**switched, **{name: value for name, value in after.items() if name not in switched}}
+
+
+def _infrastructure_of(stack: ProjectStack, orchestrator: str) -> dict[str, str]:
+    """What phlo.yaml says services run with, when the project needs no containers."""
+    return {"container_backend": "none"} if runs_here(orchestrator, stack.name) else {}
 
 
 def _services_of(stack: ProjectStack, orchestrator: str) -> tuple[str, ...]:
@@ -316,6 +331,14 @@ def _enable_service(text: str, service: str) -> str:
     return text[: block.start()] + "services:\n" + entry + text[block.end() + 1 :]
 
 
+_WITHOUT_CONTAINERS = """
+
+# Services you add (`phlo services add observatory`) run as processes on this machine.
+infrastructure:
+  container_backend: none
+"""
+
+
 _STACK_README_LINES = {
     "airflow": "Airflow is available at http://localhost:10016 when the stack is running.",
     "dbos": "Assets and schedules run in the stack's `dbos-worker` container; follow it with "
@@ -362,7 +385,9 @@ def apply_orchestrator(project_dir: Path, orchestrator: str, stack: str = DEFAUL
     _rewrite_readme(project_dir / "README.md", orchestrator, stack)
     config = project_dir / "phlo.yaml"
     text = _with_env(config.read_text(encoding="utf-8"), "PHLO_ORCHESTRATOR", orchestrator)
-    if orchestrator in _STACK_SERVICES and not runs_here(orchestrator, stack):
+    if runs_here(orchestrator, stack):
+        text = text.rstrip("\n") + _WITHOUT_CONTAINERS
+    elif orchestrator in _STACK_SERVICES:
         text = _enable_service(text, _STACK_SERVICES[orchestrator])
     config.write_text(text, encoding="utf-8")
 

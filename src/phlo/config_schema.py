@@ -450,9 +450,12 @@ class NetworkConfig(BaseModel):
 class InfrastructureConfig(BaseModel):
     """Infrastructure configuration section from phlo.yaml."""
 
-    container_backend: Literal["docker", "podman", "auto"] = Field(
+    container_backend: Literal["docker", "podman", "auto", "none"] = Field(
         default="docker",
-        description="Container backend used by service lifecycle commands.",
+        description=(
+            "What `phlo services` runs services with. 'none': without containers, each "
+            "service as a process on this machine (only services that support it)."
+        ),
     )
 
     container_naming_pattern: str = Field(

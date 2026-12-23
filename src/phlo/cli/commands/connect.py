@@ -43,6 +43,7 @@ _SIGN_IN = {
 
 def endpoint_dict(endpoint: ConnectEndpoint) -> dict[str, Any]:
     data = asdict(endpoint)
+    data["url"] = fill_secrets(endpoint.url)
     data["properties"] = dict(endpoint.properties)
     data["warnings"] = list(endpoint.warnings)
     data["hints"] = list(endpoint.hints)
@@ -95,7 +96,7 @@ def _access(endpoint: ConnectEndpoint) -> str:
 
 
 def _print_endpoint(endpoint: ConnectEndpoint) -> None:
-    click.echo(f"  {endpoint.title}: {endpoint.url}")
+    click.echo(f"  {endpoint.title}: {fill_secrets(endpoint.url)}")
     click.echo(f"    Sign-in: {_access(endpoint)}")
     if endpoint.ca_file:
         click.echo(f"    Trust: {endpoint.ca_file}")

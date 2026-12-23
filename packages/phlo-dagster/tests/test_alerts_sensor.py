@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import dagster as dg
@@ -10,10 +11,13 @@ import phlo.alerts as alerts
 import pytest
 from phlo.capabilities import AlertDestinationSpec
 from phlo.capabilities.alerts import AlertDeliveryError
+from phlo.capabilities.load_history import AssetLoad
 from phlo.capabilities.registry import clear_capabilities, register_capability
+from phlo.capabilities.specs import AssetSpec, RunSpec
 from phlo.config.project import clear_config_cache
 
 from phlo_dagster.alerts_sensor import phlo_alerts_sensor
+from phlo_dagster.load_history import _record
 
 
 class Recorder:
@@ -123,6 +127,74 @@ def test_cursor_does_not_advance_when_delivery_fails(recorder) -> None:
         _tick(instance, cursor)
         assert [event.kind for event in recorder.events] == ["run_failed"]
         assert json.loads(cursor)["runs"] >= 0
+
+
+def _materialized(instance, key: str, hours_ago: float) -> None:
+    when = datetime.now(UTC) - timedelta(hours=hours_ago)
+    _record(instance, dg.AssetKey(key), AssetLoad(key, None, when, None))
+
+
+@pytest.fixture()
+def dated_assets():
+    clear_capabilities("asset")
+    for key, window in (("late", (1, 2)), ("fresh", (1, 24)), ("undated", None)):
+        register_capability(
+            "asset",
+            AssetSpec(
+                key=key,
+                group="demo",
+                description=None,
+                kinds=set(),
+                tags={},
+                metadata={},
+                run=RunSpec(fn=lambda _: [], freshness_hours=window),
+            ),
+        )
+    yield
+    clear_capabilities("asset")
+
+
+def test_late_table_alerts_once_per_late_spell(recorder, dated_assets) -> None:
+    with dg.instance_for_test() as instance:
+        for key in ("late", "fresh", "undated"):
+            _materialized(instance, key, 5)
+        cursor = _tick(instance, None)
+        (event,) = recorder.events
+        assert event.kind == "check_failed" and event.subject == "late"
+        assert "at least every 2 hours" in event.message
+
+        cursor = _tick(instance, cursor)
+        assert len(recorder.events) == 1, "still late: already sent"
+
+        _materialized(instance, "late", 0)
+        cursor = _tick(instance, cursor)
+        assert json.loads(cursor)["late"] == []
+        assert len(recorder.events) == 1
+
+
+def test_a_late_table_is_sent_again_when_delivery_failed(recorder, dated_assets) -> None:
+    with dg.instance_for_test() as instance:
+        for key in ("late", "fresh"):
+            _materialized(instance, key, 5)
+        recorder.fail = True
+        with pytest.raises(AlertDeliveryError):
+            _tick(instance, None)
+        recorder.fail = False
+        _tick(instance, None)
+        assert [event.subject for event in recorder.events] == ["late"]
+
+
+def test_a_staged_write_does_not_make_a_table_fresh(recorder, dated_assets) -> None:
+    @dg.asset
+    def late() -> None: ...
+
+    with dg.instance_for_test() as instance:
+        for key in ("late", "fresh"):
+            _materialized(instance, key, 5)
+        # A held run wrote the table on its own branch; readers still see the old rows.
+        dg.materialize([late], instance=instance, tags={"phlo/ref": "pipeline-run-held"})
+        _tick(instance, None)
+        assert [event.subject for event in recorder.events] == ["late"]
 
 
 def test_sensor_is_registered_only_when_alerts_are_on(tmp_path: Path, monkeypatch) -> None:

@@ -2,6 +2,12 @@
   "src/phlo/application/observability.py": [
     "key"
   ],
+  "src/phlo/cli/commands/services/processes.py": [
+    "key.strip()"
+  ],
+  "src/phlo/config/secret_references.py": [
+    "name"
+  ],
   "src/phlo/helpers/connections.py": [
     "f'{env_prefix}_DSN'",
     "f'{env_prefix}_URL'"
@@ -9,7 +15,19 @@
   "src/phlo/infrastructure/container_backend.py": [
     "name"
   ],
+  "src/phlo/secret_rotation.py": [
+    "name"
+  ],
   "src/phlo/telemetry.py": [
+    "name"
+  ],
+  "packages/phlo-airbyte/src/phlo_airbyte/secrets.py": [
+    "name"
+  ],
+  "packages/phlo-files/src/phlo_files/secrets.py": [
+    "name"
+  ],
+  "packages/phlo-fivetran/src/phlo_fivetran/secrets.py": [
     "name"
   ],
   "packages/phlo-otel/src/phlo_otel/provider.py": [
@@ -18,20 +36,5 @@
   ],
   "packages/phlo-testing/src/phlo_testing/profile_harness.py": [
     "key"
-  ],
-  "src/phlo/config/secret_references.py": [
-    "name"
-  ],
-  "src/phlo/secret_rotation.py": [
-    "name"
-  ],
-  "packages/phlo-files/src/phlo_files/secrets.py": [
-    "name"
-  ],
-  "packages/phlo-airbyte/src/phlo_airbyte/secrets.py": [
-    "name"
-  ],
-  "packages/phlo-fivetran/src/phlo_fivetran/secrets.py": [
-    "name"
   ]
 }

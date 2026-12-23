@@ -8,15 +8,12 @@ and requires authorization via services.start.
 
 from __future__ import annotations
 
-import asyncio
 import errno
 import os
 import re
-import signal
 import socket
 import subprocess
-import time
-from collections.abc import Callable, Coroutine
+from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 from time import monotonic as _readiness_monotonic
@@ -44,13 +41,12 @@ from phlo.cli.commands.services.ports import (
     _parse_compose_port_spec,
     _resolve_host_port,
 )
+from phlo.cli.commands.services.processes import _load_project_config, _start_native_processes
+from phlo.cli.commands.services.required_env import _preflight_required_env_vars, _project_relative
 from phlo.cli.commands.services.utils import (
     _emit_service_lifecycle_events,
     _get_service_overrides,
-    _load_native_state,
     _run_service_hooks,
-    _save_native_state,
-    _stop_native_processes,
     ensure_phlo_dir,
     get_profile_service_names,
     inline_service_definitions,
@@ -70,6 +66,7 @@ from phlo.cli.infrastructure.container_backend import (
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import json_option, json_result, missing_compose_file_error, user_error
 from phlo.config.layout import env_defaults_path, env_secrets_path
+from phlo.config.project import runs_without_containers
 from phlo.config.project_secrets import (
     is_managed,
     project_env_layers,
@@ -77,14 +74,14 @@ from phlo.config.project_secrets import (
     update_project_secrets,
 )
 from phlo.logging import get_logger
-from phlo.plugins.compose.env import missing_generated_secrets, unsupported_env_settings
+from phlo.plugins.compose.env import missing_generated_secrets
 from phlo.plugins.discovery._service_definition import ServicePortRangeError
 from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.yaml_reader import load_yaml
 
 if TYPE_CHECKING:
-    from phlo.plugins.compose.native import NativeProcessManager
+    pass
 
 logger = get_logger(__name__)
 
@@ -288,52 +285,9 @@ def _wait_for_services_ready(
         _readiness_sleep(poll_seconds)
 
 
-def _load_native_env_overrides(project_root: Path) -> dict[str, str]:
-    """Load project env values for native service subprocesses."""
-    env_values: dict[str, str] = {}
-    for _, values in project_env_layers(project_root / ".phlo", strip_quotes=True):
-        for key, value in values.items():
-            env_values[key.strip()] = value
-    return env_values
-
-
-def _native_service_environment(project_root: Path) -> dict[str, dict[str, str]]:
-    """Each service's phlo.yaml ``environment``, as Compose gives its container.
-
-    Native processes get the same values, after the project env files.
-    """
-    from phlo.plugins.compose.env import normalize_env_overrides
-
-    result: dict[str, dict[str, str]] = {}
-    for name, override in _get_service_overrides(_load_project_config(project_root)).items():
-        environment = override.get("environment")
-        if isinstance(environment, dict):
-            result[name] = normalize_env_overrides(environment)
-    return result
-
-
 def _load_disabled_service_names(project_root: Path) -> set[str]:
     """Load disabled service names from project config, tolerating missing/bad files."""
     return load_service_state_names(project_root)[1]
-
-
-def _load_project_config(project_root: Path) -> dict[str, Any]:
-    """Load project config for service startup checks."""
-    config_file = project_root / "phlo.yaml"
-    if not config_file.exists():
-        return {}
-
-    try:
-        config = load_yaml(config_file.read_text()) or {}
-    except (OSError, yaml.YAMLError):
-        logger.warning(
-            "services_start_config_read_failed",
-            config_file=str(config_file),
-            exc_info=True,
-        )
-        return {}
-
-    return config if isinstance(config, dict) else {}
 
 
 def _is_host_port_available(port: int) -> bool:
@@ -533,82 +487,6 @@ def _expand_requested_services(
     )
 
 
-def missing_required_env_vars(
-    *,
-    phlo_dir: Path,
-    project_root: Path,
-    services: list[ServiceDefinition],
-) -> dict[str, list[str]]:
-    """Return, per service, the required env values left unset.
-
-    A value is required when it has no default and is not marked
-    ``required: false`` (compose derives those when they are empty).
-    """
-    if not services:
-        return {}
-
-    env = _load_environment(phlo_dir, _load_project_config(project_root))
-    baked = _compose_provided_values(phlo_dir)
-    missing: dict[str, list[str]] = {}
-    for service in services:
-        for env_name, spec in sorted((service.env_vars or {}).items()):
-            if not isinstance(spec, dict) or "default" in spec or spec.get("required") is False:
-                continue
-            value = env.get(env_name)
-            if (value is None or value == "") and env_name not in baked.get(service.name, ()):
-                missing.setdefault(service.name, []).append(env_name)
-    return missing
-
-
-def _compose_provided_values(phlo_dir: Path) -> dict[str, set[str]]:
-    """Return, per service, the settings the generated Compose file already supplies.
-
-    `phlo services upgrade` never edits env files: it writes the settings it
-    derives (such as the local sign-in issuer) as Compose defaults instead.
-    """
-    try:
-        document = load_yaml((phlo_dir / "docker-compose.yml").read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError):
-        return {}
-    services = document.get("services") if isinstance(document, dict) else None
-    provided: dict[str, set[str]] = {}
-    for name, config in (services or {}).items():
-        environment = config.get("environment") if isinstance(config, dict) else None
-        if not isinstance(environment, dict):
-            continue
-        for key, value in environment.items():
-            text = "" if value is None else str(value)
-            default = re.fullmatch(rf"\$\{{{re.escape(str(key))}:?-(.+)\}}", text)
-            if default or (text and "${" not in text):
-                provided.setdefault(str(name), set()).add(str(key))
-    return provided
-
-
-def _project_relative(phlo_dir: Path, path: Path) -> str:
-    try:
-        return str(path.resolve().relative_to(phlo_dir.resolve().parent))
-    except ValueError:
-        return str(path)
-
-
-def describe_missing_env(phlo_dir: Path, service: ServiceDefinition, names: list[str]) -> str:
-    """Say which values a service needs and the project file each one belongs in."""
-    env_vars = service.env_vars or {}
-    secrets = [n for n in names if isinstance(env_vars.get(n), dict) and env_vars[n].get("secret")]
-    settings = [n for n in names if n not in secrets]
-    parts = []
-    if settings:
-        target = _project_relative(phlo_dir, env_defaults_path(phlo_dir))
-        parts.append(f"set {', '.join(settings)} in {target} (or phlo.yaml env:)")
-    if secrets:
-        if is_managed(secrets_form(phlo_dir)):
-            parts.append(f"set {', '.join(secrets)} with `phlo secrets set NAME`")
-        else:
-            target = _project_relative(phlo_dir, env_secrets_path(phlo_dir))
-            parts.append(f"set {', '.join(secrets)} in {target}")
-    return "; ".join(parts)
-
-
 def _generate_missing_secrets(
     phlo_dir: Path, compose_file: Path, discovery: ServiceDiscovery
 ) -> None:
@@ -670,40 +548,6 @@ def _generate_missing_secrets(
     with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
         handle.write(text)
     click.echo(f"Generated {', '.join(sorted(generated))} in {_project_relative(phlo_dir, path)}")
-
-
-def _preflight_required_env_vars(
-    *,
-    phlo_dir: Path,
-    project_root: Path,
-    services: list[ServiceDefinition],
-) -> None:
-    """Fail before compose start when selected services are missing required env values."""
-    missing = missing_required_env_vars(
-        phlo_dir=phlo_dir, project_root=project_root, services=services
-    )
-    unsupported = unsupported_env_settings(
-        services, _load_environment(phlo_dir, _load_project_config(project_root))
-    )
-    if unsupported:
-        raise click.ClickException(" ".join(unsupported))
-    if not missing:
-        return
-
-    rendered = ", ".join(f"{name}: {env}" for name, envs in missing.items() for env in envs)
-    logger.warning(
-        "services_start_required_env_missing",
-        missing=rendered,
-        service_count=len(services),
-    )
-    by_name = {service.name: service for service in services}
-    details = " ".join(
-        f"{name} needs configuration: {describe_missing_env(phlo_dir, by_name[name], envs)}."
-        for name, envs in missing.items()
-    )
-    raise click.ClickException(
-        f"required environment values are missing for selected services: {rendered}. {details}"
-    )
 
 
 def _bind_sources(volumes: object) -> list[str]:
@@ -947,6 +791,14 @@ def start_cmd(
     """
     from phlo.cli.commands.services.preflight import prepare_observatory_start
 
+    if runs_without_containers(Path.cwd()):
+        from phlo.cli.commands.services import containerless, processes
+
+        processes.refuse_container_options(
+            {"--build": build, "--profile": profile, "--backend": backend_name}
+        )
+        containerless.start(parse_service_args(service), detach=detach, timeout=ready_timeout)
+        return
     _apply_compose_layers_opt_out(allow_compose_layers)
 
     # A previous observation is not evidence about this startup attempt.
@@ -1003,12 +855,7 @@ def start_cmd(
         () if services_list else default_compose_profiles(compose_file, enabled_names)
     )
 
-    if services_list:
-        click.echo(f"Starting services: {', '.join(services_list)}...")
-    elif native:
-        click.echo(f"Starting {project_name} infrastructure (native dev services enabled)...")
-    else:
-        click.echo(f"Starting {project_name} infrastructure...")
+    _announce_start(services_list, project_name, native)
 
     discovery = ServiceDiscovery()
     resolved_services = _resolve_start_dependencies(
@@ -1392,96 +1239,6 @@ def _wait_and_report_start(
     )
 
 
-def _report_native_start(
-    project_name: str,
-    native_to_start: list[ServiceDefinition],
-    started: dict[str, dict],
-    failed: list[str],
-) -> None:
-    logger.info(
-        "services_start_native_completed",
-        project_name=project_name,
-        requested_count=len(native_to_start),
-        started_count=len(started),
-        failed_count=len(failed),
-        service_names=[svc.name for svc in native_to_start],
-    )
-    click.echo("")
-    if started:
-        click.echo(f"Native services started: {', '.join(started)}")
-    else:
-        click.echo("No native services started.")
-    if failed:
-        click.echo(f"Native services failed: {', '.join(failed)}", err=True)
-        raise click.ClickException(f"native services failed to start: {', '.join(failed)}")
-
-
-def _watch_native_services(native_to_start: list[ServiceDefinition], project_root: Path) -> None:
-    def _stop_and_exit(_signum=None, _frame=None) -> None:
-        """Stop native services for this invocation and exit cleanly."""
-        click.echo("\nStopping native services...")
-        _stop_native_processes(project_root, [svc.name for svc in native_to_start])
-        raise SystemExit(0)
-
-    old_sigterm = signal.signal(signal.SIGTERM, _stop_and_exit)
-    try:
-        click.echo("Press Ctrl+C to stop native services...")
-        while True:
-            time.sleep(1)
-    except KeyboardInterrupt:
-        _stop_and_exit()
-    finally:
-        signal.signal(signal.SIGTERM, old_sigterm)
-
-
-def _run_native_startup(
-    _interrupt_native_startup: Callable[..., None],
-    start_native_services: Callable[[], Coroutine[Any, Any, tuple[dict[str, dict], list[str]]]],
-    _current_invocation_state: Callable[[], dict[str, dict]],
-    invocation_started_names: set[str],
-    project_root: Path,
-    project_name: str,
-    dev_manager: NativeProcessManager,
-) -> tuple[dict[str, dict], list[str]]:
-    """Restore signal handling and clean only this invocation after interrupted startup."""
-    old_sigterm = signal.signal(signal.SIGTERM, _interrupt_native_startup)
-    try:
-        started, failed = asyncio.run(start_native_services())
-    except (KeyboardInterrupt, SystemExit):
-        current_state = _current_invocation_state()
-        tracked_names = invocation_started_names | set(current_state)
-        if current_state:
-            persisted_state = _load_native_state(project_root)
-            persisted_state.update(current_state)
-            _save_native_state(project_root, persisted_state)
-        logger.warning(
-            "services_start_native_interrupted",
-            project_name=project_name,
-            started_service_names=sorted(tracked_names),
-        )
-        try:
-            asyncio.run(dev_manager.stop_all())
-        except BaseException:
-            logger.exception(
-                "services_start_native_interrupt_cleanup_failed",
-                project_name=project_name,
-            )
-        finally:
-            _stop_native_processes(project_root, sorted(tracked_names))
-            # Fallback cleanup kills by PID; reap the manager's handles and close logs.
-            for name in tracked_names:
-                native_process = dev_manager.get_process(name)
-                if native_process is not None and not native_process.is_running:
-                    native_process.process.wait()
-                    native_process.close_log_file()
-        raise click.ClickException(
-            "Native startup interrupted; current invocation services were stopped."
-        ) from None
-    finally:
-        signal.signal(signal.SIGTERM, old_sigterm)
-    return started, failed
-
-
 def _plan_start_modes(
     native: bool,
     project_name: str,
@@ -1560,157 +1317,10 @@ def _resolve_start_targets(
     return services_list
 
 
-def _start_native_processes(
-    native_to_start: list[ServiceDefinition],
-    project_name: str,
-    lifecycle_request_id: str,
-    skip_docker_compose: bool,
-    detach: bool,
-    _stop_docker_services: Callable[[set[str]], None],
-) -> bool:
-    """Start native processes; return whether native-only mode completes the command."""
-    from phlo.plugins.compose.native import NativeProcessManager
-
-    project_root = Path.cwd()
-    dev_manager = NativeProcessManager(project_root, log_dir=project_root / ".phlo" / "native-logs")
-
-    # Avoid port collisions by ensuring any previously-started Docker containers for the
-    # target native services are stopped before launching subprocesses.
-    if not skip_docker_compose and native_to_start:
-        _stop_docker_services({svc.name for svc in native_to_start})
-
-    # Avoid port collisions by stopping previously-started native processes for the
-    # target services (do not stop unrelated native services).
-    _stop_native_processes(project_root, [svc.name for svc in native_to_start])
-
-    click.echo("")
-    if native_to_start:
-        click.echo(f"Starting native services: {', '.join(s.name for s in native_to_start)}...")
-    else:
-        click.echo("No native services to start.")
-
-    async def start_native_services():
-        return await _launch_native_services(
-            native_to_start,
-            project_root,
-            project_name,
-            lifecycle_request_id,
-            dev_manager,
-            invocation_started_names,
-        )
-
-    started: dict[str, dict] = {}
-    invocation_started_names: set[str] = set()
-
-    def _current_invocation_state() -> dict[str, dict]:
-        return _snapshot_native_processes(native_to_start, project_root, dev_manager)
-
-    def _interrupt_native_startup(_signum, _frame) -> None:
-        """Turn SIGTERM during native startup into recoverable cleanup."""
-        raise KeyboardInterrupt
-
-    started, failed = _run_native_startup(
-        _interrupt_native_startup,
-        start_native_services,
-        _current_invocation_state,
-        invocation_started_names,
-        project_root,
-        project_name,
-        dev_manager,
-    )
-    _report_native_start(project_name, native_to_start, started, failed)
-    _run_service_hooks(
-        "post_start", list(started), project_name=project_name, project_root=project_root
-    )
-
-    if skip_docker_compose:
-        if detach or not native_to_start:
-            return True
-
-        _watch_native_services(native_to_start, project_root)
-        return True
-    return False
-
-
-async def _launch_native_services(
-    native_to_start: list[ServiceDefinition],
-    project_root: Path,
-    project_name: str,
-    lifecycle_request_id: str,
-    dev_manager: NativeProcessManager,
-    invocation_started_names: set[str],
-) -> tuple[dict[str, dict], list[str]]:
-    """Start selected native services, returning their successful and failed names."""
-    started: dict[str, dict] = {}
-    failed: list[str] = []
-    state = _load_native_state(project_root)
-    env_overrides = {
-        **_load_native_env_overrides(project_root),
-        "PHLO_PROJECT_PATH": str(project_root),
-        "ENV_FILE_PATH": str(env_defaults_path(project_root / ".phlo")),
-    }
-    service_environment = _native_service_environment(project_root)
-    for svc in native_to_start:
-        _emit_service_lifecycle_events(
-            "pre_start",
-            [svc.name],
-            project_name=project_name,
-            project_root=project_root,
-            request_id=lifecycle_request_id,
-            metadata={"native": True},
-        )
-        click.echo(f"  Starting {svc.name}...")
-        process = await dev_manager.start_service(
-            svc, env_overrides={**env_overrides, **service_environment.get(svc.name, {})}
-        )
-        if process and process.is_running:
-            click.echo(f"    ✓ {svc.name} started (pid {process.pid})")
-            started[svc.name] = {
-                "pid": process.pid,
-                "started_at": time.time(),
-                "log": str(project_root / ".phlo" / "native-logs" / f"{svc.name}.log"),
-            }
-            invocation_started_names.add(svc.name)
-            state.update({svc.name: started[svc.name]})
-            _save_native_state(project_root, state)
-            _emit_service_lifecycle_events(
-                "post_start",
-                [svc.name],
-                project_name=project_name,
-                project_root=project_root,
-                request_id=lifecycle_request_id,
-                status="success",
-                metadata={"native": True, "pid": process.pid},
-            )
-        else:
-            failed.append(svc.name)
-            click.echo(f"    ✗ {svc.name} failed to start", err=True)
-            _emit_service_lifecycle_events(
-                "post_start",
-                [svc.name],
-                project_name=project_name,
-                project_root=project_root,
-                request_id=lifecycle_request_id,
-                status="failure",
-                metadata={"native": True},
-            )
-    return started, failed
-
-
-def _snapshot_native_processes(
-    native_to_start: list[ServiceDefinition],
-    project_root: Path,
-    dev_manager: NativeProcessManager,
-) -> dict[str, dict]:
-    """Snapshot only live processes owned by this native start invocation."""
-    current: dict[str, dict] = {}
-    for service_definition in native_to_start:
-        native_process = dev_manager.get_process(service_definition.name)
-        if native_process is None or not native_process.is_running:
-            continue
-        current[service_definition.name] = {
-            "pid": native_process.pid,
-            "started_at": time.time(),
-            "log": str(project_root / ".phlo" / "native-logs" / f"{service_definition.name}.log"),
-        }
-    return current
+def _announce_start(services: Sequence[str], project_name: str, native: bool) -> None:
+    """Say what is about to start."""
+    if services:
+        click.echo(f"Starting services: {', '.join(services)}...")
+        return
+    note = " (native dev services enabled)" if native else ""
+    click.echo(f"Starting {project_name} infrastructure{note}...")

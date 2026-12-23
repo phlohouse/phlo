@@ -107,6 +107,28 @@ def _earlier(
         before = records[-1].storage_id
 
 
+def newest_visible_writes(
+    instance: DagsterInstance, keys: Sequence[dg.AssetKey]
+) -> dict[dg.AssetKey, datetime]:
+    """When each asset last wrote data its readers can see; one never written is absent.
+
+    A run that stages its data counts only once it is published.
+    """
+    newest = {
+        record.asset_entry.asset_key: record.asset_entry.last_materialization_record
+        for record in (instance.get_asset_records(list(keys)) if keys else ())
+        if record.asset_entry.last_materialization_record is not None
+    }
+    hidden = _unpublished(instance, list(newest.values()))
+    found: dict[dg.AssetKey, datetime] = {}
+    for key, record in newest.items():
+        if record.run_id in hidden:
+            record = _earlier(instance, key, None, record.storage_id)
+        if record is not None:
+            found[key] = datetime.fromtimestamp(record.timestamp, tz=UTC)
+    return found
+
+
 def _newest_loads(instance: DagsterInstance, key: dg.AssetKey) -> dict[str | None, AssetLoad]:
     """The newest published write of every partition (None: unpartitioned)."""
     by_id = {storage: partition for partition, storage in _newest_ids(instance, key).items()}

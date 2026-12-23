@@ -243,3 +243,24 @@ def test_shared_process_projections_do_not_apply_resolved_aliases_or_defaults(mo
     assert TelemetryProcessSettings().log_level == "DEBUG"
     monkeypatch.setenv("PHLO_ENVIRONMENT", "")
     assert get_process_settings().phlo_environment == ""
+
+
+@pytest.mark.parametrize(
+    ("own", "runs", "used"),
+    [
+        (None, None, None),
+        (None, "postgres://runs", "postgres://runs"),
+        ("postgres://api", "sqlite:///runs", "postgres://api"),
+    ],
+)
+def test_the_api_keeps_its_records_in_its_own_database(
+    monkeypatch: pytest.MonkeyPatch, own: str | None, runs: str | None, used: str | None
+) -> None:
+    """A puddle keeps run evidence in SQLite, which the API's records cannot use."""
+    from phlo.config.process import get_process_settings
+
+    for name, value in (("PHLO_API_DB_URL", own), ("PHLO_RUN_EVIDENCE_DB_URL", runs)):
+        monkeypatch.delenv(name, raising=False)
+        if value:
+            monkeypatch.setenv(name, value)
+    assert get_process_settings().api_database_url == used

@@ -3,8 +3,8 @@
 The Python provider is a thin adapter over the Rust engine: every semantic
 answer comes from the binary's JSON reports rather than a reimplementation.
 The binary is looked up in ``PHLO_TRANSFORM_BIN``, then ``.phlo/bin``, then
-``PATH``. A project binary built for another operating system (a macOS
-``.phlo/bin`` seen from a Linux container) is skipped. Outside the stack the
+``PATH``. Its name in ``.phlo/bin`` carries the platform and revision, so an
+engine from another system or an older phlo is never used. Outside the stack the
 pinned engine revision is downloaded into ``.phlo/bin`` when it is first
 needed, from the image that service images copy it from, so the host and the
 stack run one engine.
@@ -37,12 +37,12 @@ BINARY_NAME = "phlo-transform"
 # published image (ENGINE_IMAGE) and `phlo transform install` downloads it. Its bundled
 # DuckDB must match the DuckDB phlo projects resolve, because DuckLake catalogs
 # refuse readers of another format version.
-ENGINE_REVISION = "c8e338fccfa2320940807d02c48ba5127b4ad95d"
+ENGINE_REVISION = "dfee29d301704de0cbf61213a4a201e6c2667949"
 # The engine repository publishes each main commit's binaries as an image, for
 # Linux, macOS and Windows. Service images copy the engine from it by digest and
 # the host downloads its own, so neither compiles Rust.
 ENGINE_IMAGE_REPOSITORY = "ghcr.io/phlohouse/phlo-transform-engine"
-ENGINE_IMAGE_DIGEST = "sha256:7befc37fc3ff81cb582dbee620c85e73c7e01a4825453c34fa89830947883e7a"
+ENGINE_IMAGE_DIGEST = "sha256:3f9f196af87404b9f2eb4c1da313db22f30edc617dacf5c81fa1930af6319273"
 ENGINE_IMAGE = f"{ENGINE_IMAGE_REPOSITORY}:{ENGINE_REVISION}@{ENGINE_IMAGE_DIGEST}"
 
 
@@ -88,7 +88,7 @@ _EXECUTABLE_MAGIC = {
 
 
 def downloaded_binary(project_root: Path) -> Path:
-    """Where this machine's copy of the pinned engine goes.
+    """Where this machine's copy of the pinned engine goes, downloaded or built.
 
     The name carries the platform and revision: a project mounted in a container
     keeps both systems' engines apart, and a newer phlo downloads a newer engine.
@@ -103,9 +103,7 @@ def downloaded_binary(project_root: Path) -> Path:
 def runs_here(path: Path) -> bool:
     """Return False for an executable built for another operating system.
 
-    A project's ``.phlo/bin`` is shared between the host and the stack's
-    containers through the project mount, so a macOS binary installed on the
-    host must not shadow the Linux engine compiled into the image.
+    One found on ``PATH`` may be: a folder shared with a container, for example.
     """
 
     magics = _EXECUTABLE_MAGIC.get(platform.system().lower())
@@ -127,10 +125,7 @@ def find_binary(project_root: Path, settings: TransformSettings) -> Path | None:
         configured = configured if configured.is_absolute() else project_root / configured
         # An explicitly configured binary is used as given; a wrong one fails loudly.
         return configured if configured.is_file() else None
-    candidates = [
-        project_root / ".phlo" / "bin" / binary_name(),
-        downloaded_binary(project_root),
-    ]
+    candidates = [downloaded_binary(project_root)]
     on_path = shutil.which(BINARY_NAME)
     if on_path:
         candidates.append(Path(on_path))
@@ -364,13 +359,12 @@ def install_from_source(
     project_root: Path,
     settings: TransformSettings,
     *,
-    revision: str | None = None,
     force: bool = False,
 ) -> Path:
     """Build the pinned engine revision with cargo into ``.phlo/bin`` and return it."""
 
-    destination = project_root / ".phlo" / "bin"
-    target_path = destination / binary_name()
+    target_path = downloaded_binary(project_root)
+    destination = target_path.parent
     if target_path.exists() and runs_here(target_path) and not force:
         return target_path
     cargo = shutil.which("cargo")
@@ -384,7 +378,6 @@ def install_from_source(
                 "Or download the published engine: phlo transform install",
             ],
         )
-    rev = revision or ENGINE_REVISION
     with tempfile.TemporaryDirectory() as temporary:
         command = [
             cargo,
@@ -393,12 +386,12 @@ def install_from_source(
             "--git",
             SOURCE_REPOSITORY,
             "--rev",
-            rev,
+            ENGINE_REVISION,
             "phlo-transform-cli",
             "--root",
             temporary,
         ]
-        logger.info("phlo_transform_engine_build_started", revision=rev)
+        logger.info("phlo_transform_engine_build_started", revision=ENGINE_REVISION)
         # reason: cargo is resolved from PATH and the arguments are fixed here.
         completed = subprocess.run(command, check=False)  # noqa: S603
         built = Path(temporary) / "bin" / binary_name()
@@ -406,7 +399,7 @@ def install_from_source(
             raise PhloCapabilitySetupError(
                 capability="transform",
                 required=True,
-                message=f"cargo could not build phlo-transform at {rev}",
+                message=f"cargo could not build phlo-transform at {ENGINE_REVISION}",
                 suggestions=["Read cargo's output above", "Check network access to github.com"],
             )
         destination.mkdir(parents=True, exist_ok=True)
@@ -414,7 +407,7 @@ def install_from_source(
         shutil.copyfile(built, staged)
     staged.chmod(0o755)
     staged.replace(target_path)
-    logger.info("phlo_transform_binary_installed", revision=rev, path=str(target_path))
+    logger.info("phlo_transform_binary_installed", revision=ENGINE_REVISION, path=str(target_path))
     return target_path
 
 

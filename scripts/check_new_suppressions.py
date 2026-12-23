@@ -77,10 +77,18 @@ def added_suppressions(diff: str, root: Path) -> list[str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", required=True)
-    parser.add_argument("--head", required=True)
+    parser.add_argument("--head", help="defaults to the working tree")
     args = parser.parse_args()
     diff = subprocess.check_output(
-        ["git", "diff", "--unified=0", "--no-ext-diff", args.base, args.head, "--"],
+        [
+            "git",
+            "diff",
+            "--unified=0",
+            "--no-ext-diff",
+            args.base,
+            *filter(None, [args.head]),
+            "--",
+        ],
         text=True,
     )
     violations = added_suppressions(diff, Path.cwd())

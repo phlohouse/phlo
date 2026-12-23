@@ -121,7 +121,7 @@ Credentials are never read from `phlo.yaml`. Set `BACKUP_REMOTE_ACCESS_KEY` and 
 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `container_backend` | `docker \| podman \| auto` | `docker` | Container backend for service commands. |
+| `container_backend` | `docker \| podman \| auto \| none` | `docker` | Container backend for service commands. `none` runs the project's services as processes on this machine ([Add Observatory to a puddle](../guides/run-a-puddle-or-pond.md#add-observatory-to-a-puddle)); `phlo init --stack puddle` sets it. |
 | `container_naming_pattern` | `str` | `{project}-{service}-1` | Generated container-name pattern. |
 | `services` | `dict[str, ServiceConfig]` | `{}` | Generated service definitions. |
 | `network` | `NetworkConfig` | `NetworkConfig()` | Generated network settings. |

@@ -19,6 +19,7 @@ from phlo.connect import (
     build_plan,
     fill_secrets,
     load_context,
+    secret_ref,
 )
 from phlo.connect.clients import BUILTIN_CLIENTS
 from phlo.connect.context import expand
@@ -304,6 +305,20 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 def _run(*args: str):
     return CliRunner().invoke(connect_cli.connect_cmd, list(args))
+
+
+def test_a_secret_in_an_address_is_shown_by_name(capsys: pytest.CaptureFixture[str]) -> None:
+    lake = ConnectEndpoint(
+        name="ducklake",
+        protocol="ducklake",
+        title="DuckLake catalogue",
+        url=f"ducklake:postgres:postgresql://me:{secret_ref('POSTGRES_PASSWORD')}@localhost/phlo",
+        credential=ConnectCredential(sign_in="file", access="read"),
+    )
+    shown = "postgresql://me:<POSTGRES_PASSWORD>@localhost/phlo"
+    connect_cli._print_endpoint(lake)
+    assert shown in capsys.readouterr().out
+    assert connect_cli.endpoint_dict(lake)["url"].endswith(shown)
 
 
 def test_cli_lists_endpoints_and_tools(project: Path) -> None:
