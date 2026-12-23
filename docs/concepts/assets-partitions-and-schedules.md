@@ -93,6 +93,8 @@ To run an asset at set times, add `cron` to it:
 
 This runs every day at 06:00 UTC. The five fields are minute, hour, day of the month, month and day of the week. [crontab.guru](https://crontab.guru) explains any combination.
 
+A schedule builds the assets that have it, and nothing after them. Give your SQL models the same `cron` and they are rebuilt once the tables they read are loaded: see [dbt](../guides/transform-with-dbt.md#8-rebuild-it-every-day) or [Phlo Transform](../guides/transform-with-phlo-transform.md#rebuild-models-on-a-schedule).
+
 Restart Dagster's code after you change it: `uv run phlo services restart --service dagster-code`. The computer and the services must be running at that time.
 
 To pause the scheduled runs, or start them again, open the job's page in Observatory. It lists the assets and their times.

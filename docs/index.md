@@ -13,7 +13,7 @@ It puts together tools that already exist, such as dlt for loading, Iceberg for 
 
 Then choose:
 
-- **You have not worked with data pipelines before.** Follow the [Learn Phlo series](learn/index.md). It uses the project you just made and explains one idea on each page.
+- **You have not worked with data pipelines before.** Follow the course [Learn Phlo by building a lakehouse for a shop](learn/index.md). You build one complete project and meet each idea when you need it. It starts from an empty folder and does not need Docker, so you can skip the two steps above.
 - **You have, and want to load your own data.** Follow [Connect your first API](guides/connect-your-first-api.md) or [Load files](guides/load-files.md).
 - **You work with a coding agent.** [Use Phlo with coding agents](getting-started/coding-agents.md) shows how to give it these docs and let it use your project.
 

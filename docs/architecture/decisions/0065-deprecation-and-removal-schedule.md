@@ -61,7 +61,7 @@ Nothing measured whether anyone still used the deprecated paths.
 - Persisted identifiers, such as run-evidence record names and existing URL
   contracts, are not renamed through this process. They need a schema version
   or an explicit retention decision
-  ([public name compatibility](../../reference/public-name-compatibility.md)).
+  ([public name compatibility](https://github.com/phlohouse/phlo/blob/2f995a7b7f8f5c81afbd2415c6b9b707b1ab31ab/docs/reference/public-name-compatibility.md)).
 
 ## Alternatives Considered
 

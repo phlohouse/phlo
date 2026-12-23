@@ -91,14 +91,11 @@ for two unrelated concepts:
 - The Observatory **Jobs and schedules** page lists jobs. Its URLs start with
   `/pipelines`. Runs have their own pages, under `/runs`.
 - `ObservatoryDatasetProduction` describes a Dataset's production stages
-  and latest operation. `ObservatoryDatasetPipeline`, the profile `pipeline`
-  field, and the production `last_run` field were removed in 0.19.0.
+  and latest operation.
 
 New code should say job, run, or Dataset production stages. Do not add new
 Phlo domain types, fields, or routes named "pipeline". Native provider concepts
-such as DLT pipelines retain their provider terminology. The
-[public name inventory](../reference/public-name-compatibility.md) records
-replacements, removal releases, and retained contracts.
+such as DLT pipelines retain their provider terminology.
 
 ## Words with more than one meaning
 

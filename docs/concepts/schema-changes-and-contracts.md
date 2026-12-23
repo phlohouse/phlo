@@ -62,7 +62,7 @@ If `amount` changes from including tax to excluding it, the schema is the same a
 
 ## Try it
 
-[Schema evolution and contracts](../learn/08-schema-evolution-and-contracts.md) in the Learn series changes a column in a small project and shows what Phlo says about it.
+In the Learn course, [When the data goes wrong](../learn/when-the-data-goes-wrong.md) adds a column to a shop's orders and shows what Phlo says about it.
 
 ## Related
 

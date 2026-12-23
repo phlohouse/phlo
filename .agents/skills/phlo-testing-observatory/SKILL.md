@@ -23,7 +23,7 @@ Record the checkout revision, affected journey, expected results, and test mode:
 Include the affected loading, empty, populated, error, and permission states.
 For environment or branch changes, include a custom environment and primary ref
 with distinguishable data. Read the
-[independent-lakehouse acceptance record](../../../docs/contributing/observatory-independent-lakehouse.md)
+[independent-lakehouse acceptance record](independent-lakehouse.md)
 for the assumptions those cases exposed. Finish selection when every changed
 behaviour has an expected outcome and an identified evidence boundary.
 

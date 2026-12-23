@@ -18,7 +18,7 @@ from phlo.cli.commands.commands import describe_commands
 
 ROOT = Path(__file__).resolve().parents[2]
 # Records of past decisions and working notes name commands as they were then.
-HISTORICAL = ("research/", "architecture/decisions/", "reference/unified-api-", "reference/cli.md")
+HISTORICAL = ("architecture/decisions/", "reference/cli.md")
 ROOT_FLAGS = {"--help", "-h", "--version", "--no-color", "--json", "--non-interactive"}
 SHELL_FENCES = {"bash", "sh", "shell", "console", "zsh"}
 

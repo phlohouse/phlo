@@ -123,6 +123,6 @@ The steps above are for changes that you decide. When a source adds a column by 
 
 ## Related
 
-- [Schema evolution and contracts](../learn/08-schema-evolution-and-contracts.md) explains why the two descriptions are kept apart.
+- [Schema changes and contracts](../concepts/schema-changes-and-contracts.md) explains why the two descriptions are kept apart.
 - [Manage catalog branches and migrations](manage-catalog-branches-and-migrations.md) to try a change on a branch first.
 - [Errors](../reference/errors.md) for schema and table error codes.

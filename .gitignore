@@ -185,3 +185,6 @@ docs-site
 
 # Local evidence: screenshots, reports and captures from checks
 /.artifacts/
+
+# Data that examples/online-shop/shop.py makes up
+/examples/online-shop/source/

@@ -16,10 +16,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from click.testing import CliRunner
 from pydantic import ValidationError
 
 from phlo.backup import capabilities, cron, pitr, prune, recovery, schedule, volumes
 from phlo.backup.stack import Mount, ServiceSpec, StackModel, parse_model
+from phlo.cli.commands.backup import backup_group
 from phlo.config_schema import BackupConfig, BackupRetentionConfig
 from phlo.plugins.compose.backup import apply_backup_overlays, enabled_features, pitr_capable
 from phlo.plugins.discovery.services import ServiceDefinition
@@ -250,6 +252,31 @@ def test_install_replaces_only_this_projects_line(tmp_path: Path) -> None:
     assert schedule.remove(tmp_path, run=table, windows=False) is True
     assert table.text == other
     assert schedule.remove(tmp_path, run=table, windows=False) is False
+
+
+@pytest.mark.parametrize(
+    ("settings", "message"),
+    [
+        ("infrastructure:\n  container_backend: none\n", "copy the folder"),
+        ("name: shop\n", "crontab is not installed"),
+    ],
+)
+def test_schedule_that_cannot_run_is_not_recorded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, settings: str, message: str
+) -> None:
+    (tmp_path / "phlo.yaml").write_text(settings, encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    def no_crontab(*_: Any, **__: Any) -> None:
+        raise schedule.ScheduleError("crontab is not installed")
+
+    monkeypatch.setattr(schedule, "install", no_crontab)
+
+    result = CliRunner().invoke(backup_group, ["schedule", "enable"])
+
+    assert result.exit_code != 0
+    assert message in result.output
+    assert (tmp_path / "phlo.yaml").read_text(encoding="utf-8") == settings
 
 
 def test_cron_line_escapes_percent_and_passes_engine_environment(tmp_path: Path) -> None:

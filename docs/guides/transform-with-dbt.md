@@ -147,6 +147,21 @@ uv run phlo trino query "select event_id, name, value from iceberg.raw.event_sum
 
 You should see the rows of `events` with three columns. In Dagster, the run is green and both checks pass.
 
+## 8. Rebuild it every day
+
+A `cron` on a load runs that load only. To rebuild your models after it, give them the same `cron`, in `dbt_project.yml`:
+
+```yaml
+models:
+  my_lakehouse:
+    +materialized: table
+    +meta:
+      phlo:
+        cron: "0 6 * * *"
+```
+
+Each model then waits for the tables it reads, and is not built if one of them failed. Times are in UTC. To give one folder or one model another time, put the `+meta` lines under its folder, or `meta` in the model's own `config()`.
+
 ## Related
 
 - [Try a model change before it goes live](try-a-model-change.md) to see which rows and columns an edit changes.

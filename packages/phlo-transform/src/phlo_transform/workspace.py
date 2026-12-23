@@ -11,10 +11,13 @@ from __future__ import annotations
 import re
 import tomllib
 from dataclasses import dataclass, field
+from fnmatch import fnmatchcase
 from pathlib import Path
+from typing import Any
 
 from phlo.exceptions import PhloCapabilitySetupError
 from phlo.logging import get_logger
+from phlo.workflow_validation import cron_problems
 
 from phlo_transform.binary import find_binary, require_binary, run_json
 from phlo_transform.settings import TransformSettings
@@ -100,6 +103,15 @@ class TransformWorkspace:
     tests: tuple[WorkspaceTest, ...]
     sources: tuple[str, ...]
     source_assets: dict[str, str] = field(default_factory=dict)
+    schedules: dict[str, str] = field(default_factory=dict)
+
+    def cron_for(self, model_name: str) -> str | None:
+        """Return the cron the project gives a model; the last pattern that fits decides."""
+
+        fitting = [
+            cron for pattern, cron in self.schedules.items() if fnmatchcase(model_name, pattern)
+        ]
+        return fitting[-1] if fitting else None
 
     def model(self, name: str) -> WorkspaceModel | None:
         """Return a model by logical name."""
@@ -186,6 +198,13 @@ def load_source_assets(root: Path) -> dict[str, str]:
     transform dependency edges when a project switches providers.
     """
 
+    sources = _provider_table(root, "sources")
+    return {str(source): asset for source, asset in sources.items() if isinstance(asset, str)}
+
+
+def _provider_table(root: Path, name: str) -> dict[str, Any]:
+    """Return ``[phlo_transform.<name>]`` from ``phlo.toml``, which the engine ignores."""
+
     path = root / WORKSPACE_MARKER
     try:
         payload = tomllib.loads(path.read_text(encoding="utf-8"))
@@ -193,16 +212,35 @@ def load_source_assets(root: Path) -> dict[str, str]:
         logger.warning("phlo_transform_workspace_config_unreadable", path=str(path))
         return {}
     section = payload.get("phlo_transform")
-    if not isinstance(section, dict):
-        return {}
-    sources = section.get("sources")
-    if not isinstance(sources, dict):
-        return {}
-    return {
-        str(source): str(asset)
-        for source, asset in sources.items()
-        if isinstance(source, str) and isinstance(asset, str)
-    }
+    table = section.get(name) if isinstance(section, dict) else None
+    return table if isinstance(table, dict) else {}
+
+
+def load_schedules(root: Path, models: tuple[WorkspaceModel, ...]) -> dict[str, str]:
+    """Read which models are rebuilt on a schedule from ``phlo.toml``.
+
+    ``[phlo_transform.schedules]`` maps a model name or a pattern (``gold.*``)
+    to a cron expression. An entry that would never start anything is refused.
+    """
+
+    schedules = _provider_table(root, "schedules")
+    problems: list[str] = []
+    for pattern, cron in schedules.items():
+        if not isinstance(cron, str):
+            problems.append(f"{pattern}: a schedule is a cron expression in quotes")
+        else:
+            problems += [f"{pattern}: {problem}" for problem in cron_problems(cron)]
+        if not any(fnmatchcase(model.name, pattern) for model in models):
+            problems.append(f"{pattern}: no model has a name like this")
+    if problems:
+        raise PhloCapabilitySetupError(
+            capability="transform",
+            required=True,
+            message=f"[phlo_transform.schedules] in {root / WORKSPACE_MARKER} cannot be used: "
+            + "; ".join(problems),
+            suggestions=['Write a line such as "gold.*" = "0 6 * * *"'],
+        )
+    return {str(pattern): str(cron) for pattern, cron in schedules.items()}
 
 
 def _parse_models(payload: dict) -> tuple[WorkspaceModel, ...]:
@@ -301,13 +339,15 @@ def load_workspace(
         for raw in payload.get("sources") or []
         if isinstance(raw, dict) and raw.get("name")
     )
+    models = _parse_models(payload)
     workspace = TransformWorkspace(
         root=root,
         binary=binary,
-        models=_parse_models(payload),
+        models=models,
         tests=_parse_tests(payload),
         sources=sources,
         source_assets=load_source_assets(root),
+        schedules=load_schedules(root, models),
     )
     logger.info(
         "phlo_transform_workspace_loaded",
@@ -325,6 +365,7 @@ __all__ = [
     "WorkspaceTest",
     "discover_workspaces",
     "find_workspace",
+    "load_schedules",
     "load_source_assets",
     "load_workspace",
 ]

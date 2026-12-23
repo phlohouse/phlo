@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
@@ -65,6 +66,35 @@ def test_one_dag_per_asset_with_its_policy():
     assert not dag.catchup
     assert {"phlo", "sales", "dlt"} <= set(dag.tags)
     assert [outlet.uri for outlet in task.outlets] == [naming.asset_uri("orders")]
+
+
+def test_a_model_on_the_cron_of_its_load_starts_after_it():
+    def model(key, *deps):
+        run = RunSpec(fn=_noop, cron="0 6 * * *")
+        return AssetSpec(key=key, group="gold", description=None, deps=list(deps), run=run)
+
+    assets = [
+        _asset("orders", cron="0 6 * * *"),
+        _asset("customers", cron="0 6 * * *"),
+        _asset("suppliers", cron="0 7 * * *"),
+        # Read through a model that has no schedule of its own.
+        replace(model("cleaned", "orders"), run=RunSpec(fn=_noop)),
+        model("sales", "cleaned"),
+    ]
+    dags = build_dags(assets=assets, checks=[], resources=[])
+
+    cron = dags[naming.cron_dag_id("0 6 * * *")]
+    assert cron.timetable.expression == "0 6 * * *"
+    assert {task.trigger_dag_id: task.upstream_task_ids for task in cron.tasks} == {
+        "phlo_orders": set(),
+        "phlo_customers": set(),
+        "phlo_sales": {"run__phlo_orders"},
+    }
+    for key in ("orders", "customers", "sales"):
+        assert type(dags[naming.asset_dag_id(key)].timetable).__name__ == "NullTimetable"
+    # A cron whose assets do not read each other stays on the asset's own DAG.
+    assert dags[naming.asset_dag_id("suppliers")].timetable.expression == "0 7 * * *"
+    assert naming.cron_dag_id("0 7 * * *") not in dags
 
 
 def test_no_cron_means_launched_only():

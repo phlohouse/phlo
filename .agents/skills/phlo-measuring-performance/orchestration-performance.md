@@ -80,7 +80,7 @@ dataframe execution. If pandas cannot parse a non-null maximum, execution falls
 back to the full result so an earlier usable timestamp remains visible.
 
 For an existing project, review `phlo services upgrade --dry-run` using the
-[upgrade procedure](../guides/upgrade-phlo.md), including generated workspace,
+[upgrade procedure](../../../docs/guides/upgrade-phlo.md), including generated workspace,
 new companion service and restart order. Do not use `services init --force`
 as an upgrade mechanism. Rollback restores the previous generated workspace,
 Compose files and image together. No database schema migration is introduced.

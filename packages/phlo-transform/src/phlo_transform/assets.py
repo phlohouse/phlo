@@ -793,6 +793,7 @@ def build_workspace_asset_specs(
                 checks=_check_specs(workspace, model, key),
                 run=RunSpec(
                     fn=_runner,
+                    cron=workspace.cron_for(model.name),
                     group=run_groups[_group_of(key)] if settings.group_execution else None,
                 ),
             )
