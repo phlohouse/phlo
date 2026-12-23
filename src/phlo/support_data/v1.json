@@ -2583,14 +2583,15 @@
       "tested": [
         "ubuntu-latest (x86-64)",
         "ubuntu-24.04-arm (arm64)",
-        "macos-latest (Apple Silicon): workspace tests and a puddle without containers"
+        "macos-latest (Apple Silicon): workspace tests and a puddle without containers",
+        "macos-15-intel: a pond through Colima"
       ],
       "unverified": [
         "native Windows",
         "other Linux distributions",
-        "macos-15-intel: a lake and a pond through Colima, until the daily macOS run first passes"
+        "macos-15-intel: a lake through Colima, until the daily macOS run first passes"
       ],
-      "reason": "Required CI runs on ubuntu-latest. The nightly platform lanes run the golden path from a fresh project on arm64 Linux, which uses the same linux/arm64 images that Colima and Docker Desktop run on Apple Silicon. The daily macOS run, apart from Nightly because GitHub often has no Mac free, runs the workspace tests and a puddle without containers on Apple Silicon, and tries a lake and a pond through Colima on Intel.",
+      "reason": "Required CI runs on ubuntu-latest. The nightly platform lanes run the golden path from a fresh project on arm64 Linux, which uses the same linux/arm64 images that Colima and Docker Desktop run on Apple Silicon. The daily macOS run, apart from Nightly because GitHub often has no Mac free, runs the workspace tests and a puddle without containers on Apple Silicon, runs a pond through Colima on Intel, and tries a lake there.",
       "evidence": [
         ".github/workflows/ci.yml",
         ".github/workflows/macos.yml",
@@ -2612,7 +2613,7 @@
         "Podman machine and Docker Desktop on macOS or Windows",
         "native Windows container paths"
       ],
-      "reason": "The nightly platform lanes run the golden path on rootless Podman and on arm64 Docker, and check that every vendor runtime and base image ships linux/amd64 and linux/arm64; build-service-images.yml publishes the Phlo-built images for both, and the release build runs the artifact golden path on arm64. The daily macOS run tries a lake and a pond through Colima.",
+      "reason": "The nightly platform lanes run the golden path on rootless Podman and on arm64 Docker, and check that every vendor runtime and base image ships linux/amd64 and linux/arm64; build-service-images.yml publishes the Phlo-built images for both, and the release build runs the artifact golden path on arm64. The daily macOS run starts a pond through Colima and tries a lake.",
       "evidence": [
         ".github/workflows/macos.yml",
         "docs/getting-started/install.md",
