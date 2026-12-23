@@ -132,7 +132,7 @@ def test_a_table_called_what_someone_typed_comes_first(tables) -> None:
 
 
 def test_a_misspelt_word_gets_the_nearest_one(tables) -> None:
-    page = _get(tables.http, "tables?q=oders")
+    page = _get(tables.http, "tables?q=ordres")
     assert (page["matched"], page["did_you_mean"]) == (0, "orders")
     assert _get(tables.http, "tables?q=emial+shop")["did_you_mean"] == "email shop"
     assert _get(tables.http, "tables?q=zzzzzz")["did_you_mean"] is None
