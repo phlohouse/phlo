@@ -15,9 +15,8 @@ import click
 
 from phlo.capabilities.support_status import load_support_manifest
 from phlo.cli.commands.services.change_plan import chosen
-from phlo.cli.commands.services.ports import _load_environment
+from phlo.cli.commands.services.ports import _load_environment, _requested_host_ports
 from phlo.cli.commands.services.running import broken_among, running_services
-from phlo.cli.commands.services.start import _requested_host_ports
 from phlo.cli.commands.services.utils import PHLO_CONFIG_FILE, _load_native_state, get_phlo_dir
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import echo_json, json_option, missing_phlo_project_error

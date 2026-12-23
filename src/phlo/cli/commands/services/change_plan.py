@@ -13,7 +13,11 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from phlo.cli.commands.services.ports import _load_environment
+from phlo.cli.commands.services.ports import (
+    _is_host_port_available,
+    _load_environment,
+    _requested_host_ports,
+)
 from phlo.cli.commands.services.required_env import provided_values, unset_required
 from phlo.cli.commands.services.utils import (
     PlannedStack,
@@ -80,7 +84,7 @@ class ServiceChange:
 
 
 def with_added(config: Mapping[str, Any], names: Iterable[str]) -> dict[str, Any]:
-    """``config`` with these services enabled."""
+    """The configuration with these services enabled."""
     changed = copy.deepcopy(dict(config))
     enabled, disabled = normalize_services_enabled_disabled_config(changed)
     names = set(names)
@@ -90,7 +94,7 @@ def with_added(config: Mapping[str, Any], names: Iterable[str]) -> dict[str, Any
 
 
 def with_removed(config: Mapping[str, Any], names: Iterable[str]) -> dict[str, Any]:
-    """``config`` with these services disabled."""
+    """The configuration with these services disabled."""
     changed = copy.deepcopy(dict(config))
     enabled, disabled = normalize_services_enabled_disabled_config(changed)
     names = set(names)
@@ -114,7 +118,7 @@ def chosen(services: Mapping[str, ServiceDefinition], config: Mapping[str, Any])
 def needed_by(
     rendered: Mapping[str, Mapping[str, Any]], names: Iterable[str], *, besides: Iterable[str] = ()
 ) -> set[str]:
-    """``names`` and everything they need to run, directly or not.
+    """These services and everything they need to run, directly or not.
 
     Read from a rendered stack, where a role a service needs is bound to its provider.
     What only ``besides`` need is left out: those run already.
@@ -237,8 +241,6 @@ def _add_what_is_missing(
     phlo_dir: Path,
     starting: set[str],
 ) -> None:
-    from phlo.cli.commands.services.start import _is_host_port_available, _requested_host_ports
-
     known = _load_environment(phlo_dir, config)
     made = {name: value for name, value in parse_dotenv(after.env_local).items() if value}
     env = {**parse_dotenv(after.env), **made, **known}

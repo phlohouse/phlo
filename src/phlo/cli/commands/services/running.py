@@ -123,21 +123,6 @@ def _times_restarted(engine: str, container: str) -> int:
     return int(count) if looked.returncode == 0 and count.isdigit() else 0
 
 
-def why_broken(services: Sequence[str]) -> str:
-    """Name each broken service, with the last lines of its log."""
-    from phlo.cli.commands.services.apply import stack
-
-    parts = []
-    for service in services:
-        words = stack().last_words(service)
-        parts.append(
-            "\n".join([f"{service} did not start. The last lines of its log:", *words])
-            if words
-            else f"{service} did not start, and its log is empty."
-        )
-    return "\n".join(parts)
-
-
 def _profiles(service: object) -> list[str]:
     return list(service.get("profiles") or []) if isinstance(service, dict) else []
 

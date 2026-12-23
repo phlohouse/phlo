@@ -15,7 +15,6 @@ from click.testing import CliRunner
 from phlo.cli.commands.services import add as add_module
 from phlo.cli.commands.services import change_plan, project_before, running
 from phlo.cli.commands.services import remove as remove_module
-from phlo.cli.commands.services import start as start_module
 from phlo.config.layout import SHARED_LAYOUT_MARKER
 from phlo.plugins.discovery import ServiceDefinition
 from phlo.plugins.discovery.tool_card import ToolCard
@@ -63,7 +62,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     for module in (add_module, remove_module):
         monkeypatch.setattr(module, "ServiceDiscovery", Discovery)
         monkeypatch.setattr(module, "running_services", lambda *_args: ["postgres", "engine"])
-    monkeypatch.setattr(start_module, "_is_host_port_available", lambda _port: True)
+    monkeypatch.setattr(change_plan, "_is_host_port_available", lambda _port: True)
     return tmp_path
 
 
@@ -113,7 +112,7 @@ def test_a_setting_only_a_person_knows_is_asked_for(
 def test_a_port_another_program_uses_stops_the_change_before_it_starts(
     project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(start_module, "_is_host_port_available", lambda port: port != 18088)
+    monkeypatch.setattr(change_plan, "_is_host_port_available", lambda port: port != 18088)
     before = _files(project)
     assert _check(add_module.add_cmd, "charts")["taken_ports"] == [
         {"service": "charts", "port": 18088}
@@ -149,7 +148,7 @@ def test_a_service_that_does_not_start_leaves_no_trace(
     monkeypatch.setattr(running, "run_compose", engine)
     monkeypatch.setattr(add_module, "_wait_for_services_ready", never)
     monkeypatch.setattr(add_module, "broken_among", lambda *_args: ["charts"])
-    monkeypatch.setattr(add_module, "why_broken", lambda _names: "charts did not start: no disk")
+    monkeypatch.setattr(add_module, "_why_broken", lambda _names: "charts did not start: no disk")
     before = _files(project)
 
     failed = CliRunner().invoke(add_module.add_cmd, ["charts"])

@@ -1414,7 +1414,7 @@ def dev_access_policies(
 
 
 def _append_policies(current: str, data: dict, added: list[dict]) -> str:
-    """``current`` with ``added`` appended to its policy list, keeping everything else.
+    """The current policies with ``added`` appended to its policy list, keeping everything else.
 
     The file is the user's to edit, so their comments and layout stay. When the
     list is not the file's last block (the appended text would land elsewhere),

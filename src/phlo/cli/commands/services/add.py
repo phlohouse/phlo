@@ -16,6 +16,7 @@ import click
 import yaml
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
+from phlo.cli.commands.services.apply import stack as running_stack
 from phlo.cli.commands.services.change_plan import (
     ServiceChange,
     plan_change,
@@ -38,7 +39,6 @@ from phlo.cli.commands.services.running import (
     remove_new_volumes,
     restart_services,
     running_services,
-    why_broken,
 )
 from phlo.cli.commands.services.start import _wait_for_services_ready
 from phlo.cli.commands.services.uninstalled import check_uninstalled
@@ -469,9 +469,22 @@ def _wait_until_ready(compose_file: Path, project_name: str, names: list[str]) -
             )
         except click.ClickException as exc:
             if broken := broken_among(project_name, names):
-                raise NotStarted(why_broken(broken)) from exc
+                raise NotStarted(_why_broken(broken)) from exc
             if time.monotonic() >= deadline:
                 raise
+
+
+def _why_broken(services: list[str]) -> str:
+    """Name each broken service, with the last lines of its log."""
+    parts = []
+    for service in services:
+        words = running_stack().last_words(service)
+        parts.append(
+            "\n".join([f"{service} did not start. The last lines of its log:", *words])
+            if words
+            else f"{service} did not start, and its log is empty."
+        )
+    return "\n".join(parts)
 
 
 def _restart_project_runtimes(*, phlo_dir: Path, project_name: str) -> None:

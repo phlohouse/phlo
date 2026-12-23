@@ -10,9 +10,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Literal, get_args
 
+# What someone wants when they look for a tool: to look at data, bring it in, find it,
+# share it with programs, or run the lakehouse itself.
 ToolGroup = Literal["look", "bring_in", "find", "share", "run"]
-"""What someone wants when they look for a tool: to look at data, bring it in, find it,
-share it with programs, or run the lakehouse itself."""
 
 _KEYS = {"title", "does", "group", "keeps", "add_as", "opens"}
 

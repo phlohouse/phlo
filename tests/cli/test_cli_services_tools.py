@@ -116,7 +116,7 @@ def test_a_tool_card_is_read_from_its_manifest() -> None:
     "block",
     [
         "Charts",
-        {**_GOOD, "tittle": "Charts"},
+        {**_GOOD, "name": "Charts"},
         {**_GOOD, "does": " "},
         {**_GOOD, "opens": 8088},
         {**_GOOD, "opens": "https://example.com"},

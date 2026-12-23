@@ -15,6 +15,7 @@ def describe(change: ServiceChange) -> None:
 
     lines = [
         ("Installs", ", ".join(change.packages)),
+        ("Prepares with", names(change.prepares)),
         ("Starts", names(change.starts)),
         ("Stops", names(change.stops)),
         ("Restarts", names(change.restarts)),
