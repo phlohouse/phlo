@@ -221,6 +221,7 @@ function Body<TRow>({
       {part.rows.map((row, index) => (
         <tr
           key={rowKey(row, index)}
+          data-row={rowKey(row, index)}
           className={cn(
             'relative',
             isSelected?.(row) ? 'bg-primary-soft' : 'hover:bg-soft',
