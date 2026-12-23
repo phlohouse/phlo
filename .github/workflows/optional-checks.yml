@@ -4,7 +4,8 @@ name: Optional checks
 # not part of `pr / required`. GitHub runs 20 jobs at a time for the whole
 # organisation, in the order they were asked for, so these start only when the
 # pull request's required checks have passed and no other pull request or merge
-# queue entry needs a runner for its own.
+# queue entry needs a runner for its own. The next one usually comes minutes later,
+# so the lanes run in three rounds of about six jobs and leave it free runners.
 # scripts/select_optional_lanes.py lists the changes that start each lane;
 # Nightly runs all of them on main.
 
@@ -59,42 +60,61 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: python3 scripts/wait_for_required_check.py "$HEAD_SHA"
 
-  crash-recovery:
-    needs: [select, wait]
-    if: contains(fromJSON(needs.select.outputs.lanes), 'crash-recovery')
-    uses: ./.github/workflows/crash-recovery.yml
-
+  # Round 1.
   ducklake-stack:
     needs: [select, wait]
-    if: contains(fromJSON(needs.select.outputs.lanes), 'ducklake-stack')
+    if: >-
+      ${{ !cancelled() && needs.wait.result == 'success' &&
+      contains(fromJSON(needs.select.outputs.lanes), 'ducklake-stack') }}
     uses: ./.github/workflows/ducklake-stack.yml
-
-  live-packages:
-    needs: [select, wait]
-    if: contains(fromJSON(needs.select.outputs.lanes), 'live-packages')
-    uses: ./.github/workflows/live-packages.yml
 
   lived-in-project:
     needs: [select, wait]
-    if: contains(fromJSON(needs.select.outputs.lanes), 'lived-in-project')
+    if: >-
+      ${{ !cancelled() && needs.wait.result == 'success' &&
+      contains(fromJSON(needs.select.outputs.lanes), 'lived-in-project') }}
     uses: ./.github/workflows/lived-in-project.yml
-
-  platform-support:
-    needs: [select, wait]
-    if: contains(fromJSON(needs.select.outputs.lanes), 'platform-support')
-    uses: ./.github/workflows/platform-support.yml
 
   scale-benchmark:
     needs: [select, wait]
-    if: contains(fromJSON(needs.select.outputs.lanes), 'scale-benchmark')
+    if: >-
+      ${{ !cancelled() && needs.wait.result == 'success' &&
+      contains(fromJSON(needs.select.outputs.lanes), 'scale-benchmark') }}
     uses: ./.github/workflows/scale-benchmark.yml
 
+  # Round 2. A lane that failed or was not selected does not stop it.
+  crash-recovery:
+    needs: [select, wait, ducklake-stack, lived-in-project, scale-benchmark]
+    if: >-
+      ${{ !cancelled() && needs.wait.result == 'success' &&
+      contains(fromJSON(needs.select.outputs.lanes), 'crash-recovery') }}
+    uses: ./.github/workflows/crash-recovery.yml
+
   transform-stack:
-    needs: [select, wait]
-    if: contains(fromJSON(needs.select.outputs.lanes), 'transform-stack')
+    needs: [select, wait, ducklake-stack, lived-in-project, scale-benchmark]
+    if: >-
+      ${{ !cancelled() && needs.wait.result == 'success' &&
+      contains(fromJSON(needs.select.outputs.lanes), 'transform-stack') }}
     uses: ./.github/workflows/transform-stack.yml
 
   wap-matrix:
-    needs: [select, wait]
-    if: contains(fromJSON(needs.select.outputs.lanes), 'wap-matrix')
+    needs: [select, wait, ducklake-stack, lived-in-project, scale-benchmark]
+    if: >-
+      ${{ !cancelled() && needs.wait.result == 'success' &&
+      contains(fromJSON(needs.select.outputs.lanes), 'wap-matrix') }}
     uses: ./.github/workflows/wap-matrix.yml
+
+  # Round 3. A lane that failed or was not selected does not stop it.
+  live-packages:
+    needs: [select, wait, crash-recovery, transform-stack, wap-matrix]
+    if: >-
+      ${{ !cancelled() && needs.wait.result == 'success' &&
+      contains(fromJSON(needs.select.outputs.lanes), 'live-packages') }}
+    uses: ./.github/workflows/live-packages.yml
+
+  platform-support:
+    needs: [select, wait, crash-recovery, transform-stack, wap-matrix]
+    if: >-
+      ${{ !cancelled() && needs.wait.result == 'success' &&
+      contains(fromJSON(needs.select.outputs.lanes), 'platform-support') }}
+    uses: ./.github/workflows/platform-support.yml

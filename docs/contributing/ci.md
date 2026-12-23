@@ -73,7 +73,8 @@ The slow live-stack lanes start only when `pr / required` has passed and no othe
 pull request or merge queue entry is running its required checks, so they don't
 take runners from the checks a merge waits for. After an hour they start anyway.
 **Optional checks** (`optional-checks.yml`) starts them, and Release Rehearsal
-waits the same way.
+waits the same way. The lanes then run in three rounds of about six jobs, so the
+pull request that is pushed next finds free runners.
 If `pr / required` fails, they don't start, because the fix brings a new run; if a
 re-run of `pr / required` passes instead, re-run the failed wait job as well.
 They can finish after an auto-merged PR has merged. If your change

@@ -220,6 +220,8 @@ jobs:
     continue-on-error: ${{ matrix.host == 'arm64' }}
     strategy:
       fail-fast: false
+      # A pull request leaves runners for the checks that others wait for.
+      max-parallel: ${{ github.event_name == 'pull_request' && 3 || 10 }}
       matrix:
         host: ${{ fromJSON(inputs.hosts) }}
         # Each part starts its own stack; together they are the whole golden path.

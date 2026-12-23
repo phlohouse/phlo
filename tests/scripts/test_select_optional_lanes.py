@@ -130,13 +130,29 @@ def test_optional_lanes_wait_for_the_required_checks() -> None:
     nightly = yaml.safe_load((WORKFLOWS / "nightly.yml").read_text())["jobs"]
     nightly_uses = {job.get("uses") for job in nightly.values()}
     for lane in LANES.LANE_PATHS:
-        assert jobs[lane]["needs"] == ["select", "wait"]
-        assert jobs[lane]["if"] == f"contains(fromJSON(needs.select.outputs.lanes), '{lane}')"
+        assert jobs[lane]["needs"][:2] == ["select", "wait"]
+        assert " ".join(jobs[lane]["if"].split()) == (
+            "${{ !cancelled() && needs.wait.result == 'success' && "
+            f"contains(fromJSON(needs.select.outputs.lanes), '{lane}') }}}}"
+        )
         assert jobs[lane]["uses"] == f"./.github/workflows/{lane}.yml"
         assert jobs[lane]["uses"] in nightly_uses
         triggers = yaml.safe_load((WORKFLOWS / f"{lane}.yml").read_text())[True]
         assert "pull_request" not in triggers
         assert f".github/workflows/{lane}.yml" in LANES.LANE_PATHS[lane]
+
+
+def test_optional_lanes_leave_runners_for_the_next_pull_request() -> None:
+    """The lanes run in rounds: each waits for all of the round before it."""
+    jobs = yaml.safe_load((WORKFLOWS / "optional-checks.yml").read_text())["jobs"]
+    rounds: dict[tuple[str, ...], set[str]] = {}
+    for lane in LANES.LANE_PATHS:
+        rounds.setdefault(tuple(jobs[lane]["needs"][2:]), set()).add(lane)
+    before: tuple[str, ...] = ()
+    for _ in range(3):
+        before = tuple(sorted(rounds.pop(before)))
+        assert len(before) <= 3
+    assert not rounds
 
 
 def test_rehearsal_starts_for_every_local_action_a_release_uses() -> None:
