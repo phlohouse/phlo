@@ -48,6 +48,7 @@ class RecordedCommands:
         self.service: str | None = "runner"
         # Whether the new stack's services are processes on this machine.
         self.processes = False
+        self.services = ["postgres"]
 
     def _step(self, step: str) -> None:
         packages = (self.root / "pyproject.toml").read_text()
@@ -91,7 +92,7 @@ class RecordedCommands:
         self._step("sync --frozen" if frozen else "sync")
 
     def running(self) -> list[str]:
-        return ["postgres"] if self.up else []
+        return self.services if self.up else []
 
     def has_containers(self, service: str) -> bool:
         return self.up
@@ -373,6 +374,26 @@ def test_services_that_need_no_containers_run_after_the_move_when_the_stack_did(
     assert not _compose(root).exists()
 
 
+def test_observatory_is_added_where_a_stack_has_it_only_when_asked(root: Path) -> None:
+    commands = RecordedCommands(root, up=True)
+    commands.service, commands.processes = None, True
+    commands.services = ["postgres", "observatory"]
+    record = _record(root)
+    StackMove(root, commands, exec_service="runner").move(record, EDIT, replace=False, local=False)
+    assert commands.steps[-2:] == [
+        "services add observatory --no-start [new packages]",
+        f"{START} [new packages]",
+    ]
+
+
+def test_a_failed_move_keeps_why(root: Path) -> None:
+    with pytest.raises(StackMoveError):
+        _move(root, RecordedCommands(root, fail_at="build"))
+    (kept,) = moves(root)
+    assert (kept.status, kept.error) == ("failed", "build broke")
+    assert kept.finished_at
+
+
 def test_only_images_with_the_projects_packages_are_built(
     root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -380,8 +401,10 @@ def test_only_images_with_the_projects_packages_are_built(
         "worker": {"build": {"context": "."}},
         "web": {"build": {"context": "."}, "image": "published:1"},
         "store": {"image": "store:1"},
+        "api": {"build": {"context": "."}, "profiles": ["api"]},
         "extra": {"build": {"context": "."}, "profiles": ["extra"]},
     }
+    (root / "phlo.yaml").write_text("services: {api: {enabled: true}}\n")
     _compose(root).write_text(json.dumps({"services": services}))
     commands = ProjectCommands(root, "uv")
     built: list[str] = []
@@ -393,4 +416,4 @@ def test_only_images_with_the_projects_packages_are_built(
     monkeypatch.setattr(commands._stack, "build", build)
     with pytest.raises(StackMoveError, match="no space left"):
         commands.build()
-    assert built == ["worker"]
+    assert built == ["worker", "api"]

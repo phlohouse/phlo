@@ -1,17 +1,17 @@
 /** Which phlo this lakehouse runs, what a newer one would change, and how upgrades went. */
 import * as React from 'react'
-import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { CommandLine } from '@/components/activity/command-line'
 import { PageTitle } from '@/components/activity/panel'
 import { HostProgress } from '@/components/host/change-dialog'
 import { GoingOn } from '@/components/host/going-on'
+import { HowItWent } from '@/components/host/how-it-went'
 import { NotSeen, SeenBefore } from '@/components/host/not-seen'
 import { UpgradeDialog } from '@/components/host/upgrade-changes'
 import { PlanDetails } from '@/components/host/upgrade-plan'
 import { PageBody, PageHeader } from '@/components/phlo/page'
 import { EmptyState, PageSkeleton } from '@/components/phlo/states'
-import { Dot } from '@/components/phlo/status'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Heading } from '@/components/ui/heading'
 import { Notice, Said } from '@/components/ui/notice'
 import { SidePanel, SideSection } from '@/components/ui/side'
@@ -24,13 +24,14 @@ import { useHostJob } from '@/lib/use-host-job'
 import { useRefresh } from '@/lib/use-refresh'
 import type { UpgradeAsk } from '@/components/host/upgrade-changes'
 import type { Column } from '@/components/ui/table'
+import type { Env } from '@/lib/data/types'
 import type {
   Upgrade,
   UpgradePlan,
   UpgradesLook,
 } from '@/lib/data/api/upgrades'
 
-export const Route = createFileRoute('/_app/upgrades')({
+export const Route = createFileRoute('/_app/upgrades/')({
   loaderDeps: ({ search }) => ({ env: search.env }),
   loader: async ({ deps: { env } }) => {
     const [look, host] = await Promise.all([
@@ -59,7 +60,7 @@ function UpgradesPage() {
       <PageHeader
         crumbs={[{ label: 'Lakehouse', to: '/services' }]}
         title="Upgrades"
-        actions={<LookAgain look={look} search={search} />}
+        actions={<Actions look={look} search={search} env={env} />}
       />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
         <PageBody className="lg:px-8 lg:py-7">
@@ -96,14 +97,32 @@ function UpgradesPage() {
 
 type Asked = ReturnType<typeof useHostJob>
 
-function LookAgain({
+function Actions({
   look,
   search,
+  env,
 }: {
   look: UpgradesLook | null
   search: Asked
+  env: Env
 }) {
-  if (!look?.result || look.result.not_possible) return null
+  if (!look) return null
+  return (
+    <>
+      <Link
+        to="/upgrades/move"
+        search={{ env }}
+        className={buttonVariants({ variant: 'outline' })}
+      >
+        Move to another stack
+      </Link>
+      <LookAgain look={look} search={search} />
+    </>
+  )
+}
+
+function LookAgain({ look, search }: { look: UpgradesLook; search: Asked }) {
+  if (!look.result || look.result.not_possible) return null
   const { plan } = look.result
   return (
     <Button
@@ -201,7 +220,7 @@ function columns(
       head: 'How it went',
       phone: 'line',
       wrap: true,
-      cell: (upgrade) => <HowItWent upgrade={upgrade} />,
+      cell: (upgrade) => <HowItWent outcome={outcome(upgrade)} />,
     },
     {
       key: 'back',
@@ -219,23 +238,6 @@ function columns(
         ) : null,
     },
   ]
-}
-
-function HowItWent({ upgrade }: { upgrade: Upgrade }) {
-  const { words, tone, more } = outcome(upgrade)
-  return (
-    <span className="flex items-baseline gap-2">
-      <Dot tone={tone} />
-      <span className="min-w-0">
-        {words}
-        {more ? (
-          <span className="block text-[12.5px] [overflow-wrap:anywhere] whitespace-pre-line text-muted-foreground">
-            {more}
-          </span>
-        ) : null}
-      </span>
-    </span>
-  )
 }
 
 /** What to know before pressing the button, and the button. */

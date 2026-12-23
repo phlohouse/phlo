@@ -4,12 +4,16 @@ One command moves a project between a puddle, a pond and a lake, in any directio
 
 The examples move a project to a lake. Use `puddle` or `pond` in the same place to move to one of those.
 
+Administrators can also do this in Observatory: open **Lakehouse**, then **Upgrades**, then **Move to another stack**. The page shows what would be different on each stack and which SQL to change, and has the button to move and to go back. It needs [Phlo's helper](monitor-and-debug.md#restart-a-service-from-the-browser) on the lakehouse's computer.
+
 ## Before you start
 
 - The project folder has a `uv.lock` file. If not, run `uv sync`.
 - Docker is running. You need it unless neither stack uses it.
 - There is enough free disk space for a second copy of your tables.
 - `phlo dev` and `phlo worker` are stopped, if you run either yourself.
+
+To see all three stacks and what each would take, run `uv run phlo migrate stacks`. It changes nothing.
 
 ## 1. Check your SQL
 
@@ -62,7 +66,7 @@ What runs your loads (DBOS, Dagster or Airflow) and what builds your models (Phl
 | Where each load stopped, so the next one continues from there | |
 | Secrets | |
 | Runs in `phlo logs` | |
-| Observatory, if you [added it to a puddle](run-a-puddle-or-pond.md#add-observatory-to-a-puddle) | What Observatory keeps for itself: incidents, query history and settings |
+| Observatory, also to a puddle, where it is [an extra](run-a-puddle-or-pond.md#add-observatory-to-a-puddle) | What Observatory keeps for itself: incidents, query history and settings |
 
 ## Go back
 
