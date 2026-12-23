@@ -685,6 +685,7 @@ def test_a_reused_queue_entry_runs_only_the_cheap_lanes(tmp_path) -> None:
         "ducklake-stack",
         "lived-in-project",
         "live-packages",
+        "platform-support",
         "scale-benchmark",
         "transform-stack",
         "wap-matrix",
