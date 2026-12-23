@@ -25,6 +25,7 @@ from typing import Any
 import click
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
+from phlo.cli.commands.services.apply import bring_up, regenerate, stack
 from phlo.cli.contract import PhloCommand
 from phlo.cli.output import json_envelope
 from phlo.connect.model import ConnectEndpoint, fill_secrets
@@ -249,47 +250,9 @@ _DONE = {
 }
 
 
-def _regenerate(config: dict[str, Any]) -> bool:
-    """Regenerate the stack's Compose files; False when the stack was never set up."""
-    from phlo.cli.commands.services.utils import _regenerate_compose, get_phlo_dir
-    from phlo.plugins.discovery.services import ServiceDiscovery
-
-    phlo_dir = get_phlo_dir()
-    if not (phlo_dir / "docker-compose.yml").is_file():
-        return False
-    _regenerate_compose(ServiceDiscovery(), config, phlo_dir)
-    return True
-
-
-def _stack():
-    from phlo.secret_rotation import RotationStack
-    from phlo.upgrade.engine import subprocess_runner
-
-    return RotationStack(Path.cwd(), subprocess_runner)
-
-
-def _bring_up(services: list[str], *, output_json: bool, new: bool = False) -> None:
-    """Recreate running ``services``, or start ``new`` ones with what they depend on."""
-    from phlo.secret_rotation import RotationError
-
-    stack = _stack()
-    if not output_json:
-        click.echo(f"{'Starting' if new else 'Recreating'} {', '.join(services)}...")
-    try:
-        if new:
-            stack.start(services)
-        else:
-            stack.recreate(services)
-    except RotationError as exc:
-        raise click.ClickException(str(exc)) from exc
-    unhealthy = stack.wait_healthy(services, 300)
-    if unhealthy:
-        raise click.ClickException(f"{', '.join(unhealthy)} did not become healthy")
-
-
 def _never_started(services: Mapping[str, Mapping[str, Any]], names: Sequence[str]) -> list[str]:
     """What ``names`` depend on that has no container yet, setup jobs included."""
-    stack = _stack()
+    compose = stack()
     pending, seen = list(names), set(names)
     while pending:
         needs = (services.get(pending.pop()) or {}).get("depends_on") or ()
@@ -297,7 +260,7 @@ def _never_started(services: Mapping[str, Mapping[str, Any]], names: Sequence[st
             if name not in seen:
                 seen.add(name)
                 pending.append(name)
-    return sorted(seen - set(stack.created_services()))
+    return sorted(seen - set(compose.created_services()))
 
 
 def _apply_reader(config: dict[str, Any], *, restart: bool, output_json: bool) -> None:
@@ -309,7 +272,7 @@ def _apply_reader(config: dict[str, Any], *, restart: bool, output_json: bool) -
     from phlo.connect.context import load_context
     from phlo.plugins.compose.query_auth import IDENTITIES_CONFIG
 
-    if not _regenerate(config):
+    if not regenerate(config):
         return
     context = load_context(Path.cwd())
     engines = sorted(
@@ -320,7 +283,7 @@ def _apply_reader(config: dict[str, Any], *, restart: bool, output_json: bool) -
             for item in body.get("configs") or []
         )
     )
-    running = [name for name in engines if name in _stack().running_services()]
+    running = [name for name in engines if name in stack().running_services()]
     if not running:
         return
     if not restart:
@@ -331,8 +294,8 @@ def _apply_reader(config: dict[str, Any], *, restart: bool, output_json: bool) -
         # The stack was set up again since it started (query sign-in was just
         # turned on, say): bring all of it up to date, or the engine starts
         # without its certificates and speaks HTTPS to services still on HTTP.
-        _bring_up(sorted(_stack().running_services()), output_json=output_json, new=True)
-    _bring_up(running, output_json=output_json)
+        bring_up(sorted(stack().running_services()), output_json=output_json, new=True)
+    bring_up(running, output_json=output_json)
 
 
 def _apply_catalog(
@@ -345,9 +308,9 @@ def _apply_catalog(
     from phlo.connect.context import load_context
     from phlo.secret_rotation import RotationError
 
-    if not _regenerate(config):
+    if not regenerate(config):
         return
-    running = _stack().running_services()
+    running = stack().running_services()
     if not running:
         return
     services = load_context(Path.cwd()).services
@@ -358,10 +321,10 @@ def _apply_catalog(
         return
     if enable:
         if added:
-            _bring_up(added, output_json=output_json, new=True)
+            bring_up(added, output_json=output_json, new=True)
         return
     try:
-        _stack().remove_orphans(sorted(running)[0])
+        stack().remove_orphans(sorted(running)[0])
     except RotationError as exc:
         raise click.ClickException(str(exc)) from exc
 

@@ -1,5 +1,5 @@
 name: clickstack
-description: ClickStack all-in-one observability backend
+description: Keeps logs, traces and metrics of the lakehouse
 category: observability
 default: false
 profile: observability

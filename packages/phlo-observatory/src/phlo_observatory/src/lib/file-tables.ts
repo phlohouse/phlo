@@ -204,6 +204,18 @@ export const scheduleWords = (cron: string) =>
   schedules.find((schedule) => schedule.value === cron)?.label ??
   `At ${cron} (as a cron schedule)`
 
+const usualWaits = [24, 48, 24 * 7, 24 * 31]
+
+/** The waits to choose from, with the one it has now. */
+export const waits = (now: number | null) =>
+  now === null || usualWaits.includes(now)
+    ? usualWaits
+    : [...usualWaits, now].sort((a, b) => a - b)
+
+export const waitWords = (hours: number) =>
+  ({ 24: 'A day', 48: '2 days', 168: 'A week', 744: 'A month' })[hours] ??
+  (hours % 24 ? `${hours} hours` : `${hours / 24} days`)
+
 type Row = Record<string, unknown>
 export type Question = {
   id: string

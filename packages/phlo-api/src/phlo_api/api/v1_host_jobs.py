@@ -1,0 +1,191 @@
+"""What a page asks the project's host to do, and how it went.
+
+A service cannot restart itself, let alone upgrade, so the API writes the request
+down and the helper process on the host runs it (:mod:`phlo.hostjobs`). Only an
+administrator may ask or look, and only for what is on the list there.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import re
+from datetime import UTC, datetime, timedelta
+from typing import Any, Literal
+
+from fastapi import APIRouter, Query, Request
+from phlo.alerts import ALERTS_REFERENCE, alerts_setting
+from phlo.hostjobs import store, usage
+from phlo.hostjobs.kinds import UnknownHostJob, kind_of
+from pydantic import AwareDatetime, Field
+
+from phlo_api.api.operation_controls import (
+    audit_operation,
+    enforce_rate_limit,
+    project_root,
+    require_scope,
+)
+from phlo_api.errors import ConflictError, NotFoundError, UnprocessableInputError
+from phlo_api.v1_contract import WireModel
+
+router = APIRouter(tags=["v1 host jobs"])
+
+_ID = re.compile(r"[0-9a-f]{32}")
+_SEEN_WITHIN = timedelta(minutes=2)
+
+
+class HostHelper(WireModel):
+    # Whether the process on the host takes requests now.
+    running: bool
+    version: str | None
+
+
+class HostJob(WireModel):
+    id: str
+    kind: str
+    title: str
+    details: dict[str, Any]
+    asked_by: str
+    asked_at: datetime
+    state: Literal["waiting", "running", "done", "failed", "refused", "interrupted"]
+    started_at: datetime | None
+    finished_at: datetime | None
+    # Why it did not work, in the command's own words.
+    said: str | None
+    result: Any
+
+
+class HostJobs(WireModel):
+    helper: HostHelper
+    items: list[HostJob]
+
+
+class HostJobWithLines(HostJob):
+    # The end of what the command printed.
+    lines: list[str]
+
+
+class ServiceUsage(WireModel):
+    service: str
+    running: bool
+    about: str | None
+    since: AwareDatetime | None
+    memory_bytes: int | None
+    memory_limit_bytes: int | None
+
+
+class HostServices(WireModel):
+    # Nothing yet when the helper has only just been asked to look, or is not there.
+    seen_at: AwareDatetime | None
+    items: list[ServiceUsage]
+
+
+class Alerts(WireModel):
+    on: bool
+    # Where they go, without what is secret in it. Known when they were turned on from here.
+    to: str | None
+    # phlo.yaml has a setting of its own, which these pages leave alone.
+    by_hand: bool
+
+
+class NewHostJob(WireModel):
+    kind: str = Field(min_length=1, max_length=64)
+    details: dict[str, Any] = Field(default_factory=dict)
+
+
+def _wire(job: store.Job) -> dict[str, Any]:
+    try:
+        title = kind_of(job.kind).title
+    except UnknownHostJob:
+        title = job.kind
+    return {**job.model_dump(), "title": title}
+
+
+@router.get("/host-services", response_model=HostServices)
+async def v1_host_services(request: Request) -> dict[str, Any]:
+    """How long each service has been up and the memory it uses.
+
+    The host reads this only while someone looks, so the first answer can be empty.
+    """
+    require_scope(request, "lakehouse:read")
+    root = project_root()
+    await asyncio.to_thread(usage.someone_looks, root)
+    seen = await asyncio.to_thread(usage.last_seen, root)
+    if seen is None or datetime.now(UTC) - seen.seen_at > _SEEN_WITHIN:
+        return {"seen_at": None, "items": []}
+    return {"seen_at": seen.seen_at, "items": [item.model_dump() for item in seen.services]}
+
+
+@router.get("/alerts", response_model=Alerts)
+async def v1_alerts(request: Request) -> dict[str, Any]:
+    """Whether phlo tells someone when something goes wrong, and where."""
+    require_scope(request, "admin")
+    root = project_root()
+    setting = await asyncio.to_thread(alerts_setting, root)
+    by_hand = setting is not None and setting.to != [ALERTS_REFERENCE]
+    done = await asyncio.to_thread(store.latest, root, "alerts.on", "done")
+    result = done.result if done and isinstance(done.result, dict) else {}
+    label = result.get("label")
+    return {
+        "on": setting is not None,
+        "by_hand": by_hand,
+        "to": label if setting is not None and not by_hand and isinstance(label, str) else None,
+    }
+
+
+@router.get("/host-jobs", response_model=HostJobs)
+async def v1_host_jobs(
+    request: Request, limit: int = Query(default=20, ge=1, le=100)
+) -> dict[str, Any]:
+    """Whether the host takes requests, and what it did lately."""
+    require_scope(request, "admin")
+    root = project_root()
+    state, jobs = await asyncio.gather(
+        asyncio.to_thread(store.helper_state, root), asyncio.to_thread(store.recent, root, limit)
+    )
+    return {
+        "helper": {
+            "running": bool(state and state.is_there),
+            "version": state.version if state else None,
+        },
+        "items": [_wire(job) for job in jobs],
+    }
+
+
+@router.post("/host-jobs", response_model=HostJob, status_code=202)
+async def v1_host_job_ask(request: Request, body: NewHostJob) -> dict[str, Any]:
+    """Ask the host for something on the list. It starts within a second or so."""
+    auth = require_scope(request, "admin")
+    enforce_rate_limit(auth["subject"], "host_jobs.ask")
+    root = project_root()
+    state = await asyncio.to_thread(store.helper_state, root)
+    if state is None or not state.is_there:
+        # Kept, it would run whenever the helper comes back, long after anyone expects it.
+        raise ConflictError(
+            "Nothing on the lakehouse's computer is taking requests. "
+            "Run `phlo helper start` there, then try again."
+        )
+    try:
+        job = await asyncio.to_thread(store.ask, root, body.kind, body.details, auth["subject"])
+    except UnknownHostJob as exc:
+        raise UnprocessableInputError(str(exc)) from exc
+    audit_operation(
+        operation=f"host_jobs.{job.kind}",
+        target=job.id,
+        dry_run=False,
+        auth=auth,
+        payload=job.details,
+    )
+    return _wire(job)
+
+
+@router.get("/host-jobs/{job_id}", response_model=HostJobWithLines)
+async def v1_host_job(
+    request: Request, job_id: str, last: int = Query(default=200, ge=1, le=2000)
+) -> dict[str, Any]:
+    """One request: how it is going, and what the command says."""
+    require_scope(request, "admin")
+    root = project_root()
+    job = await asyncio.to_thread(store.find, root, job_id) if _ID.fullmatch(job_id) else None
+    if job is None:
+        raise NotFoundError("There is no such request.")
+    return {**_wire(job), "lines": await asyncio.to_thread(store.lines, root, job.id, last)}

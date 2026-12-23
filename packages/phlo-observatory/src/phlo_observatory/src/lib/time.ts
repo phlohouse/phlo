@@ -70,3 +70,12 @@ export function span(seconds: number) {
   const rest = minutes % 60
   return `${Math.floor(minutes / 60)} h${rest ? ` ${rest} min` : ''}`
 }
+
+/** 40 s, 12 min, 5 h, 3 days: how long something has been going on, roughly. */
+export function lasting(since: string, now: string) {
+  const seconds = Math.max(0, (Date.parse(now) - Date.parse(since)) / 1000)
+  if (seconds < 90) return `${Math.round(seconds)} s`
+  if (seconds < 90 * 60) return `${Math.round(seconds / 60)} min`
+  const hours = Math.round(seconds / 3600)
+  return hours < 48 ? `${hours} h` : `${Math.round(hours / 24)} days`
+}

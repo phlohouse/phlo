@@ -1,6 +1,6 @@
 # Persistent, reloadable code location shared by the webserver and daemon.
 name: dagster-code
-description: Dagster workflow code server
+description: Reads your project and does the work of its pipelines
 category: orchestration
 default: true
 # Part of the stack only while Dagster is the active orchestrator.

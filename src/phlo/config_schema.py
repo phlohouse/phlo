@@ -1085,6 +1085,9 @@ class ProjectConfig(BaseModel):
     # means no table-level retention is configured here.
     retention: dict[str, RetentionRuleConfig] = Field(default_factory=dict)
 
+    # The process on this machine that restarts and changes services when Observatory
+    # asks; false keeps it off, and those pages then show the command instead.
+    helper: bool = Field(default=True, strict=True)
     # Opt-in alerting; absent means phlo sends no alerts.
     alerts: AlertsConfig | None = None
     # Opt-in external secret manager; absent keeps secrets in the project.

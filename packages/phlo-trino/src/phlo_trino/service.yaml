@@ -1,5 +1,5 @@
 name: trino
-description: Distributed SQL query engine for the data lake
+description: Answers questions about your tables
 category: core
 default: true
 

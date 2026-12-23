@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -10,7 +11,9 @@ from pydantic import ValidationError
 from phlo.operations.csv_table import (
     CsvTable,
     CsvTableError,
+    contract_path,
     contract_text,
+    files_late,
     read_contract,
     read_csv_table,
     row_digest,
@@ -204,3 +207,22 @@ def test_an_empty_folder_does_not_empty_the_table(tmp_path) -> None:
     (tmp_path / "inbox/orders").mkdir(parents=True)
     with pytest.raises(CsvTableError, match="no rows to load. Nothing was saved"):
         rows_to_load(tmp_path, _spec())
+
+
+def test_files_are_late_only_when_someone_expects_them(tmp_path) -> None:
+    _put(tmp_path, "one.csv", "1,GB,5,01/02/2026,")
+    saved = tmp_path / "inbox/orders/one.csv"
+    now = datetime.fromtimestamp(saved.stat().st_mtime, UTC) + timedelta(hours=25)
+    assert files_late(tmp_path, _spec(), now) is None
+    assert files_late(tmp_path, _spec(expect_within_hours=48), now) is None
+    late = files_late(tmp_path, _spec(expect_within_hours=24), now)
+    assert late is not None
+    assert late.has_files and now - late.since == timedelta(hours=25)
+
+
+def test_a_table_without_files_is_late_from_when_it_was_described(tmp_path) -> None:
+    contract = tmp_path / contract_path("orders")
+    contract.parent.mkdir(parents=True)
+    contract.write_text(contract_text(_spec(expect_within_hours=1)))
+    late = files_late(tmp_path, read_contract(contract), datetime.now(UTC) + timedelta(hours=2))
+    assert late is not None and not late.has_files

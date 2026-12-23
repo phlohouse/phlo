@@ -7,6 +7,7 @@ import itertools
 import json
 import threading
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Any
 
 import httpx
@@ -78,7 +79,9 @@ def client(monkeypatch):
         nessie_events, "project_env_value", lambda name: "http://nessie:19120/api/v2"
     )
     monkeypatch.setattr(
-        v1.ServiceDiscovery, "discover", lambda self: {"trino": object(), "dagster": object()}
+        v1.ServiceDiscovery,
+        "discover",
+        lambda self: dict.fromkeys(("trino", "dagster"), SimpleNamespace(description="")),
     )
     auth = AuthPrincipal(
         subject="alice", principal_type="user", email="alice@example.org", groups=("operator",)
@@ -220,6 +223,7 @@ def test_identity_and_environment_scoped_services(client):
             "reason": "no_environment_binding",
             "detail": None,
             "health_origin": None,
+            "about": None,
         }
         assert urls[-1] == f"http://nessie:19120/api/v2/trees/{ref}"
         assert ("service.read", f"env={env}", env) in decisions
@@ -527,7 +531,6 @@ def test_recent_runs_require_ref_even_with_matching_location(client, monkeypatch
 def test_overview_inventory_excludes_uncorrelated_legacy_history_before_validation(
     client, monkeypatch
 ):
-    from types import SimpleNamespace
 
     from phlo_api import incidents
 

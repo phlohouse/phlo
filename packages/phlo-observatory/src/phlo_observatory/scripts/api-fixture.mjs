@@ -1049,6 +1049,24 @@ export function startApiFixture({
         dagster_location: 'fixture-location',
         nessie_ref: ref,
       },
+      '/api/v1/host-jobs': {
+        helper: { running: true, version: '0.20.0' },
+        items: [],
+      },
+      '/api/v1/host-services': {
+        seen_at: '2026-10-19T11:00:00Z',
+        items: [
+          {
+            service: 'warehouse',
+            running: true,
+            about: 'Answers queries on your tables',
+            since: '2026-10-19T09:00:00Z',
+            memory_bytes: 2147483648,
+            memory_limit_bytes: 4294967296,
+          },
+        ],
+      },
+      '/api/v1/alerts': { on: false, to: null, by_hand: false },
       '/api/v1/sources': {
         ...page,
         items: [

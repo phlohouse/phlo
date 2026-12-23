@@ -1,5 +1,5 @@
 name: dbos-worker
-description: phlo worker; runs the project's assets and schedules on DBOS inside the stack
+description: Runs your pipelines on time
 category: orchestration
 # DBOS needs no container when the project's data is on this machine. A project
 # whose catalogue and query engine are services enables this one

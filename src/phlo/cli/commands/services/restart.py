@@ -11,6 +11,7 @@ from pathlib import Path
 import click
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
+from phlo.cli.commands.helper import start_with_services
 from phlo.cli.commands.services.common import (
     default_compose_profiles,
     default_compose_service_names,
@@ -208,6 +209,8 @@ def restart_cmd(
 
     result = run_compose(cmd, check=False, capture_output=False)
     if result.returncode == 0:
+        if not services_list:
+            start_with_services(Path.cwd(), targets)
         # Compose returns once the containers exist, before their services answer.
         _wait_for_services_ready(
             backend=select_project_container_backend(cli_backend=backend_name),

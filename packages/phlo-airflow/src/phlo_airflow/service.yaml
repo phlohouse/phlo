@@ -1,5 +1,5 @@
 name: airflow
-description: Apache Airflow API server and UI, running the project's assets as DAGs
+description: Runs your pipelines on time (Airflow)
 category: orchestration
 # Opt-in orchestrator: `phlo init --orchestrator airflow` installs it in place of Dagster.
 default: true

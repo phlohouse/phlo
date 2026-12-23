@@ -297,6 +297,7 @@ class TrinoCompiler(GovernanceCompiler):
             ("admin.read", "admin"),
             ("admin.manage", "admin"),
             ("admin.manage", "package"),
+            ("admin.manage", "host"),
             ("settings.read", "settings"),
             ("settings.manage", "settings"),
             ("object.write", "object"),

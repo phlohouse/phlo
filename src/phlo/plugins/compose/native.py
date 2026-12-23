@@ -8,6 +8,7 @@ Used for running phlo-api and Observatory natively.
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import re
 import shutil
@@ -31,6 +32,19 @@ from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDefinition
 
 logger = get_logger(__name__)
+
+NATIVE_STATE_FILE = "native-processes.json"
+
+
+def native_state_path(project_root: Path) -> Path:
+    """Where a project keeps which of its services are processes here."""
+    return project_root / ".phlo" / NATIVE_STATE_FILE
+
+
+def read_native_state(project_root: Path) -> dict[str, dict]:
+    """The services that were started as processes; empty when none were."""
+    path = native_state_path(project_root)
+    return (json.loads(path.read_text(encoding="utf-8")) or {}) if path.exists() else {}
 
 
 @dataclass

@@ -2,7 +2,7 @@
 # .phlo/audit/trino. Opt-in: phlo adds it beside trino only when phlo.yaml has a
 # trino.audit_log block (see phlo_trino.audit). Nothing else uses it.
 name: trino-audit
-description: Query audit log sink for Trino and the read-only preview Trino
+description: Writes down every question Trino is asked
 category: core
 default: false
 companion_of:

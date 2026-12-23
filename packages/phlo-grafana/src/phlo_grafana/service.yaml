@@ -1,5 +1,5 @@
 name: grafana
-description: Metrics visualization and dashboards
+description: Dashboards about the lakehouse itself
 category: observability
 default: false
 profile: observability

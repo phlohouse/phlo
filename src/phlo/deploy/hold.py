@@ -19,10 +19,10 @@ from collections.abc import Generator
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import IO
 
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
+from phlo.process_lock import hold_lock, lock_file, lock_is_free
 
 logger = get_logger(__name__)
 
@@ -87,40 +87,16 @@ def lift_hold(root: Path) -> None:
     (root / DEPLOY_DIR / _HOLD).unlink(missing_ok=True)
 
 
-def _lock(handle: IO[str]) -> bool:
-    """Take a file's lock without waiting; it ends with the process."""
-    if os.name == "nt":
-        import msvcrt
-
-        # Past the text, which others read while the file is locked.
-        handle.seek(1_000_000)
-        try:
-            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-        except OSError:
-            return False
-        return True
-    import fcntl
-
-    try:
-        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        return False
-    return True
-
-
 @contextlib.contextmanager
 def only_deploy(root: Path) -> Generator[bool]:
     """Be the project's only deploy; yields False when another one is at work."""
-    with (deploy_dir(root) / _LOCK).open("a+", encoding="utf-8") as handle:
-        yield _lock(handle)
+    with hold_lock(deploy_dir(root) / _LOCK) as mine:
+        yield mine
 
 
 def deploy_at_work(root: Path) -> bool:
     """Whether a deploy process is alive (a hold without one was left behind)."""
-    if not (root / DEPLOY_DIR / _LOCK).exists():
-        return False
-    with only_deploy(root) as free:
-        return not free
+    return not lock_is_free(root / DEPLOY_DIR / _LOCK)
 
 
 @contextlib.contextmanager
@@ -135,7 +111,7 @@ def starting_runs(root: Path, what: str) -> Generator[None]:
         try:
             handle.write(what)
             handle.flush()
-            _lock(handle)
+            lock_file(handle)
             # Looked for after taking the lock, as a deploy places its hold before it
             # looks for locks: one of the two always sees the other.
             hold = current_hold(root)
@@ -168,7 +144,7 @@ def running_commands(root: Path) -> list[str]:
     for path in sorted((root / DEPLOY_DIR / _LAUNCHES).glob("*.txt")):
         try:
             with path.open("a+", encoding="utf-8") as handle:
-                gone = _lock(handle)
+                gone = lock_file(handle)
                 handle.seek(0)
                 what = handle.read().strip()
         except FileNotFoundError:

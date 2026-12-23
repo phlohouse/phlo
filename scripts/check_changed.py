@@ -142,7 +142,8 @@ def hook_commands(paths: set[str], root: Path = select_ci.ROOT) -> list[list[str
     files = sorted(path for path in paths if (root / path).is_file())
     if not files:
         return []
-    command = ["make", "prek-files", f"FILES={shlex.join(files)}"]
+    # make reads a dollar sign, as in `$table.keep.tsx`, as the start of a variable.
+    command = ["make", "prek-files", f"FILES={shlex.join(files)}".replace("$", "$$")]
     # This hook runs in a container.
     if shutil.which("docker") is None and any("Dockerfile" in path for path in files):
         print("Docker is not here, so only CI lints the Dockerfiles.", flush=True)
