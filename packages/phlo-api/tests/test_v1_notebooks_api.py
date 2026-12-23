@@ -477,7 +477,7 @@ class _SlowStartLauncher(notebook_gateway.SameUserLauncher):
 
 @pytest.mark.timeout(120)
 def test_a_kernel_slower_than_the_first_heartbeat_still_starts(kernel_dir):
-    """A busy host (macOS CI) can miss the first heartbeat; that is not a dead kernel."""
+    """A busy host can miss the first heartbeat; that is not a dead kernel."""
     pytest.importorskip("jupyter_client")
     pytest.importorskip("ipykernel")
     import asyncio
