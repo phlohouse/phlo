@@ -477,6 +477,150 @@
       "decision": "Maintainer decision 2026-12-22 (ADR 0140): each stack starts on its own SQL engine.",
       "without_deprecation": true,
       "changed_in": "0.21.0"
+    },
+    {
+      "surface": "http",
+      "subject": "GET /api/v1/transform/models/{model_id}/drafts",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "POST /api/v1/changes",
+      "decision": "A model is changed through /api/v1/changes, which every engine can try, put live and undo (ADR 0147). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "GET /api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "POST /api/v1/changes",
+      "decision": "A model is changed through /api/v1/changes, which every engine can try, put live and undo (ADR 0147). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "GET /api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/compare",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "POST /api/v1/changes",
+      "decision": "A model is changed through /api/v1/changes, which every engine can try, put live and undo (ADR 0147). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "GET /api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "POST /api/v1/changes",
+      "decision": "A model is changed through /api/v1/changes, which every engine can try, put live and undo (ADR 0147). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "GET /api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions/{execution_id}",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "POST /api/v1/changes",
+      "decision": "A model is changed through /api/v1/changes, which every engine can try, put live and undo (ADR 0147). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "GET /api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions/{execution_id}/preview",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "POST /api/v1/changes",
+      "decision": "A model is changed through /api/v1/changes, which every engine can try, put live and undo (ADR 0147). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "GET /api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/handoff",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "POST /api/v1/changes",
+      "decision": "A model is changed through /api/v1/changes, which every engine can try, put live and undo (ADR 0147). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "POST /api/v1/notebooks/promote",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "POST /api/v1/changes/new-model",
+      "decision": "A model is changed through /api/v1/changes, which every engine can try, put live and undo (ADR 0147). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "POST /api/v1/transform/models/{model_id}/drafts",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "POST /api/v1/changes",
+      "decision": "A model is changed through /api/v1/changes, which every engine can try, put live and undo (ADR 0147). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "POST /api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/archive",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "POST /api/v1/changes",
+      "decision": "A model is changed through /api/v1/changes, which every engine can try, put live and undo (ADR 0147). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "POST /api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/compile",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "POST /api/v1/changes",
+      "decision": "A model is changed through /api/v1/changes, which every engine can try, put live and undo (ADR 0147). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "POST /api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "POST /api/v1/changes",
+      "decision": "A model is changed through /api/v1/changes, which every engine can try, put live and undo (ADR 0147). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "POST /api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions/{execution_id}/archive",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "POST /api/v1/changes",
+      "decision": "A model is changed through /api/v1/changes, which every engine can try, put live and undo (ADR 0147). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "POST /api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions/{execution_id}/reclaim",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "POST /api/v1/changes",
+      "decision": "A model is changed through /api/v1/changes, which every engine can try, put live and undo (ADR 0147). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "POST /api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/executions/{execution_id}/reconcile",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "POST /api/v1/changes",
+      "decision": "A model is changed through /api/v1/changes, which every engine can try, put live and undo (ADR 0147). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "POST /api/v1/transform/models/{model_id}/drafts/{draft_id}/{revision}/reclaim",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "POST /api/v1/changes",
+      "decision": "A model is changed through /api/v1/changes, which every engine can try, put live and undo (ADR 0147). Pre-1.0 with no users outside the maintainer, so the older way went outright.",
+      "without_deprecation": true
     }
   ]
 }

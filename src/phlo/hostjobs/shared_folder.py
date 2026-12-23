@@ -17,7 +17,7 @@ _NO_LINKS = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK
 
 @contextlib.contextmanager
 def held_folder(root: Path, relative: Path) -> Generator[tuple[Path, int | None]]:
-    """``relative`` under ``root``, held open so that nobody can swap it for another.
+    """Hold ``relative`` under ``root`` open, so that nobody can swap it for another.
 
     Gives the path to put before a file's name, and the folder to open it in.
     Raises ``OSError`` when a part of the way there is a link.
