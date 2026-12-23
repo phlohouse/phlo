@@ -896,6 +896,8 @@ def test_what_the_recorder_saw_shows_services_the_api_cannot_ask_about(monkeypat
     # Another stack's services are not this one's, and an old look says nothing about now.
     other = target.model_copy(update={"compose_project": "elsewhere"})
     assert v1._recorded_service_snapshots(other) == {}
+    unbound = target.model_copy(update={"compose_project": None})
+    assert v1._recorded_service_snapshots(unbound) == {}
     record(datetime.now(UTC) - timedelta(minutes=10))
     stale = v1._recorded_service_snapshots(target)
     assert {item.status for item in stale.values()} == {"unknown"}

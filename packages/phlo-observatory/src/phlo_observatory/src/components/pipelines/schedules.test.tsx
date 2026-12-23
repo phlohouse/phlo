@@ -19,6 +19,7 @@ const nightly: JobSchedule = {
   cron: '0 2 * * *',
   timezone: 'Europe/London',
   assets: [],
+  other_assets: [],
 }
 const automation: JobSchedule = {
   id: 'cron_sensor',
@@ -36,6 +37,7 @@ const automation: JobSchedule = {
     },
     { asset_id: 'dlt_orders', cron: null, timezone: null, condition: 'eager' },
   ],
+  other_assets: [],
 }
 
 describe('job schedules', () => {
@@ -59,6 +61,14 @@ describe('job schedules', () => {
   it('names every asset that pausing an automation stops', () => {
     expect(scheduleConfirmation(automation, 'dev')).toBe(
       'I confirm pausing the automatic runs of 2 assets in dev: dlt_events, dlt_orders.',
+    )
+    expect(
+      scheduleConfirmation(
+        { ...automation, other_assets: ['dlt_hourly'] },
+        'dev',
+      ),
+    ).toBe(
+      'I confirm pausing the automatic runs of 3 assets in dev: dlt_events, dlt_orders, dlt_hourly.',
     )
     expect(scheduleActionLabel(automation)).toBe('Pause automatic runs')
     expect(scheduleConfirmation(nightly, 'dev')).toBe(
