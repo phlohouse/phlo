@@ -5,13 +5,13 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-import yaml
+from phlo.yaml_reader import load_yaml
 
 
 @lru_cache(maxsize=256)
 def _read_yaml(path: Path, mtime_ns: int) -> dict[str, Any]:
     with path.open(encoding="utf-8") as file_handle:
-        data = yaml.safe_load(file_handle)
+        data = load_yaml(file_handle)
     if not isinstance(data, dict):
         raise ValueError(f"Service definition must be a mapping: {path}")
     return data

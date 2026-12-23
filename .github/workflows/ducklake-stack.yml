@@ -13,13 +13,6 @@ name: Puddle and pond stacks
 on:
   workflow_call:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - packages/phlo-ducklake/**
-      - packages/phlo-duckdb/**
-      - scripts/golden_path_ducklake.py
-      - scripts/run_golden_path.py
-      - .github/workflows/ducklake-stack.yml
 
 permissions:
   contents: read

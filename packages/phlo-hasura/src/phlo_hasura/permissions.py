@@ -20,7 +20,9 @@ import json
 from pathlib import Path
 from typing import Any
 
+import yaml
 from phlo.logging import get_logger
+from phlo.yaml_reader import load_yaml
 
 from phlo_hasura.client import HasuraClient, HasuraConflictError
 
@@ -70,13 +72,8 @@ class HasuraPermissionManager:
                 return json.load(f)
 
         elif config_path.suffix in [".yaml", ".yml"]:
-            try:
-                import yaml
-            except ImportError as err:
-                raise ImportError("PyYAML required for YAML config files") from err
-
             with config_path.open() as f:
-                return yaml.safe_load(f) or {}
+                return load_yaml(f) or {}
 
         else:
             raise ValueError(f"Unsupported config format: {config_path.suffix}")
@@ -279,11 +276,6 @@ class HasuraPermissionManager:
                 json.dump(config, f, indent=2)
 
         elif format == "yaml":
-            try:
-                import yaml
-            except ImportError as err:
-                raise ImportError("PyYAML required for YAML format") from err
-
             with output_path.open("w") as f:
                 yaml.dump(config, f, default_flow_style=False, sort_keys=False)
 

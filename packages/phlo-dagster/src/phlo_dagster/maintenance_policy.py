@@ -145,14 +145,14 @@ def load_policies(path: str | Path) -> list[NamespacePolicy]:
               snapshot_count_gt: 10
     """
     try:
-        import yaml
+        from phlo.yaml_reader import load_yaml
     except Exception as exc:  # noqa: BLE001 - runtime guidance for optional dependency
         raise RuntimeError(
             "Policy loading requires PyYAML. Install phlo-dagster[policies] or pyyaml."
         ) from exc
 
     policy_path = Path(path)
-    data = yaml.safe_load(policy_path.read_text())
+    data = load_yaml(policy_path.read_text())
     policies: list[NamespacePolicy] = []
 
     for entry in (data or {}).get("policies", []):

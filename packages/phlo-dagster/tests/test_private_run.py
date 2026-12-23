@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import json
-import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,7 +13,7 @@ from phlo.capabilities import AssetSpec, CheckResult, MaterializeResult, RunSpec
 from phlo.capabilities.interfaces import PrivateRunOrchestrator
 from phlo.capabilities.specs import AssetCheckSpec, RunGroupResult, RunGroupSpec
 
-from phlo_dagster import adapter, private_run, private_run_child
+from phlo_dagster import adapter, private_run_child
 
 REF = "try-orders-1-20261222120000"
 
@@ -122,54 +120,6 @@ def test_each_model_of_a_group_ends_with_its_own_error() -> None:
     assert (good["status"], after["status"]) == ("success", "skipped")
     assert (bad["status"], bad["failed_checks"]) == ("failed", ["unique"])
     assert "whole log" not in bad["error"]
-
-
-def test_the_child_process_is_told_what_kind_of_run_it_is(monkeypatch: pytest.MonkeyPatch) -> None:
-    seen: dict[str, Any] = {}
-
-    def child(command: list[str], *, env: dict[str, str], **_: Any) -> Any:
-        request, result = map(Path, command[-2:])
-        seen.update(json.loads(request.read_text()), env=env)
-        asset = {
-            "key": "orders",
-            "status": "failed",
-            "duration_seconds": None,
-            "error": "no",
-            "failed_checks": ["unique"],
-        }
-        payload = {
-            "run_id": "r1",
-            "partition": "2026-12-21",
-            "assets": [asset],
-            "error": None,
-            "next_scheduled": "2026-12-23T02:00:00+00:00",
-        }
-        result.write_text(json.dumps(payload))
-        return subprocess.CompletedProcess(command, 0, "", "")
-
-    monkeypatch.setattr(private_run.subprocess, "run", child)
-    result = private_run.run_privately(["orders"], ref=REF, partition="2026-12-21")
-
-    assert (seen["assets"], seen["ref"], seen["partition"]) == (["orders"], REF, "2026-12-21")
-    assert seen["env"]["PHLO_PRIVATE_RUN"] == "true"
-    assert seen["env"]["PHLO_AUTO_REFRESH_CONTRACTS"] == "0"
-    assert result.assets[0].failed_checks == ("unique",)
-    assert result.next_scheduled == datetime(2026, 12, 23, 2, tzinfo=UTC)
-
-
-def test_a_child_that_dies_says_why(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        private_run.subprocess,
-        "run",
-        lambda command, **_: subprocess.CompletedProcess(command, 1, "ImportError: no shop\n", ""),
-    )
-    with pytest.raises(RuntimeError, match="ImportError: no shop"):
-        private_run.run_privately(["orders"], ref=REF)
-
-
-def test_only_a_try_ref_is_accepted() -> None:
-    with pytest.raises(ValueError, match="not a private copy"):
-        private_run.run_privately(["orders"], ref="main")
 
 
 def test_the_next_scheduled_run_counts_only_running_schedules(

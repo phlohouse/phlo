@@ -8,10 +8,10 @@ hard error, so an image is never silently built without what a package needs.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
-from importlib.metadata import entry_points
 from pathlib import Path
 from typing import Any
 
+from phlo.installed_packages import entry_points
 from phlo.plugins.base.image_build import (
     IMAGE_BUILD_ENTRY_POINT_GROUP,
     RUNTIME_MARKER,

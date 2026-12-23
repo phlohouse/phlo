@@ -137,11 +137,10 @@ def switch_config(
     """
     import copy
 
-    import yaml
-
     from phlo.config.yaml_blocks import render_changes
+    from phlo.yaml_reader import load_yaml
 
-    config = yaml.safe_load(config_text) or {}
+    config = load_yaml(config_text) or {}
     changed = copy.deepcopy(config)
     capabilities = changed.setdefault("capabilities", {})
     capabilities["defaults"] = _switched(

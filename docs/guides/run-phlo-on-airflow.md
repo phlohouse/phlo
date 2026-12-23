@@ -62,7 +62,7 @@ uv run phlo materialize --select group:shop --partition-range 2026-12-01..2026-1
 uv run phlo status
 ```
 
-Assets run one after another, in the order they depend on each other. Without `--partition`, the latest complete day is loaded. You can also select by `kind:<kind>` or `tag:<key>=<value>`.
+Assets run one after another, in the order they depend on each other. Without `--partition`, the latest complete day is loaded. You can also select by `kind:<kind>` or `tag:<key>=<value>`, or use `'*'` for every asset.
 
 A failed run prints the cause:
 

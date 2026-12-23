@@ -55,10 +55,9 @@ from typing import Any
 import dagster as dg
 import phlo.telemetry as phlo_observe
 from phlo._correlation import resolve_project_identity
-from phlo.capabilities.asset_roles import supports_private_run
 from phlo.capabilities.interfaces import PrivateRunResult
 from phlo.capabilities.load_history import AssetLoad
-from phlo.capabilities.refs import is_try_ref, is_wap_ref
+from phlo.capabilities.refs import is_wap_ref
 from phlo.capabilities.runtime import (
     DataInterval,
     RuntimeContext,
@@ -79,7 +78,6 @@ from phlo.capabilities.specs import (
     RunGroupResult,
     RunGroupSpec,
 )
-from phlo.config.process import get_process_settings
 from phlo.exceptions import PhloConfigError
 from phlo.hooks.step_try import step_try_scope
 from phlo.logging import get_logger, setup_logging
@@ -91,6 +89,7 @@ from phlo.orchestrators.execution import (
     run_asset_function,
     run_group_function,
     verify_isolated_write,
+    verify_private_run,
 )
 from phlo.orchestrators.wap.launch import bind_wap_audit
 from phlo.plugins.base import OrchestratorAdapterPlugin, PluginMetadata
@@ -916,22 +915,11 @@ def _asset_runtime(context: dg.AssetExecutionContext, spec: AssetSpec) -> Dagste
     )
     from phlo.infrastructure import load_wap_config
 
-    if is_try_ref(runtime_ref_from_tags(runtime.tags)):
-        # A try is never published, so nothing about promotion or approval
-        # applies. The asset must keep to the run's ref, or it would write live.
-        # A run tag is anyone's to set, so the ref alone does not make a try:
-        # only the process that phlo starts for one says it is.
-        if not get_process_settings().phlo_private_run:
-            raise dg.Failure(
-                description=f"{spec.key} can build on a private copy only through `phlo try run`",
-                allow_retries=False,
-            )
-        if not supports_private_run(spec):
-            raise dg.Failure(
-                description=f"{spec.key} cannot run on a private copy of the lake",
-                allow_retries=False,
-            )
-        return runtime
+    try:
+        if verify_private_run(spec, runtime_ref_from_tags(runtime.tags)):
+            return runtime
+    except PhloConfigError as refused:
+        raise dg.Failure(description=str(refused), allow_retries=False) from refused
 
     isolated = _verify_isolated_write(runtime, spec)
     staged = not isolated and bool(

@@ -33,12 +33,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 from phlo.config import project_secrets as store
 from phlo.plugins.discovery._service_definition import SecretRotation
 from phlo.runs.recorder import Asked
 from phlo.upgrade.engine import CommandResult, ComposeStack, subprocess_runner
+from phlo.yaml_reader import load_yaml
 
 PREVIOUS_PREFIX = store.ROTATION_PREVIOUS_PREFIX
 JOURNAL = Path(".phlo") / "state" / "secret-rotation.json"
@@ -109,7 +108,7 @@ def installed_services(root: Path) -> list[Any]:
     compose = root / ".phlo" / "docker-compose.yml"
     if not compose.is_file():
         raise RotationError("No .phlo/docker-compose.yml here. Run `phlo services init` first.")
-    loaded = yaml.safe_load(compose.read_text(encoding="utf-8")) or {}
+    loaded = load_yaml(compose.read_text(encoding="utf-8")) or {}
     names = set((loaded.get("services") or {}) if isinstance(loaded, dict) else {})
     discovery = ServiceDiscovery()
     known = discovery.discover()
@@ -117,9 +116,7 @@ def installed_services(root: Path) -> list[Any]:
     from phlo.plugins.compose.query_auth import declare_project_user_secrets
 
     config_file = root / "phlo.yaml"
-    config = (
-        yaml.safe_load(config_file.read_text(encoding="utf-8")) if config_file.is_file() else {}
-    )
+    config = load_yaml(config_file.read_text(encoding="utf-8")) if config_file.is_file() else {}
     try:
         # Project query users' passwords rotate with the engines that check them.
         services = declare_project_user_secrets(

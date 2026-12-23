@@ -41,6 +41,7 @@ from phlo.sql_portability import (
     sql_files,
     validate_dialect,
 )
+from phlo.yaml_reader import load_yaml
 
 _SKIP_DIRS = frozenset(
     {
@@ -142,7 +143,7 @@ class AdoptReport:
 
 def _load_yaml(path: Path) -> Any:
     try:
-        return yaml.safe_load(path.read_text(encoding="utf-8"))
+        return load_yaml(path.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError) as exc:
         raise AdoptError(f"Cannot read {path}: {exc}") from exc
 
@@ -188,7 +189,7 @@ def detect_source_dialect(
         return None
     for path in _profile_files(project, os.environ if env is None else env):
         try:
-            profiles = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+            profiles = load_yaml(path.read_text(encoding="utf-8")) or {}
         except (OSError, yaml.YAMLError):
             continue
         entry = profiles.get(profile) if isinstance(profiles, dict) else None
@@ -442,7 +443,7 @@ def _edit_yaml_file(
     text = path.read_text(encoding="utf-8")
     try:
         root = yaml.compose(text)
-        original = yaml.safe_load(text)
+        original = load_yaml(text)
     except yaml.YAMLError:
         return 0, True
     if root is None:
@@ -474,7 +475,7 @@ def _edit_yaml_file(
     updated = _apply_edits(text, edits, inserts)
     kept = True
     try:
-        if yaml.safe_load(updated) != expected:
+        if load_yaml(updated) != expected:
             raise ValueError("edit changed more than asked")
     except (yaml.YAMLError, ValueError):
         updated = yaml.safe_dump(expected, sort_keys=False)
@@ -547,7 +548,7 @@ def project_hook_issues(
     issues = _hook_issues(dict(config), read=read, write=write, source="dbt_project.yml")
     for path in _yaml_paths(project, config):
         try:
-            document = yaml.safe_load(path.read_text(encoding="utf-8"))
+            document = load_yaml(path.read_text(encoding="utf-8"))
         except (OSError, yaml.YAMLError):
             issues.append(
                 PortabilityIssue(
@@ -612,7 +613,7 @@ def _source_tables(project: Path, config: Mapping[str, Any]) -> list[str]:
     tables: list[str] = []
     for path in _yaml_paths(project, config):
         try:
-            document = yaml.safe_load(path.read_text(encoding="utf-8"))
+            document = load_yaml(path.read_text(encoding="utf-8"))
         except (OSError, yaml.YAMLError):
             continue
         sources = document.get("sources") if isinstance(document, dict) else None
@@ -710,7 +711,7 @@ def _property_settings(
     found: dict[str, dict[str, dict[str, Any]]] = {"models": {}, "seeds": {}}
     for path in _yaml_paths(project, config):
         try:
-            document = yaml.safe_load(path.read_text(encoding="utf-8"))
+            document = load_yaml(path.read_text(encoding="utf-8"))
         except (OSError, yaml.YAMLError):
             continue
         for kind in found:
@@ -769,7 +770,7 @@ def _source_tables_by_schema(project: Path, config: Mapping[str, Any]) -> dict[s
     sources: dict[str, set[str]] = {}
     for path in _yaml_paths(project, config):
         try:
-            document = yaml.safe_load(path.read_text(encoding="utf-8"))
+            document = load_yaml(path.read_text(encoding="utf-8"))
         except (OSError, yaml.YAMLError):
             continue
         entries = document.get("sources") if isinstance(document, dict) else None
@@ -821,7 +822,7 @@ def _give_listed_seed_schema(
         text = path.read_text(encoding="utf-8")
         try:
             root = yaml.compose(text)
-            expected = yaml.safe_load(text)
+            expected = load_yaml(text)
         except yaml.YAMLError:
             continue
         seeds = _get(root, "seeds")
@@ -850,7 +851,7 @@ def _give_listed_seed_schema(
                 if isinstance(item, dict) and item.get("name") == name:
                     item["config"] = {**(item.get("config") or {}), "schema": schema}
             try:
-                if yaml.safe_load(updated) != expected:
+                if load_yaml(updated) != expected:
                     return None
             except yaml.YAMLError:
                 return None
@@ -1043,7 +1044,7 @@ def _adapt(
             report.notes.append("dbt_project.yml was rewritten without its comments")
     for path in _yaml_paths(project, config):
         try:
-            document = yaml.safe_load(path.read_text(encoding="utf-8"))
+            document = load_yaml(path.read_text(encoding="utf-8"))
         except (OSError, yaml.YAMLError):
             # Often Jinja in YAML ({% if target.type == ... %}); nothing in it was changed.
             report.notes.append(

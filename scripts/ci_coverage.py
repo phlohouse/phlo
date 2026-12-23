@@ -49,6 +49,13 @@ def _validate_data(path: Path) -> None:
         data.close(force=True)
 
 
+def _validate_plan(directories: list[Path]) -> None:
+    """One plan gives every test file one shard; two plans could leave a file out."""
+    digests = {(directory / "shard-plan.sha256").read_text("utf-8") for directory in directories}
+    if len(digests) != 1:
+        raise ValueError("Workspace shards split the test files differently")
+
+
 def combine(inputs: Path, output: Path, shards: int) -> Path:
     """Write combined data, JSON and JUnit reports only after every producer passes."""
     if shards < 1:
@@ -65,6 +72,7 @@ def combine(inputs: Path, output: Path, shards: int) -> Path:
         directory = inputs / producer
         _validate_results(directory / "results.xml", suite_name, required=producer == "postgres")
         _validate_data(directory / "coverage.data")
+    _validate_plan([inputs / f"workspace-{index}" for index in range(shards)])
 
     output.mkdir(parents=True, exist_ok=True)
     coverage = Coverage(data_file=str(output / ".coverage"))

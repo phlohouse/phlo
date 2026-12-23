@@ -26,6 +26,7 @@ from phlo.infrastructure.config import (
     load_infrastructure_config,
 )
 from phlo.logging import get_logger
+from phlo.yaml_reader import load_yaml
 
 console = Console()
 error_console = Console(stderr=True)
@@ -35,7 +36,7 @@ logger = get_logger(__name__)
 def _load_phlo_yaml(config_path: Path) -> dict:
     try:
         with config_path.open() as f:
-            return yaml.safe_load(f) or {}
+            return load_yaml(f) or {}
     except (OSError, yaml.YAMLError) as exc:
         logger.warning("config_yaml_invalid", path=str(config_path), error=str(exc))
         raise user_error("invalid phlo.yaml", details={"File": config_path, "Error": exc}) from exc

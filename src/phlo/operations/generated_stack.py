@@ -10,29 +10,18 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Mapping
-from importlib.metadata import distributions
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from phlo.installed_packages import installed_phlo_packages
 from phlo.operations.api_runtime import ApiRuntimeDirectory
 
 BASELINE = "upgrade-baseline.json"
 # Provider commands that rewrite a generated file record the rewrite here, so a
 # later upgrade plan still recognises that file as unmodified generated output.
 REWRITES = "upgrade-rewrites.json"
-
-
-def installed_distributions() -> dict[str, str]:
-    return dict(
-        sorted(
-            (dist.metadata["Name"], dist.version)
-            for dist in distributions()
-            if dist.metadata["Name"].lower() == "phlo"
-            or dist.metadata["Name"].lower().startswith("phlo-")
-        )
-    )
 
 
 def digest(content: bytes) -> str:
@@ -101,7 +90,7 @@ def generation_baseline(root: Path, files: list[str]) -> str:
         json.dumps(
             {
                 "files": {name: file_digest(root, name) for name in sorted(files)},
-                "distributions": installed_distributions(),
+                "distributions": installed_phlo_packages(),
             },
             indent=2,
         )

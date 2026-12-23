@@ -1161,8 +1161,13 @@ class SessionQueryEngine(Protocol):
     of naming engines or reading their settings.
     """
 
-    def engine_session(self, *, read_only: bool = False) -> EngineSession:
-        """Return how to open a session; ``read_only`` asks for one that cannot write."""
+    def engine_session(self, *, read_only: bool = False, ref: str | None = None) -> EngineSession:
+        """Return how to open a session; ``read_only`` asks for one that cannot write.
+
+        ``ref`` names a private copy of the lake. The session's ``catalog`` is
+        then the copy, so unqualified names never reach the live tables. An
+        engine without copies (``RefQueryCatalogManager``) refuses it.
+        """
         ...
 
 

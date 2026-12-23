@@ -205,7 +205,7 @@ async def partition_run_config(
     partitioned launch must send what the job's partitioned config yields for
     its partition, as Dagster's own UI and backfills do.
     """
-    import yaml
+    from phlo.yaml_reader import load_yaml
 
     selector: dict[str, Any] = {"pipelineName": job_name}
     if repository_location_name:
@@ -228,7 +228,7 @@ async def partition_run_config(
         raise RuntimeError(
             f"Dagster has no run configuration for partition {partition_key!r} of {job_name}."
         )
-    config = yaml.safe_load(value["yaml"]) or {}
+    config = load_yaml(value["yaml"]) or {}
     if not isinstance(config, dict):
         raise RuntimeError(f"Dagster returned invalid run configuration for {partition_key!r}.")
     return config

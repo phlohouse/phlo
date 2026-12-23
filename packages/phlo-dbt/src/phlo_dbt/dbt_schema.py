@@ -34,10 +34,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-import yaml
 from pandera.api.pandas.model_config import BaseConfig as PanderaConfig
 from pandera.pandas import DataFrameModel, Field
 from phlo.logging import get_logger
+from phlo.yaml_reader import load_yaml
 
 
 class _PhloSchemaConfig(PanderaConfig):
@@ -154,7 +154,7 @@ def dbt_model_to_pandera(
 
     try:
         with yaml_path.open() as f:
-            dbt_config = yaml.safe_load(f)
+            dbt_config = load_yaml(f)
 
         # Find the model in the YAML
         model_config = None

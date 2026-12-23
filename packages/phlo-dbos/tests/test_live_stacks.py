@@ -43,11 +43,29 @@ def _rows(project: LiveProject, sql: str) -> list[dict[str, object]]:
     return project.phlo_json("duckdb", "query", sql)
 
 
+def _try_a_change(project: LiveProject) -> None:
+    """``phlo try`` shows what an edited model would do and leaves the live lake alone."""
+    history = project.phlo_json("status")
+    project.write("transforms/gold/by_name.sql", MODEL.replace("sum(value)", "sum(value) * 2"))
+    try:
+        tried = project.phlo_json("try", "run", "by_name", "--key", "name", timeout=900)["try"]
+    finally:
+        project.write("transforms/gold/by_name.sql", MODEL)
+    assert tried["status"] == "success", tried
+    [table] = tried["comparisons"]
+    assert (table["table"], table["added"], table["removed"]) == ("gold.by_name", 0, 0)
+    assert table["changed"] == len(ROWS)
+    assert _rows(project, "select * from gold.by_name order by name") == ROWS
+    assert project.phlo_json("status") == history
+    project.phlo("try", "discard", tried["name"], "--yes")
+
+
 def test_a_puddle_needs_no_containers() -> None:
     with live_project("puddle", template="csv-batch", stack="puddle", services=False) as project:
         _build(project)
         _build(project)  # Loading a day again replaces it.
         assert _rows(project, "select * from gold.by_name order by name") == ROWS
+        _try_a_change(project)
         assert (project.phlo_dir / "ducklake" / "catalog.sqlite").is_file()
         assert not (project.phlo_dir / "docker-compose.yml").exists()
 
@@ -95,6 +113,10 @@ def test_a_pond_keeps_its_lake_in_postgres_and_seaweedfs(pond: LiveProject) -> N
     files = store.get_file_info(fs.FileSelector("lake/ducklake", recursive=True))
     assert any(info.path.endswith(".parquet") for info in files)
     assert not (pond.phlo_dir / "ducklake").exists()
+
+
+def test_a_model_change_can_be_tried_on_a_pond(pond: LiveProject) -> None:
+    _try_a_change(pond)
 
 
 def test_a_ponds_worker_is_running(pond: LiveProject) -> None:

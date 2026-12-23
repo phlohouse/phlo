@@ -38,6 +38,7 @@ ASSETS = [
         ("kind:dbt", ["orders", "revenue"]),
         ("tag:tier=gold", ["revenue"]),
         ("revenue,raw_orders", ["raw_orders", "revenue"]),
+        ("*", ["raw_orders", "orders", "revenue"]),
     ],
 )
 def test_selection(selection, expected):

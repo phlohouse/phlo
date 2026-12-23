@@ -18,6 +18,7 @@ from phlo.plugins.compose.artifacts import (
     split_host_compose,
 )
 from phlo.plugins.discovery.services import ServiceDiscovery
+from phlo.yaml_reader import load_yaml
 
 _SHARED_FILES = "phlo-runtime"
 
@@ -57,7 +58,7 @@ def _regular_path(path: Path, project: Path) -> None:
 
 def _rewrite_compose(content: str, *, shared: bool = True) -> str:
     try:
-        compose = yaml.safe_load(content)
+        compose = load_yaml(content)
     except yaml.YAMLError as exc:
         raise click.ClickException("Invalid Compose configuration") from exc
     if not isinstance(compose, dict) or not isinstance(compose.get("services"), dict):
@@ -118,7 +119,7 @@ def migrate_cmd(dry_run: bool, includes: tuple[str, ...], output_json: bool = Fa
 
     validate_development_compose_layers(state)
     rewritten = _rewrite_compose(base.read_text())
-    compose, host_compose = split_host_compose(yaml.safe_load(rewritten))
+    compose, host_compose = split_host_compose(load_yaml(rewritten))
     rewritten = "# Phlo shared layout v1\n" + yaml.safe_dump(compose, sort_keys=False)
     moves = _migration_moves(state, project)
     shared = _migration_shared_files(state, project, compose, moves, includes)

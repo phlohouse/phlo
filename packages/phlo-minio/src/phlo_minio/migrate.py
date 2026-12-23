@@ -17,6 +17,7 @@ from phlo.cli.infrastructure.secure_files import write_sensitive_file
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.operations.generated_stack import REWRITES, rewrite_record
 from phlo.plugins.compose.secret_env import wrapped_entrypoint_target
+from phlo.yaml_reader import load_yaml
 
 from phlo_minio.authorization import get_minio_cli_adapter
 
@@ -87,7 +88,7 @@ def _check_layers(base: list[str], path: Path) -> None:
     for index, argument in enumerate(base[:-1]):
         if argument != "-f" or Path(base[index + 1]) == path:
             continue
-        layer = yaml.safe_load(Path(base[index + 1]).read_text()) or {}
+        layer = load_yaml(Path(base[index + 1]).read_text()) or {}
         for name in ("minio", "minio-setup"):
             service = layer.get("services", {}).get(name, {})
             if set(service) & {"image", "build", "user", "command", "entrypoint", "volumes"}:
@@ -114,8 +115,8 @@ def migrate_image(apply: bool) -> None:
     path = phlo_dir / "docker-compose.yml"
     original_bytes = path.read_bytes()
     original = path.read_text(encoding="utf-8")
-    document = yaml.safe_load(original)
-    image = yaml.safe_load(Path(__file__).with_name("service.yaml").read_text())["image"]
+    document = load_yaml(original)
+    image = load_yaml(Path(__file__).with_name("service.yaml").read_text())["image"]
     try:
         _check_layers(base, path)
         effective = json.loads(run_command([*base, "config", "--format", "json"]).stdout)

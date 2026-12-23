@@ -20,6 +20,7 @@ from phlo.cli.infrastructure.command import run_command
 from phlo.config.project import get_enabled_disabled_service_names
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDiscovery
+from phlo.yaml_reader import load_yaml
 
 if TYPE_CHECKING:
     import subprocess
@@ -59,8 +60,10 @@ def load_compose_service_names(compose_file: Path) -> list[str]:
     """Load service names from a docker-compose.yml file."""
     import yaml
 
+    from phlo.yaml_reader import load_yaml
+
     try:
-        config = yaml.safe_load(compose_file.read_text()) or {}
+        config = load_yaml(compose_file.read_text()) or {}
     except (OSError, yaml.YAMLError):
         config = {}
     return list((config.get("services") or {}).keys())
@@ -92,7 +95,7 @@ def run_compose(
 def load_compose_services(compose_file: Path) -> dict[str, Any]:
     """Load the generated Compose services map used by readiness helpers."""
     try:
-        compose = yaml.safe_load(compose_file.read_text()) or {}
+        compose = load_yaml(compose_file.read_text()) or {}
     except (OSError, yaml.YAMLError) as exc:
         raise click.ClickException(
             f"Failed to read readiness contract from {compose_file}: {exc}"
@@ -178,7 +181,7 @@ def load_service_state_names(project_root: Path) -> tuple[set[str], set[str]]:
         return set(), set()
 
     try:
-        config = yaml.safe_load(config_file.read_text()) or {}
+        config = load_yaml(config_file.read_text()) or {}
     except (OSError, yaml.YAMLError):
         logger.warning(
             "services_start_config_read_failed",

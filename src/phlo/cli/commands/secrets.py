@@ -258,9 +258,9 @@ def _compose_reads_plaintext_file(phlo_dir: Path) -> bool:
     compose = phlo_dir / "docker-compose.yml"
     if not compose.is_file():
         return False
-    import yaml
+    from phlo.yaml_reader import load_yaml
 
-    loaded = yaml.safe_load(compose.read_text(encoding="utf-8")) or {}
+    loaded = load_yaml(compose.read_text(encoding="utf-8")) or {}
     definitions = loaded.get("secrets") if isinstance(loaded, dict) else None
     if not isinstance(definitions, dict):
         return False
@@ -326,7 +326,7 @@ def secrets_decrypt(output_json: bool) -> None:
 
 
 def _parse_options(options: tuple[str, ...]) -> dict[str, object]:
-    import yaml
+    from phlo.yaml_reader import load_yaml
 
     settings: dict[str, object] = {}
     for option in options:
@@ -335,7 +335,7 @@ def _parse_options(options: tuple[str, ...]) -> dict[str, object]:
         if not sep or not key or key == "provider":
             raise click.BadParameter(f"{option!r} is not KEY=VALUE", param_hint="--set")
         # YAML scalars, so numbers and booleans keep their type in phlo.yaml.
-        parsed = yaml.safe_load(value) if value.strip() else ""
+        parsed = load_yaml(value) if value.strip() else ""
         settings[key] = parsed if isinstance(parsed, str | int | float | bool) else value
     return settings
 

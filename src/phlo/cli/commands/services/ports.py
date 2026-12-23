@@ -30,6 +30,7 @@ from phlo.config.tls import tls_enabled
 from phlo.logging import get_logger
 from phlo.plugins.discovery._service_definition import ServicePort, ServicePortRangeError
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
+from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 
@@ -529,7 +530,7 @@ def ports_cmd(output_json: bool, show_all: bool, backend_name: str | None):
     if config_file.exists():
         try:
             with config_file.open() as f:
-                existing_config = yaml.safe_load(f) or {}
+                existing_config = load_yaml(f) or {}
         except (OSError, yaml.YAMLError) as exc:
             logger.error("config_read_failed", exc_info=True)
             raise click.ClickException(f"Failed to read {config_file}.") from exc

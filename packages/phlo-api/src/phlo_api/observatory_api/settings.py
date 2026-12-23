@@ -45,6 +45,7 @@ from phlo.plugins.observatory_settings import (
     operational_environment_target,
     operational_schedule_slot,
 )
+from phlo.yaml_reader import load_yaml
 from pydantic import BaseModel
 
 from phlo_api.api.authorization import check_admin_manage, check_admin_read
@@ -238,7 +239,7 @@ def get_operational_maintenance_windows(env: str) -> list[dict[str, str]] | None
         get_process_settings().get("PHLO_MAINTENANCE_POLICY_PATH", "maintenance_policy.yaml")
     )
     try:
-        payload = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        payload = load_yaml(path.read_text(encoding="utf-8")) or {}
         policies = payload.get("policies")
         if not isinstance(policies, list) or not any(
             isinstance(policy, dict)

@@ -173,7 +173,8 @@ def _init_project(run: GoldenPathRun) -> None:
     pyproject = (run.project_dir / "pyproject.toml").read_text(encoding="utf-8")
     _expect(",transform]" in pyproject, "phlo init did not add the phlo[transform] extra")
 
-    log_step(f"Step 2: Install phlo[{_stack(run)['extra']},transform] from this checkout")
+    extras = ",".join((*_stack(run)["extras"], "transform"))
+    log_step(f"Step 2: Install phlo[{extras}] from this checkout")
     run.project_python = _setup_venv(run)
 
     log_step("Step 3: Initialize services (the images copy the pinned engine in)")
@@ -349,7 +350,29 @@ def _run_pipeline(run: GoldenPathRun) -> None:
     _expect(rows == expected, f"{DAILY} after {SECOND_PARTITION}: {rows}, expected {expected}")
     log_success(f"{DAILY} holds both days, each built by its own partition run")
 
+    _try_a_change(run, env)
     _backup_and_restore(run, env)
+
+
+def _try_a_change(run: GoldenPathRun, env: str) -> None:
+    """``phlo try`` says what an edited model would change, and changes nothing live."""
+    log_step(f"Step 11: Try a change to {MART} on a private copy")
+    _write_summary(run.project_dir, factor=" * 3")
+    tried = run.phlo(
+        ["try", "run", "events_summary", "--key", "name", "--json"],
+        timeout=1500,
+        stream_output=False,
+    )
+    _write_summary(run.project_dir, factor="")
+    outcome = json.loads(tried.stdout)["data"]["try"]
+    [mart] = [table for table in outcome["comparisons"] if table["table"] == MART]
+    found = (mart["added"], mart["removed"], mart["changed"], mart["changed_columns"])
+    expected = (0, 0, len(EXPECTED_MART), {"total_value": len(EXPECTED_MART)})
+    _expect(found == expected, f"the try found {found}, expected {expected}")
+    rows = _mart_rows(run, env)
+    _expect(rows == EXPECTED_MART, f"the try changed the live {MART}: {rows}")
+    run.phlo(["try", "discard", outcome["name"], "--yes"], timeout=600)
+    log_success("The try compared both versions and left the live mart alone")
 
 
 def _backup_and_restore(run: GoldenPathRun, env: str) -> None:
@@ -359,7 +382,7 @@ def _backup_and_restore(run: GoldenPathRun, env: str) -> None:
     the old table back, and the engine must rebuild it again: had its state
     stayed at the newer version, it would skip the model as up to date.
     """
-    log_step("Step 11: Back up, change the mart, restore, rebuild")
+    log_step("Step 12: Back up, change the mart, restore, rebuild")
     created = run.phlo(
         ["backup", "create", "--reason", "golden-path", "--json"], timeout=1800, stream_output=False
     )

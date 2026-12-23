@@ -17,6 +17,7 @@ from typing import Any
 
 import phlo.telemetry as phlo_observe
 from phlo.capabilities.refs import is_wap_ref
+from phlo.capabilities.runtime import runtime_ref_from_tags
 from phlo.capabilities.specs import (
     AssetCheckSpec,
     AssetSpec,
@@ -31,6 +32,7 @@ from phlo.orchestrators.execution import (
     run_asset_function,
     run_group_function,
     verify_isolated_write,
+    verify_private_run,
 )
 from phlo.orchestrators.results import (
     NOT_BLOCKING,
@@ -97,6 +99,8 @@ def _gate_run(spec: AssetSpec, runtime: AirflowRuntime) -> None:
     it); outside WAP, an ``approve=True`` asset is refused because its write
     would publish directly.
     """
+    if verify_private_run(spec, runtime_ref_from_tags(runtime.tags)):
+        return
     isolated = verify_isolated_write(spec, runtime.tags)
     if not isolated and _staged(runtime):
         from phlo.orchestrators.wap.launch import verify_wap_execution
@@ -181,7 +185,6 @@ def _record_writes(runtime: AirflowRuntime, summary: Mapping[str, Any]) -> None:
     if outlet_events is None:
         return
     from airflow.sdk import Asset
-    from phlo.capabilities.runtime import runtime_ref_from_tags
 
     ref = runtime_ref_from_tags(runtime.tags)
     for write in summary.get("materializations") or []:

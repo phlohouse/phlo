@@ -14,6 +14,7 @@ from pathlib import Path
 import yaml
 from phlo.config.env import resolve_project_root
 from phlo.config.project import get_environment_targets, load_project_config
+from phlo.yaml_reader import load_yaml
 from pydantic import BaseModel, ConfigDict, Field
 
 from phlo_trino.access_control import merge_table_rules, preview_table_rules
@@ -186,7 +187,7 @@ def _write_bundle(
         "secrets/healthcheck.curl",
         f'cacert = "/etc/trino/secrets/ca.pem"\nuser = {json.dumps(f"phlo_api_preview_{first}:{passwords[first]}")}\n',
     )
-    image = yaml.safe_load((package / "service.yaml").read_text(encoding="utf-8"))["image"]
+    image = load_yaml((package / "service.yaml").read_text(encoding="utf-8"))["image"]
     compose = {
         "services": {
             "trino-preview-init": {

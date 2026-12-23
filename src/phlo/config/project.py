@@ -27,6 +27,7 @@ from phlo.config_schema import (
     validate_environment_targets,
 )
 from phlo.logging_context import get_logger
+from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 
@@ -140,7 +141,7 @@ def load_project_model(project_root: Path) -> ProjectConfig:
 
     try:
         with config_path.open(encoding="utf-8") as f:
-            project_config = yaml.safe_load(f)
+            project_config = load_yaml(f)
     except yaml.YAMLError as exc:
         logger.error("invalid_phlo_yaml", path=str(config_path), error=str(exc))
         raise ProjectConfigError("phlo.yaml contains invalid YAML") from exc

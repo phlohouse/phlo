@@ -33,6 +33,7 @@ from phlo.cli.output import (
 from phlo.config.yaml_blocks import render_changes
 from phlo.logging import get_logger
 from phlo.plugins.discovery.services import ServiceDiscovery
+from phlo.yaml_reader import load_yaml
 
 logger = get_logger(__name__)
 
@@ -90,7 +91,7 @@ def remove_cmd(service_name: str, keep_running: bool, yes: bool, output_json: bo
     if config_file.exists():
         try:
             with config_file.open() as f:
-                config = yaml.safe_load(f) or {}
+                config = load_yaml(f) or {}
         except yaml.YAMLError as exc:
             raise user_error(
                 "invalid phlo.yaml",

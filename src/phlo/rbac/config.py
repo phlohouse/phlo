@@ -14,9 +14,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 from phlo.rbac.models import CanonicalRBAC, PoliciesConfig, RolesConfig
+from phlo.yaml_reader import load_yaml
 
 
 class RBACConfigLoader:
@@ -47,7 +46,7 @@ class RBACConfigLoader:
             raise FileNotFoundError(f"Roles config not found: {path}")
 
         with path.open() as f:
-            data = yaml.safe_load(f) or {}
+            data = load_yaml(f) or {}
 
         try:
             return RolesConfig.from_dict(data)
@@ -67,7 +66,7 @@ class RBACConfigLoader:
             raise FileNotFoundError(f"Policies config not found: {path}")
 
         with path.open() as f:
-            data = yaml.safe_load(f) or {}
+            data = load_yaml(f) or {}
 
         try:
             return PoliciesConfig.from_dict(data)
@@ -108,10 +107,10 @@ class RBACConfigLoader:
         content: dict[str, Any] = {}
         if roles_path.exists():
             with roles_path.open() as f:
-                content["roles"] = yaml.safe_load(f) or {}
+                content["roles"] = load_yaml(f) or {}
         if policies_path.exists():
             with policies_path.open() as f:
-                content["policies"] = yaml.safe_load(f) or {}
+                content["policies"] = load_yaml(f) or {}
 
         # Hashes the raw parsed YAML, not the canonical projection built by
         # CanonicalRBAC.from_configs: two files yielding the same canonical model

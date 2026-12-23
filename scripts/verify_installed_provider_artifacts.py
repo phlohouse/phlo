@@ -394,17 +394,40 @@ def select_buildable_services(
     return [service for family in list(families.values())[start:stop] for service in family]
 
 
-def tag_prebuilt_images(compose: dict[str, Any], prebuilt: list[str]) -> frozenset[str]:
-    """Give each ``SERVICE=IMAGE`` image the name Compose uses and return those names."""
+def tag_prebuilt_images(
+    compose: dict[str, Any], prebuilt: list[str], *, consumer: Path, repo_root: Path
+) -> frozenset[str]:
+    """Use each ``SERVICE=IMAGE=CONTEXT`` image that Compose would build identically.
+
+    An image counts only if the installed packages wrote the same build files as the
+    checkout's ``CONTEXT``, which the image was built from. Any other service is built.
+    """
     names = set()
     for entry in prebuilt:
-        service, separator, image = entry.partition("=")
-        name = ((compose.get("services") or {}).get(service) or {}).get("image")
-        if not separator or not image or not name:
-            raise ValueError(f"--prebuilt-image needs a rendered SERVICE=IMAGE, not {entry!r}")
-        subprocess.run(["docker", "tag", image, name], check=True)
-        names.add(name)
+        service, _, rest = entry.partition("=")
+        image, _, context = rest.partition("=")
+        config = (compose.get("services") or {}).get(service) or {}
+        name = config.get("image")
+        if not image or not context or not name:
+            raise ValueError(
+                f"--prebuilt-image needs a rendered SERVICE=IMAGE=CONTEXT, not {entry!r}"
+            )
+        if same_build_files(config.get("build"), consumer / ".phlo", repo_root / context):
+            subprocess.run(["docker", "tag", image, name], check=True)
+            names.add(name)
     return frozenset(names)
+
+
+def same_build_files(build: Any, compose_dir: Path, source: Path) -> bool:
+    """Whether a build without options of its own reads only files equal to ``source``'s."""
+    if not isinstance(build, dict) or not build.keys() <= {"context", "dockerfile"}:
+        return False
+    context = compose_dir / str(build.get("context", "."))
+    files = [path.relative_to(context) for path in context.rglob("*") if path.is_file()]
+    return Path(str(build.get("dockerfile", "Dockerfile"))) in files and all(
+        (source / path).is_file() and (source / path).read_bytes() == (context / path).read_bytes()
+        for path in files
+    )
 
 
 def build_shard(
@@ -424,6 +447,16 @@ def build_shard(
     command = installed_compose_command(environment=environment, consumer=consumer, env=env)
 
     def build(name: str, config: dict[str, Any]) -> dict[str, Any]:
+        if config.get("image") in prebuilt:
+            return {
+                "service": name,
+                "build": config["build"],
+                "status": "passed",
+                "detail": "built earlier in this job from identical files",
+                "stdout": "",
+                "stderr": "",
+                "elapsed_seconds": 0.0,
+            }
         started = monotonic()
         completed = subprocess.run(
             [*command, "build", name],
@@ -584,7 +617,12 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
             {"service": name, "image": value.get("image"), "build": value.get("build")}
             for name, value in (compose.get("services") or {}).items()
         ]
-        prebuilt = tag_prebuilt_images(compose, getattr(args, "prebuilt_image", None) or [])
+        prebuilt = tag_prebuilt_images(
+            compose,
+            getattr(args, "prebuilt_image", None) or [],
+            consumer=consumer,
+            repo_root=repo_root,
+        )
         builds = (
             build_shard(
                 compose,
@@ -658,8 +696,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--prebuilt-image",
         action="append",
-        metavar="SERVICE=IMAGE",
-        help="Start this image, already built from the checkout, for a service of another shard",
+        metavar="SERVICE=IMAGE=CONTEXT",
+        help="Use this image, already built from the checkout's CONTEXT, when the installed "
+        "packages would build the service from the same files",
     )
     parser.add_argument("--keep-temp", action="store_true")
     args = parser.parse_args(argv)

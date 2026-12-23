@@ -227,6 +227,7 @@ collide.
 | `PHLO_TRANSFORM_DUCKDB_PATH` | DuckDB database file for local runs. |
 | `PHLO_TRANSFORM_TRINO_ENDPOINT` | Trino endpoint override. |
 | `PHLO_TRANSFORM_TRINO_USER` / `_PASSWORD` / `_CATALOG` / `_SCHEMA` | Trino connection overrides. |
+| `PHLO_STATE_URL` | Where the engine remembers what it built: a SQLite file or a `postgresql://` address. A file in the project when unset. |
 | `PHLO_TRANSFORM_JOBS` | Maximum concurrent model builds. |
 | `PHLO_TRANSFORM_GROUP_EXECUTION` | Group compatible workspace assets, `true` by default; `false` retains legacy per-model Dagster ops. |
 | `PHLO_TRANSFORM_ASSET_KEY` | `leaf` (default) or `logical`. |

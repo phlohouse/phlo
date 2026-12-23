@@ -22,6 +22,7 @@ from phlo.config.layout import project_env_paths
 from phlo.config.process_base import ProjectRootProcessSettings
 from phlo.config.project_secrets import project_env_layers
 from phlo.config.source_cache import per_environment
+from phlo.yaml_reader import load_yaml
 
 # Per-context project root, consulted by resolve_project_root when callers
 # pass no explicit root. A ContextVar keeps nested settings construction
@@ -105,7 +106,7 @@ def parse_project_config_env(path: Path) -> dict[str, str]:
 def _parse_config_env(path: Path, _mtime_ns: int, _size: int) -> dict[str, str]:
     """Parse the file as it was at that time and size; every settings object asks for it."""
     try:
-        config = yaml.safe_load(path.read_text()) or {}
+        config = load_yaml(path.read_text()) or {}
     except (OSError, yaml.YAMLError):
         # An unreadable or malformed phlo.yaml counts as "no env block"
         # rather than a load failure.

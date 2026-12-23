@@ -54,9 +54,12 @@ _ENDED = {"success": "success", "failed": "failure", "cancelled": "canceled"}
 
 
 def enabled() -> bool:
-    """Whether this project stages its runs."""
+    """Whether this project stages its runs. A run on a private copy is never published."""
+    from phlo.config.process import get_process_settings
     from phlo.infrastructure import load_wap_config
 
+    if get_process_settings().phlo_private_run:
+        return False
     return bool(load_wap_config().enabled)
 
 
