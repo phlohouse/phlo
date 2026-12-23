@@ -67,12 +67,15 @@ def recorder(tmp_path: Path, monkeypatch):
     clear_config_cache()
     clear_capabilities("alert_destination")
     clear_capabilities("alert_source")
+    # The sensor alerts on every late table, also one another test registered.
+    clear_capabilities("asset")
     destination = Recorder()
     register_capability(
         "alert_destination", AlertDestinationSpec(name="hook", provider=destination)
     )
     yield destination
     clear_capabilities("alert_destination")
+    clear_capabilities("asset")
     clear_config_cache()
 
 

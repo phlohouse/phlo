@@ -323,7 +323,8 @@ def test_a_failure_outside_any_table_stops_every_table_of_the_run(lakehouse) -> 
 def test_runs_are_counted_in_the_hour_they_started(lakehouse) -> None:
     http, house = lakehouse
     # In the first, partial, clock hour of the day before now.
-    house.ran("old", "shop_0", 24 * 60 - 0.2)
+    since_import = (datetime.now(UTC) - NOW).total_seconds() / 60
+    house.ran("old", "shop_0", 24 * 60 - 1 - since_import)
     house.ran("new", "shop_1", 0)
     found = _get(http, "run-activity")
     start = datetime.fromisoformat(found["buckets_since"])
