@@ -24,7 +24,7 @@ Because the files and the format are open, more than one program can use the sam
 
 ## An example from the shop
 
-You can measure the difference between a lake and a lakehouse. The shop in the [Learn course](../learn/index.md) keeps its sales in a folder with nine Parquet files. Count the rows twice, first as a lake and then as a lakehouse:
+You can measure the difference between a lake and a lakehouse. The shop in the [course](../learn/index.md) keeps its sales in a folder with nine Parquet files. Count the rows twice, first as a lake and then as a lakehouse:
 
 ```bash
 uv run phlo duckdb query "select count(*) from read_parquet('.phlo/ducklake/data/gold/fct_sales/*.parquet')"

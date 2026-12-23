@@ -18,7 +18,7 @@ When the rules change, you change the SQL and build the table again from the raw
 
 ## An example from the shop
 
-On 4 March, the shop in the [Learn course](../learn/index.md) sells for 999.50. A week later the owner says that orders which were sent back should not count.
+On 4 March, the shop in the [course](../learn/index.md) sells for 999.50. A week later the owner says that orders which were sent back should not count.
 
 **With ETL**, the program added up the day before it stored it. The table has one row: 4 March, 999.50. How much of that came back? The table cannot say. You have to fetch the old orders again, if the shop still has them.
 
@@ -56,6 +56,6 @@ Sometimes the finished table has to go back to a tool that people work in, such 
 
 ## Related
 
-- [Ingest data](../guides/ingest-data.md)
+- [Write a load in Python](../guides/ingest-data.md)
 - [Transform with dbt](../guides/transform-with-dbt.md)
 - [Bronze, silver and gold](bronze-silver-and-gold.md) for how to arrange the tables

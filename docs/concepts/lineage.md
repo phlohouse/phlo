@@ -11,7 +11,7 @@ A number in a report looks wrong. Where does it come from? You want to change a 
 
 ## An example from the shop
 
-One night, the shop in the [Learn course](../learn/index.md) gets an item with a quantity of -1, and the load refuses it. Go downstream from that load, and you have the list of what cannot be built:
+One night, the shop in the [course](../learn/index.md) gets an item with a quantity of -1, and the load refuses it. Go downstream from that load, and you have the list of what cannot be built:
 
 ```text
 dlt_order_items            failed

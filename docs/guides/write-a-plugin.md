@@ -2,11 +2,11 @@
 
 A plugin is a Python package that adds something to Phlo. This guide makes one that adds a service: a container that starts and stops together with the others. The first part gets a plugin working. The rest covers what a plugin needs before other people use it.
 
-If you only want to load data from somewhere new, you do not need a plugin. Write an asset: see [Ingest data](ingest-data.md).
+If you only want to load data from somewhere new, you do not need a plugin. Write an asset: see [Write a load in Python](ingest-data.md).
 
 ## Before you start
 
-- You have a Phlo project: see [Build your first pipeline](../getting-started/first-pipeline.md).
+- You have a Phlo project. If you have none, [create one](../getting-started/first-pipeline.md#create-the-project).
 - You know Python, and you have written a Docker Compose file before.
 - There is a Docker image for the program you want to add. This guide uses a made-up database called MyDB.
 

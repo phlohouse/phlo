@@ -24,7 +24,7 @@ That sounds wasteful, but it gives you three things:
 
 ## An example from the shop
 
-`fct_sales`, the sales table of the shop in the [Learn course](../learn/index.md), is a folder with nine Parquet files. Count the rows in all nine, and then count the rows in the table:
+`fct_sales`, the sales table of the shop in the [course](../learn/index.md), is a folder with nine Parquet files. Count the rows in all nine, and then count the rows in the table:
 
 ```bash
 uv run phlo duckdb query "select count(*) from read_parquet('.phlo/ducklake/data/gold/fct_sales/*.parquet')"

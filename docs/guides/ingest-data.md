@@ -1,12 +1,12 @@
-# Ingest data
+# Write a load in Python
 
 To load data with Phlo, you write a Python function that returns the records for one day. Phlo checks them, writes them to a table, and runs the function on a schedule. Phlo calls such a function an *ingestion asset*. This guide explains each part of one, how to load past days, and how to read from sources other than an API.
 
-To build one step by step against a real API, follow [Connect your first API](connect-your-first-api.md).
+For an API, [Load from an API](connect-your-first-api.md) is quicker: Phlo writes most of the code.
 
 ## Before you start
 
-You need a project with its services running. [Build your first pipeline](../getting-started/first-pipeline.md) creates one.
+You need a project with its services running. If you have none, [create one](../getting-started/first-pipeline.md#create-the-project). On a puddle or a pond, [two commands differ](index.md#about-the-examples).
 
 ## 1. Declare the schema
 

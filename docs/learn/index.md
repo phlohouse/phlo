@@ -1,10 +1,12 @@
-# Learn Phlo by building a lakehouse for a shop
+# Course: build a lakehouse for a shop
 
-In this course you build one project from an empty folder to something a company could use every day. It loads the data of an online shop, turns it into tables that answer questions, runs by itself every morning, and tells you when something is wrong.
+You build one project from an empty folder to something a company could use every day. It loads the data of an online shop, turns it into tables that answer questions, runs by itself every morning, and tells you when something is wrong.
 
 Each chapter takes 20 to 40 minutes. You run every step yourself, and you see here what should come back. You need to read a little Python and SQL. You do not need to know anything about data engineering, because each idea is explained where you need it.
 
 ![The shop's database and the payment company's files are loaded into raw tables. They become the silver tables orders and order_items, and then the gold tables fct_sales, dim_customers and dim_products, which answer questions about revenue.](../images/online-shop.svg)
+
+This is a course: you read it in order, and the data is made for you. If you already have a project and want to do one job in it, use the [how-to guides](../guides/index.md).
 
 ## The shop
 

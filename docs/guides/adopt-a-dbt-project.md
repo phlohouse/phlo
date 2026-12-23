@@ -6,7 +6,7 @@ If you have a dbt project that runs on Snowflake, BigQuery, Databricks, Postgres
 
 - A Phlo project with its services running.
 - A copy of the dbt project on your machine. Phlo reads it and never changes it.
-- A way to load the tables that your models read. See [Ingest data](ingest-data.md) and [Sync Fivetran connections](sync-fivetran-connections.md).
+- A way to load the tables that your models read. See [Write a load in Python](ingest-data.md) and [Sync Fivetran connections](sync-fivetran-connections.md).
 
 ## 1. See what would change
 
@@ -90,5 +90,5 @@ If a model would overwrite a table that one of your sources reads, Phlo refuses 
 ## Related
 
 - [Transform with dbt](transform-with-dbt.md) for how dbt runs in Phlo.
-- [Ingest data](ingest-data.md) and [Sync Fivetran connections](sync-fivetran-connections.md) for loading the source tables.
+- [Write a load in Python](ingest-data.md) and [Sync Fivetran connections](sync-fivetran-connections.md) for loading the source tables.
 - [Run a puddle or a pond](run-a-puddle-or-pond.md) for the two stacks that use DuckDB.

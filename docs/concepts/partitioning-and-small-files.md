@@ -21,7 +21,7 @@ Phlo adds the column `_phlo_partition_date` to tables that are loaded by day. Us
 
 ## An example from the shop
 
-The shop in the [Learn course](../learn/index.md) loads its payments once a day. After three weeks `raw.payments` has 360 rows in 19 files. Put `explain analyze` in front of a query to see how much of it is read:
+The shop in the [course](../learn/index.md) loads its payments once a day. After three weeks `raw.payments` has 360 rows in 19 files. Put `explain analyze` in front of a query to see how much of it is read:
 
 ```bash
 uv run phlo duckdb query "explain analyze select sum(amount) from raw.payments"

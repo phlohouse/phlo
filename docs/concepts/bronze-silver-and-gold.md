@@ -22,7 +22,7 @@ Three stages are common. Two are fine for a small project, and some tables need 
 
 ## An example from the shop
 
-Follow one order through the shop in the [Learn course](../learn/index.md). On 4 March at 20:07, Ivo buys three packs of mint tea and a notebook. The next morning he sends them back.
+Follow one order through the shop in the [course](../learn/index.md). On 4 March at 20:07, Ivo buys three packs of mint tea and a notebook. The next morning he sends them back.
 
 **Bronze** has what the shop's database said. The times are text, the status is a word, and the items are in another table without an amount. These are the columns that matter here:
 

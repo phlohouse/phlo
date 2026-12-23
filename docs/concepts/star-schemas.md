@@ -13,7 +13,7 @@ A question then almost writes itself. *Revenue by product category per month* is
 
 ## An example from the shop
 
-On 10 March, Ada buys three kettles and a notebook from the shop in the [Learn course](../learn/index.md). In the fact table that is two rows, almost all of it keys and numbers. There is one more key, `customer_version_id`, which is `C01 2025-03-01T09:00:00` in both:
+On 10 March, Ada buys three kettles and a notebook from the shop in the [course](../learn/index.md). In the fact table that is two rows, almost all of it keys and numbers. There is one more key, `customer_version_id`, which is `C01 2025-03-01T09:00:00` in both:
 
 ```text
 item_id  ordered_on  product_id  quantity  amount

@@ -13,7 +13,7 @@ Check for both. The first looks at when the table was last written. The second l
 
 ## An example from the shop
 
-The shop in the [Learn course](../learn/index.md) loads its orders every morning at 06:00. It wants a warning after 26 hours and a failure after 48. One Tuesday the load does not work:
+The shop in the [course](../learn/index.md) loads its orders every morning at 06:00. It wants a warning after 26 hours and a failure after 48. One Tuesday the load does not work:
 
 | When | Age of the table | What happens |
 | --- | --- | --- |

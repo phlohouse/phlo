@@ -1,6 +1,8 @@
 # Test a project
 
-You can find most mistakes before you load anything: a wrong column, a missing page of results, a check that never fails. This guide adds tests to the project from [Build your first pipeline](../getting-started/first-pipeline.md). They run in seconds and do not need Docker.
+You can find most mistakes before you load anything: a wrong column, a missing page of results, a check that never fails. This guide adds tests to your project. They run in seconds and do not need Docker.
+
+The examples test `csv_events`, a function that loads two rows from a CSV file. Put your own function and columns in their place.
 
 ## 1. Test what an asset returns
 
@@ -51,7 +53,7 @@ A test that calls the real API is slow, and fails when the vendor does. Replace 
 uv add --dev responses
 ```
 
-This test proves that the asset from [Connect your first API](connect-your-first-api.md) reads every page and asks for the right day:
+This test proves that the asset from [Load from an API](connect-your-first-api.md) reads every page and asks for the right day:
 
 ```python
 import responses

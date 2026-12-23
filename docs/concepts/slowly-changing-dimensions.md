@@ -16,7 +16,7 @@ Decide for each column, not for the whole table. You may want the history of a c
 
 ## An example from the shop
 
-In the [Learn course](../learn/index.md), Ada moves from Leeds to York on 11 March. The shop's own database overwrites her address. The lakehouse keeps both rows:
+In the [course](../learn/index.md), Ada moves from Leeds to York on 11 March. The shop's own database overwrites her address. The lakehouse keeps both rows:
 
 ```text
 name  city   valid_from        valid_to

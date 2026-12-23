@@ -27,7 +27,7 @@ Databases keep a log of every change they make. *Change data capture* reads that
 
 ## An example from the shop
 
-The shop in the [Learn course](../learn/index.md) has three tables that need three different answers.
+The shop in the [course](../learn/index.md) has three tables that need three different answers.
 
 **Products: a full load.** There are 8 rows. Copying them all every night takes less than a second, and a product that is taken off the list disappears from the copy too.
 
