@@ -2,8 +2,8 @@ name: Platform support
 
 # Proves the platforms the support manifest lists beyond Docker on x86-64
 # Linux: every image ships amd64 and arm64, and the golden path runs on arm64
-# Linux and on rootless Podman. No lane uses a macOS runner: GitHub often has
-# none free. Nightly calls it; it also runs on demand and on pull requests that
+# Linux and on rootless Podman. Macs have a daily run of their own, macos.yml.
+# Nightly calls it; it also runs on demand and on pull requests that
 # change the lanes themselves, never on every PR.
 
 on:
