@@ -379,7 +379,7 @@ export function NotAllowed() {
             {asked ? 'Approval requested' : 'Request approval'}
           </Button>
           <Link
-            to="/settings/members"
+            to="/people"
             className={buttonVariants({ variant: 'outline' })}
           >
             Who can approve?

@@ -35,6 +35,8 @@ const megabyte = 1024 ** 2
 
 /** 35 MB, or with a limit, 1.2 of 4 GB. */
 export function memory(bytes: number, limit: number | null) {
+  if (limit === null && bytes < megabyte)
+    return bytes ? `${Math.max(1, Math.round(bytes / 1024))} KB` : '0 KB'
   const small = (limit ?? bytes) < 1024 * megabyte
   const unit = small ? megabyte : 1024 * megabyte
   const used = (bytes / unit).toFixed(small ? 0 : 1)

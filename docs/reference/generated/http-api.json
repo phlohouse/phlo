@@ -140,7 +140,7 @@
     },
     {
       "deprecated": false,
-      "description": "List the roles, and what each one allows.",
+      "description": "List the roles, what each one allows, and who has it in roles.yaml.",
       "method": "GET",
       "operation_id": "v1_admin_roles_api_v1_admin_roles_get",
       "path": "/api/v1/admin/roles",

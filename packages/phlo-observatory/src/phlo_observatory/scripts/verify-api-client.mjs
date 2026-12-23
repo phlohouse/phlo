@@ -268,7 +268,7 @@ try {
       'main',
     )
     checkPage('/settings', env, 'Settings')
-    checkPage('/settings/members', env, 'Members and access')
+    checkPage('/people', env, 'People and access')
     checkPage('/settings/audit-log', env, 'Audit log')
   }
   browser('set', 'viewport', '390', '844', '2')

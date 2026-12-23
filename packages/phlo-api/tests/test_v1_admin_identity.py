@@ -10,14 +10,20 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 from phlo.capabilities.authorization import DefaultAuthorizationPolicyBackend
-from phlo.capabilities.interfaces import AuthenticatedSession, AuthPrincipal, AuthResult
+from phlo.capabilities.interfaces import (
+    AuthenticatedSession,
+    AuthorizationDecision,
+    AuthPrincipal,
+    AuthResult,
+)
 from phlo.cli.commands import authz_identity
 from phlo.compliance.signatures.types import SignatureMeaning, SignatureRecord, SignatureRequest
 from phlo.identity.authority import IdentityAuthority
 from phlo.plugins.observatory_settings import InMemorySettingsService, StorageUnavailableError
+from phlo.rbac.models import CanonicalRBAC, PoliciesConfig, RolesConfig
 
-from phlo_api.api import v1_admin_identity
-from phlo_api.errors import PhloApiError, error_envelope
+from phlo_api.api import authorization, v1_admin_identity
+from phlo_api.errors import BackendUnavailableError, PhloApiError, error_envelope
 
 
 def _client(monkeypatch, authority: IdentityAuthority) -> TestClient:
@@ -42,8 +48,10 @@ def _client(monkeypatch, authority: IdentityAuthority) -> TestClient:
     )
     monkeypatch.setenv("PHLO_IDENTITY_AUTHORITY_ENABLED", "1")
     monkeypatch.setattr(v1_admin_identity, "_authority", lambda: authority)
+    monkeypatch.setattr("phlo.identity.authority.IdentityAuthority", lambda: authority)
     monkeypatch.setattr(v1_admin_identity, "_audit", lambda _event: None)
     monkeypatch.setattr(v1_admin_identity, "get_request_principal", lambda _request: actor)
+    monkeypatch.setattr(authorization, "get_request_principal", lambda _request: actor)
     monkeypatch.setattr(
         v1_admin_identity,
         "authenticate_request",
@@ -337,6 +345,13 @@ def test_identity_storage_outage_fails_closed(monkeypatch) -> None:
     assert response.json()["error"]["code"] == "backend_unavailable"
 
 
+class _RulesElsewhere:
+    """A backend that decides, and does not list its rules."""
+
+    def explain_decision(self, *_question) -> AuthorizationDecision:
+        return AuthorizationDecision(allowed=False, reason_code="default_deny")
+
+
 def test_role_catalog_reports_loaded_rules_without_condition_values(monkeypatch) -> None:
     client = _client(monkeypatch, IdentityAuthority(InMemorySettingsService()))
     backend = DefaultAuthorizationPolicyBackend(
@@ -377,11 +392,108 @@ def test_role_catalog_reports_loaded_rules_without_condition_values(monkeypatch)
     assert roles["analyst"][0]["resource_attribute_names"] == ["class"]
     assert "private-tenant" not in response.text
     assert "private-class" not in response.text
-    monkeypatch.setattr(v1_admin_identity, "get_authorization_backend", lambda: object())
+    monkeypatch.setattr(v1_admin_identity, "get_authorization_backend", _RulesElsewhere)
     unavailable = client.get("/api/v1/admin/roles").json()
     assert unavailable["policy_status"] == "unavailable"
     assert {item["name"] for item in unavailable["items"]} == set(roles)
     assert all(item["policies"] == [] for item in unavailable["items"])
+
+
+def test_role_catalog_says_who_has_a_role_without_being_given_it_here(monkeypatch) -> None:
+    client = _client(monkeypatch, IdentityAuthority(InMemorySettingsService()))
+    rbac = CanonicalRBAC.from_configs(
+        RolesConfig.from_dict(
+            {
+                "roles": {
+                    "admin": {"inherits": ["steward"]},
+                    "steward": {"description": "Looks after the names of things"},
+                },
+                "subjects": {"users": {"ada": ["admin"]}, "services": {"loader": ["steward"]}},
+            }
+        ),
+        PoliciesConfig.from_dict({"policies": []}),
+    )
+    backend = DefaultAuthorizationPolicyBackend(rbac=rbac)
+    monkeypatch.setattr(v1_admin_identity, "get_authorization_backend", lambda: backend)
+    catalog = client.get("/api/v1/admin/roles").json()
+    # Nothing in policies.yaml lets this admin decide who has access.
+    assert catalog["changes"] == "not_allowed"
+    assert catalog["subjects"] == [
+        {"subject": "ada", "kind": "user", "roles": ["admin"]},
+        {"subject": "loader", "kind": "service", "roles": ["steward"]},
+    ]
+    roles = {item["name"]: item for item in catalog["items"]}
+    assert roles["admin"]["includes"] == ["steward"]
+    assert roles["admin"]["groups"] == ["admin"]
+    assert roles["operator"]["groups"] == ["operators"]
+    assert roles["operator"]["assignable"] is True
+    assert roles["steward"]["assignable"] is False
+    assert roles["steward"]["description"] == "Looks after the names of things"
+
+    monkeypatch.setattr(v1_admin_identity, "is_regulated", lambda: True)
+    regulated = client.get("/api/v1/admin/roles").json()
+    assert all(item["groups"] == [] for item in regulated["items"])
+
+
+@pytest.mark.parametrize(
+    ("subject", "claims", "kept", "changes"),
+    [
+        ("dev_user", {}, True, "no_sign_in"),
+        ("admin-id", {}, True, "second_factor"),
+        ("admin-id", {"auth_time": time.time(), "amr": ["mfa"]}, True, "possible"),
+        ("admin-id", {}, False, "not_kept"),
+    ],
+)
+def test_role_catalog_says_why_nobody_can_get_a_role_here(
+    monkeypatch, subject, claims, kept, changes
+) -> None:
+    client = _client(monkeypatch, IdentityAuthority(InMemorySettingsService()))
+    allows = {"policy_id": "admins", "effect": "allow", "action": "admin.manage"}
+    backend = DefaultAuthorizationPolicyBackend(policies=[allows])
+    monkeypatch.setattr(v1_admin_identity, "get_authorization_backend", lambda: backend)
+    actor = AuthPrincipal(subject=subject, principal_type="user", claims=claims)
+    session = AuthenticatedSession(
+        principal=actor,
+        auth_method="bearer_token",
+        provider_name="jwt",
+        attributes={
+            "jwt_issuer": "https://issuer.example",
+            "jwt_audience": "phlo-api",
+            "jwt_issuer_validated": "true",
+            "jwt_audience_validated": "true",
+        },
+    )
+    monkeypatch.setattr(
+        v1_admin_identity,
+        "authenticate_request",
+        lambda _request: AuthResult(authenticated=True, principal=actor, session=session),
+    )
+    if not kept:
+
+        def nowhere():
+            raise BackendUnavailableError("Durable identity storage is unavailable.")
+
+        monkeypatch.setattr(v1_admin_identity, "_authority", nowhere)
+    assert client.get("/api/v1/admin/roles").json()["changes"] == changes
+
+
+def test_a_role_from_a_sign_in_group_counts_when_someone_checks_what_they_may_do(
+    monkeypatch,
+) -> None:
+    client = _client(monkeypatch, IdentityAuthority(InMemorySettingsService()))
+    # The admin has the role only through a group of the sign-in service.
+    rule = {
+        "policy_id": "admins",
+        "effect": "allow",
+        "action": "settings.manage",
+        "principal": {"roles": ["admin"]},
+    }
+    backend = DefaultAuthorizationPolicyBackend(policies=[rule])
+    for module in (authorization, v1_admin_identity):
+        monkeypatch.setattr(module, "get_authorization_backend", lambda: backend)
+    ask = "/api/v1/admin/permissions?resource_type=settings&resource_id=project&action="
+    assert client.get(f"{ask}settings.manage").json()["allowed"] is True
+    assert client.get(f"{ask}admin.manage").json()["allowed"] is False
 
 
 def test_cli_guided_assignment_preserves_multiple_roles_and_rejects_stale_changes(

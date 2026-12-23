@@ -175,7 +175,7 @@ def assign(
     """
     with _client(ctx) as client:
         catalog = _request(client, "GET", "api/v1/admin/roles")
-        supported = {item["name"] for item in catalog["items"]}
+        supported = {item["name"] for item in catalog["items"] if item["assignable"]}
         current = next(
             (
                 item

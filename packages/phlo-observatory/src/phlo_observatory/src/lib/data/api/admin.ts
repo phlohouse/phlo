@@ -1,7 +1,7 @@
 /** Validates and executes administration, membership, and audit API operations. */
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
-import { phloApi } from './client'
+import { PhloApiError, phloApi } from './client'
 
 export const adminRoleSchema = z.enum([
   'admin',
@@ -11,27 +11,45 @@ export const adminRoleSchema = z.enum([
   'viewer',
   'service',
 ])
+const rolePolicySchema = z.object({
+  policy_id: z.string(),
+  effect: z.string(),
+  action: z.string(),
+  resource_type: z.string(),
+  resource_id_pattern: z.string(),
+  principal_attribute_names: z.array(z.string()),
+  resource_attribute_names: z.array(z.string()),
+})
+const roleViewSchema = z.object({
+  name: z.string(),
+  description: z.string().nullable(),
+  assignable: z.boolean(),
+  groups: z.array(z.string()),
+  includes: z.array(z.string()),
+  policies: z.array(rolePolicySchema),
+})
 const roleCatalogSchema = z.object({
   assignment_scope: z.literal('installation'),
   policy_status: z.enum(['available', 'unavailable']),
-  items: z.array(
+  changes: z.enum([
+    'possible',
+    'no_sign_in',
+    'not_allowed',
+    'second_factor',
+    'not_kept',
+  ]),
+  subjects: z.array(
     z.object({
-      name: adminRoleSchema,
-      policies: z.array(
-        z.object({
-          policy_id: z.string(),
-          effect: z.string(),
-          action: z.string(),
-          resource_type: z.string(),
-          resource_id_pattern: z.string(),
-          principal_attribute_names: z.array(z.string()),
-          resource_attribute_names: z.array(z.string()),
-        }),
-      ),
+      subject: z.string(),
+      kind: z.enum(['user', 'service']),
+      roles: z.array(z.string()),
     }),
   ),
+  items: z.array(roleViewSchema),
 })
-export type AdminRoleCatalog = z.infer<typeof roleCatalogSchema>
+export type AdminRolePolicy = z.infer<typeof rolePolicySchema>
+export type AdminRoleView = z.infer<typeof roleViewSchema>
+type AdminRoleCatalog = z.infer<typeof roleCatalogSchema>
 export const checkMyPermission = createServerFn({ method: 'GET' })
   .validator(
     z.object({
@@ -182,16 +200,16 @@ function normalizeRoles(roles: Array<AdminRole>) {
 }
 
 function adminError(error: unknown): never {
-  const message = error instanceof Error ? error.message : ''
-  if (message.includes('(403)'))
+  const status = error instanceof PhloApiError ? error.status : undefined
+  if (status === 403)
     throw new Error(
-      'Permission denied. An admin session with recent MFA is required.',
+      'This needs an admin who signed in with a second factor in the last five minutes. Sign in again with one, then try it again.',
     )
-  if (message.includes('(401)'))
-    throw new Error('Your authenticated session has expired. Sign in again.')
-  if (message.includes('(409)'))
+  if (status === 401)
+    throw new Error('You were signed out. Sign in again, then try it again.')
+  if (status === 409)
     throw new Error(
-      'This record changed or the approval could not be used. Refresh and try again.',
+      'Someone changed this in the meantime. Close this, look at it again, then try it again.',
     )
   throw error
 }
@@ -218,15 +236,23 @@ async function sign(input: {
   })
 }
 
+export type AdminAccess = {
+  members: Array<AdminMember>
+  invitations: Array<AdminInvitation>
+  serviceAccounts: Array<AdminServiceAccount>
+  roleCatalog: AdminRoleCatalog
+}
 export const getAdminIdentity = createServerFn({ method: 'GET' }).handler(
-  async () => {
-    const [members, invitations, serviceAccounts, roleCatalog] =
-      await Promise.all([
-        phloApi('api/v1/admin/members', page(memberSchema)),
-        phloApi('api/v1/admin/invitations', page(invitationSchema)),
-        phloApi('api/v1/admin/service-accounts', page(serviceAccountSchema)),
-        phloApi('api/v1/admin/roles', roleCatalogSchema),
-      ])
+  async (): Promise<AdminAccess> => {
+    const roleCatalog = await phloApi('api/v1/admin/roles', roleCatalogSchema)
+    // Without them everything comes from roles.yaml.
+    if (roleCatalog.changes === 'not_kept')
+      return { members: [], invitations: [], serviceAccounts: [], roleCatalog }
+    const [members, invitations, serviceAccounts] = await Promise.all([
+      phloApi('api/v1/admin/members', page(memberSchema)),
+      phloApi('api/v1/admin/invitations', page(invitationSchema)),
+      phloApi('api/v1/admin/service-accounts', page(serviceAccountSchema)),
+    ])
     return {
       members: members.items,
       invitations: invitations.items,
@@ -317,6 +343,16 @@ export const createInvitation = createServerFn({ method: 'POST' })
       return adminError(error)
     }
   })
+
+/** Uses up an invitation for whoever is signed in. */
+export const acceptInvitation = createServerFn({ method: 'POST' })
+  .validator(z.object({ token: z.string().trim().min(20).max(200) }))
+  .handler(({ data }) =>
+    phloApi('api/v1/invitations/accept', memberSchema, {
+      method: 'POST',
+      body: data,
+    }),
+  )
 
 const serviceCreateInput = actionInput.extend({
   name: z.string().trim().min(1).max(120),

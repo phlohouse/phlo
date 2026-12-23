@@ -15,7 +15,7 @@ from fnmatch import fnmatchcase
 from types import SimpleNamespace
 
 import pytest
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from phlo.capabilities.interfaces import AuthorizationDecision, AuthPrincipal, Principal
 from phlo.security.adapters import EnforcementResult
@@ -305,6 +305,31 @@ def test_authenticated_principal_without_permission_is_403(monkeypatch, tmp_path
     assert response.status_code == 403
     assert response.json()["error"] == {"code": "forbidden", "message": "access_denied"}
     assert backend.calls and backend.calls[0][1] == "platform_metadata.read"
+
+
+def test_someone_who_was_invited_can_accept_before_they_have_a_role(monkeypatch, tmp_path) -> None:
+    from phlo_api.api import v1_admin_identity
+
+    auth, canonical = _principal()
+    backend = _Backend(allowed=False)
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.setattr("phlo_api.security_manifest.get_request_principal", lambda _request: auth)
+    monkeypatch.setattr(
+        "phlo_api.security_manifest.resolve_request_principal",
+        lambda _request, require_auth=True: canonical,
+    )
+    monkeypatch.setattr("phlo_api.security_manifest.get_authorization_backend", lambda: backend)
+
+    def accept(_request):
+        raise HTTPException(status_code=409, detail="The invitation decided this.")
+
+    monkeypatch.setattr(v1_admin_identity, "_actor", accept)
+    payload = {"token": "x" * 40}
+    assert TestClient(app).post("/api/v1/invitations/accept", json=payload).status_code == 409
+    assert backend.calls == []
+
+    monkeypatch.setattr("phlo_api.security_manifest.get_request_principal", lambda _request: None)
+    assert TestClient(app).post("/api/v1/invitations/accept", json=payload).status_code == 401
 
 
 @pytest.mark.parametrize("authenticated", [False, True])

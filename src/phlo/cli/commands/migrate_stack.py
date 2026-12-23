@@ -206,13 +206,18 @@ def _report_move(record: MoveRecord, *, output_json: bool) -> None:
     click.echo("to them until the new stack has loaded something.")
 
 
+def move_to_undo(done: list[MoveRecord]) -> MoveRecord | None:
+    """The move that ``--undo`` takes back. One that failed was already put back by itself."""
+    held = [move for move in done if move.status in {"completed", "undone"}]
+    return held[-1] if held and held[-1].status == "completed" else None
+
+
 def run_undo(*, yes: bool, output_json: bool) -> None:
     """Return to the stack the last completed move left."""
     root = resolve_project_root()
-    done = [move for move in moves(root) if move.status in {"completed", "undone"}]
-    if not done or done[-1].status == "undone":
+    record = move_to_undo(moves(root))
+    if record is None:
         raise StackMoveError(message="There is no move to undo")
-    record = done[-1]
     mover, _commands = _mover(root, require_uv_project(root), quiet=output_json)
     if not yes:
         click.confirm(f"Return from {record.target} to {record.source}?", abort=True)

@@ -13,7 +13,11 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal, get_args
+
+# The roles phlo gives people from Observatory. Each exists without being in roles.yaml.
+BuiltInRole = Literal["admin", "operator", "developer", "analyst", "viewer", "service"]
+BUILT_IN_ROLES: frozenset[BuiltInRole] = frozenset(get_args(BuiltInRole))
 
 
 class PolicyEffect(StrEnum):
@@ -134,6 +138,8 @@ class RolesConfig:
         does not exist or the hierarchy contains a cycle.
         """
         if role_name not in self.roles:
+            if role_name in BUILT_IN_ROLES:
+                return (role_name,)
             raise ValueError(f"Unknown role: {role_name}")
 
         # `path` is the current DFS stack and detects inheritance cycles;
@@ -295,7 +301,7 @@ class CanonicalRBAC:
         # Check that all principal roles exist
         for policy in self.policies.policies:
             for role in policy.principal_roles:
-                if role not in self.roles.roles:
+                if role not in self.roles.roles and role not in BUILT_IN_ROLES:
                     errors.append(f"Policy {policy.policy_id} references unknown role: {role}")
 
         # Check for cycles in role hierarchy

@@ -28,6 +28,7 @@ export function PlanPane({
   zone,
   now,
   disabled,
+  helperRuns,
   onStart,
   ...around
 }: Steps & {
@@ -35,6 +36,7 @@ export function PlanPane({
   zone: string
   now: string
   disabled: boolean
+  helperRuns: boolean
   onStart: () => void
 }) {
   const blocked = plan.blockers.length > 0
@@ -88,7 +90,10 @@ export function PlanPane({
           />
         </Block>
       </BlockPair>
-      <ByAdmins command={`phlo upgrade apply ${plan.token}`} helperRuns />
+      <ByAdmins
+        command={`phlo upgrade apply ${plan.token}`}
+        helperRuns={helperRuns}
+      />
     </>
   )
 }

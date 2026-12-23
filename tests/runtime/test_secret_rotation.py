@@ -14,6 +14,7 @@ from click.testing import CliRunner
 from phlo import secret_rotation as rotation
 from phlo.config import project_secrets as store
 from phlo.config.layout import SHARED_LAYOUT_MARKER
+from phlo.config.secret_ages import secret_ages, set_secret_ages
 from phlo.plugins.discovery._service_definition import SecretRotation, ServiceDefinition
 from phlo.upgrade.engine import CommandResult
 
@@ -152,6 +153,55 @@ def test_a_credential_kept_by_a_stopped_service_is_not_rotated(root):
     result = plan(root, [service("db", PW=STATEFUL)], running=("app",))
     assert result.secrets[0].action == "refuse"
     assert "db keeps it in its own data and is not running" in result.secrets[0].reason
+
+
+def test_a_service_that_does_not_work_keeps_its_credential(root):
+    write(root, {"PW": "a", "KEY": "b"})
+    services = [service("db", PW=STATEFUL), service("app", KEY="restart")]
+    result = rotation.plan_rotation(
+        root, services=services, running=("db", "app"), broken=("db",), environ={}
+    )
+    actions = {item.name: item for item in result.secrets}
+    assert actions["PW"].action == "refuse"
+    assert actions["PW"].waits_for == ("db",)
+    assert actions["KEY"].action == "restart"
+    assert result.broken == ("db",)
+
+
+def test_nobody_waits_for_a_service_that_was_broken_before(root):
+    write(root, {"KEY": "old"})
+    waited: list[list[str]] = []
+
+    class Stack(FakeStack):
+        def wait_healthy(self, services, timeout):
+            waited.append(list(services))
+            return []
+
+    stack = Stack(running=["app", "loop"])
+    broken_plan = rotation.plan_rotation(
+        root,
+        services=[service("app", KEY="restart")],
+        running=("app", "loop"),
+        broken=("loop",),
+        environ={},
+    )
+    rotation.rotate(root, broken_plan, stack=stack, generate=lambda _name: "new")
+    # It is replaced all the same: it needs the new value once it works again.
+    assert stack.recreated == [["app", "loop"]]
+    assert waited == [["app"]]
+
+
+def test_a_rotation_that_is_undone_leaves_the_secret_as_old_as_it_was(root, calls):
+    write(root, {"PW": "old"})
+    set_secret_ages(root / ".phlo", {"PW": "2026-01-01T00:00:00+00:00"})
+    calls.module.fail.add(("verify", "PW"))
+    services = [service("db", PW=STATEFUL)]
+    with pytest.raises(rotation.RotationError, match="was undone"):
+        rotation.rotate(root, plan(root, services), stack=FakeStack(["db"]), generate=lambda n: "n")
+    assert secret_ages(root / ".phlo") == {"PW": "2026-01-01T00:00:00+00:00"}
+    calls.module.fail.clear()
+    rotation.rotate(root, plan(root, services), stack=FakeStack(["db"]), generate=lambda n: "n")
+    assert secret_ages(root / ".phlo")["PW"] > "2026-01-02"
 
 
 def test_unknown_names_are_refused(root):

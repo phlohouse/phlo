@@ -19,7 +19,7 @@ _SHOWN = 20
 
 def overview(root: Path) -> dict[str, Any]:
     """Everything someone needs to know before they move. Nothing is changed."""
-    from phlo.cli.commands.migrate_stack import project_stack
+    from phlo.cli.commands.migrate_stack import move_to_undo, project_stack
     from phlo.orchestrators.selection import get_active_orchestrator
 
     source, not_possible = None, None
@@ -28,9 +28,11 @@ def overview(root: Path) -> dict[str, Any]:
         require_uv_project(root)
     except StackMoveError as exc:
         not_possible = _sentences(exc)
-    config = load_yaml((root / "phlo.yaml").read_text(encoding="utf-8")) or {}
+    settings = root / "phlo.yaml"
+    config = (load_yaml(settings.read_text(encoding="utf-8")) if settings.is_file() else None) or {}
     orchestrator = get_active_orchestrator().metadata.name
     done = moves(root)
+    undoable = move_to_undo(done)
     sql: dict[str, tuple[list[str], list[str]]] = {}
     return {
         "stack": source.name if source else None,
@@ -42,7 +44,7 @@ def overview(root: Path) -> dict[str, Any]:
             }
             for stack in STACKS.values()
         ],
-        "moves": [_past(root, move, last=move is done[-1]) for move in reversed(done)][:_SHOWN],
+        "moves": [_past(move, can_undo=move is undoable) for move in reversed(done)][:_SHOWN],
     }
 
 
@@ -112,7 +114,7 @@ def _moving_to(
     }
 
 
-def _past(root: Path, move: MoveRecord, *, last: bool) -> dict[str, Any]:
+def _past(move: MoveRecord, *, can_undo: bool) -> dict[str, Any]:
     tables = move.result.get("tables", [])
     return {
         "id": move.id,
@@ -131,7 +133,7 @@ def _past(root: Path, move: MoveRecord, *, last: bool) -> dict[str, Any]:
             view["name"] for view in move.result.get("views", []) if view.get("error")
         ],
         # Only until the new stack loads something, which is looked at when someone goes back.
-        "can_undo": last and move.status == "completed",
+        "can_undo": can_undo,
     }
 
 

@@ -44,7 +44,10 @@ export function BackupPane({
                 Check
               </Button>
               {usable ? (
-                <Button onClick={() => onAsk({ what: 'restore', backup })}>
+                <Button
+                  variant="outline"
+                  onClick={() => onAsk({ what: 'restore', backup })}
+                >
                   Go back
                 </Button>
               ) : null}

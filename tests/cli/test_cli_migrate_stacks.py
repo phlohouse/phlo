@@ -84,6 +84,19 @@ def test_past_moves_are_newest_first_and_only_the_last_can_be_undone(project: Pa
     assert puddle["has_old_tables"]
 
 
+def test_a_move_that_failed_leaves_the_one_before_it_to_undo(project: Path) -> None:
+    _moved(project, "20261201T100000000000Z", status="completed")
+    _moved(project, "20261202T100000000000Z", status="failed", error="no space left")
+    assert [move["can_undo"] for move in _overview()["moves"]] == [False, True]
+
+
+def test_a_folder_that_is_no_project_says_so(project: Path) -> None:
+    (project / "phlo.yaml").unlink()
+    found = _overview()
+    assert found["stack"] is None
+    assert "is not a phlo project" in found["not_possible"]
+
+
 def test_the_terminal_gets_sentences(project: Path) -> None:
     result = CliRunner().invoke(cli, ["migrate", "stacks"])
     assert "This project is on the puddle stack." in result.output

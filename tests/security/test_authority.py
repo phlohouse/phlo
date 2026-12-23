@@ -52,6 +52,23 @@ def test_expired_invitation_cannot_be_accepted(monkeypatch: pytest.MonkeyPatch) 
         authority.accept_invitation(token=token, subject="alice-id", email="alice@example.com")
 
 
+def test_a_newer_invitation_takes_the_place_of_the_older_one() -> None:
+    authority = _authority()
+    _, first = authority.create_invitation(
+        email="alice@example.com", roles=["admin"], invited_by="bootstrap-admin"
+    )
+    _, second = authority.create_invitation(
+        email="Alice@example.com", roles=["viewer"], invited_by="bootstrap-admin"
+    )
+    with pytest.raises(IdentityConflictError):
+        authority.accept_invitation(token=first, subject="alice-id", email="alice@example.com")
+    member = authority.accept_invitation(
+        token=second, subject="alice-id", email="alice@example.com"
+    )
+    assert member.roles == ("viewer",)
+    assert {item.status for item in authority.invitations()} == {"replaced", "accepted"}
+
+
 def test_role_updates_require_current_version_and_override_group_roles() -> None:
     authority = _authority()
     _, token = authority.create_invitation(
@@ -113,16 +130,11 @@ def test_service_account_creation_key_prevents_duplicate_secret_issuance() -> No
     assert authority.authenticate_service_token(token) == (account.subject, "scheduler")
 
 
-def test_invalid_roles_and_duplicate_pending_invitation_are_rejected() -> None:
+def test_unknown_role_names_are_rejected() -> None:
     authority = _authority()
     with pytest.raises(ValueError, match="role names"):
         authority.create_invitation(
             email="alice@example.com", roles=["superuser"], invited_by="admin"
-        )
-    authority.create_invitation(email="alice@example.com", roles=["viewer"], invited_by="admin")
-    with pytest.raises(IdentityConflictError, match="already exists"):
-        authority.create_invitation(
-            email="ALICE@example.com", roles=["analyst"], invited_by="admin"
         )
 
 

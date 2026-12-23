@@ -264,6 +264,13 @@ def register_default_capability_providers(*, rbac: Any = None) -> None:
     except (FileNotFoundError, ValueError) as exc:
         if is_regulated():
             raise RuntimeError("Regulated authorization policies are unavailable") from exc
+        if isinstance(exc, ValueError):
+            logger.warning(
+                "authorization_files_invalid",
+                reason=str(exc),
+                effect="Nobody has the roles that roles.yaml gives them",
+                hint="Run `phlo authz validate`",
+            )
         try:
             policies = loader.load_policies().policies
         except (FileNotFoundError, ValueError):

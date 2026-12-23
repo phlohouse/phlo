@@ -69,6 +69,7 @@ from phlo.config.project_secrets import (
     project_provider,
     project_recipients,
     read_project_secrets,
+    recording_changes,
     secrets_form,
     write_project_secrets,
 )
@@ -791,7 +792,8 @@ def _write_initial_secrets(
             reason_code="layout_outdated",
         )
     if form == "plaintext" or (form == "absent" and not encrypt):
-        write_sensitive_file(plaintext_file, content, allow_insecure=allow_insecure)
+        with recording_changes(phlo_dir):
+            write_sensitive_file(plaintext_file, content, allow_insecure=allow_insecure)
         click.echo(f"Created: {plaintext_file.relative_to(Path.cwd())}")
         return plaintext_file
     created_key: Path | None = None

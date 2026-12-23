@@ -29,13 +29,16 @@ import json
 import os
 import tempfile
 import threading
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 from phlo.config import age_keys, sops_dotenv
 from phlo.config.layout import env_secrets_path, project_env_paths
+from phlo.config.secret_ages import set_secret_ages
 
 if TYPE_CHECKING:
     # phlo.capabilities imports configuration, so it is imported where used.
@@ -537,6 +540,30 @@ def write_project_secrets(
     encrypts under a new data key. A project whose phlo.yaml names a secret
     manager writes there (and the returned path is phlo.yaml, which says where).
     """
+    with recording_changes(phlo_dir):
+        return _write_project_secrets(phlo_dir, values, encrypt=encrypt, rotate_key=rotate_key)
+
+
+@contextmanager
+def recording_changes(phlo_dir: Path) -> Iterator[None]:
+    """Record which secrets have another value after the block than before it."""
+    before = read_project_secrets(phlo_dir)
+    yield
+    after = read_project_secrets(phlo_dir)
+    now = datetime.now(UTC).isoformat(timespec="seconds")
+    set_secret_ages(
+        phlo_dir,
+        {
+            name: now if after.get(name) else None
+            for name in before.keys() | after.keys()
+            if before.get(name) != after.get(name) and not name.startswith(ROTATION_PREVIOUS_PREFIX)
+        },
+    )
+
+
+def _write_project_secrets(
+    phlo_dir: Path, values: Mapping[str, str], *, encrypt: bool, rotate_key: bool
+) -> Path:
     form = secrets_form(phlo_dir)
     if form == "provider":
         provider = project_provider(phlo_dir)

@@ -19,13 +19,16 @@ The output names the file, the recipients and which of them is this machine. `ph
 
 ```bash
 uv run phlo secrets list                       # names only
+uv run phlo secrets list --details             # what each is for, its age, and what reads it
 uv run phlo secrets get GRAFANA_ADMIN_PASSWORD # one value, for example to sign in
 uv run phlo secrets set GITHUB_TOKEN           # prompts without echoing
 printf '%s' "$TOKEN" | uv run phlo secrets set GITHUB_TOKEN --stdin
 uv run phlo secrets unset GITHUB_TOKEN
 ```
 
-Then run `uv run phlo services start`, which restarts the services that use what you changed. If the file is encrypted, commit it.
+Then run `uv run phlo services start`, which restarts the services that use what you changed. Or add `--apply` to `set` or `unset`: Phlo then restarts only what reads the secret, and puts the old value back if one of them does not start. If the file is encrypted, commit it.
+
+Observatory does the same under **Lakehouse**, **Passwords and keys**. An admin can add a key there, swap a password for a new one, and turn encryption on. The page shows names and ages, never a value.
 
 To run another program with the secrets as environment variables:
 
@@ -45,7 +48,7 @@ uv run phlo secrets rotate                      # every generated credential
 uv run phlo secrets rotate POSTGRES_PASSWORD    # or only some
 ```
 
-The services restart, so expect them to be away for a short time. Phlo then checks that the new passwords work and the old ones do not.
+The services that read them restart, and so do those that run your own code. Expect them to be away for a short time. Phlo then checks that the new passwords work and the old ones do not.
 
 If a step fails, Phlo puts the old passwords back. If it cannot, it says so. Fix the cause and run `uv run phlo secrets rotate --rollback`.
 

@@ -1598,6 +1598,7 @@ def write_stack(stack: PlannedStack, config: dict, phlo_dir: Path) -> None:
     from phlo.config.project_secrets import (
         is_managed,
         parse_dotenv,
+        recording_changes,
         secrets_form,
         write_project_secrets,
     )
@@ -1621,7 +1622,8 @@ def write_stack(stack: PlannedStack, config: dict, phlo_dir: Path) -> None:
     if is_managed(secrets_form(phlo_dir)):
         write_project_secrets(phlo_dir, parse_dotenv(stack.env_local, strip_quotes=False))
     else:
-        write_sensitive_file(env_secrets_path(phlo_dir), stack.env_local)
+        with recording_changes(phlo_dir):
+            write_sensitive_file(env_secrets_path(phlo_dir), stack.env_local)
 
     grant_dev_access(phlo_dir, stack.services, config.get("environments") or {})
 

@@ -33,7 +33,8 @@ export type NavPage = {
     | '/tools'
     | '/backups'
     | '/upgrades'
-    | '/settings/members'
+    | '/people'
+    | '/passwords'
     | '/settings/audit-log'
     | '/settings'
     | '/extensions/$name'
@@ -108,7 +109,8 @@ const areas: Array<NavArea> = [
       { label: 'Tools', to: '/tools' },
       { label: 'Upgrades', to: '/upgrades' },
       { label: 'Backups', to: '/backups' },
-      { label: 'People and access', to: '/settings/members' },
+      { label: 'People and access', to: '/people' },
+      { label: 'Passwords and keys', to: '/passwords' },
       { label: 'Audit log', to: '/settings/audit-log' },
       { label: 'Settings', to: '/settings' },
     ],

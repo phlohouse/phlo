@@ -1474,3 +1474,27 @@ def test_the_overview_shows_the_settings_file_as_it_will_be() -> None:
     diff = "".join(difflib.unified_diff(before.splitlines(True), after.splitlines(True), "a", "b"))
     assert _with_diff(before, diff) == after
     assert _with_diff(before, "") == before
+
+
+def test_a_failed_image_build_says_what_the_failed_step_said():
+    said = """#5 [2/3] RUN install foo
+#5 0.171 looking for foo
+#5 ERROR: process "/bin/sh -c install foo" did not complete successfully: exit code: 3
+------
+ > [2/3] RUN install foo:
+0.171 looking for foo
+0.171 no such package: foo
+------
+Dockerfile:2
+--------------------
+   1 |     FROM base
+   2 | >>> RUN install foo
+--------------------
+ERROR: failed to build: failed to solve: process "/bin/sh -c install foo" did not complete
+"""
+    assert CommandResult(1, "", said).tail() == "looking for foo\nno such package: foo"
+
+
+def test_a_build_that_ends_in_another_way_shows_its_last_lines():
+    said = "STEP 2/3: RUN install foo\nno such package: foo\nError: building at STEP 2/3: exit 3\n"
+    assert CommandResult(1, "", said).tail() == said.strip()
