@@ -1,8 +1,7 @@
-/** Verifies combined overview service filters, including unobserved services. */
+/** Verifies that missing evidence is never shown as good or bad news. */
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
-import { filterServices, runBuckets, runsInRange } from '@/routes/_app/index'
 import { HealthBar } from '@/components/phlo/status'
 import { numericColumns } from '@/components/query/result-views'
 import { assetLayer } from '@/lib/data/api/assets'
@@ -10,34 +9,7 @@ import { AuditsTab, SnapshotsTab } from '@/components/assets/asset-tabs'
 import { observedRunState } from '@/routes/_app/pipelines/index'
 import type { ApiRun } from '@/lib/data/api/pipelines'
 
-const services = [
-  {
-    id: 'Asset API',
-    status: 'healthy',
-    observed_at: '2026-10-02T10:00:00Z',
-    response_time_seconds: 0.12,
-  },
-  {
-    id: 'Run Worker',
-    status: 'unknown',
-    observed_at: null,
-    response_time_seconds: null,
-  },
-] satisfies Parameters<typeof filterServices>[0]
-
-describe('overview service filters', () => {
-  it('combines trimmed, case-insensitive names with exact statuses', () => {
-    expect(filterServices(services, '  RUN ', 'unknown')).toEqual([services[1]])
-    expect(filterServices(services, 'run', 'healthy')).toEqual([])
-  })
-
-  it('keeps unobserved entries when filters are cleared', () => {
-    expect(filterServices(services, '', '')).toEqual(services)
-    expect(filterServices(services, '', 'healthy')).toEqual([services[0]])
-  })
-})
-
-describe('dashboard observations', () => {
+describe('observations', () => {
   const observedAt = '2026-10-02T12:00:00Z'
   const run = (created_at: string, status: ApiRun['status']): ApiRun => ({
     run_id: created_at,
@@ -48,47 +20,6 @@ describe('dashboard observations', () => {
     ended_at: null,
     duration_seconds: null,
     selected_assets: [],
-  })
-  const runs = [
-    run('2026-10-01T11:59:59Z', 'SUCCESS'),
-    run('2026-10-01T12:00:00Z', 'FAILURE'),
-    run('2026-10-01T14:30:00Z', 'SUCCESS'),
-    run('2026-10-02T12:00:00Z', 'SUCCESS'),
-    run('2026-10-02T12:00:01Z', 'FAILURE'),
-    run('2026-09-20T12:00:00Z', 'SUCCESS'),
-    run('2026-10-01T14:00:00Z', 'STARTED'),
-  ]
-
-  it('uses both time boundaries and distinct longer ranges', () => {
-    expect(
-      runsInRange(runs, '24h', observedAt).map((item) => item.run_id),
-    ).toEqual([
-      '2026-10-01T12:00:00Z',
-      '2026-10-01T14:30:00Z',
-      '2026-10-02T12:00:00Z',
-      '2026-10-01T14:00:00Z',
-    ])
-    expect(runsInRange(runs, '7d', observedAt)).toHaveLength(5)
-    expect(runsInRange(runs, '30d', observedAt)).toHaveLength(6)
-    const buckets = runBuckets(runs, '24h', observedAt)
-    expect(buckets).toHaveLength(24)
-    expect(buckets[0]).toEqual({
-      timestamp: '2026-10-01T12:00:00.000Z',
-      succeeded: 0,
-      failed: 1,
-    })
-    expect(buckets[2]).toEqual({
-      timestamp: '2026-10-01T14:00:00.000Z',
-      succeeded: 1,
-      failed: 0,
-    })
-    expect(buckets[23]?.succeeded).toBe(1)
-    expect(
-      buckets.reduce(
-        (total, bucket) => total + bucket.succeeded + bucket.failed,
-        0,
-      ),
-    ).toBe(3)
   })
 
   it('does not render unknown freshness as healthy or unhealthy', () => {

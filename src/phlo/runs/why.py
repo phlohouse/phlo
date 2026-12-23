@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from phlo.runs import journal, services
+from phlo.runs.causes import unreachable_host
 from phlo.runs.diff import RunDiff, compare, earlier_good_runs, ranked
 from phlo.runs.journal import short_run_id
 from phlo.runs.tree import Cause, Node, RunTree, build_run_tree
@@ -44,6 +45,8 @@ class Answer:
     next_steps: list[tuple[str, str]] = field(default_factory=list)
     note: str = ""
     since: str = ""
+    # When it last worked, if the journal still has that run.
+    last_good_at: str = ""
     diff: RunDiff | None = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -54,6 +57,7 @@ class Answer:
             "run_id": self.run_id,
             "headline": self.headline,
             "failing_since": self.since or None,
+            "last_good_at": self.last_good_at or None,
             "note": self.note or None,
             "cause": self.cause,
             "probably": self.probably,
@@ -148,7 +152,7 @@ def _may_explain(tree: RunTree, cause: Cause | None, service: str) -> bool:
     """Whether losing ``service`` could give this error.
 
     An error that names a service is about that one. One about a lost
-    connection that names none may be about any. Anything else, such as data
+    connection that names nothing may be about any. Anything else, such as data
     that broke a contract, is not about a service at all.
     """
     if cause is None:
@@ -158,7 +162,7 @@ def _may_explain(tree: RunTree, cause: Cause | None, service: str) -> bool:
         return True
     down = {event.service for event in tree.services.went_down}
     known = down.union(tree.services.services)
-    if any(_names_service(text, other) for other in known):
+    if any(_names_service(text, other) for other in known) or unreachable_host(text):
         return False
     return _LOST_CONNECTION.search(text) is not None
 
@@ -306,6 +310,7 @@ def explain(root: Path, summary: journal.RunSummary, asset: str | None) -> Answe
     if diff is not None and diff.same:
         answer.not_cause = [f"as in the last good run: {', '.join(diff.same)}"]
     answer.not_cause.extend(ruled_out)
+    answer.last_good_at = good[0].ended_at if good else ""
     answer.effect = _effect(tree, good, asset)
     answer.next_steps = [(f"phlo logs --run {short}", "the full run")]
     if diff is not None:

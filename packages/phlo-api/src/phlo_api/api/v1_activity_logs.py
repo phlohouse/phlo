@@ -1,0 +1,312 @@
+"""Everything the lakehouse wrote, with what is unusual picked out.
+
+Hundreds of loads and a dozen services write thousands of lines an hour, most
+of them the same few over and over. Lines that say the same thing are counted
+instead of repeated, and what is not as it usually is comes first.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections import Counter, defaultdict
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
+from functools import partial
+from pathlib import Path
+from typing import Annotated, Literal
+
+from anyio.to_thread import run_sync
+from fastapi import APIRouter, Query, Request
+from phlo.runs import journal, normal, now, recorder
+from phlo.runs.causes import template
+from phlo.runs.lines import Level, LoggedLine
+from pydantic import AwareDatetime, Field
+
+from phlo_api.activity import Scene, failure_reasons, journal_root, moment_of, read_scene
+from phlo_api.api.v1 import _target
+from phlo_api.kept import Kept
+from phlo_api.run_history import journal_index
+from phlo_api.v1_contract import Environment, EnvironmentTarget, WireModel
+
+router = APIRouter(tags=["v1 activity"])
+
+
+class LogEntry(WireModel):
+    """Lines that say the same thing, shown once."""
+
+    at: AwareDatetime
+    first_at: AwareDatetime
+    level: Literal["debug", "info", "warning", "error"]
+    # Whether runs or a service wrote it.
+    origin: Literal["run", "service"]
+    source: str
+    source_count: int = Field(ge=1)
+    text: str
+    count: int = Field(ge=1)
+    run_id: str | None
+    teams: list[str]
+
+
+class UnusualEntry(WireModel):
+    at: AwareDatetime
+    # failed, changed, silent, stopped, new, down, restarted or unhealthy.
+    kind: str
+    subject: str
+    text: str
+    count: int = Field(ge=1)
+    run_id: str | None = None
+    reason_id: str | None = None
+    teams: list[str]
+
+
+class LogBucket(WireModel):
+    lines: int = Field(ge=0)
+    errors: int = Field(ge=0)
+    warnings: int = Field(ge=0)
+
+
+class ActivityLogs(WireModel):
+    env: Environment
+    observed_at: AwareDatetime
+    since: AwareDatetime
+    bucket_seconds: int = Field(ge=1)
+    buckets: list[LogBucket]
+    lines: int = Field(ge=0)
+    unusual: list[UnusualEntry]
+    entries: list[LogEntry]
+    entry_count: int = Field(ge=0)
+    services: list[str]
+    teams: list[str]
+    # Services watched for less than an hour, whose ordinary lines are not known yet.
+    learning: list[str]
+
+
+_LOG_BUCKETS = 48
+_ENTRIES = 200
+_views: Kept[now.View] = Kept(fresh=30, kept=600)
+
+
+def _own_services(target: EnvironmentTarget, root: Path) -> bool:
+    """Whether the services the project's recorder watches are this environment's."""
+    recorded = recorder.recorded_services(root)
+    return not (target.compose_project and recorded and recorded[0] != target.compose_project)
+
+
+def _service_entries(learned: normal.Normal, since: datetime) -> list[LogEntry]:
+    """Each kind of line a service wrote since ``since``."""
+    floor = journal.stamp(since)
+    levels: Mapping[str | None, Literal["info", "warning", "error"]] = {
+        "error": "error",
+        "warn": "warning",
+    }
+    found = []
+    for seen in learned.templates.values():
+        last, first = moment_of(seen.last), moment_of(seen.first)
+        if last is None or first is None or seen.last < floor or seen.part:
+            continue
+        found.append(
+            LogEntry(
+                at=last,
+                first_at=first,
+                level=levels.get(seen.level, "info"),
+                origin="service",
+                source=learned.service,
+                source_count=1,
+                text=seen.sample,
+                count=max(seen.count, 1),
+                run_id=None,
+                teams=[],
+            )
+        )
+    return found
+
+
+def _line_entries(lines: Sequence[LoggedLine], team: Callable[[str], str]) -> list[LogEntry]:
+    """What runs wrote, with lines that say the same thing counted instead of repeated."""
+    groups: dict[tuple[Level, str], list[LoggedLine]] = defaultdict(list)
+    for line in lines:
+        groups[line.level, template(line.text, [line.source])].append(line)
+    found = []
+    for (level, _), said in groups.items():
+        last = said[-1]
+        sources = {line.source for line in said}
+        at, first = moment_of(last.at), moment_of(said[0].at)
+        if at is None or first is None:
+            continue
+        found.append(
+            LogEntry(
+                at=at,
+                first_at=first,
+                level=level,
+                origin="run",
+                source=last.source,
+                source_count=len(sources),
+                text=last.text,
+                count=len(said),
+                run_id=last.run_id,
+                teams=sorted({team(source) for source in sources}),
+            )
+        )
+    return found
+
+
+def _unusual(scene: Scene, view: now.View | None) -> list[UnusualEntry]:
+    """What went wrong or is not as it usually is: each failure reason once, then the rest."""
+    found = [
+        UnusualEntry(
+            at=reason.last_failed_at,
+            kind="failed",
+            subject=reason.title,
+            text=reason.detail.splitlines()[0] if reason.detail else reason.title,
+            count=reason.run_count,
+            run_id=reason.latest_run_id,
+            reason_id=reason.id,
+            teams=[item.team for item in reason.teams],
+        )
+        for reason, _ in failure_reasons(scene)
+    ]
+    runs = {seen.run.run_id: seen for seen in scene.runs}
+    for item in view.unusual if view is not None else ():
+        # A run of another environment is not shown.
+        if item.run_id and item.run_id not in runs:
+            continue
+        at = moment_of(item.at)
+        if at is None:
+            continue
+        seen = runs.get(item.run_id)
+        found.append(
+            UnusualEntry(
+                at=at,
+                kind=item.kind,
+                subject=item.subject,
+                text=item.text,
+                count=1,
+                run_id=item.run_id or None,
+                teams=scene.teams(seen.tables) if seen else [],
+            )
+        )
+    return sorted(found, key=lambda entry: entry.at, reverse=True)
+
+
+@dataclass(frozen=True, slots=True)
+class _Said:
+    """What was written in one stretch of time."""
+
+    lines: list[LoggedLine]
+    services: list[LogEntry]
+    # Lines the services wrote, by the time they wrote them.
+    written: Counter[datetime]
+
+
+def _read_said(root: Path, target: EnvironmentTarget, scene: Scene) -> _Said:
+    runs = {seen.run.run_id for seen in scene.runs}
+    lines = [
+        line
+        for line in journal_index(root).lines(scene.since)
+        if line.run_id in runs and line.level != "debug"
+    ]
+    if not _own_services(target, root):
+        return _Said(lines, [], Counter())
+    entries: list[LogEntry] = []
+    written: Counter[datetime] = Counter()
+    for name in normal.known_services(root):
+        learned = normal.load(root, name)
+        entries += _service_entries(learned, scene.since)
+        for stamp, count in learned.buckets.items():
+            moment = moment_of(f"{stamp}:00Z")
+            if moment is not None and moment >= scene.since:
+                written[moment] += count
+    return _Said(lines, entries, written)
+
+
+async def _view(root: Path, hours: int) -> now.View:
+    """What is not as it usually is. Comparing with every earlier run takes a moment."""
+
+    async def read() -> now.View:
+        return await run_sync(
+            partial(now.build_view, root, window=timedelta(hours=hours), failures=False)
+        )
+
+    return await _views.get((str(root), hours), read)
+
+
+def _has(needle: str, line: LoggedLine | LogEntry) -> bool:
+    return needle in line.text.lower() or needle in line.source.lower()
+
+
+def _log_buckets(scene: Scene, said: _Said) -> list[LogBucket]:
+    width = (scene.observed_at - scene.since) / _LOG_BUCKETS
+    buckets = [LogBucket(lines=0, errors=0, warnings=0) for _ in range(_LOG_BUCKETS)]
+
+    def bucket(moment: datetime) -> LogBucket:
+        return buckets[min(max((moment - scene.since) // width, 0), _LOG_BUCKETS - 1)]
+
+    for moment, count in said.written.items():
+        bucket(moment).lines += count
+    for line in said.lines:
+        moment = moment_of(line.at)
+        if moment is not None:
+            into = bucket(moment)
+            into.lines += 1
+            into.errors += line.level == "error"
+            into.warnings += line.level == "warning"
+    return buckets
+
+
+@router.get("/run-activity/logs", response_model=ActivityLogs)
+async def v1_activity_logs(
+    request: Request,
+    env: Environment = Query(),
+    hours: Annotated[int, Query(ge=1, le=72)] = 24,
+    q: Annotated[str | None, Query(max_length=512)] = None,
+    team: Annotated[str | None, Query(max_length=512)] = None,
+    service: Annotated[str | None, Query(max_length=200)] = None,
+    level: Literal["problems", "info"] = "info",
+    limit: Annotated[int, Query(ge=1, le=1000)] = _ENTRIES,
+) -> ActivityLogs:
+    """What every run and service said, with what is unusual picked out."""
+    allowed = frozenset({"env", "hours", "q", "team", "service", "level", "limit"})
+    target = _target(request, env, allowed_query=allowed)
+    scene = await read_scene(request, env, target, hours, allowed)
+    said = _Said([], [], Counter())
+    view: now.View | None = None
+    if (root := journal_root()) is not None:
+        said, view = await asyncio.gather(
+            run_sync(_read_said, root, target, scene), _view(root, hours)
+        )
+        if not _own_services(target, root):
+            view = replace(view, unusual=[i for i in view.unusual if i.run_id], learning=[])
+    unusual = _unusual(scene, view)
+    entries = [*_line_entries(said.lines, scene.team), *said.services]
+    known = sorted({entry.source for entry in said.services})
+    if needle := q.strip().lower() if q else "":
+        entries = [
+            *_line_entries([line for line in said.lines if _has(needle, line)], scene.team),
+            *(entry for entry in said.services if _has(needle, entry)),
+        ]
+        unusual = [item for item in unusual if needle in f"{item.subject}\n{item.text}".lower()]
+    if service:
+        entries = [e for e in entries if e.origin == "service" and e.source == service]
+        unusual = [item for item in unusual if item.subject == service]
+    if team:
+        entries = [entry for entry in entries if team in entry.teams]
+        unusual = [item for item in unusual if team in item.teams]
+    if level == "problems":
+        entries = [entry for entry in entries if entry.level in {"error", "warning"}]
+    entries.sort(key=lambda entry: entry.at, reverse=True)
+    buckets = _log_buckets(scene, said)
+    return ActivityLogs(
+        env=env,
+        observed_at=scene.observed_at,
+        since=scene.since,
+        bucket_seconds=hours * 3600 // _LOG_BUCKETS,
+        buckets=buckets,
+        lines=sum(bucket.lines for bucket in buckets),
+        unusual=unusual,
+        entries=entries[:limit],
+        entry_count=len(entries),
+        services=known,
+        teams=sorted({table.team for table in scene.tables.values()}),
+        learning=view.learning if view is not None else [],
+    )

@@ -97,8 +97,8 @@ WAP promotion reports as operations, read from its own operation journal.
 Not a Phlo domain object. Older presentation and API names used "pipeline"
 for two unrelated concepts:
 
-- The Observatory **Jobs** page lists jobs and their runs. Its existing
-  `/pipelines/$jobName` URLs remain stable compatibility contracts.
+- The Observatory **Jobs and schedules** page lists jobs. Its URLs start with
+  `/pipelines`. Runs have their own pages, under `/runs`.
 - `ObservatoryDatasetProduction` describes a Dataset's production stages
   and latest operation. `ObservatoryDatasetPipeline`, the profile `pipeline`
   field, and the production `last_run` field were removed in 0.19.0.

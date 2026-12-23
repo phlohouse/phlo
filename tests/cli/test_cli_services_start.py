@@ -2322,7 +2322,7 @@ def test_saved_local_configuration_starts_without_repeated_flag(
         if request.url.port == 3001:
             return httpx.Response(
                 200,
-                text="<html><title>Overview</title></html>",
+                text="<html><title>Home · phlo</title></html>",
                 headers={"content-type": "text/html"},
             )
         return httpx.Response(auth_status, json=bodies[request.url.path])

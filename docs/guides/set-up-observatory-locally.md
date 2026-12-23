@@ -15,6 +15,20 @@ uv run phlo services start
 
 If Observatory is not ready within three minutes, the command fails and says what to check. Nothing is deleted. Fix the problem and run `phlo services start` again.
 
+### Find your way around
+
+| Area | What you do there |
+| --- | --- |
+| **Home** | See what needs someone, and how fresh the tables are. |
+| **Data** | Find a table, look at its rows, checks and history, and add a source. |
+| **Build** | Write queries, notebooks, models and metrics. |
+| **Runs** | See what ran, why something failed, and the logs. Jobs, schedules and incidents are here too. |
+| **Lakehouse** | See the services, people and access, the audit log and the settings. |
+
+Press `Ctrl+K` (`⌘K` on a Mac) to go straight to a table, a page or an action.
+
+A team is the `owner` you give a table. A table without one is counted under its `group`.
+
 ### Add it to an older project
 
 If your project was made without Observatory, add both packages and let Phlo write the settings:

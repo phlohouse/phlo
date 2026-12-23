@@ -1,18 +1,14 @@
-/** Renders the mobile top bar and route tab bar. */
+/** The menu on phones: the five areas along the bottom, and the pages of one along the top. */
 import { Link } from '@tanstack/react-router'
-import { MoreHorizontalIcon, SearchIcon } from 'lucide-react'
+import { SearchIcon } from 'lucide-react'
 import { NotificationsButton } from '@/components/notifications/inbox'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from '@/components/ui/menu'
-import { navItems } from './nav-items'
-import { BrandMark, EnvSwitcher } from './sidebar'
+import { cn } from '@/lib/utils'
+import { pageKey } from './nav-items'
+import { BrandMark, EnvSwitcher, NavPageLink, useCurrentPage } from './sidebar'
 import { ThemeToggleButton } from './theme-switch'
 import { useCommandPalette } from './command-palette'
+import type { NavArea } from './nav-items'
+import type { NavBadges } from './sidebar'
 import type { Env } from '@/lib/data/types'
 
 /** Phone header: brand, environment, search, theme. Shown below the lg breakpoint. */
@@ -23,16 +19,16 @@ export function MobileTopBar({ env }: { env: Env }) {
       <Link
         to="/"
         search={{ env }}
+        aria-label="phlo home"
         className="flex items-center gap-2.5 text-foreground"
       >
         <BrandMark className="size-7" />
-        <span className="text-[17px] font-semibold">phlo</span>
       </Link>
       <EnvSwitcher env={env} compact />
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label="Search and quick actions"
+        aria-label="Search or do"
         className="ml-auto inline-flex size-11 cursor-pointer items-center justify-center rounded-lg text-text-3 hover:bg-soft"
       >
         <SearchIcon className="size-[18px]" />
@@ -43,66 +39,92 @@ export function MobileTopBar({ env }: { env: Env }) {
   )
 }
 
-/** Bottom navigation on phones, with less-used destinations in an overflow menu. */
-export function MobileTabBar({
+/** The pages of the area someone is in. The sidebar shows these on wider screens. */
+export function MobileAreaPages({
   env,
-  openIncidents,
+  menu,
 }: {
   env: Env
-  openIncidents: number | null
+  menu: Array<NavArea>
 }) {
+  const current = useCurrentPage(menu)
+  const area = menu.find((item) => item.id === current?.area)
+  if (!area || area.pages.length < 2) return null
+  return (
+    <nav
+      aria-label={`${area.label} pages`}
+      className="flex shrink-0 gap-1 overflow-x-auto border-b border-line bg-card px-3 [scrollbar-width:none] lg:hidden"
+    >
+      {area.pages.map((page) => {
+        const on = current?.page === pageKey(page)
+        return (
+          <NavPageLink
+            key={pageKey(page)}
+            page={page}
+            env={env}
+            current={on}
+            className={cn(
+              'flex h-11 shrink-0 items-center border-b-2 border-transparent px-2 text-[13px] text-text-3',
+              on && 'border-primary text-foreground',
+            )}
+          >
+            {page.label}
+          </NavPageLink>
+        )
+      })}
+    </nav>
+  )
+}
+
+export function MobileTabBar({
+  env,
+  menu,
+  badges,
+}: {
+  env: Env
+  menu: Array<NavArea>
+  badges: NavBadges
+}) {
+  const current = useCurrentPage(menu)
   return (
     <nav
       aria-label="Mobile navigation"
       className="grid h-16 shrink-0 grid-cols-5 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
-      {navItems
-        .filter((n) => n.mobile)
-        .map(({ to, label, Icon, exact }) => (
-          <Link
-            key={to}
-            to={to}
-            search={{ env }}
-            activeOptions={{ exact }}
-            className="relative flex flex-col items-center justify-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-            activeProps={{
-              className: 'text-link hover:text-link',
-              'aria-current': 'page',
-            }}
+      {menu.map((area) => {
+        const first = area.pages[0]
+        if (!first) return null
+        const on = current?.area === area.id
+        const badge = badges[area.id]
+        return (
+          <NavPageLink
+            key={area.id}
+            page={first}
+            env={env}
+            current={on}
+            className={cn(
+              'relative flex flex-col items-center justify-center gap-1 text-xs text-muted-foreground hover:text-foreground',
+              on && 'text-link hover:text-link',
+            )}
           >
             <span className="relative">
-              <Icon className="size-5" strokeWidth={1.7} />
-              {to === '/incidents' &&
-              openIncidents !== null &&
-              openIncidents > 0 ? (
-                <span className="absolute -top-1.5 -right-2.5 min-w-4 rounded-full bg-bad px-1 text-center text-[10px] leading-4 text-white">
-                  {openIncidents}
+              <area.Icon className="size-5" strokeWidth={1.7} />
+              {badge && badge.count > 0 ? (
+                <span
+                  aria-hidden
+                  className="absolute -top-1.5 -right-2.5 min-w-4 rounded-full bg-bad px-1 text-center text-[10px] leading-4 text-white"
+                >
+                  {badge.count}
                 </span>
               ) : null}
             </span>
-            {to === '/' ? 'Home' : label}
-          </Link>
-        ))}
-      <DropdownMenu>
-        <DropdownMenuTrigger className="flex min-w-0 cursor-pointer flex-col items-center justify-center gap-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
-          <MoreHorizontalIcon className="size-5" aria-hidden="true" />
-          More
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-44">
-          <DropdownMenuLabel>More pages</DropdownMenuLabel>
-          {navItems
-            .filter((item) => !item.mobile)
-            .map(({ to, label, Icon }) => (
-              <DropdownMenuItem
-                key={to}
-                render={<Link to={to} search={{ env }} />}
-              >
-                <Icon className="size-4" />
-                {label}
-              </DropdownMenuItem>
-            ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+            {area.label}
+            {badge && badge.count > 0 ? (
+              <span className="sr-only">, {badge.says}</span>
+            ) : null}
+          </NavPageLink>
+        )
+      })}
     </nav>
   )
 }

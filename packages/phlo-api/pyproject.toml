@@ -7,6 +7,7 @@ requires = [
 
 [project]
 dependencies = [
+    "croniter>=2.0",
     "phlo>=0.20.0,<0.21",
     "fastapi>=0.142.0,<0.169",
     "httpx>=0.28.1",
@@ -77,7 +78,6 @@ notebook-host = [
     "pandas>=2.2",
 ]
 notebooks = [
-    "croniter>=2.0",
     "websockets>=15.0",
 ]
 prometheus = ["phlo-prometheus>=0.17.0,<0.18"]

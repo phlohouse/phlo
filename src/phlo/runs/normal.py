@@ -171,6 +171,8 @@ class Seen:
     spread: float = 0.0
     level: str | None = None
     sample: str = ""
+    # Whether it goes on from the line before it, as a stack trace does.
+    part: bool = False
 
     def space(self, gap: float) -> None:
         """Fold the time since the last sighting into the usual spacing."""
@@ -193,6 +195,7 @@ class Seen:
             "spread": round(self.spread, 2),
             "level": self.level,
             "sample": self.sample,
+            **({"part": True} if self.part else {}),
         }
 
 
@@ -239,7 +242,11 @@ class Normal:
             stamp = _stamp(moment)
             seen = self.templates.get(shape)
             if seen is None:
-                seen = self.templates[shape] = Seen(first=stamp, level=level, sample=readable)
+                # An indented line belongs to the one before it, as in a stack trace.
+                part = _ANSI.sub("", text)[:1].isspace()
+                seen = self.templates[shape] = Seen(
+                    first=stamp, level=level, sample=readable, part=part
+                )
             else:
                 previous = parse_time(seen.last)
                 if previous is not None and (restarted is None or previous >= restarted):
@@ -356,6 +363,7 @@ def _seen(raw: Mapping[str, Any]) -> Seen:
         spread=float(raw.get("spread") or 0.0),
         level=raw.get("level") if isinstance(raw.get("level"), str) else None,
         sample=str(raw.get("sample") or ""),
+        part=bool(raw.get("part")),
     )
 
 

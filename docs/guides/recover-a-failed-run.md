@@ -51,6 +51,8 @@ To run the assets that depend on it too, add `+` after the name:
 uv run phlo materialize --select "dlt_events+" --partition 2025-01-15
 ```
 
+If one cause stopped many tables, you do not have to name them. In Observatory, open **Runs**, choose the cause, then **Try one first**. If it loads, run the rest with one button.
+
 To repeat many days, use a backfill. `--resume` skips the days that already succeeded:
 
 ```bash

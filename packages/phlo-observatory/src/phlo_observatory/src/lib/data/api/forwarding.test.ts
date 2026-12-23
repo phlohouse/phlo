@@ -2,7 +2,7 @@
 import { createServer } from 'node:http'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { overviewSchema, phloApi } from './client'
+import { phloApi, servicesSchema } from './client'
 
 const requestHeaders = vi.hoisted(() => new Map<string, string>())
 vi.mock('@tanstack/react-start', () => ({
@@ -58,9 +58,9 @@ describe('authenticated Node forwarding', () => {
         }),
       ).resolves.toEqual({ env: 'staging', accepted: true })
       requestHeaders.delete('authorization')
-      await phloApi('/api/v1/overview?env=staging', schema, { env: 'staging' })
+      await phloApi('/api/v1/services?env=staging', schema, { env: 'staging' })
       requestHeaders.clear()
-      await phloApi('/api/v1/overview?env=staging', schema)
+      await phloApi('/api/v1/services?env=staging', schema)
       expect(received).toEqual([
         {
           authorization: 'Bearer alice',
@@ -70,13 +70,13 @@ describe('authenticated Node forwarding', () => {
         },
         {
           authorization: 'Bearer proxy-token',
-          path: '/api/v1/overview?env=staging',
+          path: '/api/v1/services?env=staging',
           method: 'GET',
           body: '',
         },
         {
           authorization: undefined,
-          path: '/api/v1/overview?env=staging',
+          path: '/api/v1/services?env=staging',
           method: 'GET',
           body: '',
         },
@@ -97,30 +97,30 @@ describe('authenticated Node forwarding', () => {
           Response.json({ detail: 'private' }, { status }),
         )
         await expect(
-          phloApi('api/v1/overview?env=staging', overviewSchema, {
+          phloApi('api/v1/services?env=staging', servicesSchema, {
             env: 'staging',
           }),
         ).rejects.toMatchObject({ status, name: 'PhloApiError' })
       }
       fetch.mockResolvedValueOnce(Response.json({ env: 'prod' }))
       await expect(
-        phloApi('api/v1/overview?env=staging', z.object({ env: z.string() }), {
+        phloApi('api/v1/services?env=staging', z.object({ env: z.string() }), {
           env: 'staging',
         }),
       ).rejects.toThrow('different environment')
       fetch.mockRejectedValueOnce(new Error('private network detail'))
-      await expect(phloApi('api/v1/overview', overviewSchema)).rejects.toThrow(
+      await expect(phloApi('api/v1/services', servicesSchema)).rejects.toThrow(
         'Phlo API is unreachable.',
       )
       const slow = () =>
         fetch.mockRejectedValueOnce(new DOMException('slow', 'TimeoutError'))
       slow()
-      await expect(phloApi('api/v1/overview', overviewSchema)).rejects.toThrow(
+      await expect(phloApi('api/v1/services', servicesSchema)).rejects.toThrow(
         'Phlo API did not answer within 10 seconds. Try again.',
       )
       slow()
       await expect(
-        phloApi('api/v1/change', overviewSchema, {
+        phloApi('api/v1/change', servicesSchema, {
           method: 'POST',
           body: {},
           timeoutMs: 60_000,

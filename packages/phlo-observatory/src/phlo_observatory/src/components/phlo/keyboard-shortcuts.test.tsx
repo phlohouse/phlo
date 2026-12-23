@@ -49,10 +49,10 @@ describe('keyboard shortcut navigation', () => {
     ).toBeTruthy()
     await user.type(
       screen.getByRole('textbox', { name: 'Search shortcuts' }),
-      'pipelines',
+      'logs',
     )
-    expect(screen.getByText('Go to Pipelines')).toBeTruthy()
-    expect(screen.queryByText('Go to Assets')).toBeNull()
+    expect(screen.getByText('Go to Logs')).toBeTruthy()
+    expect(screen.queryByText('Go to Tables')).toBeNull()
     fireEvent.keyDown(window, { key: 'g' })
     fireEvent.keyDown(window, { key: 'q' })
     expect(navigate).not.toHaveBeenCalled()

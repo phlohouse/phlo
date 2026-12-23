@@ -316,10 +316,7 @@ export function TransformEditor({
     >
       <PageHeader
         title={model.model}
-        crumbs={[
-          { label: 'Pipelines', to: '/pipelines' },
-          { label: 'Transformations', to: '/transform' },
-        ]}
+        crumbs={[{ label: 'Transform', to: '/transform' }]}
         meta={
           draft
             ? `Draft revision ${draft.revision} · ${env}`

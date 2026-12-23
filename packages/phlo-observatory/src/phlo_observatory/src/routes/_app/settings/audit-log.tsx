@@ -108,7 +108,7 @@ function AuditLogPage() {
     <SettingsFrame
       header={
         <PageHeader
-          crumbs={[{ label: 'Settings', to: '/settings' }]}
+          crumbs={[{ label: 'Lakehouse', to: '/services' }]}
           title="Audit log"
           actions={
             <>

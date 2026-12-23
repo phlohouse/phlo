@@ -1,0 +1,571 @@
+"""What a lakehouse has been doing: runs by outcome, by team and hour, and by why they failed.
+
+A single broken source can fail dozens of tables at once. These routes answer
+the questions someone has when that happens, for a lakehouse of any size: how
+many tables are held up, how few things caused it, and what each one stopped.
+Runs come from the project's orchestrator; what happened inside them comes from
+the run journal.
+"""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import json
+import statistics
+from collections import Counter, defaultdict
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from hashlib import sha256
+from typing import Annotated, Any, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from croniter import CroniterError, croniter
+from fastapi import APIRouter, HTTPException, Query, Request
+from pydantic import AwareDatetime, Field
+
+from phlo_api.activity import (
+    LISTED_TABLES,
+    USUAL_AT_LEAST,
+    USUAL_RUNS,
+    ActivityRun,
+    FailureReason,
+    Hours,
+    ReasonDetail,
+    ReasonTable,
+    RunState,
+    Scene,
+    SeenRun,
+    Table,
+    failure_reasons,
+    read_scene,
+)
+from phlo_api.api import operation_controls, v1_jobs
+from phlo_api.api.v1 import _target
+from phlo_api.api.v1_jobs import Run
+from phlo_api.errors import NotFoundError, PhloApiError
+from phlo_api.observatory_api import run_action_contract
+from phlo_api.v1_contract import Environment, WireModel
+
+router = APIRouter(tags=["v1 activity"])
+
+_AHEAD = timedelta(hours=1)
+_MOST_TURNS = 60
+
+TableStanding = Literal["stopped", "late", "never_loaded", "up_to_date"]
+
+
+class TeamTables(WireModel):
+    team: str
+    tables: int = Field(ge=0)
+    stopped: int = Field(ge=0)
+    late: int = Field(ge=0)
+    never_loaded: int = Field(ge=0)
+
+
+class TableCounts(WireModel):
+    """Every table is counted once: stopped, late, never loaded, or up to date."""
+
+    total: int = Field(ge=0)
+    stopped: int = Field(ge=0)
+    late: int = Field(ge=0)
+    never_loaded: int = Field(ge=0)
+    without_owner: int = Field(ge=0)
+    teams: list[TeamTables]
+
+
+class StandingTable(WireModel):
+    asset_id: str
+    team: str
+    state: TableStanding
+    owned: bool
+
+
+class StandingTables(WireModel):
+    env: Environment
+    total: int = Field(ge=0)
+    items: list[StandingTable]
+
+
+class RunCounts(WireModel):
+    worked: int = Field(ge=0)
+    failed: int = Field(ge=0)
+    running: int = Field(ge=0)
+    waiting: int = Field(ge=0)
+    cancelled: int = Field(ge=0)
+
+
+class ActivityBucket(WireModel):
+    runs: int = Field(ge=0)
+    failed: int = Field(ge=0)
+
+
+class TeamActivity(WireModel):
+    team: str
+    runs: int = Field(ge=0)
+    buckets: list[ActivityBucket]
+
+
+class RunningRun(WireModel):
+    run_id: str
+    tables: list[str]
+    table_count: int = Field(ge=0)
+    started_at: AwareDatetime
+    doing: str | None
+    elapsed_seconds: float = Field(ge=0)
+    usual_seconds: float | None = Field(default=None, ge=0)
+    slow: bool
+
+
+class Activity(WireModel):
+    env: Environment
+    observed_at: AwareDatetime
+    since: AwareDatetime
+    buckets_since: AwareDatetime
+    bucket_seconds: int = Field(ge=1)
+    # False when there were more runs than are kept, so counts are of the latest.
+    complete: bool
+    runs: RunCounts
+    tables: TableCounts
+    reasons: list[FailureReason]
+    teams: list[TeamActivity]
+    running: list[RunningRun]
+
+
+class Upcoming(WireModel):
+    """The runs that schedules start by themselves before ``until``."""
+
+    env: Environment
+    until: AwareDatetime
+    count: int = Field(ge=0)
+    next_at: AwareDatetime | None
+    # What starts next, a few names when several start together.
+    next: list[str]
+    # Schedules that start nothing because they are switched off.
+    paused: int = Field(ge=0)
+
+
+class ActivityRunPage(WireModel):
+    env: Environment
+    total: int = Field(ge=0)
+    items: list[ActivityRun]
+    next_cursor: str | None = None
+
+
+def _table_state(scene: Scene, asset: str, table: Table) -> TableStanding:
+    stop = scene.stops.get(asset)
+    if stop is not None and stop.state != "recovered":
+        return "stopped"
+    if table.late:
+        return "late"
+    if scene.never_loaded(asset):
+        return "never_loaded"
+    return "up_to_date"
+
+
+def _table_counts(scene: Scene) -> TableCounts:
+    teams: dict[str, Counter[str]] = defaultdict(Counter)
+    for asset, table in scene.tables.items():
+        teams[table.team][_table_state(scene, asset, table)] += 1
+    rows = [
+        TeamTables(
+            team=team,
+            tables=states.total(),
+            stopped=states["stopped"],
+            late=states["late"],
+            never_loaded=states["never_loaded"],
+        )
+        for team, states in teams.items()
+    ]
+    return TableCounts(
+        total=len(scene.tables),
+        stopped=sum(row.stopped for row in rows),
+        late=sum(row.late for row in rows),
+        never_loaded=sum(row.never_loaded for row in rows),
+        without_owner=sum(not table.owned for table in scene.tables.values()),
+        teams=sorted(rows, key=lambda row: (-row.stopped, -row.late, row.team)),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class _Grid:
+    """The columns runs are counted in: whole hours, quarters of a day, or days."""
+
+    start: datetime
+    width: int
+    count: int
+
+    @classmethod
+    def over(cls, scene: Scene, hours: int) -> _Grid:
+        width = 3600 if hours <= 24 else 6 * 3600 if hours <= 168 else 24 * 3600
+        first = scene.since.timestamp() // width * width
+        last = scene.observed_at.timestamp() // width * width
+        count = int((last - first) // width) + 1
+        # A whole day touches 25 clock hours; the first is the same as the last.
+        if count * width > hours * 3600:
+            first, count = first + width, count - 1
+        return cls(datetime.fromtimestamp(first, UTC), width, count)
+
+    def column(self, moment: datetime) -> int:
+        position = int((moment - self.start).total_seconds() // self.width)
+        return min(max(position, 0), self.count - 1)
+
+
+def _team_activity(scene: Scene, columns: _Grid) -> list[TeamActivity]:
+    grid: dict[str, list[list[int]]] = defaultdict(lambda: [[0, 0] for _ in range(columns.count)])
+    totals: Counter[str] = Counter()
+    for seen in scene.runs:
+        bucket = columns.column(seen.run.created_at)
+        failed = set(scene.teams(seen.reasons)) if seen.state == "failed" else set()
+        for team in scene.teams(seen.tables):
+            totals[team] += 1
+            grid[team][bucket][0] += 1
+            if team in failed:
+                grid[team][bucket][1] += 1
+    return [
+        TeamActivity(
+            team=team,
+            runs=total,
+            buckets=[ActivityBucket(runs=runs, failed=failed) for runs, failed in grid[team]],
+        )
+        for team, total in sorted(totals.items(), key=lambda item: (-item[1], item[0]))
+    ]
+
+
+def _running(scene: Scene) -> list[RunningRun]:
+    usual: dict[tuple[str, tuple[str, ...]], list[float]] = defaultdict(list)
+    for seen in scene.runs:
+        if seen.state == "worked" and seen.run.duration_seconds is not None:
+            usual[seen.run.job_id, seen.tables].append(seen.run.duration_seconds)
+    found = []
+    for seen in scene.runs:
+        if seen.state != "running":
+            continue
+        started = seen.run.started_at or seen.run.created_at
+        elapsed = max((scene.observed_at - started).total_seconds(), 0.0)
+        earlier = usual[seen.run.job_id, seen.tables][:USUAL_RUNS]
+        typical = statistics.median(earlier) if len(earlier) >= USUAL_AT_LEAST else None
+        found.append(
+            RunningRun(
+                run_id=seen.run.run_id,
+                tables=list(seen.tables[:LISTED_TABLES]),
+                table_count=len(seen.tables),
+                started_at=started,
+                doing=seen.record.doing if seen.record else None,
+                elapsed_seconds=elapsed,
+                usual_seconds=typical,
+                slow=typical is not None and elapsed > max(1.5 * typical, *earlier, 30.0),
+            )
+        )
+    return sorted(found, key=lambda run: (not run.slow, run.started_at))
+
+
+# -- routes ---------------------------------------------------------------------------------------
+
+
+@router.get("/run-activity", response_model=Activity)
+async def v1_activity(request: Request, env: Environment = Query(), hours: Hours = 24) -> Activity:
+    """How the environment's tables and runs are doing, and what is stopping them."""
+    allowed = frozenset({"env", "hours"})
+    target = _target(request, env, allowed_query=allowed)
+    scene = await read_scene(request, env, target, hours, allowed)
+    states = Counter(seen.state for seen in scene.runs)
+    columns = _Grid.over(scene, hours)
+    return Activity(
+        env=env,
+        observed_at=scene.observed_at,
+        since=scene.since,
+        buckets_since=columns.start,
+        bucket_seconds=columns.width,
+        complete=scene.complete,
+        runs=RunCounts(
+            worked=states["worked"],
+            failed=states["failed"],
+            running=states["running"],
+            waiting=states["waiting"],
+            cancelled=states["cancelled"],
+        ),
+        tables=_table_counts(scene),
+        reasons=[reason for reason, _ in failure_reasons(scene)],
+        teams=_team_activity(scene, columns),
+        running=_running(scene),
+    )
+
+
+@router.get("/run-activity/tables", response_model=StandingTables)
+async def v1_activity_tables(
+    request: Request,
+    env: Environment = Query(),
+    state: TableStanding | None = None,
+    owned: bool | None = None,
+    team: Annotated[list[str] | None, Query(max_length=100)] = None,
+    limit: Annotated[int, Query(ge=1, le=5000)] = 1000,
+) -> StandingTables:
+    """Which tables the numbers on Home are about."""
+    allowed = frozenset({"env", "state", "owned", "team", "limit"})
+    target = _target(request, env, allowed_query=allowed)
+    scene = await read_scene(request, env, target, 24, allowed)
+    found = [
+        StandingTable(asset_id=asset, team=table.team, state=standing, owned=table.owned)
+        for asset, table in sorted(scene.tables.items())
+        if (standing := _table_state(scene, asset, table)) == (state or standing)
+        and (owned is None or table.owned == owned)
+        and (not team or table.team in team)
+    ]
+    return StandingTables(env=env, total=len(found), items=found[:limit])
+
+
+@router.get("/run-activity/reasons/{reason_id}", response_model=ReasonDetail)
+async def v1_activity_reason(
+    request: Request, reason_id: str, env: Environment = Query(), hours: Hours = 24
+) -> ReasonDetail:
+    """One reason runs failed, with every table it stopped."""
+    allowed = frozenset({"env", "hours"})
+    target = _target(request, env, allowed_query=allowed)
+    scene = await read_scene(request, env, target, hours, allowed)
+    match = next((item for item in failure_reasons(scene) if item[0].id == reason_id), None)
+    if match is None:
+        raise NotFoundError("Nothing failed for this reason in the chosen time.")
+    reason, stops = match
+    standing = {asset for asset, stop in stops.items() if stop.state != "recovered"}
+    tables = [
+        ReasonTable(
+            asset_id=asset,
+            team=scene.team(asset),
+            state=stop.state,
+            run_id=stop.seen.run.run_id,
+            failed_at=stop.seen.moment,
+            last_worked_at=scene.last_worked.get(asset),
+        )
+        for asset, stop in sorted(stops.items())
+    ]
+    retry = {
+        stop.seen.run.run_id: None for stop in stops.values() if stop.state in {"failed", "held"}
+    }
+    return ReasonDetail(
+        **reason.model_dump(),
+        env=env,
+        tables=tables,
+        retry_run_ids=list(retry),
+        downstream_count=sum(
+            _table_state(scene, asset, scene.tables[asset]) in {"up_to_date", "late"}
+            for asset in _downstream(scene.tables, standing)
+            if asset in scene.tables
+        ),
+    )
+
+
+class RetryRequest(WireModel):
+    idempotency_key: str = Field(min_length=1, max_length=200)
+    # Which of the reason's failed runs to start again, as its page listed them.
+    run_ids: list[str] = Field(min_length=1, max_length=100)
+    confirmed: bool = False
+
+
+class RetriedRun(WireModel):
+    run_id: str
+    # The run that was started in its place, or why none was.
+    new_run_id: str | None = None
+    problem: str | None = None
+
+
+class RetryResult(WireModel):
+    env: Environment
+    reason_id: str
+    items: list[RetriedRun]
+
+
+def _problem(exc: HTTPException | PhloApiError) -> str:
+    """Why one run was not started again, in words the API lets callers see."""
+    said = exc.detail if isinstance(exc, HTTPException) else exc.message
+    if isinstance(said, dict):
+        said = said.get("message") or said.get("error")
+    return str(said or "The run could not be started again.")
+
+
+async def _retry(
+    request: Request, run_id: str, key: str, env: Environment, auth: dict[str, Any]
+) -> RetriedRun:
+    action = v1_jobs.RunActionRequest(
+        # Some orchestrators' run ids are longer than a key may be.
+        idempotency_key=f"{key}:{sha256(run_id.encode()).hexdigest()[:32]}",
+        expected_status="FAILURE",
+        dry_run=False,
+        confirmed=True,
+    )
+    try:
+        outcome = await v1_jobs._act_on_run(request, run_id, action, env, "retry", auth)
+    except (HTTPException, PhloApiError) as exc:
+        return RetriedRun(run_id=run_id, problem=_problem(exc))
+    if outcome.status != "accepted" or not outcome.result.get("run_id"):
+        return RetriedRun(run_id=run_id, problem="The orchestrator did not start it again.")
+    return RetriedRun(run_id=run_id, new_run_id=outcome.result["run_id"])
+
+
+@router.post("/run-activity/reasons/{reason_id}/retry", response_model=RetryResult)
+async def v1_activity_retry(
+    request: Request, reason_id: str, payload: RetryRequest, env: Environment = Query()
+) -> RetryResult:
+    """Start failed runs of one reason again, each from where it failed.
+
+    One broken source can fail hundreds of runs. They are started again as one
+    request, so that fixing it does not run into the limit on single retries.
+    """
+    auth = operation_controls.require_scope(request, "lakehouse:operate")
+    operation_controls.enforce_rate_limit(auth["subject"], "run_retry_together")
+    v1_jobs._require_single_replica_actions()
+    run_action_contract.require_idempotency_key(payload.idempotency_key)
+    if not payload.confirmed:
+        raise HTTPException(status_code=422, detail="Starting runs again requires confirmation.")
+    _target(request, env, allowed_query=frozenset({"env"}))
+    items = [
+        await _retry(request, run_id, payload.idempotency_key, env, auth)
+        for run_id in dict.fromkeys(payload.run_ids)
+    ]
+    return RetryResult(env=env, reason_id=reason_id, items=items)
+
+
+def _turns(cron: str, timezone: str | None, start: datetime, end: datetime) -> list[datetime]:
+    """When a cron starts something between two moments."""
+    try:
+        zone = ZoneInfo(timezone) if timezone else UTC
+        turns = croniter(cron, start.astimezone(zone))
+        found: list[datetime] = []
+        while len(found) < _MOST_TURNS and (turn := turns.get_next(datetime)) < end:
+            found.append(turn)
+    except (CroniterError, ZoneInfoNotFoundError, ValueError):
+        return []
+    return found
+
+
+@router.get("/run-activity/upcoming", response_model=Upcoming)
+async def v1_activity_upcoming(request: Request, env: Environment = Query()) -> Upcoming:
+    """What schedules start in the next hour."""
+    _, repositories, _ = await v1_jobs._job_data(request, env, frozenset({"env"}))
+    schedules = v1_jobs._schedules(repositories)
+    now = datetime.now(UTC)
+    turns: list[tuple[datetime, str]] = []
+    for schedule in schedules:
+        if schedule.status != "RUNNING":
+            continue
+        if schedule.kind == "schedule":
+            crons = [(schedule.id, schedule.cron, schedule.timezone)]
+        else:
+            crons = [(asset.asset_id, asset.cron, asset.timezone) for asset in schedule.assets]
+        for name, cron, timezone in crons:
+            if cron:
+                turns += [(turn, name) for turn in _turns(cron, timezone, now, now + _AHEAD)]
+    first = min((turn for turn, _ in turns), default=None)
+    return Upcoming(
+        env=env,
+        until=now + _AHEAD,
+        count=len(turns),
+        next_at=first,
+        next=sorted(name for turn, name in turns if turn == first)[:LISTED_TABLES],
+        paused=sum(schedule.status != "RUNNING" for schedule in schedules),
+    )
+
+
+def _downstream(tables: Mapping[str, Table], start: set[str]) -> set[str]:
+    found: set[str] = set()
+    waiting = list(start)
+    while waiting:
+        table = tables.get(waiting.pop())
+        for asset in table.feeds if table is not None else ():
+            if asset not in found and asset not in start:
+                found.add(asset)
+                waiting.append(asset)
+    return found
+
+
+def _activity_run(scene: Scene, seen: SeenRun) -> ActivityRun:
+    reason = next(iter(seen.reasons.values()), None)
+    return ActivityRun(
+        run_id=seen.run.run_id,
+        job_id=seen.run.job_id,
+        state=seen.state,
+        created_at=seen.run.created_at,
+        started_at=seen.run.started_at,
+        ended_at=seen.run.ended_at,
+        duration_seconds=seen.run.duration_seconds,
+        tables=[*seen.reasons, *(t for t in seen.tables if t not in seen.reasons)][:LISTED_TABLES],
+        table_count=len(seen.tables),
+        teams=scene.teams(seen.tables),
+        partition=seen.record.partition if seen.record else None,
+        reason_id=reason.id if reason else None,
+        reason=reason.title if reason else None,
+    )
+
+
+@router.get("/run-activity/runs", response_model=ActivityRunPage)
+async def v1_activity_runs(
+    request: Request,
+    env: Environment = Query(),
+    hours: Hours = 24,
+    state: RunState | None = None,
+    team: Annotated[str | None, Query(max_length=512)] = None,
+    reason: Annotated[str | None, Query(max_length=64)] = None,
+    q: Annotated[str | None, Query(max_length=512)] = None,
+    start: AwareDatetime | None = None,
+    end: AwareDatetime | None = None,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    cursor: Annotated[str | None, Query(max_length=1024)] = None,
+) -> ActivityRunPage:
+    """The environment's runs, newest first, narrowed the way the runs page narrows them."""
+    allowed = frozenset(
+        {"env", "hours", "state", "team", "reason", "q", "start", "end", "limit", "cursor"}
+    )
+    target = _target(request, env, allowed_query=allowed)
+    after = _decode_after(cursor)
+    scene = await read_scene(request, env, target, hours, allowed)
+    needle = q.strip().lower() if q else ""
+    matching = [
+        seen
+        for seen in scene.runs
+        if (state is None or seen.state == state)
+        and (team is None or team in scene.teams(seen.tables))
+        and (reason is None or any(item.id == reason for item in seen.reasons.values()))
+        and (start is None or seen.run.created_at >= start)
+        and (end is None or seen.run.created_at < end)
+        and (
+            not needle
+            or needle in seen.run.run_id.lower()
+            or needle in seen.run.job_id.lower()
+            or any(needle in table.lower() for table in seen.tables)
+        )
+    ]
+    # A run is found by when it was created and its id, so runs that start
+    # while someone pages do not move the page.
+    ordered = sorted(
+        matching, key=lambda seen: (seen.run.created_at, seen.run.run_id), reverse=True
+    )
+    rest = [
+        seen for seen in ordered if after is None or (seen.run.created_at, seen.run.run_id) < after
+    ]
+    page = rest[:limit]
+    return ActivityRunPage(
+        env=env,
+        total=len(ordered),
+        items=[_activity_run(scene, seen) for seen in page],
+        next_cursor=_encode_after(page[-1].run) if len(rest) > limit else None,
+    )
+
+
+def _encode_after(run: Run) -> str:
+    return base64.urlsafe_b64encode(
+        json.dumps([run.created_at.isoformat(), run.run_id]).encode()
+    ).decode()
+
+
+def _decode_after(cursor: str | None) -> tuple[datetime, str] | None:
+    if cursor is None:
+        return None
+    try:
+        moment, run_id = json.loads(base64.urlsafe_b64decode(cursor))
+        parsed = datetime.fromisoformat(moment)
+        if parsed.tzinfo is None or not isinstance(run_id, str):
+            raise ValueError
+    except (ValueError, TypeError, binascii.Error) as exc:
+        raise HTTPException(status_code=422, detail="The page cursor is not valid.") from exc
+    return parsed, run_id

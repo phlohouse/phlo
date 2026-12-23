@@ -1,0 +1,497 @@
+"""What a lakehouse has been doing lately, put together from its orchestrator and its journal.
+
+Runs come from the project's orchestrator; what happened inside them comes from
+the run journal. A `Scene` is one stretch of time with every run in it, why each
+failure happened, and the state each table that failed is in now. The activity,
+run and log routes all read from it.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections import Counter, defaultdict
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Annotated, Literal
+
+from anyio.to_thread import run_sync
+from fastapi import Query, Request
+from phlo.logging import get_logger
+from phlo.runs import journal, normal
+from phlo.runs.causes import Reason, reason_for
+from phlo.runs.index import RunRecord
+from phlo.runs.tree import Cause
+from pydantic import AwareDatetime, Field
+
+from phlo_api.api import v1_assets, v1_jobs
+from phlo_api.api.operation_controls import project_root
+from phlo_api.api.v1_jobs import Run
+from phlo_api.errors import BackendUnavailableError, BadGatewayError, NotFoundError
+from phlo_api.kept import Kept
+from phlo_api.run_history import RunHistory, records_since
+from phlo_api.v1_contract import Environment, EnvironmentTarget, WireModel
+
+logger = get_logger(__name__)
+
+Hours = Annotated[int, Query(ge=1, le=720)]
+RunState = Literal["worked", "failed", "running", "waiting", "cancelled"]
+ReasonKind = Literal[
+    "unreachable", "refused", "stopped", "table", "column", "check", "code", "error"
+]
+TableState = Literal["failed", "held", "retrying", "recovered"]
+
+STATES: Mapping[str, RunState] = {
+    "SUCCESS": "worked",
+    "FAILURE": "failed",
+    "CANCELED": "cancelled",
+    "QUEUED": "waiting",
+    "NOT_STARTED": "waiting",
+    "MANAGED": "waiting",
+    "STARTING": "running",
+    "STARTED": "running",
+    "CANCELING": "running",
+}
+NO_TEAM = "No team"
+LISTED_TABLES = 5
+_ORCHESTRATOR_REASONS = 50
+USUAL_RUNS = 30
+USUAL_AT_LEAST = 3
+
+
+# -- wire models -------------------------------------------------------------------------
+
+
+class ReasonTable(WireModel):
+    """One table a reason stopped, with the run that shows its latest try."""
+
+    asset_id: str
+    team: str
+    state: TableState
+    run_id: str
+    failed_at: AwareDatetime
+    last_worked_at: AwareDatetime | None = None
+
+
+class TeamCount(WireModel):
+    team: str
+    count: int = Field(ge=0)
+
+
+class FailureReason(WireModel):
+    """Everything that failed for one reason."""
+
+    id: str
+    kind: ReasonKind
+    title: str
+    detail: str
+    subject: str | None
+    error_type: str | None
+    file: str | None
+    line: int | None
+    stage: str | None
+    first_failed_at: AwareDatetime
+    last_failed_at: AwareDatetime
+    latest_run_id: str
+    run_count: int = Field(ge=1)
+    # Tables that still have not loaded since, and those that have.
+    stopped_count: int = Field(ge=0)
+    recovered_count: int = Field(ge=0)
+    # Those of the stopped tables that are being loaded again.
+    retrying_count: int = Field(ge=0)
+    # Those of the stopped tables that have nothing to show, because they never loaded.
+    never_loaded_count: int = Field(ge=0)
+    teams: list[TeamCount]
+    # A few of the tables, for naming them when there are few.
+    affected: list[str]
+
+
+class ReasonDetail(FailureReason):
+    env: Environment
+    tables: list[ReasonTable]
+    # The failed runs to start again to load every table that is still stopped.
+    retry_run_ids: list[str]
+    # Tables built from the stopped ones, which still show their last good data.
+    downstream_count: int = Field(ge=0)
+
+
+class ActivityRun(WireModel):
+    run_id: str
+    job_id: str
+    state: RunState
+    created_at: AwareDatetime
+    started_at: AwareDatetime | None
+    ended_at: AwareDatetime | None
+    duration_seconds: float | None = Field(ge=0)
+    tables: list[str]
+    table_count: int = Field(ge=0)
+    teams: list[str]
+    partition: str | None
+    reason_id: str | None = None
+    reason: str | None = None
+
+
+# -- reading -------------------------------------------------------------------------------
+
+
+@dataclass(slots=True)
+class Table:
+    """One table of the environment, for counting."""
+
+    team: str
+    owned: bool
+    late: bool
+    loaded: bool
+    feeds: list[str]
+
+
+@dataclass(slots=True)
+class SeenRun:
+    """A run with what the journal knows about it."""
+
+    run: Run
+    record: RunRecord | None
+    tables: tuple[str, ...]
+    # Why each table failed; ``None`` when a run failed and nothing says why yet.
+    reasons: dict[str, Reason] = field(default_factory=dict)
+    held: dict[str, Reason] = field(default_factory=dict)
+
+    @property
+    def state(self) -> RunState:
+        return STATES[self.run.status]
+
+    @property
+    def moment(self) -> datetime:
+        return self.run.ended_at or self.run.started_at or self.run.created_at
+
+
+@dataclass(slots=True)
+class Stop:
+    """A table that a reason stopped, and what has happened to it since."""
+
+    reason: Reason
+    seen: SeenRun
+    state: TableState
+
+
+@dataclass(slots=True)
+class Scene:
+    env: Environment
+    observed_at: datetime
+    since: datetime
+    complete: bool
+    runs: list[SeenRun]
+    tables: dict[str, Table]
+    stops: dict[str, Stop] = field(default_factory=dict)
+    last_worked: dict[str, datetime] = field(default_factory=dict)
+
+    def team(self, asset: str) -> str:
+        known = self.tables.get(asset)
+        return known.team if known is not None else NO_TEAM
+
+    def never_loaded(self, asset: str) -> bool:
+        table = self.tables.get(asset)
+        return table is not None and not table.loaded and asset not in self.last_worked
+
+    def teams(self, assets: Iterable[str]) -> list[str]:
+        return sorted({self.team(asset) for asset in assets}) or [NO_TEAM]
+
+
+_histories: dict[tuple[str, str], RunHistory[Run]] = {}
+_inventories: Kept[dict[str, Table]] = Kept(fresh=30, kept=300)
+# A finished run's error does not change, so each is asked for once.
+_orchestrator_reasons: dict[str, Reason] = {}
+
+
+def forget() -> None:
+    """Drop everything remembered between requests."""
+    _histories.clear()
+    _inventories.forget()
+    _orchestrator_reasons.clear()
+
+
+def history(target: EnvironmentTarget) -> RunHistory[Run]:
+    location, ref = target.dagster_location, target.nessie_ref
+
+    async def read_run(run_id: str) -> Run | None:
+        try:
+            run, _ = await v1_jobs._scoped_run(run_id, location, ref)
+        except NotFoundError:
+            return None
+        return run
+
+    async def read_page(limit: int, cursor: str | None) -> tuple[list[Run], str | None]:
+        return await v1_jobs._run_page(location, ref, limit, cursor)
+
+    key = (location, ref)
+    if key not in _histories:
+        _histories[key] = RunHistory(read_page=read_page, read_run=read_run)
+    return _histories[key]
+
+
+async def _read_inventory(
+    request: Request, env: Environment, allowed: frozenset[str]
+) -> dict[str, Table]:
+    assets = await v1_assets._assets(request, env, allowed_query=allowed)
+    try:
+        policies, defaults = await run_sync(v1_assets._freshness_policy_inputs, request, env)
+    except BackendUnavailableError:
+        # How often each table should load is declared with it. Limits changed in Observatory are
+        # in a database that may be down, and what failed must be readable then most of all.
+        logger.warning("freshness_limits_unavailable", exc_info=True)
+        policies, defaults = {}, None
+    moment = datetime.now(UTC)
+    feeds: dict[str, list[str]] = defaultdict(list)
+    for asset in assets:
+        for parent in asset.dependencies:
+            feeds["/".join(parent)].append(asset.id)
+    return {
+        asset.id: Table(
+            team=asset.owner or asset.group_name or NO_TEAM,
+            owned=asset.owner is not None,
+            late=v1_assets._freshness_state(asset, policies, defaults, moment)[0] == "stale",
+            # Some engines keep no history an environment can be shown; the
+            # table's own latest snapshot also says that it has been loaded.
+            loaded=(asset.last_materialization_at or asset.freshness_observed_at) is not None,
+            feeds=feeds[asset.id],
+        )
+        for asset in assets
+        if not asset.is_source
+    }
+
+
+async def inventory(
+    request: Request, env: Environment, target: EnvironmentTarget, allowed: frozenset[str]
+) -> dict[str, Table]:
+    """The environment's tables.
+
+    Listing hundreds of tables takes the orchestrator seconds. A list a few
+    minutes old still says which team a table belongs to, so it is used while
+    a newer one is read.
+    """
+    return await _inventories.get(
+        (target.dagster_location, target.nessie_ref), lambda: _read_inventory(request, env, allowed)
+    )
+
+
+def _deepest(error: v1_jobs.RunError) -> v1_jobs.RunError:
+    while error.causes:
+        error = error.causes[0]
+    return error
+
+
+async def orchestrator_reason(run: Run, target: EnvironmentTarget) -> Reason:
+    """Why a run failed, from the orchestrator's own events.
+
+    A run whose process died, or that never got as far as a step, left nothing
+    in the journal.
+    """
+    known = _orchestrator_reasons.get(run.run_id)
+    if known is not None:
+        return known
+    found: v1_jobs.RunError | None = None
+    said = ""
+    cursor: str | None = None
+    try:
+        for _ in range(5):
+            _, value = await v1_jobs._scoped_run(
+                run.run_id, target.dagster_location, target.nessie_ref, 1000, cursor
+            )
+            events, more, cursor = v1_jobs._events(value, 1000)
+            for event in events:
+                if event.error is not None and found is None:
+                    found = event.error
+                if "FAILURE" in event.event_type and event.message:
+                    said = event.message
+            if not more or not cursor:
+                break
+    except (BackendUnavailableError, BadGatewayError, NotFoundError):
+        return _reason_from(None, "", run)
+    reason = _reason_from(found, said, run)
+    if len(_orchestrator_reasons) > 5000:
+        _orchestrator_reasons.clear()
+    _orchestrator_reasons[run.run_id] = reason
+    return reason
+
+
+def _reason_from(error: v1_jobs.RunError | None, said: str, run: Run) -> Reason:
+    names = ["/".join(path) for path in run.selected_assets]
+    deepest = _deepest(error) if error is not None else None
+    message = (deepest.message if deepest else said).strip()
+    return reason_for(
+        Cause(
+            step=names[0] if len(names) == 1 else run.job_id,
+            stage=None,
+            error_type=deepest.class_name if deepest else None,
+            message=message or "The run failed without saying why",
+        ),
+        names,
+    )
+
+
+async def _explain(scene: Scene, target: EnvironmentTarget) -> None:
+    """Give every failed run its reasons."""
+    unexplained = [
+        seen
+        for seen in scene.runs
+        if seen.state == "failed" and not (seen.record and seen.record.reasons)
+    ]
+    asked = unexplained[:_ORCHESTRATOR_REASONS]
+    slots = asyncio.Semaphore(8)
+
+    async def ask(seen: SeenRun) -> Reason:
+        async with slots:
+            return await orchestrator_reason(seen.run, target)
+
+    answers = await asyncio.gather(*(ask(seen) for seen in asked))
+    asked_about = {seen.run.run_id: answer for seen, answer in zip(asked, answers, strict=True)}
+    for seen in scene.runs:
+        if seen.state != "failed":
+            continue
+        if seen.record and seen.record.reasons:
+            seen.reasons = dict(seen.record.reasons)
+            reported = {table.asset for table in seen.record.tables}
+            first = next(iter(seen.reasons.values()))
+            # Asked for, but never tried: an earlier table in the run failed.
+            seen.held = {
+                asset: first
+                for asset in seen.tables
+                if asset not in reported and asset not in seen.reasons
+            }
+        else:
+            reason = asked_about.get(seen.run.run_id) or _reason_from(None, "", seen.run)
+            seen.reasons = dict.fromkeys(seen.tables or (seen.run.job_id,), reason)
+
+
+def _follow_tables(scene: Scene) -> None:
+    """Say what state each table that failed is in now."""
+    for seen in sorted(scene.runs, key=lambda item: item.moment):
+        state = seen.state
+        worked: Iterable[str] = ()
+        if state == "worked":
+            worked = seen.tables
+        elif seen.record is not None and state in {"failed", "cancelled"}:
+            worked = [table.asset for table in seen.record.tables if table.status == "ok"]
+        for asset in worked:
+            scene.last_worked[asset] = seen.moment
+            if asset in scene.stops:
+                scene.stops[asset].state = "recovered"
+        for asset, reason in seen.held.items():
+            if asset not in scene.stops or scene.stops[asset].state == "recovered":
+                scene.stops[asset] = Stop(reason, seen, "held")
+        for asset, reason in seen.reasons.items():
+            scene.stops[asset] = Stop(reason, seen, "failed")
+    for seen in scene.runs:
+        if seen.state in {"running", "waiting"}:
+            for asset in seen.tables:
+                stop = scene.stops.get(asset)
+                if (
+                    stop is not None
+                    and stop.state in {"failed", "held"}
+                    and seen.run.created_at >= stop.seen.run.created_at
+                ):
+                    stop.state = "retrying"
+
+
+async def read_scene(
+    request: Request, env: Environment, target: EnvironmentTarget, hours: int, allowed: frozenset
+) -> Scene:
+    observed = datetime.now(UTC)
+    since = observed - timedelta(hours=hours)
+    root = journal.journal_root(project_root())
+    (runs, complete), tables, records = await asyncio.gather(
+        history(target).since(since),
+        inventory(request, env, target, allowed),
+        run_sync(records_since, root, since),
+    )
+    scene = Scene(env, observed, since, complete, [], tables)
+    for run in runs:
+        record = records.get(run.run_id)
+        selected = tuple("/".join(path) for path in run.selected_assets)
+        scene.runs.append(
+            SeenRun(
+                run=run,
+                record=record,
+                tables=selected
+                or (tuple(table.asset for table in record.tables) if record is not None else ()),
+            )
+        )
+    await _explain(scene, target)
+    _follow_tables(scene)
+    return scene
+
+
+# -- summaries ---------------------------------------------------------------------------------
+
+
+def team_counts(teams: Iterable[str]) -> list[TeamCount]:
+    return [
+        TeamCount(team=team, count=count)
+        for team, count in sorted(Counter(teams).items(), key=lambda item: (-item[1], item[0]))
+    ]
+
+
+def failure_reasons(scene: Scene) -> list[tuple[FailureReason, dict[str, Stop]]]:
+    """The reasons runs failed, those still stopping the most tables first."""
+    runs: dict[str, list[SeenRun]] = defaultdict(list)
+    shown: dict[str, Reason] = {}
+    for seen in scene.runs:
+        for reason in {reason.id: reason for reason in seen.reasons.values()}.values():
+            runs[reason.id].append(seen)
+            shown.setdefault(reason.id, reason)
+    stops: dict[str, dict[str, Stop]] = defaultdict(dict)
+    for asset, stop in scene.stops.items():
+        stops[stop.reason.id][asset] = stop
+    found = []
+    for reason_id, failed in runs.items():
+        reason, stopped = shown[reason_id], stops.get(reason_id, {})
+        moments = [seen.moment for seen in failed]
+        standing = [asset for asset, stop in stopped.items() if stop.state != "recovered"]
+        affected = standing or [
+            asset
+            for seen in failed
+            for asset in seen.reasons
+            if seen.reasons[asset].id == reason_id
+        ]
+        found.append(
+            (
+                FailureReason(
+                    id=reason.id,
+                    kind=reason.kind,
+                    title=reason.title,
+                    detail=reason.detail,
+                    subject=reason.subject,
+                    error_type=reason.error_type,
+                    file=reason.file,
+                    line=reason.line,
+                    stage=reason.stage,
+                    first_failed_at=min(moments),
+                    last_failed_at=max(moments),
+                    latest_run_id=max(failed, key=lambda seen: seen.moment).run.run_id,
+                    run_count=len(failed),
+                    stopped_count=len(standing),
+                    recovered_count=len(stopped) - len(standing),
+                    retrying_count=sum(stopped[asset].state == "retrying" for asset in standing),
+                    never_loaded_count=sum(scene.never_loaded(asset) for asset in standing),
+                    teams=team_counts(scene.team(asset) for asset in set(affected)),
+                    affected=sorted(set(affected))[:LISTED_TABLES],
+                ),
+                stopped,
+            )
+        )
+    found.sort(
+        key=lambda item: (item[0].stopped_count, item[0].run_count, item[0].last_failed_at),
+        reverse=True,
+    )
+    return found
+
+
+def moment_of(stamp: str) -> datetime | None:
+    """A journal time as a moment."""
+    return normal.parse_time(stamp) if stamp else None
+
+
+def journal_root() -> Path | None:
+    """Where this project's run journal is, if it keeps one."""
+    return journal.journal_root(project_root())

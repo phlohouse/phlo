@@ -21,6 +21,8 @@ from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal, cast
 
+from croniter import croniter
+
 NOTEBOOK_DIR = "notebooks"
 MAX_NOTEBOOK_BYTES = 2 * 1024 * 1024
 MAX_NOTEBOOKS = 500
@@ -203,10 +205,6 @@ def validate_cron(cron: str) -> str:
     fields = cron.split()
     if len(fields) != 5 or any(not _CRON_FIELD.fullmatch(part) for part in fields):
         raise NotebookInvalid("Schedules use five cron fields: minute hour day month weekday.")
-    try:
-        from croniter import croniter
-    except ImportError:
-        return " ".join(fields)
     if not croniter.is_valid(" ".join(fields)):
         raise NotebookInvalid("That cron schedule is not valid.")
     return " ".join(fields)

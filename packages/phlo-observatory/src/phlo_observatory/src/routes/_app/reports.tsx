@@ -48,7 +48,7 @@ function ReportsPage() {
     <>
       <PageHeader
         title="Durable run reports"
-        crumbs={[{ label: 'Jobs', to: '/pipelines' }]}
+        crumbs={[{ label: 'Runs', to: '/runs' }]}
       />
       <div className="min-h-0 overflow-y-auto p-4 lg:p-7">
         <p className="text-sm text-muted-foreground">

@@ -8,33 +8,6 @@ export const environmentSearchSchema = z.object({
   env: z.union([environmentSchema, z.literal('')]).default(''),
 })
 
-export const overviewSchema = z.object({
-  env: environmentSchema,
-  asset_count: z.number().int().nonnegative(),
-  materialized_asset_count: z.number().int().nonnegative(),
-  latest_materialization_at: z.string().nullable(),
-  incident_counts: z.record(z.string(), z.number().int().nonnegative()),
-  freshness_counts: z.object({
-    fresh: z.number().int().nonnegative(),
-    stale: z.number().int().nonnegative(),
-    unknown: z.number().int().nonnegative(),
-  }),
-  run_status_counts: z.record(z.string(), z.number().int().nonnegative()),
-  run_history_truncated: z.boolean(),
-  quality_checks: z.object({
-    status: z.enum(['available', 'unknown']),
-    counts: z
-      .object({
-        passing: z.number().int().nonnegative(),
-        total: z.number().int().nonnegative(),
-        unevaluated: z.number().int().nonnegative(),
-      })
-      .nullable(),
-    failing_assets: z.array(z.string()).nullable().optional(),
-    reason: z.string().nullable(),
-  }),
-})
-
 export const servicesSchema = z.object({
   env: environmentSchema,
   dagster_location: z.string().nullable().optional(),
@@ -66,7 +39,6 @@ export const servicesSchema = z.object({
   next_cursor: z.string().nullable(),
 })
 
-export type ObservatoryOverview = z.infer<typeof overviewSchema>
 export type ObservatoryServiceList = z.infer<typeof servicesSchema>
 
 const unlistedReasons = new Set([
@@ -149,7 +121,7 @@ const maximumDetailLength = 600
 
 // SQL by its shape, in any case, so that prose such as "Select a table" is kept.
 const quotedStatement =
-  /\bselect\s+(?:distinct\s+)?(?:\*|["`\w.]+(?:\([^)]*\))?(?:\s*,|\s+(?:as|from)\b))|\binsert\s+into\b|\bdelete\s+from\b|\bupdate\s+\S+\s+set\b/i
+  /\bselect\s+(?:distinct\s+)?(?:\*\s+from\s+["`\w]|["`\w.]+(?:\([^)]*\))?(?:\s*,|\s+(?:as|from)\b))|\binsert\s+into\b|\bdelete\s+from\b|\bupdate\s+\S+\s+set\b/i
 
 /** Make an API message safe to show, or return nothing when it explains nothing. */
 function safeDetail(message: string | undefined): string | undefined {

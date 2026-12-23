@@ -1,0 +1,348 @@
+"""One run, told in order: what it loaded, how far it got, why it stopped, and every line it wrote."""
+
+from __future__ import annotations
+
+import asyncio
+import statistics
+from collections import Counter
+from collections.abc import Callable, Mapping
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Annotated, Literal
+
+from anyio.to_thread import run_sync
+from fastapi import APIRouter, Query, Request
+from phlo.runs import journal, why
+from phlo.runs.causes import Reason, reason_for
+from phlo.runs.lines import Line, tree_lines
+from phlo.runs.tree import RunTree, Step, build_run_tree
+from pydantic import AwareDatetime, Field
+
+from phlo_api.activity import (
+    LISTED_TABLES,
+    NO_TEAM,
+    STATES,
+    USUAL_AT_LEAST,
+    USUAL_RUNS,
+    ActivityRun,
+    ReasonKind,
+    history,
+    inventory,
+    journal_root,
+    moment_of,
+    orchestrator_reason,
+)
+from phlo_api.api import v1_jobs
+from phlo_api.api.v1 import _target
+from phlo_api.api.v1_jobs import Run
+from phlo_api.run_history import TERMINAL, journal_index
+from phlo_api.v1_contract import Environment, WireModel
+
+router = APIRouter(tags=["v1 activity"])
+
+
+class RunStage(WireModel):
+    """One stage of a table's load: reading, checking, writing."""
+
+    name: str
+    state: Literal["worked", "failed", "running", "not_run"]
+    duration_seconds: float | None = Field(default=None, ge=0)
+
+
+TableOutcome = Literal["worked", "failed", "held", "running", "waiting", "cancelled"]
+_PARTS: Mapping[str, TableOutcome] = {"ok": "worked", "failed": "failed", "cancelled": "cancelled"}
+_NOT_TRIED: Mapping[str, TableOutcome] = {"SUCCESS": "worked", "CANCELED": "cancelled"}
+
+
+class RunTable(WireModel):
+    asset_id: str
+    team: str
+    state: TableOutcome
+    duration_seconds: float | None = Field(default=None, ge=0)
+    attempts: int = Field(ge=0)
+    stages: list[RunStage]
+    reason: str | None = None
+
+
+class RunReason(WireModel):
+    id: str
+    kind: ReasonKind
+    title: str
+    detail: str
+    subject: str | None
+    error_type: str | None
+    file: str | None
+    line: int | None
+    stage: str | None
+    attempts: int = Field(ge=1)
+
+
+class RunStory(WireModel):
+    """One run: what it was for, how far it got, and why it stopped."""
+
+    env: Environment
+    run: ActivityRun
+    # The orchestrator's own word for the state, which cancelling asks for.
+    status: v1_jobs.RunStatus
+    launched_by: str | None
+    tags: dict[str, str]
+    tables: list[RunTable]
+    reason: RunReason | None
+    # Guesses, kept apart from the recorded reason above.
+    probably: list[str]
+    effect: list[str]
+    failing_since: AwareDatetime | None
+    last_worked_at: AwareDatetime | None
+    usual_seconds: float | None = Field(default=None, ge=0)
+    # False when the run left nothing in the journal: no lines, stages or guesses.
+    recorded: bool
+
+
+class RunLine(WireModel):
+    number: int = Field(ge=1)
+    at: AwareDatetime
+    level: Literal["debug", "info", "warning", "error"]
+    source: str
+    stage: str | None
+    text: str
+    detail: str | None
+
+
+class RunLines(WireModel):
+    """A stretch of a run's log. Numbers count every line, also those not shown."""
+
+    env: Environment
+    run_id: str
+    finished: bool
+    total: int = Field(ge=0)
+    errors: int = Field(ge=0)
+    warnings: int = Field(ge=0)
+    matching: int = Field(ge=0)
+    first_error: int | None = Field(default=None, ge=1)
+    items: list[RunLine]
+
+
+def _seconds(milliseconds: float | None) -> float | None:
+    return milliseconds / 1000 if milliseconds is not None else None
+
+
+def _stages(step: Step | None, doing: str | None) -> list[RunStage]:
+    if step is None:
+        return []
+    last = step.last.node
+    found = [
+        RunStage(
+            name=node.label,
+            state="failed" if node.failed else "worked",
+            duration_seconds=_seconds(node.duration_ms),
+        )
+        for node in last.children
+        if node.kind == "stage"
+    ]
+    planned = next(
+        (
+            node.attributes["plan"]
+            for node in last.children
+            if node.kind == "stage" and isinstance(node.attributes.get("plan"), list)
+        ),
+        [],
+    )
+    reached = {stage.name for stage in found}
+    return found + [
+        RunStage(name=str(name), state="running" if name == doing else "not_run")
+        for name in planned
+        if str(name) not in reached
+    ]
+
+
+def _run_tables(scene_team: Callable[[str], str], run: Run, tree: RunTree) -> list[RunTable]:
+    """Every table of a run, those that failed first."""
+    selected = ["/".join(path) for path in run.selected_assets]
+    parts = {
+        asset: part
+        for step in tree.steps
+        for asset in step.assets
+        if (part := step.about(asset)) is not None
+    }
+    begun = {note.step for note in tree.open_work()}
+    over = run.status in TERMINAL
+    doing = next((n.name for n in reversed(tree.open_work()) if n.kind == "stage"), None)
+    found = []
+    for asset in dict.fromkeys([*parts, *selected]):
+        part = parts.get(asset)
+        state: TableOutcome
+        if part is not None:
+            state = _PARTS[part.status]
+        elif over:
+            state = _NOT_TRIED.get(run.status, "held")
+        else:
+            state = "running" if asset in begun else "waiting"
+        cause = tree.only({asset}).cause(asset) if state == "failed" else None
+        found.append(
+            RunTable(
+                asset_id=asset,
+                team=scene_team(asset),
+                state=state,
+                duration_seconds=_seconds(part.last.node.duration_ms) if part else None,
+                attempts=len(part.attempts) if part else 0,
+                stages=_stages(part, doing),
+                reason=reason_for(cause, [asset]).title if cause is not None else None,
+            )
+        )
+    order = ["failed", "held", "running", "waiting", "cancelled", "worked"]
+    return sorted(found, key=lambda table: (order.index(table.state), table.asset_id))
+
+
+def _read_story(root: Path | None, run_id: str) -> tuple[RunTree, why.Answer | None]:
+    if root is None:
+        return build_run_tree(run_id, []), None
+    index = journal_index(root)
+    index.runs(datetime.now(UTC) - timedelta(days=journal.DEFAULT_RETENTION_DAYS))
+    tree = build_run_tree(run_id, index.events(run_id))
+    if not tree.failed:
+        return tree, None
+    failed = next((step.failed_asset for step in tree.steps if step.failed), None)
+    return tree, why.explain(root, journal.RunSummary(run_id=run_id), failed)
+
+
+@router.get("/runs/{run_id}/story", response_model=RunStory)
+async def v1_run_story(request: Request, run_id: str, env: Environment = Query()) -> RunStory:
+    """What one run did, table by table and stage by stage, and why it stopped."""
+    allowed = frozenset({"env"})
+    target = _target(request, env, allowed_query=allowed)
+    run, _ = await v1_jobs._scoped_run(run_id, target.dagster_location, target.nessie_ref)
+    tables, (tree, answer), (past, _) = await asyncio.gather(
+        inventory(request, env, target, allowed),
+        run_sync(_read_story, journal_root(), run_id),
+        history(target).since(datetime.now(UTC) - timedelta(hours=24)),
+    )
+
+    def team(asset: str) -> str:
+        return tables[asset].team if asset in tables else NO_TEAM
+
+    listed = _run_tables(team, run, tree)
+    cause = tree.cause() if run.status == "FAILURE" else None
+    failed = [table.asset_id for table in listed if table.state == "failed"]
+    reason: Reason | None = None
+    if cause is not None:
+        reason = reason_for(cause, failed or tree.assets)
+    elif run.status == "FAILURE":
+        reason = await orchestrator_reason(run, target)
+    names = [table.asset_id for table in listed]
+    same = [
+        other.duration_seconds
+        for other in past
+        if other.run_id != run_id
+        and other.job_id == run.job_id
+        and other.selected_assets == run.selected_assets
+        and other.status == "SUCCESS"
+        and other.duration_seconds is not None
+    ][:USUAL_RUNS]
+    good = moment_of(answer.last_good_at) if answer else None
+    return RunStory(
+        env=env,
+        run=ActivityRun(
+            run_id=run.run_id,
+            job_id=run.job_id,
+            state=STATES[run.status],
+            created_at=run.created_at,
+            started_at=run.started_at,
+            ended_at=run.ended_at,
+            duration_seconds=run.duration_seconds,
+            tables=names[:LISTED_TABLES],
+            table_count=len(names),
+            teams=sorted({table.team for table in listed}),
+            partition=tree.partition,
+            reason_id=reason.id if reason else None,
+            reason=reason.title if reason else None,
+        ),
+        status=run.status,
+        launched_by=_launched_by(run),
+        tags=run.tags,
+        tables=listed,
+        reason=RunReason(**reason.to_dict()) if reason else None,
+        probably=answer.probably if answer else [],
+        effect=answer.effect if answer else [],
+        failing_since=moment_of(answer.since) if answer else None,
+        last_worked_at=good,
+        usual_seconds=statistics.median(same) if len(same) >= USUAL_AT_LEAST else None,
+        recorded=bool(tree.steps or tree.started),
+    )
+
+
+def _launched_by(run: Run) -> str | None:
+    """What started a run, when the orchestrator recorded it."""
+    tags = run.tags
+    schedule = tags.get("dagster/schedule_name") or tags.get("dagster/sensor_name")
+    if schedule:
+        return f"schedule {schedule}"
+    operation = tags.get("phlo/operation")
+    return operation.replace("_", " ") if operation else None
+
+
+@router.get("/runs/{run_id}/lines", response_model=RunLines)
+async def v1_run_lines(
+    request: Request,
+    run_id: str,
+    env: Environment = Query(),
+    level: Literal["problems", "info", "debug"] = "info",
+    q: Annotated[str | None, Query(max_length=512)] = None,
+    after: Annotated[int, Query(ge=0)] = 0,
+    before: Annotated[int | None, Query(ge=1)] = None,
+    limit: Annotated[int, Query(ge=1, le=2000)] = 200,
+) -> RunLines:
+    """A run's log lines, by number.
+
+    ``after`` reads on from a line. ``before`` reads the lines leading up to one.
+    """
+    target = _target(
+        request,
+        env,
+        allowed_query=frozenset({"env", "level", "q", "after", "before", "limit"}),
+    )
+    run, _ = await v1_jobs._scoped_run(run_id, target.dagster_location, target.nessie_ref)
+
+    def read() -> list[Line]:
+        root = journal_root()
+        if root is None:
+            return []
+        index = journal_index(root)
+        index.runs(datetime.now(UTC) - timedelta(days=journal.DEFAULT_RETENTION_DAYS))
+        return tree_lines(build_run_tree(run_id, index.events(run_id)))
+
+    everything = [
+        line for line in await run_sync(read) if level == "debug" or line.level != "debug"
+    ]
+    numbered = list(enumerate(everything, start=1))
+    needle = q.strip().lower() if q else ""
+    matching = [
+        (number, line)
+        for number, line in numbered
+        if (level != "problems" or line.level in {"error", "warning"})
+        and (not needle or line.matches(needle))
+    ]
+    page = [item for item in matching if item[0] > after and (before is None or item[0] < before)]
+    page = page[-limit:] if before is not None else page[:limit]
+    levels = Counter(line.level for line in everything)
+    return RunLines(
+        env=env,
+        run_id=run_id,
+        finished=run.status in TERMINAL,
+        total=len(everything),
+        errors=levels["error"],
+        warnings=levels["warning"],
+        matching=len(matching),
+        first_error=next((number for number, line in numbered if line.level == "error"), None),
+        items=[
+            RunLine(
+                number=number,
+                at=moment_of(line.at) or run.created_at,
+                level=line.level,
+                source=line.source,
+                stage=line.stage,
+                text=line.text,
+                detail=line.detail,
+            )
+            for number, line in page
+        ],
+    )

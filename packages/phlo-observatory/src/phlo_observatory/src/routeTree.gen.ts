@@ -15,10 +15,12 @@ import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppBranchesRouteImport } from './routes/_app/branches'
 import { Route as AppConnectRouteImport } from './routes/_app/connect'
 import { Route as AppDatasetsRouteImport } from './routes/_app/datasets'
+import { Route as AppLogsRouteImport } from './routes/_app/logs'
 import { Route as AppMetricsRouteImport } from './routes/_app/metrics'
 import { Route as AppNotebooksRouteImport } from './routes/_app/notebooks'
 import { Route as AppQueryRouteImport } from './routes/_app/query'
 import { Route as AppReportsRouteImport } from './routes/_app/reports'
+import { Route as AppServicesRouteImport } from './routes/_app/services'
 import { Route as AppSourcesRouteImport } from './routes/_app/sources'
 import { Route as AppStagingRouteImport } from './routes/_app/staging'
 import { Route as AppStatesRouteImport } from './routes/_app/states'
@@ -33,10 +35,12 @@ import { Route as AppIncidentsIncidentIdRouteImport } from './routes/_app/incide
 import { Route as AppPipelinesIndexRouteImport } from './routes/_app/pipelines/index'
 import { Route as AppPipelinesJobNameRouteImport } from './routes/_app/pipelines/$jobName'
 import { Route as AppPipelinesTimelineRouteImport } from './routes/_app/pipelines/timeline'
+import { Route as AppRunsIndexRouteImport } from './routes/_app/runs/index'
+import { Route as AppRunsRunIdRouteImport } from './routes/_app/runs/$runId'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
 import { Route as AppSettingsAuditLogRouteImport } from './routes/_app/settings/audit-log'
 import { Route as AppSettingsMembersRouteImport } from './routes/_app/settings/members'
-import { Route as AppPipelinesJobNameRunsRunIdRouteImport } from './routes/_app/pipelines/$jobName_.runs.$runId'
+import { Route as AppRunsCausesCauseIdRouteImport } from './routes/_app/runs/causes.$causeId'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -67,6 +71,11 @@ const AppDatasetsRoute = AppDatasetsRouteImport.update({
   path: '/datasets',
   getParentRoute: () => AppRoute,
 } as any)
+const AppLogsRoute = AppLogsRouteImport.update({
+  id: '/logs',
+  path: '/logs',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppMetricsRoute = AppMetricsRouteImport.update({
   id: '/metrics',
   path: '/metrics',
@@ -85,6 +94,11 @@ const AppQueryRoute = AppQueryRouteImport.update({
 const AppReportsRoute = AppReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppServicesRoute = AppServicesRouteImport.update({
+  id: '/services',
+  path: '/services',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSourcesRoute = AppSourcesRouteImport.update({
@@ -158,6 +172,16 @@ const AppPipelinesTimelineRoute = AppPipelinesTimelineRouteImport.update({
   path: '/pipelines/timeline',
   getParentRoute: () => AppRoute,
 } as any)
+const AppRunsIndexRoute = AppRunsIndexRouteImport.update({
+  id: '/runs/',
+  path: '/runs/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRunsRunIdRoute = AppRunsRunIdRouteImport.update({
+  id: '/runs/$runId',
+  path: '/runs/$runId',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
   id: '/settings/',
   path: '/settings/',
@@ -173,12 +197,11 @@ const AppSettingsMembersRoute = AppSettingsMembersRouteImport.update({
   path: '/settings/members',
   getParentRoute: () => AppRoute,
 } as any)
-const AppPipelinesJobNameRunsRunIdRoute =
-  AppPipelinesJobNameRunsRunIdRouteImport.update({
-    id: '/pipelines/$jobName_/runs/$runId',
-    path: '/pipelines/$jobName/runs/$runId',
-    getParentRoute: () => AppRoute,
-  } as any)
+const AppRunsCausesCauseIdRoute = AppRunsCausesCauseIdRouteImport.update({
+  id: '/runs/causes/$causeId',
+  path: '/runs/causes/$causeId',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -186,10 +209,12 @@ export interface FileRoutesByFullPath {
   '/branches': typeof AppBranchesRoute
   '/connect': typeof AppConnectRoute
   '/datasets': typeof AppDatasetsRoute
+  '/logs': typeof AppLogsRoute
   '/metrics': typeof AppMetricsRoute
   '/notebooks': typeof AppNotebooksRoute
   '/query': typeof AppQueryRoute
   '/reports': typeof AppReportsRoute
+  '/services': typeof AppServicesRoute
   '/sources': typeof AppSourcesRoute
   '/staging': typeof AppStagingRoute
   '/states': typeof AppStatesRoute
@@ -200,24 +225,28 @@ export interface FileRoutesByFullPath {
   '/incidents/$incidentId': typeof AppIncidentsIncidentIdRoute
   '/pipelines/$jobName': typeof AppPipelinesJobNameRoute
   '/pipelines/timeline': typeof AppPipelinesTimelineRoute
+  '/runs/$runId': typeof AppRunsRunIdRoute
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/settings/members': typeof AppSettingsMembersRoute
   '/assets/': typeof AppAssetsIndexRoute
   '/data-products/': typeof AppDataProductsIndexRoute
   '/incidents/': typeof AppIncidentsIndexRoute
   '/pipelines/': typeof AppPipelinesIndexRoute
+  '/runs/': typeof AppRunsIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
-  '/pipelines/$jobName/runs/$runId': typeof AppPipelinesJobNameRunsRunIdRoute
+  '/runs/causes/$causeId': typeof AppRunsCausesCauseIdRoute
 }
 export interface FileRoutesByTo {
   '/healthz': typeof HealthzRoute
   '/branches': typeof AppBranchesRoute
   '/connect': typeof AppConnectRoute
   '/datasets': typeof AppDatasetsRoute
+  '/logs': typeof AppLogsRoute
   '/metrics': typeof AppMetricsRoute
   '/notebooks': typeof AppNotebooksRoute
   '/query': typeof AppQueryRoute
   '/reports': typeof AppReportsRoute
+  '/services': typeof AppServicesRoute
   '/sources': typeof AppSourcesRoute
   '/staging': typeof AppStagingRoute
   '/states': typeof AppStatesRoute
@@ -229,14 +258,16 @@ export interface FileRoutesByTo {
   '/incidents/$incidentId': typeof AppIncidentsIncidentIdRoute
   '/pipelines/$jobName': typeof AppPipelinesJobNameRoute
   '/pipelines/timeline': typeof AppPipelinesTimelineRoute
+  '/runs/$runId': typeof AppRunsRunIdRoute
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/settings/members': typeof AppSettingsMembersRoute
   '/assets': typeof AppAssetsIndexRoute
   '/data-products': typeof AppDataProductsIndexRoute
   '/incidents': typeof AppIncidentsIndexRoute
   '/pipelines': typeof AppPipelinesIndexRoute
+  '/runs': typeof AppRunsIndexRoute
   '/settings': typeof AppSettingsIndexRoute
-  '/pipelines/$jobName/runs/$runId': typeof AppPipelinesJobNameRunsRunIdRoute
+  '/runs/causes/$causeId': typeof AppRunsCausesCauseIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -245,10 +276,12 @@ export interface FileRoutesById {
   '/_app/branches': typeof AppBranchesRoute
   '/_app/connect': typeof AppConnectRoute
   '/_app/datasets': typeof AppDatasetsRoute
+  '/_app/logs': typeof AppLogsRoute
   '/_app/metrics': typeof AppMetricsRoute
   '/_app/notebooks': typeof AppNotebooksRoute
   '/_app/query': typeof AppQueryRoute
   '/_app/reports': typeof AppReportsRoute
+  '/_app/services': typeof AppServicesRoute
   '/_app/sources': typeof AppSourcesRoute
   '/_app/staging': typeof AppStagingRoute
   '/_app/states': typeof AppStatesRoute
@@ -260,14 +293,16 @@ export interface FileRoutesById {
   '/_app/incidents/$incidentId': typeof AppIncidentsIncidentIdRoute
   '/_app/pipelines/$jobName': typeof AppPipelinesJobNameRoute
   '/_app/pipelines/timeline': typeof AppPipelinesTimelineRoute
+  '/_app/runs/$runId': typeof AppRunsRunIdRoute
   '/_app/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/_app/settings/members': typeof AppSettingsMembersRoute
   '/_app/assets/': typeof AppAssetsIndexRoute
   '/_app/data-products/': typeof AppDataProductsIndexRoute
   '/_app/incidents/': typeof AppIncidentsIndexRoute
   '/_app/pipelines/': typeof AppPipelinesIndexRoute
+  '/_app/runs/': typeof AppRunsIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
-  '/_app/pipelines/$jobName_/runs/$runId': typeof AppPipelinesJobNameRunsRunIdRoute
+  '/_app/runs/causes/$causeId': typeof AppRunsCausesCauseIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -277,10 +312,12 @@ export interface FileRouteTypes {
     | '/branches'
     | '/connect'
     | '/datasets'
+    | '/logs'
     | '/metrics'
     | '/notebooks'
     | '/query'
     | '/reports'
+    | '/services'
     | '/sources'
     | '/staging'
     | '/states'
@@ -291,24 +328,28 @@ export interface FileRouteTypes {
     | '/incidents/$incidentId'
     | '/pipelines/$jobName'
     | '/pipelines/timeline'
+    | '/runs/$runId'
     | '/settings/audit-log'
     | '/settings/members'
     | '/assets/'
     | '/data-products/'
     | '/incidents/'
     | '/pipelines/'
+    | '/runs/'
     | '/settings/'
-    | '/pipelines/$jobName/runs/$runId'
+    | '/runs/causes/$causeId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/healthz'
     | '/branches'
     | '/connect'
     | '/datasets'
+    | '/logs'
     | '/metrics'
     | '/notebooks'
     | '/query'
     | '/reports'
+    | '/services'
     | '/sources'
     | '/staging'
     | '/states'
@@ -320,14 +361,16 @@ export interface FileRouteTypes {
     | '/incidents/$incidentId'
     | '/pipelines/$jobName'
     | '/pipelines/timeline'
+    | '/runs/$runId'
     | '/settings/audit-log'
     | '/settings/members'
     | '/assets'
     | '/data-products'
     | '/incidents'
     | '/pipelines'
+    | '/runs'
     | '/settings'
-    | '/pipelines/$jobName/runs/$runId'
+    | '/runs/causes/$causeId'
   id:
     | '__root__'
     | '/_app'
@@ -335,10 +378,12 @@ export interface FileRouteTypes {
     | '/_app/branches'
     | '/_app/connect'
     | '/_app/datasets'
+    | '/_app/logs'
     | '/_app/metrics'
     | '/_app/notebooks'
     | '/_app/query'
     | '/_app/reports'
+    | '/_app/services'
     | '/_app/sources'
     | '/_app/staging'
     | '/_app/states'
@@ -350,14 +395,16 @@ export interface FileRouteTypes {
     | '/_app/incidents/$incidentId'
     | '/_app/pipelines/$jobName'
     | '/_app/pipelines/timeline'
+    | '/_app/runs/$runId'
     | '/_app/settings/audit-log'
     | '/_app/settings/members'
     | '/_app/assets/'
     | '/_app/data-products/'
     | '/_app/incidents/'
     | '/_app/pipelines/'
+    | '/_app/runs/'
     | '/_app/settings/'
-    | '/_app/pipelines/$jobName_/runs/$runId'
+    | '/_app/runs/causes/$causeId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -409,6 +456,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDatasetsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/logs': {
+      id: '/_app/logs'
+      path: '/logs'
+      fullPath: '/logs'
+      preLoaderRoute: typeof AppLogsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/metrics': {
       id: '/_app/metrics'
       path: '/metrics'
@@ -435,6 +489,13 @@ declare module '@tanstack/react-router' {
       path: '/reports'
       fullPath: '/reports'
       preLoaderRoute: typeof AppReportsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/services': {
+      id: '/_app/services'
+      path: '/services'
+      fullPath: '/services'
+      preLoaderRoute: typeof AppServicesRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/sources': {
@@ -535,6 +596,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPipelinesTimelineRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/runs/': {
+      id: '/_app/runs/'
+      path: '/runs'
+      fullPath: '/runs/'
+      preLoaderRoute: typeof AppRunsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/runs/$runId': {
+      id: '/_app/runs/$runId'
+      path: '/runs/$runId'
+      fullPath: '/runs/$runId'
+      preLoaderRoute: typeof AppRunsRunIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings/': {
       id: '/_app/settings/'
       path: '/settings'
@@ -556,11 +631,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsMembersRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/pipelines/$jobName_/runs/$runId': {
-      id: '/_app/pipelines/$jobName_/runs/$runId'
-      path: '/pipelines/$jobName/runs/$runId'
-      fullPath: '/pipelines/$jobName/runs/$runId'
-      preLoaderRoute: typeof AppPipelinesJobNameRunsRunIdRouteImport
+    '/_app/runs/causes/$causeId': {
+      id: '/_app/runs/causes/$causeId'
+      path: '/runs/causes/$causeId'
+      fullPath: '/runs/causes/$causeId'
+      preLoaderRoute: typeof AppRunsCausesCauseIdRouteImport
       parentRoute: typeof AppRoute
     }
   }
@@ -570,10 +645,12 @@ interface AppRouteChildren {
   AppBranchesRoute: typeof AppBranchesRoute
   AppConnectRoute: typeof AppConnectRoute
   AppDatasetsRoute: typeof AppDatasetsRoute
+  AppLogsRoute: typeof AppLogsRoute
   AppMetricsRoute: typeof AppMetricsRoute
   AppNotebooksRoute: typeof AppNotebooksRoute
   AppQueryRoute: typeof AppQueryRoute
   AppReportsRoute: typeof AppReportsRoute
+  AppServicesRoute: typeof AppServicesRoute
   AppSourcesRoute: typeof AppSourcesRoute
   AppStagingRoute: typeof AppStagingRoute
   AppStatesRoute: typeof AppStatesRoute
@@ -585,24 +662,28 @@ interface AppRouteChildren {
   AppIncidentsIncidentIdRoute: typeof AppIncidentsIncidentIdRoute
   AppPipelinesJobNameRoute: typeof AppPipelinesJobNameRoute
   AppPipelinesTimelineRoute: typeof AppPipelinesTimelineRoute
+  AppRunsRunIdRoute: typeof AppRunsRunIdRoute
   AppSettingsAuditLogRoute: typeof AppSettingsAuditLogRoute
   AppSettingsMembersRoute: typeof AppSettingsMembersRoute
   AppAssetsIndexRoute: typeof AppAssetsIndexRoute
   AppDataProductsIndexRoute: typeof AppDataProductsIndexRoute
   AppIncidentsIndexRoute: typeof AppIncidentsIndexRoute
   AppPipelinesIndexRoute: typeof AppPipelinesIndexRoute
+  AppRunsIndexRoute: typeof AppRunsIndexRoute
   AppSettingsIndexRoute: typeof AppSettingsIndexRoute
-  AppPipelinesJobNameRunsRunIdRoute: typeof AppPipelinesJobNameRunsRunIdRoute
+  AppRunsCausesCauseIdRoute: typeof AppRunsCausesCauseIdRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppBranchesRoute: AppBranchesRoute,
   AppConnectRoute: AppConnectRoute,
   AppDatasetsRoute: AppDatasetsRoute,
+  AppLogsRoute: AppLogsRoute,
   AppMetricsRoute: AppMetricsRoute,
   AppNotebooksRoute: AppNotebooksRoute,
   AppQueryRoute: AppQueryRoute,
   AppReportsRoute: AppReportsRoute,
+  AppServicesRoute: AppServicesRoute,
   AppSourcesRoute: AppSourcesRoute,
   AppStagingRoute: AppStagingRoute,
   AppStatesRoute: AppStatesRoute,
@@ -614,14 +695,16 @@ const AppRouteChildren: AppRouteChildren = {
   AppIncidentsIncidentIdRoute: AppIncidentsIncidentIdRoute,
   AppPipelinesJobNameRoute: AppPipelinesJobNameRoute,
   AppPipelinesTimelineRoute: AppPipelinesTimelineRoute,
+  AppRunsRunIdRoute: AppRunsRunIdRoute,
   AppSettingsAuditLogRoute: AppSettingsAuditLogRoute,
   AppSettingsMembersRoute: AppSettingsMembersRoute,
   AppAssetsIndexRoute: AppAssetsIndexRoute,
   AppDataProductsIndexRoute: AppDataProductsIndexRoute,
   AppIncidentsIndexRoute: AppIncidentsIndexRoute,
   AppPipelinesIndexRoute: AppPipelinesIndexRoute,
+  AppRunsIndexRoute: AppRunsIndexRoute,
   AppSettingsIndexRoute: AppSettingsIndexRoute,
-  AppPipelinesJobNameRunsRunIdRoute: AppPipelinesJobNameRunsRunIdRoute,
+  AppRunsCausesCauseIdRoute: AppRunsCausesCauseIdRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

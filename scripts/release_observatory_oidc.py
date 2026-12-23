@@ -408,7 +408,7 @@ def run(config: golden.RunConfig, binding: dict, artifacts: Path, proxy_image: s
             raise golden.CandidateError(
                 "Browser login did not reach independently verified canonical viewer"
             )
-        observatory._browser(session, "wait", "--text", "Overview")
+        observatory._browser(session, "wait", "--text", "Home")
         for path in ("/api/v1/overview?env=denied", "/api/v1/admin/members"):
             status = observatory._browser(
                 session, "eval", "fetch(" + json.dumps(path) + ").then(r=>r.status)"

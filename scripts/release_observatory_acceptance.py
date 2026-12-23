@@ -42,10 +42,13 @@ SECRET_ENV_EXEC = (
 )
 
 ROUTES = {
-    "": "Overview",
-    "assets": "Assets",
+    "": "Home",
+    "assets": "Tables",
     "incidents": "Incidents",
-    "pipelines": "Pipelines",
+    "runs": "All runs",
+    "logs": "Logs",
+    "services": "Services",
+    "pipelines": "Jobs and schedules",
     "query": "Query",
     "branches": "Branches",
 }
@@ -931,7 +934,7 @@ def browser_journey(config: golden.RunConfig, binding: dict, artifacts: Path) ->
                 "eval",
                 "({title:document.querySelector('h1')?.textContent, text:document.querySelector('main')?.textContent})",
             ).get("result", {})
-            _browser(session, "screenshot", str(artifacts / f"{route or 'overview'}.png"))
+            _browser(session, "screenshot", str(artifacts / f"{route or 'home'}.png"))
             if state.get("title", "").strip() != title or any(
                 message in state.get("text", "").lower()
                 for message in (
@@ -944,7 +947,7 @@ def browser_journey(config: golden.RunConfig, binding: dict, artifacts: Path) ->
                 )
             ):
                 raise golden.CandidateError(f"Packaged Observatory route failed: /{route}")
-            visited.append(route or "overview")
+            visited.append(route or "home")
         # The packaged UI initiates asynchronous branch detail requests. Require
         # their visible result, then advance both its links and the API cursor.
         _browser(session, "wait", '[aria-label="Commit history"]')

@@ -49,7 +49,7 @@ function StatesPage() {
           <StateFrame n={5} title="Catalog unreachable" where="Every screen">
             <CatalogDown />
           </StateFrame>
-          <StateFrame n={6} title="First load" where="Overview">
+          <StateFrame n={6} title="First load" where="Home">
             <FirstLoad />
           </StateFrame>
         </div>

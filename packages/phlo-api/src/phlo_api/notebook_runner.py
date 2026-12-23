@@ -23,6 +23,8 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from croniter import croniter
+
 from phlo_api import notebook_files as files
 from phlo_api import notebook_signing as signing
 from phlo_api import notebook_state as state
@@ -234,18 +236,10 @@ def _keep_outputs(
 
 
 def next_due(cron: str, after: datetime) -> datetime | None:
-    try:
-        from croniter import croniter
-    except ImportError:
-        return None
     return croniter(cron, after).get_next(datetime)
 
 
 def previous_due(cron: str, now: datetime) -> datetime | None:
-    try:
-        from croniter import croniter
-    except ImportError:
-        return None
     return croniter(cron, now).get_prev(datetime)
 
 

@@ -8,7 +8,6 @@ import {
   FileWarningIcon,
   GitBranchIcon,
   PlusIcon,
-  PuzzleIcon,
   SearchIcon,
   WorkflowIcon,
 } from 'lucide-react'
@@ -17,13 +16,13 @@ import { getPipelineList } from '@/lib/data/api/pipelines'
 import { getIncidentList } from '@/lib/data/api/incidents'
 import { cn } from '@/lib/utils'
 import { Kbd } from '@/components/ui/separator'
-import { navItems } from './nav-items'
+import { pageKey } from './nav-items'
+import type { NavArea } from './nav-items'
 import type { Env } from '@/lib/data/types'
-import type { InstalledExtension } from '@/lib/data/api/extensions'
 
 type Cmd = {
   id: string
-  group: 'Assets' | 'Jobs' | 'Incidents' | 'Actions' | 'Navigation'
+  group: 'Tables' | 'Jobs' | 'Incidents' | 'Actions' | 'Pages'
   label: string
   mono?: boolean
   hint?: string
@@ -43,11 +42,11 @@ export const useCommandPalette = () => React.useContext(PaletteContext)
 
 export function CommandPaletteProvider({
   env,
-  extensions = [],
+  menu,
   children,
 }: {
   env: Env
-  extensions?: Array<InstalledExtension>
+  menu: Array<NavArea>
   children: React.ReactNode
 }) {
   const [open, setOpen] = React.useState(false)
@@ -67,7 +66,7 @@ export function CommandPaletteProvider({
       <CommandPalette
         key={env}
         env={env}
-        extensions={extensions}
+        menu={menu}
         open={open}
         onOpenChange={setOpen}
       />
@@ -78,10 +77,7 @@ export function CommandPaletteProvider({
 const iconCls =
   'inline-flex size-6 shrink-0 items-center justify-center rounded-md'
 
-function buildCommands(
-  env: Env,
-  extensions: Array<InstalledExtension>,
-): Array<Cmd> {
+function buildCommands(env: Env, menu: Array<NavArea>): Array<Cmd> {
   const actions: Array<Cmd> = [
     {
       id: 'new-incident',
@@ -102,43 +98,27 @@ function buildCommands(
         nav({ to: '/branches', search: { env, dialog: 'new-branch' } }),
     },
   ]
-  const extensionCmds: Array<Cmd> = extensions
-    .filter((ext) =>
-      (ext.manifest.ui?.routes ?? []).some((route) => Boolean(route.module)),
-    )
-    .flatMap((ext) =>
-      (ext.manifest.ui?.nav ?? []).map((item): Cmd => ({
-        id: `ext:${ext.name}:${item.to}`,
-        group: 'Navigation',
-        label: item.title,
-        hint: 'Extension',
+  return [
+    ...actions,
+    ...menu.flatMap((area) =>
+      area.pages.map((page): Cmd => ({
+        id: pageKey(page),
+        group: 'Pages',
+        label: page.label,
+        hint: area.pages.length > 1 ? area.label : undefined,
         icon: (
           <span className={cn(iconCls, 'bg-soft text-muted-foreground')}>
-            <PuzzleIcon className="size-3.5" />
+            <area.Icon className="size-3.5" />
           </span>
         ),
         run: (nav) =>
           nav({
-            to: '/extensions/$name',
-            params: { name: ext.name },
+            to: page.to,
+            params: page.extension ? { name: page.extension } : undefined,
             search: { env },
           }),
       })),
-    )
-  return [
-    ...actions,
-    ...navItems.map(({ to, label, Icon }): Cmd => ({
-      id: to,
-      group: 'Navigation',
-      label,
-      icon: (
-        <span className={cn(iconCls, 'bg-soft text-muted-foreground')}>
-          <Icon className="size-3.5" />
-        </span>
-      ),
-      run: (nav) => nav({ to, search: { env } }),
-    })),
-    ...extensionCmds,
+    ),
   ]
 }
 
@@ -159,12 +139,12 @@ function Highlight({ text, q }: { text: string; q: string }) {
 
 function CommandPalette({
   env,
-  extensions,
+  menu,
   open,
   onOpenChange,
 }: {
   env: Env
-  extensions: Array<InstalledExtension>
+  menu: Array<NavArea>
   open: boolean
   onOpenChange: (o: boolean) => void
 }) {
@@ -188,7 +168,7 @@ function CommandPalette({
         const commands: Array<Cmd> = [
           ...assets.items.map((asset): Cmd => ({
             id: `asset:${asset.id}`,
-            group: 'Assets',
+            group: 'Tables',
             label: asset.id,
             mono: true,
             icon: (
@@ -254,8 +234,8 @@ function CommandPalette({
     }
   }, [open, env])
   const all = React.useMemo(
-    () => [...buildCommands(env, extensions), ...targets],
-    [targets, env, extensions],
+    () => [...buildCommands(env, menu), ...targets],
+    [targets, env, menu],
   )
   const results = React.useMemo(() => {
     const s = q.trim().toLowerCase()
@@ -282,7 +262,7 @@ function CommandPalette({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-scrim" />
         <DialogPrimitive.Popup
-          aria-label="Quick actions"
+          aria-label="Search or do"
           className="fixed top-[12vh] left-1/2 z-50 flex max-h-[70vh] w-[calc(100vw-2rem)] max-w-[640px] -translate-x-1/2 flex-col overflow-hidden rounded-[14px] bg-card shadow-dialog outline-none"
         >
           <div className="flex items-center gap-2.5 border-b border-line px-4">
@@ -309,7 +289,7 @@ function CommandPalette({
                   runAt(activeIndex)
                 }
               }}
-              placeholder="Search pages, assets and jobs"
+              placeholder="Search pages, tables and jobs"
               aria-label="Search"
               className="h-12 flex-1 bg-transparent text-[15px] outline-none placeholder:text-faint"
             />
@@ -320,7 +300,7 @@ function CommandPalette({
               role="status"
               className="m-0 px-4 py-2 text-xs text-muted-foreground"
             >
-              Asset, job and incident search is unavailable. {targetError} Page
+              Table, job and incident search is unavailable. {targetError} Page
               navigation remains available.
             </p>
           ) : null}

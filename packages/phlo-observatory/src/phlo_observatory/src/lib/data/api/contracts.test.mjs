@@ -36,33 +36,35 @@ describe('API/client method and response drift', () => {
   })
 
   it('rejects an incompatible method and a renamed required API field', () => {
-    const overview = contracts.find((c) => c.path === '/api/v1/overview')
-    expect(overview).toBeDefined()
+    const upcoming = contracts.find(
+      (c) => c.path === '/api/v1/run-activity/upcoming',
+    )
+    expect(upcoming).toBeDefined()
     const wrongMethod = structuredClone(document)
-    wrongMethod.paths['/api/v1/overview'].post =
-      wrongMethod.paths['/api/v1/overview'].get
-    delete wrongMethod.paths['/api/v1/overview'].get
-    expect(() => checkContract(wrongMethod, overview)).toThrow(
+    wrongMethod.paths['/api/v1/run-activity/upcoming'].post =
+      wrongMethod.paths['/api/v1/run-activity/upcoming'].get
+    delete wrongMethod.paths['/api/v1/run-activity/upcoming'].get
+    expect(() => checkContract(wrongMethod, upcoming)).toThrow(
       'API method missing GET',
     )
     const wrongField = structuredClone(document)
-    const model = wrongField.components.schemas.OverviewResponse
-    model.properties.assets_total = model.properties.asset_count
-    delete model.properties.asset_count
+    const model = wrongField.components.schemas.Upcoming
+    model.properties.loads = model.properties.count
+    delete model.properties.count
     model.required = model.required.map((key) =>
-      key === 'asset_count' ? 'assets_total' : key,
+      key === 'count' ? 'loads' : key,
     )
-    expect(() => checkContract(wrongField, overview)).toThrow(
-      'API no longer requires asset_count',
+    expect(() => checkContract(wrongField, upcoming)).toThrow(
+      'API no longer requires count',
     )
     const defaultOnly = structuredClone(document)
-    const optionalCount = defaultOnly.components.schemas.OverviewResponse
-    optionalCount.properties.asset_count.default = 0
+    const optionalCount = defaultOnly.components.schemas.Upcoming
+    optionalCount.properties.count.default = 0
     optionalCount.required = optionalCount.required.filter(
-      (key) => key !== 'asset_count',
+      (key) => key !== 'count',
     )
-    expect(() => checkContract(defaultOnly, overview)).toThrow(
-      'API no longer requires asset_count',
+    expect(() => checkContract(defaultOnly, upcoming)).toThrow(
+      'API no longer requires count',
     )
   })
 

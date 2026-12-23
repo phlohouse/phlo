@@ -47,7 +47,7 @@ CAPABILITY_FAMILIES = (
 ROUTE_REQUIREMENTS = [
     ObservatoryRouteRequirement(
         route_id="overview",
-        label="Overview",
+        label="Home",
         path="/",
         reason="Core lakehouse attention surface.",
     ),
@@ -155,7 +155,7 @@ ROUTE_REQUIREMENTS = [
     ),
     ObservatoryRouteRequirement(
         route_id="pipelines",
-        label="Pipelines",
+        label="Jobs and schedules",
         path="/pipelines",
         required_any=["orchestrator", "orchestrator_operations", "maintenance_read_model"],
         optional=["quality_backend"],

@@ -57,7 +57,7 @@ export const Route = createFileRoute('/_app/assets/')({
         cursor: assetListCursorForEnv(deps.cursor, deps.cursorEnv, deps.env),
       },
     }),
-  head: () => ({ meta: [{ title: 'Assets · phlo' }] }),
+  head: () => ({ meta: [{ title: 'Tables · phlo' }] }),
   component: AssetsPage,
 })
 
@@ -182,7 +182,7 @@ function AssetsPage() {
   return (
     <>
       <PageHeader
-        title="Assets"
+        title="Tables"
         meta={
           <>
             {loaded} assets loaded in <Mono>{env}</Mono>

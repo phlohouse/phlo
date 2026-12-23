@@ -6,7 +6,7 @@ import asyncio
 from contextlib import asynccontextmanager
 
 import httpx
-from phlo.capabilities import RefHealthSource
+from phlo.capabilities import RefHealthSource, resolver
 
 from phlo_nessie import event_source
 from phlo_nessie.resource_provider import NessieResourceProvider
@@ -30,6 +30,11 @@ def test_provider_declares_the_nessie_event_source():
     (spec,) = NessieResourceProvider().get_event_sources()
     assert spec.name == "nessie" and spec.metadata == {"service_id": "nessie"}
     assert isinstance(spec.provider, RefHealthSource)
+
+
+def test_nessie_is_not_watched_when_another_catalog_holds_the_tables(monkeypatch):
+    monkeypatch.setattr(resolver, "configured_capability_name", lambda *_: "ducklake")
+    assert NessieResourceProvider().get_event_sources() == []
 
 
 def test_probe_statuses(monkeypatch):

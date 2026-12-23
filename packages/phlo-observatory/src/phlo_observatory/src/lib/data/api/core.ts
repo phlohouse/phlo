@@ -1,8 +1,8 @@
-/** Server functions for data shared by the app shell and overview. */
+/** Server functions for data shared by the app shell. */
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { incidentSchema } from './incidents'
-import { runSchema } from './pipelines'
+import { readActivity } from './activity'
 import { getActionAvailability } from './action-availability'
 import { extensionListSchema } from './extensions'
 import {
@@ -14,7 +14,6 @@ import {
   PhloApiError,
   environmentSchema,
   optionalRead,
-  overviewSchema,
   phloApi,
   servicesSchema,
 } from './client'
@@ -90,7 +89,7 @@ export const getShell = createServerFn({ method: 'GET' })
   .validator(environmentSchema)
   .handler(async ({ data: env }) => {
     const [
-      overview,
+      activity,
       serviceList,
       me,
       incidents,
@@ -98,9 +97,7 @@ export const getShell = createServerFn({ method: 'GET' })
       extensions,
       adminSettings,
     ] = await Promise.all([
-      optionalRead(
-        phloApi(`api/v1/overview?env=${env}`, overviewSchema, { env }),
-      ),
+      optionalRead(readActivity(env, '24h')),
       optionalRead(
         phloApi(`api/v1/services?env=${env}`, servicesSchema, { env }),
       ),
@@ -136,15 +133,15 @@ export const getShell = createServerFn({ method: 'GET' })
       extensions: extensions.state === 'available' ? extensions.data.items : [],
       workspaceFeatures: featureState.features,
       disabledExtensions: featureState.disabledExtensions,
-      overview: overview.state === 'available' ? overview.data : null,
+      activity: activity.state === 'available' ? activity.data : null,
       services:
         serviceList.state === 'available' ? serviceList.data.items : null,
-      panelErrors: [overview, serviceList, incidents].flatMap(
+      panelErrors: [activity, serviceList, incidents].flatMap(
         (result, index) =>
           result.state === 'unavailable'
             ? [
                 {
-                  panel: ['Overview', 'Services', 'Incidents'][index],
+                  panel: ['Runs', 'Services', 'Incidents'][index],
                   message: result.error,
                 },
               ]
@@ -163,97 +160,7 @@ export const getShell = createServerFn({ method: 'GET' })
       me,
       incidents:
         incidents.state === 'available'
-          ? incidents.data.items
-              .filter((item) => item.status !== 'resolved')
-              .slice(0, 5)
+          ? incidents.data.items.filter((item) => item.status !== 'resolved')
           : null,
-    }
-  })
-
-export const overviewRangeSchema = z.enum(['24h', '7d', '30d'])
-const sourcesSchema = z.object({
-  env: environmentSchema,
-  items: z.array(
-    z.object({
-      id: z.string(),
-      last_materialization_at: z.string().nullable(),
-      freshness_observed_at: z.string().nullable().optional(),
-      freshness_status: z.string().nullable().optional(),
-    }),
-  ),
-  next_cursor: z.string().nullable(),
-})
-const layersSchema = z.object({
-  env: environmentSchema,
-  items: z.array(
-    z.object({
-      group_name: z.string().nullable(),
-      layer: z.enum(['bronze', 'silver', 'gold']).nullable().optional(),
-      asset_count: z.number().int().nonnegative(),
-      materialized_asset_count: z.number().int().nonnegative(),
-      latest_materialization_at: z.string().nullable(),
-      freshness_counts: z
-        .object({
-          fresh: z.number().int().nonnegative(),
-          stale: z.number().int().nonnegative(),
-          unknown: z.number().int().nonnegative(),
-        })
-        .nullable()
-        .optional(),
-    }),
-  ),
-  next_cursor: z.string().nullable(),
-})
-const runsPageSchema = z.object({
-  env: environmentSchema,
-  items: z.array(runSchema),
-  next_cursor: z.string().nullable(),
-})
-
-export const getOverview = createServerFn({ method: 'GET' })
-  .validator(z.object({ env: environmentSchema, range: overviewRangeSchema }))
-  .handler(async ({ data: { env, range } }) => {
-    const [overview, sources, layers, runs, incidents] = await Promise.all([
-      optionalRead(
-        phloApi(`api/v1/overview?env=${env}`, overviewSchema, { env }),
-      ),
-      optionalRead(
-        phloApi(`api/v1/sources?env=${env}&limit=500`, sourcesSchema, { env }),
-      ),
-      optionalRead(
-        phloApi(`api/v1/layers?env=${env}&limit=500`, layersSchema, { env }),
-      ),
-      optionalRead(
-        phloApi(`api/v1/runs?env=${env}&limit=100`, runsPageSchema, { env }),
-      ),
-      optionalRead(
-        phloApi(`api/v1/incidents?env=${env}&limit=500`, incidentsPageSchema, {
-          env,
-        }),
-      ),
-    ])
-    if (
-      overview.state !== 'available' ||
-      sources.state !== 'available' ||
-      layers.state !== 'available' ||
-      runs.state !== 'available' ||
-      incidents.state !== 'available'
-    )
-      return {
-        state: 'degraded' as const,
-        env,
-        panels: { overview, sources, layers, runs, incidents },
-      }
-    return {
-      state: 'available' as const,
-      data: {
-        overview: overview.data,
-        sources: sources.data,
-        layers: layers.data,
-        runs: runs.data,
-        incidents: incidents.data,
-        range,
-        observedAt: new Date().toISOString(),
-      },
     }
   })

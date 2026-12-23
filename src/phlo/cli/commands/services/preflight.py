@@ -838,7 +838,7 @@ def _observe_local_dashboard(
     if (
         page.status_code != 200
         or "text/html" not in page.headers.get("content-type", "")
-        or "Overview" not in page.text
+        or "Home · phlo" not in page.text
     ):
         return None
     return capabilities

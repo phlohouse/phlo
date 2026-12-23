@@ -200,8 +200,8 @@ function RowsPerRun({
                 <div className="min-w-0">
                   {job ? (
                     <Link
-                      to="/pipelines/$jobName/runs/$runId"
-                      params={{ jobName: job.id, runId: run.run_id }}
+                      to="/runs/$runId"
+                      params={{ runId: run.run_id }}
                       search={{ env }}
                       title={run.run_id}
                       className="block truncate font-mono"

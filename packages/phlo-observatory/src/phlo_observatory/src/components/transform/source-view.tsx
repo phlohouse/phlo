@@ -63,10 +63,7 @@ export function TransformSourceView({
     >
       <PageHeader
         title={model.model}
-        crumbs={[
-          { label: 'Pipelines', to: '/pipelines' },
-          { label: 'Transformations', to: '/transform' },
-        ]}
+        crumbs={[{ label: 'Transform', to: '/transform' }]}
         meta={`Project file · ${env}`}
         actions={
           <Button variant="outline" onClick={onClose}>

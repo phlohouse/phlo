@@ -48,6 +48,31 @@ async function capture(name) {
   await browser('screenshot', resolve(artifactDir, `${name}.png`))
 }
 
+/** From Home to the line that says why a load failed, and back. */
+async function followFailure() {
+  await browser('find', 'role', 'link', 'click', '--name', 'See all 2')
+  await browser('wait', '--text', '2 tables are waiting for warehouse')
+  await capture('01c-cause')
+  await browser(
+    'find',
+    'role',
+    'link',
+    'click',
+    '--name',
+    'Open the latest run, with its logs',
+  )
+  await browser('wait', '--text', 'warehouse did not answer after 30 s')
+  const shown = `document.querySelectorAll('ol[aria-label="Log lines"] > li').length`
+  assert.equal((await browser('eval', shown)).result, 100)
+  assert.match(
+    (await browser('get', 'text', 'main')).text,
+    /1,200 lines, 1 error/,
+  )
+  await capture('01d-run-log')
+  await browser('open', `${base}/?env=staging`)
+  await browser('wait', '--text', '5 of 7 up to date')
+}
+
 try {
   let ready = false
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -68,10 +93,11 @@ try {
     `${base}/?env=staging`,
   )
   await browser('set', 'viewport', '1280', '800', '2')
-  await browser('wait', '--text', '0 of 7 fresh')
-  assert.equal((await browser('get', 'text', 'h1')).text, 'Overview')
-  assert.match((await browser('get', 'text', 'main')).text, /0 of 7 fresh/)
+  await browser('wait', '--text', '5 of 7 up to date')
+  assert.equal((await browser('get', 'text', 'h1')).text, 'Home')
+  assert.match((await browser('get', 'text', 'main')).text, /5 of 7 up to date/)
   await capture('01-startup')
+  await followFailure()
   // Navigate through the real application link, not a direct route load.
   fixture.controls.delayMs = 1_500
   await browser(
@@ -145,18 +171,16 @@ try {
     },
   }
   fixture.controls.overrides.set('/api/v1/incidents', storageFailure)
-  fixture.controls.overrides.set('/api/v1/overview', storageFailure)
+  fixture.controls.overrides.set('/api/v1/run-activity', storageFailure)
   await browser('open', `${base}/?env=staging`)
-  await browser('wait', '--text', 'Partial observations')
-  assert.match((await browser('get', 'text', 'main')).text, /warehouse_orders/)
+  await browser('wait', '--text', 'Runs unavailable')
+  await browser('click', 'main > details > summary')
   assert.match(
     (await browser('get', 'text', 'main')).text,
     /Reference: fixture-readiness-1129/,
   )
-  assert.match(
-    (await browser('get', 'text', 'nav[aria-label="Primary navigation"]')).text,
-    /Incident status is unavailable/,
-  )
+  await browser('open', `${base}/sources?env=staging`)
+  await browser('wait', '--text', 'warehouse_orders')
   await capture('04-schema-failure-independent-data')
 
   fixture.controls.overrides.set('/api/v1/environments', {
@@ -169,9 +193,8 @@ try {
     },
   })
   await browser('open', `${base}/`)
-  await browser('wait', '--text', 'Partial observations')
+  await browser('wait', '--text', 'Runs unavailable')
   assert.match((await browser('get', 'url')).url, /env=staging/)
-  assert.match((await browser('get', 'text', 'main')).text, /warehouse_orders/)
   await capture('04b-unavailable-default-retained')
 
   const catalogRequests = () =>
@@ -245,7 +268,7 @@ try {
   await browser('open', `${base}/?env=staging`)
   await browser('wait', '--text', 'Services unavailable')
   await browser('click', 'main > details > summary')
-  assert.match((await browser('get', 'text', 'main')).text, /0 of 7 fresh/)
+  assert.match((await browser('get', 'text', 'main')).text, /5 of 7 up to date/)
   await capture('07-backend-outage')
   fixture.controls.overrides.clear()
   await browser(
@@ -262,7 +285,7 @@ try {
     '--fn',
     `!document.querySelector('main').textContent.includes('Services unavailable')`,
   )
-  assert.match((await browser('get', 'text', 'main')).text, /0 of 7 fresh/)
+  assert.match((await browser('get', 'text', 'main')).text, /5 of 7 up to date/)
   await capture('08-recovered-without-restart')
   await browser('set', 'viewport', '390', '844', '2')
   assert.equal(
@@ -276,7 +299,7 @@ try {
   )
   await capture('09-narrow-recovered')
   for (const path of [
-    '/api/v1/overview',
+    '/api/v1/run-activity',
     '/api/v1/admin/settings',
     '/api/v1/readiness',
   ]) {

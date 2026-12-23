@@ -1,0 +1,29 @@
+/** Keeps a page that someone leaves open up to date. */
+import * as React from 'react'
+import { useRouter } from '@tanstack/react-router'
+
+/** Read the page again every `seconds` while it is in view. */
+export function useRefresh(seconds: number, enabled = true) {
+  const router = useRouter()
+  React.useEffect(() => {
+    if (!enabled) return
+    let reading = false
+    const read = async () => {
+      if (reading || document.hidden) return
+      reading = true
+      try {
+        await router.invalidate()
+      } finally {
+        reading = false
+      }
+    }
+    const timer = window.setInterval(() => void read(), seconds * 1000)
+    // Coming back to a tab that was left for a while shows what is true now.
+    const returned = () => void read()
+    document.addEventListener('visibilitychange', returned)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', returned)
+    }
+  }, [router, seconds, enabled])
+}

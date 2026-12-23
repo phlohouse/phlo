@@ -87,7 +87,7 @@ def test_each_dashboard_request_gets_the_time_left_before_the_deadline(
     class _Response:
         status_code = 200
         headers = {"content-type": "text/html"}
-        text = "Overview"
+        text = "<title>Home · phlo</title>"
 
         def __init__(self, body: dict) -> None:
             self._body = body

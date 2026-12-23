@@ -370,8 +370,8 @@ function LoadEvidence({ item, env }: { item: LoadObservation; env: string }) {
         item.job_id &&
         item.evidence_kind === 'ingestion_run' ? (
           <Link
-            to="/pipelines/$jobName/runs/$runId"
-            params={{ jobName: item.job_id, runId: item.run_id }}
+            to="/runs/$runId"
+            params={{ runId: item.run_id }}
             search={{ env }}
             className="text-link"
           >

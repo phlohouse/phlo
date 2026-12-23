@@ -24,7 +24,7 @@ import shutil
 import socket
 import threading
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -58,6 +58,11 @@ def _safe(value: str, fallback: str) -> str:
 
 def _day(moment: datetime) -> str:
     return moment.astimezone(UTC).strftime("%Y-%m-%d")
+
+
+def stamp(moment: datetime) -> str:
+    """A moment as the journal writes it, so that stamps sort and compare as text."""
+    return moment.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
 def prune(root: Path, *, keep_days: int, now: datetime | None = None) -> list[str]:
@@ -179,7 +184,7 @@ class RunJournalDrain:
 # -- reading -------------------------------------------------------------------
 
 
-def _files(root: Path, *, since_day: str | None = None, session: str | None = None) -> list[Path]:
+def files(root: Path, *, since_day: str | None = None, session: str | None = None) -> list[Path]:
     """Journal files, oldest first."""
     try:
         days = sorted(p for p in root.iterdir() if p.is_dir())
@@ -198,7 +203,8 @@ def _files(root: Path, *, since_day: str | None = None, session: str | None = No
     return found
 
 
-def _parse(line: bytes) -> dict[str, Any] | None:
+def parse_line(line: bytes) -> dict[str, Any] | None:
+    """One line of a journal file as an event, or None when it is not one."""
     try:
         event = json.loads(line)
     except ValueError:
@@ -212,6 +218,7 @@ def iter_events(
     contains: str | None = None,
     since: datetime | None = None,
     session: str | None = None,
+    within: Iterable[Path] | None = None,
 ) -> Iterator[dict[str, Any]]:
     """Every journal event, oldest file first.
 
@@ -220,13 +227,14 @@ def iter_events(
     """
     needle = contains.encode() if contains else None
     since_day = _day(since - timedelta(days=1)) if since else None
-    for path in _files(root, since_day=since_day, session=session):
+    chosen = files(root, since_day=since_day, session=session) if within is None else sorted(within)
+    for path in chosen:
         try:
             with path.open("rb") as handle:
                 for line in handle:
                     if needle is not None and needle not in line:
                         continue
-                    event = _parse(line)
+                    event = parse_line(line)
                     if event is not None:
                         yield event
         except OSError:
@@ -241,7 +249,7 @@ def run_hosts(root: Path, run_id: str) -> set[str]:
     """
     needle = run_id.encode()
     hosts: set[str] = set()
-    for path in _files(root):
+    for path in files(root):
         parts = path.stem.split("-")
         if len(parts) != 3 or parts[0] == "services" or parts[1] in hosts:
             continue
@@ -266,9 +274,16 @@ def event_time(event: Mapping[str, Any]) -> str:
     return str(event.get("started_at") or event.get("observed_at") or "")
 
 
-def run_events(root: Path, run_id: str) -> list[dict[str, Any]]:
-    """All events of one run, in time order."""
-    events = [e for e in iter_events(root, contains=run_id) if event_run_id(e) == run_id]
+def run_events(
+    root: Path, run_id: str, *, within: Iterable[Path] | None = None
+) -> list[dict[str, Any]]:
+    """All events of one run, in time order.
+
+    ``within`` names the journal files that hold it, when that is known.
+    """
+    events = [
+        e for e in iter_events(root, contains=run_id, within=within) if event_run_id(e) == run_id
+    ]
     events.sort(key=lambda e: (event_time(e), str(e.get("event_id") or "")))
     return events
 
@@ -306,6 +321,11 @@ _STEP_EVENTS = {"pipeline.step", "pipeline.run"}
 # events: Write-Audit-Publish batches and logical runs, sensor ticks and an
 # orchestrator's own housekeeping runs. Listed, they never ended (issue 1610).
 _RUN_EVENTS = {"work.started", "pipeline.stage", *_STEP_EVENTS}
+
+
+def worked(events: Iterable[Mapping[str, Any]]) -> bool:
+    """Whether events that share an id are those of a run, and not only of something named by one."""
+    return any(event.get("event") in _RUN_EVENTS for event in events)
 
 
 # Says that a run builds on a private copy of the lake (``phlo try``).
@@ -471,7 +491,7 @@ def follow(
     offsets: dict[Path, int] = {}
     since_day = _day(datetime.now(UTC) - timedelta(days=1))
     if from_now:
-        for path in _files(root, since_day=since_day, session=session):
+        for path in files(root, since_day=since_day, session=session):
             with contextlib.suppress(OSError):
                 offsets[path] = path.stat().st_size
     final = False
@@ -480,7 +500,7 @@ def follow(
         if beat_seconds is not None and time.monotonic() - last_beat >= beat_seconds:
             last_beat = time.monotonic()
             yield {}
-        for path in _files(root, since_day=since_day, session=session):
+        for path in files(root, since_day=since_day, session=session):
             try:
                 with path.open("rb") as handle:
                     handle.seek(offsets.get(path, 0))
@@ -489,7 +509,7 @@ def follow(
                         if not line.endswith(b"\n"):
                             break
                         offsets[path] = handle.tell()
-                        event = _parse(line)
+                        event = parse_line(line)
                         if event is not None:
                             yield event
             except OSError:
