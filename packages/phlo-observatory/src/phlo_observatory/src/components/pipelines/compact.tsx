@@ -6,12 +6,18 @@ import { getRunLogPage } from '@/lib/data/api/pipelines'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { cn, formatJobLabel } from '@/lib/utils'
-import { runBadge, runColor, runDuration } from './bits'
+import { DataTable } from '@/components/ui/table'
+import { SidePanel } from '@/components/ui/side'
+import { Heading } from '@/components/ui/heading'
+import { Said } from '@/components/ui/notice'
+import { Facts } from '@/components/ui/facts'
+import { Mono } from '@/components/phlo/status'
 import {
   averageRunDuration,
   observedRunSteps,
   recentPipelineRuns,
 } from './compact-evidence'
+import { runBadge, runColor, runDuration } from './bits'
 import type { ApiRun, getPipelineList } from '@/lib/data/api/pipelines'
 
 type Data = Awaited<ReturnType<typeof getPipelineList>>
@@ -41,85 +47,91 @@ export function CompactPipelines({
     <div className="flex min-h-0 flex-1 flex-col overflow-auto xl:flex-row xl:overflow-hidden">
       <section
         aria-label="Pipeline run history"
-        className="min-h-0 min-w-0 flex-1 xl:overflow-y-auto"
+        className="min-w-0 shrink-0 p-4 lg:p-6 xl:min-h-0 xl:flex-1 xl:shrink xl:overflow-y-auto"
       >
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(100px,1fr)_64px] sm:grid-cols-[minmax(180px,1fr)_minmax(150px,1fr)_90px] gap-3 border-b border-line bg-raised px-5 py-2 text-xs text-muted-foreground">
-          <span>Job</span>
-          <span>Last 24 observed runs</span>
-          <span className="text-right">Average</span>
-        </div>
-        {jobs.map((job) => {
-          const history = recentPipelineRuns(runs, job.id)
-          const latest = history[0]
-          return (
-            <div
-              key={job.id}
-              className={cn(
-                'grid grid-cols-[minmax(0,1fr)_minmax(100px,1fr)_64px] sm:grid-cols-[minmax(180px,1fr)_minmax(150px,1fr)_90px] items-center gap-3 border-b border-line-soft px-5 py-3',
-                selected?.job.id === job.id && 'bg-primary-soft',
-              )}
-            >
-              <div className="min-w-0">
-                <button
-                  type="button"
-                  className="flex max-w-full items-center gap-2 text-left text-[13px] text-foreground outline-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-ring"
-                  aria-pressed={selected?.job.id === job.id}
-                  aria-label={`Inspect ${job.id}`}
-                  onClick={() => setSelection({ job, run: latest ?? null })}
+        <DataTable
+          label="Jobs and their last 24 runs"
+          rows={jobs.map((job) => ({
+            job,
+            history: recentPipelineRuns(runs, job.id),
+          }))}
+          rowKey={({ job }) => job.id}
+          isSelected={({ job }) => selected?.job.id === job.id}
+          empty="No jobs match these filters."
+          stacks
+          columns={[
+            {
+              key: 'job',
+              head: 'Job',
+              className: 'max-lg:flex-1',
+              cell: ({ job, history: [latest] }) => (
+                <>
+                  <Button
+                    variant="bare"
+                    aria-pressed={selected?.job.id === job.id}
+                    aria-label={`Inspect ${job.id}`}
+                    onClick={() => setSelection({ job, run: latest ?? null })}
+                    className="max-w-full gap-2 text-[13px]"
+                  >
+                    <span
+                      aria-hidden
+                      className={cn(
+                        'size-2 shrink-0 rounded-full',
+                        latest ? runColor(latest.status) : 'bg-skip-line',
+                      )}
+                    />
+                    <span className="truncate font-mono" title={job.id}>
+                      {formatJobLabel(job.id)}
+                    </span>
+                  </Button>
+                  <p className="mb-0 mt-1 pl-4 text-xs text-muted-foreground">
+                    {job.source ?? 'Source not declared'} ·{' '}
+                    {latest?.status ?? 'No runs observed'}
+                  </p>
+                </>
+              ),
+            },
+            {
+              key: 'runs',
+              head: 'Last 24 observed runs',
+              phone: 'line',
+              cell: ({ job, history }) => (
+                <div
+                  className="flex min-w-0 flex-wrap gap-0.5 p-1"
+                  aria-label={`Recent runs for ${job.id}`}
                 >
-                  <span
-                    aria-hidden
-                    className={cn(
-                      'size-2 shrink-0 rounded-full',
-                      latest ? runColor(latest.status) : 'bg-skip-line',
-                    )}
-                  />
-                  <span className="truncate font-mono" title={job.id}>
-                    {formatJobLabel(job.id)}
-                  </span>
-                </button>
-                <p className="mb-0 mt-1 pl-4 text-xs text-muted-foreground">
-                  {job.source ?? 'Source not declared'} ·{' '}
-                  {latest?.status ?? 'No runs observed'}
-                </p>
-              </div>
-              <div
-                className="flex min-w-0 flex-wrap gap-0.5"
-                aria-label={`Recent runs for ${job.id}`}
-              >
-                {history.toReversed().map((run) => (
-                  <button
-                    key={run.run_id}
-                    type="button"
-                    aria-label={`${job.id} ${run.status} run ${run.run_id}`}
-                    title={`${run.status} · ${run.created_at}`}
-                    aria-pressed={selected?.run?.run_id === run.run_id}
-                    onClick={() => setSelection({ job, run })}
-                    className={cn(
-                      'h-7 w-5 sm:w-3 shrink-0 rounded-[2px] outline-none hover:brightness-125 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-                      runColor(run.status),
-                      selected?.run?.run_id === run.run_id &&
-                        'ring-1 ring-foreground ring-offset-2 ring-offset-background',
-                    )}
-                  />
-                ))}
-                {!history.length ? (
-                  <span className="text-xs text-muted-foreground">
-                    No runs observed
-                  </span>
-                ) : null}
-              </div>
-              <span className="text-right font-mono text-xs text-muted-foreground">
-                {runDuration(averageRunDuration(history))}
-              </span>
-            </div>
-          )
-        })}
-        {!jobs.length ? (
-          <p className="p-5 text-sm text-muted-foreground">
-            No jobs match these filters.
-          </p>
-        ) : null}
+                  {history.toReversed().map((run) => (
+                    <Button
+                      variant="bare"
+                      key={run.run_id}
+                      aria-label={`${job.id} ${run.status} run ${run.run_id}`}
+                      title={`${run.status} · ${run.created_at}`}
+                      aria-pressed={selected?.run?.run_id === run.run_id}
+                      onClick={() => setSelection({ job, run })}
+                      className={cn(
+                        'h-7 w-5 sm:w-3 shrink-0 rounded-[2px] outline-none hover:brightness-125 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                        runColor(run.status),
+                        selected?.run?.run_id === run.run_id &&
+                          'ring-1 ring-foreground ring-offset-2 ring-offset-background',
+                      )}
+                    />
+                  ))}
+                  {!history.length ? (
+                    <span className="text-xs text-muted-foreground">
+                      No runs observed
+                    </span>
+                  ) : null}
+                </div>
+              ),
+            },
+            {
+              key: 'average',
+              head: 'Average',
+              kind: 'number',
+              cell: ({ history }) => runDuration(averageRunDuration(history)),
+            },
+          ]}
+        />
         <div className="flex flex-wrap gap-4 px-5 py-4 text-xs text-muted-foreground">
           {[
             ['Succeeded', 'bg-sla-ok'],
@@ -224,9 +236,10 @@ function RunInspector({
     event.error === null ? [] : [{ ...event, error: event.error }],
   )
   return (
-    <aside
+    <SidePanel
+      from="xl"
       aria-label={`Run diagnostics for ${job.id}`}
-      className="flex shrink-0 flex-col border-t border-line xl:w-[400px] xl:overflow-y-auto xl:border-t-0 xl:border-l"
+      className="xl:w-[400px]"
     >
       <RunSummary selection={selection} close={close} />
       <StepDiagnostics
@@ -236,10 +249,10 @@ function RunInspector({
         more={more}
       />
       {failures.length ? (
-        <div className="border-t border-line px-5 py-4">
-          <h3 className="mb-3 mt-0 text-xs font-medium text-muted-foreground">
+        <div className="border-t border-line pt-5">
+          <Heading level={3} size="label" className="mb-3">
             Error
-          </h3>
+          </Heading>
           {failures.slice(0, 3).map((event, index) => (
             <pre
               key={index}
@@ -250,12 +263,8 @@ function RunInspector({
           ))}
         </div>
       ) : null}
-      {error ? (
-        <p role="alert" className="mx-5 text-sm text-bad-text">
-          {error}
-        </p>
-      ) : null}
-      <div className="mt-auto flex flex-wrap gap-2 border-t border-line px-5 py-4">
+      {error ? <Said tone="bad">{error}</Said> : null}
+      <div className="mt-auto flex flex-wrap gap-2 border-t border-line pt-5">
         <Button
           variant="outline"
           render={
@@ -283,7 +292,7 @@ function RunInspector({
           </Button>
         ) : null}
       </div>
-    </aside>
+    </SidePanel>
   )
 }
 
@@ -297,7 +306,7 @@ function RunSummary({
   const { job, run } = selection
   return (
     <>
-      <div className="flex items-center gap-2 px-5 pt-5">
+      <div className="flex items-center gap-2">
         <Badge variant={run ? runBadge(run.status) : 'neutral'}>
           {run?.status ?? 'No run'}
         </Badge>
@@ -317,29 +326,33 @@ function RunSummary({
           <XIcon />
         </Button>
       </div>
-      <h2 className="mx-5 my-3 break-words font-mono text-base font-medium">
+      <Heading level={2} code>
         <span title={job.id}>{formatJobLabel(job.id)}</span>
-      </h2>
-      <dl className="mx-5 mb-5 grid grid-cols-[80px_minmax(0,1fr)] gap-x-4 gap-y-2 text-[13px]">
-        <dt className="text-muted-foreground">Duration</dt>
-        <dd className="m-0">{runDuration(run?.duration_seconds ?? null)}</dd>
-        <dt className="text-muted-foreground">Started</dt>
-        <dd className="m-0">
-          {run?.started_at
-            ? new Date(run.started_at).toLocaleString('en-GB', {
-                timeZone: 'UTC',
-              }) + ' UTC'
-            : 'Not observed'}
-        </dd>
-        <dt className="text-muted-foreground">Target</dt>
-        <dd className="m-0 break-words font-mono text-xs">
-          {targetOf(
-            run?.selected_assets.length
-              ? run.selected_assets
-              : job.selected_assets,
-          )}
-        </dd>
-      </dl>
+      </Heading>
+      <Facts
+        keyWidth={80}
+        items={[
+          ['Duration', runDuration(run?.duration_seconds ?? null)],
+          [
+            'Started',
+            run?.started_at
+              ? new Date(run.started_at).toLocaleString('en-GB', {
+                  timeZone: 'UTC',
+                }) + ' UTC'
+              : 'Not observed',
+          ],
+          [
+            'Target',
+            <Mono>
+              {targetOf(
+                run?.selected_assets.length
+                  ? run.selected_assets
+                  : job.selected_assets,
+              )}
+            </Mono>,
+          ],
+        ]}
+      />
     </>
   )
 }
@@ -367,10 +380,10 @@ function StepDiagnostics({
 }) {
   const maximum = Math.max(1, ...steps.map((step) => step.duration ?? 0))
   return (
-    <div className="border-t border-line px-5 py-4">
-      <h3 className="mb-4 mt-0 text-xs font-medium text-muted-foreground">
+    <div className="border-t border-line pt-5">
+      <Heading level={3} size="label" className="mb-4">
         Steps
-      </h3>
+      </Heading>
       <div className="grid gap-3">
         {steps.map((step) => (
           <div

@@ -7,6 +7,8 @@ import {
 } from '@tanstack/react-router'
 import { DatabaseIcon, UploadIcon } from 'lucide-react'
 import { z } from 'zod'
+import { SidePanel } from '@/components/ui/side'
+import { Heading } from '@/components/ui/heading'
 import {
   getSourceKinds,
   getSources,
@@ -233,12 +235,9 @@ function SourcesPage() {
         <div className="space-y-6 p-5">
           {search.tab === 'connected' ? (
             <section aria-labelledby="connected-sources-title">
-              <h2
-                id="connected-sources-title"
-                className="mb-3 text-[15px] font-medium"
-              >
+              <Heading level={2} id="connected-sources-title" className="mb-3">
                 Connected sources
-              </h2>
+              </Heading>
               <p className="mb-4 text-[13px] text-muted-foreground">
                 Declared source and ingestion assets in {data.env}. Registration
                 does not establish connection health.
@@ -319,7 +318,7 @@ function SourcesPage() {
                   })}
                 </div>
               ) : (
-                <div className="rounded-xl border border-line p-6 text-sm text-muted-foreground">
+                <div className="rounded-xl border border-line p-6 text-[13px] text-muted-foreground">
                   No source or ingestion assets are registered in this
                   environment. Existing tables appear in{' '}
                   <Link to="/assets" search={{ env: data.env }}>
@@ -362,10 +361,8 @@ function SourcesPage() {
             </>
           )}
         </div>
-        <aside className="space-y-4 border-t border-line bg-raised p-5 text-[13px] lg:border-t-0 lg:border-l">
-          <h2 className="text-[15px] font-medium">
-            What adding a source sets up
-          </h2>
+        <SidePanel>
+          <Heading level={2}>What adding a source sets up</Heading>
           <ol className="list-decimal space-y-4 pl-4 text-muted-foreground">
             <li>A provider-backed ingestion workflow and a schema contract.</li>
             <li>
@@ -380,9 +377,9 @@ function SourcesPage() {
             Creating files does not connect a system, load data, or merge a
             branch. Credentials belong in the configured secret store.
           </p>
-          <h3 className="border-t border-line pt-4 font-medium">
+          <Heading level={3} className="border-t border-line pt-4">
             Already connected?
-          </h3>
+          </Heading>
           <p className="text-muted-foreground">
             Inspect a source's asset, last materialization and declared pipeline
             to trace an actual load.
@@ -392,7 +389,7 @@ function SourcesPage() {
               Pipeline observations are unavailable: {data.jobs.error}
             </p>
           ) : null}
-        </aside>
+        </SidePanel>
       </div>
     </>
   )

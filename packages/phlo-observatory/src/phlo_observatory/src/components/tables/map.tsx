@@ -6,6 +6,7 @@ import { updatedWords } from '@/lib/table-words'
 import { cn } from '@/lib/utils'
 import { counted, number, tableName, teamName } from '@/lib/words'
 import { LayerSwatch } from '@/components/phlo/status'
+import { Button } from '@/components/ui/button'
 import type { MapNode, Placed } from '@/lib/map-layout'
 import type { MapGroup, MapTable, TableMap } from '@/lib/data/api/tables'
 
@@ -72,14 +73,14 @@ function Node({
     node.kind === 'table' &&
     (node.table.state === 'stopped' || node.table.state === 'late')
   return (
-    <button
-      type="button"
+    <Button
+      variant="bare"
       aria-pressed={picked}
       title={node.kind === 'table' ? node.id : undefined}
       onClick={onPick}
       style={{ left: node.x, top: node.y, width, height: nodeHeight }}
       className={cn(
-        'absolute flex cursor-pointer flex-col justify-center gap-1 rounded-[10px] border border-border px-3 text-left text-foreground outline-none hover:border-border-strong focus-visible:ring-3 focus-visible:ring-primary-soft',
+        'absolute flex-col items-stretch justify-center gap-1 rounded-[10px] border border-border px-3 text-left text-foreground outline-none hover:border-border-strong focus-visible:ring-3 focus-visible:ring-primary-soft',
         node.kind === 'group' ? 'bg-raised' : 'bg-card',
         centre && 'bg-primary-soft',
         (picked || centre) && 'border-primary',
@@ -99,7 +100,7 @@ function Node({
           ? groupWords(node.group)
           : tableWords(node.table, zone, now)}
       </span>
-    </button>
+    </Button>
   )
 }
 

@@ -16,6 +16,9 @@ import { MapDrawing, groupName } from '@/components/tables/map'
 import { TablePicker } from '@/components/tables/table-picker'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/toggle-group'
+import { SidePanel } from '@/components/ui/side'
+import { Heading } from '@/components/ui/heading'
+import { Facts } from '@/components/ui/facts'
 import type { MapNode } from '@/lib/map-layout'
 import type { MapGroup, MapTable, TableMap } from '@/lib/data/api/tables'
 import type { Env } from '@/lib/data/types'
@@ -135,10 +138,7 @@ function MapPage() {
             </div>
           ) : null}
         </div>
-        <aside
-          aria-label="What you picked"
-          className="flex flex-col gap-6 border-t border-line p-4 lg:overflow-y-auto lg:border-t-0 lg:border-l lg:px-[22px] lg:py-[26px]"
-        >
+        <SidePanel aria-label="What you picked">
           {node ? (
             <Picked
               node={node}
@@ -150,7 +150,7 @@ function MapPage() {
             />
           ) : null}
           <IfItBroke map={map} />
-        </aside>
+        </SidePanel>
       </div>
     </>
   )
@@ -193,9 +193,9 @@ function PickedTable({
   return (
     <>
       <div className="flex flex-col gap-1.5">
-        <h2 className="m-0 font-mono text-sm font-medium [overflow-wrap:anywhere]">
+        <Heading level={2} code>
           {tableName(id)}
-        </h2>
+        </Heading>
         <p className="m-0 text-[13px] leading-normal text-text-3">
           {table.inside
             ? (table.description ?? 'Nobody has said what this is yet.')
@@ -203,18 +203,17 @@ function PickedTable({
         </p>
       </div>
       {table.state ? (
-        <dl className="m-0 grid grid-cols-[84px_minmax(0,1fr)] gap-y-2.5 text-[13px]">
-          <dt className="text-muted-foreground">Updated</dt>
-          <dd className="m-0">
-            {updatedWords({ ...table, state: table.state }, zone, now)}
-          </dd>
-          <dt className="text-muted-foreground">Team</dt>
-          <dd className="m-0">{teamName(table.team)}</dd>
-          <dt className="text-muted-foreground">Used</dt>
-          <dd className="m-0">
-            {counted(table.uses, 'time')} in the last 7 days
-          </dd>
-        </dl>
+        <Facts
+          keyWidth={84}
+          items={[
+            [
+              'Updated',
+              updatedWords({ ...table, state: table.state }, zone, now),
+            ],
+            ['Team', teamName(table.team)],
+            ['Used', <>{counted(table.uses, 'time')} in the last 7 days</>],
+          ]}
+        />
       ) : null}
       <div className="flex flex-col items-start gap-2.5">
         {id === centre ? null : (
@@ -257,7 +256,7 @@ function PickedGroup({
   const more = group.count - group.names.length
   return (
     <div className="flex min-h-0 flex-col gap-3">
-      <h2 className="m-0 text-sm font-medium">{groupName(group)}</h2>
+      <Heading level={2}>{groupName(group)}</Heading>
       <ul className="m-0 flex max-h-[420px] list-none flex-col overflow-y-auto p-0">
         {group.names.map((name) => (
           <li
@@ -267,14 +266,14 @@ function PickedGroup({
             {group.kind === 'reports' ? (
               name
             ) : (
-              <button
-                type="button"
+              <Button
+                variant="link"
                 title={name}
                 onClick={() => onCentre(name)}
-                className="block max-w-full cursor-pointer truncate font-mono text-xs text-link hover:underline"
+                className="block max-w-full truncate font-mono text-xs"
               >
                 {tableName(name)}
-              </button>
+              </Button>
             )}
           </li>
         ))}
@@ -293,7 +292,7 @@ function IfItBroke({ map }: { map: TableMap }) {
   const first = map.first_to_notice
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="m-0 text-sm font-medium">If {name} broke</h2>
+      <Heading level={2}>If {name} broke</Heading>
       <p className="m-0 text-[13px] leading-normal text-text-3">
         {first
           ? `${map.teams.length === 1 ? `${teamName(map.teams[0] ?? '')} would` : `${number(map.teams.length)} teams would`} see old numbers. ${

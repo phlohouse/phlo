@@ -18,6 +18,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Mono } from '@/components/phlo/status'
+import { Notice, Said } from '@/components/ui/notice'
+import { Labelled } from '@/components/ui/field'
 import type { GitState } from '@/lib/data/api/notebook-publish'
 
 function Note({
@@ -151,10 +153,10 @@ function CommitForm({
           Branch <Mono>{git.branch ?? 'detached HEAD'}</Mono>
         </p>
         {git.protected ? (
-          <p className="rounded-lg border border-warn-soft bg-warn-wash px-3 py-2 text-[12.5px] text-warn-ink">
+          <Notice tone="warn">
             Observatory does not commit to {git.branch ?? 'a detached HEAD'}.
             Switch the project checkout to a working branch first.
-          </p>
+          </Notice>
         ) : null}
         {dirty ? (
           <p className="text-[12.5px] text-warn-ink">
@@ -162,24 +164,19 @@ function CommitForm({
           </p>
         ) : null}
         <ChangedFiles changed={git.changed} chosen={chosen} toggle={toggle} />
-        <label className="flex flex-col gap-1 text-[13px]">
-          Message
+        <Labelled label="Message">
           <Textarea
             aria-label="Commit message"
             rows={3}
             value={message}
             onChange={(event) => setMessage(event.target.value)}
           />
-        </label>
+        </Labelled>
         <p className="text-xs text-muted-foreground">
           Only the files you tick go into the commit, with you as its author.
           Anything else already staged is left alone.
         </p>
-        {refused ? (
-          <p role="alert" className="text-xs text-bad-text">
-            {refused}
-          </p>
-        ) : null}
+        {refused ? <Said tone="bad">{refused}</Said> : null}
       </DialogBody>
       <DialogFooter>
         <Button variant="ghost" onClick={onClose}>

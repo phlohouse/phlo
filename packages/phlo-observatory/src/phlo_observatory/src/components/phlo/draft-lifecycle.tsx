@@ -1,5 +1,6 @@
 /** Reversible draft housekeeping and explicit, descriptive export for external review. */
 import * as React from 'react'
+import { Said } from '@/components/ui/notice'
 import {
   changeMetricLifecycle,
   exportMetricDraft,
@@ -10,7 +11,7 @@ import {
   exportProductDraft,
   reclaimProductDraft,
 } from '@/lib/data/api/data-products'
-import { ActionButton as Button } from '@/components/phlo/action-button'
+import { ActionButton } from '@/components/phlo/action-button'
 import { ReclaimAction } from '@/components/phlo/reclaim-action'
 import {
   Dialog,
@@ -96,15 +97,15 @@ export function DraftLifecycleActions({
   }
   return (
     <>
-      <Button
+      <ActionButton
         operation={`${prefix}_export`}
         variant="outline"
         disabled={busy}
         onClick={() => void download()}
       >
         Export draft JSON
-      </Button>
-      <Button
+      </ActionButton>
+      <ActionButton
         operation={`${prefix}_${action}`}
         variant="outline"
         disabled={busy}
@@ -114,7 +115,7 @@ export function DraftLifecycleActions({
         }}
       >
         {status === 'archived' ? 'Restore draft' : 'Archive draft'}
-      </Button>
+      </ActionButton>
       {status === 'archived' ? (
         <ReclaimAction
           identity={id}
@@ -140,15 +141,15 @@ export function DraftLifecycleActions({
         />
       ) : null}
       {downloaded ? (
-        <span role="status" className="max-w-sm text-xs text-muted-foreground">
+        <Said as="span" className="max-w-sm">
           Definition exported for external review. No data, access grants or
           publication included.
-        </span>
+        </Said>
       ) : null}
       {error && !open ? (
-        <p role="alert" className="max-w-sm text-xs text-bad-text">
+        <Said tone="bad" className="max-w-sm">
           {error}
-        </p>
+        </Said>
       ) : null}
       <Dialog open={open} onOpenChange={(value) => !busy && setOpen(value)}>
         <DialogContent>
@@ -158,7 +159,7 @@ export function DraftLifecycleActions({
             </DialogTitle>
           </DialogHeader>
           <DialogBody>
-            <p className="text-sm">
+            <p className="text-[13px]">
               {status === 'archived'
                 ? 'Restore this definition to the active draft inventory. Its source and policy checks still apply; this does not publish it.'
                 : 'Remove this definition from the active inventory without deleting its metadata. You can inspect, export and restore the archived definition.'}
@@ -167,21 +168,17 @@ export function DraftLifecycleActions({
               Expected version {version}. A concurrent edit or lifecycle change
               will reject this request rather than overwrite it.
             </p>
-            {error ? (
-              <p role="alert" className="text-sm text-bad-text">
-                {error}
-              </p>
-            ) : null}
+            {error ? <Said tone="bad">{error}</Said> : null}
           </DialogBody>
           <DialogFooter>
-            <Button
+            <ActionButton
               variant="outline"
               disabled={busy}
               onClick={() => setOpen(false)}
             >
               Cancel
-            </Button>
-            <Button
+            </ActionButton>
+            <ActionButton
               operation={`${prefix}_${action}`}
               disabled={busy}
               onClick={() => void change()}
@@ -191,7 +188,7 @@ export function DraftLifecycleActions({
                 : status === 'archived'
                   ? 'Confirm restore'
                   : 'Confirm archive'}
-            </Button>
+            </ActionButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

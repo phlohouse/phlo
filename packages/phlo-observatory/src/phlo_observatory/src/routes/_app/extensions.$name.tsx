@@ -15,6 +15,7 @@ import {
   loadBrowserExtensionModule,
 } from '@/components/phlo/extension-slots'
 import { PageHeader } from '@/components/phlo/page'
+import { Said } from '@/components/ui/notice'
 import type { InstalledExtension } from '@/lib/data/api/extensions'
 
 type LoaderData =
@@ -108,7 +109,7 @@ function ExtensionHostPage() {
     return (
       <>
         <PageHeader title="Extension not found" />
-        <div className="p-6 text-sm text-muted-foreground">
+        <div className="p-6 text-[13px] text-muted-foreground">
           No Observatory extension named{' '}
           <code className="font-mono">{data.name}</code> is installed.
         </div>
@@ -124,17 +125,15 @@ function ExtensionHostPage() {
       <PageHeader title={title} />
       <div className="min-h-0 flex-1 overflow-y-auto p-4 lg:p-7">
         {loadError ? (
-          <p role="alert" className="text-sm text-bad">
-            {loadError}
-          </p>
+          <Said tone="bad">{loadError}</Said>
         ) : Component ? (
           <Component />
         ) : data.moduleSource ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-[13px] text-muted-foreground">
             Loading {title} extension…
           </p>
         ) : (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-[13px] text-muted-foreground">
             Extension <code className="font-mono">{data.extension.name}</code>{' '}
             does not expose a packaged UI module.
           </p>

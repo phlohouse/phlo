@@ -2,7 +2,8 @@
 import * as React from 'react'
 import { useRouter } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { Fold } from '@/components/ui/fold'
+import { Notice } from '@/components/ui/notice'
 import type { z } from 'zod'
 import type { readinessSchema } from '@/lib/data/api/readiness'
 
@@ -42,19 +43,8 @@ export function QueryPreviewStatus({
   )
 
   return (
-    <div
-      role="status"
-      className={cn(
-        'shrink-0 border-b px-4 py-2 text-xs',
-        attention
-          ? 'border-warn bg-warn-soft'
-          : 'border-line bg-sunken text-muted-foreground',
-      )}
-    >
-      <details>
-        <summary className="cursor-pointer font-medium text-foreground">
-          {title}
-        </summary>
+    <Notice strip tone={attention ? 'warn' : 'quiet'}>
+      <Fold title={title}>
         <div className="grid gap-2 pt-2">
           {attention || disabled ? (
             messages.length ? (
@@ -102,8 +92,8 @@ export function QueryPreviewStatus({
             {checking ? 'Checking…' : 'Check again'}
           </Button>
         </div>
-      </details>
-    </div>
+      </Fold>
+    </Notice>
   )
 }
 

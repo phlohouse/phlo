@@ -10,6 +10,7 @@ import {
   RotateCwIcon,
 } from 'lucide-react'
 import { z } from 'zod'
+import { Heading } from '@/components/ui/heading'
 import {
   assetTabSchema,
   getAssetChecks,
@@ -205,12 +206,17 @@ function TablePage() {
           }
         >
           <div className="flex flex-col gap-1.5 border-b border-line px-4 pt-5 lg:px-8 lg:pt-6">
-            <h2 className="m-0 flex items-center gap-2.5 font-mono text-lg leading-tight font-medium tracking-[-0.01em] [overflow-wrap:anywhere]">
+            <Heading
+              level={2}
+              size="page"
+              code
+              className="flex items-center gap-2.5"
+            >
               {asset.layer ? (
                 <LayerSwatch layer={asset.layer} size="lg" />
               ) : null}
               {tableName(asset.id)}
-            </h2>
+            </Heading>
             <p className="m-0 max-w-[90ch] text-[13px] leading-normal text-text-2">
               {asset.description ?? 'Nobody has said what this is yet.'}
             </p>

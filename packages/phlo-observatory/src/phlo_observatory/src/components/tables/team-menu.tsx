@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils'
 import { number, teamName } from '@/lib/words'
 import { Dot } from '@/components/phlo/status'
 import { Select } from '@/components/ui/select'
+import { Heading } from '@/components/ui/heading'
 import type { z } from 'zod'
 import type {
   TableList,
@@ -12,7 +13,6 @@ import type {
   tableStandingSchema,
 } from '@/lib/data/api/tables'
 import type { Env } from '@/lib/data/types'
-import type * as React from 'react'
 
 type TablesChoice = {
   q?: string
@@ -20,14 +20,6 @@ type TablesChoice = {
   sort?: z.infer<typeof tableSortSchema>
   team?: string
   list?: string
-}
-
-function Heading({ children }: { children: React.ReactNode }) {
-  return (
-    <h2 className="m-0 px-2.5 pb-1.5 text-[12.5px] font-normal text-muted-foreground">
-      {children}
-    </h2>
-  )
 }
 
 function Entry({
@@ -99,7 +91,9 @@ export function TeamMenu({
       className="hidden min-h-0 flex-col gap-5 overflow-y-auto border-r border-line px-2.5 py-5 lg:flex"
     >
       <div>
-        <Heading>Teams</Heading>
+        <Heading size="label" className="px-2.5 pb-1.5">
+          Teams
+        </Heading>
         <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
           <Entry
             env={env}
@@ -124,7 +118,9 @@ export function TeamMenu({
         </ul>
       </div>
       <div>
-        <Heading>Your lists</Heading>
+        <Heading size="label" className="px-2.5 pb-1.5">
+          Your lists
+        </Heading>
         {lists?.length ? (
           <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
             {lists.map((item) => (

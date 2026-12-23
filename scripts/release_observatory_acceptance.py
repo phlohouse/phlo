@@ -955,12 +955,13 @@ def browser_journey(config: golden.RunConfig, binding: dict, artifacts: Path) ->
         _browser(session, "wait", "--text", "Ahead: 0")
         _browser(session, "screenshot", str(artifacts / "branches.png"))
         visible_hashes: set[str] = set()
+        commit_rows = '[aria-label="Commit history"] [data-row]'
         for page in range(3):
-            _browser(session, "wait", "[data-commit-hash]")
+            _browser(session, "wait", commit_rows)
             current = _browser(
                 session,
                 "eval",
-                "[...document.querySelectorAll('[data-commit-hash]')].map(e=>e.dataset.commitHash)",
+                f"[...document.querySelectorAll('{commit_rows}')].map(e=>e.dataset.row)",
             ).get("result", [])
             if not current or visible_hashes.intersection(current):
                 raise golden.CandidateError("Packaged branch history repeated or omitted commits")
@@ -982,9 +983,9 @@ def browser_journey(config: golden.RunConfig, binding: dict, artifacts: Path) ->
                     session,
                     "wait",
                     "--fn",
-                    "!document.querySelector('[data-commit-hash="
+                    "!document.querySelector('[data-row="
                     + json.dumps(current[0])
-                    + "]') && !!document.querySelector('[data-commit-hash]')",
+                    + f"]') && !!document.querySelector('{commit_rows}')",
                 )
         if len(visible_hashes) < SEED_COMMITS:
             raise golden.CandidateError("Packaged history did not traverse the seeded commits")
@@ -1034,11 +1035,16 @@ def browser_journey(config: golden.RunConfig, binding: dict, artifacts: Path) ->
             session,
             "eval",
             "(() => { const t=document.querySelector('table[aria-label=\"Query results\"]'); "
-            "return {headers:[...t.querySelectorAll('thead th')].map(c=>c.textContent.trim()),"
+            "return {headers:[...t.querySelectorAll('thead th')].map(c=>[c.textContent.trim(),c.title]),"
             "rows:[...t.querySelectorAll('tbody tr')].map(r=>[...r.querySelectorAll('td')].map(c=>c.textContent.trim()))}; })()",
         ).get("result", {})
         if table != {
-            "headers": ["#", "id bigint", "label varchar", "active boolean"],
+            "headers": [
+                ["Row", ""],
+                ["id", "Whole number (bigint)"],
+                ["label", "Text (varchar)"],
+                ["active", "Yes or no (boolean)"],
+            ],
             "rows": [["1", "7", "retained", "true"], ["2", "19", "synthetic", "false"]],
         }:
             raise golden.CandidateError("Packaged query results do not display the seeded rows")

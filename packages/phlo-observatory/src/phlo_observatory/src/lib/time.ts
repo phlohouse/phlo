@@ -41,11 +41,15 @@ export const clockSeconds = (at: string, zone: string) =>
 export const day = (at: string | number, zone: string) =>
   format(at, zone, { day: 'numeric', month: 'short' })
 
+/** 23 Dec, 20:17 */
+export const dayAndClock = (at: string | number, zone: string) =>
+  `${day(at, zone)}, ${clock(at, zone)}`
+
 /** 20:17 on the day it is read, 22 Dec, 20:17 on any other. */
 export function moment(at: string, zone: string, now: string | number) {
   return day(at, zone) === day(now, zone)
     ? clock(at, zone)
-    : `${day(at, zone)}, ${clock(at, zone)}`
+    : dayAndClock(at, zone)
 }
 
 /** 20 min ago */

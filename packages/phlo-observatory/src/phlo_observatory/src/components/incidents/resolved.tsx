@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input, Textarea } from '@/components/ui/input'
 import { EmptyState } from '@/components/phlo/states'
-import { KeyValues } from '@/components/phlo/page'
 import { Stat } from '@/components/phlo/kpi'
 import { Mono } from '@/components/phlo/status'
 import { Card } from '@/components/ui/card'
@@ -20,16 +19,15 @@ import {
   updateFollowUp,
   updateIncident,
 } from '@/lib/data/api/incidents'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import { IncidentSignals } from './signals'
+import { DataTable } from '@/components/ui/table'
+import { SideList } from '@/components/ui/side'
+import { Heading } from '@/components/ui/heading'
+import { Said } from '@/components/ui/notice'
+import { Facts } from '@/components/ui/facts'
+import { Fold } from '@/components/ui/fold'
+import { Labelled } from '@/components/ui/field'
 import { incidentEvidence, incidentEvidenceValue } from './evidence'
+import { IncidentSignals } from './signals'
 import type { Env } from '@/lib/data/types'
 import type { AssetSchemaHistory } from '@/lib/data/api/assets'
 import type {
@@ -135,7 +133,7 @@ function IncidentSummary({
   onAddComment: () => void
 }) {
   const metadata = (
-    <KeyValues
+    <Facts
       keyWidth={90}
       className="items-center gap-y-3"
       items={[
@@ -167,10 +165,7 @@ function IncidentSummary({
     />
   )
   return (
-    <aside
-      aria-label="Summary"
-      className="border-b border-line lg:overflow-y-auto lg:border-r lg:border-b-0"
-    >
+    <SideList aria-label="Summary">
       <div className="flex flex-col gap-2.5 px-4 pt-5 pb-4 lg:px-6 lg:pt-[22px]">
         <div className="flex flex-wrap items-center gap-2">
           <Mono
@@ -203,10 +198,10 @@ function IncidentSummary({
             {incident.severity}
           </Badge>
         </div>
-        <h2 className="m-0 text-[22px] leading-tight font-semibold tracking-[-0.01em]">
+        <Heading level={2} size="page">
           {incident.title}
-        </h2>
-        <p className="m-0 text-sm leading-relaxed text-text-3">
+        </Heading>
+        <p className="m-0 text-[13px] leading-relaxed text-text-3">
           {incident.description ||
             (incident.status === 'resolved'
               ? 'This incident is resolved. Persisted evidence and the audit trail are shown here.'
@@ -216,13 +211,17 @@ function IncidentSummary({
       <div className="hidden border-t border-line-soft px-4 py-4 lg:block lg:px-6">
         {metadata}
       </div>
-      <details className="border-t border-line-soft px-4 py-2 text-xs lg:hidden">
-        <summary className="cursor-pointer text-muted-foreground">
-          {incident.owner ?? 'Unassigned'} · {timeline.length} events · Incident
-          details
-        </summary>
+      <Fold
+        title={
+          <>
+            {incident.owner ?? 'Unassigned'} · {timeline.length} events ·
+            Incident details
+          </>
+        }
+        className="border-t px-4 lg:hidden"
+      >
         <div className="pt-3 pb-2">{metadata}</div>
-      </details>
+      </Fold>
       <div className="hidden grid-cols-2 gap-2.5 border-t border-line-soft px-4 py-4 lg:grid lg:px-6">
         <Stat label="Activity" value={timeline.length} sub="persisted events" />
         <Stat
@@ -232,20 +231,15 @@ function IncidentSummary({
           tone={followUps.some((item) => !item.completed_at) ? 'warn' : 'ok'}
         />
       </div>
-      <details className="border-t border-line px-4 py-4 lg:px-6">
-        <summary className="cursor-pointer text-sm font-medium">
-          Update incident
-        </summary>
+      <Fold title="Update incident" className="border-t px-4 py-4">
         <div className="mt-3 flex flex-col gap-3">
-          <label className="text-sm">
-            Owner
+          <Labelled label="Owner">
             <Input
-              className="mt-1.5"
               value={owner}
               maxLength={512}
               onChange={(event) => onOwnerChange(event.target.value)}
             />
-          </label>
+          </Labelled>
           <Button
             variant="outline"
             disabled={pending || owner === (incident.owner ?? '')}
@@ -253,26 +247,20 @@ function IncidentSummary({
           >
             Save owner
           </Button>
-          <label className="text-sm">
-            Comment
+          <Labelled label="Comment">
             <Textarea
-              className="mt-1.5"
               rows={3}
               value={comment}
               onChange={(event) => onCommentChange(event.target.value)}
             />
-          </label>
+          </Labelled>
           <Button disabled={pending || !comment.trim()} onClick={onAddComment}>
             Add comment
           </Button>
-          {error ? (
-            <p role="alert" className="m-0 text-sm text-bad-text">
-              {error}
-            </p>
-          ) : null}
+          {error ? <Said tone="bad">{error}</Said> : null}
         </div>
-      </details>
-    </aside>
+      </Fold>
+    </SideList>
   )
 }
 
@@ -288,41 +276,42 @@ function ColumnHistory({
   return (
     <>
       <div className="flex items-center gap-2">
-        <h3 className="m-0 text-sm font-medium">Schema history</h3>
+        <Heading level={3}>Schema history</Heading>
         <Badge variant="outline">Current #{history.current_schema_id}</Badge>
       </div>
       {history.items.map((schema) => (
-        <div
-          key={schema.schema_id}
-          className="overflow-x-auto rounded-lg border border-border-card"
-        >
-          <Table>
-            <caption className="px-3 py-2 text-left text-sm">
-              Schema #{schema.schema_id}
-              {schema.schema_id === history.current_schema_id
-                ? ' · current'
-                : ''}
-            </caption>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Column</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Required</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {schema.fields.map((field) => (
-                <TableRow key={field.name}>
-                  <TableCell className="font-mono">{field.name}</TableCell>
-                  <TableCell className="font-mono">{field.type}</TableCell>
-                  <TableCell>{field.required ? 'Yes' : 'No'}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+        <div key={schema.schema_id} className="flex flex-col gap-2">
+          <p className="m-0 text-[13px]">
+            Schema #{schema.schema_id}
+            {schema.schema_id === history.current_schema_id ? ' · current' : ''}
+          </p>
+          <DataTable
+            label={`Schema ${schema.schema_id}`}
+            rows={schema.fields}
+            rowKey={(field) => field.name}
+            columns={[
+              {
+                key: 'name',
+                head: 'Column',
+                kind: 'code',
+                cell: (field) => field.name,
+              },
+              {
+                key: 'type',
+                head: 'Type',
+                kind: 'code',
+                cell: (field) => field.type,
+              },
+              {
+                key: 'required',
+                head: 'Required',
+                cell: (field) => (field.required ? 'Yes' : 'No'),
+              },
+            ]}
+          />
         </div>
       ))}
-      <p className="m-0 text-sm text-muted-foreground">
+      <p className="m-0 text-[13px] text-muted-foreground">
         Branch schema decisions remain bound to source and target hashes. Merge
         requires checks, a fresh signature, and MFA.
       </p>
@@ -332,7 +321,7 @@ function ColumnHistory({
           env,
           branch: evidenceValue(timeline, ['source_ref', 'branch']),
         }}
-        className="text-sm"
+        className="text-[13px]"
       >
         Compare and resolve in Branches
       </Link>
@@ -376,7 +365,7 @@ function FreshnessInvestigation({
         />
       </div>
       <Card className="p-4">
-        <KeyValues
+        <Facts
           keyWidth={140}
           items={[
             ['Detected at', formatDate(incident.created_at)],
@@ -396,7 +385,7 @@ function FreshnessInvestigation({
           ]}
         />
       </Card>
-      <p className="m-0 text-sm text-text-3">
+      <p className="m-0 text-[13px] text-text-3">
         Check ingestion failures against the freshness SLA before retrying. A
         recent success does not erase the original breach evidence.
       </p>
@@ -426,7 +415,7 @@ function IncidentInvestigation({
   return (
     <section className="flex flex-col gap-4">
       <div>
-        <h2 className="m-0 text-[15px] font-medium">{heading}</h2>
+        <Heading level={2}>{heading}</Heading>
         <p className="m-0 mt-1 text-[13px] text-muted-foreground">
           Observed asset state and persisted incident evidence in {env}.
         </p>
@@ -460,64 +449,68 @@ function IncidentInvestigation({
       ) : null}
       {investigation.kind === 'checks' ? (
         <>
-          <h3 className="m-0 text-sm font-medium">Audit results</h3>
+          <Heading level={3}>Audit results</Heading>
           {investigation.checks.executions.length ? (
-            <div className="overflow-x-auto rounded-lg border border-border-card">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Check</TableHead>
-                    <TableHead>Result</TableHead>
-                    <TableHead>Severity</TableHead>
-                    <TableHead>Observed</TableHead>
-                    <TableHead>Run</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {investigation.checks.executions.map((check, index) => (
-                    <TableRow
-                      key={`${check.run_id}:${check.check_name}:${index}`}
+            <DataTable
+              label="Audit results"
+              rows={investigation.checks.executions}
+              columns={[
+                {
+                  key: 'check',
+                  head: 'Check',
+                  cell: (check) => check.check_name,
+                },
+                {
+                  key: 'result',
+                  head: 'Result',
+                  cell: (check) => (
+                    <Badge
+                      variant={
+                        check.passed === true
+                          ? 'ok'
+                          : check.passed === false
+                            ? 'bad'
+                            : 'outline'
+                      }
                     >
-                      <TableCell>{check.check_name}</TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={
-                            check.passed === true
-                              ? 'ok'
-                              : check.passed === false
-                                ? 'bad'
-                                : 'outline'
-                          }
-                        >
-                          {check.passed === true
-                            ? 'Passed'
-                            : check.passed === false
-                              ? 'Failed'
-                              : check.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>{check.severity ?? 'Unknown'}</TableCell>
-                      <TableCell>{formatDate(check.timestamp)}</TableCell>
-                      <TableCell className="font-mono text-xs">
-                        {check.run_id}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                      {check.passed === true
+                        ? 'Passed'
+                        : check.passed === false
+                          ? 'Failed'
+                          : check.status}
+                    </Badge>
+                  ),
+                },
+                {
+                  key: 'severity',
+                  head: 'Severity',
+                  cell: (check) => check.severity ?? 'Unknown',
+                },
+                {
+                  key: 'observed',
+                  head: 'Observed',
+                  cell: (check) => formatDate(check.timestamp),
+                },
+                {
+                  key: 'run',
+                  head: 'Run',
+                  kind: 'code',
+                  cell: (check) => check.run_id,
+                },
+              ]}
+            />
           ) : (
             <EmptyState title="No audit executions">
               {investigation.checks.definitions.length} check definitions, but
               no execution evidence was returned.
             </EmptyState>
           )}
-          <p className="m-0 text-sm text-text-3">
+          <p className="m-0 text-[13px] text-text-3">
             Query contributing data, then pin the completed execution to retain
             its statement and result identity without exposing rows to incident
             readers.
           </p>
-          <Link to="/query" search={{ env }} className="text-sm">
+          <Link to="/query" search={{ env }} className="text-[13px]">
             Open Query
           </Link>
         </>
@@ -530,7 +523,7 @@ function IncidentInvestigation({
               to="/pipelines/$jobName"
               params={{ jobName: job.id }}
               search={{ env }}
-              className="text-sm"
+              className="text-[13px]"
             >
               Open {job.id} in Jobs
             </Link>
@@ -538,12 +531,12 @@ function IncidentInvestigation({
         </div>
       ) : null}
       <div className="flex flex-col gap-2">
-        <h3 className="m-0 text-sm font-medium">Pinned query evidence</h3>
+        <Heading level={3}>Pinned query evidence</Heading>
         {timeline
           .filter((event) => event.kind === 'query_evidence')
           .map((event) => (
             <Card key={event.id} className="overflow-hidden p-3">
-              <KeyValues
+              <Facts
                 keyWidth={90}
                 items={Object.entries(event.payload).map(([key, value]) => [
                   key.replaceAll('_', ' '),
@@ -555,7 +548,7 @@ function IncidentInvestigation({
             </Card>
           ))}
         {!timeline.some((event) => event.kind === 'query_evidence') ? (
-          <p className="m-0 text-sm text-muted-foreground">
+          <p className="m-0 text-[13px] text-muted-foreground">
             No completed query executions pinned.
           </p>
         ) : null}
@@ -572,7 +565,7 @@ function IncidentRuns({
 }) {
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="m-0 text-[15px] font-medium">Runs for affected assets</h2>
+      <Heading level={2}>Runs for affected assets</Heading>
       <p className="m-0 text-xs text-muted-foreground">
         Observed in {env}
         {runs.truncated
@@ -582,62 +575,59 @@ function IncidentRuns({
       {runs.error ? (
         <EmptyState title="Runs unavailable">{runs.error}</EmptyState>
       ) : runs.items.length ? (
-        <div
-          role="region"
-          aria-label="Incident run history"
-          tabIndex={0}
-          className="overflow-x-auto rounded-lg border border-border-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        >
-          <Table className="min-w-[620px] whitespace-nowrap">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Run</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Job</TableHead>
-                <TableHead>Started</TableHead>
-                <TableHead>Duration</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {runs.items.map((run) => (
-                <TableRow key={run.run_id}>
-                  <TableCell>
-                    <Link
-                      to="/pipelines/$jobName"
-                      params={{ jobName: run.job_id }}
-                      search={{ env, run: run.run_id }}
-                      className="font-mono text-xs"
-                    >
-                      {run.run_id}
-                    </Link>
-                  </TableCell>
-                  <TableCell>
-                    <Badge
-                      variant={
-                        run.status === 'SUCCESS'
-                          ? 'ok'
-                          : run.status === 'FAILURE'
-                            ? 'bad'
-                            : 'outline'
-                      }
-                    >
-                      {run.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>{run.job_id}</TableCell>
-                  <TableCell>
-                    {formatDate(run.started_at ?? run.created_at)}
-                  </TableCell>
-                  <TableCell>
-                    {run.duration_seconds === null
-                      ? '—'
-                      : `${run.duration_seconds.toFixed(1)} s`}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <DataTable
+          label="Incident run history"
+          rows={runs.items}
+          rowKey={(run) => run.run_id}
+          columns={[
+            {
+              key: 'run',
+              head: 'Run',
+              kind: 'code',
+              cell: (run) => (
+                <Link
+                  to="/pipelines/$jobName"
+                  params={{ jobName: run.job_id }}
+                  search={{ env, run: run.run_id }}
+                >
+                  {run.run_id}
+                </Link>
+              ),
+            },
+            {
+              key: 'status',
+              head: 'Status',
+              cell: (run) => (
+                <Badge
+                  variant={
+                    run.status === 'SUCCESS'
+                      ? 'ok'
+                      : run.status === 'FAILURE'
+                        ? 'bad'
+                        : 'outline'
+                  }
+                >
+                  {run.status}
+                </Badge>
+              ),
+            },
+            { key: 'job', head: 'Job', cell: (run) => run.job_id },
+            {
+              key: 'started',
+              head: 'Started',
+              cell: (run) => formatDate(run.started_at ?? run.created_at),
+            },
+            {
+              key: 'took',
+              head: 'Duration',
+              kind: 'number',
+              cell: (run) =>
+                run.duration_seconds === null
+                  ? '—'
+                  : `${run.duration_seconds.toFixed(1)} s`,
+            },
+          ]}
+        />
       ) : (
         <EmptyState title="No related runs observed">
           No affected-asset runs were returned in the bounded environment
@@ -652,14 +642,11 @@ function IncidentEventBody({ event }: { event: IncidentTimelineEvent }) {
   if (typeof event.payload.text === 'string') return event.payload.text
   if (typeof event.payload.comment === 'string') return event.payload.comment
   return (
-    <details>
-      <summary className="cursor-pointer text-xs text-muted-foreground">
-        View recorded evidence
-      </summary>
+    <Fold title="View recorded evidence">
       <pre className="mt-2 overflow-x-auto whitespace-pre-wrap rounded-lg bg-sunken p-3 text-xs">
         {payloadText(event.payload)}
       </pre>
-    </details>
+    </Fold>
   )
 }
 
@@ -674,7 +661,7 @@ function IncidentAssetLineage({
     <>
       {'asset' in investigation ? (
         <div className="space-y-4">
-          <p className="text-sm text-muted-foreground">
+          <p className="text-[13px] text-muted-foreground">
             Observed dependencies for this asset in {env}.
           </p>
           {[
@@ -688,7 +675,7 @@ function IncidentAssetLineage({
             ],
           ].map(([label, ids]) => (
             <section key={String(label)} className="space-y-2">
-              <h3 className="text-sm font-medium">{label}</h3>
+              <Heading level={3}>{label}</Heading>
               {Array.isArray(ids) && ids.length ? (
                 <ul className="space-y-2">
                   {ids.map((id) => (
@@ -705,7 +692,7 @@ function IncidentAssetLineage({
                   ))}
                 </ul>
               ) : (
-                <p className="text-sm text-muted-foreground">
+                <p className="text-[13px] text-muted-foreground">
                   No {String(label).toLowerCase()} assets returned.
                 </p>
               )}
@@ -761,7 +748,7 @@ export function IncidentDetail({
   const [tab, setTab] = React.useState<
     'summary' | 'postmortem' | 'activity' | 'runs' | 'lineage' | 'snapshots'
   >(incidentInitialTab(incident.status))
-  const tabRefs = React.useRef<Array<HTMLButtonElement | null>>([])
+  const tabRefs = React.useRef<Array<HTMLElement | null>>([])
   const tabs = incidentTabs(incident.status)
   const linkedEvidence = linkedIncidentEvidence(timeline, env)
   async function run(action: () => Promise<unknown>, clear?: () => void) {
@@ -861,9 +848,9 @@ export function IncidentDetail({
           className="flex shrink-0 gap-1 overflow-x-auto border-b border-line px-4 pt-2 lg:px-7"
         >
           {tabs.map((value, index) => (
-            <button
+            <Button
+              variant="tab"
               key={value}
-              type="button"
               ref={(node) => {
                 tabRefs.current[index] = node
               }}
@@ -890,18 +877,13 @@ export function IncidentDetail({
                   tabRefs.current[next]?.focus()
                 }
               }}
-              className={
-                tab === value
-                  ? 'border-b-2 border-primary px-1.5 py-3 text-sm font-medium whitespace-nowrap text-foreground sm:px-3'
-                  : 'px-1.5 py-3 text-sm whitespace-nowrap text-muted-foreground hover:text-foreground sm:px-3'
-              }
             >
               {value === 'summary'
                 ? 'Investigation'
                 : value === 'postmortem'
                   ? 'Post-mortem'
                   : value[0].toUpperCase() + value.slice(1)}
-            </button>
+            </Button>
           ))}
         </div>
         <div
@@ -917,7 +899,7 @@ export function IncidentDetail({
               className="flex flex-col gap-2 rounded-lg border border-border-card p-3"
             >
               {incident.effects.map((effect) => (
-                <p key={effect.id} className="m-0 text-sm">
+                <p key={effect.id} className="m-0 text-[13px]">
                   {effect.kind === 'pause'
                     ? 'Downstream pause'
                     : 'Notification'}{' '}
@@ -976,7 +958,9 @@ export function IncidentDetail({
           {tab === 'runs' ? <IncidentRuns env={env} runs={runs} /> : null}
           {tab === 'activity' ? (
             <section>
-              <h2 className="mb-1 text-[15px] font-medium">Activity</h2>
+              <Heading level={2} className="mb-1">
+                Activity
+              </Heading>
               <p className="mt-0 mb-4 text-[13px] text-muted-foreground">
                 Chronological incident audit trail
               </p>
@@ -985,14 +969,14 @@ export function IncidentDetail({
                   {timeline.map((event) => (
                     <li key={event.id} className="relative pb-5 last:pb-0">
                       <span className="absolute top-1 -left-[24.5px] size-2 rounded-full bg-primary" />
-                      <div className="flex flex-wrap gap-x-2 text-sm">
+                      <div className="flex flex-wrap gap-x-2 text-[13px]">
                         <strong>{event.kind.replaceAll('_', ' ')}</strong>
                         <span className="text-muted-foreground">
                           {event.actor} · {formatDate(event.occurred_at)}
                         </span>
                       </div>
                       {payloadText(event.payload) ? (
-                        <div className="mt-2 text-sm leading-relaxed text-text-2">
+                        <div className="mt-2 text-[13px] leading-relaxed text-text-2">
                           <IncidentEventBody event={event} />
                         </div>
                       ) : null}
@@ -1009,9 +993,7 @@ export function IncidentDetail({
           {tab === 'postmortem' ? (
             <section>
               <div className="mb-4">
-                <h2 className="m-0 text-[15px] font-medium">
-                  Post-mortem &amp; follow-ups
-                </h2>
+                <Heading level={2}>Post-mortem &amp; follow-ups</Heading>
                 <p className="m-0 mt-1 text-[13px] text-muted-foreground">
                   {timeline
                     .filter((event) => event.kind === 'resolution_comment')
@@ -1020,9 +1002,7 @@ export function IncidentDetail({
                 </p>
               </div>
               <div className="mb-3 flex items-center">
-                <h2 className="m-0 text-[15px] font-medium">
-                  Resolution &amp; follow-ups
-                </h2>
+                <Heading level={2}>Resolution &amp; follow-ups</Heading>
                 <span className="ml-auto text-xs text-muted-foreground">
                   {followUps.filter((item) => item.completed_at).length} of{' '}
                   {followUps.length} complete
@@ -1043,7 +1023,7 @@ export function IncidentDetail({
                           run(() => changeFollowUp(item.id, checked === true))
                         }
                       />
-                      <span className="min-w-0 flex-1 text-sm">
+                      <span className="min-w-0 flex-1 text-[13px]">
                         <span
                           className={
                             item.completed_at
@@ -1063,7 +1043,7 @@ export function IncidentDetail({
                   ))}
                 </ul>
               ) : (
-                <p className="text-sm text-muted-foreground">
+                <p className="text-[13px] text-muted-foreground">
                   No follow-ups recorded.
                 </p>
               )}
@@ -1106,8 +1086,8 @@ export function IncidentDetail({
           ) : null}
           {tab === 'snapshots' ? (
             <section className="space-y-3">
-              <h2 className="text-[15px] font-medium">Iceberg snapshots</h2>
-              <p className="text-sm text-muted-foreground">
+              <Heading level={2}>Iceberg snapshots</Heading>
+              <p className="text-[13px] text-muted-foreground">
                 Inspect retained table versions and their recorded
                 materializations.
               </p>
@@ -1115,7 +1095,7 @@ export function IncidentDetail({
                 to="/assets/$assetId"
                 params={{ assetId: incident.asset_id }}
                 search={{ env, tab: 'history' }}
-                className="inline-flex items-center gap-2 text-sm"
+                className="inline-flex items-center gap-2 text-[13px]"
               >
                 <ExternalLinkIcon className="size-4" /> Open asset snapshots
               </Link>
@@ -1123,11 +1103,11 @@ export function IncidentDetail({
           ) : null}
           {tab === 'lineage' ? (
             <section className="flex flex-col gap-3">
-              <h2 className="m-0 text-[15px] font-medium">Lineage</h2>
+              <Heading level={2}>Lineage</Heading>
               <IncidentAssetLineage env={env} investigation={investigation} />
               {linkedEvidence.length ? (
                 <Card className="p-4">
-                  <KeyValues keyWidth={90} items={linkedEvidence} />
+                  <Facts keyWidth={90} items={linkedEvidence} />
                 </Card>
               ) : (
                 <EmptyState title="Lineage unavailable">

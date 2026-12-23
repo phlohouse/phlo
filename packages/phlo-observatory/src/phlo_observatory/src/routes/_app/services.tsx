@@ -117,7 +117,7 @@ function ServiceRow({
   const seen = service.observed_at
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-t border-line-soft px-4 py-3 text-[13px] first:border-t-0 md:grid-cols-[minmax(120px,200px)_190px_minmax(0,1fr)_auto] lg:px-5">
-      <span className="truncate text-sm font-medium" title={service.id}>
+      <span className="truncate text-[13px] font-medium" title={service.id}>
         {service.id}
       </span>
       <span className="flex items-center gap-2 justify-self-end md:justify-self-start">

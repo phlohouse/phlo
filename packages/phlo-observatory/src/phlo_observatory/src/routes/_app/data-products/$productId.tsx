@@ -5,10 +5,14 @@ import { Share2Icon } from 'lucide-react'
 import { getDataProduct, productQuery } from '@/lib/data/api/data-products'
 import { PageHeader } from '@/components/phlo/page'
 import { buttonVariants } from '@/components/ui/button'
-import { ActionButton as Button } from '@/components/phlo/action-button'
+import { ActionButton } from '@/components/phlo/action-button'
 import { Badge } from '@/components/ui/badge'
 import { NewProduct } from '@/components/data-products/new-product'
 import { DraftLifecycleActions } from '@/components/phlo/draft-lifecycle'
+import { Heading } from '@/components/ui/heading'
+import { SidePanel } from '@/components/ui/side'
+import { Facts } from '@/components/ui/facts'
+import { Fold } from '@/components/ui/fold'
 import type { ListedTable } from '@/lib/data/api/tables'
 import type { DataProduct } from '@/lib/data/api/data-products'
 
@@ -36,14 +40,14 @@ function ProductPage() {
         meta={`${product.status} · v${product.version}`}
         actions={
           <>
-            <Button
+            <ActionButton
               operation="v1_data_product_update"
               variant="outline"
               disabled={product.status === 'archived'}
               onClick={() => setEditing(true)}
             >
               Edit draft
-            </Button>
+            </ActionButton>
             <DraftLifecycleActions
               key={`${product.product_id}:${product.version}`}
               kind="product"
@@ -71,10 +75,14 @@ function ProductPage() {
                 Query it
               </Link>
             ) : null}
-            <Button variant="outline" disabled title={product.sharing_reason}>
+            <ActionButton
+              variant="outline"
+              disabled
+              title={product.sharing_reason}
+            >
               <Share2Icon />
               Share with a client
-            </Button>
+            </ActionButton>
           </>
         }
       />
@@ -101,16 +109,18 @@ function ProductPage() {
               }}
             />
           ) : null}
-          <p className="max-w-[75ch] text-sm leading-relaxed">
+          <p className="max-w-[75ch] text-[13px] leading-relaxed">
             {product.purpose}
           </p>
           <section aria-labelledby="product-review-title">
-            <h2
+            <Heading
+              level={2}
+              size="label"
               id="product-review-title"
-              className="mb-2.5 text-xs tracking-wide text-muted-foreground uppercase"
+              className="mb-2.5"
             >
               Declaration and review
-            </h2>
+            </Heading>
             <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-4">
               {[
                 [
@@ -146,12 +156,14 @@ function ProductPage() {
             </div>
           </section>
           <section aria-labelledby="product-members-title">
-            <h2
+            <Heading
+              level={2}
+              size="label"
               id="product-members-title"
-              className="mb-2.5 text-xs tracking-wide text-muted-foreground uppercase"
+              className="mb-2.5"
             >
               What's in it · {product.members.length} Datasets
-            </h2>
+            </Heading>
             <div className="divide-y divide-line rounded-xl border border-line">
               {product.members.map((member) => (
                 <ProductMember
@@ -166,32 +178,30 @@ function ProductPage() {
             </div>
           </section>
           <section>
-            <h2 className="mb-2 text-xs tracking-wide text-muted-foreground uppercase">
+            <Heading level={2} size="label" className="mb-2">
               Who reads it
-            </h2>
+            </Heading>
             <p className="text-[13px] text-muted-foreground">
               Product-level usage and client shares are not recorded. Existing
               Dataset grants are separate from this collection declaration.
             </p>
           </section>
         </div>
-        <aside className="space-y-4 border-t border-line bg-raised p-5 text-[13px] lg:border-t-0 lg:border-l">
-          <h2 className="text-[15px] font-medium">Details</h2>
-          <dl className="grid grid-cols-[95px_1fr] gap-3">
-            <dt className="text-muted-foreground">Owner</dt>
-            <dd>{product.owner}</dd>
-            <dt className="text-muted-foreground">Classification</dt>
-            <dd>{product.classifications.join(', ')}</dd>
-            <dt className="text-muted-foreground">Environment</dt>
-            <dd>{product.env}</dd>
-            <dt className="text-muted-foreground">Version</dt>
-            <dd>{product.version}</dd>
-            <dt className="text-muted-foreground">Created</dt>
-            <dd>{new Date(product.created_at).toLocaleString('en-GB')}</dd>
-          </dl>
-          <h3 className="border-t border-line pt-4 font-medium">
+        <SidePanel>
+          <Heading level={2}>Details</Heading>
+          <Facts
+            keyWidth={95}
+            items={[
+              ['Owner', product.owner],
+              ['Classification', product.classifications.join(', ')],
+              ['Environment', product.env],
+              ['Version', product.version],
+              ['Created', new Date(product.created_at).toLocaleString('en-GB')],
+            ]}
+          />
+          <Heading level={3} className="border-t border-line pt-4">
             Publication and sharing
-          </h3>
+          </Heading>
           <p className="text-muted-foreground">{product.sharing_reason}</p>
           <p className="text-muted-foreground">
             Classification and ownership here are declared collection metadata.
@@ -201,7 +211,7 @@ function ProductPage() {
           <Link to="/datasets" search={{ env: product.env }}>
             Inspect canonical Dataset authority
           </Link>
-        </aside>
+        </SidePanel>
       </div>
     </>
   )
@@ -288,16 +298,13 @@ function MemberGovernance({
         <p className="text-xs text-warn-ink">{member.reason}</p>
       ) : null}
       {canonical?.readiness.reasons.length ? (
-        <details className="text-xs text-muted-foreground">
-          <summary className="cursor-pointer">
-            Canonical readiness reasons
-          </summary>
+        <Fold title="Canonical readiness reasons">
           <ul className="mt-2 list-disc space-y-1 pl-4">
             {canonical.readiness.reasons.map((reason) => (
               <li key={reason}>{reason}</li>
             ))}
           </ul>
-        </details>
+        </Fold>
       ) : null}
     </>
   )

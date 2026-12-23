@@ -5,8 +5,16 @@ import {
   infiniteQueryOptions,
   useInfiniteQuery,
 } from '@tanstack/react-query'
-import { useVirtualizer } from '@tanstack/react-virtual'
 import { Button } from '@/components/ui/button'
+import { RowButton } from '@/components/ui/table'
+import { VirtualTable } from '@/components/ui/virtual-table'
+import { Heading } from '@/components/ui/heading'
+import { Said } from '@/components/ui/notice'
+import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
+import { Fold } from '@/components/ui/fold'
+import { Labelled } from '@/components/ui/field'
+import type { Column } from '@/components/ui/table'
 import type { InfiniteData, QueryFunctionContext } from '@tanstack/react-query'
 import type { getPipelineJob } from '@/lib/data/api/pipelines'
 
@@ -18,6 +26,15 @@ type RunError = NonNullable<RunEvent['error']>
 type CapturedLog = NonNullable<RunEvents['captured_logs']>[number]
 type SortKey =
   'time-newest' | 'time-oldest' | 'level' | 'event' | 'step' | 'message'
+
+const sortOrders: Array<{ value: SortKey; label: string }> = [
+  { value: 'time-newest', label: 'Newest first' },
+  { value: 'time-oldest', label: 'Oldest first' },
+  { value: 'level', label: 'Level' },
+  { value: 'event', label: 'Event' },
+  { value: 'step', label: 'Step' },
+  { value: 'message', label: 'Message' },
+]
 
 function errorText(error: RunError): string {
   return [
@@ -80,7 +97,7 @@ function ErrorDetails({
           Caused by {error.class_name ?? 'error'}: {error.message}
         </p>
       ) : (
-        <p className="m-0 break-words font-mono text-sm font-medium text-bad-text">
+        <p className="m-0 break-words font-mono text-[13px] font-medium text-bad-text">
           {error.class_name ?? 'Run error'}: {error.message}
         </p>
       )}
@@ -109,7 +126,7 @@ function CapturedOutput({ capture }: { capture: CapturedLog }) {
   const label = capture.step_keys.join(', ') || capture.file_key
   if (!capture.available)
     return (
-      <p className="m-0 text-sm text-muted-foreground">
+      <p className="m-0 text-[13px] text-muted-foreground">
         Captured stdout/stderr for {label} is unavailable from this orchestrator
         provider.
       </p>
@@ -120,7 +137,9 @@ function CapturedOutput({ capture }: { capture: CapturedLog }) {
         const content = capture[stream]
         return content === null ? null : (
           <div key={stream} className="min-w-0">
-            <h4 className="mb-1 mt-0 text-xs font-medium">{stream}</h4>
+            <Heading level={4} size="small" className="mb-1">
+              {stream}
+            </Heading>
             <pre
               role="region"
               aria-label={`${label} ${stream}`}
@@ -171,157 +190,105 @@ function RunLogTable({
   loadMore: () => Promise<unknown>
 }) {
   const [expanded, setExpanded] = React.useState<number | null>(null)
-  const scrollRef = React.useRef<HTMLDivElement>(null)
   const virtualOptions = React.useMemo(
     () => runLogVirtualizerOptions(items, rows),
     [items, rows],
   )
-  const virtualizer = useVirtualizer({
-    ...virtualOptions,
-    getScrollElement: () => scrollRef.current,
-  })
-  const visible = virtualizer.getVirtualItems()
-  const lastVisibleIndex = visible.at(-1)?.index
-  React.useEffect(() => {
-    if (
-      canLoadMore &&
-      !loading &&
-      !paused &&
-      (rows.length === 0 ||
-        (lastVisibleIndex !== undefined && lastVisibleIndex >= rows.length - 1))
-    )
-      void loadMore()
-  }, [canLoadMore, loading, paused, rows.length, lastVisibleIndex, loadMore])
-  const paddingTop = visible[0]?.start ?? 0
-  const paddingBottom = visible.length
-    ? virtualizer.getTotalSize() - (visible.at(-1)?.end ?? 0)
-    : 0
+  const keyOf = (index: number) => virtualOptions.getItemKey(index)
   return (
-    <div
-      ref={scrollRef}
-      role="region"
-      aria-label="Run log table; scroll to load more events or horizontally to view all columns"
-      tabIndex={0}
-      className="max-h-[min(60vh,640px)] min-w-0 overflow-auto rounded-md border border-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-    >
-      <table className="w-full min-w-[960px] table-fixed text-left text-xs">
-        <colgroup>
-          <col className="w-32" />
-          <col className="w-20" />
-          <col className="w-44" />
-          <col className="w-48" />
-          <col />
-        </colgroup>
-        <thead className="sticky top-0 bg-sunken text-muted-foreground">
-          <tr>
-            <th className="px-3 py-2 font-medium">Time (UTC)</th>
-            <th className="px-3 py-2 font-medium">Level</th>
-            <th className="px-3 py-2 font-medium">Event</th>
-            <th className="px-3 py-2 font-medium">Step</th>
-            <th className="px-3 py-2 font-medium">Message</th>
-          </tr>
-        </thead>
-        {paddingTop > 0 ? (
-          <tbody aria-hidden="true">
-            <tr>
-              <td colSpan={5} style={{ height: paddingTop, padding: 0 }} />
-            </tr>
-          </tbody>
-        ) : null}
-        {visible.map((virtualRow) => {
-          const index = virtualRow.index
-          const event = rows[index]
-          const eventKey = virtualOptions.getItemKey(index)
-          const isExpanded = expanded === eventKey
-          const fullTimestamp = formatRunLogTimestamp(event.timestamp)
-          return (
-            <tbody
-              key={virtualRow.key}
-              data-index={index}
-              ref={virtualizer.measureElement}
-              className="border-b border-line"
+    <VirtualTable
+      label="Run log"
+      rows={rows}
+      options={virtualOptions}
+      columns={[
+        ...logColumns,
+        {
+          key: 'message',
+          head: 'Message',
+          cell: (event, index) => (
+            <RowButton
+              aria-expanded={expanded === keyOf(index)}
+              onClick={() =>
+                setExpanded(expanded === keyOf(index) ? null : keyOf(index))
+              }
             >
-              <tr className="align-top hover:bg-sunken/70">
-                <td className="whitespace-nowrap px-3 py-2 font-mono">
-                  <time dateTime={event.timestamp} title={fullTimestamp}>
-                    <span className="sr-only">{fullTimestamp}</span>
-                    <span aria-hidden="true">
-                      {formatCompactRunLogTimestamp(event.timestamp)}
-                    </span>
-                  </time>
-                </td>
-                <td className="px-3 py-2">
-                  <span className="rounded bg-sunken px-1.5 py-0.5">
-                    {event.level ?? '—'}
-                  </span>
-                </td>
-                <td
-                  className="truncate px-3 py-2 font-mono"
-                  title={event.event_type}
-                >
-                  {event.event_type}
-                </td>
-                <td
-                  className="truncate px-3 py-2 font-mono"
-                  title={event.step_key ?? undefined}
-                >
-                  {event.step_key ?? '—'}
-                </td>
-                <td className="min-w-0 px-3 py-2">
-                  <button
-                    type="button"
-                    aria-expanded={isExpanded}
-                    aria-controls={`run-log-detail-${index}`}
-                    className="block w-full cursor-pointer rounded-sm text-left text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                    onClick={() => setExpanded(isExpanded ? null : eventKey)}
-                  >
-                    <span className="block truncate text-xs">
-                      {event.message}
-                    </span>
-                  </button>
-                </td>
-              </tr>
-              <tr id={`run-log-detail-${index}`} hidden={!isExpanded}>
-                <td colSpan={5} className="bg-sunken px-4 py-3">
-                  <p className="mt-0 mb-1 break-words text-xs text-muted-foreground">
-                    {fullTimestamp} · {event.event_type}
-                    {event.step_key ? ` · ${event.step_key}` : ''}
-                  </p>
-                  <p className="m-0 break-words text-sm">{event.message}</p>
-                  {event.error ? <ErrorDetails error={event.error} /> : null}
-                  {event.captured_file_key ? (
-                    <p className="mb-0 mt-2 text-xs text-muted-foreground">
-                      Captured output: {event.captured_file_key}
-                    </p>
-                  ) : null}
-                </td>
-              </tr>
-            </tbody>
-          )
-        })}
-        {paddingBottom > 0 ? (
-          <tbody aria-hidden="true">
-            <tr>
-              <td colSpan={5} style={{ height: paddingBottom, padding: 0 }} />
-            </tr>
-          </tbody>
-        ) : null}
-        {!rows.length ? (
-          <tbody>
-            <tr>
-              <td
-                colSpan={5}
-                className="px-3 py-8 text-center text-sm text-muted-foreground"
-              >
-                {items.length
-                  ? 'No logs match these filters.'
-                  : 'No log evidence returned.'}
-              </td>
-            </tr>
-          </tbody>
-        ) : null}
-      </table>
-    </div>
+              {event.message}
+            </RowButton>
+          ),
+        },
+      ]}
+      detail={(event, index) =>
+        expanded === keyOf(index) ? <LogDetail event={event} /> : null
+      }
+      onEnd={canLoadMore && !loading && !paused ? loadMore : undefined}
+      empty={
+        items.length
+          ? 'No logs match these filters.'
+          : 'No log evidence returned.'
+      }
+    />
+  )
+}
+
+const logColumns: Array<Column<RunEvent>> = [
+  {
+    key: 'time',
+    head: 'Time (UTC)',
+    kind: 'code',
+    width: '132px',
+    cell: (event) => (
+      <time
+        dateTime={event.timestamp}
+        title={formatRunLogTimestamp(event.timestamp)}
+      >
+        <span className="sr-only">
+          {formatRunLogTimestamp(event.timestamp)}
+        </span>
+        <span aria-hidden="true">
+          {formatCompactRunLogTimestamp(event.timestamp)}
+        </span>
+      </time>
+    ),
+  },
+  {
+    key: 'level',
+    head: 'Level',
+    width: '90px',
+    cell: (event) => event.level ?? '—',
+  },
+  {
+    key: 'event',
+    head: 'Event',
+    kind: 'code',
+    width: '180px',
+    title: (event) => event.event_type,
+    cell: (event) => event.event_type,
+  },
+  {
+    key: 'step',
+    head: 'Step',
+    kind: 'code',
+    width: '190px',
+    title: (event) => event.step_key ?? undefined,
+    cell: (event) => event.step_key ?? '—',
+  },
+]
+
+function LogDetail({ event }: { event: RunEvent }) {
+  return (
+    <>
+      <p className="mt-0 mb-1 break-words text-xs text-muted-foreground">
+        {formatRunLogTimestamp(event.timestamp)} · {event.event_type}
+        {event.step_key ? ` · ${event.step_key}` : ''}
+      </p>
+      <p className="m-0 break-words text-[13px]">{event.message}</p>
+      {event.error ? <ErrorDetails error={event.error} /> : null}
+      {event.captured_file_key ? (
+        <p className="mb-0 mt-2 text-xs text-muted-foreground">
+          Captured output: {event.captured_file_key}
+        </p>
+      ) : null}
+    </>
   )
 }
 
@@ -334,30 +301,27 @@ function CapturedSection({
 }) {
   if (!captures.length)
     return unavailable ? (
-      <p className="m-0 text-sm text-muted-foreground">
+      <p className="m-0 text-[13px] text-muted-foreground">
         The orchestrator reported captured logs, but its provider could not
         return their contents.
       </p>
     ) : null
   return (
-    <details className="rounded-md border border-line px-3 py-2">
-      <summary className="cursor-pointer text-sm font-medium focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-        Captured stdout/stderr ({captures.length})
-      </summary>
+    <Fold title={<>Captured stdout/stderr ({captures.length})</>} framed>
       <div className="mt-3 flex flex-col gap-3">
         {captures.map((capture) => (
           <div
             key={capture.file_key}
             className="min-w-0 rounded border border-line-soft p-3"
           >
-            <h3 className="m-0 text-xs font-medium">
+            <Heading level={3} size="small">
               {capture.step_keys.join(', ') || capture.file_key}
-            </h3>
+            </Heading>
             <CapturedOutput capture={capture} />
           </div>
         ))}
       </div>
-    </details>
+    </Fold>
   )
 }
 
@@ -607,12 +571,12 @@ export function RunLogsPanel({
         aria-labelledby="run-logs-heading"
         className="flex min-w-0 flex-col gap-3 border-b border-line px-4 py-5 lg:px-6"
       >
-        <h2 id="run-logs-heading" className="m-0 text-sm font-medium">
+        <Heading level={2} id="run-logs-heading">
           Logs
-        </h2>
-        <p role="alert" className="m-0 text-sm text-muted-foreground">
+        </Heading>
+        <Said tone="bad">
           Run logs are unavailable. Use Refresh to try again.
-        </p>
+        </Said>
       </section>
     )
   return (
@@ -621,9 +585,9 @@ export function RunLogsPanel({
       className="flex min-w-0 flex-col gap-3 border-b border-line px-4 py-5 lg:px-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="run-logs-heading" className="m-0 text-sm font-medium">
+        <Heading level={2} id="run-logs-heading">
           Logs
-        </h2>
+        </Heading>
         <div className="flex flex-wrap items-center justify-end gap-3">
           <p className="m-0 text-xs text-muted-foreground" aria-live="polite">
             {rows.length === items.length
@@ -640,82 +604,58 @@ export function RunLogsPanel({
         </div>
       </div>
       <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-2 xl:grid-cols-6">
-        <input
+        <Input
           aria-label="Search run logs"
-          className="col-span-2 min-w-0 rounded-md border border-line bg-background px-3 py-2 text-sm xl:col-span-2"
           placeholder="Search logs, steps, messages and errors"
           value={searchText}
           onChange={(event) => setSearchText(event.currentTarget.value)}
+          className="col-span-2 min-w-0 xl:col-span-2"
         />
-        <label className="flex min-w-0 items-center gap-2 text-xs">
-          Level
-          <select
+        <Labelled label="Level" beside>
+          <Select
             aria-label="Filter run logs by level"
-            className="min-w-0 flex-1 rounded-md border border-line bg-background px-2 py-2"
             value={level}
-            onChange={(event) => setLevel(event.currentTarget.value)}
-          >
-            <option value="all">All levels</option>
-            {levels.map((value) => (
-              <option key={value}>{value}</option>
-            ))}
-          </select>
-        </label>
-        <label className="flex min-w-0 items-center gap-2 text-xs">
-          Event
-          <select
+            onValueChange={(picked) => setLevel(picked)}
+            options={[
+              { value: 'all', label: 'All levels' },
+              ...levels.map((value) => ({ value: value, label: value })),
+            ]}
+            className="min-w-0 flex-1"
+          />
+        </Labelled>
+        <Labelled label="Event" beside>
+          <Select
             aria-label="Filter run logs by event"
-            className="min-w-0 flex-1 rounded-md border border-line bg-background px-2 py-2"
             value={eventType}
-            onChange={(event) => setEventType(event.currentTarget.value)}
-          >
-            <option value="all">All events</option>
-            {eventTypes.map((value) => (
-              <option key={value}>{value}</option>
-            ))}
-          </select>
-        </label>
-        <label className="flex min-w-0 items-center gap-2 text-xs">
-          Step
-          <select
+            onValueChange={(picked) => setEventType(picked)}
+            options={[
+              { value: 'all', label: 'All events' },
+              ...eventTypes.map((value) => ({ value: value, label: value })),
+            ]}
+            className="min-w-0 flex-1"
+          />
+        </Labelled>
+        <Labelled label="Step" beside>
+          <Select
             aria-label="Filter run logs by step"
-            className="min-w-0 flex-1 rounded-md border border-line bg-background px-2 py-2"
             value={step}
-            onChange={(event) => setStep(event.currentTarget.value)}
-          >
-            <option value="all">All steps</option>
-            {steps.map((value) => (
-              <option key={value}>{value}</option>
-            ))}
-          </select>
-        </label>
-        <label className="flex min-w-0 items-center gap-2 text-xs">
-          Sort
-          <select
+            onValueChange={(picked) => setStep(picked)}
+            options={[
+              { value: 'all', label: 'All steps' },
+              ...steps.map((value) => ({ value: value, label: value })),
+            ]}
+            className="min-w-0 flex-1"
+          />
+        </Labelled>
+        <Labelled label="Sort" beside>
+          <Select
             aria-label="Sort run logs"
-            className="min-w-0 flex-1 rounded-md border border-line bg-background px-2 py-2"
+            className="min-w-0 flex-1"
             value={sort}
-            onChange={(event) => {
-              const value = event.currentTarget.value
-              if (
-                value === 'time-newest' ||
-                value === 'time-oldest' ||
-                value === 'level' ||
-                value === 'event' ||
-                value === 'step' ||
-                value === 'message'
-              )
-                setSort(value)
-            }}
-          >
-            <option value="time-newest">Newest first</option>
-            <option value="time-oldest">Oldest first</option>
-            <option value="level">Level</option>
-            <option value="event">Event</option>
-            <option value="step">Step</option>
-            <option value="message">Message</option>
-          </select>
-        </label>
+            onValueChange={setSort}
+            options={sortOrders}
+          />
+        </Labelled>
       </div>
       {events?.truncated && !canLoadMore ? (
         <p className="m-0 text-xs text-muted-foreground">
@@ -740,10 +680,7 @@ export function RunLogsPanel({
         unavailable={events?.captured_logs_available === false}
       />
       {loadError ? (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center gap-2 text-sm text-danger"
-        >
+        <Said tone="bad" as="div" className="flex flex-wrap items-center gap-2">
           <span>{loadError}</span>
           <Button
             variant="outline"
@@ -752,16 +689,10 @@ export function RunLogsPanel({
           >
             Retry
           </Button>
-        </div>
+        </Said>
       ) : null}
       {canLoadMore ? (
-        <p
-          role="status"
-          className="m-0 text-xs text-muted-foreground"
-          aria-live="polite"
-        >
-          {loading ? 'Loading more logs…' : 'Scroll for more logs'}
-        </p>
+        <Said>{loading ? 'Loading more logs…' : 'Scroll for more logs'}</Said>
       ) : null}
     </section>
   )

@@ -14,6 +14,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { Said } from '@/components/ui/notice'
+import { Heading } from '@/components/ui/heading'
 import type { Env } from '@/lib/data/types'
 
 /** Table names as links, a few at first. */
@@ -46,13 +48,9 @@ export function TableLinks({
       ))}
       {more > 0 ? (
         <li>
-          <button
-            type="button"
-            onClick={() => setAll(true)}
-            className="flex h-8 cursor-pointer items-center rounded-full border border-dashed border-border-strong px-3 text-[12.5px] text-link hover:bg-soft"
-          >
+          <Button variant="chip" onClick={() => setAll(true)}>
             {number(more)} more
-          </button>
+          </Button>
         </li>
       ) : null}
     </ul>
@@ -100,7 +98,9 @@ export function TableListButton({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-[720px]">
           <DialogHeader>
-            <DialogTitle className="text-sm font-medium">{title}</DialogTitle>
+            <DialogTitle className="text-[13px] font-medium">
+              {title}
+            </DialogTitle>
           </DialogHeader>
           <DialogBody className="flex max-h-[65vh] flex-col gap-4 overflow-y-auto">
             <Input
@@ -111,13 +111,9 @@ export function TableListButton({
               onChange={(event) => setQ(event.target.value)}
             />
             {tables.isPending ? (
-              <p role="status" className="m-0 text-[13px] text-text-3">
-                Reading the tables…
-              </p>
+              <Said tone="info">Reading the tables…</Said>
             ) : tables.isError ? (
-              <p role="alert" className="m-0 text-[13px] text-bad-text">
-                {tables.error.message}
-              </p>
+              <Said tone="bad">{tables.error.message}</Said>
             ) : teams.size === 0 ? (
               <p className="m-0 text-[13px] text-text-3">
                 {needle
@@ -127,12 +123,12 @@ export function TableListButton({
             ) : (
               [...teams].map(([team, names]) => (
                 <section key={team} className="flex flex-col gap-2">
-                  <h3 className="m-0 text-[13px] font-medium">
+                  <Heading level={3} size="small">
                     {teamName(team)}{' '}
                     <span className="font-normal text-muted-foreground">
                       {counted(names.length, 'table')}
                     </span>
-                  </h3>
+                  </Heading>
                   <TableLinks tables={names} env={env} />
                 </section>
               ))

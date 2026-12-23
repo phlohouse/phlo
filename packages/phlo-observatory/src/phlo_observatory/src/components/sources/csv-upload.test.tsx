@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Column review exposes full-file errors and never presents review as a completed load. */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -12,6 +12,7 @@ import {
   getUploadHandoff,
   reviewUploadCandidate,
 } from '@/lib/data/api/upload-candidate'
+import { choose } from '@/test/choose'
 import { CsvUploadReview } from './csv-upload'
 import { UploadInventory } from './upload-history'
 import type * as UploadModule from '@/lib/data/api/uploads'
@@ -315,9 +316,7 @@ describe('retained CSV review', () => {
       <CsvUploadReview env="sandbox" initial={upload} onRetained={() => {}} />,
     )
     await userEvent.click(screen.getByText('Edit all columns'))
-    fireEvent.change(screen.getByLabelText('Type for result'), {
-      target: { value: 'number' },
-    })
+    await choose('Type for result', 'number')
     await userEvent.click(
       screen.getByRole('button', { name: 'Validate all 26 rows' }),
     )
@@ -506,10 +505,10 @@ it('reviews detected UK dates and qualifiers explicitly, then previews saved der
     }),
   })
   expect(
-    await screen.findByRole('columnheader', { name: /result_value\s*number/ }),
+    await screen.findByRole('columnheader', { name: 'result_value (number)' }),
   ).toBeTruthy()
   expect(
-    screen.getByRole('columnheader', { name: /result_flag\s*string/ }),
+    screen.getByRole('columnheader', { name: 'result_flag (string)' }),
   ).toBeTruthy()
   expect(screen.getByText('98.20')).toBeTruthy()
   expect(screen.getByText('98.2')).toBeTruthy()

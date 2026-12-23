@@ -21,6 +21,8 @@ import {
   setIncidentSubscription,
   updateIncident,
 } from '@/lib/data/api/incidents'
+import { Said } from '@/components/ui/notice'
+import { Labelled } from '@/components/ui/field'
 import type { IncidentRecord } from '@/lib/data/api/incidents'
 
 export function IncidentActions({
@@ -179,7 +181,9 @@ export function IncidentActions({
             align="end"
             className="flex w-[300px] flex-col gap-3 p-4"
           >
-            <div className="text-sm font-medium">Reopen #{incident.id}?</div>
+            <div className="text-[13px] font-medium">
+              Reopen #{incident.id}?
+            </div>
             <p className="m-0 text-[13px] leading-snug text-muted-foreground">
               The incident returns to Open. Persisted evidence and follow-ups
               remain attached.
@@ -234,15 +238,13 @@ export function IncidentActions({
             align="end"
             className="flex w-[340px] flex-col gap-3 p-4"
           >
-            <label className="text-sm font-medium">
-              Resolution comment
+            <Labelled label="Resolution comment">
               <Textarea
-                className="mt-2"
                 rows={3}
                 value={comment}
                 onChange={(event) => setComment(event.target.value)}
               />
-            </label>
+            </Labelled>
             <p className="m-0 text-xs text-muted-foreground">
               Resolution creates an action-bound electronic signature. Recent
               MFA is required.
@@ -274,9 +276,9 @@ export function IncidentActions({
         </Popover>
       ) : null}
       {error ? (
-        <span role="alert" className="max-w-56 text-xs text-bad-text">
+        <Said tone="bad" as="span" className="max-w-56">
           {error}
-        </span>
+        </Said>
       ) : null}
     </>
   )

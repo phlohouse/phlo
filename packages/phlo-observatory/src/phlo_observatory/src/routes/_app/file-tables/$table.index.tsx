@@ -33,7 +33,6 @@ import {
   Beside,
   InOrder,
   NextCard,
-  Problem,
   Quiet,
   StepOf,
   WithNext,
@@ -43,7 +42,7 @@ import { useAnswer } from '@/components/file-tables/use-answer'
 import { useLoad } from '@/components/file-tables/use-load'
 import { later } from '@/components/assets/overview'
 import { RowsGrid } from '@/components/assets/rows'
-import { KeyValues, PageHeader } from '@/components/phlo/page'
+import { PageHeader } from '@/components/phlo/page'
 import { PageSkeleton } from '@/components/phlo/states'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
@@ -55,6 +54,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/separator'
+import { Notice, Said } from '@/components/ui/notice'
+import { Heading } from '@/components/ui/heading'
+import { Facts } from '@/components/ui/facts'
 import type { RunStory } from '@/lib/data/api/activity'
 import type { FileTable, FileTablePage } from '@/lib/data/api/file-tables'
 import type { Later } from '@/components/assets/overview'
@@ -127,10 +129,10 @@ function Loading({ file, story }: { file: FileTable; story: RunStory | null }) {
     (stage) => stage.name === 'write' && stage.state === 'worked',
   )
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="flex flex-col gap-6 px-4 py-6 text-[13px] lg:px-8 lg:py-7"
+    <Said
+      tone="info"
+      as="div"
+      className="flex flex-col gap-6 px-4 py-6 lg:px-8 lg:py-7"
     >
       <PageTitle
         title={
@@ -158,7 +160,7 @@ function Loading({ file, story }: { file: FileTable; story: RunStory | null }) {
         className="size-5 text-muted-foreground motion-safe:animate-spin"
         aria-hidden
       />
-    </div>
+    </Said>
   )
 }
 
@@ -187,7 +189,7 @@ function NotLoaded({
           ? 'Nothing was saved, so the table is as it was before.'
           : `Its ${counted(file.row_count, one, many)} are ready to go in.`}
       </PageTitle>
-      {story?.reason ? <Problem>{story.reason.title}</Problem> : null}
+      {story?.reason ? <Notice tone="bad">{story.reason.title}</Notice> : null}
       <div className="flex flex-wrap gap-2">
         {wrong ? (
           <Link
@@ -215,7 +217,7 @@ function NotLoaded({
         ) : null}
         <TakeBack env={env} file={file} />
       </div>
-      <Problem>{error}</Problem>
+      <Notice tone="bad">{error}</Notice>
     </div>
   )
 }
@@ -283,7 +285,7 @@ function About({
   const { me } = getRouteApi('/_app').useLoaderData()
   return (
     <Beside title="About this table">
-      <KeyValues
+      <Facts
         keyWidth={76}
         className="w-full text-[13px]"
         items={[
@@ -461,7 +463,7 @@ function Kinds({
   if (answer?.error) return null
   return (
     <section className="flex flex-col gap-3">
-      <h3 className="m-0 text-sm font-medium">{title}</h3>
+      <Heading level={3}>{title}</Heading>
       {answer?.result ? (
         <Bars
           label={title}
@@ -518,7 +520,7 @@ function TakeBack({ env, file }: { env: Env; file: FileTable }) {
               Your {counted(file.files.length, 'file')} stay in the project,
               under <code>inbox/taken-back</code>.
             </p>
-            <Problem>{error}</Problem>
+            <Notice tone="bad">{error}</Notice>
           </DialogBody>
           <DialogFooter>
             <Button

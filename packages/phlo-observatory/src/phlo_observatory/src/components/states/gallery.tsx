@@ -7,11 +7,12 @@ import {
   CircleXIcon,
   LoaderCircleIcon,
   LockIcon,
-  SearchIcon,
   SearchXIcon,
   TriangleAlertIcon,
 } from 'lucide-react'
-import { Eyebrow } from '@/components/phlo/page'
+import { SearchInput } from '@/components/ui/input'
+import { Heading } from '@/components/ui/heading'
+import { Notice, Said } from '@/components/ui/notice'
 import { EmptyState } from '@/components/phlo/states'
 import { Dot, Mono } from '@/components/phlo/status'
 import { Avatar } from '@/components/ui/avatar'
@@ -40,9 +41,9 @@ export function StateFrame({
       aria-labelledby={`state-${n}`}
     >
       <div className="flex flex-wrap items-baseline gap-x-2">
-        <h2 id={`state-${n}`} className="m-0 text-sm font-semibold">
+        <Heading level={2} id={`state-${n}`}>
           {n} · {title}
-        </h2>
+        </Heading>
         <span className="text-[12.5px] text-muted-foreground">{where}</span>
       </div>
       <div
@@ -231,23 +232,20 @@ export function QueryFailed() {
         </pre>
       </div>
       {fixed ? (
-        <div
-          role="status"
-          className="flex h-[38px] items-center gap-2 border-b border-line bg-ok-wash px-3.5 text-[12.5px] text-ok-ink"
-        >
+        <Notice tone="ok" className="flex h-[38px] items-center gap-2 border-b">
           <CircleCheckIcon className="size-3.5" /> Fixed · 360 rows in 1.4 s
-        </div>
+        </Notice>
       ) : (
-        <div
-          role="alert"
-          className="flex h-[38px] items-center gap-2 border-b border-line bg-bad-wash px-3.5 text-[12.5px] text-bad-ink"
+        <Notice
+          tone="bad"
+          className="flex h-[38px] items-center gap-2 border-b"
         >
           <CircleXIcon className="size-3.5" /> Failed after 0.2 s · nothing was
           read
-        </div>
+        </Notice>
       )}
       <div className="flex flex-col gap-3 p-4">
-        <div className="text-sm font-medium">
+        <div className="text-[13px] font-medium">
           Column <Mono className="text-[13px]">do_pct</Mono> doesn’t exist on
           this branch
         </div>
@@ -280,16 +278,11 @@ export function NothingFound() {
   return (
     <>
       <div className="border-b border-line px-3.5 py-3">
-        <label className="flex h-8 items-center gap-2 rounded-lg border border-primary bg-card px-2.5 ring-3 ring-primary-soft">
-          <SearchIcon className="size-3.5 text-muted-foreground" aria-hidden />
-          <span className="sr-only">Filter assets</span>
-          <input
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            className="min-w-0 flex-1 border-0 bg-transparent text-[13.5px] text-foreground outline-none"
-          />
-        </label>
+        <SearchInput
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          aria-label="Filter assets"
+        />
       </div>
       {filters.length ? (
         <div className="flex gap-1.5 border-b border-line px-3.5 py-2.5">
@@ -341,7 +334,7 @@ export function NotAllowed() {
     <>
       <div className="flex flex-col gap-1 border-b border-line px-[18px] py-4">
         <div className="text-[15px] font-semibold">
-          Merge into <Mono className="text-sm">main</Mono>
+          Merge into <Mono className="text-[13px]">main</Mono>
         </div>
         <div className="text-[13px] text-muted-foreground">
           <Mono className="text-xs">fix/elisa-dilution-factor</Mono> · 1 commit
@@ -356,7 +349,7 @@ export function NotAllowed() {
             <LockIcon className="size-4" aria-hidden />
           </span>
           <div className="flex flex-col gap-1">
-            <div className="text-sm font-medium">
+            <div className="text-[13px] font-medium">
               You can’t sign merges into main
             </div>
             <div className="text-[13px] leading-normal text-muted-foreground">
@@ -392,11 +385,7 @@ export function NotAllowed() {
             Who can approve?
           </Link>
         </div>
-        {asked ? (
-          <p role="status" className="m-0 text-[12.5px] text-muted-foreground">
-            Gareth and Sam R. have been asked to sign.
-          </p>
-        ) : null}
+        {asked ? <Said>Gareth and Sam R. have been asked to sign.</Said> : null}
       </div>
     </>
   )
@@ -428,10 +417,7 @@ export function CatalogDown() {
   ]
   return (
     <>
-      <div
-        role="alert"
-        className="flex gap-2.5 border-b border-bad-line bg-bad-wash px-3.5 py-3 text-[13px] leading-snug text-bad-ink"
-      >
+      <Notice tone="bad" className="flex gap-2.5 border-b">
         <TriangleAlertIcon className="mt-px size-4 shrink-0" aria-hidden />
         <span>
           <strong className="font-semibold">
@@ -440,7 +426,7 @@ export function CatalogDown() {
           Showing what we last saw at 09:37. Branching, merging and backfills
           are paused until it’s back.
         </span>
-      </div>
+      </Notice>
       <div className="flex items-center gap-2.5 border-b border-line px-3.5 py-2 text-[12.5px]">
         <span className="text-muted-foreground" aria-live="polite">
           {retrying ? 'Retrying…' : `Retrying in ${secs} s`}
@@ -477,7 +463,9 @@ export function CatalogDown() {
               !s.live && 'opacity-55',
             )}
           >
-            <Eyebrow>{s.label}</Eyebrow>
+            <Heading level={3} size="label">
+              {s.label}
+            </Heading>
             <div className="text-xl font-medium">{s.value}</div>
             <Badge variant={s.live ? 'ok' : 'neutral'} size="sm">
               {s.live ? 'live' : '4 min old'}
@@ -486,7 +474,9 @@ export function CatalogDown() {
         ))}
       </div>
       <div className="flex flex-col gap-2 px-3.5 pb-3.5">
-        <Eyebrow>Services</Eyebrow>
+        <Heading level={3} size="label">
+          Services
+        </Heading>
         {services.map((s) => (
           <div key={s.name} className="flex items-center gap-2 text-[13.5px]">
             <Dot tone={s.tone} />

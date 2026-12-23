@@ -1,22 +1,21 @@
 /** Filters and renders grouped incident records. */
 import { Link } from '@tanstack/react-router'
-import {
-  CheckIcon,
-  ChevronRightIcon,
-  FileWarningIcon,
-  PlusIcon,
-  XIcon,
-} from 'lucide-react'
+import { CheckIcon, PlusIcon, XIcon } from 'lucide-react'
+import { Heading } from '@/components/ui/heading'
 import { shortIncidentId } from '@/lib/incident-id'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
-import { Eyebrow } from '@/components/phlo/page'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/menu'
+import { DataTable, rowLinkClass } from '@/components/ui/table'
+import { Button } from '@/components/ui/button'
+import { Select } from '@/components/ui/select'
+import { Labelled } from '@/components/ui/field'
+import type { Column } from '@/components/ui/table'
 import type { IncidentRecord } from '@/lib/data/api/incidents'
 
 export type FilterKey = 'kind' | 'owner' | 'status' | 'severity' | 'layer'
@@ -88,14 +87,15 @@ export function FilterChip({
         </DropdownMenuContent>
       </DropdownMenu>
       {active ? (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="icon-xs"
           aria-label={`Clear ${label.toLowerCase()} filter`}
           onClick={() => onChange()}
-          className="mr-1 inline-flex size-7 items-center justify-center rounded-full sm:size-5"
+          className="mr-1"
         >
           <XIcon className="size-3" />
-        </button>
+        </Button>
       ) : null}
     </span>
   )
@@ -113,6 +113,90 @@ const age = (date: string) => {
 const cap = (value: string) =>
   value.replaceAll('_', ' ').replace(/^./, (letter) => letter.toUpperCase())
 
+const incidentColumns: Array<Column<IncidentRecord>> = [
+  {
+    key: 'incident',
+    head: 'Incident',
+    title: (incident) => incident.title,
+    className: 'max-lg:w-full',
+    cell: (incident) => (
+      <Link
+        to="/incidents/$incidentId"
+        params={{ incidentId: incident.id }}
+        search={(current) => ({ env: current.env })}
+        className={cn(rowLinkClass, 'font-medium')}
+      >
+        {incident.title}
+      </Link>
+    ),
+  },
+  {
+    key: 'id',
+    head: 'ID',
+    kind: 'code',
+    width: '84px',
+    className: 'text-muted-foreground',
+    title: (incident) => incident.id,
+    cell: (incident) => `#${shortIncidentId(incident.id)}`,
+  },
+  {
+    key: 'kind',
+    head: 'Kind',
+    width: '150px',
+    phone: 'hide',
+    className: 'text-muted-foreground',
+    cell: (incident) => cap(incident.kind),
+  },
+  {
+    key: 'layer',
+    head: 'Layer',
+    width: '92px',
+    phone: 'hide',
+    className: 'text-muted-foreground',
+    cell: (incident) => incident.layers.join(', ') || 'Unknown',
+  },
+  {
+    key: 'severity',
+    head: 'Severity',
+    width: '92px',
+    className: 'text-muted-foreground',
+    cell: (incident) => cap(incident.severity),
+  },
+  {
+    key: 'status',
+    head: 'Status',
+    width: '140px',
+    cell: (incident) => (
+      <Badge
+        variant={
+          incident.status === 'resolved'
+            ? 'ok'
+            : incident.status === 'acknowledged'
+              ? 'warn'
+              : 'bad'
+        }
+      >
+        {cap(incident.status)}
+      </Badge>
+    ),
+  },
+  {
+    key: 'owner',
+    head: 'Owner',
+    width: '130px',
+    title: (incident) => incident.owner ?? undefined,
+    cell: (incident) => incident.owner ?? 'Unassigned',
+  },
+  {
+    key: 'opened',
+    head: 'Opened',
+    kind: 'number',
+    width: '84px',
+    className: 'text-muted-foreground max-lg:ml-auto',
+    cell: (incident) => age(incident.created_at),
+  },
+]
+
 export function IncidentGroup({
   title,
   note,
@@ -124,121 +208,24 @@ export function IncidentGroup({
   headed?: boolean
 }) {
   return (
-    <section className="flex flex-col gap-2.5 px-4 pt-3 md:gap-0 md:px-0 md:pt-0">
-      <div className="flex items-baseline gap-2 md:px-5 md:py-3">
-        <Eyebrow>{title}</Eyebrow>
+    <section className="flex flex-col gap-2.5 px-4 pt-4 lg:px-5">
+      <div className="flex items-baseline gap-2">
+        <Heading level={3} size="label">
+          {title}
+        </Heading>
         {note ? (
           <span className="ml-auto text-[12.5px] text-muted-foreground">
             {note}
           </span>
         ) : null}
       </div>
-      <div
-        aria-hidden
-        className="hidden h-9 items-center gap-x-4 border-b border-line bg-raised px-4 text-xs tracking-wide text-muted-foreground md:grid md:grid-cols-[56px_minmax(0,1fr)_76px_150px_60px] lg:px-5 xl:grid-cols-[62px_minmax(0,1fr)_92px_84px_160px_110px_70px]"
-      >
-        <span>ID</span>
-        <span>Incident</span>
-        <span className="hidden xl:block">Layer</span>
-        <span>Severity</span>
-        <span>Status</span>
-        <span className="hidden xl:block">Owner</span>
-        <span className="text-right">Opened</span>
-      </div>
-      <ul className="m-0 list-none overflow-hidden rounded-xl border border-border-card p-0 md:rounded-none md:border-0">
-        {incidents.map((incident) => (
-          <li
-            key={incident.id}
-            className="border-b border-line-soft last:border-b-0"
-          >
-            <Link
-              to="/incidents/$incidentId"
-              params={{ incidentId: incident.id }}
-              search={(current) => ({ env: current.env })}
-              className="flex items-start gap-3 py-3 pr-3 pl-3.5 text-foreground hover:bg-raised md:grid md:h-12 md:grid-cols-[56px_minmax(0,1fr)_76px_150px_60px] md:items-center md:gap-x-4 md:px-4 md:py-0 lg:px-5 xl:grid-cols-[62px_minmax(0,1fr)_92px_84px_160px_110px_70px]"
-            >
-              <span
-                className="hidden truncate font-mono text-[12.5px] text-muted-foreground md:block"
-                title={incident.id}
-              >
-                #{shortIncidentId(incident.id)}
-              </span>
-              <span
-                className="mt-px inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-soft text-text-3 md:hidden"
-                aria-hidden
-              >
-                <FileWarningIcon className="size-4" />
-              </span>
-              <span className="flex min-w-0 flex-1 flex-col gap-[5px] md:flex-row md:items-center md:gap-2.5">
-                <span
-                  className="hidden size-7 shrink-0 items-center justify-center rounded-md bg-soft text-text-3 md:inline-flex"
-                  aria-hidden
-                >
-                  <FileWarningIcon className="size-4" />
-                </span>
-                <span className="truncate text-[15px] font-medium md:text-sm md:font-normal">
-                  {incident.title}
-                </span>
-                <span className="truncate font-mono text-xs text-muted-foreground md:hidden">
-                  #{shortIncidentId(incident.id)} · {incident.asset_id} ·{' '}
-                  {cap(incident.kind)}
-                </span>
-                <span className="hidden text-[13px] whitespace-nowrap text-muted-foreground lg:inline">
-                  {cap(incident.kind)}
-                </span>
-                <span className="flex items-center gap-2.5 text-[13px] md:hidden">
-                  <Badge
-                    variant={
-                      incident.status === 'resolved'
-                        ? 'ok'
-                        : incident.status === 'acknowledged'
-                          ? 'warn'
-                          : 'bad'
-                    }
-                  >
-                    {cap(incident.status)}
-                  </Badge>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {incident.owner ?? 'Unassigned'}
-                  </span>
-                  <span className="ml-auto shrink-0 text-[12.5px] text-muted-foreground">
-                    {age(incident.created_at)}
-                  </span>
-                </span>
-              </span>
-              <span className="hidden text-[13px] text-muted-foreground xl:block">
-                {incident.layers.join(', ') || 'Unknown'}
-              </span>
-              <span className="hidden text-[13.5px] text-muted-foreground md:block">
-                {cap(incident.severity)}
-              </span>
-              <span className="hidden min-w-0 md:flex">
-                <Badge
-                  variant={
-                    incident.status === 'resolved'
-                      ? 'ok'
-                      : incident.status === 'acknowledged'
-                        ? 'warn'
-                        : 'bad'
-                  }
-                >
-                  {cap(incident.status)}
-                </Badge>
-              </span>
-              <span className="hidden truncate text-[13.5px] text-text-2 xl:block">
-                {incident.owner ?? 'Unassigned'}
-              </span>
-              <span className="hidden text-right text-[13px] text-muted-foreground md:block">
-                {age(incident.created_at)}
-              </span>
-              <ChevronRightIcon
-                className="mt-[3px] size-3.5 shrink-0 text-faint md:hidden"
-                aria-hidden
-              />
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <DataTable
+        label={title}
+        stacks
+        rows={incidents}
+        rowKey={(incident) => incident.id}
+        columns={incidentColumns}
+      />
     </section>
   )
 }
@@ -255,22 +242,18 @@ export function FilterSelect({
   onChange: (value?: string) => void
 }) {
   return (
-    <label className="flex items-center gap-2 text-[13px] text-muted-foreground">
-      <span>{label}</span>
-      <select
+    <Labelled label={label} beside>
+      <Select
+        aria-label={label}
+        size="sm"
+        className="w-[150px]"
         value={value ?? ''}
-        onChange={(event) => onChange(event.target.value || undefined)}
-        className={cn(
-          'h-9 rounded-lg border border-input bg-card px-2 text-foreground',
-        )}
-      >
-        <option value="">All</option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {cap(option)}
-          </option>
-        ))}
-      </select>
-    </label>
+        onValueChange={(picked) => onChange(picked || undefined)}
+        options={[
+          { value: '', label: 'All' },
+          ...options.map((option) => ({ value: option, label: cap(option) })),
+        ]}
+      />
+    </Labelled>
   )
 }

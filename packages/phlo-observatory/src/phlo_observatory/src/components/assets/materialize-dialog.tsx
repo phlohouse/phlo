@@ -8,7 +8,7 @@ import {
 } from '@/lib/data/api/assets'
 import { createBranch, getBranchesPage } from '@/lib/data/api/branches'
 import { NewBranchDialog } from '@/components/branches/new-branch-dialog'
-import { ActionButton as Button } from '@/components/phlo/action-button'
+import { ActionButton } from '@/components/phlo/action-button'
 import { CheckLine, OptionCard, RadioGroup } from '@/components/ui/checkbox'
 import {
   Dialog,
@@ -25,6 +25,7 @@ import { Select } from '@/components/ui/select'
 import { Segmented } from '@/components/ui/toggle-group'
 import { Stat } from '@/components/phlo/kpi'
 import { Mono } from '@/components/phlo/status'
+import { Said } from '@/components/ui/notice'
 import type { BranchRef } from '@/lib/data/api/branches'
 import type {
   MaterializationEstimate,
@@ -448,14 +449,14 @@ function LoadingFields({
             </Field>
           </div>
           {onExplicitPartitions ? (
-            <Button
+            <ActionButton
               type="button"
               variant="outline"
               disabled={op.locked}
               onClick={onExplicitPartitions}
             >
               Name the days or parts yourself
-            </Button>
+            </ActionButton>
           ) : null}
         </>
       ) : null}
@@ -499,7 +500,7 @@ function WriteTargetField({ operation: op }: { operation: Materialization }) {
           options={op.refs.map((ref) => ({ value: ref.name, label: ref.name }))}
         />
       )}
-      <Button
+      <ActionButton
         type="button"
         variant="outline"
         disabled={op.locked || !op.refs.length}
@@ -507,15 +508,11 @@ function WriteTargetField({ operation: op }: { operation: Materialization }) {
         className="self-start"
       >
         Make a branch to try it on
-      </Button>
+      </ActionButton>
       <p className="m-0 text-[12.5px] leading-snug text-muted-foreground">
         On a branch, nobody’s reports use it until you merge it.
       </p>
-      {op.refError ? (
-        <p role="alert" className="m-0 text-sm text-bad-text">
-          {op.refError}
-        </p>
-      ) : null}
+      {op.refError ? <Said tone="bad">{op.refError}</Said> : null}
     </div>
   )
 }
@@ -542,7 +539,7 @@ function EstimatePanel({ operation: op }: { operation: Materialization }) {
           />
         </div>
       ) : null}
-      <Button
+      <ActionButton
         type="button"
         variant="outline"
         disabled={
@@ -554,17 +551,12 @@ function EstimatePanel({ operation: op }: { operation: Materialization }) {
         onClick={() => void op.refreshEstimate()}
       >
         {pending ? 'Looking…' : 'See what will run'}
-      </Button>
+      </ActionButton>
       {op.estimate.kind === 'failed' && op.estimate.intent === op.intent ? (
-        <p role="alert" className="m-0 text-sm text-bad-text">
-          {op.estimate.message}
-        </p>
+        <Said tone="bad">{op.estimate.message}</Said>
       ) : null}
       {op.ready ? (
-        <div
-          role="status"
-          className="flex flex-col gap-1.5 break-words text-[12.5px] text-muted-foreground"
-        >
+        <Said as="div" className="flex flex-col gap-1.5">
           <span>
             Goes to{' '}
             <Mono>
@@ -585,7 +577,7 @@ function EstimatePanel({ operation: op }: { operation: Materialization }) {
               ? `For ${op.ready.partition_keys.join(', ')}`
               : 'All in one run.'}
           </span>
-        </div>
+        </Said>
       ) : null}
       <p className="m-0 text-[12.5px] text-muted-foreground">
         This shows what will run before anything does. phlo can’t say yet how
@@ -604,17 +596,21 @@ function OperationResult({
 }) {
   if (op.state.kind === 'failed')
     return (
-      <div role="alert" className="text-sm text-bad-text">
+      <Said tone="bad" as="div">
         {op.state.message} Trying again never runs it twice.{' '}
-        <Button type="button" variant="outline" onClick={() => op.reset(false)}>
+        <ActionButton
+          type="button"
+          variant="outline"
+          onClick={() => op.reset(false)}
+        >
           Change something
-        </Button>
-      </div>
+        </ActionButton>
+      </Said>
     )
   if (op.state.kind !== 'accepted') return null
   const result = op.state.response.result
   return (
-    <div role="status" className="flex flex-col gap-2 text-sm">
+    <Said tone="info" as="div" className="flex flex-col gap-2">
       {result.accepted
         ? 'It has started.'
         : 'Not every run started. Look at the ones that did before you try again.'}{' '}
@@ -632,14 +628,18 @@ function OperationResult({
       {result.runs
         .filter((run) => !run.accepted)
         .map((run, index) => (
-          <p key={index} role="alert">
+          <Said tone="bad" key={index}>
             {run.message || 'This run did not start.'}
-          </p>
+          </Said>
         ))}
-      <Button type="button" variant="outline" onClick={() => op.reset(true)}>
+      <ActionButton
+        type="button"
+        variant="outline"
+        onClick={() => op.reset(true)}
+      >
         Update it again
-      </Button>
-    </div>
+      </ActionButton>
+    </Said>
   )
 }
 
@@ -655,7 +655,7 @@ function OperationFooter({
       <span className="w-full text-[13px] text-muted-foreground sm:w-auto">
         Runs exactly what is listed above
       </span>
-      <Button
+      <ActionButton
         type="button"
         variant="outline"
         disabled={op.state.kind === 'pending' || op.branchBusy}
@@ -664,8 +664,8 @@ function OperationFooter({
         className="ml-auto h-10 bg-card sm:h-9"
       >
         Close
-      </Button>
-      <Button
+      </ActionButton>
+      <ActionButton
         type="submit"
         size="lg"
         className="h-10 sm:h-9"
@@ -684,7 +684,7 @@ function OperationFooter({
               : op.mode === 'full'
                 ? 'Load everything again'
                 : 'Load these days'}
-      </Button>
+      </ActionButton>
     </DialogFooter>
   )
 }

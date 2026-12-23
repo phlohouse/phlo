@@ -10,6 +10,8 @@ import {
 import { retryRun } from '@/lib/data/api/pipelines'
 import { counted, number } from '@/lib/words'
 import { ActionButton } from '@/components/phlo/action-button'
+import { Said } from '@/components/ui/notice'
+import { Fold } from '@/components/ui/fold'
 import type { Env } from '@/lib/data/types'
 
 /** The same key until a request is known to have arrived, so asking twice starts one run. */
@@ -69,11 +71,7 @@ export function RetryRunButton({ env, runId }: { env: Env; runId: string }) {
       >
         <RotateCwIcon /> {busy ? 'Starting…' : 'Run it again'}
       </ActionButton>
-      {error ? (
-        <p role="alert" className="m-0 text-[13px] text-bad-text">
-          {error}
-        </p>
-      ) : null}
+      {error ? <Said tone="bad">{error}</Said> : null}
     </div>
   )
 }
@@ -232,11 +230,7 @@ export function RetryAll(asked: Asked) {
       </div>
       <Progress env={asked.env} name={name} trial={trial} rest={rest} />
       {rest.step === 'started' ? <NotStarted problems={rest.problems} /> : null}
-      {error ? (
-        <p role="alert" className="m-0 text-[13px] text-bad-text">
-          {error}
-        </p>
-      ) : null}
+      {error ? <Said tone="bad">{error}</Said> : null}
     </div>
   )
 }
@@ -294,15 +288,12 @@ function tryLabel(runs: number, trial: Trial) {
 function NotStarted({ problems }: { problems: Array<string> }) {
   if (!problems.length) return null
   return (
-    <details className="text-[13px] text-bad-text">
-      <summary className="cursor-pointer">
-        {counted(problems.length, 'run')} could not be started
-      </summary>
+    <Fold title={<>{counted(problems.length, 'run')} could not be started</>}>
       <ul className="mt-1 max-h-40 overflow-y-auto pl-5">
         {problems.map((problem) => (
           <li key={problem}>{problem}</li>
         ))}
       </ul>
-    </details>
+    </Fold>
   )
 }

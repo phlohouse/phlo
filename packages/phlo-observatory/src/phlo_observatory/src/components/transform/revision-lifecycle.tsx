@@ -10,6 +10,7 @@ import {
   SourceHandoffPanel,
 } from '@/components/phlo/retained-evidence'
 import { ActionGroup } from '@/components/ui/action-group'
+import { Said } from '@/components/ui/notice'
 import type { TransformDraft } from '@/lib/data/api/transform-editor'
 
 export function RevisionLifecycle({
@@ -77,13 +78,13 @@ export function RevisionLifecycle({
         ) : null}
       </ActionGroup>
       {draft.archived_at ? (
-        <p role="status" className="m-0 text-xs text-muted-foreground">
+        <Said>
           Archived revision · {draft.archive_reason}. Source and native evidence
           remain readable.{' '}
           {draft.reclaimed_at || draft.reclaim_started_at
             ? `Local workspace reclamation ${draft.reclaimed_at ? 'completed' : 'started'}. Restoration, compilation and execution are unavailable. ${draft.reclaimed_bytes ?? 0} local bytes reclaimed.`
             : 'Restore before editing, compiling or executing.'}
-        </p>
+        </Said>
       ) : null}
       <SourceHandoffPanel
         key={JSON.stringify([

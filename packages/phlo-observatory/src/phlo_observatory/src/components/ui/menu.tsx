@@ -60,7 +60,7 @@ function DropdownMenuLabel({
   return (
     <div
       className={cn(
-        'px-2.5 pt-2 pb-1 text-[11.5px] tracking-wider text-muted-foreground uppercase',
+        'px-2.5 pt-2 pb-1 text-[12.5px] text-muted-foreground',
         className,
       )}
       {...props}

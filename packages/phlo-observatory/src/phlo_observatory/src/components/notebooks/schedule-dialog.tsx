@@ -14,7 +14,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { cn } from '@/lib/utils'
+import { Notice, Said } from '@/components/ui/notice'
+import { Labelled } from '@/components/ui/field'
 import type { NotebookSchedule } from '@/lib/data/api/notebooks'
 
 export type ScheduleChange = {
@@ -72,30 +73,25 @@ export function ScheduleDialog({
         </DialogHeader>
         <DialogBody className="flex flex-col gap-3.5">
           {schedulerOn ? null : (
-            <p className="rounded-lg border border-warn-soft bg-warn-wash px-3 py-2 text-[12.5px] text-warn-ink">
+            <Notice tone="warn">
               The scheduler is off on this Phlo API, so nothing will run until
               an operator sets PHLO_NOTEBOOK_SCHEDULES=1. You can still save a
               schedule.
-            </p>
+            </Notice>
           )}
           <div className="flex flex-wrap gap-1.5">
             {CRON_PRESETS.map((preset) => (
-              <button
+              <Button
+                variant="chip"
                 key={preset.cron}
-                type="button"
+                aria-pressed={cron === preset.cron}
                 onClick={() => setCron(preset.cron)}
-                className={cn(
-                  'h-7 rounded-md border border-border px-2.5 text-[12.5px] text-text-2 hover:bg-soft',
-                  cron === preset.cron &&
-                    'border-primary bg-primary-soft text-foreground',
-                )}
               >
                 {preset.label}
-              </button>
+              </Button>
             ))}
           </div>
-          <label className="flex flex-col gap-1 text-[13px]">
-            Cron, in UTC
+          <Labelled label="Cron, in UTC">
             <Input
               aria-label="Cron expression"
               value={cron}
@@ -109,9 +105,8 @@ export function ScheduleDialog({
               {describeCron(cron)} (UTC). Minute, hour, day of month, month, day
               of week.
             </span>
-          </label>
-          <label className="flex flex-col gap-1 text-[13px]">
-            Environment
+          </Labelled>
+          <Labelled label="Environment">
             <Select
               aria-label="Run in environment"
               value={runEnv}
@@ -121,7 +116,7 @@ export function ScheduleDialog({
                 label: item,
               }))}
             />
-          </label>
+          </Labelled>
           <label className="flex items-center gap-2.5 text-[13px]">
             <Switch
               checked={enabled}
@@ -137,11 +132,7 @@ export function ScheduleDialog({
                 : `Paused: the notebook changed since ${schedule.owner} scheduled it. Save to resume it with your access.`
               : 'Runs use your access. A missed run is not caught up later.'}
           </p>
-          {error ? (
-            <p role="alert" className="text-xs text-bad-text">
-              {error}
-            </p>
-          ) : null}
+          {error ? <Said tone="bad">{error}</Said> : null}
         </DialogBody>
         <DialogFooter className="flex-wrap">
           {schedule ? (

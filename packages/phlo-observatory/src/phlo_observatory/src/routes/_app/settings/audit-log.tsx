@@ -16,14 +16,18 @@ import { PageHeader } from '@/components/phlo/page'
 import { AuditDetail } from '@/components/settings/audit-detail'
 import { SettingsFrame } from '@/components/settings/frame'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/menu'
-import { cn } from '@/lib/utils'
+import { DataTable, RowButton } from '@/components/ui/table'
+import { SidePanel } from '@/components/ui/side'
+import { Said } from '@/components/ui/notice'
+import { Input } from '@/components/ui/input'
+import { Labelled } from '@/components/ui/field'
 import type { AuditRecord } from '@/lib/data/api/admin'
 
 export const Route = createFileRoute('/_app/settings/audit-log')({
@@ -75,14 +79,6 @@ export const Route = createFileRoute('/_app/settings/audit-log')({
   component: AuditLogPage,
 })
 
-const rowGrid =
-  'md:grid md:grid-cols-[92px_132px_minmax(0,1fr)_86px] md:items-center md:gap-x-3.5'
-const chip =
-  'flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] whitespace-nowrap lg:h-[30px]'
-const chipOff =
-  'border-dashed border-skip-line bg-card text-text-2 hover:bg-soft'
-const chipOn = 'border-foreground bg-foreground text-background'
-
 function AuditLogPage() {
   const data = Route.useLoaderData()
   const [selectedSequence, setSelectedSequence] = React.useState<number | null>(
@@ -131,67 +127,107 @@ function AuditLogPage() {
           className="flex min-w-0 flex-1 flex-col xl:overflow-y-auto"
         >
           <AuditLogFilters data={data} />
-          <div className="flex flex-col">
-            <div
-              aria-hidden
-              className={cn(
-                rowGrid,
-                'hidden min-h-9 bg-raised px-5 text-xs text-muted-foreground',
-              )}
-            >
-              <span>When</span>
-              <span>Who</span>
-              <span>What</span>
-              <span>Signature</span>
-            </div>
-            {rows.map((record) => (
-              <EventRow
-                key={record.sequence_number}
-                record={record}
-                selected={record.sequence_number === selected?.sequence_number}
-                signatureLabel={
-                  signatureEvidence(record, data.signatures).label
-                }
-                onSelect={() => setSelectedSequence(record.sequence_number)}
-              />
-            ))}
-            {rows.length === 0 ? (
-              <p className="m-0 px-5 py-6 text-[13.5px] text-muted-foreground">
-                No events match these filters.
-              </p>
-            ) : null}
-            {data.next_after !== null || data.scan_truncated ? (
-              <div className="flex flex-wrap items-center gap-3 px-5 py-3 text-xs text-muted-foreground">
-                <span>
-                  Export includes the {rows.length} displayed records.
-                  {data.scan_truncated
-                    ? ' Search scan reached its 5,000-record budget.'
-                    : ''}
-                </span>
-                {data.next_after !== null ? (
-                  <Button
-                    variant="outline"
-                    onClick={() =>
-                      void navigate({
-                        search: (previous) => ({
-                          ...previous,
-                          after: data.next_after ?? undefined,
-                        }),
-                      })
-                    }
-                  >
-                    Next page
-                  </Button>
-                ) : null}
-              </div>
-            ) : null}
+          <div className="p-4 lg:px-5">
+            <DataTable
+              label="Events"
+              stacks
+              rows={rows}
+              rowKey={(record) => record.sequence_number}
+              isSelected={(record) =>
+                record.sequence_number === selected?.sequence_number
+              }
+              empty="No events match these filters."
+              columns={[
+                {
+                  key: 'when',
+                  head: 'When',
+                  width: '150px',
+                  className: 'tabular-nums text-muted-foreground',
+                  title: (record) => record.sealed_at,
+                  cell: (record) => {
+                    const date = new Date(record.sealed_at)
+                    return `${formatDay(date)}, ${formatTime(date, record.sealed_at)}`
+                  },
+                },
+                {
+                  key: 'who',
+                  head: 'Who',
+                  width: '170px',
+                  title: (record) =>
+                    `${record.event.actor_subject} (${record.event.actor_type ?? 'unknown'})`,
+                  cell: (record) => record.event.actor_subject,
+                },
+                {
+                  key: 'what',
+                  head: 'What',
+                  phone: 'line',
+                  title: (record) => record.event.action,
+                  cell: (record) => (
+                    <RowButton
+                      aria-pressed={
+                        record.sequence_number === selected?.sequence_number
+                      }
+                      onClick={() =>
+                        setSelectedSequence(record.sequence_number)
+                      }
+                    >
+                      {record.event.action}
+                    </RowButton>
+                  ),
+                },
+                {
+                  key: 'on',
+                  head: 'On',
+                  kind: 'code',
+                  phone: 'line',
+                  className: 'text-muted-foreground',
+                  title: (record) => record.event.resource_id ?? undefined,
+                  cell: (record) =>
+                    `${record.event.resource_type ?? 'resource'} · ${record.event.resource_id ?? '—'}`,
+                },
+                {
+                  key: 'signature',
+                  head: 'Signature',
+                  width: '104px',
+                  cell: (record) => (
+                    <SignatureBadge
+                      record={record}
+                      label={signatureEvidence(record, data.signatures).label}
+                    />
+                  ),
+                },
+              ]}
+              footer={
+                data.next_after !== null || data.scan_truncated ? (
+                  <>
+                    <span>
+                      Export includes the {rows.length} displayed records.
+                      {data.scan_truncated
+                        ? ' Search scan reached its 5,000-record budget.'
+                        : ''}
+                    </span>
+                    {data.next_after !== null ? (
+                      <Button
+                        variant="outline"
+                        onClick={() =>
+                          void navigate({
+                            search: (previous) => ({
+                              ...previous,
+                              after: data.next_after ?? undefined,
+                            }),
+                          })
+                        }
+                      >
+                        Next page
+                      </Button>
+                    ) : null}
+                  </>
+                ) : null
+              }
+            />
           </div>
         </section>
-        <aside
-          aria-label="Selected event"
-          aria-live="polite"
-          className="flex shrink-0 flex-col gap-[18px] border-t border-line bg-raised px-4 py-5 xl:w-[340px] xl:overflow-y-auto xl:border-t-0 xl:border-l xl:px-[22px]"
-        >
+        <SidePanel from="xl" aria-label="Selected event" aria-live="polite">
           {selected ? (
             <AuditDetail
               record={selected}
@@ -202,7 +238,7 @@ function AuditLogPage() {
               Select an event to inspect it.
             </p>
           )}
-        </aside>
+        </SidePanel>
       </div>
     </SettingsFrame>
   )
@@ -228,10 +264,9 @@ function AuditLogFilters({
           aria-label="Filter events"
           className="flex min-w-0 flex-1 gap-2 overflow-x-auto pr-4 [scrollbar-width:none] lg:pr-0"
         >
-          <button
-            type="button"
+          <Button
+            variant="chip"
             aria-pressed={search.range === 'week'}
-            className={cn(chip, search.range === 'week' ? chipOn : chipOff)}
             onClick={() =>
               void navigate({
                 search: (previous) => ({
@@ -243,17 +278,17 @@ function AuditLogFilters({
             }
           >
             Last 7 days
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="chip"
             aria-expanded={customDates}
-            className={cn(chip, search.range === 'custom' ? chipOn : chipOff)}
+            aria-pressed={search.range === 'custom'}
             onClick={() => setCustomDates((value) => !value)}
           >
             {search.range === 'custom'
               ? `${search.from ?? 'Start'} – ${search.to ?? 'Today'}`
               : 'Date range'}
-          </button>
+          </Button>
           <FilterChip
             label="Actor"
             value={search.actor ?? ''}
@@ -288,9 +323,8 @@ function AuditLogFilters({
               })
             }
           />
-          <button
-            type="button"
-            className={cn(chip, search.signed ? chipOn : chipOff)}
+          <Button
+            variant="chip"
             aria-pressed={search.signed}
             onClick={() =>
               void navigate({
@@ -303,7 +337,7 @@ function AuditLogFilters({
             }
           >
             Signed only
-          </button>
+          </Button>
         </div>
         <span
           className="ml-auto hidden shrink-0 text-[13px] text-muted-foreground sm:inline"
@@ -338,26 +372,17 @@ function AuditLogFilters({
             setCustomDates(false)
           }}
         >
-          <label className="flex flex-col gap-1 text-xs">
-            From (UTC)
-            <input
+          <Labelled label="From (UTC)">
+            <Input
               name="from"
               type="date"
               defaultValue={search.from}
-              className="h-9 rounded-md border border-input bg-card px-2"
               required
             />
-          </label>
-          <label className="flex flex-col gap-1 text-xs">
-            Through (UTC)
-            <input
-              name="to"
-              type="date"
-              defaultValue={search.to}
-              className="h-9 rounded-md border border-input bg-card px-2"
-              required
-            />
-          </label>
+          </Labelled>
+          <Labelled label="Through (UTC)">
+            <Input name="to" type="date" defaultValue={search.to} required />
+          </Labelled>
           <Button type="submit" variant="outline">
             Apply dates
           </Button>
@@ -380,9 +405,9 @@ function AuditLogFilters({
             Clear dates
           </Button>
           {dateError ? (
-            <p role="alert" className="m-0 w-full text-xs text-bad-text">
+            <Said tone="bad" className="w-full">
               {dateError}
-            </p>
+            </Said>
           ) : null}
         </form>
       ) : null}
@@ -414,75 +439,20 @@ function VerificationStatus({
   )
 }
 
-function EventRow({
+function SignatureBadge({
   record,
-  selected,
-  signatureLabel,
-  onSelect,
+  label,
 }: {
   record: AuditRecord
-  selected: boolean
-  signatureLabel: string
-  onSelect: () => void
+  label: string
 }) {
-  const date = new Date(record.sealed_at)
-  return (
-    <div
-      className={cn(
-        'border-b border-line-soft',
-        selected ? 'bg-primary-soft' : 'hover:bg-raised',
-      )}
-    >
-      <button
-        type="button"
-        aria-pressed={selected}
-        onClick={onSelect}
-        className={cn(
-          rowGrid,
-          'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] gap-3 px-4 py-2.5 text-left text-foreground md:min-h-[54px] md:px-5 md:py-1.5',
-        )}
-      >
-        <span className="hidden flex-col md:flex">
-          <span className="text-[13.5px]">
-            {formatTime(date, record.sealed_at)}
-          </span>
-          <span className="text-xs text-muted-foreground">
-            {formatDay(date)}
-          </span>
-        </span>
-        <span className="hidden min-w-0 flex-col md:flex">
-          <span className="truncate text-[13.5px]">
-            {record.event.actor_subject}
-          </span>
-          <span className="text-xs text-muted-foreground">
-            {record.event.actor_type ?? 'unknown'}
-          </span>
-        </span>
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate text-[13.5px]" title={record.event.action}>
-            {record.event.action}
-          </span>
-          <span className="truncate font-mono text-xs text-muted-foreground">
-            {record.event.resource_type ?? 'resource'} ·{' '}
-            {record.event.resource_id ?? '—'}
-          </span>
-          <span className="truncate text-xs text-muted-foreground md:hidden">
-            {formatDay(date)} {formatTime(date, record.sealed_at)} ·{' '}
-            {record.event.actor_subject}
-          </span>
-        </span>
-        <span>
-          {signatureLabel ? (
-            <Badge variant={signatureLabel === 'Linked' ? 'neutral' : 'ok'}>
-              {signatureLabel}
-            </Badge>
-          ) : record.event.decision === 'deny' ? (
-            <Badge variant="bad">Refused</Badge>
-          ) : null}
-        </span>
-      </button>
-    </div>
-  )
+  if (label)
+    return (
+      <Badge variant={label === 'Linked' ? 'neutral' : 'ok'}>{label}</Badge>
+    )
+  return record.event.decision === 'deny' ? (
+    <Badge variant="bad">Refused</Badge>
+  ) : null
 }
 
 function FilterChip({
@@ -498,21 +468,27 @@ function FilterChip({
 }) {
   if (value)
     return (
-      <span className={cn(chip, chipOn, 'cursor-default gap-1 pr-1')}>
+      <span
+        className={buttonVariants({
+          variant: 'chip',
+          className:
+            'cursor-default gap-1 border-foreground bg-foreground pr-1 text-background hover:bg-foreground',
+        })}
+      >
         {label}: {value}
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="icon-xs"
           aria-label={`Clear ${label.toLowerCase()} filter`}
           onClick={() => onChange('')}
-          className="flex size-7 cursor-pointer items-center justify-center rounded-full hover:bg-background/20 lg:size-5"
         >
           <XIcon className="size-3" />
-        </button>
+        </Button>
       </span>
     )
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className={cn(chip, chipOff)}>
+      <DropdownMenuTrigger className={buttonVariants({ variant: 'chip' })}>
         <PlusIcon className="size-3" aria-hidden /> {label}
         <ChevronDownIcon className="size-3 text-muted-foreground" aria-hidden />
       </DropdownMenuTrigger>

@@ -11,7 +11,6 @@ import { Bars } from '@/components/file-tables/bars'
 import {
   Beside,
   NextCard,
-  Problem,
   Quiet,
   StepOf,
   errorWords,
@@ -21,6 +20,11 @@ import { PageHeader } from '@/components/phlo/page'
 import { EmptyState, PageSkeleton } from '@/components/phlo/states'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/separator'
+import { Heading } from '@/components/ui/heading'
+import { SidePanel } from '@/components/ui/side'
+import { Notice, Said } from '@/components/ui/notice'
+import { FactGrid } from '@/components/ui/facts'
+import { Mono } from '@/components/phlo/status'
 import type { Question } from '@/lib/file-tables'
 import type { FileTable } from '@/lib/data/api/file-tables'
 import type { Env } from '@/lib/data/types'
@@ -103,22 +107,19 @@ function Ask({
         aria-label="Questions"
         className="flex flex-col items-start gap-1 border-b border-line p-4 text-[13px] lg:border-r lg:border-b-0 lg:py-6"
       >
-        <h2 className="m-0 px-2.5 pb-1.5 text-sm font-medium">
+        <Heading level={2} className="px-2.5 pb-1.5">
           Try one of these
-        </h2>
+        </Heading>
         {questions.map((item) => (
-          <button
+          <Button
+            variant="item"
             key={item.id}
-            type="button"
             aria-pressed={item.id === question.id}
             onClick={() => setId(item.id)}
-            className={cn(
-              'w-full cursor-pointer rounded-lg px-2.5 py-2 text-left leading-snug [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring',
-              item.id === question.id ? 'bg-nav-on' : 'hover:bg-soft',
-            )}
+            className="leading-snug [overflow-wrap:anywhere]"
           >
             {item.ask}
-          </button>
+          </Button>
         ))}
         <Link
           to="/query"
@@ -132,10 +133,7 @@ function Ask({
         </Link>
       </nav>
       <Answered key={question.id} env={env} question={question} />
-      <aside
-        aria-label="How it was worked out"
-        className="flex flex-col gap-7 border-t border-line px-4 py-6 text-[13px] lg:border-t-0 lg:border-l lg:px-[22px]"
-      >
+      <SidePanel aria-label="How it was worked out">
         <Beside title="How it was worked out">
           <pre className="m-0 w-full overflow-x-auto rounded-lg bg-sunken p-3 font-mono text-[12px] leading-relaxed">
             {question.sql}
@@ -168,7 +166,7 @@ function Ask({
             </Link>
           </NextCard>
         )}
-      </aside>
+      </SidePanel>
     </div>
   )
 }
@@ -187,9 +185,9 @@ function Answered({ env, question }: { env: Env; question: Question }) {
         <Quiet>{question.ask}</Quiet>
         {said ? (
           <>
-            <h2 className="m-0 text-lg leading-tight font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]">
+            <Heading level={2} size="page">
               {said.title}
-            </h2>
+            </Heading>
             <p className="m-0 text-[13px] text-text-2">{said.more}</p>
           </>
         ) : answer ? null : (
@@ -200,7 +198,9 @@ function Answered({ env, question }: { env: Env; question: Question }) {
         )}
       </div>
       {answer?.error ? (
-        <Problem>The lakehouse could not answer. {answer.error}</Problem>
+        <Notice tone="bad">
+          The lakehouse could not answer. {answer.error}
+        </Notice>
       ) : null}
       {rows?.length ? (
         <Panel className="p-4 lg:p-5">
@@ -213,22 +213,22 @@ function Answered({ env, question }: { env: Env; question: Question }) {
               strong
             />
           ) : (
-            <dl className="m-0 grid gap-4 text-[13px] sm:grid-cols-3">
-              {Object.entries(rows[0] ?? {}).map(([name, value]) => (
-                <div key={name}>
-                  <dt className="text-[12.5px] text-muted-foreground">
-                    {name}
-                  </dt>
-                  <dd className="m-0 font-mono text-sm">
-                    {typeof value === 'string' && Number.isNaN(Number(value))
-                      ? dateWords(value)
-                      : Number(value).toLocaleString('en-GB', {
-                          maximumFractionDigits: 2,
-                        })}
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            <FactGrid
+              className="sm:grid-cols-3"
+              items={Object.entries(rows[0] ?? {}).map(
+                ([name, value]) =>
+                  [
+                    name,
+                    <Mono>
+                      {typeof value === 'string' && Number.isNaN(Number(value))
+                        ? dateWords(value)
+                        : Number(value).toLocaleString('en-GB', {
+                            maximumFractionDigits: 2,
+                          })}
+                    </Mono>,
+                  ] as const,
+              )}
+            />
           )}
         </Panel>
       ) : null}
@@ -261,13 +261,13 @@ function SaveQuestion({ env, question }: { env: Env; question: Question }) {
   return (
     <div className="flex flex-col items-start gap-2">
       {state === 'saved' ? (
-        <p role="status" className="m-0 text-[13px] text-text-2">
+        <Said tone="info">
           Saved. It is on the{' '}
           <Link to="/query" search={{ env }}>
             Query page
           </Link>
           , under its question.
-        </p>
+        </Said>
       ) : (
         <Button
           variant="outline"
@@ -277,7 +277,7 @@ function SaveQuestion({ env, question }: { env: Env; question: Question }) {
           {state === 'saving' ? 'Saving…' : 'Save this question'}
         </Button>
       )}
-      <Problem>{error}</Problem>
+      <Notice tone="bad">{error}</Notice>
     </div>
   )
 }

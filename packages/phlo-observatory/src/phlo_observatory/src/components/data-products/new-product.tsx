@@ -5,8 +5,12 @@ import {
   productInputSchema,
   updateDataProduct,
 } from '@/lib/data/api/data-products'
-import { Input } from '@/components/ui/input'
-import { ActionButton as Button } from '@/components/phlo/action-button'
+import { Input, Textarea } from '@/components/ui/input'
+import { ActionButton } from '@/components/phlo/action-button'
+import { Heading } from '@/components/ui/heading'
+import { Said } from '@/components/ui/notice'
+import { CheckLine } from '@/components/ui/checkbox'
+import { Labelled } from '@/components/ui/field'
 import type { DataProduct } from '@/lib/data/api/data-products'
 import type { ListedTable } from '@/lib/data/api/tables'
 
@@ -73,16 +77,16 @@ export function NewProduct({
       className="rounded-xl border border-line bg-card p-5"
       aria-labelledby="new-product-title"
     >
-      <h2 id="new-product-title" className="mb-3 text-[15px] font-medium">
+      <Heading level={2} id="new-product-title" className="mb-3">
         {product ? 'Edit draft product' : 'New data product'}
-      </h2>
-      <p className="mb-4 text-sm text-muted-foreground">
+      </Heading>
+      <p className="mb-4 text-[13px] text-muted-foreground">
         Declare a curated set of real tables with an owner and purpose. It
         remains a draft and grants no access.
       </p>
       {reviewing && review ? (
-        <div className="space-y-3 text-sm">
-          <h3 className="font-medium">Review draft collection</h3>
+        <div className="space-y-3 text-[13px]">
+          <Heading level={3}>Review draft collection</Heading>
           <p>
             {review.name} · {review.owner}
           </p>
@@ -101,14 +105,14 @@ export function NewProduct({
             collection declaration.
           </p>
           <div className="flex gap-2">
-            <Button
+            <ActionButton
               variant="outline"
               disabled={busy}
               onClick={() => setReviewing(false)}
             >
               Edit
-            </Button>
-            <Button
+            </ActionButton>
+            <ActionButton
               operation={
                 product ? 'v1_data_product_update' : 'v1_data_product_create'
               }
@@ -120,7 +124,7 @@ export function NewProduct({
                 : product
                   ? 'Save draft product'
                   : 'Create draft product'}
-            </Button>
+            </ActionButton>
           </div>
         </div>
       ) : (
@@ -179,8 +183,7 @@ export function NewProduct({
               value: values.classifications.join(', '),
             },
           ].map((field) => (
-            <label key={field.name} className="flex flex-col gap-1.5 text-sm">
-              <span>{field.label}</span>
+            <Labelled key={field.name} label={field.label}>
               <Input
                 name={field.name}
                 placeholder={field.placeholder}
@@ -188,56 +191,49 @@ export function NewProduct({
                 disabled={Boolean(product) && field.name === 'product_id'}
                 required
               />
-            </label>
+            </Labelled>
           ))}
-          <label className="flex flex-col gap-1.5 text-sm sm:col-span-2">
-            <span>Purpose and scope</span>
-            <textarea
+          <Labelled label="Purpose and scope" className="sm:col-span-2">
+            <Textarea
               name="purpose"
               defaultValue={values.purpose}
               required
-              className="min-h-20 rounded-lg border border-border bg-card p-3"
+              className="min-h-20"
             />
-          </label>
+          </Labelled>
           <fieldset className="space-y-2 rounded-lg border border-line p-3 sm:col-span-2">
-            <legend className="px-1 text-sm">Included Datasets</legend>
+            <legend className="px-1 text-[13px]">Included Datasets</legend>
             {relations.length ? (
               relations.map((relation) => (
-                <label
+                <CheckLine
                   key={relation}
-                  className="flex items-center gap-2 font-mono text-xs"
+                  name="member"
+                  value={relation}
+                  defaultChecked={values.member_dataset_ids.includes(relation)}
                 >
-                  <input
-                    type="checkbox"
-                    name="member"
-                    value={relation}
-                    defaultChecked={values.member_dataset_ids.includes(
-                      relation,
-                    )}
-                  />
                   {relation}
-                </label>
+                </CheckLine>
               ))
             ) : (
-              <p className="text-sm text-muted-foreground">
+              <p className="text-[13px] text-muted-foreground">
                 There are no tables here yet.
               </p>
             )}
           </fieldset>
           <div className="flex gap-2 sm:col-span-2">
-            <Button type="submit" disabled={!relations.length}>
+            <ActionButton type="submit" disabled={!relations.length}>
               Review draft
-            </Button>
-            <Button variant="outline" type="button" onClick={onCancel}>
+            </ActionButton>
+            <ActionButton variant="outline" type="button" onClick={onCancel}>
               Cancel
-            </Button>
+            </ActionButton>
           </div>
         </form>
       )}
       {error ? (
-        <p role="alert" className="mt-3 text-sm text-bad-text">
+        <Said tone="bad" className="mt-3">
           {error}
-        </p>
+        </Said>
       ) : null}
     </section>
   )

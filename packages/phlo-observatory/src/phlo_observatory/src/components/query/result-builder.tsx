@@ -27,6 +27,14 @@ import {
 } from '@/components/ui/chart'
 import { Select } from '@/components/ui/select'
 import { Segmented } from '@/components/ui/toggle-group'
+import { DataTable } from '@/components/ui/table'
+import { SideList } from '@/components/ui/side'
+import { Said } from '@/components/ui/notice'
+import { Heading } from '@/components/ui/heading'
+import { CheckLine } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
+import { Labelled } from '@/components/ui/field'
+import type { Column } from '@/components/ui/table'
 import type { ResultAggregation } from '@/lib/query-results'
 import type { QueryView } from '@/lib/data/api/query-view'
 import type { QueryResult } from '@/lib/data/api/query'
@@ -120,18 +128,16 @@ function BuilderFields({
   }))
   return (
     <>
-      <label className="grid gap-1.5 text-[13px]">
-        {pivot ? 'Rows' : 'X axis'}
+      <Labelled label={pivot ? 'Rows' : 'X axis'}>
         <Select
           aria-label={pivot ? 'Pivot rows' : 'X axis'}
           value={builder.x}
           onValueChange={builder.setX}
           options={[{ value: '', label: 'Row number' }, ...fieldOptions]}
         />
-      </label>
+      </Labelled>
       {builder.temporal ? (
-        <label className="grid gap-1.5 text-[13px]">
-          Time bucket
+        <Labelled label="Time bucket">
           <Select
             aria-label="Time bucket"
             value={builder.bucket}
@@ -143,7 +149,7 @@ function BuilderFields({
               { value: 'day', label: 'Day (UTC)' },
             ]}
           />
-        </label>
+        </Labelled>
       ) : null}
       <div className="grid gap-1.5 text-[13px]">
         <span>{pivot ? 'Values' : 'Y axis'}</span>
@@ -166,15 +172,14 @@ function BuilderFields({
           />
         </div>
       </div>
-      <label className="grid gap-1.5 text-[13px]">
-        {pivot ? 'Columns' : 'Group by / colour'}
+      <Labelled label={pivot ? 'Columns' : 'Group by / colour'}>
         <Select
           aria-label={pivot ? 'Pivot columns' : 'Group by / colour'}
           value={builder.group}
           onValueChange={builder.setGroup}
           options={[{ value: '', label: 'No grouping' }, ...fieldOptions]}
         />
-      </label>
+      </Labelled>
     </>
   )
 }
@@ -258,16 +263,13 @@ export function ResultsChart({
     Number(lower) < Number(upper)
   if (!builder.y)
     return (
-      <p className="p-5 text-sm text-muted-foreground">
+      <p className="p-5 text-[13px] text-muted-foreground">
         No numeric columns are available to chart.
       </p>
     )
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-auto lg:flex-row">
-      <aside
-        aria-label="Chart builder"
-        className="grid w-full shrink-0 content-start gap-4 border-b border-line p-4 lg:w-[280px] lg:border-r lg:border-b-0"
-      >
+      <SideList aria-label="Chart builder" className="lg:w-[280px]">
         <div className="grid gap-1.5 text-[13px]">
           <span>Chart type</span>
           <Segmented
@@ -286,60 +288,54 @@ export function ResultsChart({
         </div>
         <BuilderFields result={result} builder={builder} />
         <div className="grid gap-2 border-t border-line pt-3 text-[13px]">
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={reference}
-              onChange={(event) => update({ reference: event.target.checked })}
-              className="accent-primary"
-            />
+          <CheckLine
+            checked={reference}
+            onCheckedChange={(on) => update({ reference: on })}
+          >
             Reference band
-          </label>
+          </CheckLine>
           {reference ? (
             <>
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <input
+                <Input
                   aria-label="Reference lower limit"
                   type="number"
                   value={lower}
                   onChange={(event) => update({ lower: event.target.value })}
-                  className="h-8 min-w-0 w-20 rounded border border-input bg-card px-2"
+                  className="min-w-0 w-20"
                 />
                 to
-                <input
+                <Input
                   aria-label="Reference upper limit"
                   type="number"
                   value={upper}
                   onChange={(event) => update({ upper: event.target.value })}
-                  className="h-8 min-w-0 w-20 rounded border border-input bg-card px-2"
+                  className="min-w-0 w-20"
                 />
               </div>
               {!validBand ? (
-                <p role="alert" className="m-0 text-bad-text">
+                <Said tone="bad">
                   Enter a lower limit below the upper limit.
-                </p>
+                </Said>
               ) : null}
               <p className="m-0 text-xs text-muted-foreground">
                 User-defined limits; these do not change audit thresholds.
               </p>
             </>
           ) : null}
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={labels}
-              onChange={(event) => update({ labels: event.target.checked })}
-              className="accent-primary"
-            />
+          <CheckLine
+            checked={labels}
+            onCheckedChange={(on) => update({ labels: on })}
+          >
             Value labels
-          </label>
+          </CheckLine>
         </div>
-      </aside>
+      </SideList>
       <div className="flex min-w-0 flex-1 flex-col gap-4 p-5">
-        <h2 className="m-0 text-sm font-medium">
+        <Heading level={2}>
           {operations.find((item) => item.value === builder.operation)?.label}{' '}
           {builder.y} by {builder.x || 'row number'}
-        </h2>
+        </Heading>
         <ResultPlot
           builder={builder}
           result={result}
@@ -375,12 +371,9 @@ function ResultPlot({
   const scatter = scatterResultData(result, builder.x, builder.data.rows)
   if (type === 'scatter' && !scatter)
     return (
-      <p
-        role="status"
-        className="m-0 flex min-h-[300px] items-center justify-center text-sm text-muted-foreground"
-      >
+      <Said className="flex min-h-[300px] items-center justify-center">
         Scatter requires a numeric X axis. Choose a numeric column to plot.
-      </p>
+      </Said>
     )
   return (
     <ChartContainer
@@ -441,65 +434,48 @@ export function ResultsPivot({
   const builder = useResultBuilder(result, config, update)
   if (!builder.y)
     return (
-      <p className="p-5 text-sm text-muted-foreground">
+      <p className="p-5 text-[13px] text-muted-foreground">
         No numeric columns are available to pivot.
       </p>
     )
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-auto lg:flex-row">
-      <aside
-        aria-label="Pivot builder"
-        className="grid w-full shrink-0 content-start gap-4 border-b border-line p-4 lg:w-[280px] lg:border-r lg:border-b-0"
-      >
+      <SideList aria-label="Pivot builder" className="lg:w-[280px]">
         <BuilderFields result={result} builder={builder} pivot />
-      </aside>
+      </SideList>
       <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-auto p-5">
-        <h2 className="m-0 text-sm font-medium">
+        <Heading level={2}>
           {operations.find((item) => item.value === builder.operation)?.label}{' '}
           {builder.y}
-        </h2>
-        <table
-          className="w-full border-collapse text-left text-xs tabular-nums"
-          aria-label="Pivot results"
-        >
-          <thead>
-            <tr className="border-b border-line text-muted-foreground">
-              <th scope="col" className="p-2 font-medium">
-                {builder.x || 'Row'}
-              </th>
-              {builder.data.series.map((series) => (
-                <th
-                  scope="col"
-                  key={series.key}
-                  className="p-2 text-right font-medium"
-                >
-                  {series.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {builder.data.rows.map((row) => (
-              <tr key={row.label} className="border-b border-line-soft">
-                <th scope="row" className="p-2 font-normal">
-                  {row.label}
-                </th>
-                {builder.data.series.map((series) => {
+        </Heading>
+        <DataTable
+          label="Pivot results"
+          rows={builder.data.rows}
+          rowKey={(row) => row.label}
+          columns={[
+            {
+              key: 'x',
+              head: builder.x || 'Row',
+              heads: true,
+              cell: (row) => row.label,
+            },
+            ...builder.data.series.map(
+              (series): Column<(typeof builder.data.rows)[number]> => ({
+                key: series.key,
+                head: series.label,
+                kind: 'number',
+                cell: (row) => {
                   const value = (row as Record<string, unknown>)[series.key]
-                  return (
-                    <td key={series.key} className="p-2 text-right font-mono">
-                      {typeof value === 'number'
-                        ? value.toLocaleString(undefined, {
-                            maximumFractionDigits: 4,
-                          })
-                        : 'NULL'}
-                    </td>
-                  )
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                  return typeof value === 'number'
+                    ? value.toLocaleString(undefined, {
+                        maximumFractionDigits: 4,
+                      })
+                    : 'NULL'
+                },
+              }),
+            ),
+          ]}
+        />
         <ReturnedRowsNote result={result} />
       </div>
     </div>

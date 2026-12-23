@@ -14,6 +14,9 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Heading } from '@/components/ui/heading'
+import { Said } from '@/components/ui/notice'
+import { CheckLine } from '@/components/ui/checkbox'
 import type {
   NotificationItem,
   NotificationPage,
@@ -206,15 +209,15 @@ function NotificationRow({
             Open incident
           </Link>
           {!item.read ? (
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="xs"
               disabled={pending}
               onClick={onRead}
-              className="inline-flex cursor-pointer items-center gap-1 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
             >
               <CheckIcon className="size-3" />
               Mark read
-            </button>
+            </Button>
           ) : null}
         </div>
       </div>
@@ -256,15 +259,15 @@ function NotificationList({
         </ul>
       ) : page && !error ? (
         <div className="space-y-2 p-5">
-          <h3 className="m-0 text-sm font-medium">
+          <Heading level={3}>
             No notifications{' '}
             {view === 'for_you'
               ? 'assigned to you'
               : view === 'watching'
                 ? 'from watched incidents'
                 : 'in this environment'}
-          </h3>
-          <p className="m-0 text-sm leading-relaxed text-muted-foreground">
+          </Heading>
+          <p className="m-0 text-[13px] leading-relaxed text-muted-foreground">
             {view === 'for_you'
               ? 'For you includes incidents whose owner exactly matches your authenticated identity.'
               : view === 'watching'
@@ -301,29 +304,26 @@ function InboxBody({ env, onOpen }: { env: string; onOpen: () => void }) {
           className="flex gap-1"
         >
           {views.map((item) => (
-            <button
-              type="button"
+            <Button
+              variant="chip"
               key={item.value}
               aria-pressed={view === item.value}
               disabled={pending}
               onClick={() => setView(item.value)}
-              className={`cursor-pointer rounded-md px-3 py-1.5 text-xs ${view === item.value ? 'bg-soft text-foreground' : 'text-muted-foreground hover:bg-raised'}`}
             >
               {item.label}
-            </button>
+            </Button>
           ))}
         </div>
-        <label className="flex items-center gap-1.5 text-xs">
-          <input
-            type="checkbox"
-            checked={unreadOnly}
-            disabled={pending}
-            onChange={(event) => setUnreadOnly(event.target.checked)}
-          />
+        <CheckLine
+          checked={unreadOnly}
+          disabled={pending}
+          onCheckedChange={(on) => setUnreadOnly(on)}
+        >
           Unread only
-        </label>
-        <button
-          type="button"
+        </CheckLine>
+        <Button
+          variant="link"
           disabled={pending || !page?.unread}
           onClick={() =>
             void mark(
@@ -331,10 +331,10 @@ function InboxBody({ env, onOpen }: { env: string; onOpen: () => void }) {
                 [],
             )
           }
-          className="ml-auto cursor-pointer text-xs text-link disabled:opacity-50"
+          className="ml-auto"
         >
           Mark all read
-        </button>
+        </Button>
       </div>
       <div className="flex items-center justify-between border-b border-line-soft px-5 py-2">
         <span className="text-xs text-muted-foreground">
@@ -354,17 +354,15 @@ function InboxBody({ env, onOpen }: { env: string; onOpen: () => void }) {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {error ? (
-          <div role="alert" className="space-y-3 p-5">
-            <p className="m-0 text-sm text-bad-text">{error}</p>
+          <Said tone="bad" as="div" className="space-y-3 p-5">
+            <p className="m-0 text-[13px] text-bad-text">{error}</p>
             <Button variant="outline" size="sm" onClick={refresh}>
               Retry
             </Button>
-          </div>
+          </Said>
         ) : null}
         {pending && !page ? (
-          <p role="status" className="p-5 text-sm text-muted-foreground">
-            Loading incident activity…
-          </p>
+          <Said className="p-5">Loading incident activity…</Said>
         ) : null}
         <NotificationList
           page={page}
@@ -416,20 +414,21 @@ export function NotificationsButton({ env }: { env: string }) {
   const [open, setOpen] = React.useState(false)
   return (
     <>
-      <button
-        type="button"
+      <Button
+        variant="outline"
+        size="icon"
         aria-label="Notifications"
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(true)}
-        className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-text-2 hover:bg-raised"
+        className="size-9"
       >
         <BellIcon className="size-4" />
-      </button>
+      </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="top-0 left-0 h-dvh max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-r border-line lg:top-2 lg:left-[248px] lg:h-[calc(100dvh-1rem)] lg:w-[450px] lg:max-w-[calc(100vw-256px)] lg:rounded-xl">
           <DialogHeader className="px-5 pt-4 pb-3">
-            <DialogTitle className="flex items-center gap-2 text-sm">
+            <DialogTitle className="flex items-center gap-2 text-[13px]">
               <BellIcon className="size-4 text-muted-foreground" />
               Notifications<Badge variant="outline">{env}</Badge>
             </DialogTitle>

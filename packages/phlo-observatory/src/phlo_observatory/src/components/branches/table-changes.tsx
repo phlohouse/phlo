@@ -4,6 +4,9 @@ import { ChevronDownIcon } from 'lucide-react'
 import { getBranchSchemaDiff } from '@/lib/data/api/branches'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { DataTable } from '@/components/ui/table'
+import { Said } from '@/components/ui/notice'
+import { Heading } from '@/components/ui/heading'
 import type {
   BranchDiff,
   BranchSchemaComparison,
@@ -70,47 +73,36 @@ function TableChange({
               : 'Compare columns'}
         </Button>
         {schema ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <caption className="sr-only">
-                Observed column changes for {change.key}
-              </caption>
-              <thead>
-                <tr className="text-muted-foreground">
-                  <th className="px-2 py-2 font-normal">On {diff.target}</th>
-                  <th className="px-2 py-2 font-normal">On {diff.source}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {schema.columns.map((column) => (
-                  <tr key={column.name}>
-                    <td className="border border-line bg-bad-soft px-2 py-2 font-mono text-bad-text">
-                      {column.target
-                        ? `- ${column.target.name} ${column.target.type}`
-                        : 'Absent'}
-                    </td>
-                    <td className="border border-line bg-ok-wash px-2 py-2 font-mono text-ok-text">
-                      {column.source
-                        ? `+ ${column.source.name} ${column.source.type}`
-                        : 'Absent'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {!schema.columns.length ? (
-              <p className="text-xs text-muted-foreground">
-                No primitive column changes. Table content changed without a
-                field-definition difference.
-              </p>
-            ) : null}
-          </div>
+          <DataTable
+            label={`Observed column changes for ${change.key}`}
+            rows={schema.columns}
+            rowKey={(column) => column.name}
+            empty="No primitive column changes. Table content changed without a field-definition difference."
+            columns={[
+              {
+                key: 'target',
+                head: `On ${diff.target}`,
+                kind: 'code',
+                className: 'bg-bad-soft text-bad-text',
+                cell: (column) =>
+                  column.target
+                    ? `- ${column.target.name} ${column.target.type}`
+                    : 'Absent',
+              },
+              {
+                key: 'source',
+                head: `On ${diff.source}`,
+                kind: 'code',
+                className: 'bg-ok-wash text-ok-text',
+                cell: (column) =>
+                  column.source
+                    ? `+ ${column.source.name} ${column.source.type}`
+                    : 'Absent',
+              },
+            ]}
+          />
         ) : null}
-        {error ? (
-          <p role="alert" className="m-0 text-xs text-bad-text">
-            {error}
-          </p>
-        ) : null}
+        {error ? <Said tone="bad">{error}</Said> : null}
       </div>
     </li>
   )
@@ -125,9 +117,9 @@ export function BranchTableChanges({
 }) {
   return (
     <section className="space-y-3">
-      <h3 className="m-0 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+      <Heading level={3} size="label">
         Table changes{diff.truncated ? ' · first 500' : ''}
-      </h3>
+      </Heading>
       {diff.items.length ? (
         <ul className="m-0 list-none space-y-3 p-0">
           {diff.items.map((change) => (
@@ -140,7 +132,7 @@ export function BranchTableChanges({
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-[13px] text-muted-foreground">
           No table changes against {diff.target}.
         </p>
       )}

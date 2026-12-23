@@ -10,6 +10,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/separator'
 import { cn } from '@/lib/utils'
+import { Heading } from '@/components/ui/heading'
+import { Notice, Said } from '@/components/ui/notice'
 import type { ErrorComponentProps } from '@tanstack/react-router'
 
 /** Empty state: say what's fine, and when it was last checked. */
@@ -36,7 +38,7 @@ export function EmptyState({
       <span className="inline-flex size-[22px] items-center justify-center rounded-md bg-soft text-muted-foreground">
         {icon ?? <CircleCheckIcon className="size-3" />}
       </span>
-      <div className="text-sm font-medium">{title}</div>
+      <div className="text-[13px] font-medium">{title}</div>
       {children ? (
         <div className="max-w-sm text-[12.5px] text-muted-foreground">
           {children}
@@ -55,10 +57,10 @@ function SlowNote() {
     return () => clearTimeout(timer)
   }, [])
   return slow ? (
-    <p className="flex items-center gap-2.5 rounded-[10px] bg-info-soft px-4 py-3 text-[13px]">
+    <Notice tone="info" className="flex items-center gap-2.5">
       <HourglassIcon className="size-4 shrink-0" aria-hidden />
       This is slower than usual. You can carry on: the menu still works.
-    </p>
+    </Notice>
   ) : null
 }
 
@@ -103,7 +105,9 @@ export function NotFound() {
   })
   const content = (
     <div className="flex flex-1 items-center justify-center p-8">
-      <h1 className="sr-only">Nothing here</h1>
+      <Heading level={1} className="sr-only">
+        Nothing here
+      </Heading>
       <EmptyState
         title="Nothing here"
         icon={<SearchXIcon className="size-3" />}
@@ -128,14 +132,11 @@ export function PanelUnavailable({
   const router = useRouter()
   const [retrying, setRetrying] = React.useState(false)
   return (
-    <div
-      role="status"
-      className="rounded-lg border border-warn bg-warn-soft p-3 text-sm"
-    >
-      <div className="font-medium">
+    <Notice tone="warn" className="grid justify-items-start gap-1.5 py-3">
+      <div className="font-medium first-letter:uppercase">
         {title} {status}
       </div>
-      <p className="text-xs whitespace-pre-wrap">{message}</p>
+      <p className="m-0 whitespace-pre-wrap">{message}</p>
       <Button
         variant="outline"
         size="sm"
@@ -151,7 +152,7 @@ export function PanelUnavailable({
       >
         {retrying ? 'Checking…' : 'Check again'}
       </Button>
-    </div>
+    </Notice>
   )
 }
 
@@ -160,14 +161,14 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
   return (
     <div className="flex flex-1 items-center justify-center p-8">
       <div className="flex max-w-md flex-col gap-3 rounded-xl border border-bad-line bg-bad-wash p-5 text-bad-ink">
-        <div role="alert">
+        <Said tone="bad" as="div">
           <div className="flex items-center gap-2 font-medium">
             <TriangleAlertIcon className="size-4" /> Couldn't load this page
           </div>
           <pre className="m-0 overflow-auto font-mono text-xs whitespace-pre-wrap">
             {error instanceof Error ? error.message : String(error)}
           </pre>
-        </div>
+        </Said>
         <div>
           <Button
             variant="outline"

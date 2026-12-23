@@ -45,19 +45,22 @@ function Segmented<T extends string>({
   value,
   onValueChange,
   options,
+  fills = false,
   className,
   'aria-label': ariaLabel,
 }: {
   value: T
   onValueChange: (v: T) => void
   options: ReadonlyArray<{ value: T; label: React.ReactNode }>
+  /** Takes the whole width it is given. */
+  fills?: boolean
   className?: string
   'aria-label'?: string
 }) {
   return (
     <ToggleGroup
       aria-label={ariaLabel}
-      className={className}
+      className={cn(fills && 'flex', className)}
       value={[value]}
       onValueChange={(next) => {
         const v = next[0] as T | undefined
@@ -65,7 +68,11 @@ function Segmented<T extends string>({
       }}
     >
       {options.map((o) => (
-        <ToggleGroupItem key={o.value} value={o.value}>
+        <ToggleGroupItem
+          key={o.value}
+          value={o.value}
+          className={cn(fills && 'flex-1')}
+        >
           {o.label}
         </ToggleGroupItem>
       ))}

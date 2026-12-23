@@ -68,6 +68,8 @@ import {
 import { EmptyState, PageSkeleton, RouteError } from '@/components/phlo/states'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/toggle-group'
+import { Heading } from '@/components/ui/heading'
+import { SideList } from '@/components/ui/side'
 import type { QueryEngines } from '@/components/notebooks/engine-label'
 import type { HistoryEntry } from '@/components/notebooks/notebook-panels'
 import type { FileAction } from '@/components/notebooks/file-dialogs'
@@ -273,16 +275,13 @@ function EmptyPage({
   return (
     <>
       <header className="flex min-h-[52px] shrink-0 items-center border-b border-line px-4 py-2.5 lg:pl-5">
-        <h1 className="text-sm font-medium">Notebooks</h1>
+        <Heading level={1}>Notebooks</Heading>
         <Button size="sm" className="ml-auto" onClick={onNew}>
           <PlusIcon /> Notebook
         </Button>
       </header>
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <aside
-          aria-label="Notebook files"
-          className="shrink-0 border-b border-line p-2.5 lg:w-[240px] lg:overflow-y-auto lg:border-r lg:border-b-0"
-        >
+        <SideList aria-label="Notebook files" className="lg:w-[240px]">
           <NotebookExplorer
             env={env}
             paths={workspace.list.items.map((item) => item.path)}
@@ -293,7 +292,7 @@ function EmptyPage({
             onNew={onNew}
             onAction={onFile}
           />
-        </aside>
+        </SideList>
         <div className="flex min-w-0 flex-1 items-start justify-center overflow-y-auto p-6">
           {notebook.state === 'unreadable' ? (
             <EmptyState title={`Cannot open ${fileName(notebook.path)}`}>
@@ -931,12 +930,9 @@ function NotebookWorkspace({
           disabled={kernel.phase === 'disabled'}
         />
         <div className="flex min-h-0 flex-1">
-          <aside
-            aria-label="Notebook files"
-            className="hidden w-[240px] shrink-0 overflow-y-auto border-r border-line p-2.5 lg:block"
-          >
+          <SideList hides aria-label="Notebook files" className="lg:w-[240px]">
             {sidebar}
-          </aside>
+          </SideList>
           <div className="flex min-w-0 flex-1 flex-col">
             <section
               aria-label={`Notebook ${fileName(path)}`}

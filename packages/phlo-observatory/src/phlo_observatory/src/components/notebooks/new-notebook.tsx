@@ -1,5 +1,7 @@
 /** Dialog for a new notebook: a folder and a name, saved as an .ipynb file in the project. */
 import * as React from 'react'
+import { Labelled } from '@/components/ui/field'
+import { Said } from '@/components/ui/notice'
 import { notebookFileName } from '@/lib/notebook'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -63,8 +65,7 @@ export function NewNotebookDialog({
           }}
         >
           <DialogBody className="flex flex-col gap-3">
-            <label className="flex flex-col gap-1 text-[13px]">
-              Name
+            <Labelled label="Name">
               <Input
                 aria-label="Notebook name"
                 placeholder="autoimmune-car-t"
@@ -74,9 +75,8 @@ export function NewNotebookDialog({
                   setError(null)
                 }}
               />
-            </label>
-            <label className="flex flex-col gap-1 text-[13px]">
-              Folder
+            </Labelled>
+            <Labelled label="Folder">
               <Input
                 aria-label="Folder"
                 placeholder="market"
@@ -93,7 +93,7 @@ export function NewNotebookDialog({
                   <option key={item} value={item} />
                 ))}
               </datalist>
-            </label>
+            </Labelled>
             <p className="text-xs text-muted-foreground">
               Saved as{' '}
               <code className="font-mono text-text-2">
@@ -102,11 +102,7 @@ export function NewNotebookDialog({
               , a plain Jupyter file you can commit, review and open in
               JupyterLab or VS Code.
             </p>
-            {error ? (
-              <p role="alert" className="text-xs text-bad-text">
-                {error}
-              </p>
-            ) : null}
+            {error ? <Said tone="bad">{error}</Said> : null}
           </DialogBody>
           <DialogFooter>
             <Button

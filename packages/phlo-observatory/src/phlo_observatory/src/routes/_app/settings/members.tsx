@@ -10,8 +10,7 @@ import {
   getAdminIdentity,
   revokeServiceAccount,
 } from '@/lib/data/api/admin'
-import { Eyebrow, PageHeader } from '@/components/phlo/page'
-import { Mono } from '@/components/phlo/status'
+import { PageHeader } from '@/components/phlo/page'
 import { SettingsFrame } from '@/components/settings/frame'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -25,11 +24,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Field, FieldLabel } from '@/components/ui/field'
+import { Field, FieldLabel, Labelled } from '@/components/ui/field'
 import { Input, Textarea } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/menu'
 import { Select } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
+import { DataTable } from '@/components/ui/table'
+import { Heading } from '@/components/ui/heading'
+import { SidePanel } from '@/components/ui/side'
+import { Said } from '@/components/ui/notice'
+import { Fold } from '@/components/ui/fold'
 import type {
   AdminMember,
   AdminRole,
@@ -54,10 +58,6 @@ function useRoleOptions() {
     label: name[0].toUpperCase() + name.slice(1),
   }))
 }
-const peopleGrid =
-  '@[640px]:grid @[640px]:grid-cols-[minmax(0,1.6fr)_112px_180px_84px_110px] @[640px]:items-center @[640px]:gap-x-3.5'
-const serviceGrid =
-  'md:grid md:grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_100px_90px] md:items-center md:gap-x-3.5'
 
 function MembersPage() {
   const data = Route.useLoaderData()
@@ -83,7 +83,7 @@ function MembersPage() {
           <section className="flex min-w-0 flex-1 flex-col gap-[26px] p-4 xl:overflow-y-auto lg:px-6 lg:py-5">
             <div className="flex flex-col">
               <div className="flex items-baseline gap-2.5 pb-2">
-                <h2 className="m-0 text-[15px] font-medium">People</h2>
+                <Heading level={2}>People</Heading>
                 <span className="text-[13px] text-muted-foreground">
                   {data.members.filter((member) => member.active).length} active
                   ·{' '}
@@ -95,168 +95,74 @@ function MembersPage() {
                   pending
                 </span>
               </div>
-              <div
-                role="table"
-                aria-label="People"
-                className="@container flex flex-col"
-              >
-                <div
-                  role="row"
-                  className={cn(
-                    peopleGrid,
-                    'sr-only h-[34px] @[640px]:not-sr-only border-b border-line text-xs text-muted-foreground',
-                  )}
-                >
-                  <span role="columnheader">Identity</span>
-                  <span role="columnheader">Type</span>
-                  <span role="columnheader">Roles</span>
-                  <span role="columnheader">Status</span>
-                  <span role="columnheader">Updated</span>
-                </div>
-                {data.members.map((member) => (
-                  <MemberRow
-                    key={member.subject}
-                    member={member}
-                    onDone={refresh}
-                  />
-                ))}
-                {data.invitations
-                  .filter((invite) => invite.status === 'pending')
-                  .map((invite) => (
-                    <div
-                      key={invite.invitation_id}
-                      role="row"
-                      className={cn(
-                        peopleGrid,
-                        'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-line-soft py-3 text-[13.5px] @[640px]:min-h-[50px] @[640px]:py-2',
-                      )}
-                    >
-                      <span
-                        role="cell"
-                        className="flex min-w-0 items-center gap-2.5"
-                      >
-                        <Avatar
-                          initials="··"
-                          size="md"
-                          className="bg-soft text-muted-foreground"
-                        />
-                        <span className="break-all">{invite.email}</span>
-                      </span>
-                      <span
-                        role="cell"
-                        className="sr-only text-text-2 @[640px]:not-sr-only"
-                      >
-                        Invitation
-                      </span>
-                      <span role="cell" className="text-text-2">
-                        {invite.roles.join(', ')}
-                      </span>
-                      <span role="cell">
-                        <Badge variant="warn">Pending</Badge>
-                      </span>
-                      <span
-                        role="cell"
-                        className="sr-only text-xs text-muted-foreground @[640px]:not-sr-only"
-                      >
-                        Expires {formatDate(invite.expires_at)}
-                      </span>
-                    </div>
-                  ))}
-                {data.members.length === 0 && data.invitations.length === 0 ? (
-                  <div role="row" className={cn(peopleGrid, 'grid py-6')}>
-                    <span
-                      role="cell"
-                      className="col-span-full text-[13.5px] text-muted-foreground"
-                    >
-                      No members or invitations.
-                    </span>
-                  </div>
-                ) : null}
-              </div>
+              <PeopleTable
+                members={data.members}
+                invitations={data.invitations.filter(
+                  (invite) => invite.status === 'pending',
+                )}
+                onDone={refresh}
+              />
             </div>
 
             <div id="service-accounts" className="flex scroll-mt-4 flex-col">
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-2 pb-2">
-                <h2 className="m-0 text-[15px] font-medium">
-                  Service accounts
-                </h2>
+                <Heading level={2}>Service accounts</Heading>
                 <span className="text-[13px] text-muted-foreground">
                   Machines that access Phlo
                 </span>
                 <ServiceAccountButton onDone={refresh} />
               </div>
-              <div
-                role="table"
-                aria-label="Service accounts"
-                className="flex flex-col"
-              >
-                <div
-                  role="row"
-                  className={cn(
-                    serviceGrid,
-                    'sr-only h-[34px] md:not-sr-only border-b border-line text-xs text-muted-foreground',
-                  )}
-                >
-                  <span role="columnheader">Account</span>
-                  <span role="columnheader">Roles</span>
-                  <span role="columnheader">Status</span>
-                  <span role="columnheader">Actions</span>
-                </div>
-                {data.serviceAccounts.map((account, index) => (
-                  <div
-                    key={account.subject}
-                    role="row"
-                    className={cn(
-                      serviceGrid,
-                      'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3 text-[13.5px] md:min-h-[50px] md:py-1',
-                      index < data.serviceAccounts.length - 1 &&
-                        'border-b border-line-soft',
-                    )}
-                  >
-                    <span role="cell" className="min-w-0">
-                      <Mono className="text-[13px] break-all">
-                        {account.name}
-                      </Mono>
-                      <span className="block break-all text-xs text-muted-foreground">
-                        {account.subject}
-                      </span>
-                    </span>
-                    <span role="cell" className="text-text-2">
-                      {account.roles.join(', ')}
-                    </span>
-                    <span role="cell">
+              <DataTable
+                label="Service accounts"
+                stacks
+                rows={data.serviceAccounts}
+                rowKey={(account) => account.subject}
+                empty="No service accounts."
+                columns={[
+                  {
+                    key: 'account',
+                    head: 'Account',
+                    kind: 'code',
+                    title: (account) => account.subject,
+                    className: 'max-lg:flex-1',
+                    cell: (account) => account.name,
+                  },
+                  {
+                    key: 'roles',
+                    head: 'Roles',
+                    wrap: true,
+                    cell: (account) => account.roles.join(', '),
+                  },
+                  {
+                    key: 'status',
+                    head: 'Status',
+                    width: '110px',
+                    cell: (account) => (
                       <Badge variant={account.active ? 'ok' : 'neutral'}>
                         {account.active ? 'Active' : 'Revoked'}
                       </Badge>
-                    </span>
-                    <span role="cell">
-                      {account.active ? (
+                    ),
+                  },
+                  {
+                    key: 'actions',
+                    head: 'Actions',
+                    width: '110px',
+                    cell: (account) =>
+                      account.active ? (
                         <RevokeServiceAccount
                           account={account}
                           onDone={refresh}
                         />
-                      ) : null}
-                    </span>
-                  </div>
-                ))}
-                {data.serviceAccounts.length === 0 ? (
-                  <div role="row" className={cn(serviceGrid, 'grid py-6')}>
-                    <span
-                      role="cell"
-                      className="col-span-full text-[13.5px] text-muted-foreground"
-                    >
-                      No service accounts.
-                    </span>
-                  </div>
-                ) : null}
-              </div>
+                      ) : null,
+                  },
+                ]}
+              />
             </div>
           </section>
-          <aside
-            aria-label="Roles"
-            className="flex shrink-0 flex-col border-t border-line bg-raised px-4 py-5 xl:w-[300px] xl:overflow-y-auto xl:border-t-0 xl:border-l xl:px-[22px]"
-          >
-            <Eyebrow className="pb-1">Access model</Eyebrow>
+          <SidePanel from="xl" aria-label="Roles" className="xl:w-[300px]">
+            <Heading level={3} size="label" className="pb-1">
+              Access model
+            </Heading>
             <p className="text-xs text-muted-foreground">
               Supported assignment roles below show candidate policy rules, not
               guaranteed access. Resource and attribute conditions must match;
@@ -271,78 +177,122 @@ function MembersPage() {
               selected environment. Selecting an environment never changes your
               sign-in provider.
             </div>
-          </aside>
+          </SidePanel>
         </div>
       </SettingsFrame>
     </RoleCatalogContext.Provider>
   )
 }
 
-function MemberRow({
-  member,
+type Invitation = Awaited<
+  ReturnType<typeof getAdminIdentity>
+>['invitations'][number]
+
+/** People who can sign in, then the ones who were asked and have not come yet. */
+function PeopleTable({
+  members,
+  invitations,
   onDone,
 }: {
-  member: AdminMember
+  members: Array<AdminMember>
+  invitations: Array<Invitation>
   onDone: () => void
 }) {
-  const [editing, setEditing] = React.useState(false)
-  return (
-    <div
-      role="row"
-      className={cn(
-        peopleGrid,
-        'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-line-soft py-3 text-[13.5px] @[640px]:min-h-[50px] @[640px]:py-2',
-      )}
-    >
-      <span role="cell" className="flex min-w-0 items-center gap-2.5">
-        <Avatar
-          initials={(member.email ?? member.subject).slice(0, 2).toUpperCase()}
-          size="md"
-        />
-        <span className="min-w-0">
-          <span className="block break-all">
-            {member.email ?? member.subject}
-          </span>
-          <span className="block break-all text-xs text-muted-foreground">
-            {member.subject}
-          </span>
-        </span>
-      </span>
-      <span role="cell" className="sr-only text-text-2 @[640px]:not-sr-only">
-        {member.principal_type}
-      </span>
-      <span role="cell">
+  const [editing, setEditing] = React.useState<string>()
+  const edited = members.find((member) => member.subject === editing)
+  const people = [
+    ...members.map((member) => ({
+      key: member.subject,
+      name: member.email ?? member.subject,
+      initials: (member.email ?? member.subject).slice(0, 2).toUpperCase(),
+      type: member.principal_type,
+      roles: (
         <Button
           variant="outline"
           size="sm"
           aria-label={`Edit roles for ${member.email ?? member.subject}`}
-          onClick={() => setEditing(true)}
+          onClick={() => setEditing(member.subject)}
         >
           {member.roles.join(', ')}
         </Button>
-      </span>
-      <span role="cell">
+      ),
+      status: (
         <Badge variant={member.active ? 'ok' : 'neutral'}>
           {member.active ? 'Active' : 'Inactive'}
         </Badge>
-      </span>
-      <span
-        role="cell"
-        className="sr-only text-xs text-muted-foreground @[640px]:not-sr-only"
-      >
-        {formatDate(member.updated_at)}
-      </span>
-      {editing ? (
+      ),
+      updated: formatDate(member.updated_at),
+    })),
+    ...invitations.map((invite) => ({
+      key: invite.invitation_id,
+      name: invite.email,
+      initials: '··',
+      type: 'Invitation',
+      roles: invite.roles.join(', '),
+      status: <Badge variant="warn">Pending</Badge>,
+      updated: `Expires ${formatDate(invite.expires_at)}`,
+    })),
+  ]
+  return (
+    <>
+      <DataTable
+        label="People"
+        stacks
+        rows={people}
+        rowKey={(person) => person.key}
+        empty="No members or invitations."
+        columns={[
+          {
+            key: 'identity',
+            head: 'Identity',
+            title: (person) => person.key,
+            className: 'max-lg:w-full',
+            cell: (person) => (
+              <span className="flex min-w-0 items-center gap-2.5">
+                <Avatar initials={person.initials} size="sm" />
+                <span className="truncate">{person.name}</span>
+              </span>
+            ),
+          },
+          {
+            key: 'type',
+            head: 'Type',
+            width: '110px',
+            className: 'text-muted-foreground',
+            cell: (person) => person.type,
+          },
+          {
+            key: 'roles',
+            head: 'Roles',
+            width: '180px',
+            cell: (person) => person.roles,
+          },
+          {
+            key: 'status',
+            head: 'Status',
+            width: '100px',
+            cell: (person) => person.status,
+          },
+          {
+            key: 'updated',
+            head: 'Updated',
+            width: '170px',
+            className: 'text-muted-foreground',
+            cell: (person) => person.updated,
+          },
+        ]}
+      />
+      {edited ? (
         <MemberRoleEditor
-          member={member}
-          onCancel={() => setEditing(false)}
+          member={edited}
+          onCancel={() => setEditing(undefined)}
           onDone={() => {
-            setEditing(false)
+            setEditing(undefined)
             onDone()
           }}
         />
       ) : null}
-    </div>
+    </>
   )
 }
 
@@ -481,7 +431,7 @@ function InviteButton({ onDone }: { onDone: () => void }) {
       >
         {token ? (
           <div className="flex flex-col gap-3">
-            <p className="m-0 text-sm font-medium">
+            <p className="m-0 text-[13px] font-medium">
               Copy the invitation token now
             </p>
             <p className="m-0 text-xs text-muted-foreground">
@@ -534,8 +484,7 @@ function InviteButton({ onDone }: { onDone: () => void }) {
                 onChange={(event) => setEmail(event.target.value)}
               />
             </Field>
-            <label className="text-[13.5px] font-medium">
-              Role
+            <Labelled label="Role">
               <Select
                 value={role}
                 onValueChange={setRole}
@@ -543,14 +492,14 @@ function InviteButton({ onDone }: { onDone: () => void }) {
                   (option) => option.value !== 'service',
                 )}
               />
-            </label>
+            </Labelled>
             <ApprovalFields
               justification={justification}
               setJustification={setJustification}
               confirmed={confirmed}
               setConfirmed={setConfirmed}
             />
-            {error ? <ErrorText text={error} /> : null}
+            {error ? <Said tone="bad">{error}</Said> : null}
             <Button
               type="submit"
               disabled={busy || !confirmed || !justification.trim()}
@@ -602,7 +551,7 @@ function ServiceAccountButton({ onDone }: { onDone: () => void }) {
       >
         {token ? (
           <div className="flex flex-col gap-3">
-            <p className="m-0 text-sm font-medium">Copy this token now</p>
+            <p className="m-0 text-[13px] font-medium">Copy this token now</p>
             <p className="m-0 text-xs text-muted-foreground">
               It will not be shown again.
             </p>
@@ -649,21 +598,20 @@ function ServiceAccountButton({ onDone }: { onDone: () => void }) {
                 onChange={(event) => setName(event.target.value)}
               />
             </Field>
-            <label className="text-[13.5px] font-medium">
-              Role
+            <Labelled label="Role">
               <Select
                 value={role}
                 onValueChange={setRole}
                 options={roleOptions}
               />
-            </label>
+            </Labelled>
             <ApprovalFields
               justification={justification}
               setJustification={setJustification}
               confirmed={confirmed}
               setConfirmed={setConfirmed}
             />
-            {error ? <ErrorText text={error} /> : null}
+            {error ? <Said tone="bad">{error}</Said> : null}
             <Button
               type="submit"
               disabled={busy || !confirmed || !justification.trim()}
@@ -768,7 +716,7 @@ function ConfirmAction({
               confirmed={confirmed}
               setConfirmed={setConfirmed}
             />
-            {error ? <ErrorText text={error} /> : null}
+            {error ? <Said tone="bad">{error}</Said> : null}
           </DialogBody>
           <DialogFooter>
             <Button
@@ -839,13 +787,18 @@ function RolePolicies({ selected }: { selected?: Array<AdminRole> }) {
       {catalog.items
         .filter((role) => !selected || selected.includes(role.name))
         .map((role) => (
-          <details key={role.name} className="border-b border-line-soft py-2">
-            <summary className="cursor-pointer font-medium">
-              {role.name} ·{' '}
-              {catalog.policy_status === 'available'
-                ? `${role.policies.length} candidate rules`
-                : 'policies unavailable'}
-            </summary>
+          <Fold
+            key={role.name}
+            title={
+              <>
+                {role.name} ·{' '}
+                {catalog.policy_status === 'available'
+                  ? `${role.policies.length} candidate rules`
+                  : 'policies unavailable'}
+              </>
+            }
+            className="border-b"
+          >
             {role.policies.map((policy) => (
               <p
                 key={policy.policy_id}
@@ -864,7 +817,7 @@ function RolePolicies({ selected }: { selected?: Array<AdminRole> }) {
             role.policies.length === 0 ? (
               <p>No candidate rules. This role alone grants no access.</p>
             ) : null}
-          </details>
+          </Fold>
         ))}
     </div>
   )
@@ -874,10 +827,7 @@ function PermissionCheck() {
   const [error, setError] = React.useState<string | null>(null)
   const [busy, setBusy] = React.useState(false)
   return (
-    <details className="my-4 text-xs">
-      <summary className="cursor-pointer font-medium">
-        Check my effective access
-      </summary>
+    <Fold title="Check my effective access" className="my-4">
       <p>
         Evaluates your current session for this resource identity without
         resource attributes. This is not another member's access or approval to
@@ -912,32 +862,22 @@ function PermissionCheck() {
           }
         }}
       >
-        <label>
-          Action
+        <Labelled label="Action">
           <Input name="action" required placeholder="dataset.query" />
-        </label>
-        <label>
-          Resource type
+        </Labelled>
+        <Labelled label="Resource type">
           <Input name="resourceType" required placeholder="dataset" />
-        </label>
-        <label>
-          Resource ID
+        </Labelled>
+        <Labelled label="Resource ID">
           <Input name="resourceId" required placeholder="sales.orders" />
-        </label>
+        </Labelled>
         <Button type="submit" disabled={busy}>
           {busy ? 'Checking…' : 'Check access'}
         </Button>
-        {result ? <p role="status">{result}</p> : null}
-        {error ? <ErrorText text={error} /> : null}
+        {result ? <Said tone="info">{result}</Said> : null}
+        {error ? <Said tone="bad">{error}</Said> : null}
       </form>
-    </details>
-  )
-}
-function ErrorText({ text }: { text: string }) {
-  return (
-    <p role="alert" className="m-0 text-[13px] text-bad-ink">
-      {text}
-    </p>
+    </Fold>
   )
 }
 function message(error: unknown) {

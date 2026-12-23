@@ -1,6 +1,8 @@
 /** Confirms pipeline operations and preserves idempotent retries. */
 import * as React from 'react'
-import { ActionButton as Button } from '@/components/phlo/action-button'
+import { ActionButton } from '@/components/phlo/action-button'
+import { Said } from '@/components/ui/notice'
+import { CheckLine } from '@/components/ui/checkbox'
 import type { ActionContext } from '@/lib/data/api/action-availability'
 
 type ActionState =
@@ -52,17 +54,14 @@ export function ConfirmedAction({
 
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-line p-3">
-      <label className="flex items-start gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={confirmed}
-          disabled={state.kind === 'pending' || state.kind === 'accepted'}
-          onChange={(event) => setConfirmed(event.target.checked)}
-          className="mt-1"
-        />
+      <CheckLine
+        checked={confirmed}
+        disabled={state.kind === 'pending' || state.kind === 'accepted'}
+        onCheckedChange={(on) => setConfirmed(on)}
+      >
         {confirmation}
-      </label>
-      <Button
+      </CheckLine>
+      <ActionButton
         operation={operation}
         actionContext={actionContext}
         disabled={
@@ -75,17 +74,15 @@ export function ConfirmedAction({
           : state.kind === 'failed'
             ? `Retry ${actionLabel.toLowerCase()}`
             : actionLabel}
-      </Button>
+      </ActionButton>
       {state.kind === 'failed' ? (
-        <p role="alert" className="m-0 text-sm text-bad-text">
+        <Said tone="bad">
           {state.message} Retrying reuses the same operation key. Check current
           state if the response was lost.
-        </p>
+        </Said>
       ) : null}
       {state.kind === 'accepted' ? (
-        <p role="status" className="m-0 text-sm">
-          {acceptedMessage}
-        </p>
+        <Said tone="info">{acceptedMessage}</Said>
       ) : null}
     </div>
   )

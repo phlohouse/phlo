@@ -14,6 +14,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/menu'
 import { Select } from '@/components/ui/select'
+import { Said } from '@/components/ui/notice'
 import type { AssetPreview, PreviewFilter } from '@/lib/data/api/assets'
 
 type PreviewColumn = AssetPreview['columns'][number]
@@ -468,12 +469,9 @@ export function DataTableCommandFilterMenu({
               )}
             </CommandList>
             {errorMessage ? (
-              <p
-                role="alert"
-                className="m-0 border-t border-line px-3 py-2 text-xs text-bad-text"
-              >
+              <Said tone="bad" className="border-t border-line px-3 py-2">
                 {errorMessage} The previous preview is unchanged.
-              </p>
+              </Said>
             ) : null}
           </Command>
         </PopoverContent>
@@ -598,12 +596,9 @@ function FilterValues({
         </CommandItem>
       </CommandGroup>
       {kind === 'number' && trimmed && !numberIsValid ? (
-        <p
-          role="alert"
-          className="m-0 border-t border-line px-3 py-2 text-xs text-bad-text"
-        >
+        <Said tone="bad" className="border-t border-line px-3 py-2">
           Enter a finite, safely representable number.
-        </p>
+        </Said>
       ) : null}
     </>
   )

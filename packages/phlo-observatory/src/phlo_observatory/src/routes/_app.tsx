@@ -6,6 +6,7 @@ import {
   redirect,
   useRouterState,
 } from '@tanstack/react-router'
+import { Fold } from '@/components/ui/fold'
 import { getEnvironments, getShell } from '@/lib/data/api/core'
 import { environmentSearchSchema } from '@/lib/data/api/client'
 import { navAreas } from '@/components/phlo/nav-items'
@@ -117,13 +118,17 @@ function AppLayout() {
               className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card outline-none lg:my-2 lg:mr-2 lg:rounded-xl lg:border lg:border-border-card"
             >
               {panelErrors.length ? (
-                <details className="shrink-0 border-b border-warn bg-warn-soft p-3 text-sm">
-                  <summary className="cursor-pointer">
-                    {panelErrors
-                      .map(({ panel }) => `${panel} unavailable`)
-                      .join(' · ')}
-                    . Details and retry
-                  </summary>
+                <Fold
+                  title={
+                    <>
+                      {panelErrors
+                        .map(({ panel }) => `${panel} unavailable`)
+                        .join(' · ')}
+                      . Details and retry
+                    </>
+                  }
+                  className="shrink-0 border-b"
+                >
                   <div className="mt-2 grid max-h-[40vh] gap-2 overflow-auto lg:grid-cols-3">
                     {panelErrors.map(({ panel, message }) => (
                       <PanelUnavailable
@@ -133,7 +138,7 @@ function AppLayout() {
                       />
                     ))}
                   </div>
-                </details>
+                </Fold>
               ) : null}
               <Outlet key={actor} />
             </main>

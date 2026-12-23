@@ -9,15 +9,20 @@ import {
   things,
   typeNames,
 } from '@/lib/file-tables'
-import { cn } from '@/lib/utils'
 import { counted, number } from '@/lib/words'
 import { PageTitle, Panel } from '@/components/activity/panel'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Beside, InOrder, NextCard, Problem, Quiet, WithNext } from './path'
+import { DataTable } from '@/components/ui/table'
+import { Select } from '@/components/ui/select'
+import { Heading } from '@/components/ui/heading'
+import { Notice } from '@/components/ui/notice'
+import { Labelled } from '@/components/ui/field'
+import { Beside, InOrder, NextCard, Quiet, WithNext } from './path'
 import { PickFile } from './pick-file'
 import { useNewFile } from './start'
 import { useLoad } from './use-load'
+import type { Column } from '@/components/ui/table'
 import type { CsvUpload } from '@/lib/data/api/uploads'
 import type { ColumnType, DateOrder } from '@/lib/data/api/file-tables'
 import type { Env } from '@/lib/data/types'
@@ -123,27 +128,21 @@ function Ask({
         {place}
       </span>
       <div className="min-w-[220px] flex-1">
-        <h3 className="m-0 text-[13px] font-medium [overflow-wrap:anywhere]">
+        <Heading level={3} size="small">
           {title}
-        </h3>
+        </Heading>
         <Quiet>{says}</Quiet>
       </div>
       <div className="flex gap-2">
         {answers.map(({ value, label }) => (
-          <button
+          <Button
+            variant="chip"
             key={value}
-            type="button"
             aria-pressed={choice === value}
             onClick={() => onAnswer(value)}
-            className={cn(
-              'h-9 cursor-pointer rounded-full border px-3.5 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:h-8',
-              choice === value
-                ? 'border-foreground bg-foreground text-background'
-                : 'border-border bg-card text-text-2 hover:bg-soft',
-            )}
           >
             {label}
-          </button>
+          </Button>
         ))}
       </div>
     </Panel>
@@ -165,74 +164,49 @@ function Preview({
   return (
     <section aria-label="How it will look" className="min-w-0">
       <div className="flex items-baseline gap-2.5 pb-2">
-        <h3 className="m-0 text-sm font-medium">How it will look</h3>
+        <Heading level={3}>How it will look</Heading>
         <Quiet>
           {rows.length < (upload.row_count ?? 0)
             ? `First ${rows.length} of ${counted(upload.row_count ?? 0, 'row')}`
             : counted(rows.length, 'row')}
         </Quiet>
       </div>
-      <div
-        tabIndex={0}
-        role="region"
-        aria-label="The first rows. Scroll sideways for all columns."
-        className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-ring"
-      >
-        <table className="w-full min-w-max border-collapse text-[13px]">
-          <thead>
-            <tr>
-              {upload.columns.map(({ column, name }) => {
-                const choice = choices[column] ?? 'string'
-                return (
-                  <th
-                    key={column}
-                    className="border-b border-line pr-5 pb-2 text-left align-top font-normal"
-                  >
-                    <span className="block font-mono text-xs">{name}</span>
-                    <select
-                      aria-label={`What ${name} is`}
-                      value={choice}
-                      onChange={(event) =>
-                        onChoice(column, event.target.value as Choice)
-                      }
-                      className="-ml-1 h-7 cursor-pointer rounded-md bg-transparent px-0.5 text-[12.5px] text-muted-foreground hover:bg-soft hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-                    >
-                      {(Object.keys(choiceNames) as Array<Choice>)
-                        .filter(
-                          (item) =>
-                            item === choice ||
-                            !['iso', 'unanswered'].includes(item),
-                        )
-                        .map((item) => (
-                          <option key={item} value={item}>
-                            {choiceNames[item]}
-                          </option>
-                        ))}
-                    </select>
-                  </th>
-                )
-              })}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, index) => (
-              <tr key={index}>
-                {upload.columns.map(({ column }) => (
-                  <td
-                    key={column}
-                    className="h-[34px] max-w-[260px] truncate border-b border-line-soft pr-5 whitespace-nowrap"
-                  >
-                    <Value
-                      text={row[column] ?? ''}
-                      choice={choices[column] ?? 'string'}
-                    />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        label="The first rows"
+        rows={rows}
+        columns={upload.columns.map(
+          ({ column, name }): Column<(typeof rows)[number]> => {
+            const choice = choices[column] ?? 'string'
+            return {
+              key: column,
+              head: (
+                <span className="flex flex-col gap-1 pt-2 pb-1.5">
+                  <span className="font-mono text-foreground">{name}</span>
+                  <Select
+                    aria-label={`What ${name} is`}
+                    size="sm"
+                    className="w-[150px]"
+                    value={choice}
+                    onValueChange={(next) => onChoice(column, next)}
+                    options={(Object.keys(choiceNames) as Array<Choice>)
+                      .filter(
+                        (item) =>
+                          item === choice ||
+                          !['iso', 'unanswered'].includes(item),
+                      )
+                      .map((item) => ({
+                        value: item,
+                        label: choiceNames[item],
+                      }))}
+                  />
+                </span>
+              ),
+              kind: ['integer', 'number'].includes(choice) ? 'number' : 'text',
+              cell: (row) => <Value text={row[column] ?? ''} choice={choice} />,
+            }
+          },
+        )}
+      />
     </section>
   )
 }
@@ -308,8 +282,7 @@ function LoadIt({
           onLoad()
         }}
       >
-        <label className="flex flex-col gap-1.5">
-          <span className="font-medium">Call the table</span>
+        <Labelled label="Call the table">
           <Input
             value={name}
             aria-invalid={wrongName !== null}
@@ -319,7 +292,7 @@ function LoadIt({
             spellCheck={false}
             onChange={(event) => onName(event.target.value)}
           />
-        </label>
+        </Labelled>
         <Quiet id="table-name-help">
           {wrongName ?? 'Short and plain is best. People will search for it.'}
         </Quiet>
@@ -329,7 +302,7 @@ function LoadIt({
         >
           {doing ? doingWords[doing] : `Load ${counted(rows, one, many)}`}
         </Button>
-        <Problem>{error}</Problem>
+        <Notice tone="bad">{error}</Notice>
         <Quiet>{saidBelow(choices, doing !== null)}</Quiet>
       </form>
     </NextCard>
@@ -388,9 +361,11 @@ export function ReadFile({ env, upload }: { env: Env; upload: CsvUpload }) {
         <PageTitle title={`phlo can’t read ${upload.filename}`}>
           Nothing was saved. Correct this in the file, then choose it again.
         </PageTitle>
-        <Problem>{upload.parse_errors[0] ?? 'The file has no rows.'}</Problem>
+        <Notice tone="bad">
+          {upload.parse_errors[0] ?? 'The file has no rows.'}
+        </Notice>
         {chooseAnother}
-        <Problem>{another.error}</Problem>
+        <Notice tone="bad">{another.error}</Notice>
       </div>
     )
   return (
@@ -433,7 +408,7 @@ export function ReadFile({ env, upload }: { env: Env; upload: CsvUpload }) {
           </Beside>
           <Beside title="Not the right file?">
             {chooseAnother}
-            <Problem>{another.error}</Problem>
+            <Notice tone="bad">{another.error}</Notice>
             <Quiet>
               CSV files up to 10 MB work here. A table can have many of them.
             </Quiet>

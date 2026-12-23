@@ -12,10 +12,14 @@ import {
   SourceHandoffPanel,
 } from '@/components/phlo/retained-evidence'
 import { archiveCsvUpload, reclaimCsvUpload } from '@/lib/data/api/uploads'
-import { ActionButton as Button } from '@/components/phlo/action-button'
+import { ActionButton } from '@/components/phlo/action-button'
 import { ReclaimAction } from '@/components/phlo/reclaim-action'
 import { ActionGroup } from '@/components/ui/action-group'
 import { Badge } from '@/components/ui/badge'
+import { Said } from '@/components/ui/notice'
+import { Heading } from '@/components/ui/heading'
+import { CheckLine } from '@/components/ui/checkbox'
+import { Fold } from '@/components/ui/fold'
 import type { UploadCandidateReview } from '@/lib/data/api/upload-candidate'
 import type { CsvUpload, CsvUploadSummary } from '@/lib/data/api/uploads'
 
@@ -39,14 +43,9 @@ export function UploadInventory({
       aria-label="Retained uploads"
       className="min-h-0 space-y-4 overflow-auto p-5"
     >
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={archived}
-          onChange={(event) => onArchived(event.target.checked)}
-        />
+      <CheckLine checked={archived} onCheckedChange={(on) => onArchived(on)}>
         Include archived uploads
-      </label>
+      </CheckLine>
       <p className="text-xs text-muted-foreground">
         {items.length} of {total} private retained files. Upload time is not
         load time. Archiving retains payloads; explicit reclamation removes only
@@ -61,12 +60,14 @@ export function UploadInventory({
             >
               <div className="flex flex-wrap items-center gap-2">
                 {upload.reclaimed_at || upload.reclaim_started_at ? (
-                  <span className="break-all text-sm">{upload.filename}</span>
+                  <span className="break-all text-[13px]">
+                    {upload.filename}
+                  </span>
                 ) : (
                   <Link
                     to="/sources"
                     search={{ env, tab: 'upload', upload: upload.upload_id }}
-                    className="break-all text-sm text-link"
+                    className="break-all text-[13px] text-link"
                   >
                     {upload.filename}
                   </Link>
@@ -85,15 +86,14 @@ export function UploadInventory({
                 Uploaded {new Date(upload.created_at).toLocaleString()} by{' '}
                 {upload.actor} · {upload.byte_count.toLocaleString()} bytes
               </p>
-              <details className="text-xs">
-                <summary className="cursor-pointer">File provenance</summary>
+              <Fold title="File provenance">
                 <p className="break-all font-mono">SHA-256 {upload.checksum}</p>
                 <p>
                   {upload.archived_at
                     ? `Archived ${new Date(upload.archived_at).toLocaleString()} by ${upload.archived_by}: ${upload.archive_reason}`
                     : 'Original bytes retained'}
                 </p>
-              </details>
+              </Fold>
               {upload.reclaimed_at || upload.reclaim_started_at ? (
                 <>
                   <p className="m-0 text-xs text-muted-foreground">
@@ -119,7 +119,7 @@ export function UploadInventory({
           ))}
         </ul>
       ) : (
-        <p className="rounded-lg border border-line p-6 text-sm text-muted-foreground">
+        <p className="rounded-lg border border-line p-6 text-[13px] text-muted-foreground">
           No retained uploads in this view.
         </p>
       )}
@@ -210,11 +210,11 @@ export function UploadRetention({
         />
       </ActionGroup>
       {upload.archived_at ? (
-        <p role="status" className="m-0 text-xs text-muted-foreground">
+        <Said>
           Archived {new Date(upload.archived_at).toLocaleString()} by{' '}
           {upload.archived_by}. {upload.archive_reason} Restore before changing
           columns or loading a candidate.
-        </p>
+        </Said>
       ) : null}
     </div>
   )
@@ -254,35 +254,31 @@ export function HistoricalUploadReview({
       aria-label="Historical candidate evidence"
       className="grid min-w-0 gap-3 rounded-lg border border-line p-4 text-xs"
     >
-      <h2 className="m-0 text-sm font-medium">Historical candidate evidence</h2>
+      <Heading level={2}>Historical candidate evidence</Heading>
       <p className="m-0 text-muted-foreground">
         Read immutable receipts, including after reference drift. Reconciliation
         verifies durable evidence only: it never retries a load or changes
         provider data.
       </p>
       <ActionGroup>
-        <Button
+        <ActionButton
           variant="outline"
           operation="v1_csv_candidate_review"
           disabled={busy}
           onClick={() => void read(false)}
         >
           Review recorded candidate
-        </Button>
-        <Button
+        </ActionButton>
+        <ActionButton
           variant="outline"
           operation="v1_csv_candidate_reconcile"
           disabled={busy}
           onClick={() => void read(true)}
         >
           Reconcile evidence
-        </Button>
+        </ActionButton>
       </ActionGroup>
-      {error ? (
-        <p role="alert" className="m-0 text-bad-text">
-          {error}
-        </p>
-      ) : null}
+      {error ? <Said tone="bad">{error}</Said> : null}
       {review ? (
         <>
           <p className="m-0 break-all font-mono">
@@ -291,19 +287,20 @@ export function HistoricalUploadReview({
           </p>
           <EvidenceStatus evidence={review.evidence} />
           {review.reconciliation ? (
-            <p role="status" className="m-0 text-muted-foreground">
+            <Said>
               Reconciliation:{' '}
               {review.reconciliation.resolution === 'verified_success'
                 ? 'verified success'
                 : 'unresolved'}
               . {review.reconciliation.reason}
-            </p>
+            </Said>
           ) : null}
           {review.preview ? (
-            <details>
-              <summary className="cursor-pointer">
-                Pinned snapshot preview · {review.preview.row_count} rows
-              </summary>
+            <Fold
+              title={
+                <>Pinned snapshot preview · {review.preview.row_count} rows</>
+              }
+            >
               <pre
                 role="region"
                 aria-label="Historical snapshot rows"
@@ -312,7 +309,7 @@ export function HistoricalUploadReview({
               >
                 {JSON.stringify(review.preview.rows, null, 2)}
               </pre>
-            </details>
+            </Fold>
           ) : (
             <p className="m-0 text-muted-foreground">
               No verified historical snapshot preview is available. No current

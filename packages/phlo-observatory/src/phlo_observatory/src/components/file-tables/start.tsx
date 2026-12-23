@@ -7,8 +7,11 @@ import { retainCsvUpload } from '@/lib/data/api/uploads'
 import { cn } from '@/lib/utils'
 import { PageTitle } from '@/components/activity/panel'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Problem, errorWords } from './path'
+import { Heading } from '@/components/ui/heading'
+import { FactGrid } from '@/components/ui/facts'
+import { Notice } from '@/components/ui/notice'
 import { PickFile } from './pick-file'
+import { errorWords } from './path'
 import type { LucideIcon } from 'lucide-react'
 import type { Env } from '@/lib/data/types'
 
@@ -43,7 +46,9 @@ function Way({
       >
         <Icon className="size-4" />
       </span>
-      <h3 className="m-0 pt-1 text-sm font-medium">{title}</h3>
+      <Heading level={3} className="pt-1">
+        {title}
+      </Heading>
       <p className="m-0 pb-1.5 text-[13px] leading-normal text-text-2">
         {says}
       </p>
@@ -185,9 +190,9 @@ export function Start({
           </Button>
         </Way>
       </div>
-      <Problem>{start.error}</Problem>
+      <Notice tone="bad">{start.error}</Notice>
       <section className="flex flex-col gap-4">
-        <h3 className="m-0 text-sm font-medium">From a file to an answer</h3>
+        <Heading level={3}>From a file to an answer</Heading>
         <ol className="m-0 grid list-none gap-5 p-0 sm:grid-cols-2 lg:grid-cols-4">
           {journey.map(({ title, says }, index) => (
             <li key={title} className="flex flex-col gap-1 text-[13px]">
@@ -209,15 +214,11 @@ export function Start({
         </ol>
       </section>
       <section className="flex flex-col gap-3.5 rounded-xl bg-sunken p-5">
-        <h3 className="m-0 text-sm font-medium">Words you’ll see</h3>
-        <dl className="m-0 grid gap-5 text-[13px] sm:grid-cols-2 lg:grid-cols-4">
-          {glossary.map(([word, meaning]) => (
-            <div key={word}>
-              <dt className="font-medium">{word}</dt>
-              <dd className="m-0 leading-normal text-text-3">{meaning}</dd>
-            </div>
-          ))}
-        </dl>
+        <Heading level={3}>Words you’ll see</Heading>
+        <FactGrid
+          className="sm:grid-cols-2 lg:grid-cols-4"
+          items={glossary.map(([word, meaning]) => [word, meaning] as const)}
+        />
       </section>
     </div>
   )

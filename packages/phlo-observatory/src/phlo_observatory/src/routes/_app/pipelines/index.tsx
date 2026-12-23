@@ -6,14 +6,10 @@ import {
   getRouteApi,
   useRouter,
 } from '@tanstack/react-router'
-import {
-  ChevronRightIcon,
-  SearchIcon,
-  SlidersHorizontalIcon,
-} from 'lucide-react'
+import { ChevronRightIcon, SlidersHorizontalIcon } from 'lucide-react'
 import { CompactPipelines } from '@/components/pipelines/compact'
 import { getPipelineList } from '@/lib/data/api/pipelines'
-import { Eyebrow, PageHeader } from '@/components/phlo/page'
+import { PageHeader } from '@/components/phlo/page'
 import {
   Facet,
   HealthMix,
@@ -21,7 +17,6 @@ import {
   pipelineSearchSchema,
   runColor,
 } from '@/components/pipelines/bits'
-import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/toggle-group'
@@ -33,6 +28,10 @@ import {
   pipelineGroupName,
   pipelineMatches,
 } from '@/components/pipelines/evidence'
+import { DataTable } from '@/components/ui/table'
+import { SideList } from '@/components/ui/side'
+import { SearchInput } from '@/components/ui/input'
+import type { Column } from '@/components/ui/table'
 import type { ApiRun } from '@/lib/data/api/pipelines'
 
 export { observedRunState } from '@/components/pipelines/evidence'
@@ -51,8 +50,6 @@ type ObservedJob = Job & {
   latest?: ApiRun
   failing: boolean
 }
-const rowGrid =
-  'grid grid-cols-[14px_minmax(0,1.3fr)_110px_minmax(0,1.3fr)_148px_92px_110px] items-center gap-x-3 px-4'
 
 const runStates = {
   failed: { label: 'Failed', tone: 'bad' },
@@ -230,9 +227,8 @@ function PipelinesPage() {
           </FacetItem>
         ))}
       </Facet>
-      <button
-        type="button"
-        className="min-h-10 self-start px-1.5 text-sm text-link"
+      <Button
+        variant="link"
         onClick={() =>
           void navigate({
             search: {
@@ -247,30 +243,21 @@ function PipelinesPage() {
             replace: true,
           })
         }
+        className="self-start px-1.5"
       >
         Clear filters
-      </button>
+      </Button>
     </>
   )
   const searchBox = (id: string, className?: string) => (
-    <label
-      htmlFor={id}
-      className={cn(
-        'flex h-8 items-center gap-2 rounded-lg border border-border bg-raised px-2.5 text-muted-foreground focus-within:border-primary',
-        className,
-      )}
-    >
-      <SearchIcon className="size-3.5" />
-      <span className="sr-only">Find a job</span>
-      <input
-        id={id}
-        type="search"
-        value={q}
-        onChange={(event) => setQuery(event.target.value)}
-        placeholder="Find a job"
-        className="min-w-0 flex-1 border-0 bg-transparent text-[13.5px] text-foreground outline-none placeholder:text-faint"
-      />
-    </label>
+    <SearchInput
+      id={id}
+      value={q}
+      onChange={(event) => setQuery(event.target.value)}
+      placeholder="Find a job"
+      aria-label="Find a job"
+      className={className}
+    />
   )
   return (
     <>
@@ -348,172 +335,62 @@ function PipelinesPage() {
           <div className="flex shrink-0 flex-col gap-3 border-b border-line px-4 py-3 lg:hidden">
             <div className="flex gap-2">
               {searchBox('job-search-mobile', 'h-10 flex-1')}
-              <button
-                type="button"
+              <Button
+                variant="outline"
+                size="lg"
                 aria-expanded={filtersOpen}
                 onClick={() => setFiltersOpen((v) => !v)}
-                className="flex h-10 items-center gap-2 rounded-lg border border-border px-3 text-[13.5px]"
               >
                 <SlidersHorizontalIcon className="size-3.5" /> Filters
-              </button>
+              </Button>
             </div>
             {filtersOpen ? (
               <div className="grid gap-4 sm:grid-cols-2">{facets}</div>
             ) : null}
           </div>
           <div className="flex min-h-0 flex-1">
-            <aside
+            <SideList
+              hides
               aria-label="Filters"
-              className="hidden w-[216px] shrink-0 flex-col gap-[18px] overflow-y-auto border-r border-line px-2.5 py-3.5 lg:flex"
+              className="lg:w-[216px] lg:flex flex-col gap-[18px]"
             >
               {facets}
-            </aside>
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-4 md:hidden">
-              <Card className="gap-2.5 p-3.5">
-                <div className="text-[14.5px] font-medium">
-                  {jobs.length} jobs ·{' '}
-                  <span className="text-bad-text">
-                    {attention.length} need attention
-                  </span>
-                </div>
-                <div className="text-[12.5px] text-muted-foreground">
-                  Latest run states from paginated environment-scoped history.
-                </div>
-              </Card>
-              <MobileSection
-                title={`Needs attention · ${attention.length}`}
-                jobs={attention}
-                env={env}
-              />
-              {grouped.map((group) => (
-                <MobileSection
-                  key={group.name}
-                  title={`${group.name} · ${group.jobs.length}`}
-                  jobs={group.jobs}
-                  env={env}
-                  expanded={open.has(group.name)}
-                  onToggle={() => toggleGroup(group.name)}
-                />
-              ))}
-            </div>
+            </SideList>
             <section
               aria-label="Jobs"
-              className="hidden min-h-0 min-w-0 flex-1 flex-col overflow-y-auto md:flex"
+              className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 lg:p-5"
             >
-              <div
-                className={cn(
-                  rowGrid,
-                  'sticky top-0 z-10 h-8 border-b border-line-soft bg-raised text-xs text-muted-foreground',
-                )}
-              >
-                <span />
-                <span>Job</span>
-                <span>Domain</span>
-                <span>Why it's here</span>
-                <span>Last 24 observed</span>
-                <span className="text-right">Last run</span>
-                <span>Owner</span>
-              </div>
-              {attention.length ? (
-                <>
-                  <div className="flex items-center gap-2.5 px-4 pt-2.5 pb-2">
-                    <h2 className="text-[13.5px] font-medium">
-                      Needs attention
-                    </h2>
-                    <span className="text-[13px] text-muted-foreground">
-                      {attention.length} jobs, pinned to the top
-                    </span>
-                  </div>
-                  {attention.map((job) => (
-                    <JobRow key={job.id} job={job} env={env} />
-                  ))}
-                </>
-              ) : null}
-              {grouped.length ? (
-                <>
-                  <div className="flex items-center gap-2.5 px-4 pt-3.5 pb-1.5">
-                    <h2 className="text-[13.5px] font-medium">
-                      Other observed jobs
-                    </h2>
-                    <span className="text-[13px] text-muted-foreground">
-                      Grouped by {by}; missing history remains unknown
-                    </span>
-                  </div>
-                  {grouped.map((group) => {
-                    const expanded = open.has(group.name)
-                    return (
-                      <div key={group.name}>
-                        <button
-                          type="button"
-                          aria-expanded={expanded}
-                          onClick={() => toggleGroup(group.name)}
-                          className={cn(
-                            rowGrid,
-                            'h-[38px] w-full border-b border-line-soft text-left text-[13.5px] hover:bg-raised',
-                            expanded && 'bg-raised',
-                          )}
-                        >
-                          <ChevronRightIcon
-                            className={cn(
-                              'size-3 text-faint transition-transform',
-                              expanded && 'rotate-90',
-                            )}
-                          />
-                          <span className="truncate font-medium">
-                            {group.name}
-                          </span>
-                          <span className="text-muted-foreground">
-                            {group.jobs.length} jobs
-                          </span>
-                          <span className="truncate text-muted-foreground">
-                            Status from latest observed run
-                          </span>
-                          <GroupRuns jobs={group.jobs} />
-                          <span className="text-right font-mono text-xs text-muted-foreground">
-                            {group.jobs
-                              .flatMap((job) =>
-                                job.latest ? [job.latest.created_at] : [],
-                              )
-                              .sort()
-                              .at(-1)
-                              ?.slice(11, 16) ?? 'Unknown'}
-                          </span>
-                          <span
-                            className="truncate text-muted-foreground"
-                            title={[
-                              ...new Set(
-                                group.jobs.flatMap((job) => job.owners),
-                              ),
-                            ].join(' · ')}
-                          >
-                            {[
-                              ...new Set(
-                                group.jobs.flatMap((job) => job.owners),
-                              ),
-                            ].join(' · ') || 'Unknown owner'}
-                          </span>
-                        </button>
-                        {expanded ? (
-                          <div className="bg-sunken">
-                            {group.jobs.map((job) => (
-                              <JobRow key={job.id} job={job} env={env} />
-                            ))}
-                          </div>
-                        ) : null}
-                      </div>
-                    )
-                  })}
-                </>
-              ) : null}
-              {!visible.length ? (
-                <div className="p-6 text-sm text-muted-foreground">
-                  No jobs match these filters.
-                </div>
-              ) : null}
-              <div className="mt-auto flex min-h-11 items-center border-t border-line px-4 text-[13px] text-muted-foreground">
-                Showing {visible.length} of {jobs.length} · {runs.length}{' '}
-                environment-scoped runs
-              </div>
+              <DataTable
+                label="Jobs"
+                stacks
+                rowKey={(job) => job.id}
+                columns={jobColumns(env)}
+                groups={[
+                  ...(attention.length
+                    ? [
+                        {
+                          key: 'attention',
+                          title: `Need attention · ${attention.length}`,
+                          rows: attention,
+                        },
+                      ]
+                    : []),
+                  ...grouped.map((group) => ({
+                    key: `group:${group.name}`,
+                    title: (
+                      <GroupToggle
+                        name={group.name}
+                        jobs={group.jobs}
+                        expanded={open.has(group.name)}
+                        onToggle={() => toggleGroup(group.name)}
+                      />
+                    ),
+                    rows: open.has(group.name) ? group.jobs : [],
+                  })),
+                ]}
+                empty="No jobs match these filters."
+                footer={`Showing ${visible.length} of ${jobs.length} · ${runs.length} environment-scoped runs`}
+              />
             </section>
           </div>
         </>
@@ -522,66 +399,113 @@ function PipelinesPage() {
   )
 }
 
-function JobRow({
-  job,
-  env,
+type PipelineEnv = Awaited<ReturnType<typeof getPipelineList>>['env']
+
+const jobColumns = (env: PipelineEnv): Array<Column<ObservedJob>> => [
+  {
+    key: 'job',
+    head: 'Job',
+    kind: 'code',
+    title: (job) => job.id,
+    className: 'max-lg:flex-1',
+    cell: (job) => (
+      <span className="flex min-w-0 items-center gap-2.5">
+        <Dot tone={runStates[observedRunState(job.latest)].tone} />
+        <Link
+          to="/pipelines/$jobName"
+          params={{ jobName: job.id }}
+          search={(previous) => ({ ...previous, env, run: undefined })}
+          className="min-w-0 truncate text-foreground"
+        >
+          {formatJobLabel(job.id)}
+        </Link>
+      </span>
+    ),
+  },
+  {
+    key: 'domain',
+    head: 'Domain',
+    width: '120px',
+    className: 'text-muted-foreground',
+    cell: (job) => job.domain ?? 'Unknown domain',
+  },
+  {
+    key: 'state',
+    head: 'Last result',
+    width: '130px',
+    className: (job) =>
+      job.failing ? 'text-bad-text' : 'text-muted-foreground',
+    cell: (job) => runStates[observedRunState(job.latest)].label,
+  },
+  {
+    key: 'runs',
+    head: 'Last 24 observed',
+    width: '266px',
+    phone: 'line',
+    cell: (job) => <RunCells job={job} env={env} />,
+  },
+  {
+    key: 'last',
+    head: 'Last run',
+    width: '104px',
+    kind: 'number',
+    phone: 'hide',
+    className: 'text-muted-foreground',
+    title: (job) => job.latest?.created_at,
+    cell: (job) =>
+      job.latest
+        ? `${new Date(job.latest.created_at).toLocaleTimeString('en-GB', {
+            hour: '2-digit',
+            minute: '2-digit',
+            timeZone: 'UTC',
+          })} UTC`
+        : 'Unknown',
+  },
+  {
+    key: 'owner',
+    head: 'Owner',
+    width: '130px',
+    phone: 'hide',
+    className: 'text-muted-foreground',
+    title: (job) => job.owners.join(' · '),
+    cell: (job) => job.owners.join(' · ') || 'Unknown owner',
+  },
+]
+
+function GroupToggle({
+  name,
+  jobs,
+  expanded,
+  onToggle,
 }: {
-  job: ObservedJob
-  env: Awaited<ReturnType<typeof getPipelineList>>['env']
+  name: string
+  jobs: Array<ObservedJob>
+  expanded: boolean
+  onToggle: () => void
 }) {
   return (
-    <div
-      className={cn(
-        rowGrid,
-        'h-[30px] border-b border-line-soft text-[13px] hover:bg-raised',
-      )}
+    <Button
+      variant="bare"
+      aria-expanded={expanded}
+      onClick={onToggle}
+      className="w-full gap-2.5"
     >
-      <Dot tone={runStates[observedRunState(job.latest)].tone} />
-      <Link
-        to="/pipelines/$jobName"
-        params={{ jobName: job.id }}
-        search={(previous) => ({ ...previous, env, run: undefined })}
-        title={job.id}
-        className="truncate font-mono text-[12.5px] text-foreground"
-      >
-        {formatJobLabel(job.id)}
-      </Link>
-      <span className="truncate text-muted-foreground">
-        {job.domain ?? 'Unknown domain'}
+      <ChevronRightIcon
+        aria-hidden
+        className={cn(
+          'size-3 shrink-0 text-faint transition-transform',
+          expanded && 'rotate-90',
+        )}
+      />
+      <span className="truncate text-[13px] text-foreground">{name}</span>
+      <span>{jobs.length} jobs</span>
+      <span className="ml-auto">
+        <GroupRuns jobs={jobs} />
       </span>
-      <span
-        className={
-          job.failing
-            ? 'truncate text-bad-text'
-            : 'truncate text-muted-foreground'
-        }
-      >
-        {job.latest
-          ? `Latest observed: ${job.latest.status}`
-          : 'No run observed — status unknown'}
-      </span>
-      <RunCells job={job} env={env} />
-      <span
-        className="truncate text-right text-xs text-muted-foreground"
-        title={job.latest?.created_at}
-      >
-        {job.latest
-          ? `${new Date(job.latest.created_at).toLocaleTimeString('en-GB', {
-              hour: '2-digit',
-              minute: '2-digit',
-              timeZone: 'UTC',
-            })} UTC`
-          : 'Unknown'}
-      </span>
-      <span
-        className="truncate text-muted-foreground"
-        title={job.owners.join(' · ')}
-      >
-        {job.owners.join(' · ') || 'Unknown owner'}
-      </span>
-    </div>
+    </Button>
   )
 }
+
 function RunCells({
   job,
   env,
@@ -618,81 +542,6 @@ function GroupRuns({ jobs }: { jobs: Array<ObservedJob> }) {
         />
       ))}
     </span>
-  )
-}
-function MobileSection({
-  title,
-  jobs,
-  env,
-  expanded = true,
-  onToggle,
-}: {
-  title: string
-  jobs: Array<ObservedJob>
-  env: Awaited<ReturnType<typeof getPipelineList>>['env']
-  expanded?: boolean
-  onToggle?: () => void
-}) {
-  if (!jobs.length) return null
-  return (
-    <section className="flex shrink-0 flex-col gap-2">
-      {!onToggle ? <Eyebrow>{title}</Eyebrow> : null}
-      <Card className="overflow-hidden">
-        {onToggle ? (
-          <button
-            type="button"
-            aria-expanded={expanded}
-            onClick={onToggle}
-            className={cn(
-              'flex min-h-14 w-full cursor-pointer items-center gap-2.5 py-2 pr-3.5 pl-2.5 text-left',
-              expanded && 'bg-raised',
-            )}
-          >
-            <ChevronRightIcon
-              className={cn(
-                'size-3.5 shrink-0 text-faint transition-transform',
-                expanded && 'rotate-90',
-              )}
-              aria-hidden
-            />
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="truncate text-[14.5px] font-medium">
-                {title}
-              </span>
-              <span className="text-[12.5px] text-muted-foreground">
-                Latest observed runs
-              </span>
-            </span>
-            <GroupRuns jobs={jobs} />
-          </button>
-        ) : null}
-        {expanded
-          ? jobs.map((job) => (
-              <Link
-                key={job.id}
-                to="/pipelines/$jobName"
-                params={{ jobName: job.id }}
-                search={(previous) => ({ ...previous, env, run: undefined })}
-                className="flex items-start gap-2.5 border-b border-line-soft px-3.5 py-3 text-foreground last:border-0"
-              >
-                <Dot
-                  tone={runStates[observedRunState(job.latest)].tone}
-                  className="mt-1.5"
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-mono text-[13px]">
-                    {job.id}
-                  </span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {job.domain ?? 'Unknown domain'} ·{' '}
-                    {job.latest?.status ?? 'Unknown'}
-                  </span>
-                </span>
-              </Link>
-            ))
-          : null}
-      </Card>
-    </section>
   )
 }
 function FacetItem({

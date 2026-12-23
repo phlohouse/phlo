@@ -3,10 +3,13 @@ import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { getActivityRuns } from '@/lib/data/api/activity'
 import { clock, day, span } from '@/lib/time'
-import { cn } from '@/lib/utils'
 import { counted, listed, number, tableName, teamName } from '@/lib/words'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { DataTable, rowLinkClass } from '@/components/ui/table'
+import { cn } from '@/lib/utils'
+import { Said } from '@/components/ui/notice'
+import type { Column } from '@/components/ui/table'
 import type { ActivityRun, RunState } from '@/lib/data/api/activity'
 import type { Env } from '@/lib/data/types'
 
@@ -40,61 +43,62 @@ export function runName(run: {
     : run.job_id
 }
 
-const columns =
-  'lg:grid lg:grid-cols-[92px_minmax(0,1.3fr)_minmax(0,1fr)_120px_90px] lg:items-center lg:gap-4'
-
-function RunRow({
-  run,
-  env,
-  zone,
-}: {
-  run: ActivityRun
-  env: Env
-  zone: string
-}) {
-  return (
-    <li>
+const runColumns = (env: Env, zone: string): Array<Column<ActivityRun>> => [
+  {
+    key: 'result',
+    head: 'Result',
+    width: '104px',
+    cell: (run) => <StateBadge state={run.state} />,
+  },
+  {
+    key: 'tables',
+    head: 'Tables',
+    title: (run) => run.tables.join(', '),
+    className: 'max-lg:flex-1',
+    cell: (run) => (
       <Link
         to="/runs/$runId"
         params={{ runId: run.run_id }}
         search={{ env }}
-        className={cn(
-          'flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line-soft px-4 py-2.5 text-[13px] text-foreground hover:bg-soft lg:h-11 lg:py-0',
-          columns,
-        )}
+        className={cn(rowLinkClass, 'font-medium')}
       >
-        <StateBadge state={run.state} />
-        <span
-          className="min-w-0 truncate font-medium"
-          title={run.tables.join(', ')}
-        >
-          {runName(run)}
-          {run.partition ? (
-            <span className="font-normal text-muted-foreground">
-              {' '}
-              for {run.partition}
-            </span>
-          ) : null}
-        </span>
-        <span
-          className={cn(
-            'w-full min-w-0 truncate lg:w-auto',
-            run.reason ? 'text-bad-text' : 'text-muted-foreground',
-          )}
-          title={run.reason ?? undefined}
-        >
-          {run.reason ?? run.teams.map(teamName).join(', ')}
-        </span>
-        <span className="text-muted-foreground tabular-nums">
-          {day(run.created_at, zone)}, {clock(run.created_at, zone)}
-        </span>
-        <span className="text-right text-muted-foreground tabular-nums">
-          {run.duration_seconds === null ? '' : span(run.duration_seconds)}
-        </span>
+        {runName(run)}
+        {run.partition ? (
+          <span className="font-normal text-muted-foreground">
+            {' '}
+            for {run.partition}
+          </span>
+        ) : null}
       </Link>
-    </li>
-  )
-}
+    ),
+  },
+  {
+    key: 'why',
+    head: 'Team, or why it failed',
+    phone: 'line',
+    title: (run) => run.reason ?? undefined,
+    className: (run) =>
+      run.reason ? 'text-bad-text' : 'text-muted-foreground',
+    cell: (run) => run.reason ?? run.teams.map(teamName).join(', '),
+  },
+  {
+    key: 'at',
+    head: 'Asked for',
+    width: '132px',
+    className: 'text-muted-foreground tabular-nums',
+    cell: (run) =>
+      `${day(run.created_at, zone)}, ${clock(run.created_at, zone)}`,
+  },
+  {
+    key: 'took',
+    head: 'Took',
+    width: '90px',
+    kind: 'number',
+    className: 'text-muted-foreground',
+    cell: (run) =>
+      run.duration_seconds === null ? '' : span(run.duration_seconds),
+  },
+]
 
 export type RunsQuery = Parameters<typeof getActivityRuns>[0]['data']
 
@@ -142,54 +146,40 @@ export function RunList({
       })
     }
   }
-  if (!items.length)
-    return (
-      <p className="m-0 border-t border-line px-4 py-6 text-center text-[13px] text-muted-foreground">
-        No runs match.
-      </p>
-    )
   return (
-    <>
-      <div
-        aria-hidden
-        className={cn(
-          'hidden h-8 border-t border-line px-4 text-xs text-muted-foreground',
-          columns,
-        )}
-      >
-        <span>Result</span>
-        <span>Tables</span>
-        <span>Team, or why it failed</span>
-        <span>Asked for</span>
-        <span className="text-right">Took</span>
-      </div>
-      <ul className="m-0 list-none p-0">
-        {items.map((run) => (
-          <RunRow key={run.run_id} run={run} env={query.env} zone={zone} />
-        ))}
-      </ul>
-      <div className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3 text-[12.5px] text-muted-foreground">
-        <span aria-live="polite">
-          {items.length < first.total
-            ? `${number(items.length)} of ${counted(first.total, 'run')}`
-            : counted(first.total, 'run')}
-        </span>
-        {next ? (
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={state.busy}
-            onClick={() => void read()}
-          >
-            {state.busy ? 'Reading…' : 'Show more'}
-          </Button>
-        ) : null}
-        {state.error ? (
-          <span role="alert" className="text-bad-text">
-            {state.error}
+    <DataTable
+      label="Runs"
+      frameless
+      stacks
+      className="border-t border-line"
+      rows={items}
+      rowKey={(run) => run.run_id}
+      columns={runColumns(query.env, zone)}
+      empty="No runs match."
+      footer={
+        <>
+          <span aria-live="polite">
+            {items.length < first.total
+              ? `${number(items.length)} of ${counted(first.total, 'run')}`
+              : counted(first.total, 'run')}
           </span>
-        ) : null}
-      </div>
-    </>
+          {next ? (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={state.busy}
+              onClick={() => void read()}
+            >
+              {state.busy ? 'Reading…' : 'Show more'}
+            </Button>
+          ) : null}
+          {state.error ? (
+            <Said tone="bad" as="span">
+              {state.error}
+            </Said>
+          ) : null}
+        </>
+      }
+    />
   )
 }

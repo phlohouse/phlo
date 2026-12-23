@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { SearchIcon } from 'lucide-react'
 import { NotificationsButton } from '@/components/notifications/inbox'
 import { cn } from '@/lib/utils'
+import { Button } from '@/components/ui/button'
 import { pageKey } from './nav-items'
 import { BrandMark, EnvSwitcher, NavPageLink, useCurrentPage } from './sidebar'
 import { ThemeToggleButton } from './theme-switch'
@@ -25,14 +26,15 @@ export function MobileTopBar({ env }: { env: Env }) {
         <BrandMark className="size-7" />
       </Link>
       <EnvSwitcher env={env} compact />
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="icon"
         onClick={() => setOpen(true)}
         aria-label="Search or do"
-        className="ml-auto inline-flex size-11 cursor-pointer items-center justify-center rounded-lg text-text-3 hover:bg-soft"
+        className="ml-auto size-11"
       >
         <SearchIcon className="size-[18px]" />
-      </button>
+      </Button>
       <NotificationsButton key={env} env={env} />
       <ThemeToggleButton />
     </header>
