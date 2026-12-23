@@ -18,6 +18,7 @@ import { Route as AppDatasetsRouteImport } from './routes/_app/datasets'
 import { Route as AppLogsRouteImport } from './routes/_app/logs'
 import { Route as AppMapRouteImport } from './routes/_app/map'
 import { Route as AppMetricsRouteImport } from './routes/_app/metrics'
+import { Route as AppModelsRouteImport } from './routes/_app/models'
 import { Route as AppNotebooksRouteImport } from './routes/_app/notebooks'
 import { Route as AppQueryRouteImport } from './routes/_app/query'
 import { Route as AppReportsRouteImport } from './routes/_app/reports'
@@ -25,9 +26,10 @@ import { Route as AppServicesRouteImport } from './routes/_app/services'
 import { Route as AppSourcesRouteImport } from './routes/_app/sources'
 import { Route as AppStagingRouteImport } from './routes/_app/staging'
 import { Route as AppStatesRouteImport } from './routes/_app/states'
-import { Route as AppTransformRouteImport } from './routes/_app/transform'
 import { Route as AppAssetsIndexRouteImport } from './routes/_app/assets/index'
 import { Route as AppAssetsAssetIdRouteImport } from './routes/_app/assets/$assetId'
+import { Route as AppChangesIndexRouteImport } from './routes/_app/changes/index'
+import { Route as AppChangesChangeIdRouteImport } from './routes/_app/changes/$changeId'
 import { Route as AppDataProductsIndexRouteImport } from './routes/_app/data-products/index'
 import { Route as AppDataProductsProductIdRouteImport } from './routes/_app/data-products/$productId'
 import { Route as AppExtensionsNameRouteImport } from './routes/_app/extensions.$name'
@@ -93,6 +95,11 @@ const AppMetricsRoute = AppMetricsRouteImport.update({
   path: '/metrics',
   getParentRoute: () => AppRoute,
 } as any)
+const AppModelsRoute = AppModelsRouteImport.update({
+  id: '/models',
+  path: '/models',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppNotebooksRoute = AppNotebooksRouteImport.update({
   id: '/notebooks',
   path: '/notebooks',
@@ -128,11 +135,6 @@ const AppStatesRoute = AppStatesRouteImport.update({
   path: '/states',
   getParentRoute: () => AppRoute,
 } as any)
-const AppTransformRoute = AppTransformRouteImport.update({
-  id: '/transform',
-  path: '/transform',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppAssetsIndexRoute = AppAssetsIndexRouteImport.update({
   id: '/assets/',
   path: '/assets/',
@@ -141,6 +143,16 @@ const AppAssetsIndexRoute = AppAssetsIndexRouteImport.update({
 const AppAssetsAssetIdRoute = AppAssetsAssetIdRouteImport.update({
   id: '/assets/$assetId',
   path: '/assets/$assetId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppChangesIndexRoute = AppChangesIndexRouteImport.update({
+  id: '/changes/',
+  path: '/changes/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppChangesChangeIdRoute = AppChangesChangeIdRouteImport.update({
+  id: '/changes/$changeId',
+  path: '/changes/$changeId',
   getParentRoute: () => AppRoute,
 } as any)
 const AppDataProductsIndexRoute = AppDataProductsIndexRouteImport.update({
@@ -255,6 +267,7 @@ export interface FileRoutesByFullPath {
   '/logs': typeof AppLogsRoute
   '/map': typeof AppMapRoute
   '/metrics': typeof AppMetricsRoute
+  '/models': typeof AppModelsRoute
   '/notebooks': typeof AppNotebooksRoute
   '/query': typeof AppQueryRoute
   '/reports': typeof AppReportsRoute
@@ -262,8 +275,8 @@ export interface FileRoutesByFullPath {
   '/sources': typeof AppSourcesRoute
   '/staging': typeof AppStagingRoute
   '/states': typeof AppStatesRoute
-  '/transform': typeof AppTransformRoute
   '/assets/$assetId': typeof AppAssetsAssetIdRoute
+  '/changes/$changeId': typeof AppChangesChangeIdRoute
   '/data-products/$productId': typeof AppDataProductsProductIdRoute
   '/extensions/$name': typeof AppExtensionsNameRoute
   '/file-tables/new': typeof AppFileTablesNewRoute
@@ -274,6 +287,7 @@ export interface FileRoutesByFullPath {
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/settings/members': typeof AppSettingsMembersRoute
   '/assets/': typeof AppAssetsIndexRoute
+  '/changes/': typeof AppChangesIndexRoute
   '/data-products/': typeof AppDataProductsIndexRoute
   '/incidents/': typeof AppIncidentsIndexRoute
   '/pipelines/': typeof AppPipelinesIndexRoute
@@ -294,6 +308,7 @@ export interface FileRoutesByTo {
   '/logs': typeof AppLogsRoute
   '/map': typeof AppMapRoute
   '/metrics': typeof AppMetricsRoute
+  '/models': typeof AppModelsRoute
   '/notebooks': typeof AppNotebooksRoute
   '/query': typeof AppQueryRoute
   '/reports': typeof AppReportsRoute
@@ -301,9 +316,9 @@ export interface FileRoutesByTo {
   '/sources': typeof AppSourcesRoute
   '/staging': typeof AppStagingRoute
   '/states': typeof AppStatesRoute
-  '/transform': typeof AppTransformRoute
   '/': typeof AppIndexRoute
   '/assets/$assetId': typeof AppAssetsAssetIdRoute
+  '/changes/$changeId': typeof AppChangesChangeIdRoute
   '/data-products/$productId': typeof AppDataProductsProductIdRoute
   '/extensions/$name': typeof AppExtensionsNameRoute
   '/file-tables/new': typeof AppFileTablesNewRoute
@@ -314,6 +329,7 @@ export interface FileRoutesByTo {
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/settings/members': typeof AppSettingsMembersRoute
   '/assets': typeof AppAssetsIndexRoute
+  '/changes': typeof AppChangesIndexRoute
   '/data-products': typeof AppDataProductsIndexRoute
   '/incidents': typeof AppIncidentsIndexRoute
   '/pipelines': typeof AppPipelinesIndexRoute
@@ -336,6 +352,7 @@ export interface FileRoutesById {
   '/_app/logs': typeof AppLogsRoute
   '/_app/map': typeof AppMapRoute
   '/_app/metrics': typeof AppMetricsRoute
+  '/_app/models': typeof AppModelsRoute
   '/_app/notebooks': typeof AppNotebooksRoute
   '/_app/query': typeof AppQueryRoute
   '/_app/reports': typeof AppReportsRoute
@@ -343,9 +360,9 @@ export interface FileRoutesById {
   '/_app/sources': typeof AppSourcesRoute
   '/_app/staging': typeof AppStagingRoute
   '/_app/states': typeof AppStatesRoute
-  '/_app/transform': typeof AppTransformRoute
   '/_app/': typeof AppIndexRoute
   '/_app/assets/$assetId': typeof AppAssetsAssetIdRoute
+  '/_app/changes/$changeId': typeof AppChangesChangeIdRoute
   '/_app/data-products/$productId': typeof AppDataProductsProductIdRoute
   '/_app/extensions/$name': typeof AppExtensionsNameRoute
   '/_app/file-tables/new': typeof AppFileTablesNewRoute
@@ -356,6 +373,7 @@ export interface FileRoutesById {
   '/_app/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/_app/settings/members': typeof AppSettingsMembersRoute
   '/_app/assets/': typeof AppAssetsIndexRoute
+  '/_app/changes/': typeof AppChangesIndexRoute
   '/_app/data-products/': typeof AppDataProductsIndexRoute
   '/_app/incidents/': typeof AppIncidentsIndexRoute
   '/_app/pipelines/': typeof AppPipelinesIndexRoute
@@ -379,6 +397,7 @@ export interface FileRouteTypes {
     | '/logs'
     | '/map'
     | '/metrics'
+    | '/models'
     | '/notebooks'
     | '/query'
     | '/reports'
@@ -386,8 +405,8 @@ export interface FileRouteTypes {
     | '/sources'
     | '/staging'
     | '/states'
-    | '/transform'
     | '/assets/$assetId'
+    | '/changes/$changeId'
     | '/data-products/$productId'
     | '/extensions/$name'
     | '/file-tables/new'
@@ -398,6 +417,7 @@ export interface FileRouteTypes {
     | '/settings/audit-log'
     | '/settings/members'
     | '/assets/'
+    | '/changes/'
     | '/data-products/'
     | '/incidents/'
     | '/pipelines/'
@@ -418,6 +438,7 @@ export interface FileRouteTypes {
     | '/logs'
     | '/map'
     | '/metrics'
+    | '/models'
     | '/notebooks'
     | '/query'
     | '/reports'
@@ -425,9 +446,9 @@ export interface FileRouteTypes {
     | '/sources'
     | '/staging'
     | '/states'
-    | '/transform'
     | '/'
     | '/assets/$assetId'
+    | '/changes/$changeId'
     | '/data-products/$productId'
     | '/extensions/$name'
     | '/file-tables/new'
@@ -438,6 +459,7 @@ export interface FileRouteTypes {
     | '/settings/audit-log'
     | '/settings/members'
     | '/assets'
+    | '/changes'
     | '/data-products'
     | '/incidents'
     | '/pipelines'
@@ -459,6 +481,7 @@ export interface FileRouteTypes {
     | '/_app/logs'
     | '/_app/map'
     | '/_app/metrics'
+    | '/_app/models'
     | '/_app/notebooks'
     | '/_app/query'
     | '/_app/reports'
@@ -466,9 +489,9 @@ export interface FileRouteTypes {
     | '/_app/sources'
     | '/_app/staging'
     | '/_app/states'
-    | '/_app/transform'
     | '/_app/'
     | '/_app/assets/$assetId'
+    | '/_app/changes/$changeId'
     | '/_app/data-products/$productId'
     | '/_app/extensions/$name'
     | '/_app/file-tables/new'
@@ -479,6 +502,7 @@ export interface FileRouteTypes {
     | '/_app/settings/audit-log'
     | '/_app/settings/members'
     | '/_app/assets/'
+    | '/_app/changes/'
     | '/_app/data-products/'
     | '/_app/incidents/'
     | '/_app/pipelines/'
@@ -562,6 +586,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMetricsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/models': {
+      id: '/_app/models'
+      path: '/models'
+      fullPath: '/models'
+      preLoaderRoute: typeof AppModelsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/notebooks': {
       id: '/_app/notebooks'
       path: '/notebooks'
@@ -611,13 +642,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStatesRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/transform': {
-      id: '/_app/transform'
-      path: '/transform'
-      fullPath: '/transform'
-      preLoaderRoute: typeof AppTransformRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/assets/': {
       id: '/_app/assets/'
       path: '/assets'
@@ -630,6 +654,20 @@ declare module '@tanstack/react-router' {
       path: '/assets/$assetId'
       fullPath: '/assets/$assetId'
       preLoaderRoute: typeof AppAssetsAssetIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/changes/': {
+      id: '/_app/changes/'
+      path: '/changes'
+      fullPath: '/changes/'
+      preLoaderRoute: typeof AppChangesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/changes/$changeId': {
+      id: '/_app/changes/$changeId'
+      path: '/changes/$changeId'
+      fullPath: '/changes/$changeId'
+      preLoaderRoute: typeof AppChangesChangeIdRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/data-products/': {
@@ -782,6 +820,7 @@ interface AppRouteChildren {
   AppLogsRoute: typeof AppLogsRoute
   AppMapRoute: typeof AppMapRoute
   AppMetricsRoute: typeof AppMetricsRoute
+  AppModelsRoute: typeof AppModelsRoute
   AppNotebooksRoute: typeof AppNotebooksRoute
   AppQueryRoute: typeof AppQueryRoute
   AppReportsRoute: typeof AppReportsRoute
@@ -789,9 +828,9 @@ interface AppRouteChildren {
   AppSourcesRoute: typeof AppSourcesRoute
   AppStagingRoute: typeof AppStagingRoute
   AppStatesRoute: typeof AppStatesRoute
-  AppTransformRoute: typeof AppTransformRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAssetsAssetIdRoute: typeof AppAssetsAssetIdRoute
+  AppChangesChangeIdRoute: typeof AppChangesChangeIdRoute
   AppDataProductsProductIdRoute: typeof AppDataProductsProductIdRoute
   AppExtensionsNameRoute: typeof AppExtensionsNameRoute
   AppFileTablesNewRoute: typeof AppFileTablesNewRoute
@@ -802,6 +841,7 @@ interface AppRouteChildren {
   AppSettingsAuditLogRoute: typeof AppSettingsAuditLogRoute
   AppSettingsMembersRoute: typeof AppSettingsMembersRoute
   AppAssetsIndexRoute: typeof AppAssetsIndexRoute
+  AppChangesIndexRoute: typeof AppChangesIndexRoute
   AppDataProductsIndexRoute: typeof AppDataProductsIndexRoute
   AppIncidentsIndexRoute: typeof AppIncidentsIndexRoute
   AppPipelinesIndexRoute: typeof AppPipelinesIndexRoute
@@ -822,6 +862,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppLogsRoute: AppLogsRoute,
   AppMapRoute: AppMapRoute,
   AppMetricsRoute: AppMetricsRoute,
+  AppModelsRoute: AppModelsRoute,
   AppNotebooksRoute: AppNotebooksRoute,
   AppQueryRoute: AppQueryRoute,
   AppReportsRoute: AppReportsRoute,
@@ -829,9 +870,9 @@ const AppRouteChildren: AppRouteChildren = {
   AppSourcesRoute: AppSourcesRoute,
   AppStagingRoute: AppStagingRoute,
   AppStatesRoute: AppStatesRoute,
-  AppTransformRoute: AppTransformRoute,
   AppIndexRoute: AppIndexRoute,
   AppAssetsAssetIdRoute: AppAssetsAssetIdRoute,
+  AppChangesChangeIdRoute: AppChangesChangeIdRoute,
   AppDataProductsProductIdRoute: AppDataProductsProductIdRoute,
   AppExtensionsNameRoute: AppExtensionsNameRoute,
   AppFileTablesNewRoute: AppFileTablesNewRoute,
@@ -842,6 +883,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsAuditLogRoute: AppSettingsAuditLogRoute,
   AppSettingsMembersRoute: AppSettingsMembersRoute,
   AppAssetsIndexRoute: AppAssetsIndexRoute,
+  AppChangesIndexRoute: AppChangesIndexRoute,
   AppDataProductsIndexRoute: AppDataProductsIndexRoute,
   AppIncidentsIndexRoute: AppIncidentsIndexRoute,
   AppPipelinesIndexRoute: AppPipelinesIndexRoute,

@@ -27,6 +27,7 @@ _LOCAL_CONNECTOR = "local"
 # Without sign-in (the default; `phlo services init --auth` adds it) every
 # request is this user.
 NO_AUTH_USER = "dev_user"
+NO_AUTH_EMAIL = "dev@localhost"
 NO_AUTH_AUTHENTICATION = {"provider": "static", "static": {"enabled": True, "dev_mode": True}}
 
 

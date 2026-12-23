@@ -60,7 +60,12 @@ export function HostChangeDialog({
         </DialogHeader>
         <DialogBody className="flex flex-col gap-4">
           {job || busy ? (
-            <Progress job={job} away={away} change={change} />
+            <HostProgress
+              job={job}
+              away={away}
+              doing={change.doing}
+              done={change.done}
+            />
           ) : (
             <>
               {children}
@@ -71,7 +76,7 @@ export function HostChangeDialog({
             </>
           )}
         </DialogBody>
-        <DialogFooter className="justify-end">
+        <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             {finished || busy ? 'Close' : 'Cancel'}
           </Button>
@@ -100,7 +105,7 @@ export function HostChangeDialog({
   )
 }
 
-function FromATerminal({
+export function FromATerminal({
   command,
   helperRuns,
 }: {
@@ -127,7 +132,13 @@ function FromATerminal({
   )
 }
 
-function Points({ title, points }: { title: string; points: Array<string> }) {
+export function Points({
+  title,
+  points,
+}: {
+  title: string
+  points: Array<string>
+}) {
   return (
     <div className="flex flex-col gap-1.5">
       <Heading level={3} size="label">
@@ -142,14 +153,17 @@ function Points({ title, points }: { title: string; points: Array<string> }) {
   )
 }
 
-function Progress({
+/** How something the lakehouse's computer does is going, with what it says. */
+export function HostProgress({
   job,
-  away,
-  change,
+  away = false,
+  doing,
+  done,
 }: {
   job: HostJobWithLines | null
-  away: boolean
-  change: HostChange
+  away?: boolean
+  doing: string
+  done: string
 }) {
   const said = !job
     ? 'Asking the lakehouse’s computer.'
@@ -158,9 +172,9 @@ function Progress({
       : job.state === 'running'
         ? away
           ? 'These pages lost sight of it for a moment, which can happen while services restart. It goes on.'
-          : `${change.doing}. You can close this, it goes on.`
+          : `${doing}. You can close this, it goes on.`
         : job.state === 'done'
-          ? change.done
+          ? done
           : null
   return (
     <>

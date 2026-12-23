@@ -209,10 +209,12 @@ class StaticAuthenticationProvider(AuthenticationProvider):
             )
 
         if self._dev_mode:
+            from phlo.infrastructure.sign_in import NO_AUTH_EMAIL, NO_AUTH_USER
+
             dev_principal = AuthPrincipal(
-                subject="dev_user",
+                subject=NO_AUTH_USER,
                 principal_type="user",
-                email="dev@localhost",
+                email=NO_AUTH_EMAIL,
                 groups=("admin",),
                 attributes={"mode": "development"},
             )

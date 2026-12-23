@@ -7,8 +7,8 @@ import {
   Loader2Icon,
   PencilIcon,
   PlayIcon,
+  TableIcon,
   Trash2Icon,
-  WorkflowIcon,
 } from 'lucide-react'
 import {
   RESULT_NAME,
@@ -221,8 +221,8 @@ export type CellActions = {
   move: (by: -1 | 1) => void
   remove: () => void
   select: () => void
-  /** Turn this lakehouse SQL cell into a pipeline model */
-  promote?: () => void
+  /** Keep this SQL cell's answer as a table of the project */
+  makeTable?: () => void
 }
 
 type CellProps = {
@@ -256,12 +256,12 @@ function CellMenu({
 }) {
   const engines = useQueryEngines()
   // Pipeline models run on the selected engine, so only its cells can become one.
-  const promotable =
+  const keepable =
     cell.kind === 'sql' &&
     cell.engine !== 'duckdb' &&
     onSelectedEngine(engines, cell) &&
-    !!actions.promote
-  if (!editable && !promotable) return null
+    !!actions.makeTable
+  if (!editable && !keepable) return null
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -271,9 +271,9 @@ function CellMenu({
         <EllipsisIcon className="size-4" />
       </DropdownMenuTrigger>
       <DropdownMenuContent>
-        {promotable ? (
-          <DropdownMenuItem onClick={actions.promote}>
-            <WorkflowIcon /> Promote to model
+        {keepable ? (
+          <DropdownMenuItem onClick={actions.makeTable}>
+            <TableIcon /> Make it a table
           </DropdownMenuItem>
         ) : null}
         {editable ? <EditItems {...{ index, count, actions, onEdit }} /> : null}

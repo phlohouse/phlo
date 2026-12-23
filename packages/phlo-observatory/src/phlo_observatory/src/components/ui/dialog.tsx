@@ -94,7 +94,7 @@ function DialogFooter({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       className={cn(
-        'flex items-center gap-2.5 border-t border-line bg-raised px-6 py-3.5',
+        'flex items-center justify-end gap-2.5 border-t border-line bg-raised px-6 py-3.5',
         className,
       )}
       {...props}

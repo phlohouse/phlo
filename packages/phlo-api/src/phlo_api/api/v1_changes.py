@@ -28,7 +28,10 @@ from phlo.changes.records import Change, ChangedFile, Outcome, PutLive
 from phlo.config.project import load_project_model
 from phlo.exceptions import PhloConfigError
 from phlo.hostjobs import store
-from phlo.infrastructure.sign_in import NO_AUTH_USER
+from phlo.infrastructure.sign_in import NO_AUTH_EMAIL, NO_AUTH_USER
+from phlo.runs.causes import reason_for
+from phlo.runs.tree import Cause
+from phlo.tries.plan import short_name
 from phlo.tries.records import TryRecord, list_records, read_record
 from phlo.tries.session import sample_try
 from pydantic import Field, StringConstraints
@@ -55,7 +58,8 @@ from phlo_api.v1_contract import Environment, WireModel
 
 router = APIRouter(tags=["v1 changes"])
 
-ModelId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z_][A-Za-z0-9_.]{0,255}$")]
+# The model's asset, which is also what the command line calls it.
+ModelId = Annotated[str, StringConstraints(min_length=1, max_length=512)]
 _Text = Annotated[str, StringConstraints(max_length=records.MAX_FILE_BYTES)]
 _WRITES = "project:write"
 _LISTED = 500
@@ -66,7 +70,6 @@ _seen: dict[str, datetime] = {}
 class ModelSource(WireModel):
     env: Environment
     model: str
-    asset_id: str
     # Where the file is in the project.
     path: str
     sql: str
@@ -110,6 +113,8 @@ class TriedAsset(WireModel):
     status: str
     duration_seconds: float | None
     error: str | None
+    # The error in a few plain words.
+    reason: str | None
     failed_checks: list[str]
 
 
@@ -159,6 +164,8 @@ class ChangeSummary(WireModel):
     model: str
     note: str
     by: str
+    # The person asking wrote it.
+    mine: bool
     created_at: datetime
     updated_at: datetime
     state: records.State
@@ -207,9 +214,8 @@ class NewModel(WireModel):
     name: str = Field(pattern=r"^[a-z_][a-z0-9_]{0,63}$")
     sql: _Text = Field(min_length=1)
     note: str = Field(default="", max_length=4000)
-    # Where it comes from, for the model's description, and the engine it ran on.
+    # Where it comes from, for the model's description.
     origin: str | None = Field(default=None, max_length=256, pattern=r"^[^\r\n{}]*$")
-    query_engine: str | None = Field(default=None, max_length=64)
 
 
 class ChangeEdit(WireModel):
@@ -252,7 +258,7 @@ class TriedRows(WireModel):
 async def _selected(request: Request, env: Environment, model: str) -> TransformModelView:
     scoped = Request({**request.scope, "query_string": urlencode({"env": env}).encode()})
     workspace = await v1_transform(scoped, env)
-    found = next((item for item in workspace.models if item.model == model), None)
+    found = next((item for item in workspace.models if item.asset_id == model), None)
     if found is None:
         raise NotFoundError("There is no model with that name.")
     await enforce_http_operation(
@@ -300,14 +306,14 @@ def _said(exc: PhloConfigError) -> str:
     return (exc.suggestions[0] if exc.suggestions else exc.message).rstrip(".") + "."
 
 
-@router.get("/transform/models/{model_id}/source", response_model=ModelSource)
+@router.get("/transform/models/{model_id:path}/source", response_model=ModelSource)
 async def v1_transform_model_source(
     request: Request, model_id: ModelId, env: Environment = Query()
 ) -> ModelSource:
     """A model's file as it is live."""
     selected = await _selected(request, env, model_id)
     payload = await asyncio.to_thread(_source, selected)
-    return ModelSource(env=env, model=selected.model, asset_id=selected.asset_id, **payload)
+    return ModelSource(env=env, model=selected.asset_id, **payload)
 
 
 # -- what a page shows -----------------------------------------------------------------------
@@ -322,14 +328,17 @@ def _lines(file: ChangedFile) -> tuple[int, int]:
     return added, removed
 
 
-def _summary(change: Change, outcome: Outcome | None, tries: list[TryRecord]) -> dict[str, Any]:
+def _summary(
+    change: Change, outcome: Outcome | None, tries: list[TryRecord], person: str
+) -> dict[str, Any]:
     counts = [_lines(file) for file in change.files]
     now = next((item for item in tries if item.digest == change.digest), None)
     return {
         **change.model_dump(include={"id", "model", "note", "by", "created_at", "updated_at"}),
+        "mine": change.by == person,
         "state": records.state_of(change, outcome),
         "files": len(change.files),
-        "new_model": all(file.before is None for file in change.files),
+        "new_model": _is_new(change),
         "added": sum(added for added, _ in counts),
         "removed": sum(removed for _, removed in counts),
         "tried": now.status if now else None,
@@ -341,16 +350,23 @@ def _tries(change_id: str) -> list[TryRecord]:
     return [item for item in list_records() if item.change == change_id]
 
 
+def _reason(asset: dict[str, Any]) -> str:
+    cause = Cause(step=asset["key"], stage=None, error_type=None, message=asset["error"])
+    return reason_for(cause, [asset["key"]]).title
+
+
 def _try_view(record: TryRecord, change: Change) -> dict[str, Any]:
     said = record.to_dict()
     return {
-        **{
-            key: said[key] for key in ("name", "status", "partition", "error", "assets", "warnings")
-        },
+        **{key: said[key] for key in ("name", "status", "partition", "error", "warnings")},
         "created_at": record.created_at,
         "expires_at": record.expires_at,
         "current": record.digest == change.digest,
         "left_out": record.not_run,
+        "assets": [
+            {**asset, "reason": _reason(asset) if asset["error"] else None}
+            for asset in said["assets"]
+        ],
         "tables": [
             {**table, "same": item.same}
             for table, item in zip(said["comparisons"], record.comparisons, strict=True)
@@ -388,7 +404,7 @@ def _person(request: Request) -> str:
 
 def _cannot_approve(change: Change, person: str) -> str | None:
     # Without sign-in everyone is the same person, so there is nobody else to wait for.
-    if change.by == person != NO_AUTH_USER:
+    if change.by == person and person not in (NO_AUTH_USER, NO_AUTH_EMAIL):
         return "Someone else has to look at it, because you wrote it."
     return None
 
@@ -399,7 +415,7 @@ def _view(root: FilePath, change: Change, person: str) -> dict[str, Any]:
         _tries(change.id),
         _job_of(root, change.id),
     )
-    summary = _summary(change, outcome, tries)
+    summary = _summary(change, outcome, tries, person)
     settled = outcome is not None or change.thrown_away_at is not None
     contents = []
     for file in change.files:
@@ -463,18 +479,19 @@ async def v1_changes(
     model: str | None = Query(default=None, max_length=512),
 ) -> dict[str, Any]:
     """Every change, or those to one model. The one that was touched last is first."""
+    person = _person(request)
     root = project_root()
 
     def look() -> dict[str, Any]:
         _forget_when_it_moved(root)
-        found = [item for item in records.everything(root) if model in (None, item.model)]
+        found = [item for item in records.everything(root) if model is None or _is_for(item, model)]
         by_change: dict[str, list[TryRecord]] = {}
         for item in list_records():
             if item.change:
                 by_change.setdefault(item.change, []).append(item)
         return {
             "items": [
-                _summary(item, records.outcome(root, item.id), by_change.get(item.id, []))
+                _summary(item, records.outcome(root, item.id), by_change.get(item.id, []), person)
                 for item in found[:_LISTED]
             ],
             "total": len(found),
@@ -482,6 +499,17 @@ async def v1_changes(
         }
 
     return await asyncio.to_thread(look)
+
+
+def _is_new(change: Change) -> bool:
+    return all(file.before is None for file in change.files)
+
+
+def _is_for(change: Change, model: str) -> bool:
+    """A new model gets its full name from the provider once it is in the project."""
+    if change.model == model:
+        return True
+    return _is_new(change) and short_name(change.model) == short_name(model)
 
 
 @router.get("/changes/{change_id}", response_model=ChangeView)
@@ -554,7 +582,7 @@ async def v1_change_create(
     if source["sql"] == body.sql:
         raise UnprocessableInputError("Nothing is different yet.")
     file = ChangedFile(path=source["path"], before=source["sql"], content=body.sql)
-    return await _written(request, selected.model, [file], body.note)
+    return await _written(request, selected.asset_id, [file], body.note)
 
 
 @router.post("/changes/new-model", response_model=ChangeView, status_code=201)
@@ -564,14 +592,9 @@ async def v1_change_new_model(
     """Keep a query as a new model. Its table is made when the change goes live."""
     root = project_root()
     try:
-        name, engine, catalog = await asyncio.to_thread(query_engine, env)
+        _, engine, catalog = await asyncio.to_thread(query_engine, env)
     except ReadOnlyQueryUnavailable as exc:
         raise BackendUnavailableError(str(exc)) from exc
-    if body.query_engine not in (None, name):
-        # Models run on the selected engine; another engine's tables and SQL are not theirs.
-        raise UnprocessableInputError(
-            f"Models run on {engine.display_name}. Run the query there first."
-        )
     promotion = await asyncio.to_thread(active_model_promotion, root)
     if promotion is None:
         raise UnprocessableInputError(
@@ -587,6 +610,7 @@ async def v1_change_new_model(
             model=body.name,
             catalog=catalog,
             dialect=engine.sql_dialect,
+            about=body.note.strip(),
         )
     except ModelPromotionInvalid as exc:
         raise UnprocessableInputError(str(exc)) from exc

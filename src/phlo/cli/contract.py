@@ -506,6 +506,13 @@ def _split_trailing_json(content: str) -> tuple[str, list[str]]:
     return content, []
 
 
+def _is_envelope(text: str) -> bool:
+    with contextlib.suppress(ValueError):
+        found = json.loads(text)
+        return isinstance(found, dict) and {"data", "warnings", "errors"} <= found.keys()
+    return False
+
+
 def _read_captured(handle: Any) -> str:
     handle.seek(0)
     return _ANSI.sub("", handle.read().decode("utf-8", errors="replace"))
@@ -619,6 +626,9 @@ class _InvocationBoundary(click.Command):
                 )
             ), exit_code
 
+        if exit_code and not content.strip() and warnings and _is_envelope(warnings[-1]):
+            # Another phlo did the work, and said on stderr why it failed.
+            *warnings, content = warnings
         content, preamble = _split_trailing_json(content)
         warnings = [*warnings, *preamble]
         try:

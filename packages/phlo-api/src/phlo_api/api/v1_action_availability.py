@@ -55,12 +55,26 @@ _BRANCHES = {
     "v1_branch_merge",
 }
 _WAP = {"v1_wap_approval"}
+_CHANGES = {
+    "v1_change_create",
+    "v1_change_new_model",
+    "v1_change_edit",
+    "v1_change_ask",
+    "v1_change_comment",
+    "v1_change_throw_away",
+    "v1_change_try",
+    "v1_change_try_delete",
+    "v1_change_review",
+    "v1_change_live",
+    "v1_change_undo",
+}
 _OPERATIONS = (
     _QUERY
     | _CSV
     | _JOBS
     | _BRANCHES
     | _WAP
+    | _CHANGES
     | {
         "v1_metric_model_create",
         "v1_metric_model_update",

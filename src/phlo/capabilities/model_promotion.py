@@ -65,27 +65,31 @@ class ModelPromotion(Protocol):
         model: str,
         catalog: str,
         dialect: str,
+        about: str = "",
     ) -> list[PromotedFile]:
         """Return the files that would make ``sql`` a model called ``model``.
 
-        ``origin`` says where the query comes from, for the model's description.
+        ``origin`` says where the query comes from, and ``about`` what the table
+        is for, for the model's description.
 
         Raise :class:`ModelPromotionInvalid` or :class:`ModelPromotionConflict`.
         """
         ...
 
 
-def _promotions() -> dict[str, ModelPromotion]:
-    found: dict[str, ModelPromotion] = {}
+def _promotions(project_root: Path) -> dict[str, tuple[ModelPromotion, bool]]:
+    """Each provider's promotion, and whether the project has models of that provider."""
+    found: dict[str, tuple[ModelPromotion, bool]] = {}
     for entry_point in entry_points(group=TRANSFORMATION_PROVIDER_GROUP):
         try:
             provider = entry_point.load()()
             promotion = provider.get_model_promotion()
+            used = any(folder.is_dir() for folder in provider.get_model_folders(project_root))
         # reason: one broken provider must not hide another's promotion.
         except Exception:  # noqa: BLE001
             continue
         if promotion is not None:
-            found[entry_point.name] = promotion
+            found[entry_point.name] = (promotion, used)
     return found
 
 
@@ -93,15 +97,16 @@ def active_model_promotion(project_root: Path) -> ModelPromotion | None:
     """Return the promotion of the project's transformation provider, if it has one.
 
     With a provider selected (``PHLO_TRANSFORMATION_PROVIDER`` or ``phlo
-    transform use``) only that provider counts. With none selected, the single
-    installed provider that supports promotion is used; when several do, the
-    choice is the project's, so there is none.
+    transform use``) only that provider counts. With none selected, the only
+    installed provider that supports promotion is used, or the only one the
+    project has models of. Otherwise the choice is the project's, so there is none.
     """
-    promotions = _promotions()
+    promotions = _promotions(project_root)
     selected = active_transformation_provider(project_root)
     if selected is not None:
-        return promotions.get(selected)
-    return next(iter(promotions.values())) if len(promotions) == 1 else None
+        return promotions[selected][0] if selected in promotions else None
+    candidates = [item for item in promotions.values() if item[1]] or list(promotions.values())
+    return candidates[0][0] if len(candidates) == 1 else None
 
 
 __all__ = [

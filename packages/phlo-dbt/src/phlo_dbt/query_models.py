@@ -118,6 +118,7 @@ class DbtModelPromotion:
         model: str,
         catalog: str,
         dialect: str,
+        about: str = "",
     ) -> list[PromotedFile]:
         """Return the model and its description; raise when it cannot be promoted."""
         if not _MODEL.fullmatch(model):
@@ -134,7 +135,7 @@ class DbtModelPromotion:
                 "models": [
                     {
                         "name": model,
-                        "description": f"Made from {origin} in Observatory.",
+                        "description": about or f"Made from {origin} in Observatory.",
                     }
                 ],
             }

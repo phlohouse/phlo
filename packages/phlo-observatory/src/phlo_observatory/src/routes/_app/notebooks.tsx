@@ -54,7 +54,8 @@ import {
 import { PackagesDialog } from '@/components/notebooks/packages-dialog'
 import { ScheduleDialog } from '@/components/notebooks/schedule-dialog'
 import { GitDialog } from '@/components/notebooks/git-dialog'
-import { PromoteDialog } from '@/components/notebooks/promote-dialog'
+import { useActionPermission } from '@/components/phlo/action-availability'
+import { MakeTable } from '@/components/models/make-table'
 import {
   pythonCompletion,
   sqlCompletion,
@@ -654,12 +655,13 @@ function NotebookWorkspace({
   const router = useRouter()
   const path = document.path
   const access = document.access
+  const canMakeTables = useActionPermission('v1_change_new_model').allowed
   const [initial] = React.useState(() => savedStates(outputs, document.cells))
   const notebook = useDraft(env, document, initial)
   const { cells, setCells, cellsRef, dirty } = notebook
   const [schedule, setSchedule] = React.useState(document.schedule)
   const [dialog, setDialog] = React.useState<Dialog>(null)
-  const [promoting, setPromoting] = React.useState<NotebookCell | null>(null)
+  const [kept, setKept] = React.useState<NotebookCell | null>(null)
   const [selected, setSelected] = React.useState<string | null>(
     cells.find((cell) => cell.kind !== 'markdown')?.id ?? null,
   )
@@ -937,8 +939,8 @@ function NotebookWorkspace({
                           current.filter((item) => item.id !== cell.id),
                         ),
                       select: () => setSelected(cell.id),
-                      promote: access.publish
-                        ? () => setPromoting(cell)
+                      makeTable: canMakeTables
+                        ? () => setKept(cell)
                         : undefined,
                     }}
                   />
@@ -987,8 +989,8 @@ function NotebookWorkspace({
           schedulerOn={notebookRuns.runs?.schedules_enabled ?? false}
           onSaveSchedule={saveSchedule}
           dirty={dirty}
-          promoting={promoting}
-          onPromoted={() => setPromoting(null)}
+          kept={kept}
+          onKept={() => setKept(null)}
         />
       </>
     </QueryEngineContext.Provider>
@@ -1009,8 +1011,8 @@ function NotebookDialogs({
   schedulerOn,
   onSaveSchedule,
   dirty,
-  promoting,
-  onPromoted,
+  kept,
+  onKept,
 }: {
   env: string
   path: string
@@ -1025,8 +1027,8 @@ function NotebookDialogs({
   schedulerOn: boolean
   onSaveSchedule: React.ComponentProps<typeof ScheduleDialog>['onSave']
   dirty: boolean
-  promoting: NotebookCell | null
-  onPromoted: () => void
+  kept: NotebookCell | null
+  onKept: () => void
 }) {
   return (
     <>
@@ -1055,12 +1057,16 @@ function NotebookDialogs({
         path={path}
         dirty={dirty}
       />
-      <PromoteDialog
+      <MakeTable
         env={env}
-        path={path}
-        cell={promoting}
-        unsaved={dirty}
-        onClose={onPromoted}
+        query={
+          kept && {
+            title: kept.name ?? path.replace(/^.*\/|\.ipynb$/g, ''),
+            sql: kept.source,
+            origin: `notebook ${path}`,
+          }
+        }
+        onClose={onKept}
       />
     </>
   )

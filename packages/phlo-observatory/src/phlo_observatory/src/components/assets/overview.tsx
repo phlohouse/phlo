@@ -73,7 +73,7 @@ function Lines({ count }: { count: number }) {
   )
 }
 
-function Ready<T>({
+export function Ready<T>({
   from,
   lines,
   children,
@@ -676,9 +676,14 @@ function Details({
   if (transform?.path)
     items.push([
       'Written in',
-      <Mono key="path" className="min-w-0 text-xs break-all">
+      <Link
+        key="path"
+        to="/models"
+        search={{ env, model: asset.id }}
+        className="font-mono text-xs break-all"
+      >
         {transform.path}
-      </Mono>,
+      </Link>,
     ])
   if (named.length)
     items.push([

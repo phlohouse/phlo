@@ -115,6 +115,7 @@ def test_a_missing_column_is_named(said: str, column: str) -> None:
   SomeUserError(type=USER_ERROR, name=NOT_FOUND, message="line 10:28: Table 'raw.orders' does not exist", id=1)
   compiled code at /app/target/run/stg_orders.sql""",
         'relation "raw.orders" does not exist',
+        """line 10:28: Table '"lake_try-1".raw.orders' does not exist""",
         "Catalog Error: Table with name raw.orders does not exist!",
         "no such table: raw.orders",
         "NoSuchTableError: Table does not exist: raw.orders",

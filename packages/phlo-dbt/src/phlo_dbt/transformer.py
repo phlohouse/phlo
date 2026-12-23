@@ -191,9 +191,9 @@ def _latest_project_mtime(dbt_project_path: Path) -> float:
     for directory in candidate_dirs:
         if not directory.exists():
             continue
-        for file_path in directory.rglob("*"):
-            if file_path.is_file():
-                latest = max(latest, file_path.stat().st_mtime)
+        # Folders too: only they say that a file in them is gone.
+        for path in (directory, *directory.rglob("*")):
+            latest = max(latest, path.stat().st_mtime)
 
     return latest
 

@@ -52,6 +52,7 @@ class QueryModels:
         model: str,
         catalog: str,
         dialect: str,
+        about: str = "",
     ) -> list[PromotedFile]:
         """Return the model's file; raise when the query cannot become one."""
         if not _MODEL.fullmatch(model):
@@ -63,10 +64,12 @@ class QueryModels:
         if any(file.stem == model for file in models.rglob("*.sql")):
             raise ModelPromotionConflict(f"There is a model called {model} already.")
         target = models / NAMESPACE / f"{model}.sql"
+        said = [*about.splitlines(), f"Made from {origin}."]
+        head = "\n".join(f"-- {line}".rstrip() for line in said)
         return [
             PromotedFile(
                 path=target.relative_to(project.resolve()).as_posix(),
-                content=f"-- Made from {origin}.\n\n{_body(sql, catalog, dialect)}\n",
+                content=f"{head}\n\n{_body(sql, catalog, dialect)}\n",
                 exists=target.exists(),
             )
         ]

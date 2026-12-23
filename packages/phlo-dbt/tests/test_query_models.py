@@ -20,7 +20,7 @@ SQL = (
 )
 
 
-def _plan(project: Path, model: str = "trial_modalities", sql: str = SQL):
+def _plan(project: Path, model: str = "trial_modalities", sql: str = SQL, about: str = ""):
     return DbtModelPromotion().plan(
         project,
         origin="notebook market/trials.ipynb, cell q1",
@@ -28,6 +28,7 @@ def _plan(project: Path, model: str = "trial_modalities", sql: str = SQL):
         model=model,
         catalog="lake",
         dialect="trino",
+        about=about,
     )
 
 
@@ -58,6 +59,10 @@ def test_tables_become_refs_and_sources_with_lineage(project: Path) -> None:
     assert "lake." not in sql.content
     assert description.path.endswith("trial_modalities.yml")
     assert "market/trials.ipynb" in description.content
+    assert (
+        "description: What each trial tests\n"
+        in _plan(project, about="What each trial tests")[1].content
+    )
 
     (project / NEW_MODELS).mkdir()
     (project / sql.path).write_text(sql.content)

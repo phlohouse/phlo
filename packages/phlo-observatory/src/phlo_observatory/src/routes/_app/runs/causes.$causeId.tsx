@@ -25,7 +25,7 @@ import { PageHeader } from '@/components/phlo/page'
 import { EmptyState, PageSkeleton } from '@/components/phlo/states'
 import { Badge } from '@/components/ui/badge'
 import { Heading } from '@/components/ui/heading'
-import { SidePanel } from '@/components/ui/side'
+import { SidePanel, SideSection } from '@/components/ui/side'
 import { Fold } from '@/components/ui/fold'
 import type * as React from 'react'
 import type { ReasonDetail } from '@/lib/data/api/activity'
@@ -133,15 +133,15 @@ function CausePage() {
           ) : null}
         </div>
         <SidePanel from="xl" aria-label="More about this">
-          <Aside title="What happened">
+          <SideSection title="What happened">
             <History
               reason={reason}
               lastWorked={lastWorked}
               zone={zone}
               now={now}
             />
-          </Aside>
-          <Aside title="What it said">
+          </SideSection>
+          <SideSection title="What it said">
             <pre className="m-0 max-h-56 overflow-auto rounded-lg bg-sunken p-3 font-mono text-[12px] leading-relaxed break-words whitespace-pre-wrap">
               {reason.detail}
             </pre>
@@ -152,22 +152,22 @@ function CausePage() {
             >
               Open the latest run, with its logs
             </Link>
-          </Aside>
+          </SideSection>
           {reason.tables.length ? (
-            <Aside title="Who’s on it">
+            <SideSection title="Who’s on it">
               <Owner
                 env={env}
                 reason={reason}
                 incidents={incidents}
                 me={me.email ?? me.subject}
               />
-            </Aside>
+            </SideSection>
           ) : null}
-          <Aside title="From the terminal">
+          <SideSection title="From the terminal">
             <CommandLine
               command={`phlo why ${stopped[0]?.asset_id ?? reason.tables[0]?.asset_id ?? reason.latest_run_id}`}
             />
-          </Aside>
+          </SideSection>
         </SidePanel>
       </div>
     </>
@@ -242,21 +242,6 @@ function WhatToDo({ env, reason }: { env: Env; reason: ReasonDetail }) {
         nameOf={(id) => nameOf.get(id) ?? id.slice(0, 8)}
       />
     </Panel>
-  )
-}
-
-function Aside({
-  title,
-  children,
-}: {
-  title: string
-  children: React.ReactNode
-}) {
-  return (
-    <section className="flex min-w-0 flex-col gap-2.5">
-      <Heading level={3}>{title}</Heading>
-      {children}
-    </section>
   )
 }
 

@@ -117,7 +117,7 @@ def test_the_copy_has_the_change_and_shares_the_rest(root: Path) -> None:
 
 
 def test_live_and_back_again(root: Path) -> None:
-    new = "workflows/transforms/dbt/models/silver/refunds.sql"
+    new = "workflows/transforms/dbt/models/queries/refunds.sql"
     change = a_change(
         root,
         ChangedFile(path=MODEL, before=BEFORE, content=AFTER),

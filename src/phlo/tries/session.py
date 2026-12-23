@@ -321,11 +321,7 @@ def sample_try(record: TryRecord, tables: Sequence[str] | None = None, *, limit:
     lake = _resolve_lake()
     before, after = lake.catalog(record.base_ref), lake.catalog(record.ref)
     policies = parse_access_policies(load_project_config())
-    wanted = [
-        item
-        for item in record.comparisons
-        if (tables is None or item.table in tables) and item.rows_before is not None
-    ]
+    wanted = [item for item in record.comparisons if tables is None or item.table in tables]
     return {
         item.table: sample_table(
             lake.engine,

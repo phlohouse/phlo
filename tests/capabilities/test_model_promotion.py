@@ -20,23 +20,49 @@ class _Promotion:
         return []
 
 
-def _providers(monkeypatch: pytest.MonkeyPatch, **found) -> None:
-    monkeypatch.setattr(model_promotion, "_promotions", lambda: found)
+class _Provider:
+    """An installed provider; its models are in ``folder``."""
+
+    def __init__(self, name: str, folder: str = "none") -> None:
+        self.name, self.folder, self.promotion = name, folder, _Promotion()
+
+    def load(self):
+        return lambda: self
+
+    def get_model_promotion(self) -> _Promotion:
+        return self.promotion
+
+    def get_model_folders(self, project: Path) -> list[Path]:
+        return [project / self.folder]
+
+
+def _installed(monkeypatch: pytest.MonkeyPatch, *providers: _Provider) -> None:
+    monkeypatch.setattr(model_promotion, "entry_points", lambda group: list(providers))
+    monkeypatch.delenv("PHLO_TRANSFORMATION_PROVIDER", raising=False)
 
 
 def test_the_selected_provider_decides(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    dbt, other = _Promotion(), _Promotion()
-    _providers(monkeypatch, dbt=dbt, other=other)
-    monkeypatch.delenv("PHLO_TRANSFORMATION_PROVIDER", raising=False)
+    dbt, other = _Provider("dbt"), _Provider("other")
+    _installed(monkeypatch, dbt, other)
     # Two providers can take models and none is selected: the project must choose.
     assert active_model_promotion(tmp_path) is None
     monkeypatch.setenv("PHLO_TRANSFORMATION_PROVIDER", "other")
-    assert active_model_promotion(tmp_path) is other
+    assert active_model_promotion(tmp_path) is other.promotion
     monkeypatch.setenv("PHLO_TRANSFORMATION_PROVIDER", "transform")
     assert active_model_promotion(tmp_path) is None
-    monkeypatch.delenv("PHLO_TRANSFORMATION_PROVIDER")
-    _providers(monkeypatch, dbt=dbt)
-    assert active_model_promotion(tmp_path) is dbt
+    _installed(monkeypatch, dbt)
+    assert active_model_promotion(tmp_path) is dbt.promotion
+
+
+def test_the_provider_that_the_project_has_models_of_decides(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / "models").mkdir()
+    dbt, other = _Provider("dbt", "models"), _Provider("other")
+    _installed(monkeypatch, dbt, other)
+    assert active_model_promotion(tmp_path) is dbt.promotion
+    other.folder = "models"
+    assert active_model_promotion(tmp_path) is None
 
 
 @pytest.mark.parametrize(

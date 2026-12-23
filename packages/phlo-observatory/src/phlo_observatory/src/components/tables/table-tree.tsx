@@ -13,8 +13,8 @@ import { isBookkeeping, typeWords } from '@/lib/table-facts'
 import { counted, errorWords, number } from '@/lib/words'
 import { TableDetailsDialog } from '@/components/tables/table-details'
 import { Button } from '@/components/ui/button'
-import { Heading } from '@/components/ui/heading'
 import { SearchInput } from '@/components/ui/input'
+import { Listed, ListedGroup } from '@/components/ui/listed'
 import { Said } from '@/components/ui/notice'
 import type { PickTable } from '@/lib/pick-tables'
 import type { CatalogHit, CatalogObject } from '@/lib/data/api/catalog'
@@ -351,33 +351,17 @@ export function TableTree({
           >
             {groups.length === 1
               ? groups[0].tables.map((table) => line(table, 'all'))
-              : groups.map((group) => {
-                  const expanded = open.has(group.key)
-                  const Chevron = expanded ? ChevronDownIcon : ChevronRightIcon
-                  return (
-                    <li key={group.key}>
-                      <Button
-                        variant="item"
-                        aria-expanded={expanded}
-                        onClick={() => toggle(group.key)}
-                        className="min-h-7 gap-1.5 px-2 py-0"
-                      >
-                        <Chevron className="size-3 text-faint" />
-                        <span className="min-w-0 flex-1 truncate">
-                          {group.title}
-                        </span>
-                        <span className="text-[11.5px] text-muted-foreground">
-                          {number(group.tables.length)}
-                        </span>
-                      </Button>
-                      {expanded ? (
-                        <ul className="m-0 list-none p-0 pl-3">
-                          {group.tables.map((table) => line(table, group.key))}
-                        </ul>
-                      ) : null}
-                    </li>
-                  )
-                })}
+              : groups.map((group) => (
+                  <ListedGroup
+                    key={group.key}
+                    title={group.title}
+                    count={group.tables.length}
+                    open={open.has(group.key)}
+                    onToggle={() => toggle(group.key)}
+                  >
+                    {group.tables.map((table) => line(table, group.key))}
+                  </ListedGroup>
+                ))}
           </Listed>
           {children}
         </>
@@ -389,24 +373,5 @@ export function TableTree({
         onClose={() => setAbout(null)}
       />
     </div>
-  )
-}
-
-export function Listed({
-  title,
-  children,
-}: {
-  title: string | null
-  children: React.ReactNode
-}) {
-  const id = React.useId()
-  if (!title) return null
-  return (
-    <section aria-labelledby={id} className="min-w-0">
-      <Heading id={id} level={2} size="label" className="px-2 pb-1">
-        {title}
-      </Heading>
-      <ul className="m-0 list-none p-0">{children}</ul>
-    </section>
   )
 }

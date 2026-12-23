@@ -91,18 +91,28 @@ function Reads({ env, reads }: { env: string; reads: ReadonlyArray<string> }) {
                 relation && lastTwo(relation) === lastTwo(table),
             )
             return (
-              <li key={table} className="truncate" title={table}>
+              <li key={table} className="min-w-0" title={table}>
                 {asset ? (
                   <Link
                     to="/assets/$assetId"
                     params={{ assetId: asset.id }}
                     search={{ env }}
+                    className="block truncate"
                   >
                     {table}
                   </Link>
                 ) : (
-                  table
+                  <span className="block truncate">{table}</span>
                 )}
+                {asset?.transform ? (
+                  <Link
+                    to="/models"
+                    search={{ env, model: asset.id }}
+                    className="font-sans"
+                  >
+                    Wrong numbers? Fix them at the source
+                  </Link>
+                ) : null}
               </li>
             )
           })}

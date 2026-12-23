@@ -1,5 +1,10 @@
 /** What a query brought back: how it went, the rows or a chart of them, and ways to keep them. */
-import { CircleCheckIcon, DownloadIcon, Loader2Icon } from 'lucide-react'
+import {
+  CircleCheckIcon,
+  DownloadIcon,
+  Loader2Icon,
+  TableIcon,
+} from 'lucide-react'
 import {
   PlanView,
   ResultsChart,
@@ -150,10 +155,13 @@ export function Answer({ queries }: { queries: Queries }) {
 export function KeepBar({
   queries: { tab, csv },
   onNotebook,
+  onTable,
 }: {
   queries: Queries
   /** Leave it out where notebooks are turned off. */
   onNotebook?: () => void
+  /** Leave it out where the project has no models. */
+  onTable?: () => void
 }) {
   if (!tab.session?.result?.rows.length || tab.mode === 'plan') return null
   return (
@@ -164,6 +172,11 @@ export function KeepBar({
       {onNotebook ? (
         <Button variant="outline" onClick={onNotebook}>
           Add to a notebook
+        </Button>
+      ) : null}
+      {onTable ? (
+        <Button variant="outline" onClick={onTable}>
+          <TableIcon /> Make it a table
         </Button>
       ) : null}
       <Button variant="outline" onClick={() => void csv()}>

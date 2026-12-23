@@ -1,6 +1,7 @@
 """Unit tests for the dbt spec translator and DbtTransformer runtime behavior."""
 
 import json
+import os
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -13,7 +14,7 @@ from phlo.hooks.events import TelemetryEvent, TransformEvent
 from phlo.logging import get_logger
 
 from phlo_dbt.assets import _dbt_transform_metadata
-from phlo_dbt.transformer import DbtTransformer, ensure_compiled
+from phlo_dbt.transformer import DbtTransformer, _manifest_current, ensure_compiled
 from phlo_dbt.translator import DbtSpecTranslator, get_compiled_sql_from_resource_props
 
 
@@ -85,6 +86,26 @@ def test_ensure_compiled_uses_parse_for_discovery(monkeypatch, tmp_path: Path) -
     assert "--project-dir" in captured[0]
     assert str(project_dir) in captured[0]
     assert "--profiles-dir" in captured[0]
+
+
+def test_a_removed_model_is_not_in_the_manifest_any_more(monkeypatch, tmp_path: Path) -> None:
+    """A file that is gone leaves nothing newer than the manifest but its folder."""
+    model = tmp_path / "models/queries/orders.sql"
+    model.parent.mkdir(parents=True)
+    model.write_text("select 1")
+    (tmp_path / "dbt_project.yml").write_text("name: demo\n")
+    long_ago = time.time() - 60
+    for path in (model, model.parent, model.parent.parent, tmp_path / "dbt_project.yml"):
+        os.utime(path, (long_ago, long_ago))
+    manifest = tmp_path / "target/manifest.json"
+    manifest.parent.mkdir()
+    manifest.write_text("{}")
+    os.utime(manifest, (long_ago + 30, long_ago + 30))
+    assert _manifest_current(tmp_path, manifest, None)
+
+    model.unlink()
+
+    assert not _manifest_current(tmp_path, manifest, None)
 
 
 def test_concurrent_discovery_parses_the_project_once(monkeypatch, tmp_path: Path) -> None:

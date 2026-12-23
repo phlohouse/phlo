@@ -1,7 +1,8 @@
 /** Configures the SQL editor with Phlo styling and catalog completion. */
 import * as React from 'react'
-import { EditorState } from '@codemirror/state'
+import { Compartment, EditorState } from '@codemirror/state'
 import {
+  Decoration,
   EditorView,
   drawSelection,
   highlightActiveLine,
@@ -29,6 +30,7 @@ import {
 } from '@codemirror/autocomplete'
 import { PostgreSQL, sql } from '@codemirror/lang-sql'
 import { tags as t } from '@lezer/highlight'
+import { newLines } from '@/lib/line-diff'
 import { cn } from '@/lib/utils'
 import type { CompletionSource } from '@codemirror/autocomplete'
 import type { Extension } from '@codemirror/state'
@@ -63,6 +65,10 @@ export const phloTheme = EditorView.theme({
     minWidth: '32px',
   },
   '.cm-activeLine': { backgroundColor: 'var(--soft)' },
+  '.cm-line.cm-new-line': {
+    backgroundColor: 'var(--ok-soft)',
+    boxShadow: 'inset 2px 0 0 var(--ok-bar)',
+  },
   '.cm-activeLineGutter': {
     backgroundColor: 'var(--soft)',
     color: 'var(--muted-foreground)',
@@ -137,6 +143,20 @@ export const phloHighlight = HighlightStyle.define([
   { tag: [t.special(t.name), t.quote], color: 'var(--foreground)' },
 ])
 
+const newLine = Decoration.line({ class: 'cm-new-line' })
+
+/** Marks the lines that are not in the text the person started from. */
+const markNew = (before: string | undefined): Extension =>
+  before === undefined
+    ? []
+    : EditorView.decorations.compute(['doc'], (state) =>
+        Decoration.set(
+          newLines(before, state.doc.toString())
+            .filter((line) => line <= state.doc.lines)
+            .map((line) => newLine.range(state.doc.line(line).from)),
+        ),
+      )
+
 /**
  * SQL editor on CodeMirror 6: highlighting, what to complete a word with, ⌘/Ctrl-Enter runs. The view is created once on the client; external `value` changes
  * are synced with a transaction. On the server a same-size <pre> stands in, so there is no jump.
@@ -146,6 +166,8 @@ export function SqlEditor({
   onChange,
   onRun,
   complete,
+  before,
+  readOnly = false,
   className,
   label = 'SQL editor',
 }: {
@@ -154,6 +176,9 @@ export function SqlEditor({
   onRun?: () => void
   /** Finds tables and columns to complete a word with. */
   complete?: CompletionSource
+  /** What it said first. Lines that differ from it are marked. */
+  before?: string
+  readOnly?: boolean
   className?: string
   label?: string
 }) {
@@ -164,6 +189,8 @@ export function SqlEditor({
   const cb = React.useRef({ onChange, onRun })
   cb.current = { onChange, onRun }
   const initial = React.useRef(value)
+  const marks = React.useRef(new Compartment())
+  const firstBefore = React.useRef(before)
   React.useEffect(() => {
     if (!host.current) return
     const extensions: Array<Extension> = [
@@ -197,6 +224,8 @@ export function SqlEditor({
       sql({ dialect: PostgreSQL, upperCaseKeywords: true }),
       syntaxHighlighting(phloHighlight),
       phloTheme,
+      marks.current.of(markNew(firstBefore.current)),
+      EditorState.readOnly.of(readOnly),
       EditorView.contentAttributes.of({
         'aria-label': label,
         spellcheck: 'false',
@@ -217,7 +246,14 @@ export function SqlEditor({
       v.destroy()
       view.current = null
     }
-  }, [complete, label])
+  }, [complete, label, readOnly])
+
+  React.useEffect(() => {
+    firstBefore.current = before
+    view.current?.dispatch({
+      effects: marks.current.reconfigure(markNew(before)),
+    })
+  }, [before])
 
   // Sync value changes that did not come from typing (tab switch, saved query, …).
   React.useEffect(() => {

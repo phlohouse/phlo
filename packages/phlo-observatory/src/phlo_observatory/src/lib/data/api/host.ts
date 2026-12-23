@@ -8,7 +8,7 @@ import {
   phloApi,
 } from './client'
 
-const jobSchema = z.object({
+export const jobSchema = z.object({
   id: z.string(),
   kind: z.string(),
   title: z.string(),
@@ -30,7 +30,9 @@ const jobSchema = z.object({
 })
 export type HostJob = z.infer<typeof jobSchema>
 
-const jobWithLinesSchema = jobSchema.extend({ lines: z.array(z.string()) })
+export const jobWithLinesSchema = jobSchema.extend({
+  lines: z.array(z.string()),
+})
 export type HostJobWithLines = z.infer<typeof jobWithLinesSchema>
 
 const jobsSchema = z.object({

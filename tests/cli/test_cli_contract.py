@@ -324,3 +324,22 @@ def test_streaming_command_refuses_json_before_running():
     result = CliRunner().invoke(root, ["follow", "--json"])
     assert result.exit_code == 1
     assert json.loads(result.stderr)["reason_code"] == "json_not_supported"
+
+
+def test_a_failure_of_another_phlo_is_told_as_it_said_it():
+    root = _generic_root()
+
+    @root.command()
+    @click.option("--json", "output_json", is_flag=True)
+    def outer(output_json):
+        said = json.loads(json_envelope(errors=["no such model"], reason_code="not_found"))
+        click.echo("Copying the project", err=True)
+        click.echo(json.dumps(said), err=True)
+        raise SystemExit(1)
+
+    result = CliRunner().invoke(root, ["outer", "--json"])
+
+    assert result.exit_code == 1
+    document = _envelope(result)
+    assert (document["errors"], document["reason_code"]) == (["no such model"], "not_found")
+    assert document["warnings"] == ["Copying the project"]

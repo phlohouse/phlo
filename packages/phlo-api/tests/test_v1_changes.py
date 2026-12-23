@@ -14,6 +14,7 @@ import security_test_support
 from phlo.capabilities.model_promotion import PromotedFile
 from phlo.changes import live, model_files, records
 from phlo.hostjobs import store
+from phlo.infrastructure.sign_in import NO_AUTH_EMAIL
 from phlo.rbac.models import CanonicalAction
 from phlo.tries.compare import TableComparison
 from phlo.tries.records import TryRecord, reserve_name, write_record
@@ -22,7 +23,7 @@ from test_v1_transform import _node
 
 from phlo_api.api import operation_controls, v1_assets, v1_changes
 
-MODEL = "customer360.customer_dimension"
+MODEL = "customer_dimension"
 FILE = "workflows/transforms/native/transforms/customer_dimension.sql"
 BEFORE = "select 1 as id\n"
 AFTER = "select 2 as id\n"
@@ -127,6 +128,19 @@ def test_someone_else_approves_exactly_what_they_saw(root: Path) -> None:
     assert (edited["state"], edited["decision"]["outdated"]) == ("review", True)
 
 
+def test_without_sign_in_nobody_waits_for_someone_else(root: Path) -> None:
+    client = authenticated_client("admin")
+    everyone = {"x-test-subject": NO_AUTH_EMAIL}
+    body = {"model": MODEL, "sql": AFTER}
+    change = client.post("/api/v1/changes?env=dev", json=body, headers=everyone).json()
+    base = f"/api/v1/changes/{change['id']}"
+    asked = client.post(f"{base}/ask?env=dev", headers=everyone).json()
+    assert asked["cannot_approve"] is None
+    yes = {"approved": True, "digest": asked["digest"]}
+    approved = client.post(f"{base}/review?env=dev", json=yes, headers=everyone)
+    assert approved.json()["state"] == "approved"
+
+
 def test_the_host_is_asked_and_its_answer_shown(root: Path) -> None:
     client = authenticated_client("admin")
     change = _write(client)
@@ -186,7 +200,7 @@ def test_a_query_becomes_a_new_model_in_a_change(
     path = "workflows/transforms/native/transforms/top.sql"
 
     class Provider:
-        def plan(self, project, *, origin, sql, model, catalog, dialect):
+        def plan(self, project, *, origin, sql, model, catalog, dialect, about):
             return [PromotedFile(path=path, content=f"-- {origin}\n{sql}\n", exists=False)]
 
     engine = SimpleNamespace(display_name="Trino", sql_dialect="trino")
@@ -198,5 +212,3 @@ def test_a_query_becomes_a_new_model_in_a_change(
     assert change["new_model"] is True
     assert change["contents"][0]["before"] is None
     assert not (root / path).exists()
-    elsewhere = {"name": "top", "sql": "select 1", "query_engine": "clickhouse"}
-    assert client.post(url, json=elsewhere).status_code == 422

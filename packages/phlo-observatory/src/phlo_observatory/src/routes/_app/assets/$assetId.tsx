@@ -6,6 +6,7 @@ import {
   EllipsisIcon,
   HistoryIcon,
   NetworkIcon,
+  PencilIcon,
   PlusIcon,
   RotateCwIcon,
 } from 'lucide-react'
@@ -155,6 +156,18 @@ function TablePage() {
                 >
                   <PlusIcon className="size-4" /> Add a check
                 </DropdownMenuItem>
+                {asset.transform ? (
+                  <DropdownMenuItem
+                    onClick={() =>
+                      void navigate({
+                        to: '/models',
+                        search: { env, model: asset.transform?.model },
+                      })
+                    }
+                  >
+                    <PencilIcon className="size-4" /> Change its SQL
+                  </DropdownMenuItem>
+                ) : null}
                 <DropdownMenuItem
                   onClick={() =>
                     void navigate({

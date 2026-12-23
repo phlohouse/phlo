@@ -22,7 +22,8 @@ export type NavPage = {
     | '/connect'
     | '/query'
     | '/notebooks'
-    | '/transform'
+    | '/models'
+    | '/changes'
     | '/branches'
     | '/runs'
     | '/incidents'
@@ -79,7 +80,8 @@ const areas: Array<NavArea> = [
     pages: [
       { label: 'Query', to: '/query', feature: 'query' },
       { label: 'Notebooks', to: '/notebooks', feature: 'notebooks' },
-      { label: 'Transform', to: '/transform', feature: 'transform' },
+      { label: 'Models', to: '/models', feature: 'transform' },
+      { label: 'Changes', to: '/changes', feature: 'transform' },
       { label: 'Branches', to: '/branches', covers: ['/staging'] },
     ],
   },

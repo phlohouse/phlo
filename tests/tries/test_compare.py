@@ -183,3 +183,31 @@ def test_masked_columns_and_filtered_rows_are_not_shown(lake: Lake) -> None:
     hidden = _sample(lake, comparison, filtered)
     assert hidden["changed"] == []
     assert "row filter" in hidden["note"]
+
+
+def test_a_table_that_is_not_live_yet_shows_its_first_rows(lake: Lake) -> None:
+    lake.create_lake_copy("try", source=LIVE)
+    lake.build("try", "orders", ORDERS)
+    comparison = compare_table(
+        lake,
+        ("raw", "orders"),
+        before_catalog=lake.catalog(LIVE),
+        after_catalog=lake.catalog("try"),
+    )
+
+    samples = _sample(lake, comparison)
+
+    assert {row["id"] for row in samples["added"]} == {1, 2, 3}
+    assert samples["removed"] == samples["changed"] == []
+
+
+def test_rules_on_another_table_hide_the_rows_of_a_try(lake: Lake) -> None:
+    comparison = _compare(lake, ORDERS, ORDERS.replace("10.0", "11.0"), "id")
+    other = {"table": "raw.people", "except_users": ["admin"], "column_masks": {"email": "NULL"}}
+    for policies in (
+        [other],
+        [{"users": ["ana"], "tables": ["raw.orders"]}],
+    ):
+        hidden = _sample(lake, comparison, {"access_policies": policies})
+        assert hidden["changed"] == []
+        assert "another table" in hidden["note"]

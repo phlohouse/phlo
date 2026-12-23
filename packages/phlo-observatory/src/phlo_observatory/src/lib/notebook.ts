@@ -351,12 +351,3 @@ export function describeCron(cron: string): string {
   if (/^[0-6]$/.test(dow)) return `${DAYS[Number(dow)]} at ${time}`
   return cron
 }
-
-/** The model name a cell would promote to by default. */
-export function modelName(cell: NotebookCell) {
-  const stem = (cell.name ?? 'notebook_model')
-    .toLowerCase()
-    .replace(/[^a-z0-9_]/g, '_')
-    .replace(/^[^a-z_]/, '_$&')
-  return stem.slice(0, 64)
-}

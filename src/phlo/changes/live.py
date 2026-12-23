@@ -122,6 +122,7 @@ def _replace(target: Path, content: str | None) -> None:
     if content is None:
         target.unlink(missing_ok=True)
         return
+    target.parent.mkdir(parents=True, exist_ok=True)
     mode = target.stat().st_mode & 0o777 if target.exists() else 0o644
     temporary = target.with_name(f".{target.name}.{uuid.uuid4().hex}")
     handle = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)

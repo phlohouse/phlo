@@ -209,6 +209,9 @@ export const isNumber = (type: string | null | undefined) =>
 /** A value as text, for a cell. */
 export function cellText(value: unknown) {
   if (value === null || value === undefined) return ''
+  // Without the noise that sums of fractions end in: 13.540000000000001
+  if (typeof value === 'number' && !Number.isInteger(value))
+    return String(Number(value.toPrecision(15)))
   return typeof value === 'object' ? JSON.stringify(value) : String(value)
 }
 

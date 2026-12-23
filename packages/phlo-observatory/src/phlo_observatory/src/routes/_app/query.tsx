@@ -7,6 +7,7 @@ import { queryWorkspaceKey } from '@/lib/query-workspace'
 import { useActionPermission } from '@/components/phlo/action-availability'
 import { PageSkeleton, RouteError } from '@/components/phlo/states'
 import { AddToNotebook } from '@/components/notebooks/add-to-notebook'
+import { MakeTable } from '@/components/models/make-table'
 import { sqlCompletion } from '@/components/notebooks/completions'
 import { Answer, AnswerBar, KeepBar } from '@/components/query/answer'
 import { ColumnFacts } from '@/components/query/column-facts'
@@ -18,10 +19,11 @@ import { QueryHeader } from '@/components/query/query-header'
 import { SqlEditor } from '@/components/query/sql-editor'
 import { useQueries } from '@/components/query/use-queries'
 import { pickTables } from '@/lib/pick-tables'
-import { Listed, TableTree } from '@/components/tables/table-tree'
+import { TableTree } from '@/components/tables/table-tree'
 import { Button } from '@/components/ui/button'
 import { Fold } from '@/components/ui/fold'
 import { Heading } from '@/components/ui/heading'
+import { Listed } from '@/components/ui/listed'
 import { Said } from '@/components/ui/notice'
 import { SideList } from '@/components/ui/side'
 import type { Queries } from '@/components/query/use-queries'
@@ -175,7 +177,9 @@ function Workspace({
   })
   const { tab } = queries
   const [column, setColumn] = React.useState<PickedColumn | null>(null)
-  const [dialog, setDialog] = React.useState<'name' | 'pin' | 'notebook'>()
+  const [dialog, setDialog] = React.useState<
+    'name' | 'pin' | 'notebook' | 'table'
+  >()
   const shut = () => setDialog(undefined)
   const complete = React.useMemo(() => sqlCompletion(env, () => []), [env])
   const checks = readiness.capabilities.query_preview ?? []
@@ -248,6 +252,11 @@ function Workspace({
                   ? undefined
                   : () => setDialog('notebook')
               }
+              onTable={
+                workspaceFeatures?.transform === false
+                  ? undefined
+                  : () => setDialog('table')
+              }
             />
           </section>
         </div>
@@ -272,6 +281,15 @@ function Workspace({
         open={dialog === 'pin'}
         onOpenChange={(open) => !open && shut()}
         onPinned={queries.pinned}
+      />
+      <MakeTable
+        env={env}
+        query={
+          dialog === 'table'
+            ? { title: tab.name, sql: tab.sql, origin: 'the Query page' }
+            : null
+        }
+        onClose={shut}
       />
       <AddToNotebook
         env={env}
