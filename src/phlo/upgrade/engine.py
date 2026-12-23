@@ -1188,27 +1188,31 @@ def _start(
             _checked(ctx, _project_phlo(ctx, "services", "start", *args), what, timeout=3600)
         except UpgradeError as exc:
             if not broken_before:
-                raise _why_down(ctx, expected, exc) from exc
+                raise _why_down(ctx, exc) from exc
             failure = failure or exc
     if failure is not None:
         assert ctx.stack is not None
         if ctx.stack.wait_healthy(expected, HEALTH_TIMEOUT_SECONDS):
-            raise _why_down(ctx, expected, failure) from failure
+            raise _why_down(ctx, failure, broken_before) from failure
 
 
 def broken_services(stack: Stack) -> list[str]:
     """Services that are down or not healthy, on a stack that runs."""
-    if not stack.running_services():
-        return []
+    return _not_serving(stack) if stack.running_services() else []
+
+
+def _not_serving(stack: Stack) -> list[str]:
     return sorted(stack.wait_healthy(stack.created_services(), 0))
 
 
-def _why_down(ctx: UpgradeContext, expected: Sequence[str], exc: UpgradeError) -> UpgradeError:
+def _why_down(
+    ctx: UpgradeContext, exc: UpgradeError, broken_before: Sequence[str] = ()
+) -> UpgradeError:
     """``exc``, or when services never became ready, which ones and what they said."""
     assert ctx.stack is not None
     if "did not become ready" not in str(exc):
         return exc
-    down = ctx.stack.wait_healthy(expected, 0)
+    down = [name for name in _not_serving(ctx.stack) if name not in broken_before]
     return UpgradeError(_down(ctx, down)) if down else exc
 
 
@@ -1509,9 +1513,11 @@ def _start_again(run: _Run) -> None:
     try:
         _start(ctx, journal.profiles, journal.running_services, journal.broken_before)
     except UpgradeError as exc:
-        journal.not_started = sorted(ctx.stack.wait_healthy(expected, HEALTH_TIMEOUT_SECONDS))
-        if set(journal.not_started) == set(expected):
+        if set(ctx.stack.wait_healthy(expected, HEALTH_TIMEOUT_SECONDS)) == set(expected):
             raise
+        journal.not_started = [
+            name for name in _not_serving(ctx.stack) if name not in journal.broken_before
+        ]
         ctx.report(str(exc))
     if not journal.not_started:
         _verify(ctx, journal)

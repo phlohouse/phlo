@@ -1372,6 +1372,7 @@ def test_a_failed_start_says_which_service_and_its_last_words(ctx, project, stac
     plan = plan_upgrade(ctx)
     stack.logs = {"trino": ["cannot read the new settings"]}
 
+    # Before the upgrade, right after the failed start, and after going back.
     answers = iter([[], ["trino"], []])
     stack.wait_healthy = lambda services, timeout: next(answers)
     world.fail["services start"] = NOT_READY
