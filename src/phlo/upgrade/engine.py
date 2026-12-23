@@ -17,6 +17,7 @@ starting point later.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import importlib
 import json
@@ -27,7 +28,7 @@ import sys
 import time
 import tomllib
 import uuid
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from importlib.metadata import PackageNotFoundError
@@ -42,6 +43,7 @@ from phlo.config.project import read_older_format_in_memory
 from phlo.metadata_schema.ledger import overall_state
 from phlo.plugins.compose.runtime_dirs import prepare_runtime_directories
 from phlo.plugins.discovery._service_definition import ServiceUpgradePolicy
+from phlo.process_lock import hold_lock, lock_is_free
 from phlo.upgrade.migrations import (
     DataAdoption,
     DataReload,
@@ -55,10 +57,14 @@ from phlo.yaml_reader import load_yaml
 
 SCHEMA_VERSION = 4
 UPGRADES_DIR = Path(".phlo") / "upgrades"
-LOCK_NAME = ".lock"
+LOCK_NAME = "running.lock"
 INPUT_FILES = ("pyproject.toml", "uv.lock", "phlo.yaml")
 PROJECT_FILES = ("pyproject.toml", "uv.lock")
 STACK_RECORDS = (".phlo/upgrade-baseline.json", ".phlo/upgrade-rewrites.json")
+# What `phlo services start` says when it waited for a service in vain.
+_NOT_READY = "did not become ready"
+# How long the others get when a start fails on a service that was down before.
+BROKEN_BEFORE_TIMEOUT_SECONDS = 60
 HEALTH_TIMEOUT_SECONDS = 600.0
 OUTPUT_TAIL_LINES = 25
 
@@ -801,21 +807,26 @@ def load_plan(root: Path, token: str | None = None) -> UpgradePlan:
 
 
 def upgrade_history(root: Path) -> list[dict[str, Any]]:
-    """Summaries of every saved plan and its journal, oldest first."""
+    """Summaries of every saved plan and its journal, oldest first.
+
+    An upgrade that no process works on any more, say after a power cut, is interrupted.
+    """
     root = root.resolve()
+    nobody = lock_is_free(root / UPGRADES_DIR / LOCK_NAME)
     history = []
     for path in sorted(
         (root / UPGRADES_DIR).glob("*/plan.json"), key=lambda item: item.stat().st_mtime
     ):
         data = json.loads(path.read_text(encoding="utf-8"))
         journal = load_journal(root, data["token"])
+        state = journal.state if journal else "planned"
         history.append(
             {
                 "token": data["token"],
                 "from": data["current"]["phlo"],
                 "to": data["target"]["phlo"],
                 "created_at": data["created_at"],
-                "state": journal.state if journal else "planned",
+                "state": "interrupted" if state == "in_progress" and nobody else state,
                 "backup_id": journal.backup_id if journal else None,
             }
         )
@@ -858,17 +869,15 @@ class _Run:
         self.save()
 
 
-def _acquire(root: Path) -> Path:
+@contextlib.contextmanager
+def _alone(root: Path) -> Generator[None]:
+    """Hold the project for one apply or rollback. A process that ends lets go of it."""
     lock = root / UPGRADES_DIR / LOCK_NAME
     lock.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    try:
-        lock.mkdir(mode=0o700)
-    except FileExistsError as exc:
-        raise UpgradeError(
-            "another upgrade or rollback is running, or one was interrupted",
-            hint=f"if no phlo upgrade is running, check `phlo upgrade status`, then remove {lock}",
-        ) from exc
-    return lock
+    with hold_lock(lock) as held:
+        if not held:
+            raise UpgradeError("another upgrade or rollback is running")
+        yield
 
 
 def apply_upgrade(
@@ -911,8 +920,13 @@ def _apply_upgrade(
     if _sha256(candidate) != plan.candidate_lock_sha256:
         raise UpgradeError("the planned package lock is missing or was edited; plan again")
 
-    lock = _acquire(root)
-    run = _Run(ctx, plan, UpgradeJournal(token=plan.token, state="in_progress"))
+    with _alone(root):
+        run = _Run(ctx, plan, UpgradeJournal(token=plan.token, state="in_progress"))
+        return _apply_alone(run, candidate, rollback_on_failure=rollback_on_failure)
+
+
+def _apply_alone(run: _Run, candidate: Path, *, rollback_on_failure: bool) -> UpgradeJournal:
+    ctx, plan, root = run.ctx, run.plan, run.ctx.root
     assert ctx.stack is not None and ctx.backups is not None
     try:
         run.journal.running_services = sorted(ctx.stack.running_services())
@@ -932,7 +946,6 @@ def _apply_upgrade(
         run.journal.state = "aborted"
         run.journal.error = str(exc)
         run.save()
-        lock.rmdir()
         raise _as_upgrade_error(exc, "nothing was changed") from exc
 
     try:
@@ -942,7 +955,6 @@ def _apply_upgrade(
         run.journal.error = str(exc)
         run.save()
         if not rollback_on_failure:
-            lock.rmdir()
             raise _as_upgrade_error(
                 exc, f"left as failed; run `phlo upgrade rollback {plan.token}`"
             ) from exc
@@ -953,14 +965,12 @@ def _apply_upgrade(
             run.journal.state = "rollback_failed"
             run.journal.error = f"{exc}{_ROLLBACK_SAID}{rollback_exc}"
             run.save()
-            lock.rmdir()
             raise UpgradeError(
                 f"upgrade failed and so did the rollback:\n{exc}\nrollback: {rollback_exc}",
                 hint=f"backup {run.journal.backup_id} and the file snapshot in "
                 f"{run.directory} are intact; fix the cause and run "
                 f"`phlo upgrade rollback {plan.token}`",
             ) from rollback_exc
-        lock.rmdir()
         raise UpgradeError(
             f"upgrade to phlo {plan.to_version} failed and was rolled back to "
             f"phlo {plan.from_version}:\n{exc}\n{run.journal.left_down()}".rstrip()
@@ -968,7 +978,6 @@ def _apply_upgrade(
     run.journal.state = "applied"
     run.journal.error = None
     run.save()
-    lock.rmdir()
     return run.journal
 
 
@@ -1145,7 +1154,6 @@ def _forward(run: _Run, candidate: Path) -> None:
     _start(
         ctx,
         journal.profiles,
-        _services_to_start(root, journal.running_services),
         journal.broken_before,
     )
 
@@ -1171,7 +1179,6 @@ def _stop(ctx: UpgradeContext, profiles: Sequence[str]) -> None:
 def _start(
     ctx: UpgradeContext,
     profiles: Sequence[str],
-    services: Sequence[str] = (),
     broken_before: Sequence[str] = (),
 ) -> None:
     """Start the stack. A service that was down before may stay down."""
@@ -1181,19 +1188,19 @@ def _start(
     if profiles:
         args = [arg for profile in profiles for arg in ("--profile", profile)]
         commands.append((args, f"starting {', '.join(profiles)} services"))
-    expected = [name for name in services if name not in broken_before]
-    failure: UpgradeError | None = None
     for args, what in commands:
         try:
             _checked(ctx, _project_phlo(ctx, "services", "start", *args), what, timeout=3600)
         except UpgradeError as exc:
-            if not broken_before:
-                raise _why_down(ctx, exc) from exc
-            failure = failure or exc
-    if failure is not None:
-        assert ctx.stack is not None
-        if ctx.stack.wait_healthy(expected, HEALTH_TIMEOUT_SECONDS):
-            raise _why_down(ctx, failure, broken_before) from failure
+            assert ctx.stack is not None
+            # Starting waits for the services by itself, so there is no need to wait again.
+            timeout = 0 if _NOT_READY in str(exc) else BROKEN_BEFORE_TIMEOUT_SECONDS
+            unhealthy = ctx.stack.wait_healthy(ctx.stack.created_services(), timeout)
+            down = [name for name in unhealthy if name not in broken_before]
+            if _NOT_READY in str(exc) and down:
+                raise UpgradeError(_down(ctx, down)) from exc
+            if down or not broken_before:
+                raise
 
 
 def broken_services(stack: Stack) -> list[str]:
@@ -1203,17 +1210,6 @@ def broken_services(stack: Stack) -> list[str]:
 
 def _not_serving(stack: Stack) -> list[str]:
     return sorted(stack.wait_healthy(stack.created_services(), 0))
-
-
-def _why_down(
-    ctx: UpgradeContext, exc: UpgradeError, broken_before: Sequence[str] = ()
-) -> UpgradeError:
-    """``exc``, or when services never became ready, which ones and what they said."""
-    assert ctx.stack is not None
-    if "did not become ready" not in str(exc):
-        return exc
-    down = [name for name in _not_serving(ctx.stack) if name not in broken_before]
-    return UpgradeError(_down(ctx, down)) if down else exc
 
 
 def _down(ctx: UpgradeContext, services: Sequence[str]) -> str:
@@ -1399,11 +1395,8 @@ def migrate_metadata_schema(ctx: UpgradeContext) -> dict[str, Any]:
     status = metadata_schema_status(ctx)
     if status.get("state") == "current":
         return {"state": "current", "backup_id": None, "status": status}
-    lock = _acquire(ctx.root)
-    try:
+    with _alone(ctx.root):
         return _migrate_metadata_locked(ctx)
-    finally:
-        lock.rmdir()
 
 
 def _migrate_metadata_locked(ctx: UpgradeContext) -> dict[str, Any]:
@@ -1462,17 +1455,15 @@ def _rollback_upgrade(ctx: UpgradeContext, token: str, *, confirm: str) -> Upgra
     if journal is None or journal.state in {"planned", "aborted", "rolled_back"}:
         state = journal.state if journal else "planned"
         raise UpgradeError(f"upgrade {plan.token} is {state}; there is nothing to roll back")
-    lock = _acquire(root)
-    run = _Run(ctx, plan, journal)
-    try:
-        _rollback(run)
-    except Exception as exc:
-        journal.state = "rollback_failed"
-        journal.error = f"{journal.reason}{_ROLLBACK_SAID}{exc}".strip()
-        run.save()
-        raise _as_upgrade_error(exc, "the backup and file snapshot are intact") from exc
-    finally:
-        lock.rmdir()
+    with _alone(root):
+        run = _Run(ctx, plan, journal)
+        try:
+            _rollback(run)
+        except Exception as exc:
+            journal.state = "rollback_failed"
+            journal.error = f"{journal.reason}{_ROLLBACK_SAID}{exc}".strip()
+            run.save()
+            raise _as_upgrade_error(exc, "the backup and file snapshot are intact") from exc
     return journal
 
 
@@ -1511,9 +1502,9 @@ def _start_again(run: _Run) -> None:
     assert ctx.stack is not None
     expected = [name for name in journal.running_services if name not in journal.broken_before]
     try:
-        _start(ctx, journal.profiles, journal.running_services, journal.broken_before)
+        _start(ctx, journal.profiles, journal.broken_before)
     except UpgradeError as exc:
-        if set(ctx.stack.wait_healthy(expected, HEALTH_TIMEOUT_SECONDS)) == set(expected):
+        if set(ctx.stack.wait_healthy(expected, 0)) == set(expected):
             raise
         journal.not_started = [
             name for name in _not_serving(ctx.stack) if name not in journal.broken_before

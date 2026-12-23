@@ -12,6 +12,7 @@
 - phlo: a restore, backup or upgrade no longer fails because of a service that was already broken before it
 - phlo: a failed upgrade says which service did not start, with the last lines of its log, in place of the progress of every container
 - phlo: going back to the release before counts as done when only a service stays down, and names that service
+- phlo: an upgrade that was cut off, say by a power cut, can be undone right away, also from the page
 - phlo: planning a failed upgrade again keeps the record and the saved files of the first try
 - phlo: `phlo services start` names only the services that are not ready
 - phlo-observatory: a table on a phone shows all its rows

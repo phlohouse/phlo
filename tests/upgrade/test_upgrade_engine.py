@@ -15,6 +15,7 @@ from phlo.config.migrations import plan_config_migration
 from phlo.config.project import load_project_model
 from phlo.operations.generated_stack import GeneratedStackPlan, digest
 from phlo.plugins.discovery._service_definition import ServiceUpgradePolicy
+from phlo.process_lock import hold_lock, lock_is_free
 from phlo.upgrade import engine
 from phlo.upgrade.engine import (
     CommandResult,
@@ -492,7 +493,7 @@ def test_apply_backs_up_first_then_swaps_packages_files_and_stack(
         {"id": "dagster.instance", "outcome": "applied"},
     ]
     assert load_journal(project, plan.token).state == "applied"
-    assert not (project / ".phlo" / "upgrades" / ".lock").exists()
+    assert lock_is_free(project / ".phlo" / "upgrades" / engine.LOCK_NAME)
     assert upgrade_history(project)[-1]["state"] == "applied"
     # Applying again is a no-op.
     world.calls.clear()
@@ -665,7 +666,7 @@ def test_a_failed_rollback_says_what_is_intact(ctx, project, world, backups) -> 
         apply_upgrade(ctx, plan.token)
     assert "20261202T000000Z-abcdef" in (caught.value.hint or "")
     assert load_journal(project, plan.token).state == "rollback_failed"
-    assert not (project / ".phlo" / "upgrades" / ".lock").exists()
+    assert lock_is_free(project / ".phlo" / "upgrades" / engine.LOCK_NAME)
 
 
 def test_manual_rollback_needs_confirmation_and_an_applied_upgrade(ctx, project) -> None:
@@ -681,9 +682,29 @@ def test_manual_rollback_needs_confirmation_and_an_applied_upgrade(ctx, project)
 
 def test_a_concurrent_run_is_refused(ctx, project) -> None:
     plan = plan_upgrade(ctx)
-    (project / ".phlo" / "upgrades" / ".lock").mkdir()
-    with pytest.raises(UpgradeError, match="another upgrade"):
+    with (
+        hold_lock(project / ".phlo" / "upgrades" / engine.LOCK_NAME),
+        pytest.raises(UpgradeError, match="another upgrade"),
+    ):
         apply_upgrade(ctx, plan.token)
+
+
+def test_an_upgrade_that_was_cut_off_can_be_undone(ctx, project, world, monkeypatch) -> None:
+    plan = plan_upgrade(ctx)
+
+    def power_cut(*_args):
+        assert upgrade_history(project)[-1]["state"] == "in_progress"
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(engine, "_verify", power_cut)
+    with pytest.raises(KeyboardInterrupt):
+        apply_upgrade(ctx, plan.token)
+    monkeypatch.undo()
+
+    upgrade = overview(project)["upgrades"][0]
+    assert (upgrade["state"], upgrade["can_go_back"]) == ("interrupted", True)
+    assert rollback_upgrade(ctx, plan.token, confirm=plan.token).state == "rolled_back"
+    assert (project / "uv.lock").read_text() == _lock(OLD)
 
 
 def test_a_stopped_stack_is_left_stopped(project, backups, migrations) -> None:
@@ -1003,7 +1024,7 @@ def test_migrate_metadata_backs_up_stops_writers_applies_and_restarts(
         "run phlo-api schema --apply",
         "run phlo-api schema --check",
     ]
-    assert not (project / ".phlo" / "upgrades" / ".lock").exists()
+    assert lock_is_free(project / ".phlo" / "upgrades" / engine.LOCK_NAME)
 
 
 def test_migrate_metadata_does_nothing_when_current(project, world, stack, backups) -> None:

@@ -77,6 +77,7 @@ Phlo keeps the backup until you delete it from `.phlo/backups/`.
 | --- | --- |
 | You want to look at a failed upgrade before Phlo undoes it | Add `--no-rollback` to `apply`. Undo it later with `phlo upgrade rollback`. |
 | Going back also failed | The error names the backup and the saved files. Nothing in them is lost. Fix the cause and run the rollback again. |
+| The computer went off during the upgrade | `phlo upgrade status` says `interrupted`. Go back with `phlo upgrade rollback`, then upgrade again. |
 | You upgraded the packages yourself, and a service now asks for a migration | Run `uv run phlo migrate database apply`. |
 | You upgraded the packages yourself, and Phlo refuses `phlo.yaml` | Run `uv run phlo migrate config --write`. |
 

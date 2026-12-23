@@ -39,6 +39,7 @@ const upgradeSchema = z.object({
   state: z.enum([
     'planned',
     'in_progress',
+    'interrupted',
     'applied',
     'aborted',
     'failed',

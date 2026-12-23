@@ -74,6 +74,7 @@ export function headline(
 const states: Record<Upgrade['state'], { words: string; tone: Tone }> = {
   planned: { words: 'Looked at, not done', tone: 'neutral' },
   in_progress: { words: 'Going on', tone: 'info' },
+  interrupted: { words: 'Cut off before it was done', tone: 'bad' },
   applied: { words: 'Done', tone: 'ok' },
   aborted: { words: 'Stopped before anything changed', tone: 'warn' },
   failed: { words: 'Failed, and left as it was then', tone: 'bad' },

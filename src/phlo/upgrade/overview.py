@@ -26,7 +26,7 @@ _LOOKED = "looked.json"
 _SHOWN = 20
 _HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? ")
 # An upgrade in one of these states changed the lakehouse, so it can be undone.
-_CAN_GO_BACK = frozenset({"applied", "failed", "rollback_failed"})
+_CAN_GO_BACK = frozenset({"applied", "failed", "interrupted", "rollback_failed"})
 
 
 def note_newest(root: Path, version: str) -> None:
