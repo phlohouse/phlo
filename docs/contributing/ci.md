@@ -71,6 +71,10 @@ read the cache of `main` but not of another branch, and it deletes the oldest
 caches when storage is full. A PR that wrote its own spent longer uploading it
 than building, and pushed out the one that every PR can use.
 
+Compiled Python packages follow the same rule: the `python-workspace` action saves
+them on `main`, so test workers don't each compile hundreds of packages again.
+Python checks them against the installed source by hash, so an old cache is safe.
+
 The slow live-stack lanes start only when `pr / required` has passed and no other
 pull request or merge queue entry is running its required checks, so they don't
 take runners from the checks a merge waits for. After an hour they start anyway.

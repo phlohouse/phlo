@@ -19,3 +19,27 @@ runs:
     - name: Sync workspace
       shell: bash
       run: uv sync --python ${{ inputs.python-version }} --dev --locked
+    # uv installs packages without bytecode, so each test worker of each job would
+    # compile them again. Python checks this bytecode against the source by hash,
+    # so what an older lock file left behind is used only where it still matches.
+    - name: Restore compiled packages
+      id: bytecode
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+      with:
+        path: .venv/lib/python*/site-packages/**/__pycache__
+        key: python-bytecode-${{ runner.os }}-${{ runner.arch }}-${{ inputs.python-version }}-${{ hashFiles('uv.lock') }}
+        restore-keys: python-bytecode-${{ runner.os }}-${{ runner.arch }}-${{ inputs.python-version }}-
+    # Only main writes it, because other branches cannot read a branch's cache.
+    - name: Compile packages
+      if: github.ref == 'refs/heads/main' && steps.bytecode.outputs.cache-hit != 'true'
+      shell: bash
+      # Some packages ship templates that are not valid Python; those fail to compile.
+      run: >-
+        .venv/bin/python -m compileall -q -j 0 --invalidation-mode checked-hash
+        .venv/lib/python*/site-packages || true
+    - name: Save compiled packages
+      if: github.ref == 'refs/heads/main' && steps.bytecode.outputs.cache-hit != 'true'
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+      with:
+        path: .venv/lib/python*/site-packages/**/__pycache__
+        key: ${{ steps.bytecode.outputs.cache-primary-key }}
